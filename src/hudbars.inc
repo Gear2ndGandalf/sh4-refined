@@ -191,15 +191,15 @@ static int HbInput(int k)
     int v, cur;
     GpLock();
     cur = (int)g_hb[k];
-    v = StepValue(cur, kHbCount[k]);  // v3.32 DHS332; v3.42 SM342: Curse Meter Off / On, nothing greyed (v3.37 .. v3.41 stepped over Player / Both)
-    if (v >= 0) HbSetLocked(k, v);
+    v = StepValue(k == HB_K_CURSE ? OfCurse(cur) : cur, kHbCount[k]);  // v3.91 ORDER: the place (Off, With Curse, Always)  // v3.32 DHS332; v3.42 SM342: Curse Meter Off / On, nothing greyed (v3.37 .. v3.41 stepped over Player / Both)
+    if (v >= 0) HbSetLocked(k, k == HB_K_CURSE ? OfCurse(v) : v);  // v3.91 ORDER
     GpUnlock();
     return 0;
 }
 static int __cdecl HbIn0(BYTE *cfg, int count) { (void)cfg; (void)count; return HbInput(HB_K_BARS); }
 static int __cdecl HbIn1(BYTE *cfg, int count) { (void)cfg; (void)count; return HbInput(HB_K_CURSE); }
 static int __cdecl HbGet0(void) { return (int)g_hb[HB_K_BARS]; }
-static int __cdecl HbGet1(void) { return (int)g_hb[HB_K_CURSE]; }
+static int __cdecl HbGet1(void) { return OfCurse((int)g_hb[HB_K_CURSE]); }  // v3.91 ORDER: the place
 static int HbDescOf(int k)
 {
     const int v = (int)g_hb[k];
@@ -427,7 +427,7 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
         for (v = 0; v < HB_VN; ++v) {
             Encode(g_txtHb[HBM_D0 + k * HB_VN + v], 56, kHbDescTxt[k][v]);
             Encode(g_txtHb[HBM_V0 + k * HB_VN + v], 56, k == HB_K_BARS ? OlShow(OLM_HEALTHBARS_HEALTH_BARS, kHbShown[k][v]) : kHbShown[k][v]);  // v3.37 MN337: the shown name (Player)  // v3.53 OL1: Locked Target shows Target (the ini keeps it)
-            g_hbIds[k][v] = MSG_HB0 + HBM_V0 + k * HB_VN + v;
+            g_hbIds[k][v] = MSG_HB0 + HBM_V0 + k * HB_VN + (k == HB_K_CURSE ? OfCurse(v) : v);  // v3.91 ORDER: v = the place
         }
     }
     Encode(g_txtHb[HBM_BOTH_D], 56, kHbDescTxt[HB_K_CURSE][HB_CM_BOTH]);  // v3.32 DHS332: Both, at the end of the block
@@ -2066,7 +2066,7 @@ static void HbFrameC(void)
 }
 static void HbFrame(void)
 {
-    if (g_hbFaults <= 3) {  // v3.62 HB362: was an early return (BmEnd below runs every frame)
+    if (g_hbFaults <= 3 && !g_mcbHideHud) {  // v3.91 CHB: Hide HUD  // v3.62 HB362: was an early return (BmEnd below runs every frame)
         __try {
             HbFrameC();
         } __except (HbFaultNote(GetExceptionInformation())) {

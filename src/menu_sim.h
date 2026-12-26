@@ -13,7 +13,7 @@
 enum { MFA_UP = 1, MFA_DOWN = 2, MFA_LEFT = 4, MFA_RIGHT = 8, MFA_OK = 16, MFA_CLOSE = 32, MFA_PREV = 64, MFA_NEXT = 128, MFA_RESET = 256, MFA_HIDE = 512 };
 enum { MFS_CLOSED, MFS_ASKED, MFS_OPEN, MFS_LEAVING };
 enum { MFH_NONE, MFH_WINDOW, MFH_TITLE, MFH_RAIL, MFH_DIAL, MFH_ROW, MFH_TRACK, MFH_PREV, MFH_NEXT, MFH_SCROLL, MFH_CLOSE };
-#define MF_PAGES 9
+#define MF_PAGES 13  // v3.91 TABS
 #define MF_MAXROWS 320  // the longest page: 212 rooms or 92 items, their headings, the page's own rows
 #define MF_PAD_MS 500u
 typedef char MfPagesFit[MFP_N == MF_PAGES ? 1 : -1];
@@ -173,6 +173,9 @@ static void MfSampleAt(float s, float *health, float *charge, int *regen)
     *health = s < 1.5f ? 0.85f : s < 3.0f ? 0.50f : s < 6.0f ? 0.50f + 0.35f * (s - 3.0f) / 3.0f : 0.85f;
     *charge = s < 6.5f || s >= 9.0f ? 0.0f : s < 8.0f ? (s - 6.5f) / 1.5f : 1.0f;
 }
+// v3.91 LOOK: where the loop starts when a row is chosen or changed, so that the sample shows at once what the row does; -1 = it just goes on
+enum { MFSA_LOOP, MFSA_HEALTH, MFSA_CHARGE, MFSA_HEAL };  // (= hud_sim.h HUDA_*)
+static float MfSampleFrom(int ask) { return ask == MFSA_HEALTH ? 0.0f : ask == MFSA_CHARGE ? 6.5f : ask == MFSA_HEAL ? 3.0f : -1.0f; }
 // size 100 / 125 / 150; px, py = the window's place, 0..1 of the free way (1, 0.5 = right, middle)
 static void MfLayoutPage(int W, int H, int size, float px, float py, int nDial, int sample, MfGeo *g)
 {
@@ -241,6 +244,12 @@ static void MfThumb(const MfGeo *g, int n, int scroll, float *y0, float *y1)  //
     const float h = n > 0 ? MfClamp(g->bar.h * (float)g->vis / (float)n, 24.0f * g->u, g->bar.h) : g->bar.h;
     *y0 = g->bar.y + (n > g->vis ? (g->bar.h - h) * MfFrac((float)scroll, 0.0f, (float)(n - g->vis)) : 0.0f), *y1 = *y0 + h;
 }
+// v3.91 TABS: one tab's height in units, for the paint and the hit test alike: 49, less when 13 do not fit (125 / 150 %, small pictures)
+static float MfTabPitch(const MfGeo *g)
+{
+    const float p = (g->win.h / g->u - 16.0f) / (float)MF_PAGES;
+    return p < 49.0f ? p : 49.0f;
+}
 static int MfHit(const MfGeo *g, int nDial, int nRow, int scroll, const unsigned char *kind, float x, float y, int *idx)
 {
     MfBox b;
@@ -248,7 +257,7 @@ static int MfHit(const MfGeo *g, int nDial, int nRow, int scroll, const unsigned
     *idx = -1;
     if (!MfIn(&g->win, x, y)) return MFH_NONE;
     if (MfIn(&g->rail, x, y)) {
-        i = (int)((y - g->rail.y - 12.0f * g->u) / (49.0f * g->u));
+        i = (int)((y - g->rail.y - 12.0f * g->u) / (MfTabPitch(g) * g->u));  // v3.91 TABS
         if (y < g->rail.y + 12.0f * g->u || i >= MF_PAGES) return MFH_WINDOW;
         *idx = i;
         return MFH_RAIL;
@@ -677,8 +686,19 @@ typedef struct {
     const char *note;                          // a notice (MfSay) while the menu is open
     void (*sample)(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1);  // the HUD page's picture; NULL = an empty frame
     float t;                                   // seconds, for the look's own movement
+    int (*word)(const MfRow *r, int v, unsigned *rgb);  // v3.91 LOOK: 1 = the choice's word v is a colour's name: *rgb = that colour; NULL = none is
 } MfView;
-static const char *const kMfPage[MF_PAGES] = { "Player", "Items", "Enemies", "Camera", "Picture", "HUD", "Travel", "Eileen", "Settings" };
+// v3.91 LOOK: a colour as the text of its own name: lifted toward white until it reads on the window's dark ground and on the chosen row. Under a special
+// filter every hue is the filter's, so the word stays plain text there
+static unsigned MfWordRgb(const HstLook *l, unsigned rgb)
+{
+    const unsigned back = HstMix(l->panel0, l->accent, 0.26f * HstClampF(0.34f / (HstLight(l->accent) + 0.02f), 0.40f, 1.0f));  // (HSP_ROW's wash)
+    int i;
+    if (l->vision != HBT_STOCK) return l->text;
+    for (i = 0; i < 12 && HstContrast(rgb, back) < 4.5f; ++i) rgb = HstMix(rgb, 0xFFFFFFu, 0.10f);
+    return rgb;
+}
+static const char *const kMfPage[MF_PAGES] = { "Player", "Combat", "Items", "Enemies", "Random", "Camera", "Picture", "Fog", "HUD", "Sound", "Travel", "Eileen", "Settings" };  // v3.91 TABS
 static const char *const kMfWhen[4] = { "Works at once", "When you close the menu", "In the next room", "At the next start" };
 // The icons live in the look's picture sheet. While there is none (still baking, or too little memory for one: hudstyle.inc) plain lines and
 // short words take their place, so the window is complete without it.
@@ -701,8 +721,8 @@ static float MfFit(HstBatch *b, const HstLook *l, const HstFont *f, float x, flo
 }
 static void MfRailIcon(HstBatch *b, const HstLook *l, const HstFont *f, int page, float cx, float cy, float u, unsigned rgb)
 {
-    static const unsigned char kIcon[MF_PAGES] = { HSI_HEART, HSI_ITEMS, HSI_ENEMY, HSI_CAMERA, HSI_PICTURE, HSI_EYE, HSI_TRAVEL, HSI_FRIEND, HSI_SETTINGS };
-    static const char *const kWord[MF_PAGES] = { "Player", "Items", "Foes", "View", "Pict.", "HUD", "Travel", "Eileen", "Setup" };
+    static const unsigned char kIcon[MF_PAGES] = { HSI_HEART, HSI_BLADES, HSI_ITEMS, HSI_ENEMY, HSI_DIE, HSI_CAMERA, HSI_PICTURE, HSI_WAVES, HSI_EYE, HSI_SPEAKER, HSI_TRAVEL, HSI_FRIEND, HSI_SETTINGS };  // v3.91 TABS
+    static const char *const kWord[MF_PAGES] = { "Player", "Fight", "Items", "Foes", "Dice", "View", "Pict.", "Fog", "HUD", "Sound", "Travel", "Eileen", "Setup" };
     if (l->cells) HstIcon(b, kIcon[page], cx, cy, 24.0f * u, HstC(l, rgb, 1.0f));
     else MfFit(b, l, f, cx, cy - HstTextMid(f, 18.0f * u), 18.0f * u, HSL_CENTRE, kWord[page], rgb, 1.0f, 46.0f * u);
 }
@@ -818,7 +838,11 @@ static void MfPaintRow(HstBatch *b, const HstLook *l, const HstFont *f, const Mf
         MfPickBox(v->g, line, &t);
         MfValueText(r, MfUiVal(v->ui, r, i), s, sizeof s);
         HstArrow(b, l, t.x + 9.0f * u, cy, 15.0f * u, -1, fo, off), HstArrow(b, l, x1 - 9.0f * u, cy, 15.0f * u, 1, fo, off);
-        MfFit(b, l, f, t.x + 0.5f * t.w, ty, th, HSL_CENTRE, s, tc, 1.0f, t.w - (off ? 88.0f : 48.0f) * u);
+        {
+            unsigned wc = tc, rgb;  // v3.91 LOOK
+            if (!off && v->word && v->word(r, (int)(MfUiVal(v->ui, r, i) + 0.5f), &rgb)) wc = MfWordRgb(l, rgb);
+            MfFit(b, l, f, t.x + 0.5f * t.w, ty, th, HSL_CENTRE, s, wc, 1.0f, t.w - (off ? 88.0f : 48.0f) * u);
+        }
         if (off) MfMark(b, l, HSI_LOCK, x1 - 30.0f * u, cy, 16.0f * u, HstC(l, l->textOff, 1.0f));
         break;
     default: {  // MF_ITEM, MF_ACTION
@@ -884,9 +908,10 @@ static void MfPaint(HstBatch *b, const HstLook *l, const HstFont *f, const MfVie
     int i;
     HstPanel(b, l, HSP_WINDOW, x0, y0, x1, y1, 0.0f), HstPanel(b, l, HSP_RAIL, x0 + 2.0f * u, y0 + 2.0f * u, x0 + MF_RAIL * u, y1 - 2.0f * u, 0.0f);
     for (i = 0; i < MF_PAGES; ++i) {
-        const float cy = g->rail.y + (12.0f + 49.0f * (float)i + 24.5f) * u;
-        if (i == ui->page) HstPanel(b, l, HSP_ROW, x0 + 7.0f * u, cy - 21.0f * u, x0 + 53.0f * u, cy + 21.0f * u, 1.0f);
-        else if (i == ui->rail) HstPanel(b, l, HSP_CHIP, x0 + 7.0f * u, cy - 21.0f * u, x0 + 53.0f * u, cy + 21.0f * u, 0.0f);
+        const float pitch = MfTabPitch(g), cy = g->rail.y + (12.0f + pitch * ((float)i + 0.5f)) * u;  // v3.91 TABS
+        const float half = 0.5f * (pitch - 3.0f < 42.0f ? pitch - 3.0f : 42.0f) * u;
+        if (i == ui->page) HstPanel(b, l, HSP_ROW, x0 + 7.0f * u, cy - half, x0 + 53.0f * u, cy + half, 1.0f);
+        else if (i == ui->rail) HstPanel(b, l, HSP_CHIP, x0 + 7.0f * u, cy - half, x0 + 53.0f * u, cy + half, 0.0f);
         MfRailIcon(b, l, f, i, x0 + 30.0f * u, cy, u, i == ui->page || i == ui->rail ? l->text : l->textDim);
     }
     // ---- the title, with the name of the page under the pointer; at its right how to look past the window, and the cross

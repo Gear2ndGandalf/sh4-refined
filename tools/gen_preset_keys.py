@@ -71,6 +71,7 @@ KEEP_WORDS = {('gameplay', 'ammosaver'): ['Normal'], ('gameplay', 'grabbreaker')
 # (preset_sim.h PsFogOld turns the fog's two into today's keys, so neither is ever written); + the hidden FogCeiling those two can ask for
 LEGACY_KEYS = [('ScreenEffects', 'Fog', '|Off|Low|Medium|High|Ultra|Thick|'), ('ScreenEffects', 'FogDensity', '|Low|Medium|High|Very High|Closest|'),
                ('ScreenEffects', 'FogCeiling', '|0|25|50|75|'),
+               ('ScreenEffects', 'Darkness', '|Off|Low|High|Pitch Black|'),  # v3.91 DROW: fogpreset_sim.h PsDarkOld
                ('ScreenEffects', 'FogColour', '|World|Grey|White|Black|Brown|Green|Blue|Red|')]  # (Custom's colour: the row Fog Colour names FogTint)
 # v3.80 L0: [DropRarity] <Item> (LAYOUT_380 3.4): one line per item, sparse; a weapon may also say Weapon (the By Share value)
 DROPRARITY_WORDS = '|Common|Uncommon|Rare|Legendary|Mythic|Weapon|'

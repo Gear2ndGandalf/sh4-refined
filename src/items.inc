@@ -72,6 +72,7 @@
 static float FogItemFactor(const float p[3], float w);  // v3.84.1 SHINE: fog.inc (included later): what this frame's fog leaves at view depth w (1 = no fog); v3.89 FB: + p: the floor's layer
 
 static DWORD g_spHudFn = 0x4F4A20;
+static volatile LONG g_mcbHideHud;  // v3.91 CHB: Hide HUD (menucheat_b.inc): the game's HUD call and our plus are left out
 static int g_spInstalled;
 static int g_spDowned = 1;  // v3.32 DHS332: [Items] ShineThroughDowned (hidden, default 1; 0 = v3.31: lying ghosts hide the shine)
 static int g_spSee = 1;     // v3.60 FQ360: [Items] ShineSeeThrough (hidden, default 1; 0 = v3.59: the collision ray alone)
@@ -273,6 +274,8 @@ static void SpReadIni(void)
     if (!(g_spFor >= 0.5f)) g_spFor = 0.5f;
     if (g_spFor > g_spEvery) g_spFor = g_spEvery;
 }
+static void DrkReadIni(int atInit);  // v3.91 DARK (dark.inc)
+static void LanReadIni(int atInit);  // v3.91 LANT (lantern.inc)
 static void SpIniPoll(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -287,6 +290,8 @@ static void SpIniPoll(void)
     }
     if (CompareFileTime(&a.ftLastWriteTime, &g_spIniTime) == 0) return;
     g_spIniTime = a.ftLastWriteTime;
+    DrkReadIni(0);  // v3.91 DARK
+    LanReadIni(0);  // v3.91 LANT
     {   // v3.5.1 (review OPT-SHINE-INI-001): our own writes read back the value already set; a different value is an
         // edit made outside the game, which becomes the Options snapshot too, so "No" at the exit never undoes it
         const LONG before = g_sparkleOn;
@@ -825,7 +830,8 @@ static void __cdecl SparkleFrame(void)
     }
     BG_RUN(BGC_FX, FxSceneFrame()); // v3.16.0: the Screen Effects scene filter, before the HUD (screenfx.inc, RE_order 2); v3.22.0: after Item Shine
     BG_RUN(BGC_HUD, HbFrame());      // HUD BARS: enemy health bars and the curse meter, after the filter (unfiltered), before the HUD
-    BG_RUN(BGC_HUD, HudFrame());     // v3.86 U4: the health plus and rings, over the filter as the bars; says whether the stock gauge is drawn
+    if (!g_mcbHideHud) { BG_RUN(BGC_HUD, HudFrame()); }  // v3.91 CHB
+    // v3.86 U4: the health plus and rings, over the filter as the bars; says whether the stock gauge is drawn
     BG_RUN(BGC_SUBS, SubExitFrame()); // v3.20.0: the subtitle clock and exits (subtitles.inc), before the message window and text flush
     LhFrameEnd();   // v3.33 LOG333 (W7): frame times, room lines, framework checks (loghealth.inc)
 }
@@ -843,7 +849,10 @@ static __declspec(naked) void hkHudSparkle(void)  // 4EFBFD: was `call 4F4A20` (
         call HwHudBegin              // v3.63 HW363: g_hwIn = 1 (and Playable Eileen's [HUD] Aspect, every 2 s)
         popfd
         popad
+        cmp dword ptr g_mcbHideHud, 0  // v3.91 CHB
+        jne nohud
         call HudStockCall            // v3.86 U4: calls [g_spHudFn] = the HUD 0x4F4A20 (v3.63 HW363: a call, was jmp)
+    nohud:
         mov dword ptr [g_hwIn], 0    // v3.63 HW363: the export answers S again
         ret
     }

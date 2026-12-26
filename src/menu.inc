@@ -241,6 +241,7 @@ static void MfTick(void)
         MhOff("its tick", GetExceptionCode());
     }
     McTick();                                  // every tick, also while the menu is open and after a fault of ours (menucheat.inc; own __try)
+    McaTick();                                 // v3.91 CHA: the same for menucheat_a.inc (own __try)
     // v3.88 MERGE: the menu ends inside MhTick, MfRowsTick ran before it: a queued journey would go one tick before the settings that waited for the
     // same closing, which then came into force during the room change. So the queue goes when nothing waits any more (open: its clock must run)
     if (MfOpen() || !MfRowsWait()) McQueueTick();  // it waits by itself until the menu has gone
@@ -360,6 +361,24 @@ static void MhIniPut(const char *key, int v)
     sprintf_s(s, sizeof s, "%d", v);
     if (!g_iniFallback && !WritePrivateProfileStringA("Menu", key, s, g_iniPath)) Log("floating menu: [Menu] %s could not be saved (error %lu)", key, GetLastError());
 }
+// v3.91 ROWS: the Menu Size row (menurows.inc). While the pointer is over the window it grows or shrinks about the pointer (as far as the
+// picture lets it); the place then is saved with the size.
+static int MfSizeGet(void) { return g_mhSize; }
+static void MfSizeApply(int size, int save)
+{
+    static int s_moved;
+    MfGeo was, g;
+    const int over = size != g_mhSize && MfOpen() && MhGeo(&was) && MfIn(&was.win, g_mhIn.mx, g_mhIn.my);
+    g_mhSize = size;
+    if (over && MhGeo(&g) && was.u > 0.0f && g.u != was.u) {
+        const float k = g.u / was.u;
+        MfPlaceOf((int)FxW(), (int)FxH(), &g, g_mhIn.mx - (g_mhIn.mx - was.win.x) * k, g_mhIn.my - (g_mhIn.my - was.win.y) * k, &g_mhUi.px, &g_mhUi.py);
+        s_moved = 1;
+    }
+    if (!save) return;
+    MhIniPut("Size", size);
+    if (s_moved) s_moved = 0, MhIniPut("PosX", (int)(g_mhUi.px * 1000.0f + 0.5f)), MhIniPut("PosY", (int)(g_mhUi.py * 1000.0f + 0.5f));
+}
 static void MhFrameC(void)
 {
     const unsigned now = GetTickCount();
@@ -461,7 +480,7 @@ static void MhSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1
     if (gap > 1000) memset(&g_mhHpl, 0, sizeof g_mhHpl);  // (the page was not up: from the start)
     else t.dt = (float)(gap > 100 ? 100 : gap) * 0.001f;
     g_mhHplT = now;
-    MfSampleAt((float)((now - g_mhOpenT) % (unsigned)(MF_SAMPLE_S * 1000.0f)) * 0.001f, &t.health, &t.charge, &t.regenOn);
+    MfSampleAt((float)(MhPvMs(now) % (unsigned)(MF_SAMPLE_S * 1000.0f)) * 0.001f, &t.health, &t.charge, &t.regenOn);  // v3.91 LOOK: the chosen row starts the loop
     t.maxHp = 100.0f, t.style = look.style, t.chargeMode = HudRowGet(HUDR_CHARGE), t.regenMode = HudRowGet(HUDR_REGEN);
     HplStep(&g_mhHpl, &t);
     HplRest(&in, t.health, t.charge);
@@ -506,6 +525,7 @@ static void MhDraw(void)
     memset(&v, 0, sizeof v);
     v.g = &g, v.p = &g_mhPage, v.ui = &g_mhUi, v.an = &g_mhAn;
     v.sample = MhSample;
+    v.word = MhWord;                           // v3.91 LOOK
     v.note = g_mhSayT && (int)(g_mhSayT - now) > 0 ? g_mhSay : NULL;
     v.t = (float)((now - g_mhOpenT) % 3600000u) * 0.001f;
     MhCaps(&v);

@@ -58,7 +58,7 @@ static void PsWlTexts(void)
     if (!RzMsgBytes(g_psWlTxt[5], 64, "You got the Pistol.", 0)) g_psWlTxt[5][0] = 0, g_psWlTxt[5][1] = 0x80, g_psWlTxt[5][2] = g_psWlTxt[5][3] = 0xFF;
     if (!RzMsgBytes(g_psWlTxt[6], 64, "There's a torch here. Take it?", 1)) g_psWlTxt[6][0] = 0, g_psWlTxt[6][1] = 0x80, g_psWlTxt[6][2] = g_psWlTxt[6][3] = 0xFF;
     if (!RzMsgBytes(g_psWlTxt[7], 64, "You got the Torch.", 0)) g_psWlTxt[7][0] = 0, g_psWlTxt[7][1] = 0x80, g_psWlTxt[7][2] = g_psWlTxt[7][3] = 0xFF;
-    g_rzIdsLimits[0] = PS_WL_ID0, g_rzIdsLimits[1] = PS_WL_ID0 + 1;
+    g_rzIdsLimits[0] = PS_WL_ID0 + 1, g_rzIdsLimits[1] = PS_WL_ID0;  // v3.91 ORDER: by place: Off, Safe
 }
 // the message hook is Refined's (the same test as discard.inc DcAvail): the two Refined scripts' texts are served
 static int PsMsgHookLive(void)

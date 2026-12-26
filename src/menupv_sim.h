@@ -9,8 +9,10 @@
 // Nothing is kept between two calls. After hudplus_sim.h and hbdraw_sim.h (hudbars.inc). Tests: test\menupv_test.c.
 #ifndef MENUPV_SIM_H
 #define MENUPV_SIM_H
-enum { MPV_NONE, MPV_PLUS, MPV_STOCK, MPV_CURSE, MPV_BARS, MPV_N };
-static const char *const kPvwName[MPV_N] = { "none", "the health plus", "the game's gauge", "Curse Meter", "Health Bars" };
+#include "hudbelt_sim.h"  // v3.91 LOOK: the belt cursor's colours
+//   MPV_BELT   v3.91 LOOK: the belt's cursor on a weapon and on an item, in the colours of the three belt rows
+enum { MPV_NONE, MPV_PLUS, MPV_STOCK, MPV_CURSE, MPV_BARS, MPV_BELT, MPV_N };
+static const char *const kPvwName[MPV_N] = { "none", "the health plus", "the game's gauge", "Curse Meter", "Health Bars", "the belt's cursor" };
 typedef struct {
     int curse, bars, list;                     // Curse Meter (HB_CMV_*); Health Bars 0 Off, 1 Locked Target, 2 All Near; Placement HUD
     float opac;                                // Bar Opacity, 0.1 .. 1
@@ -18,7 +20,21 @@ typedef struct {
     void *gauge;                               // the gauge's picture (IDirect3DTexture8), NULL = words
     float hp, charge;                          // the stock gauge's: 0 .. 1
     float fsK, t;                              // Filter Strength's factor (HstVisionNow); seconds, for what moves by itself
+    unsigned cur[2]; int row;                  // v3.91 LOOK: the cursor's colour on a weapon, on an item; the chosen row (HUDR_*, -1 = none)
 } PvwSet;
+// v3.91 LOOK: which rows show the belt, what a row wants to see first (hud_sim.h HUDA_*), and whether the chosen row or its value is a new one
+static int PvwOnBelt(int hudRow) { return hudRow == HUDR_BELT || hudRow == HUDR_WCUR || hudRow == HUDR_ICUR; }
+static int PvwAsk(int hudRow)
+{
+    return hudRow == HUDR_CHARGE || hudRow == HUDR_RING ? HUDA_CHARGE : hudRow == HUDR_REGEN ? HUDA_HEAL : hudRow == HUDR_COLOUR || hudRow == HUDR_LINE ? HUDA_HEALTH : HUDA_LOOP;
+}
+typedef struct { int on, row, val; } PvwTurn;
+static int PvwTurned(PvwTurn *t, int row, int val)
+{
+    const int is = !t->on || t->row != row || t->val != val;
+    t->on = 1, t->row = row, t->val = val;
+    return is;
+}
 // what the box shows for the chosen row: the two rows with samples of their own, else the health as HUD Style draws it
 static int PvwKind(int onCurse, int onBars, int stockStyle) { return onCurse ? MPV_CURSE : onBars ? MPV_BARS : !stockStyle ? MPV_PLUS : MPV_STOCK; }
 
@@ -97,6 +113,13 @@ static int PvwStages(const float th[3], float v[4], int st[4])  // a curse that 
         v[n] = i == 2 ? 1.0f : a + HplMin(in, 0.5f * (z - a)), st[n] = i + 1, ++n;
     }
     return n;
+}
+static float PvwCurseFrom(const float th[3])  // v3.91 LOOK: where a round through the stages starts (0 .. 1): at the second stage with a curse, or the last
+{
+    float v[4];
+    int st[4];
+    const int n = PvwStages(th, v, st);
+    return n < 2 ? 0.0f : ((float)(n > 2 ? 2 : 1) + 0.01f) / (float)n;
 }
 static void PvwRing(HstBatch *b, const HstLook *l, const PvwSet *s, int i, float cx, float cy, float k)  // stage i of the list; k = pixels a canvas row
 {
@@ -187,6 +210,32 @@ static void PvwBars(HstBatch *b, const HstLook *l, const PvwSet *s, float x0, fl
     }
 }
 
+// ---------------------------------------------------------------- v3.91 LOOK: the belt's cursor
+static void PvwSlot(HstBatch *b, const HstLook *l, const PvwSet *s, int item, float cx, float cy, float k)  // a frame of the belt, 40 k wide, with its name below
+{
+    const float r = 20.0f * k, w = HplMax(2.4f * k, b->px);
+    const int other = (s->row == HUDR_WCUR && item) || (s->row == HUDR_ICUR && !item);  // (the row is about the other one: this one stands back)
+    const float a = other ? 0.40f : 0.86f + 0.14f * sinf(s->t * 4.0f);
+    const unsigned rgb = l->vision == HBT_STOCK ? s->cur[item] : HbltSelRgb(l, item ? HBLS_ITEM : HBLS_WEAPON);
+    const HstCol c = HstC(l, rgb, a), in = HstC(l, rgb, 0.16f * a), g = HstC(l, l->textDim, 0.95f), d = HstC(l, l->line, 1.0f);
+    HstRRect(b, cx - r, cy - r, cx + r, cy + r, 4.0f * k, HstC(l, l->panel1, 0.92f), HstC(l, l->panel1, 0.92f));
+    HstRRect(b, cx - r, cy - r, cx + r, cy + r, 4.0f * k, in, in);
+    if (item) {                                // a flask
+        HstRRect(b, cx - 6.5f * k, cy - 5.0f * k, cx + 6.5f * k, cy + 12.0f * k, 3.0f * k, g, g);
+        HstRect(b, cx - 2.8f * k, cy - 10.0f * k, cx + 2.8f * k, cy - 4.5f * k, g, g);
+        HstRRect(b, cx - 4.2f * k, cy - 13.0f * k, cx + 4.2f * k, cy - 9.0f * k, 1.2f * k, d, d);
+    } else {                                   // a pipe
+        HstLine(b, cx - 10.0f * k, cy + 11.0f * k, cx + 8.0f * k, cy - 9.0f * k, 4.6f * k, g, g);
+        HstLine(b, cx + 3.0f * k, cy - 11.5f * k, cx + 11.0f * k, cy - 4.0f * k, 5.6f * k, g, g);
+    }
+    HstRRectLine(b, cx - r, cy - r, cx + r, cy + r, 4.0f * k, w, c);
+    PvwText(b, l, cx, cy + r + 8.0f * k, 12.0f * k, HSL_CENTRE, item ? "Item" : "Weapon", 46.0f * k);
+}
+static void PvwBelt(HstBatch *b, const HstLook *l, const PvwSet *s, float cx, float cy, float k)  // k = pixels a unit: 100 x 60 units
+{
+    PvwSlot(b, l, s, 0, cx - 25.0f * k, cy - 7.0f * k, k), PvwSlot(b, l, s, 1, cx + 25.0f * k, cy - 7.0f * k, k);
+}
+
 // ---------------------------------------------------------------- the box
 // x0 .. y1 = its inside; sx, sy = pixels a canvas unit (sx with the window's squeeze). MPV_PLUS is the caller's
 static void PvwDraw(HstBatch *b, const HstLook *l, int kind, const PvwSet *s, float x0, float y0, float x1, float y1, float sx, float sy)
@@ -195,6 +244,7 @@ static void PvwDraw(HstBatch *b, const HstLook *l, int kind, const PvwSet *s, fl
     if (!b || !l || !s || !(x1 - x0 >= 8.0f) || !(y1 - y0 >= 8.0f) || !(sx > 0.0f) || !(sy > 0.0f)) return;
     if ((kind == MPV_CURSE || kind == MPV_BARS) && PvwUnit(x0, y0, x1, y1) < 0.9f) y0 += 17.0f * PvwUnit(x0, y0, x1, y1);  // (a small or narrow box: "Sample" stands over the picture, not on it)
     if (kind == MPV_CURSE) PvwCurse(b, l, s, x0, y0, x1, y1, sy);
+    else if (kind == MPV_BELT) PvwBelt(b, l, s, cx, cy, HplMin((y1 - y0) / 64.0f, (x1 - x0) / 104.0f));  // v3.91 LOOK
     else if (kind == MPV_BARS) PvwBars(b, l, s, x0, y0, x1, y1);
     else if (kind == MPV_STOCK && !s->gauge) PvwText(b, l, cx, cy, h, HSL_CENTRE, "Stock: the game's own gauge", x1 - x0);
     else if (kind == MPV_STOCK) {

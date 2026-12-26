@@ -585,6 +585,7 @@ static void McPlain(int id, float v)
         w[0x314] = 1;
     }
 }
+static void McaKeep(void);  // v3.91 CHA: menucheat_a.inc: its values too
 static void McSetC(int id, float v, int save)
 {
     const McSpec *s = &kMcSpec[id];
@@ -607,6 +608,7 @@ static void McSetC(int id, float v, int save)
     if (id == MC_BRIGHT || id == MC_CONTRAST) McPictures();
     if (!save) return;
     McWriteKey(id);
+    if (id == MC_KEEP && v == 1.0f) McaKeep();  // v3.91 CHA
     if (id == MC_KEEP && v == 1.0f)  // from now on they are kept: the ini gets what is in force
         for (i = 0; i < MC_N; ++i)
             if (kMcSpec[i].cheat && (g_mcV[i] != kMcSpec[i].def || GetPrivateProfileIntA("Menu", kMcSpec[i].key, (int)kMcSpec[i].def, g_iniPath) != (UINT)(int)kMcSpec[i].def))
@@ -687,6 +689,8 @@ static int g_mcWaitLines, g_mcBegun;
 static int McFlag(int n);
 #define MC_LOG(...) do { if (LogQuota(&g_mcALog, 300)) Log(__VA_ARGS__); } while (0)
 static int McBeltFull(void) { return ((int(__cdecl *)(void))0x4F57B0)() != 0; }  // read only; with the Toolbelt its own two-page answer
+static void McbUnitHold(int hold);        // v3.91 CHB: menucheat_b.inc (Drinks / Ampoules per Find): the list still gives one
+static int McbGiveUnit(int id, int unit);  // v3.91 CHB
 static const char *McGiveWhy(int arg)
 {
     const InvBlock *b = INV_BLOCK;
@@ -702,7 +706,7 @@ static const char *McGiveWhy(int arg)
             if (e->id == id && e->count < INV_ST_MAX) have = e->count;
         }
     }
-    return McStackRoom(freeSlot, g_invStOn, id >= 1 && id <= 0x0B && id != 8, have, ((int(__cdecl *)(int))0x4F5530)(id), (int)INV_ST_MAX) ? NULL
+    return McStackRoom(freeSlot, g_invStOn, id >= 1 && id <= 0x0B && id != 8, have, McbGiveUnit(id, ((int(__cdecl *)(int))0x4F5530)(id)), (int)INV_ST_MAX) ? NULL
                                                                                                                                          : "Belt is full";
 }
 static int McCynthiaTask(void)  // v3.88 T: her own task runs (0x4ED000), or any task of hers once she has joined; not the figure that waits in 2:1
@@ -908,7 +912,11 @@ static int McRun(int act, int arg)
         ch_request = 1;  // the Extra Menu's own way (extramenu.inc ch_open: its guards again)
         return 1;
     }
-    if (act == MQ_GIVE) return McGive(arg);
+    if (act == MQ_GIVE) {
+        int ok;
+        McbUnitHold(1), ok = McGive(arg), McbUnitHold(0);  // v3.91 CHB
+        return ok;
+    }
     if (act == MQ_TRAVEL) {
         const MfRoom *r = &kMfRoom[arg];
         McPlace p;
@@ -1076,8 +1084,10 @@ static void McTickC(void)
     McInvTick();  // v3.90 BODY
     if (g_mcV[MC_BRIGHT] > 0.0f || g_mcV[MC_CONTRAST] > 0.0f || g_mcPic[0].on || g_mcPic[1].on) McPictures();
 }
+static void McbTick(void);  // v3.91 CHB: menucheat_b.inc (own __try and fault switch)
 static void McTick(void)
 {
+    McbTick();  // v3.91 CHB
     if (g_mcFault || !g_mcLoaded || !g_mcInstalled) return;
     __try {
         McTickC();

@@ -208,6 +208,8 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
     }
     PsUndoParse(g_psText, strlen(g_psText), &g_psPf, missing, &nm, stem, sizeof stem);
     PsFogOld(&g_psPf, PsFogCplxNow());  // v3.89 FB: a record v3.88 or earlier wrote
+    for (i = 0; i < nm && (PsICmp(kPkKeys[missing[i]].key, "Darkness") || PsICmp(kPkKeys[missing[i]].sect, "ScreenEffects")); ++i) {}
+    PsDarkOld(&g_psPf, i < nm);  // v3.91 DROW: a record v3.90 or earlier wrote
     DtPresetPrepare();  // v3.78 V378-001: a waiting drop table edit is written before the undo values go back over it
     if (g_psPf.rarSeen && !PsRarClear()) {  // v3.80 G3: the record holds the player's whole old [DropRarity]
         ++nFail;
@@ -269,6 +271,7 @@ static int PsApplyCore(const char *set, const char *lab, const char *what, const
     PsParse(g_psText, got, &g_psPf, PsOnSkip, &ctx);
     if (ctx.n > 16) Log("presets: \"%s\": %d more keys skipped", lab, ctx.n - 16);
     if (PsFogOld(&g_psPf, PsFogCplxNow())) Log("presets: \"%s\": its fog rows are of v3.88 or earlier: read as today's Fog and Fog Density", lab);  // v3.89 FB
+    if (PsDarkOld(&g_psPf, 0)) Log("presets: \"%s\": its Darkness row is of v3.90 or earlier: read as today's Darkness", lab);  // v3.91 DROW
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         GetPrivateProfileStringA(k->sect, k->key, "\x01", g_psCurV[i], sizeof g_psCurV[i], g_iniPath);

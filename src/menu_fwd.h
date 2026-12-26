@@ -4,7 +4,7 @@
 // menu_sim.h, menulive.inc, menucheat.inc, menurows.inc, menu.inc. Parts that are not in your sandbox come from menu_stub.inc.
 #ifndef MENU_FWD_H
 #define MENU_FWD_H
-enum { MFP_HENRY, MFP_ITEMS, MFP_ENEMIES, MFP_CAMERA, MFP_PICTURE, MFP_HUD, MFP_TRAVEL, MFP_EILEEN, MFP_SETTINGS, MFP_N };  // rail order, 9 icons
+enum { MFP_HENRY, MFP_COMBAT, MFP_ITEMS, MFP_ENEMIES, MFP_RANDOM, MFP_CAMERA, MFP_PICTURE, MFP_FOG, MFP_HUD, MFP_SOUND, MFP_TRAVEL, MFP_EILEEN, MFP_SETTINGS, MFP_N };  // v3.91 TABS: rail order, 13 icons
 enum { MF_DIAL, MF_BAR, MF_SWITCH, MF_CHOICE, MF_ITEM, MF_ACTION, MF_HEAD };      // MF_HEAD = a heading in a long list, never focused
 enum { MF_NOW, MF_ONCLOSE, MF_NEXTROOM, MF_NEXTSTART };                           // when a change works (bottom line)
 enum { MFR_CHEAT = 1, MFR_QUEUED = 2, MFR_ASK = 4 };                              // obeys Keep Cheats | runs after closing | question first

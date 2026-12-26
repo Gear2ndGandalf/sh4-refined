@@ -94,6 +94,7 @@ static int g_row[HUDR_N];
 static HudHidden g_hid = { 0, 0, 0.70f, 1, 0, 0, 1.0f, 0xFFFFFF, 0x3C8CFF, 1 };
 static int HudRowGet(int r) { return g_row[r]; }
 static const HudHidden *HudHiddenNow(void) { return &g_hid; }
+static unsigned HudCursorRgb(int item) { return item ? g_hid.itemRgb : g_hid.weaponRgb; }  // v3.91 LOOK
 #include "../src/hudbelt.inc"
 
 // ---------------------------------------------------------------- the fake device
@@ -382,6 +383,26 @@ static void GateTests(void)
                 OK(!memcmp(&before, &g_dev.s, sizeof before), "%s: the states after are the states before", k[i].name);
                 if (!on || f == FXF_REDREM || !k[i].want) OK(g_calls == calls, "%s: %d device calls of ours", k[i].name, g_calls - calls);
             }
+    // v3.91 LOOK: both cursors in one colour: a vision still tells a weapon from an item; and a colour that is no cursor's stays off
+    {
+        const HudHidden keep = g_hid;
+        const HbltSite *s = NULL;
+        int c, seen = 0;
+        for (i = 0; i < (int)(sizeof kHbltSprite / sizeof kHbltSprite[0]); ++i) if (kHbltSprite[i].ramp == HBLR_CURSOR) s = &kHbltSprite[i];
+        for (i = 0; s && i < (int)(sizeof k / sizeof k[0]); ++i) for (f = FXF_THERMAL; f <= FXF_NVMONO; ++f) for (c = 0; c < 3; ++c) {
+            unsigned w, t, o;
+            const HbltRamp *r;
+            if (!k[i].want || k[i].baked) continue;
+            Scene(k[i].phase, k[i].kind, k[i].cb, k[i].movie, k[i].loading, k[i].msg), *(int *)0x12E3E2C = 0, g_fxCopyLook = -1;
+            g_hwIn = k[i].hud, g_gameplay = k[i].game, g_ended = k[i].ended, g_fx[FX_FILTER] = f, g_row[HUDR_BELT] = 1;
+            g_hid.weaponRgb = c == 2 ? 0x112233 : 0xDC2D37, g_hid.itemRgb = c == 0 ? 0x3C8CFF : g_hid.weaponRgb;
+            hkHbltSel(HBLT_STOCK_WEAPON); if ((r = HbltRampNow(s)) == NULL) continue; w = r->mid;
+            hkHbltSel(HBLT_STOCK_ITEM), r = HbltRampNow(s), t = r ? r->mid : 0, hkHbltSel(0x80505050), r = HbltRampNow(s), o = r ? r->mid : 0;
+            OK(w == HbltSelRgb(&g_hbltC.l, HBLS_WEAPON) && t == HbltSelRgb(&g_hbltC.l, HBLS_ITEM) && o == HbltSelRgb(&g_hbltC.l, HBLS_OFF) && w != t, "filter %d, cursors %d: weapon %06X, item %06X, off %06X", f, c, w, t, o), ++seen;
+        }
+        OK(seen >= 12, "%d cursor looks seen", seen);
+        g_hid = keep, g_row[HUDR_BELT] = 0;
+    }
     // v3.87 M2B: the floating menu is up (phase 2, its own callback): in the living picture a standing subtitle keeps the vision's colours; over
     // the photo too (v3.88 P: the menu's subtitle sample stands there; before, the game's own colours); the menu never opens the HUD's gate
     for (i = 0; i < 3; ++i) for (f = FXF_THERMAL; f <= FXF_NVMONO; ++f) {

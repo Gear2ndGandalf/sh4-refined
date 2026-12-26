@@ -54,7 +54,7 @@ static int __cdecl RzInOneWpn(BYTE *cfg, int count);  // One Weapon Mode (both r
 static int __cdecl RzGetOneWpn(void);                 // 0 Off / 1 On
 static int __cdecl RzDescOneWpn(void);                // its value line's text id (V65 + 32..79)
 static int __cdecl RzInLimits(BYTE *cfg, int count);  // v3.69 P4: Weapon Limits Safe / Off (both rows: OLS_RZ_LIMITS_I / _S)
-static int __cdecl RzGetLimits(void);                 // 0 Safe / 1 Off
+static int __cdecl RzGetLimits(void);                 // v3.91 ORDER: the place: 0 Off / 1 Safe
 static int __cdecl RzDescLimits(void);                // its value line's text id (MSG_V66 + 118 / 119)
 static DWORD g_rzIdsLimits[2];                        // its two value ids (MSG_V66 + 116 / 117; randomizer.inc fills them)
 static int RzLimitsOff(void);                         // [Randomizer] WeaponLimits Off (randomizer.inc)

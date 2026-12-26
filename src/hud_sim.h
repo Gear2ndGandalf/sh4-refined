@@ -160,6 +160,7 @@ static int HudImport(HudImpText t, int v[HUDR_N], HudHidden *h)
     HudHidPut(h, HUDH_CURSEX, HudImpNum(t[HUDI_CX], 452.0f)), HudHidPut(h, HUDH_CURSEY, HudImpNum(t[HUDI_CY], 42.0f));
     HudHidPut(h, HUDH_CURSESIZE, HudImpNum(t[HUDI_CSIZE], 100.0f));
     h->weaponRgb = HudImpHex(t[HUDI_WEAPON], HUDSET_WEAPON_RGB), h->itemRgb = HudImpHex(t[HUDI_ITEM], HUDSET_ITEM_RGB);
+    v[HUDR_WCUR] = HudCurOf(h->weaponRgb), v[HUDR_ICUR] = HudCurOf(h->itemRgb);  // v3.91 LOOK
     return 1;
 }
 // what the start does: created = SH4Refined.ini was made in this start (it holds the new install's ten rows); keys = keysFound;
@@ -188,6 +189,9 @@ static void HudSampleAt(float t, float *health, float *charge)
         if (a > 0.0f && a < 3.4f) *charge = a < 2.2f ? a / 2.2f : 1.0f;
     }
 }
+// v3.91 LOOK: what the chosen row wants to see first (menupv_sim.h PvwAsk), and where this round starts for it (the second charge); -1 = it goes on
+enum { HUDA_LOOP, HUDA_HEALTH, HUDA_CHARGE, HUDA_HEAL };
+static float HudSampleFrom(int ask) { return ask == HUDA_HEALTH ? 0.0f : ask == HUDA_CHARGE ? 11.5f : ask == HUDA_HEAL ? 10.0f : -1.0f; }
 // the gap between the label and the value column (screenfx.inc FX_PANEL_LABEL_X1 / _VALUE_X0), canvas units; Size 50 .. 200 % shows
 // as 50 .. 100 units: smaller and larger, not the true size (200 % would cover the rows)
 #define HUD_SAMPLE_X 275.0f

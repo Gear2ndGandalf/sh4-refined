@@ -5,6 +5,7 @@
 #define FOGPRESET_SIM_H
 #include "preset_sim.h"
 #include "fogtype_sim.h"
+#include "dark_sim.h"  // v3.91 DROW
 static int PsFogAt(const PsFile *pf, const char *key)  // the entry of [ScreenEffects] key; -1: none
 {
     int i;
@@ -21,6 +22,20 @@ static void PsFogPut(PsFile *pf, int at, const char *key, const char *value)  //
     if (at < 0) at = pf->n++;
     pf->e[at].pk = k;
     memcpy(pf->e[at].value, value, strlen(value) + 1);  // (one of our own words: short)
+}
+// v3.91 DROW: the same for the old Darkness row ([ScreenEffects] Darkness of v3.90 and earlier) -> DarkLevel (dark_sim.h DsFromOldWord). A file
+// that has DarkLevel too keeps that one. had: the record says the key Darkness did not exist (undo records): DarkLevel goes back to Off.
+// The old key itself is never written. 1 = something was translated
+static int PsDarkOld(PsFile *pf, int had)
+{
+    const int o = PsFogAt(pf, "Darkness"), t = PsFogAt(pf, "DarkLevel");
+    int v = o >= 0 ? DsFromOldWord(pf->e[o].value) : -1, i, n = 0;
+    if (o < 0 && !had) return 0;
+    if (t < 0 && (v >= 0 || had)) PsFogPut(pf, o, "DarkLevel", kDsName[v >= 0 ? v : DS_OFF]);
+    for (i = 0; i < pf->n; ++i)
+        if (PsICmp(kPkKeys[pf->e[i].pk].sect, "ScreenEffects") || PsICmp(kPkKeys[pf->e[i].pk].key, "Darkness")) pf->e[n++] = pf->e[i];
+    pf->n = n;
+    return 1;
 }
 // cplx: the player's Fog Style now (used when the file has none). 1 = something was translated
 static int PsFogOld(PsFile *pf, int cplx)

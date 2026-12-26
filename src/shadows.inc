@@ -620,6 +620,9 @@ static void *ShRunChain(void *dev, void *src, const ShPlan *pl, float a, void *g
 // v3.43 SH343: pct (the Darkness) instead of d: c1.a = ShCompC1, the one formula of the in-play and the preview draw;
 // got != NULL: c1 is read back from the device after the upload, before the draw (-1 = the query failed), the value
 // the draw uses
+static LanMix g_shLan;  // v3.91 LANT: how the lantern has this composite drawn (on 0: not at all; set by ShDrawHook, off again behind it)
+static void LanShade(DWORD tf, float stock, float share, LanMix *m);  // lantern.inc
+static int LanForced(void);                                           // ... her shadow is drawn with Realtime Shadow Off
 static int ShCompose(void *dev, const ShPlan *pl, void *low, DWORD tf, float w, float h, float cx0, float cx1, DWORD cwe, int pct, float *got)
 {
     const ShStep *s = &pl->step[pl->nsteps - 1];  // v3.41 SH341: the composite (the tent from the half size)
@@ -634,6 +637,11 @@ static int ShCompose(void *dev, const ShPlan *pl, void *low, DWORD tf, float w, 
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_shPsComp);
     ShPsc(dev, 0, 0.5f, 0.5f, 0.5f, 0.5f);
     ShPsc(dev, 1, 0.0f, 0.0f, 0.0f, ShCompC1(ShTfAlpha(tf), pct));  // v3.42 SM342: K x d (v3.43 SH343: ShCompC1)
+    if (g_shLan.on) {  // v3.91 LANT: the inside it asks for, the stage's colour dimmed with the room
+        const float a = (float)ShTfAlpha(tf) / 255.0f, in = ShCore(ShNormT(a, ShNormC(a)));
+        ShPsc(dev, 1, 0.0f, 0.0f, 0.0f, in > g_shLan.A ? g_shLan.A / in : 1.0f);
+        c[0] *= g_shLan.col, c[1] *= g_shLan.col, c[2] *= g_shLan.col;
+    }
     ShPsc(dev, 2, c[0], c[1], c[2], 0.0f);
     if (got) {  // v3.43 SH343: what the draw below reads as c1
         float v[4];
@@ -741,7 +749,7 @@ static void ShRoomTick(int why, DWORD tf, float ms)  // v3.52 SH352: why / tf (w
     ++g_shRoomCalls;
     if (g_shCompSeen++ && !ShRealOn()) {  // v3.58 GX358: with Shadows Off only the game's own rooms draw (the session's first call aside)
         ++g_shRoomOff;
-        if (!ShStockShadowsHere()) {
+        if (!ShStockShadowsHere() && !LanForced()) {  // v3.91 LANT
             static volatile LONG s_q;
             if (LogQuota(&s_q, 4))
                 LogAnomaly("shadows", "a real-time shadow composite with Shadows Off in stage %lX room %lX, which is not on the game's Off "
@@ -922,12 +930,30 @@ static void ShPxCheck(void *dev, int play, DWORD tf, int pct)
 // v3.42 SM342: the game's own stock draw at the Darkness: stage 0's ALPHAARG1 DIFFUSE -> TFACTOR and TEXTUREFACTOR's alpha
 // = ShStockDarkByte for this one call, both put back right after. 1 = drawn (*hr its result); 0 = the caller forwards
 // the call untouched (100 %, no darkness this frame, a state not as ShadowCompositeDraw sets it, a failed query).
+// v3.91 LANT: the game's own two copies at the inside the lantern asks for, their colour dimmed with the room; 0 = not drawn
+static int ShStockLan(void *dev, DWORD type, UINT start, UINT count, DWORD tf, HRESULT *hr)
+{
+    static const DWORD kTss[4] = { 1 /*COLOROP*/, 2 /*COLORARG1*/, 4 /*ALPHAOP*/, 5 /*ALPHAARG1*/ };
+    DWORD was[4], c = (DWORD)(g_shLan.col * 255.0f + 0.5f);
+    int k, op;
+    const unsigned s8 = LanCopies(ShTfAlpha(tf), g_shLan.A, &op);
+    for (k = 0; k < 4; ++k)
+        if (FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kTss[k], &was[k])) || was[k] != (k & 1 ? 0u /*DIFFUSE*/ : 4u /*MODULATE*/)) return 0;
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60 /*TEXTUREFACTOR*/, (DWORD)s8 << 24 | c << 16 | c << 8 | c);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2, 3 /*TFACTOR*/), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5, 3);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4, (DWORD)op);
+    *hr = ((ShDP_t)VT(dev, SHV_DP))(dev, type, start, count);
+    for (k = 1; k < 4; ++k) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, kTss[k], was[k]);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60 /*TEXTUREFACTOR*/, tf);
+    return 1;
+}
 static int ShStockDark(void *dev, DWORD type, UINT start, UINT count, HRESULT *hr)
 {
     DWORD tf = 0, op = 0, arg1 = 0;
     unsigned s8;
     if (!ShCallOk(type, start, count)) return 0;
     if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 60 /*TEXTUREFACTOR*/, &tf)) || !ShTfAlpha(tf)) return 0;
+    if (g_shLan.on) return ShStockLan(dev, type, start, count, tf, hr);  // v3.91 LANT
     s8 = ShStockDarkByte(ShTfAlpha(tf), ShDarkNow());
     if (s8 >= 255u) return 0;
     if (FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, 4 /*ALPHAOP*/, &op)) ||
@@ -1030,12 +1056,12 @@ static int ShDrawBody(void *dev, DWORD type, UINT start, UINT count, int edge, i
     low = ok ? ShRunChain(dev, mask, pl, (float)ShTfAlpha(tf) / 255.0f, g_shCtx.ds, &fail) : NULL;
     if (g_shCtx.rt && !ShTargetBack(dev, g_shCtx.rt, g_shCtx.ds, &g_shCtx.sv.vp)) ok = 0, fail = SHF_TARGET;
     {   // v3.42 SM342: at the Darkness (v3.43 SH343: one read of it; c1 read back at a new value and every SH_C1_EVERY-th)
-        const int pct = (int)g_shDark, due = ShC1Due(ShC1Key(ShTfAlpha(tf), pct), g_shC1Key[1], ++g_shC1N);
+        const int pct = (int)g_shDark, due = !g_shLan.on && ShC1Due(ShC1Key(ShTfAlpha(tf), pct), g_shC1Key[1], ++g_shC1N);  // v3.91 LANT: not the row's own value then
         float got = -1.0f;
-        if (ok && low && ShC1Key(ShTfAlpha(tf), pct) != g_shC1Key[1]) ShPxCheck(dev, 1, tf, pct);  // v3.44 CS344: a new value
+        if (ok && low && !g_shLan.on && ShC1Key(ShTfAlpha(tf), pct) != g_shC1Key[1]) ShPxCheck(dev, 1, tf, pct);  // v3.44 CS344: a new value
         if (ok && low && !ShCompose(dev, pl, low, tf, (float)w, (float)h, -1e9f, 1e9f, cwe, pct, due ? &got : NULL)) fail = SHF_DRAW;
         if (ok && low && !fail) {
-            ShDarkNote(SH_SOFT, tf, 0);
+            if (!g_shLan.on) ShDarkNote(SH_SOFT, tf, 0);
             if (due) ShC1Note(1, tf, pct, got);  // v3.43 SH343
         }
     }
@@ -1066,7 +1092,27 @@ static void ShStockTick(void *dev, int edge)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
-static HRESULT __stdcall ShDrawHook(void *dev, DWORD type, UINT start, UINT count)
+static void ShLanAsk(void *dev)  // v3.91 LANT: before a composite
+{
+    DWORD tf = 0;
+    g_shLan.on = 0;
+    __try {
+        if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 60 /*TEXTUREFACTOR*/, &tf)) || !ShTfAlpha(tf)) return;
+        LanShade(tf, ShStockAlpha((float)ShTfAlpha(tf) / 255.0f) * ShDarkNow(), ShDarkNow(), &g_shLan);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_shLan.on = 0;
+    }
+}
+static HRESULT ShDrawHookB(void *dev, DWORD type, UINT start, UINT count);
+static HRESULT __stdcall ShDrawHook(void *dev, DWORD type, UINT start, UINT count)  // v3.91 LANT: round the hook as it was
+{
+    HRESULT hr;
+    ShLanAsk(dev);
+    hr = ShDrawHookB(dev, type, start, count);
+    g_shLan.on = 0;
+    return hr;
+}
+static HRESULT ShDrawHookB(void *dev, DWORD type, UINT start, UINT count)
 {
     const ShDP_t dp = (ShDP_t)VT(dev, SHV_DP);
     const int edge = ShEdgeGet();
@@ -1077,7 +1123,7 @@ static HRESULT __stdcall ShDrawHook(void *dev, DWORD type, UINT start, UINT coun
     cap = g_shPrevOn && g_fxPrevHook && g_shMenu && *(volatile int *)0x12E3E2C == 1 && g_shCapFrame != g_fxFrame;
     if ((edge == SH_STOCK || g_shFailed) && !cap) {  // Stock: no work (v3.42 SM342: but the Darkness below 100 %)
         ShStockTick(dev, edge);  // v3.52 SH352: counted in the room line with its reason (was not counted)
-        if (g_shDark >= 100) return dp(dev, type, start, count);
+        if (g_shDark >= 100 && !g_shLan.on) return dp(dev, type, start, count);  // v3.91 LANT
         __try {
             if (ShStockDark(dev, type, start, count, &hr)) return hr;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1118,7 +1164,7 @@ static HRESULT __stdcall ShDrawHook(void *dev, DWORD type, UINT start, UINT coun
     BgPop();
     if (!drawn) {  // v3.42 SM342: the stock draw at the Darkness (Stock with the preview's capture, a soft fallback)
         int sd = 0;
-        if (g_shDark < 100) {
+        if (g_shDark < 100 || g_shLan.on) {  // v3.91 LANT
             __try {
                 sd = ShStockDark(dev, type, start, count, &hr);
             } __except (EXCEPTION_EXECUTE_HANDLER) {

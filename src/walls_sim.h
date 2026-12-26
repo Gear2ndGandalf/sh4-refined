@@ -1,15 +1,13 @@
-// v3.89 W: See Through Walls, the pure rules (test\walls_sim_test.c). No game memory and no device here: walls.inc runs them in the game,
-// camera_sim.h CamEye asks StwBoom. Written from the behaviour notes staging\v388in\notes\INV_E.md point 4 and Refined's own source only.
+// v3.89 W, made anew in v3.91 WALLS: See Through Walls, the pure rules (test\walls_sim_test.c). No game memory and no device here: walls.inc
+// runs them in the game, camera_sim.h CamEye asks StwBoom. The user, 2026-12-26: make it behave 1 to 1 as in their Cheat Table: no part of the
+// map that comes and goes, no dark ground, no whole-picture opening.
 //
-// What it does: while the over-the-shoulder camera is shown, room parts between the eye and the player get a soft-edged oval opening, so
-// she stays visible, and the eye may stay behind an upright wall (up to about 300 units from her shoulder) instead of being pushed in.
-//   * The eye (StwBoom): an upright wall of the room no longer stops the boom before min(300, 0.55 x its length), at most 250 past the wall.
-//     Floors, slopes, doors and loose things (they are never opened) hold it as before.
-//   * The opening: an oval round her drawn body, larger when a wall blocks the view (Wide), larger still while the eye has only just passed
-//     the wall (else the wall would fill the picture round a small hole).
-//   * What opens: only what lies OUTSIDE the "keep" half-spaces: the blocking walls' planes moved a little towards her, or, with a free
-//     view, a plane across the view just in front of her; and only above her feet, so a floor never opens.
-//   * World: y grows DOWNWARD. Matrices: row vectors, clip = (p, 1) x M; D3D clip space, x right, y up, w = the view depth.
+//   * The eye (StwBoom): an upright wall pushes it in only to 0.55 x the set distance. Floors, slopes, the CeilingLimit: as ever.
+//   * The opening (StwLookMake): an oval round her place and height. As wide as she is while she stands in plain sight; it opens wide (Wide 3.2,
+//     Small 1.6) when the first wall is nearer to her than the camera, or a thing stands whole before her body (StwInWay).
+//   * What opens: only what is nearer than the cut: a plane along the wall that blocks, 10 behind her middle, or else across the view before her.
+//     Its pixels go in a fine ordered pattern: most of the middle (235 of 255), none at the edge. Everything else is drawn as ever.
+//   * World: y grows DOWNWARD. Matrices: row vectors, clip = (p, 1) x M; x right, y up, w = the view depth, z / w from 1 (near) to 0 (far).
 #ifndef WALLS_SIM_H
 #define WALLS_SIM_H
 #include <math.h>
@@ -17,29 +15,22 @@
 
 enum { STW_OFF, STW_SMALL, STW_WIDE, STW_MODES };
 static const char *const kStwName[STW_MODES] = { "Off", "Small", "Wide" };  // [Camera] SeeThrough
+static const float kStwWide[STW_MODES] = { 1.0f, 1.6f, 3.2f };  // the opening at its widest, times her own width
 
-#define STW_KEEP 300.0f       // the boom an upright wall leaves at least ...
-#define STW_KEEP_K 0.55f      // ... but no more than this share of the wanted boom
-#define STW_PAST 250.0f       // ... and never further than this past the wall
-#define STW_PRE 40.0f         // the rays go this far past the eye: a wall just behind it is known before the eye passes it
-#define STW_FLOOR 22.0f       // nothing opens lower than this above her feet
-#define STW_FRONT 55.0f       // free view: things nearer than this in front of her body's middle open
-#define STW_INSET 60.0f       // a blocking wall's plane moves at most this far towards her (shelves, frames, skirting boards) ...
-#define STW_BACK 35.0f        // ... and never nearer to her middle than this
-#define STW_MID 150.0f        // her body's middle above the feet
-#define STW_CHEST 190.0f
-#define STW_HEAD 300.0f
-#define STW_HIP 90.0f
-#define STW_SIDE 95.0f        // the two side rays start this far beside her
-#define STW_SKIN 28.0f        // bones to skin
-#define STW_MARGIN 22.0f      // skin to the oval
-#define STW_F_IN 1.7f         // Wide: something in the room blocks the view (a pillar)
-#define STW_F_OUT 3.0f        // Wide: the eye stands outside the room
-#define STW_F_FULL 12.0f      // the whole picture: the eye has only just passed the wall
-#define STW_TAU_OPEN 0.085f   // seconds: 95 % open after about 0.25 s
-#define STW_TAU_CLOSE 0.135f  // 95 % closed after about 0.4 s
-#define STW_TAU_BODY 0.10f    // her outline follows her pose without shaking with each step
-#define STW_PLANES 3
+#define STW_KEEP_K 0.55f    // an upright wall leaves the eye this share of the set distance
+#define STW_HALF 0.36f      // the oval's half width, times her height
+#define STW_ABOVE 0.3f      // it reaches this far above her head (times her height) ...
+#define STW_ABOVE_W 0.35f   // ... and this much more for each time it is wider
+#define STW_REACH 1.6f      // at most this far up and down (the picture: -1 .. 1)
+#define STW_NEAREST 90.0f   // no opening when the eye is nearer to her middle than this
+#define STW_FRONT 0.4f      // a free view: the cut lies this share of her height before her middle (at most half the way to the eye)
+#define STW_BEHIND 10.0f    // a wall blocks: the cut lies this far behind her middle, along the wall ...
+#define STW_ASIDE 40.0f     // ... unless the eye is nearer than this to that plane
+#define STW_FULL 0.7f       // the open middle, share of the radius; from there to the edge it closes
+#define STW_SHARE 235       // of 255: how much of the middle goes (a few dots stay)
+#define STW_EASE 0.2f       // the size goes this share of the way in 1/30 s
+#define STW_CHEST 190.0f    // the sight tests' line
+#define STW_CORNERS 24
 
 static int StwFin(float v) { return v == v && v - v == 0.0f; }
 
@@ -60,40 +51,25 @@ static int StwModeOfText(const char *s, int *known)
 }
 
 // ---------------------------------------------------------------- the eye
-static int StwUpright(const float *pl) { return pl[1] * pl[1] < pl[0] * pl[0] + pl[2] * pl[2]; }  // (NaN: 0)
-// 1 = the plane was met at `cross` on something that never opens (a door, a loose thing): the eye may not pass it
-typedef int (*StwThingFn)(void *ctx, const float *cross, const float *plane);
-enum { STWB_NONE, STWB_PAST, STWB_THING, STWB_SLOPE };
-// From S along the unit direction D (wanted length wl, the ray's length wlm), `plane` the first plane met. *res / *hit are CamRay's
-// answers (how far the eye may go; how far it may stand at once): an upright wall of the room lets both grow.
-static int StwBoom(const float *S, const float *D, float wl, float wlm, const float *plane, StwThingFn thing, void *ctx, float *res, float *hit)
+static int StwUpright(const float *pl)  // a wall: one level part of the normal is larger than the vertical one (NaN: 0)
 {
-    float a = plane[0] * S[0] + plane[1] * S[1] + plane[2] * S[2] + plane[3];
-    float v = plane[0] * D[0] + plane[1] * D[1] + plane[2] * D[2], at, keep, cross[3];
-    int k;
-    if (a < 0.0f) a = -a, v = -v;
-    if (!(v < 0.0f) || !(a + v * wlm < 0.0f)) return STWB_NONE;  // the ray never crosses that plane (or NaN)
-    at = a / -v;
-    if (!StwUpright(plane)) return STWB_SLOPE;
-    for (k = 0; k < 3; ++k) cross[k] = S[k] + D[k] * at;
-    if (thing && thing(ctx, cross, plane)) return STWB_THING;
-    keep = STW_KEEP_K * wl < STW_KEEP ? STW_KEEP_K * wl : STW_KEEP;
-    if (keep > at + STW_PAST) keep = at + STW_PAST;
+    const float v = fabsf(pl[1]);
+    return v < fabsf(pl[0]) || v < fabsf(pl[2]);
+}
+// dist = the set distance, wl = the boom's length, plane = the first plane its ray met. *res / *hit are CamRay's answers (how far the eye may
+// go; how far it may stand at once): a wall lets both grow. 1 = it did.
+static int StwBoom(float dist, float wl, const float *plane, float *res, float *hit)
+{
+    float keep = STW_KEEP_K * dist;
+    if (!StwUpright(plane)) return 0;
     if (keep > wl) keep = wl;
-    if (!(keep > *res)) return STWB_NONE;  // the wall is further away than that: CamRay's answer stands
-    *res = keep;
     if (*hit < keep) *hit = keep;
-    return STWB_PAST;
+    if (!(*res < keep)) return 0;
+    *res = keep;
+    return 1;
 }
-// horizontal distance of point p to the line (x0, z0) - (x1, z1): the doors' lines
-static float StwLineDist(const float *p, float x0, float z0, float x1, float z1)
-{
-    const float dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
-    float t = l2 > 1e-6f ? ((p[0] - x0) * dx + (p[2] - z0) * dz) / l2 : 0.0f, ex, ez;
-    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
-    ex = p[0] - (x0 + dx * t), ez = p[2] - (z0 + dz * t);
-    return sqrtf(ex * ex + ez * ez);
-}
+// the camera stands farther back than the first wall on its way (back, wall: from the shoulder)
+static int StwBlocked(float back, float wall) { return back > wall + 1.0f; }
 
 // ---------------------------------------------------------------- matrices
 static int StwInvert(const float *m, double *o)  // Gauss-Jordan with row pivots; 0 = singular
@@ -158,250 +134,148 @@ static int StwClipPlane(const double *inv, const float *pl, float *out)
     for (i = 0; i < 4; ++i) out[i] = (float)(v[i] / m);
     return 1;
 }
-static int StwScreen(const float *m, const float *vp, const float *p, float *x, float *y, float *w)  // vp = x y w h; 0 = behind the eye
+static int StwPoint(const float *m, float x, float y, float z, float *o)  // o = its place in the picture (-1 .. 1, y up) and its depth; 0 = not before the eye
 {
+    const float p[3] = { x, y, z };
     float c[4];
+    int k;
     StwXf(m, p, c);
-    *w = c[3];
-    if (!(c[3] > 1.0f)) return 0;
-    *x = vp[0] + (c[0] / c[3] + 1.0f) * 0.5f * vp[2];
-    *y = vp[1] + (1.0f - c[1] / c[3]) * 0.5f * vp[3];
-    return StwFin(*x) && StwFin(*y);
+    if (!(c[3] >= 1.0f)) return 0;
+    for (k = 0; k < 3; ++k) o[k] = c[k] / c[3];
+    return StwFin(o[0]) && StwFin(o[1]) && StwFin(o[2]);
 }
 
-// ---------------------------------------------------------------- which planes block
-typedef struct {
-    float keep[STW_PLANES + 1][4];  // unit normals; n.p + d >= 0 is kept, the rest may open
-    int n;                         // how many
-    int blocked;                   // 0 a free view (keep[0] = the plane across the view), 1 a wall or a ceiling
-    int outside;                   // the eye stands outside the room (in solid space, or above a ceiling)
-    float past;                    // how far the eye is past the nearest blocking plane (negative: still before it)
-    float wall[4];                 // the wall the chest ray met, not moved, her side positive (StwOpening)
-} StwPlanes;
-// A plane met by a ray that started at her side. Taken when it is upright, she stands clearly inside of it and the eye does not (a pillar's
-// flank, which she stands beside, is refused: it would open the wall behind her too).
-static int StwAddPlane(StwPlanes *w, const float *pl, const float *mid, const float *eye)
+// ---------------------------------------------------------------- how wide
+typedef struct { float open; int thing; } StwSize;  // 0 = she is in plain sight .. 1 = as wide as it gets; a thing stood before her in the picture before
+static void StwSizeStep(StwSize *s, int blocked, float dt)  // once a picture, by real time: the same at 30 and 180 pictures a second
 {
-    const float l = sqrtf(pl[0] * pl[0] + pl[1] * pl[1] + pl[2] * pl[2]);
-    float n[4], her, him, in;
-    int i, k;
-    if (!(l > 1e-6f) || !StwUpright(pl)) return 0;
-    for (k = 0; k < 4; ++k) n[k] = pl[k] / l;
-    her = n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] + n[3];
-    if (her < 0.0f) {
-        for (k = 0; k < 4; ++k) n[k] = -n[k];
-        her = -her;
-    }
-    him = n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2] + n[3];
-    if (!(her > 5.0f) || !(him < STW_PRE)) return 0;
-    if (!w->blocked) memcpy(w->wall, n, sizeof n), w->past = -him, w->n = 0;
-    else if (-him < w->past) w->past = -him;
-    w->blocked = 1;
-    in = her - STW_BACK;
-    in = in < 0.0f ? 0.0f : in > STW_INSET ? STW_INSET : in;
-    n[3] -= in;
-    for (i = 0; i < w->n; ++i)
-        if (w->keep[i][0] * n[0] + w->keep[i][1] * n[1] + w->keep[i][2] * n[2] > 0.999f && fabsf(w->keep[i][3] - n[3]) < 6.0f) return 1;
-    if (w->n >= STW_PLANES) return 1;
-    memcpy(w->keep[w->n++], n, sizeof n);
+    const float to = s->thing || blocked ? 1.0f : 0.0f;
+    if (!(dt > 0.0f)) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;
+    s->open += (to - s->open) * (1.0f - powf(1.0f - STW_EASE, dt * 30.0f));
+    if (!(fabsf(to - s->open) >= 0.01f)) s->open = to;
+    s->thing = 0;
+}
+static float StwWideNow(int mode, const StwSize *s) { return 1.0f + (kStwWide[mode] - 1.0f) * s->open; }
+
+// ---------------------------------------------------------------- one picture
+typedef struct { float x, y, rx, ry; } StwOval;  // in the picture's -1 .. 1, y up
+typedef struct {
+    StwOval o;
+    float wide;
+    float cut[4];  // in clip space: more than 0 is nearer than she is
+} StwView;
+// The cut along the wall that blocks: upright, through a point a little behind her middle. 0 = the eye looks along it.
+static int StwCutWall(const float *m, const float *eye, const float *mid, const float *wall, float *cut)
+{
+    const float l = sqrtf(wall[0] * wall[0] + wall[2] * wall[2]);
+    float pl[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, away;
+    double inv[16];
+    if (!(l > 0.001f)) return 0;
+    pl[0] = wall[0] / l, pl[2] = wall[2] / l;
+    away = pl[0] * (eye[0] - mid[0]) + pl[2] * (eye[2] - mid[2]);
+    if (away < 0.0f) pl[0] = -pl[0], pl[2] = -pl[2], away = -away;  // it looks at the eye
+    if (!(away >= STW_ASIDE)) return 0;
+    pl[3] = STW_BEHIND - pl[0] * mid[0] - pl[2] * mid[2];
+    return StwInvert(m, inv) && StwClipPlane(inv, pl, cut);
+}
+// m = world -> clip of the camera, feet = her place, high = her height, wall = the plane that blocks (NULL: nothing does). 0 = no opening.
+static int StwLookMake(const float *m, const float *eye, const float *feet, float high, float wide, const float *wall, StwView *v)
+{
+    const float mid[3] = { feet[0], feet[1] - 0.5f * high, feet[2] };
+    const float d[3] = { eye[0] - mid[0], eye[1] - mid[1], eye[2] - mid[2] };
+    const float level = sqrtf(d[0] * d[0] + d[2] * d[2]), way = sqrtf(level * level + d[1] * d[1]);
+    const float up = (STW_ABOVE + STW_ABOVE_W * ((wide < 3.2f ? wide : 3.2f) - 1.0f)) * high;
+    float foot[3], head[3], side[3], tip[3], front[3], s, top, bottom, least;
+    if (!(way > STW_NEAREST) || !(level >= 1.0f)) return 0;
+    s = STW_HALF * high * wide / level;
+    if (!StwPoint(m, feet[0], feet[1], feet[2], foot) || !StwPoint(m, feet[0], feet[1] - high, feet[2], head) ||
+        !StwPoint(m, mid[0] + d[2] * s, mid[1], mid[2] - d[0] * s, side)) return 0;
+    v->wide = wide;
+    v->o.x = 0.5f * (foot[0] + head[0]);
+    v->o.rx = fabsf(side[0] - v->o.x);
+    // from her feet (nearer than they are is only the floor) to above her head; seen from high above that point lies behind the eye
+    bottom = foot[1];
+    least = head[1] + 0.3f * (head[1] - bottom);
+    top = StwPoint(m, feet[0], feet[1] - high - up, feet[2], tip) && tip[1] >= least ? tip[1] : least;
+    if (top > STW_REACH) top = STW_REACH;
+    if (bottom < -STW_REACH) bottom = -STW_REACH;
+    v->o.y = 0.5f * (top + bottom), v->o.ry = 0.5f * fabsf(top - bottom);
+    if (wall && StwCutWall(m, eye, mid, wall, v->cut)) return 1;
+    s = STW_FRONT * high;
+    s = (s < 0.5f * way ? s : 0.5f * way) / way;
+    if (!StwPoint(m, mid[0] + d[0] * s, mid[1] + d[1] * s, mid[2] + d[2] * s, front)) return 0;
+    v->cut[0] = v->cut[1] = 0.0f, v->cut[2] = 1.0f, v->cut[3] = -front[2];  // across the view: all of one depth
     return 1;
 }
-// A flat, level room part between the eye and her (the collision has no ceilings): the line eye - chest passes through its box, the box is
-// thin and lies above her head and below the eye. It keeps what is below it.
-static int StwCeiling(const float *lo, const float *hi, const float *eye, const float *chest, float headY)
+
+// ---------------------------------------------------------------- one part
+// Of its box (lo xyz ., hi xyz .; m = the matrix it is drawn with) only the piece counts that lies before the eye and nearer than the cut:
+// 1 = that piece reaches into the oval, the part is drawn in two halves. NULL (no box): 1. *thing is set when it stands whole before her body:
+// not round the eye, not on past her, not much deeper than wide (most parts of a room reach through all of it: their boxes say nothing).
+static int StwInWay(const StwView *v, const float *m, const float *box, int *thing)
 {
-    float t, x, z;
-    if (!(hi[1] - lo[1] < 60.0f) || !(hi[1] < headY) || !(lo[1] > eye[1])) return 0;
-    t = (hi[1] - eye[1]) / (chest[1] - eye[1]);
-    x = eye[0] + (chest[0] - eye[0]) * t, z = eye[2] + (chest[2] - eye[2]) * t;
-    return x >= lo[0] && x <= hi[0] && z >= lo[2] && z <= hi[2];
+    float c[8][4], ahead[8], near_[8], x0 = 9.0f, x1 = -9.0f, y0 = 9.0f, y1 = -9.0f, l = 1e9f, r = -1e9f, w0 = 1e9f, w1 = -1e9f, body;
+    int i, bit, whole = 1;
+    if (!box) return 1;
+    for (i = 0; i < 8; ++i) {
+        const float p[3] = { box[i & 1 ? 4 : 0], box[i & 2 ? 5 : 1], box[i & 4 ? 6 : 2] };
+        StwXf(m, p, c[i]);
+        ahead[i] = c[i][3] - 1.0f;
+        near_[i] = v->cut[0] * c[i][0] + v->cut[1] * c[i][1] + v->cut[2] * c[i][2] + v->cut[3] * c[i][3];
+        if (ahead[i] < 0.0f || near_[i] < 0.0f) whole = 0;
+        l = c[i][0] < l ? c[i][0] : l, r = c[i][0] > r ? c[i][0] : r;
+        w0 = c[i][3] < w0 ? c[i][3] : w0, w1 = c[i][3] > w1 ? c[i][3] : w1;
+    }
+    if (w1 - w0 > 1.5f * (r - l)) whole = 0;
+    for (i = 0; i < 8; ++i)
+        for (bit = 1; bit < 8; bit <<= 1) {  // the twelve edges, each cut to the piece that counts
+            const int j = i | bit;
+            const float *const side[2] = { ahead, near_ };
+            float t[2] = { 0.0f, 1.0f };
+            int k, gone = 0;
+            if (i & bit) continue;
+            for (k = 0; k < 2; ++k) {
+                const float a = side[k][i], b = side[k][j];
+                if (a < 0.0f && b < 0.0f) gone = 1;
+                else if (a < 0.0f) { if (a / (a - b) > t[0]) t[0] = a / (a - b); }
+                else if (b < 0.0f && a / (a - b) < t[1]) t[1] = a / (a - b);
+            }
+            if (gone || t[0] > t[1]) continue;
+            for (k = 0; k < 2; ++k) {
+                const float w = c[i][3] + (c[j][3] - c[i][3]) * t[k];
+                const float x = (c[i][0] + (c[j][0] - c[i][0]) * t[k]) / w, y = (c[i][1] + (c[j][1] - c[i][1]) * t[k]) / w;
+                x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1, y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+            }
+        }
+    if (y0 > v->o.y + v->o.ry || y1 < v->o.y - v->o.ry) return 0;
+    body = 0.5f * v->o.rx / v->wide;
+    if (whole && x0 < v->o.x + body && x1 > v->o.x - body && y0 < v->o.y && y1 > v->o.y) *thing = 1;
+    return x0 < v->o.x + v->o.rx && x1 > v->o.x - v->o.rx;
 }
-static void StwAddCeiling(StwPlanes *w, float y, const float *eye)  // y = the part's lower face
+
+// ---------------------------------------------------------------- the pattern
+// an 8 x 8 tile of ordered thresholds 1 .. 253: a pixel goes when its share (0 .. 255) + threshold reaches 255
+static unsigned char StwThreshold(int x, int y)
 {
-    if (!w->blocked) w->n = 0, w->past = y - eye[1];
-    w->blocked = 1, w->outside = 1;
-    if (w->n >= STW_PLANES) return;
-    w->keep[w->n][0] = w->keep[w->n][2] = 0.0f, w->keep[w->n][1] = 1.0f, w->keep[w->n][3] = -(y + 6.0f);
-    ++w->n;
+    int v = 0, b;
+    for (b = 0; b < 3; ++b) v = v << 2 | (((x ^ y) >> b & 1) << 1 | (y >> b & 1));
+    return (unsigned char)(v * 4 + 1);
 }
-static void StwFreeView(StwPlanes *w, const float *mid, const float *eye)  // nothing blocks: the plane across the view, just in front of her
+
+// ---------------------------------------------------------------- "is it in sight" tests
+// where the line her chest - the eye goes through the wall that blocks, a little on her side: those tests start there while the eye is past it
+static int StwOpening(const float *wall, const float *chest, const float *eye, float *out)
 {
-    float f[3], l;
+    const float n = sqrtf(wall[0] * wall[0] + wall[1] * wall[1] + wall[2] * wall[2]);
+    float a = wall[0] * chest[0] + wall[1] * chest[1] + wall[2] * chest[2] + wall[3];
+    float b = wall[0] * eye[0] + wall[1] * eye[1] + wall[2] * eye[2] + wall[3], t;
     int k;
-    for (k = 0; k < 3; ++k) f[k] = mid[k] - eye[k];
-    l = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
-    if (!(l > 1.0f)) l = 1.0f;
-    for (k = 0; k < 3; ++k) w->keep[0][k] = f[k] / l;
-    w->keep[0][3] = -(w->keep[0][0] * mid[0] + w->keep[0][1] * mid[1] + w->keep[0][2] * mid[2]) + STW_FRONT;
-    w->n = 1, w->blocked = w->outside = 0, w->past = -1e9f;
-}
-// where the line her chest - the eye goes through the blocking wall, a little on her side: sight tests start there while the eye is past it
-static int StwOpening(const StwPlanes *w, const float *chest, const float *eye, float *out)
-{
-    const float a = w->wall[0] * chest[0] + w->wall[1] * chest[1] + w->wall[2] * chest[2] + w->wall[3];
-    const float b = w->wall[0] * eye[0] + w->wall[1] * eye[1] + w->wall[2] * eye[2] + w->wall[3];
-    float t;
-    int k;
-    if (!w->blocked || !(a > 0.0f) || !(b < 0.0f)) return 0;
-    t = (a - 5.0f) / (a - b);
+    if (a < 0.0f) a = -a, b = -b;
+    if (!(n > 1e-6f) || !(a > 0.0f) || !(b < 0.0f)) return 0;
+    t = (a - 5.0f * n) / (a - b);
     if (!(t > 0.0f)) t = 0.0f;
     for (k = 0; k < 3; ++k) out[k] = chest[k] + (eye[k] - chest[k]) * t;
     return 1;
-}
-
-// ---------------------------------------------------------------- how large
-static float StwTarget(int mode, const StwPlanes *w)  // times her outline
-{
-    float f = 1.0f, g;
-    if (mode == STW_WIDE && w->blocked && w->past > -STW_PRE) f = w->outside ? STW_F_OUT : STW_F_IN;
-    if (w->blocked && w->outside) {  // only just past the wall: the whole picture, shrinking until 150 past it (no step as the eye passes)
-        g = 1.0f - (w->past - 20.0f) / 130.0f;
-        g = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g;
-        g = g * g * (3.0f - 2.0f * g);
-        f += (STW_F_FULL - f) * g;
-    }
-    return f;
-}
-// exponential, so the same after the same time at any frame rate; dt is cut at 0.1 s
-static float StwEase(float x, float to, float dt, float tau)
-{
-    if (!StwFin(x) || !StwFin(to)) return to == to ? to : 1.0f;
-    dt = !(dt > 0.0f) ? 0.0f : dt > 0.1f ? 0.1f : dt;
-    x += (to - x) * (1.0f - expf(-dt / tau));
-    return fabsf(to - x) < 1e-3f ? to : x;
-}
-static float StwEaseOpen(float x, float to, float dt) { return StwEase(x, to, dt, to > x ? STW_TAU_OPEN : STW_TAU_CLOSE); }
-// one step of the size. While the eye stands just past the wall (or about to) that wall fills the picture: it opens at once there, which
-// is the smooth way: the picture before the wall came in between goes on. Further out, and by a pillar, it grows and shrinks in time.
-static float StwStep(float x, float to, float dt, const StwPlanes *w)
-{
-    if (w->blocked && w->outside && w->past < 150.0f && to > x) return to;
-    return StwEaseOpen(x, to, dt);
-}
-
-// her outline: how far she reaches left, right, up, down of her middle, in world units on the screen (from this frame's bones)
-typedef struct { float l, r, t, b; } StwBody;
-static const StwBody kStwStand = { 45.0f, 45.0f, 180.0f, 150.0f };  // no bones: a standing person
-typedef struct { float cx, cy, rx, ry; } StwOval;  // pixels
-// pixels a world unit at view depth w (kx, ky)
-static void StwScale(const float *m, const float *vp, float w, float *kx, float *ky)
-{
-    *kx = sqrtf(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]) * 0.5f * vp[2] / w;
-    *ky = sqrtf(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]) * 0.5f * vp[3] / w;
-}
-static int StwBodyFit(const float *m, const float *vp, const float *mid, const float (*bone)[3], int n, StwBody *o)  // 1 = from the bones
-{
-    float ax, ay, w, kx, ky, x, y, bw;
-    int i, got = 0;
-    *o = kStwStand;
-    if (!StwScreen(m, vp, mid, &ax, &ay, &w)) return 0;
-    StwScale(m, vp, w, &kx, &ky);
-    if (!(kx > 0.0f) || !(ky > 0.0f)) return 0;
-    for (i = 0; i < n; ++i) {
-        float l, r, t, b;
-        if (!StwScreen(m, vp, bone[i], &x, &y, &bw)) return 0;
-        l = (ax - x) / kx, r = -l, t = (ay - y) / ky, b = -t;
-        if (!got) o->l = l, o->r = r, o->t = t, o->b = b;
-        if (l > o->l) o->l = l;
-        if (r > o->r) o->r = r;
-        if (t > o->t) o->t = t;
-        if (b > o->b) o->b = b;
-        got = 1;
-    }
-    if (n < 4 || !(o->l + o->r < 600.0f) || !(o->t + o->b < 700.0f)) {
-        *o = kStwStand;
-        return 0;
-    }
-    return 1;
-}
-static void StwBodyEase(StwBody *b, const StwBody *to, float dt)
-{
-    b->l = StwEase(b->l, to->l, dt, STW_TAU_BODY), b->r = StwEase(b->r, to->r, dt, STW_TAU_BODY);
-    b->t = StwEase(b->t, to->t, dt, STW_TAU_BODY), b->b = StwEase(b->b, to->b, dt, STW_TAU_BODY);
-}
-// f = StwTarget's factor (eased), rim = the soft rim's share of the radius: her outline stays inside the open middle
-static int StwMakeOval(const float *m, const float *vp, const float *mid, const StwBody *b, float f, float rim, StwOval *o)
-{
-    const float g = 1.0f / (1.0f - 0.5f * rim), fy = 1.0f + (f - 1.0f) * 0.6f;  // (wider rather than taller: a room is wide)
-    float ax, ay, w, kx, ky, lim;
-    if (!StwScreen(m, vp, mid, &ax, &ay, &w)) return 0;
-    StwScale(m, vp, w, &kx, &ky);
-    o->cx = ax + 0.5f * (b->r - b->l) * kx, o->cy = ay + 0.5f * (b->b - b->t) * ky;
-    o->rx = (0.5f * (b->l + b->r) + STW_SKIN + STW_MARGIN) * f * g * kx;
-    o->ry = (0.5f * (b->t + b->b) + STW_SKIN + STW_MARGIN) * fy * g * ky;
-    lim = 4.0f * (vp[2] > vp[3] ? vp[2] : vp[3]);
-    if (o->rx > lim) o->rx = lim;
-    if (o->ry > lim) o->ry = lim;
-    return o->rx >= 2.0f && o->ry >= 2.0f && StwFin(o->cx) && StwFin(o->cy);
-}
-
-// ---------------------------------------------------------------- one room part
-enum { STWP_PLAIN, STWP_CUT, STWP_CUT_FLOOR };  // CUT_FLOOR: it also reaches below the floor level: a third piece
-// lo / hi: its box (world); NULL = not known: always cut (the pieces are right whatever its place). Drawn as ever when nothing of it can
-// open: all of it kept, all below the floor level, or off the oval on the screen.
-static int StwPart(const float *m, const float *vp, const StwPlanes *w, float floorY, const StwOval *o, const float *lo, const float *hi)
-{
-    float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
-    int i, k, whole = 1, off = 1;
-    if (!lo || !hi) return STWP_CUT_FLOOR;
-    if (!(lo[1] < floorY)) return STWP_PLAIN;
-    for (k = 0; k < w->n; ++k)
-        for (i = 0; i < 8 && whole; ++i) {
-            const float px = i & 1 ? hi[0] : lo[0], py = i & 2 ? hi[1] : lo[1], pz = i & 4 ? hi[2] : lo[2];
-            if (!(w->keep[k][0] * px + w->keep[k][1] * py + w->keep[k][2] * pz + w->keep[k][3] >= 0.0f)) whole = 0;
-        }
-    if (whole) return STWP_PLAIN;
-    for (i = 0; i < 8 && off; ++i) {
-        const float p[3] = { i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2] };
-        float x, y, d;
-        if (!StwScreen(m, vp, p, &x, &y, &d)) off = 0;  // a corner behind the eye: its place on the screen is not known
-        else {
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
-            if (y < y0) y0 = y;
-            if (y > y1) y1 = y;
-        }
-    }
-    if (off && (x1 < o->cx - o->rx || x0 > o->cx + o->rx || y1 < o->cy - o->ry || y0 > o->cy + o->ry)) return STWP_PLAIN;
-    return hi[1] > floorY ? STWP_CUT_FLOOR : STWP_CUT;
-}
-// 1 = a point (world) of a room part is taken away: the rule the device's planes and marks carry out (tests and stills)
-static int StwOpens(const StwPlanes *w, float floorY, const float *p)
-{
-    int k;
-    if (!(p[1] < floorY)) return 0;
-    for (k = 0; k < w->n; ++k)
-        if (w->keep[k][0] * p[0] + w->keep[k][1] * p[1] + w->keep[k][2] * p[2] + w->keep[k][3] < 0.0f) return 1;
-    return 0;
-}
-
-// ---------------------------------------------------------------- the rim, for each look
-enum { STWL_PLAIN, STWL_THERMAL, STWL_NV, STWL_MONO, STWL_HARD, STWL_DOF, STWL_N };
-enum { STWX_DOTS, STWX_LINES, STWX_N };
-typedef struct { float rim; int tex, cell; } StwRim;  // rim = share of the radius (0 = one clean line); cell = pixels a dot at 1080 lines
-static const StwRim kStwRim[STWL_N] = {
-    { 0.30f, STWX_DOTS, 1 },   // the plain picture: a fine dotted rim
-    { 0.12f, STWX_DOTS, 3 },   // Thermal Vision: coarse blocks, as the sensor's pixels
-    { 0.15f, STWX_LINES, 2 },  // Night Vision: the tube's lines run out into the opening
-    { 0.10f, STWX_DOTS, 1 },   // Night Mono, Infrared: a narrow grain (the dots are bright there)
-    { 0.0f, STWX_DOTS, 1 },    // Spirit Vision, Memo Sketch: they draw lines at the picture's edges: dots would be a cloud of lines
-    { 0.12f, STWX_DOTS, 1 },   // Depth of Field on: narrow (its blur goes by each pixel's depth)
-};
-static int StwCell(int cell, float h) { const int k = (int)(h / 1080.0f + 0.5f); return cell * (k < 1 ? 1 : k); }
-// an 8 x 8 tile of thresholds 0 .. 63/64 (x 255): a pixel is open when cover + threshold reaches 1, so a share `cover` of them is
-static unsigned char StwThreshold(int tex, int x, int y)
-{
-    int v = 0, b;
-    x &= 7, y &= 7;
-    if (tex == STWX_LINES) v = (((y & 1) << 2 | (y & 2) | (y >> 2 & 1)) * 8) + ((x * 5 + y * 3) & 7);  // line after line, a little frayed
-    else
-        for (b = 0; b < 3; ++b) v = v << 2 | ((((x ^ y) >> b) & 1) << 1 | ((y >> b) & 1));  // ordered dots (Bayer)
-    return (unsigned char)(v * 255 / 64);
-}
-static float StwCover(const StwOval *o, float rim, float x, float y)  // 0 closed .. 1 open
-{
-    const float dx = (x - o->cx) / o->rx, dy = (y - o->cy) / o->ry, r = sqrtf(dx * dx + dy * dy);
-    if (rim <= 0.0f) return r <= 1.0f ? 1.0f : 0.0f;
-    return r <= 1.0f - rim ? 1.0f : r >= 1.0f ? 0.0f : (1.0f - r) / rim;
 }
 #endif

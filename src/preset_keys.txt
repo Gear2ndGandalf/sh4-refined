@@ -120,10 +120,13 @@
 [HUD] ColourLine
 [HUD] ColourRing
 [HUD] ExamineIcon
+[HUD] ItemCursor
+[HUD] Look
 [HUD] Opacity
 [HUD] RegenEffect
 [HUD] Size
 [HUD] Style
+[HUD] WeaponCursor
 [Input] MapShortcut
 [Input] OmniMove
 [Input] Vibration
@@ -204,6 +207,7 @@
 [Room302] WalkSpeed
 [ScreenEffects] Bloom
 [ScreenEffects] Cutscenes
+[ScreenEffects] DarkLevel
 [ScreenEffects] Darkness
 [ScreenEffects] DofCutscene
 [ScreenEffects] DofPlay
@@ -222,6 +226,7 @@
 [ScreenEffects] FogWeight
 [ScreenEffects] FogWisps
 [ScreenEffects] Grading
+[ScreenEffects] Lantern
 [ScreenEffects] Lens
 [ScreenEffects] NoiseColour
 [ScreenEffects] NoiseStrength

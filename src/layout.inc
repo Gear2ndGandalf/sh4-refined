@@ -43,19 +43,22 @@ typedef char OlIdsFit[LP_MAX <= 50 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1]
 // index i answers id MSG_V54 + i below 192 and MSG_V65 + 256 + (i - 192) from there (Ol4Id / Ol4Text)
 // v3.81.1: + MSG_V64 + 0 .. 111 (that block was never used: 256 -> 368). v3.81.0 handed out more than 256 texts (the units
 // outside this file pool their words too) and every text past the end showed text 0 (the Monitor row's grey line).
-#define OL4_N 368
+// v3.91 LANT: + MSG_V91 + 0 .. 31 (368 -> 400: the lantern's seven texts left 3 free)
+#define OL4_N 400
 #define OL4_LOW 192  // MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63: one run of ids
 #define OL4_MID 256  // MSG_V65 + 256 .. 319
+#define OL4_TOP 368  // MSG_V64 + 0 .. 111; from here MSG_V91
 typedef char Ol4PoolFits[MSG_V55 == MSG_V54 + 128 && MSG_V56 == MSG_V55 + 64 && OL4_LOW == 128 + 64 && OL4_MID == OL4_LOW + 64 &&
-                         V65_OL4X0 + (OL4_MID - OL4_LOW) == 320 && MSG_V65 == MSG_V64 + 112 && OL4_N == OL4_MID + 112 ? 1 : -1];
+                         V65_OL4X0 + (OL4_MID - OL4_LOW) == 320 && MSG_V65 == MSG_V64 + 112 && OL4_TOP == OL4_MID + 112 && MSG_END - MSG_V91 == OL4_N - OL4_TOP ? 1 : -1];
 static BYTE g_txtOl4[OL4_N][112];  // v3.66 PK366: 112 (was 96: 92 characters; Gameplay > About's line has about 100, wrapped by descfit.inc)
 static const char *g_ol4Src[OL4_N];
 static int g_ol4Used, g_ol4Full;
 static const BYTE g_ol4Empty[4] = { 0x00, 0x80, 0xFF, 0xFF };  // an id of the block not handed out: an empty text
-static int Ol4Id(int i) { return i < OL4_LOW ? MSG_V54 + i : i < OL4_MID ? MSG_V65 + V65_OL4X0 + (i - OL4_LOW) : MSG_V64 + (i - OL4_MID); }
+static int Ol4Id(int i) { return i < OL4_LOW ? MSG_V54 + i : i < OL4_MID ? MSG_V65 + V65_OL4X0 + (i - OL4_LOW) : i < OL4_TOP ? MSG_V64 + (i - OL4_MID) : MSG_V91 + (i - OL4_TOP); }
 static const BYTE *Ol4Text(int id)
 {
-    const int i = id >= MSG_V64 && id < MSG_V65 ? OL4_MID + (id - MSG_V64)
+    const int i = id >= MSG_V91 && id < MSG_END ? OL4_TOP + (id - MSG_V91)
+                : id >= MSG_V64 && id < MSG_V65 ? OL4_MID + (id - MSG_V64)
                 : id >= MSG_V65 + V65_OL4X0 && id < MSG_V65 + V65_OL4X0 + (OL4_MID - OL4_LOW) ? OL4_LOW + id - (MSG_V65 + V65_OL4X0)
                 : id >= MSG_V54 && id < MSG_V54 + OL4_LOW ? id - MSG_V54 : -1;
     return i >= 0 && i < g_ol4Used ? g_txtOl4[i] : g_ol4Empty;
@@ -394,6 +397,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_FOGWISP: *a = FxrIn2; break;   // v3.84 PAGE: Effects > Environment > Fog > Wisps, Ground Fog, In Cutscenes (fxrows.inc)
     case OLS_FOGGROUND: *a = FxrIn3; break;
     case OLS_FOGCUT: *a = FxrIn4; break;
+    case OLS_LANTERN: *a = FxrIn5; break;   // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc)
     case OLS_MOUSECAM: *a = CmIn0; break;   // v3.84 MC: Controls > Camera > Steering > Mouse Camera / Sensitivity (camera.inc)
     case OLS_MOUSESENS: *a = CmIn1; break;
     case OLS_SEETHRU: *a = StwIn; break;     // v3.89 W: Controls > Camera > Steering > See Through Walls (walls.inc)
@@ -407,6 +411,9 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_HUDREGEN: *a = HstIn7; break;
     case OLS_HUDBELT: *a = HstIn8; break;
     case OLS_HUDEYE: *a = HstIn9; break;
+    case OLS_HUDWCUR: *a = HstIn10; break;  // v3.91 LOOK
+    case OLS_HUDICUR: *a = HstIn11; break;
+    case OLS_HUDLOOK: *a = HstIn12; break;
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -439,11 +446,13 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_FOGWISP: FxrFillRow(FXR_WISPS, r, label); return 1;  // v3.84 PAGE (fxrows.inc)
     case OLS_FOGGROUND: FxrFillRow(FXR_GROUND, r, label); return 1;
     case OLS_FOGCUT: FxrFillRow(FXR_CUT, r, label); return 1;
+    case OLS_LANTERN: FxrFillRow(FXR_LANT, r, label); return 1;  // v3.91 LANT
     case OLS_MOUSECAM: CmFillRow(0, r, label); return 1;   // v3.84 MC (camera.inc)
     case OLS_MOUSESENS: CmFillRow(1, r, label); return 1;
     case OLS_SEETHRU: StwFillRow(r, label); return 1;       // v3.89 W (walls.inc)
     case OLS_HUDSTYLE: case OLS_HUDCOLOUR: case OLS_HUDLINE: case OLS_HUDRING: case OLS_HUDSIZE: HstFillRow(s - OLS_HUDSTYLE, r, label); return 1;  // v3.86 U6 (hudset.inc; the order of HUDR_*)
     case OLS_HUDOPAC: case OLS_HUDCHARGE: case OLS_HUDREGEN: case OLS_HUDBELT: case OLS_HUDEYE: HstFillRow(s - OLS_HUDSTYLE, r, label); return 1;
+    case OLS_HUDWCUR: case OLS_HUDICUR: case OLS_HUDLOOK: HstFillRow(s - OLS_HUDSTYLE, r, label); return 1;  // v3.91 LOOK
     }
     return 0;
 }
@@ -478,11 +487,13 @@ static int OlSrcChanged(int s)
     case OLS_FOGWISP: return FxrRowChanged(FXR_WISPS);  // v3.84 PAGE
     case OLS_FOGGROUND: return FxrRowChanged(FXR_GROUND);
     case OLS_FOGCUT: return FxrRowChanged(FXR_CUT);
+    case OLS_LANTERN: return FxrRowChanged(FXR_LANT);  // v3.91 LANT
     case OLS_MOUSECAM: return CmRowChanged(0);   // v3.84 MC
     case OLS_MOUSESENS: return CmRowChanged(1);
     case OLS_SEETHRU: return StwRowChanged();     // v3.89 W
     case OLS_HUDSTYLE: case OLS_HUDCOLOUR: case OLS_HUDLINE: case OLS_HUDRING: case OLS_HUDSIZE: return HstRowChanged(s - OLS_HUDSTYLE);  // v3.86 U6 (hudset.inc)
     case OLS_HUDOPAC: case OLS_HUDCHARGE: case OLS_HUDREGEN: case OLS_HUDBELT: case OLS_HUDEYE: return HstRowChanged(s - OLS_HUDSTYLE);
+    case OLS_HUDWCUR: case OLS_HUDICUR: case OLS_HUDLOOK: return HstRowChanged(s - OLS_HUDSTYLE);  // v3.91 LOOK
     case OLS_HBPLACE: return HbxRowChanged(HBX_PLACE);
     }
     return -1;

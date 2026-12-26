@@ -54,13 +54,13 @@ static void TestSub(void)
     for (k = 0; k < SUB_N; ++k) g_sub[k] = kSubStock[k];
     M(0x5D524C) = 1280, M(0x5D5250) = 720, g_mhSize = 100, M(0x1236D4C) = 6;
     M(0x1261C14) = 0x11223344, M(0x1261C18) = 0x55667788, M(0x1261C1C) = 0x12;
-    Menu(MFP_SETTINGS, "Subtitle Size");
+    Menu(MFP_SOUND, "Subtitle Size");
     CK(Frame1() == 1 && !strcmp(g_lay.text, "Subtitles look like this.") && g_lay.y == 424 && g_lay.va == 2 && g_lay.alpha == 0x80 && g_lay.colour == 0x808080, "Subtitle Size: %d line(s) \"%s\" at %d, %d, colour %lX", g_lay.n, g_lay.text, g_lay.x, g_lay.y, g_lay.colour);
     CK(g_lay.x < 256 && g_lay.x > 0, "left of a window at the right: x %d", g_lay.x);
     CK(M(0x1261C14) == 0x11223344 && M(0x1261C18) == 0x55667788 && M(0x1261C1C) == 0x12, "the text's colours are the game's again");
     x0 = g_lay.x, g_mhUi.px = 0.0f, Frame1(); CK(g_lay.n == 1 && g_lay.x > 512 - x0 - 4 && g_lay.x > 256, "the window at the left: the line at the right (x %d, was %d)", g_lay.x, x0); g_mhUi.px = 1.0f;
     // every colour, with an effect set: the line stands still and keeps its edge
-    Menu(MFP_SETTINGS, "Subtitle Colour");
+    Menu(MFP_SOUND, "Subtitle Colour");
     for (i = 0; i < kSubCount[SUB_COLOUR]; ++i) {
         g_sub[SUB_COLOUR] = i, g_sub[SUB_EDGE] = 2, g_sub[SUB_EFFECT] = SFX_EMBERS;
         CK(Frame1() == 1 && g_lay.colour == kSubRgb[i], "colour %d: %lX", i, g_lay.colour);
@@ -68,8 +68,8 @@ static void TestSub(void)
     }
     CK(g_sub[SUB_EFFECT] == SFX_EMBERS && !g_subExitOn, "the setting stays"); g_sub[SUB_EFFECT] = SFX_NONE, g_sub[SUB_EDGE] = 0;
     // only for its rows, only while the menu shows them, never over a real line or a film
-    Menu(MFP_SETTINGS, "Subtitle Size"), CK(Frame1() == 1, "again");
-    g_mhUi.focus = RowOf("Subtitle Size") + 4, CK(!Frame1(), "another row"), Menu(MFP_SETTINGS, "Subtitle Size");
+    Menu(MFP_SOUND, "Subtitle Size"), CK(Frame1() == 1, "again");
+    g_mhUi.focus = RowOf("Subtitle Size") + 4, CK(!Frame1(), "another row"), Menu(MFP_SOUND, "Subtitle Size");
     g_mhUi.hide = 1, CK(!Frame1(), "H"), g_mhUi.hide = 0;
     M(0x108CF60) = 7, CK(!Frame1(), "a real line is up"), M(0x108CF60) = 0;
     *(BYTE *)0x12A1DA6 = 1, CK(!Frame1(), "a film"), *(BYTE *)0x12A1DA6 = 0;
@@ -80,7 +80,7 @@ static void TestSub(void)
     for (i = 0; i < 9; ++i) for (k = 0; k < 4; ++k) {
         MfGeo g; float sx, w, px;
         M(0x5D524C) = kS[i].w, M(0x5D5250) = kS[i].h, g_mhSize = kS[i].size, g_sub[SUB_SIZE] = k, g_haveConsts = 1, g_scale2d = (float)kS[i].w / kS[i].h * 0.75f;
-        Menu(MFP_SETTINGS, "Subtitle Size"), MhGeo(&g);
+        Menu(MFP_SOUND, "Subtitle Size"), MhGeo(&g);
         CK(Frame1() == 1, "%d x %d", kS[i].w, kS[i].h);
         sx = kS[i].w / (512.0f * HwS()), w = (g_lay.lines == 2 ? 14 : (float)strlen(g_lay.text)) * 12.5f / 1.25f * kSubScale[k] * sx, px = 0.5f * kS[i].w + (g_lay.x - 256) * sx;
         CK(strlen(g_lay.text) == 8 || (px - 0.5f * w >= -1 && px + 0.5f * w <= g.win.x + 1), "%d x %d at %d %%, size %d: \"%s\" %.0f .. %.0f, window from %.0f", kS[i].w, kS[i].h, kS[i].size, k, g_lay.text, px - 0.5f * w, px + 0.5f * w, g.win.x);
@@ -90,7 +90,7 @@ static void TestSub(void)
     }
     g_sub[SUB_SIZE] = 1, M(0x5D524C) = 1280, M(0x5D5250) = 720, g_mhSize = 100, g_scale2d = 4.0f / 3.0f;
 #ifndef MENUPV_BASE
-    Menu(MFP_SETTINGS, "Subtitle Size"), g_layBoom = 1, Frame1(), CK(!g_subPlain, "a fault"), g_layBoom = 0, CK(!Frame1(), "... none for the session");
+    Menu(MFP_SOUND, "Subtitle Size"), g_layBoom = 1, Frame1(), CK(!g_subPlain, "a fault"), g_layBoom = 0, CK(!Frame1(), "... none for the session");
 #endif
     g_mhSt.st = MFS_CLOSED;
 }

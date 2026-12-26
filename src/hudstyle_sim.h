@@ -1712,6 +1712,33 @@ static float HstIconDist(int icon, float x, float y)   // the signed distance to
         e = HstMinF(HstIcArc(x, y, 12.0f, 7.8f, 3.9f, -0.5f * HST_PI, 0.5f * HST_PI), HstMinF(HstIcSeg(x, y, 8.1f, 7.8f, 8.1f, 10.4f), HstIcSeg(x, y, 15.9f, 7.8f, 15.9f, 10.4f)));
         return HstMinF(d, e - 1.05f);
     case HSI_CHECK: return HstMinF(HstIcSeg(x, y, 4.8f, 12.8f, 9.8f, 17.8f), HstIcSeg(x, y, 9.8f, 17.8f, 19.4f, 6.6f)) - 1.3f;
+    case HSI_BLADES:                                  // v3.91 TABS: two crossed swords, points up
+        for (i = 0; i < 2; ++i) {
+            const float px = i ? 24.0f - x : x;       // (the second is the first in a mirror)
+            e = HstMinF(HstIcTri(px, y, 3.4f, 3.4f, 7.3f, 4.7f, 4.7f, 7.3f), HstIcSeg(px, y, 5.6f, 5.6f, 16.4f, 16.4f) - 1.15f);  // the point, the blade
+            e = HstMinF(e, HstIcSeg(px, y, 13.7f, 19.1f, 19.1f, 13.7f) - 0.95f);                     // the guard
+            e = HstMinF(e, HstMinF(HstIcSeg(px, y, 16.4f, 16.4f, 19.0f, 19.0f) - 0.95f, HstIcDot(px, y, 19.6f, 19.6f) - 1.6f));  // grip, pommel
+            d = HstMinF(d, e);
+        }
+        return d;
+    case HSI_DIE:                                     // a die showing five
+        d = fabsf(HstIcBox(x, y, 12.0f, 12.0f, 8.4f, 8.4f, 2.6f)) - hw;
+        d = HstMinF(d, HstIcDot(x, y, 12.0f, 12.0f) - 1.45f);
+        return HstMinF(d, HstIcDot(12.0f + fabsf(x - 12.0f), 12.0f + fabsf(y - 12.0f), 15.9f, 15.9f) - 1.45f);
+    case HSI_WAVES:                                   // three waves: fog
+        for (i = 0; i < 12; ++i) {                    // (12 straight pieces a wave, one and a half waves wide)
+            const float a = 4.2f + 1.3f * (float)i, b = a + 1.3f;
+            const float ya = 1.7f * sinf((float)i * HST_PI / 4.0f), yb = 1.7f * sinf((float)(i + 1) * HST_PI / 4.0f);
+            d = HstMinF(d, HstIcSeg(x, y, a, 5.8f - ya, b, 5.8f - yb));
+            d = HstMinF(d, HstIcSeg(x, y, a, 12.0f - ya, b, 12.0f - yb));
+            d = HstMinF(d, HstIcSeg(x, y, a, 18.2f - ya, b, 18.2f - yb));
+        }
+        return d - 1.05f;
+    case HSI_SPEAKER:                                 // a loudspeaker and two arcs of sound
+        d = HstMaxF(HstIcTri(x, y, 1.6f, 12.0f, 12.0f, 3.9f, 12.0f, 20.1f), 6.0f - x);
+        d = HstMinF(d, HstIcBox(x, y, 5.6f, 12.0f, 2.4f, 3.3f, 0.6f));
+        d = HstMinF(d, HstIcArc(x, y, 12.4f, 12.0f, 3.7f, 0.5f * HST_PI - 0.85f, 0.5f * HST_PI + 0.85f) - hw);
+        return HstMinF(d, HstIcArc(x, y, 12.4f, 12.0f, 7.6f, 0.5f * HST_PI - 0.85f, 0.5f * HST_PI + 0.85f) - hw);
     }
     return 99.0f;
 }

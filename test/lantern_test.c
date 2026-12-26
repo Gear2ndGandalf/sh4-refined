@@ -1,0 +1,330 @@
+// lantern_test.c: v3.91 LANT: the lantern (lantern.inc) and its row, over the whole mod source; SH4Refined.ini is a list in memory. The game's
+// memory 0x400000..0x1400000 is a block with the stock exe's sections in it (the program starts itself a second time to get it), so the shadow code
+// is the game's own: ModelDrawShadow 0x55C860, the light choice 0x55D500 with its sorting, the composite's gate 0x55F660. Stand-ins in the exe:
+// 0x55C090 (the figure's place: read from model + 0x10), 0x424E80 (the volume: notes light and length), 0x55F757 (the composite: counts).
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+static BOOL TestWpps(const char *sect, const char *key, const char *val, const char *path);
+static DWORD TestGpps(const char *sect, const char *key, const char *def, char *out, DWORD n, const char *path);
+static UINT TestGpi(const char *sect, const char *key, int def, const char *path);
+#define GetPrivateProfileIntA TestGpi
+#undef WritePrivateProfileStringA
+#undef GetPrivateProfileStringA
+#define WritePrivateProfileStringA TestWpps
+#define GetPrivateProfileStringA TestGpps
+#include "../src/sh4windowmod.c"
+
+static int g_bad, g_n;
+#define CK(c, ...) do { ++g_n; if (!(c)) { ++g_bad; if (g_bad < 60) { printf("BAD line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
+static struct { char s[32], k[48], v[128]; int on; } g_ini[600];
+static int IniAt(const char *s, const char *k)
+{
+    int i;
+    for (i = 0; i < 600; ++i)
+        if (g_ini[i].on && !_stricmp(g_ini[i].s, s) && !_stricmp(g_ini[i].k, k)) return i;
+    return -1;
+}
+static BOOL TestWpps(const char *sect, const char *key, const char *val, const char *path)
+{
+    int i;
+    (void)path;
+    if (!sect) return TRUE;
+    if (!key) { for (i = 0; i < 600; ++i) if (g_ini[i].on && !_stricmp(g_ini[i].s, sect)) g_ini[i].on = 0; return TRUE; }
+    i = IniAt(sect, key);
+    if (!val) { if (i >= 0) g_ini[i].on = 0; return TRUE; }
+    if (i < 0) for (i = 0; i < 599 && g_ini[i].on; ++i) {}
+    g_ini[i].on = 1, strcpy_s(g_ini[i].s, 32, sect), strcpy_s(g_ini[i].k, 48, key), strncpy_s(g_ini[i].v, 128, val, _TRUNCATE);
+    return TRUE;
+}
+static DWORD TestGpps(const char *sect, const char *key, const char *def, char *out, DWORD n, const char *path)
+{
+    const int i = sect && key ? IniAt(sect, key) : -1;
+    (void)path;
+    strncpy_s(out, n, i >= 0 ? g_ini[i].v : def ? def : "", _TRUNCATE);
+    return (DWORD)strlen(out);
+}
+static const char *Ini(const char *k) { const int i = IniAt("ScreenEffects", k); return i < 0 ? "(none)" : g_ini[i].v; }
+static void SetKey(const char *k, const char *v) { TestWpps("ScreenEffects", k, v, ""); }
+
+static UINT TestGpi(const char *sect, const char *key, int def, const char *path) { const int i = IniAt(sect, key); (void)path; return i < 0 ? (UINT)def : (UINT)atoi(g_ini[i].v); }
+static BYTE __declspec(align(16)) g_mod[4][0x100];
+static float __declspec(align(16)) g_mats[36][16];
+static BYTE g_skel[0x40];
+static int g_vols, g_comps;
+static DWORD g_volLight, g_volLen;
+static void __cdecl Volume(void *sh) { (void)sh; g_volLight = *(DWORD *)0xF2A850, g_volLen = *(DWORD *)0xF2A86C; if (g_volLight) ++g_vols; }
+static float Len(void) { float f; memcpy(&f, &g_volLen, 4); return f; }
+#define P 0x10A0F20
+#define D(a) (*(DWORD *)(ULONG_PTR)(a))
+#define F(a) ((float *)(ULONG_PTR)(a))
+static void Bone(int i, float x, float up, float z) { g_mats[i][12] = F(0x10A0F60)[0] + x, g_mats[i][13] = F(0x10A0F60)[1] - up, g_mats[i][14] = F(0x10A0F60)[2] + z; }
+static void Body(float w)  // standing, her left at -x
+{
+    Bone(8, 0, 190, 0), Bone(9, 0, 230, 0), Bone(11, 0, 285, 0), Bone(5, -w / 2, 165, 0), Bone(6, -w / 2, 80, 0), Bone(7, -w / 2, 10, 0), Bone(2, w / 2, 165, 0), Bone(3, w / 2, 80, 0);
+    Bone(4, w / 2, 10, 0), Bone(19, -34, 200, 0), Bone(20, -36, 154, 0), Bone(21, -36, 140, 0), Bone(14, 34, 200, 0), Bone(15, 36, 154, 0), Bone(16, 36, 140, 0);
+}
+static void NewModel(int i, float x, float y, float z)
+{
+    BYTE *m = g_mod[i];
+    memset(m, 0, 0x100);
+    F(m + 0x10)[0] = x, F(m + 0x10)[1] = y, F(m + 0x10)[2] = z;
+    D(m + 0xB4) = 1, D(m + 0xC0) = (DWORD)(ULONG_PTR)g_mats, D(m + 0xD4) = (DWORD)(ULONG_PTR)g_skel, D(m + 0xE0) = (DWORD)(ULONG_PTR)g_skel;
+}
+static void Shadow(int i) { g_volLight = 0xDEAD; ((void(__cdecl *)(void *))0x55C860)(g_mod[i]); }
+static void Composite(void) { ((void(__cdecl *)(void))0x55F660)(); }
+static void Next(int pics) { while (pics--) { ++g_fxFrame; g_drkF.frame = g_fxFrame, g_drkF.act = 1, g_drkCarry.on = 0; LanFrame(); } }
+static int StockSites(void) { return !memcmp((void *)0x55C8A3, kLanSite[0].stock, 5) && !memcmp((void *)0x55C9DF, kLanSite[1].stock, 5) && !memcmp((void *)0x55F666, kLanSite[2].stock, 5); }
+static void Lit(void) { g_lan.on = 1; g_lan.reach = kLanReach[g_lanStep]; Next(1); }
+
+static void TestRow(void)
+{
+    const MfRow *r = NULL;
+    int i, at = -1, dark = -1;
+    CK(FxrGet(FXR_LANT) == 0, "default Off");
+    for (i = 0; i < MfRowCount(MFP_PICTURE); ++i) {
+        if (!strcmp(MfRowAt(MFP_PICTURE, i)->label, "Lantern")) r = MfRowAt(MFP_PICTURE, i), at = i;
+        if (!strcmp(MfRowAt(MFP_PICTURE, i)->label, "Darkness")) dark = i;
+    }
+    CK(r && at == dark + 1, "right under Darkness (%d, %d)", at, dark);
+    if (!r) return;
+    CK(strlen(r->help) <= 60 && strstr(r->help, "Monsters"), "help: %s", r->help);
+    CK(r->why(r->arg) && !strcmp(r->why(r->arg), "Turn Darkness on first."), "grey while Darkness is Off: %s", r->why(r->arg) ? r->why(r->arg) : "(not)");
+    CK(FxrRowOfFn((DWORD)(ULONG_PTR)FxrIn5) == FXR_LANT, "Options greys it too");
+    FxrSet(FXR_DARK, DS_HIGH, 1);
+    CK(!r->why(r->arg), "Darkness on: %s", r->why(r->arg) ? r->why(r->arg) : "");
+    r->set(r->arg, 2.0f, 1);
+    CK(r->get(r->arg) == 2.0f && g_lanStep == LAN_LONG && !strcmp(Ini("Lantern"), "Long"), "live and kept: %d %s", (int)g_lanStep, Ini("Lantern"));
+    CK(g_lanShIn == 7 && !StockSites(), "the three calls stand (%d)", g_lanShIn);
+    FxrSet(FXR_DARK, DS_OFF, 1);
+    CK(StockSites() && !g_lanShIn && FxrGet(FXR_LANT) == 2, "Darkness Off: the game's bytes, the choice is kept (%d)", FxrGet(FXR_LANT));
+    FxrSet(FXR_DARK, DS_HIGH, 1);
+    r->set(r->arg, 0.0f, 1);
+    CK(StockSites() && !strcmp(Ini("Lantern"), "Off"), "Off: the game's bytes");
+    SetKey("Lantern", "short"), LanReadIni(0);
+    CK(FxrGet(FXR_LANT) == 1 && g_lanStep == LAN_SHORT && g_lanShIn == 7, "an edit of the ini: the row follows");
+    SetKey("Lantern", "torch"), LanReadIni(0);
+    CK(FxrGet(FXR_LANT) == 0 && StockSites(), "nonsense: Off");
+    SetKey("LanternShadow", "0"), SetKey("LanternFlicker", "250"), SetKey("Lantern", "Long"), LanReadIni(0);
+    CK(StockSites() && g_lanFlick == 100, "LanternShadow=0: nothing patched");
+    SetKey("LanternShadow", NULL), SetKey("LanternFlicker", "0"), LanReadIni(0);
+    CK(g_lanShIn == 7 && g_lanFlick == 0, "and back");
+    FxrSet(FXR_LANT, 0, 1), FxrSet(FXR_DARK, DS_PITCH < kFxrCount[FXR_DARK] ? DS_PITCH : DS_ULTRA, 1);
+    InterlockedExchange(&g_drkLevel, DS_PITCH), LanRowSet();
+    CK(g_lanShIn == 7, "Pitch Black without the lantern: the rooms' lamps throw no shadow");
+    FxrSet(FXR_DARK, DS_HIGH, 1);
+    CK(StockSites(), "High again: the game's");
+    *(BYTE *)0x55C9E0 ^= 1, FxrSet(FXR_LANT, 1, 1);
+    CK(!g_lanShIn && g_lanShOff && *(BYTE *)0x55C8A4 == 0x18, "foreign bytes: nothing patched at all");
+    *(BYTE *)0x55C9E0 ^= 1, g_lanShOff = 0, FxrSet(FXR_LANT, 0, 1);
+}
+static void TestLight(void)
+{
+    float d[3];
+    int i;
+    FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), g_lanFlick = 0;
+    Lit(), Next(3);
+    for (i = 0; i < 3; ++i) d[i] = g_drkCarry.p[i] - F(0x10A0F60)[i];
+    CK(g_drkCarry.on && fabsf(d[0] + 42) < 4 && fabsf(d[1] + 138) < 3 && fabsf(d[2] - 30) < 3 && fabsf(g_drkCarry.r - 700) < 1, "at her left hip: %f %f %f, reach %f", d[0], d[1], d[2], g_drkCarry.r);
+    CK(fabsf(g_drkCarry.rgb[0] - kLanRgb[0]) < .01f, "its colour %f", g_drkCarry.rgb[0]);
+    D(0xFD5C20) = 1;
+    for (i = 0; i < 4 && g_drkCarry.on; ++i) Sleep(110), Next(1);
+    CK(g_drkCarry.on, "a cutscene: it goes out softly (still there after 0.4 s)");
+    for (i = 0; i < 4; ++i) Sleep(110), Next(1);
+    CK(!g_drkCarry.on, "and is out");
+    D(0xFD5C20) = 0, D(0xFD5A90) = 1;  // Room 302: from the eye
+    F(0xFD5AC0)[8] = 1, F(0xFD5AC0)[10] = 0, F(0xFD5AC0)[12] = 10, F(0xFD5AC0)[13] = -300, F(0xFD5AC0)[14] = 20;
+    Lit();
+    CK(fabsf(g_drkCarry.p[0] - 70) < 1 && fabsf(g_drkCarry.p[1] + 240) < 1 && fabsf(fabsf(g_drkCarry.p[2] - 20) - 30) < 1, "Room 302: %f %f %f", g_drkCarry.p[0], g_drkCarry.p[1], g_drkCarry.p[2]);
+    CK(!LanSheCasts(), "no shadow of her there");
+    D(0xFD5A90) = 5, Lit();
+}
+static void LightAt(int i, float x, float y, float z, float r, float len)  // a shadow light of the room
+{
+    BYTE *s = (BYTE *)(ULONG_PTR)(0x12E5A80 + 0xC0 * i);
+    memset(s, 0, 0xC0);
+    F(s)[0] = F(s)[1] = F(s)[2] = 1, F(s + 0x20)[0] = x, F(s + 0x20)[1] = y, F(s + 0x20)[2] = z, F(s + 0x20)[3] = 1;
+    D(s + 0x30) = 3, F(s + 0x38)[0] = r, F(s + 0x54)[0] = len, D(s + 0xB4) = 0x80000000u | i, s[0xB8] = 1, s[0xBA] = 1;
+}
+static void TestShadow(void)
+{
+    const DWORD room = 0x12E5A80;
+    DWORD cfg = 0x1091AD0;
+    float d, *l = F(g_lanLight + 0x20);
+    int i;
+    for (i = 0; i < 32; ++i) D(0x12E74B0 + 4 * i) = 0x80000000u | i;
+    LightAt(0, 100, -300, 400, 1000, 0);
+    NewModel(0, F(0x10A0F60)[0], F(0x10A0F60)[1], F(0x10A0F60)[2]), NewModel(1, 60, -150, 20), NewModel(2, 300, 0, 300), NewModel(3, 5000, 0, 5000);
+    D(P + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0], D(P + 0x340) = (DWORD)(ULONG_PTR)g_mod[1];
+    ((BYTE *)(ULONG_PTR)cfg)[0x19] = 1, D(0x699C30) = 0;
+    // the game alone
+    FxrSet(FXR_LANT, 0, 1), Next(1);
+    Shadow(0); CK(g_volLight == room && Len() == 2000, "stock: her shadow from the room's light (%lX, %f)", g_volLight, Len());
+    // the lantern
+    FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    Shadow(0);
+    d = sqrtf((l[0] - g_drkCarry.p[0]) * (l[0] - g_drkCarry.p[0]) + (l[2] - g_drkCarry.p[2]) * (l[2] - g_drkCarry.p[2]));
+    CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight && fabsf(Len() - 840) < 2, "hers from the lantern (%lX, %f)", g_volLight, Len());
+    CK(d < 40 && l[1] == g_drkCarry.p[1] && D(g_lanLight + 0x30) == 3 && l[3] == 1, "from its place, clear of her arm (moved %f)", d);
+    CK(hypotf(l[0] - g_mats[20][12], l[2] - g_mats[20][14]) >= 19.9f, "not inside her hand");
+    Shadow(1); CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight, "the weapon in her hand too");
+    Shadow(2); CK(g_volLight == room && Len() == 2000, "another figure: the game's light, its length (%lX, %f)", g_volLight, Len());
+    Shadow(0), Shadow(3); CK(*F(0xF2A86C) == 2000 && g_volLight == 0, "a figure without a light: none, and the length is back (%f)", *F(0xF2A86C));
+    Shadow(0); CK(*F(0xF2A86C) != 2000, "(ours again)"); Composite(); CK(*F(0xF2A86C) == 2000, "back before the composite");
+    LightAt(0, 100, -300, 400, 1000, 777), Shadow(0), Shadow(2); CK(Len() == 777, "a light with a length of its own keeps it: %f", Len());
+    LightAt(0, 100, -300, 400, 1000, 0);
+    g_lan.on = .4f, Shadow(0); CK(g_volLight == room, "coming on: the game's light until the half"); g_lan.on = 1;
+    D(0xFD5C20) = 1, g_lanIn.scene = 1, Shadow(0); CK(g_volLight == room, "a cutscene: the game's"); D(0xFD5C20) = 0, g_lanIn.scene = 0;
+    g_drkF.act = 0, Shadow(0); CK(g_volLight == room, "a picture without the darkness (Night Vision): the game's"); g_drkF.act = 1;
+    // Realtime Shadow Off
+    ((BYTE *)(ULONG_PTR)cfg)[0x19] = 0, D(0xFD5A90) = 5;
+    FxrSet(FXR_LANT, 0, 1), Next(1), g_vols = g_comps = 0, Shadow(0), Shadow(2), Composite();
+    CK(!g_vols && !g_comps, "the switch Off, no lantern: no shadow (%d, %d)", g_vols, g_comps);
+    FxrSet(FXR_LANT, LAN_LONG, 1), Lit(), g_vols = g_comps = 0;
+    Shadow(2), Composite(); CK(!g_vols && !g_comps, "others: none, and no composite (%d, %d)", g_vols, g_comps);
+    Shadow(0), Shadow(1), Shadow(2), Composite();
+    CK(g_vols == 2 && g_comps == 1 && LanForced(), "she and her weapon throw one, and it is drawn (%d, %d)", g_vols, g_comps);
+    CK(((BYTE *)(ULONG_PTR)cfg)[0x19] == 0, "the option itself was never touched");
+    Next(1), Composite(); CK(g_comps == 1 && !LanForced(), "only in that picture");
+    ((BYTE *)(ULONG_PTR)cfg)[0x19] = 1;
+    // Pitch Black
+    g_drkNow = kDsLook[DS_PITCH], g_drkLevel = DS_PITCH;
+    Shadow(2); CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight && l[0] == g_drkCarry.p[0], "Pitch Black: a figure in reach takes the lantern (%lX)", g_volLight);
+    LightAt(1, 5000, -300, 5000, 1000, 0), Shadow(3); CK(g_volLight == 0, "one far away takes none, the lamp is out (%lX)", g_volLight);
+    g_drkNow.pitch = .4f, Shadow(3); CK(g_volLight == room + 0xC0, "not there yet: the game's");
+    // strength
+    {
+        LanMix m;
+        const float stock = ShStockAlpha(0x3C / 255.0f) * .85f;
+        g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0;
+        LanShade(0x3C000000, stock, .85f, &m); CK(m.on && fabsf(m.A - .75f) < .001f, "75 %%: %f", m.A);
+        g_drkF.n = 1, memcpy(g_drkF.lamp[0].p, g_drkCarry.p, 12), g_drkF.lamp[0].r = 500, g_drkF.lamp[0].s = 1, g_drkF.lamp[0].own = 0;
+        LanShade(0x3C000000, stock, .85f, &m); CK(m.A < .5f, "less by a lamp: %f", m.A);
+        g_drkF.lamp[0].own = 1, LanShade(0x3C000000, stock, .85f, &m); CK(m.A > .74f, "her own candle is no lamp");
+        g_drkNow = kDsLook[DS_PITCH], LanShade(0x2D204060, stock, .85f, &m); CK(m.A > .94f && m.col == 0, "Pitch Black: %f, no colour of the stage (%f)", m.A, m.col);
+        g_lan.on = 0, g_drkCarry.on = 0, LanShade(0x2D204060, stock, .85f, &m); CK(m.on && m.A == stock && m.col == 0, "without the lantern: only the colour goes");
+        g_drkNow = kDsLook[DS_ULTRA], LanShade(0x2D204060, stock, .85f, &m); CK(!m.on, "Ultra without the lantern: as before");
+        g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, Lit();
+    }
+}
+// a Direct3D 8 stand-in with the few methods the composite uses
+static struct { void **vt; } g_dev;
+static void *g_vt[100];
+static DWORD g_rs[256], g_ts[8][32], g_at[4];
+static float g_psc[8][4];
+static int g_dps, g_ups;
+static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { (void)d; if (s < 256) g_rs[s] = v; return 0; }
+static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; *v = g_rs[s & 255]; return 0; }
+static HRESULT __stdcall DSetTs(void *d, DWORD s, DWORD t, DWORD v) { (void)d; g_ts[s & 7][t & 31] = v; return 0; }
+static HRESULT __stdcall DGetTs(void *d, DWORD s, DWORD t, DWORD *v) { (void)d; *v = g_ts[s & 7][t & 31]; return 0; }
+static HRESULT __stdcall DDp(void *d, DWORD t, UINT a, UINT b) { (void)d, (void)t, (void)a, (void)b; ++g_dps, g_at[0] = g_rs[60], g_at[1] = g_ts[0][4], g_at[2] = g_ts[0][5], g_at[3] = g_ts[0][2]; return 0; }
+static HRESULT __stdcall D2(void *d, DWORD a) { (void)d, (void)a; return 0; }
+static HRESULT __stdcall D3_(void *d, DWORD a, DWORD b) { (void)d, (void)a, (void)b; return 0; }
+static HRESULT __stdcall DPsc(void *d, DWORD r, const float *v, DWORD c) { (void)d; memcpy(g_psc[r], v, 16 * c); return 0; }
+static HRESULT __stdcall DUp(void *d, DWORD a, UINT b, const void *c, UINT e) { (void)d, (void)a, (void)b, (void)c, (void)e; ++g_ups; return 0; }
+static float Inside(void)  // of the last composite the device drew (the game's two copies)
+{
+    const float a = (g_at[0] >> 24) / 255.0f * (0x3C / 255.0f) * (g_at[1] == 4 ? 1 : g_at[1] == 5 ? 2 : 4);
+    return 1 - (1 - a) * (1 - a);
+}
+static void TestDraw(void)
+{
+    static ShPlan pl;
+    HRESULT hr;
+    DWORD was[2][32];
+    g_dev.vt = g_vt, g_vt[SPV_SETRS] = DSetRs, g_vt[SPV_GETRS] = DGetRs, g_vt[SPV_SETTSS] = DSetTs, g_vt[SPV_GETTSS] = DGetTs, g_vt[SHV_DP] = DDp;
+    g_vt[SPV_SETVS] = g_vt[SPV_SETPS] = D2, g_vt[SPV_SETTEX] = D3_, g_vt[FXV_SETPSC] = DPsc, g_vt[SPV_DRAWUP] = DUp;
+    g_rs[60] = 0x3C000000, g_ts[0][1] = 4, g_ts[0][2] = 0, g_ts[0][3] = 2, g_ts[0][4] = 4, g_ts[0][5] = 0, g_ts[0][6] = 2;
+    memcpy(was, g_ts, sizeof was), g_shEdge = SH_STOCK, g_shMenu = 0, g_shDark = 85;
+    g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    hr = ShDrawHook(&g_dev, 4, 0, 4);
+    CK(!hr && g_dps == 1 && fabsf(Inside() - .75f) < .01f && g_at[2] == 3 && g_at[3] == 3, "the game's edge: inside %f (factor %08lX, op %lu)", Inside(), g_at[0], g_at[1]);
+    CK(!memcmp(was, g_ts, sizeof was) && g_rs[60] == 0x3C000000 && !g_shLan.on, "its states are back");
+    g_shDark = 100, ShDrawHook(&g_dev, 4, 0, 4); CK(Inside() > .85f && Inside() < .9f, "Shadow Darkness 100 %%: %f", Inside());
+    g_shDark = 85, g_lan.on = 0, g_drkCarry.on = 0, FxrSet(FXR_LANT, 0, 1), Next(1);
+    ShDrawHook(&g_dev, 4, 0, 4);
+    CK(g_at[1] == 4 && g_at[0] >> 24 == ShStockDarkByte(0x3C, .85f) && g_at[3] == 0, "no lantern: as before (%08lX)", g_at[0]);
+    g_shDark = 100, ShDrawHook(&g_dev, 4, 0, 4); CK(g_at[2] == 0 && g_at[0] == 0x3C000000, "and the game's own draw at 100 %%");
+    // Soft: the composite's constant
+    g_shDark = 85, pl.nsteps = 1, pl.step[0].kind = SHS_COMP;
+    ShCompose(&g_dev, &pl, NULL, 0x3C204060, 640, 480, -1e9f, 1e9f, 15, 85, NULL);
+    CK(g_psc[1][3] == ShCompC1(0x3C, 85) && fabsf(g_psc[2][2] - 0x60 / 255.0f) < 1e-6f, "Soft without it: as before");
+    g_shLan.on = 1, g_shLan.A = .75f, g_shLan.col = .5f;
+    ShCompose(&g_dev, &pl, NULL, 0x3C204060, 640, 480, -1e9f, 1e9f, 15, 85, NULL), g_shLan.on = 0;
+    CK(fabsf(g_psc[1][3] * ShCore(ShNormT(0x3C / 255.0f, ShNormC(0x3C / 255.0f))) - .75f) < 1e-4f && fabsf(g_psc[2][2] - .5f * 0x60 / 255.0f) < 1e-6f, "Soft: inside %f", g_psc[1][3]);
+}
+static void TestFault(void)
+{
+    g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 5, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    D(g_mod[0] + 0xC0) = 0xFFFF0000u;  // her bones cannot be read
+    Shadow(0);
+    CK(g_lanShOff && g_volLight == 0x12E5A80 && *F(0xF2A86C) == 2000, "a fault: the game's light and length, off for the session (%lX, %f)", g_volLight, *F(0xF2A86C));
+    FxrSet(FXR_LANT, 0, 1); CK(StockSites() && !g_lanShIn, "and the bytes are back at the next change");
+    FxrSet(FXR_LANT, 1, 1); CK(StockSites(), "for good");
+    g_lanFault = 0, Lit(), Next(1); CK(g_lanFault && !g_drkCarry.on && FxrGet(FXR_LANT) == 1, "the light itself: a fault puts it out, not the darkness");
+}
+static int LoadExe(void)
+{
+    static BYTE b[8 << 20];
+    FILE *h = fopen("sh4.exe", "rb");
+    size_t n;
+    unsigned pe, i;
+    if (!h) return 0;
+    n = fread(b, 1, sizeof b, h), fclose(h);
+    pe = *(unsigned *)(b + 0x3C);
+    for (i = 0; n && i < *(unsigned short *)(b + pe + 6); ++i) {
+        const unsigned *s = (const unsigned *)(b + pe + 24 + *(unsigned short *)(b + pe + 20) + 40 * i + 8);
+        if (s[1] < 0x1000000) memcpy((void *)(ULONG_PTR)(0x400000 + s[1]), b + s[3], s[2] < s[0] || !s[0] ? s[2] : s[0]);
+    }
+    return n > 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2 || strcmp(argv[1], "child")) {
+        int tries;
+        for (tries = 0; tries < 20; ++tries) {
+            char exe[MAX_PATH], cmd[MAX_PATH + 32];
+            STARTUPINFOA si = { sizeof si };
+            PROCESS_INFORMATION pi;
+            DWORD rc = 1;
+            GetModuleFileNameA(NULL, exe, sizeof exe);
+            sprintf_s(cmd, sizeof cmd, "\"%s\" child", exe);
+            if (!CreateProcessA(exe, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) return printf("cannot start myself\n"), 1;
+            if (!VirtualAllocEx(pi.hProcess, (void *)0x400000, 0x1000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)) {
+                TerminateProcess(pi.hProcess, 9); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); continue;
+            }
+            ResumeThread(pi.hThread);
+            WaitForSingleObject(pi.hProcess, 120000);
+            GetExitCodeProcess(pi.hProcess, &rc);
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            if (rc != 0 && rc != 1) printf("dark_row_test: the child ended with %08lX\n", rc);
+            return (int)rc;
+        }
+        return printf("the block at 0x400000 is not free\n"), 1;
+    }
+    setvbuf(stdout, NULL, _IONBF, 0);
+    if (!LoadExe()) return printf("the stock exe is not there\n"), 1;
+    {
+        static const BYTE place[] = { 0x8B, 0x48, 0x10, 0x89, 0x0F, 0x8B, 0x48, 0x14, 0x89, 0x4F, 0x04, 0x8B, 0x48, 0x18, 0x89, 0x4F, 0x08, 0xC7, 0x47, 0x0C, 0, 0, 0x80, 0x3F, 0xC3 };
+        BYTE comp[] = { 0xFF, 0x05, 0, 0, 0, 0, 0x5E, 0x83, 0xC4, 0x3C, 0xC3 }, jmp[5] = { 0xE9 };
+        const DWORD at = (DWORD)(ULONG_PTR)&g_comps, rel = (DWORD)(ULONG_PTR)Volume - 0x424E85;
+        memcpy((void *)0x55C090, place, sizeof place), memcpy(comp + 2, &at, 4), memcpy((void *)0x55F757, comp, sizeof comp);
+        memcpy(jmp + 1, &rel, 4), memcpy((void *)0x424E80, jmp, 5);
+        ((void(__cdecl *)(void))0x402400)();
+    }
+    strcpy_s(g_iniPath, sizeof g_iniPath, "X:\\none\\SH4Refined.ini");
+    if (!g_fxQf.QuadPart) QueryPerformanceFrequency(&g_fxQf);
+    *(int *)(g_skel + 0x14) = 30, g_ppResetHook = 1, g_ppOn = 1, g_drkIn = 3;
+    D(0xFD5A90) = 5, D(0xFD5A94) = 1, F(0x10A0F60)[0] = 100, F(0x10A0F60)[1] = 0, F(0x10A0F60)[2] = 50, *F(0xF2A86C) = 2000;
+    Body(24), NewModel(0, 100, 0, 50), D(P + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+    MfRowsInit();
+    TestRow();
+    TestLight();
+    TestShadow();
+    TestDraw();
+    TestFault();
+    printf("lantern_test: %d checks, %d failed\n", g_n, g_bad);
+    return g_bad != 0;
+}

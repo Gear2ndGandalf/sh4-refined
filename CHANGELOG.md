@@ -4,6 +4,51 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline.
+
+**Darkness**
+- A new, true Darkness: what no lamp, candle or window lights sinks towards black. Off, Low, Medium, High, Ultra or Pitch Black.
+- Lamps and windows dim along with it. A placed Holy Candle or a burning Torch lights its surroundings fully.
+- Pitch Black: no light of the rooms and no Bloom. Only your own light is left: a Holy Candle, the Torch, the flash of a stun gun or of Eileen's shots, and the lantern.
+- People, monsters, the weapon in your hand and items on the floor go as dark as the room.
+- Lamp glows, haze and fog dim with the room. In Pitch Black, blood and marks on the floor and walls no longer glow.
+- Cutscenes are as dark as play. Thermal, Infrared and the night visions are not darkened.
+
+**Lantern**
+- A small flame at your side while Darkness is on: Off, Short (about 2.4 metres) or Long (about 3.7). It throws your shadow. Monsters do not notice it.
+- Your own light (Lantern, Holy Candle, Torch) reaches the floor evenly at Pitch Black and near you, also where a floor is built of very large pieces (Subway, Forest). Doors and loose things are lit a little more coarsely.
+
+**Repaired**
+- Low Mist and the other fogs on the floor no longer climb stairs with you.
+- Low Mist keeps its body when the camera is near the floor and looks up. Before, it became a flat strip.
+- See Through Walls works like the one in the Cheat Table: no more parts of a room vanishing or flickering, no dark oval, and it opens wide only when something is really in the way. Doors and furniture open too.
+
+**Tools**
+- SH4 Content Manager 0.8.3 is in the package (was 0.8.1).
+
+**Floating menu**
+- 13 tabs: new are Combat, Random, Fog and Sound. Many settings moved; their names are the same.
+- Many settings that were only in Options are now in the menu too.
+- New Menu Size row. Voice Volume is a dial. Colour names are written in their colour.
+- The tabs stay inside the window on small pictures and at 125 % or 150 %.
+
+**New cheats** (Off is the game's own behaviour)
+- Safe Room 302, Hold to Fire, Hit Each Other, Enemy Size, Defeat All.
+- Drinks per Find, Ampoules per Find, Random Music, Game Cam Distance, Hide HUD.
+- Choose Ending, Unlock Extras, Copy My Save. Your save is copied before anything that changes what it records.
+
+**HUD**
+- New HUD Look: Own, Clean, Classic, Blood or Night. New Weapon Cursor and Item Cursor colours.
+- The HUD sample shows what the chosen row changes at once.
+
+**What changes by itself after an update**
+- If you had Darkness on, you get the new one: Low stays Low, High becomes Medium, Pitch Black becomes Ultra. The picture will look different.
+- Some choices are listed in a new order (Off or None first). Your settings stay as they were.
+- The floating menu has a new layout.
+- A quick load keeps All Weapons unlocked once it is unlocked.
+
 ## v3.90.0 (tested in game 2026-12-26)
 
 Built and tested offline, then played on 2026-12-26: it works. Two faults were found: Low Mist climbs the stairs with you, and See Through Walls can make parts of a room flicker or draw a dark oval round you (until then set it to Off); v3.91.0 repairs both. This version repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.

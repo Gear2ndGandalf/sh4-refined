@@ -144,6 +144,15 @@ static void TestMap(void)
     CHECK(PvdLook(&in, 1, 1, FOG_HIGH, FOGD_MEDIUM, FOG_GR_LOW, FOGX_SPIRIT, &L) && !PvdLook(&in, 0, 1, FOG_HIGH, FOGD_MEDIUM, FOG_GR_LOW, FOGX_SPIRIT, &L),
           "Spirit Vision: only with Complex Fog");
     for (i = 0; i < PVD_CPLX_PASSES; ++i) CHECK(PvdCplxSlice(i) >= 0 && PvdCplxSlice(i) < FOG_CRV_N && (!i || PvdCplxSlice(i) > PvdCplxSlice(i - 1)), "strip %d", i);
+    {   // v3.91 STAIRS: a paused scene with her on a stair: the layer lies on its own floor, her figure is still checked at her feet
+        PvdLookT U;
+        CHECK(PvdLook(&in, 0, 1, FOG_HIGH, FOGD_HIGH, FOG_GR_HIGH, FOGX_NONE, &G) && G.ground && G.g.floorY == 0.0f, "her feet");
+        in.lay = 400.0f;
+        CHECK(PvdLook(&in, 0, 1, FOG_HIGH, FOGD_HIGH, FOG_GR_HIGH, FOGX_NONE, &U) && U.ground && U.g.floorY == 400.0f, "400 under them (%g)", U.g.floorY);
+        in.lay = 0.0f, in.layOpen = 1;
+        CHECK(PvdLook(&in, 0, 1, FOG_HIGH, FOGD_HIGH, FOG_GR_HIGH, FOGX_NONE, &U) && U.ground && U.g.floorY == 0.0f && U.g.fl.open == 1.0f, "an upper floor");
+        in.layOpen = 0;
+    }
     // Ground Fog: against the live layers added up one by one (a code each), Simple and Complex
     for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) g_code[y * W + x] = (unsigned short)(300 + x * 5);
     for (s = FOG_GR_LOW; s < FOG_GR_N; ++s)

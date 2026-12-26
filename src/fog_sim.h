@@ -796,7 +796,7 @@ static int FogGroundPhaseOk(int phase) { return phase != 1; }
 #define FOG_GR_FIG_TOL 0.05f          // her feet's screen height from V / P vs DofPlayer's: within 5 % of the view
 #define FOG_GR_HEAD 170.0f            // her figure's height (dof.inc DOF_FIG_H): which world way is up
 #define FOG_GR_PIT 200.0f             // v3.89 FA: below her floor (stairs down, a pit) what is left falls by 63 % every this many units
-typedef struct { float at0, far_, reachM, H, lo; } FogFloorT;  // hidden at her feet, hidden from reachM metres on, the layer's height; v3.89 FB: in full up to lo
+typedef struct { float at0, far_, reachM, H, lo, open; } FogFloorT;  // (v3.91 STAIRS: open: under the floor nothing more is hidden than on it by this share: 0 a pit, 1 a stairwell)  // hidden at her feet, hidden from reachM metres on, the layer's height; v3.89 FB: in full up to lo
 static const FogFloorT kFogFloor[FOG_GR_N] = { { 0.0f, 0.0f, 1.0f, 1.0f, 0.0f }, { 0.15f, 0.97f, 5.0f, 90.0f, 0.0f }, { 0.35f, 0.97f, 2.0f, 150.0f, 0.0f } };  // (0.97: at least 95 % behind the drawn steps)
 // v3.89 FA2: the fog's front wavers (FogWaveSetup, FogRayWave)
 typedef struct {
@@ -820,6 +820,11 @@ typedef struct {
     float f[3], s;                   // v3.89 FA: her feet in view space, view units a world unit
     FogWaveT wv;                     // v3.89 FA2 (set by the caller after the setup)
     float upK, upW;                  // v3.89 FB: x this much thicker overhead (0 / 1: not), judged where the ray is at this view depth (set by the caller)
+    // v3.91 MIST: a low eye (FogGroundFloor). in: the eye is inside the layer; bS, bR, bN: 0 .. 1, how much of the three rules below holds; wr: FOG_LOW_RAMP's depth
+    int in;
+    float bS, bR, bN, wr;
+    float iwc;                       // ... and 1 / the depth up to which the slices are shared out (0: as far as the ray goes)
+    float fd, open;                  // v3.91 STAIRS (FogGroundPlace): faded out by this (0: all there); the layer has another floor under it (FogFloorT.open)
 } FogGroundT;
 static int FogFin(float x) { return x == x && fabsf(x) < 1e30f; }
 // the share of what lies at height h that the layer hides where the floor below it is hidden by tot
@@ -827,17 +832,54 @@ static __forceinline float FogFloorHide(const FogFloorT *fl, float tot, float h)
 {
     if (!(tot > 0.0f) || h != h || h >= fl->H) return 0.0f;
     if (h >= 0.0f) return tot * (1.0f - FogEaseT((h - fl->lo) / (fl->H - fl->lo)));  // v3.89 FB: + lo
+    if (fl->open > 0.0f) return tot + (1.0f - fl->open) * (1.0f - tot) * (1.0f - expf(h / FOG_GR_PIT));  // v3.91 STAIRS
     return 1.0f - (1.0f - tot) * expf(h / FOG_GR_PIT);
 }
-// v3.89 FA: puts a layer into g. The eye stays above it (a low camera: a lower layer, never a view from inside it), and with the eye
-// near her floor's level or below it (she is upstairs) there is none
-#define FOG_GR_EYE_K 0.6f
-#define FOG_GR_EYE_H 120.0f
+// v3.89 FA: puts a layer into g.
+// v3.91 MIST: until now the eye had to stay above the layer: a low camera pressed it down to 0.6 of the eye's height, near the floor to a flat bright
+// sheet with a hard edge. The layer keeps its height now, and the eye may go down into it. On a ray that leads down nothing else is new: a point is
+// hidden by its height and its distance. On a ray that leads up and out again the fog it has passed stays in front of what lies behind
+// (FogRayHide: the most there was on the way). Three rules make a body of it, none of them holds for an eye at or above the old limit:
+// bS the fog gathers over a longer way behind her on rays that do not end on the floor soon (thicker with distance, and the height of the mist on
+// walls up to FOG_LOW_SPAN behind her is its real one); bR it begins softly at the eye; bN Ground Fog too leaves her clear (FogFloorNear).
+#define FOG_GR_EYE_K 0.6f             // the old limit: the eye this much ...
+#define FOG_GR_EYE_H 120.0f           // ... and at least this high over the floor: the frame of v3.90, to the bit
+#define FOG_LOW_SPAN 1200.0f          // bS: the way behind her, units
+#define FOG_LOW_RAMP 0.8f             // bR: up to this share of her own depth
+#define FOG_LOW_FAR 6000.0f           // the slices are shared out up to here: just under the horizon a ray goes on for ever, the one over it leaves the layer at once
+#define FOG_LOW_OUT 700.0f            // a ray that leaves the layer upward after less way than this has less of it: the ceiling stays clear
+#define FOG_LOW_ROW 1500.0f           // the grid's rows stand closest where the floor is farther off than this
+#define FOG_LOW_LONG 3000.0f          // an eye not far above the layer: a ray whose floor is farther off than this takes FogRayTab's finer steps
+#define FOG_LOW_UNDER 80.0f           // an eye under the floor: gone this far down
 static void FogGroundFloor(FogGroundT *g, const FogFloorT *fl)
 {
-    const float h0 = (g->floorY - g->c) * g->up, k = FogEaseT(h0 / FOG_GR_EYE_H);
-    g->fl = *fl, g->fl.at0 *= k, g->fl.far_ *= k;
-    if (!(g->fl.H < FOG_GR_EYE_K * h0)) g->fl.H = h0 > 0.0f ? FOG_GR_EYE_K * h0 + 0.01f : 0.01f, g->fl.lo *= g->fl.H / fl->H;  // v3.89 FB: + lo
+    const float h0 = (g->floorY - g->c) * g->up;
+    g->fl = *fl, g->in = 0, g->bS = g->bR = g->bN = g->iwc = 0.0f, g->wr = 1.0f;
+    if (!(fl->far_ > 0.0f)) {  // (no layer: as it was)
+        const float k = FogEaseT(h0 / FOG_GR_EYE_H);
+        g->fl.at0 *= k;
+        if (!(g->fl.H < FOG_GR_EYE_K * h0)) g->fl.H = h0 > 0.0f ? FOG_GR_EYE_K * h0 + 0.01f : 0.01f, g->fl.lo *= g->fl.H / fl->H;  // v3.89 FB: + lo
+    } else if (!(fl->H < FOG_GR_EYE_K * h0) || h0 < FOG_GR_EYE_H) {  // v3.91 MIST
+        const float H = fl->H, lim = H / FOG_GR_EYE_K > FOG_GR_EYE_H ? H / FOG_GR_EYE_K : FOG_GR_EYE_H;
+        g->in = h0 < H;
+        g->bS = 1.0f - FogEaseT((h0 - 0.5f * H) / (0.4f * H));
+        g->bR = 1.0f - FogEaseT((h0 - 0.7f * H) / (0.3f * H));
+        g->bN = 1.0f - FogEaseT((h0 - 0.5f * H) / (0.5f * H));
+        g->iwc = (1.0f - FogEaseT((h0 - H) / (lim - H))) / (FOG_LOW_FAR * g->s);
+        g->wr = FOG_LOW_RAMP * g->f[2] > 100.0f * g->s ? FOG_LOW_RAMP * g->f[2] : 100.0f * g->s;
+        if (h0 < 0.0f) g->fl.at0 *= FogEaseT(1.0f + h0 / FOG_LOW_UNDER), g->fl.far_ *= FogEaseT(1.0f + h0 / FOG_LOW_UNDER);
+    }
+    if (g->fd > 0.0f) g->fl.at0 *= 1.0f - g->fd, g->fl.far_ *= 1.0f - g->fd;  // v3.91 STAIRS
+    g->fl.open = g->fd > g->open ? g->fd : g->open;
+}
+// v3.91 STAIRS: the layer onto its own floor (world height y, fogfloor_sim.h), after FogGroundSetup has checked the matrices with her feet.
+// k: its strength while it changes from one floor to another; open: there is another floor under it. y = her feet, k 1, open 0: nothing changes
+static void FogGroundPlace(FogGroundT *g, float y, float k, int open)
+{
+    const FogFloorT fl = kFogFloor[g->level > FOG_GR_OFF && g->level < FOG_GR_N ? g->level : FOG_GR_OFF];
+    if (!FogFin(y)) return;
+    g->floorY = y, g->fd = k >= 1.0f ? 0.0f : k > 0.0f ? 1.0f - k : 1.0f, g->open = open ? 1.0f : 0.0f;
+    FogGroundFloor(g, &fl);
 }
 // the screen height (0 top .. 1 bottom of the view) of view point (vy, vz) under p5
 static float FogGroundScrY(float vy, float vz, float p5) { return 0.5f - 0.5f * (vy / vz) * p5; }
@@ -892,12 +934,29 @@ static float FogGroundHeight(const FogGroundT *g, float w, float xf, float yf)
 #define FOG_UP_H1 330.0f              // ... and is full here
 // v3.89 FA: the ray through (xf, yf) of the view: at view depth w it is h0 - m w above her floor; tot = what the layer hides of the
 // floor point it would meet (by that point's distance from her)
-typedef struct { float h0, m, tot; float s0, s1, j0, j1, af, kz; } FogRayT;  // (v3.89 FA2: s0 .. j1: FogRayWave; 0 = an even front; af: FogRayDepths; FB: kz: the fog behind her is this much thicker on this ray)
+typedef struct { float h0, m, tot; float s0, s1, j0, j1, af, kz, fd, S, w1, p1, w2, sh; } FogRayT;  // (v3.89 FA2: s0 .. j1: FogRayWave; 0 = an even front; af: FogRayDepths; FB: kz: the fog behind her is this much thicker on this ray)
+static void FogRayPeaks(const FogGroundT *g, FogRayT *r);  // v3.91 MIST
+#define FOG_GR_NEAR 300.0f
+static __forceinline float FogNearSpan(const FogGroundT *g)
+{
+    const float far_ = 0.8f * g->fl.reachM * FOG_METRE;
+    return (far_ < FOG_GR_NEAR ? far_ : FOG_GR_NEAR) * g->s;
+}
+// v3.91 MIST: the way behind her over which the fog gathers for a low eye (FOG_LOW_SPAN), and what a ray that leads out of the layer keeps (m: its slope)
+static __forceinline float FogLowSpan(const FogGroundT *g)
+{
+    const float S = FogNearSpan(g), L = FOG_LOW_SPAN * g->s;
+    return g->bS > 0.0f && L > S ? S + g->bS * (L - S) : S;
+}
+static __forceinline float FogLowOut(const FogGroundT *g, float h0, float m)
+{
+    return g->in && m < -1e-6f ? FogEaseT((g->fl.H - h0) / (-m * FOG_LOW_OUT * g->s)) : 1.0f;
+}
 static void FogRayMake(const FogGroundT *g, float xf, float yf, FogRayT *r)
 {
     const float xr = (2.0f * xf - 1.0f) / g->p0, yr = (1.0f - 2.0f * yf) / g->p5;
     float t = 1.0f;
-    r->s0 = r->s1 = r->j0 = r->j1 = 0.0f, r->af = -1.0f;
+    r->s0 = r->s1 = r->j0 = r->j1 = 0.0f, r->af = -1.0f, r->fd = g->fd;  // (v3.91 STAIRS: + fd)
     r->h0 = (g->floorY - g->c) * g->up, r->m = (xr * g->d[0] + yr * g->d[1] + g->d[2]) * g->up;
     if (r->h0 > 0.0f && r->m > 1e-6f) {
         const float w = r->h0 / r->m, x = w * xr - g->f[0], y = w * yr - g->f[1], z = w - g->f[2];
@@ -905,18 +964,64 @@ static void FogRayMake(const FogGroundT *g, float xf, float yf, FogRayT *r)
         if (!(t < 1.0f)) t = 1.0f;  // (NaN: far)
     }
     r->tot = g->fl.at0 + (g->fl.far_ - g->fl.at0) * FogEaseT(t);
+    r->S = FogLowSpan(g), r->w1 = r->w2 = r->p1 = 0.0f, r->sh = FogLowOut(g, r->h0, r->m);  // v3.91 MIST
+    if (g->in && !(r->m > 1e-6f)) FogRayPeaks(g, r);
     r->kz = g->upK > 1.0f ? 1.0f + (g->upK - 1.0f) * FogEaseT((r->h0 - r->m * g->upW - FOG_UP_H0) / (FOG_UP_H1 - FOG_UP_H0)) : 1.0f;  // v3.89 FB
 }
-// what the layer hides of the point at view depth w on the ray (the eye is above the layer: FogGroundFloor)
 // v3.89 FB: a kind of fog's layer (lo > 0) gathers behind her: up to her own depth nothing is hidden more than her feet are, so her legs never
 // vanish in what lies beyond them; in full FOG_GR_NEAR units (at most 0.8 of its reach) further on
-#define FOG_GR_NEAR 300.0f
-static __forceinline float FogFloorNear(const FogGroundT *g, float tot, float w)
+static __forceinline float FogFloorNearS(const FogGroundT *g, float tot, float w, float span)  // (v3.91 MIST: + span)
 {
-    const float far_ = 0.8f * g->fl.reachM * FOG_METRE, span = (far_ < FOG_GR_NEAR ? far_ : FOG_GR_NEAR) * g->s;
+    const float nk = g->fl.open > g->bN ? g->fl.open : g->bN;
+    if (!(g->fl.lo > 0.0f) && nk > 0.0f && tot > g->fl.at0)  // v3.91 STAIRS: Ground Fog over a stairwell: she never walks down behind it; MIST: + a low eye
+        return tot - (tot - g->fl.at0) * (1.0f - FogEaseT((w - g->f[2]) / span)) * nk;
     return g->fl.lo > 0.0f && tot > g->fl.at0 ? g->fl.at0 + (tot - g->fl.at0) * FogEaseT((w - g->f[2]) / span) : tot;
 }
-static __forceinline float FogRayHide(const FogGroundT *g, const FogRayT *r, float w) { return FogFloorHide(&g->fl, FogFloorNear(g, r->tot, w), r->h0 - r->m * w); }
+static __forceinline float FogFloorNear(const FogGroundT *g, float tot, float w) { return FogFloorNearS(g, tot, w, FogNearSpan(g)); }
+// what the layer hides of a point at view depth w by its height and distance alone
+static __forceinline float FogRayPoint(const FogGroundT *g, const FogRayT *r, float w)
+{
+    float h = r->h0 - r->m * w, a;
+    if (g->in && h < 0.0f && !(r->h0 > 0.0f)) h = 0.0f;  // (an eye under the floor: no pit in front of it)
+    a = FogFloorHide(&g->fl, FogFloorNearS(g, r->tot, w, r->S), h) * r->sh;
+    return g->bR > 0.0f ? a * (1.0f - g->bR * (1.0f - FogEaseT(w / g->wr))) : a;
+}
+// v3.91 MIST: a ray that leads up out of the layer: where the fog on it is thickest: before her depth (w1, p1) and behind it (w2)
+static void FogRayPeaks(const FogGroundT *g, FogRayT *r)
+{
+    const float wx = r->m < -1e-6f ? (g->fl.H - r->h0) / -r->m : 1e9f;
+    int k, i;
+    for (k = 0; k < 2; ++k) {
+        float a = k ? g->f[2] : 0.0f, b = k ? g->f[2] + r->S : g->f[2], best = 0.0f, bw = a, st;
+        b = b < wx ? b : wx;
+        if (!(b > a)) { if (k) r->w2 = r->w1; continue; }
+        st = (b - a) / 6.0f;
+        for (i = 0; i <= 6; ++i) {
+            const float w = a + st * (float)i, y = FogRayPoint(g, r, w);
+            if (y > best) best = y, bw = w;
+        }
+        for (i = 0; i < 5; ++i) {  // closer: halve the step round the best one
+            float y;
+            st *= 0.5f;
+            if (bw - st >= a && (y = FogRayPoint(g, r, bw - st)) > best) best = y, bw -= st;
+            else if (bw + st <= b && (y = FogRayPoint(g, r, bw + st)) > best) best = y, bw += st;
+        }
+        if (k) r->w2 = bw;
+        else r->w1 = bw, r->p1 = best;
+    }
+}
+// what the layer hides of the point at view depth w on the ray
+static __forceinline float FogRayHide(const FogGroundT *g, const FogRayT *r, float w)
+{
+    if (g->in && !(r->m > 1e-6f)) {  // v3.91 MIST: the most there was on the way
+        float a;
+        if (w <= r->w1) return FogRayPoint(g, r, w);
+        if (!(w > g->f[2]) || !(r->w2 > r->w1)) return r->p1;
+        a = FogRayPoint(g, r, w < r->w2 ? w : r->w2);
+        return a > r->p1 ? a : r->p1;
+    }
+    return FogRayPoint(g, r, w);
+}
 
 // ---------------------------------------------------------------- v3.84 CPLX: In Cutscenes ([ScreenEffects] FogCutscenes)
 // Off (the default): as before, a cut-scene (phase 1) eases the fog out. On: phase 1 is drawn as play (the pause, phase 2,
@@ -1371,8 +1476,9 @@ static __forceinline float FogRayJit(const FogPlanT *p, const FogCurveT *c, cons
     f = r->j0 * p->jc[i] + r->j1 * p->js[i];
     if (r->af >= 0.0f) {
         s = (r->af - p->y[i]) / st;
-        f -= 0.5f * FOG_SOFT * (1.0f - FogEaseT((fabsf(s) - 2.0f) / 4.0f));
+        f -= 0.5f * FOG_SOFT * (1.0f - FogEaseT((fabsf(s) - 2.0f) / 4.0f)) * (1.0f - r->fd);  // (v3.91 STAIRS: the soft ends go with the layer: x 1 but while it changes floors)
         s = (s - f) / FOG_SOFT, s = s < 0.0f ? -2.0f * s : s, *k = s < 1.0f ? s : 1.0f;
+        if (r->fd > 0.0f) *k = 1.0f - (1.0f - *k) * (1.0f - r->fd);
     }
     if (y) *y = p->y[i] + f * st;
     e = (float)i + f, o = (int)e;
@@ -1380,19 +1486,53 @@ static __forceinline float FogRayJit(const FogPlanT *p, const FogCurveT *c, cons
     if (o > p->shut - 2) o = p->shut - 2;
     return p->w[o] + (e - (float)o) * (p->w[o + 1] - p->w[o]);
 }
+// v3.91 MIST: a low eye: the fog A along the ray at depths tw (rising), ta (never falling): where the layer changes, and where every
+// second slice of the even plan stands. up: 1 = the ray leads to no floor
+#define FOG_RAY_L 48
+static int FogRayTab(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, const FogPlanT *p, int nw, float *tw, float *ta)
+{
+    static const float kN[4] = { 0.25f, 0.5f, 0.75f, 1.0f }, kS[7] = { 0.12f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1.0f };
+    const int up = !(r->m > 1e-6f) || !(r->h0 > 0.0f);
+    const float wx = up ? (r->m < -1e-6f ? (g->fl.H - r->h0) / -r->m : 1e9f) : r->h0 / r->m * g->iwc > 1.0f ? 1.0f / g->iwc : r->h0 / r->m, end = up ? 1e9f : wx;
+    const float we = up && !(p->nh > 0.0f) ? (r->w2 > r->w1 ? r->w2 : r->w1) : 1e9f;  // (Low Mist's haze is in the table; any other fog's curve goes on exactly from here: FogRayDepths)
+    const float wa = !up && r->h0 > g->fl.H ? (r->h0 - g->fl.H) / r->m : 1.0f;  // (an eye above the layer: from where the ray enters it)
+    int n = 0, i, j;
+#define FOG_TAB(x) do { const float v = (x); if (v > wa && v < end && v <= we) { for (j = n++; j > 0 && tw[j - 1] > v; --j) tw[j] = tw[j - 1]; tw[j] = v; } } while (0)
+    for (i = 0; i < 4; ++i) FOG_TAB(g->f[2] * kN[i]);
+    for (i = 0; i < 7; ++i) FOG_TAB(g->f[2] + r->S * kS[i]);
+    if (up) { FOG_TAB(r->w1); FOG_TAB(r->w2); }
+    else for (i = 1; i < FOG_RAY_J; ++i) FOG_TAB(wa + (wx - wa) * (float)i / (float)FOG_RAY_J);
+    for (i = 0; i < nw; i += 2) FOG_TAB(p->w[i]);
+    if (nw > 0) FOG_TAB(p->w[nw - 1]);
+#undef FOG_TAB
+    if (!up) tw[n++] = wx;
+    for (i = n; i > 0; --i) tw[i] = tw[i - 1];
+    tw[0] = wa, ++n;
+    for (i = 0; i < n; ++i) {
+        ta[i] = FogRayAt(c, g, r, tw[i]);
+        if (i && ta[i] < ta[i - 1]) ta[i] = ta[i - 1];
+    }
+    return n;
+}
 static void FogRayDepths(const FogCurveT *c, const FogGroundT *g, FogRayT *r, const FogPlanT *p, float *iw, float *k)
 {
+    const float he = r->m > 0.0f && r->h0 * g->iwc > r->m ? r->h0 - r->m / g->iwc : 0.0f;  // v3.91 MIST (0: down to the floor, as it was)
     static const float kPit[FOG_RAY_K] = { 20.0f, 50.0f, 100.0f, 200.0f, 400.0f, 800.0f };
-    float tw[FOG_RAY_J + FOG_RAY_K + 1], ta[FOG_RAY_J + FOG_RAY_K + 1], h1, left;
+    float tw[FOG_RAY_L + FOG_RAY_K], ta[FOG_RAY_L + FOG_RAY_K], h1, left;
     int i, j, n = 0;
     r->af = g->wv.on && r->h0 > 0.0f && r->m > 1e-6f ? FogRayAt(c, g, r, r->h0 / r->m) : -1.0f;  // v3.89 FA2: the fog on her floor here
     h1 = r->h0 < g->fl.H ? r->h0 : g->fl.H;
-    if (!(r->m > 1e-6f) || !(r->h0 > 0.0f) || !(r->tot > 0.0f) || (r->h0 - h1) / r->m >= c->wFar + c->wOff) {  // it never gets into the layer
+    if (r->tot > 0.0f && (g->in ? r->m > 1e-6f || r->w2 > 0.0f || r->w1 > 0.0f : g->iwc > 0.0f && r->m > 1e-6f && r->h0 > r->m * FOG_LOW_LONG * g->s && he < h1 && (r->h0 - h1) / r->m < c->wFar + c->wOff)) {  // v3.91 MIST (+ an eye not far above it: ten samples were too few for a ray that enters far off)
+        n = FogRayTab(c, g, r, p, p->n, tw, ta);
+        for (j = 0; j < FOG_RAY_K && r->m > 1e-6f && r->h0 > 0.0f && !(he > 0.0f) && ta[n - 1] <= p->y[p->n - 1] + 0.02f; ++j, ++n)
+            tw[n] = (r->h0 + kPit[j]) / r->m, ta[n] = FogRayAt(c, g, r, tw[n]), ta[n] = ta[n] < ta[n - 1] ? ta[n - 1] : ta[n];
+    } else if (!(r->m > 1e-6f) || !(r->h0 > 0.0f) || !(r->tot > 0.0f) || (r->h0 - h1) / r->m >= c->wFar + c->wOff || he >= h1) {  // it never gets into the layer
         for (i = 0; i < p->n; ++i) iw[i] = 1.0f / FogWaveOut(g, c, r, FogRayJit(p, c, r, i, NULL, &k[i]));
         return;
     }
-    for (j = 0; j < FOG_RAY_J + FOG_RAY_K + 1; ++j) {
-        const float h = j <= FOG_RAY_J ? h1 * (1.0f - (float)j / (float)FOG_RAY_J) : -kPit[j - FOG_RAY_J - 1];
+    for (j = n ? FOG_RAY_L : 0; j < FOG_RAY_J + FOG_RAY_K + 1; ++j) {
+        const float h = j <= FOG_RAY_J ? he + (h1 - he) * (1.0f - (float)j / (float)FOG_RAY_J) : -kPit[j - FOG_RAY_J - 1];
+        if (j > FOG_RAY_J && he > 0.0f) break;
         tw[n] = (r->h0 - h) / r->m, ta[n] = FogRayAt(c, g, r, tw[n]);
         if (n && ta[n] < ta[n - 1]) ta[n] = ta[n - 1];
         if (ta[n++] > p->y[p->n - 1] + 0.02f) break;  // v3.89 FA2: (every slice lies before here)
@@ -1443,17 +1583,43 @@ static int FogMistPlan(const FogCurveT *c, int half, FogPlanT *p)
     p->start = p->w[0], p->nz0 = p->nz1 = 0, p->shut = -1, p->n = n;
     return 1;
 }
+// v3.91 MIST: the same for an eye inside the layer: the haze and the layer in one: N equal steps (N: no step under the haze's own, at most all slices)
+static void FogMistIn(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, const FogPlanT *p, float *iw, float *al)
+{
+    float tw[FOG_RAY_L + FOG_RAY_K], ta[FOG_RAY_L + FOG_RAY_K], keep = 1.0f, N, a1;
+    const int n = FogRayTab(c, g, r, p, (int)p->nh, tw, ta);
+    int i, j;
+    a1 = ta[n - 1], N = logf(1.0f - (a1 < 0.99f ? a1 : 0.99f)) / logf(p->q), N = N < 1.0f ? 1.0f : N > (float)p->n ? (float)p->n : N;
+    for (i = j = 0; i < p->n; ++i) {
+        const float f = r->j0 * p->jc[i] + r->j1 * p->js[i];
+        float y = a1 * ((float)i + 0.5f + f) / N, a = a1 * (float)(i + 1) / N, b, w;
+        if ((float)i >= N) { iw[i] = 1.0f / FOG_MIST_W1, al[i] = 0.0f; continue; }  // (not needed here: behind everything, or between two rows it would come forward)
+        y = y < a1 ? y : a1, a = a < a1 ? a : a1;
+        while (j > 0 && ta[j - 1] >= y) --j;
+        while (j < n - 1 && ta[j] < y) ++j;
+        w = !j ? tw[0] : ta[j] > ta[j - 1] ? tw[j - 1] + (tw[j] - tw[j - 1]) * (y - ta[j - 1]) / (ta[j] - ta[j - 1]) : tw[j];
+        iw[i] = 1.0f / (w > 20.0f ? w : 20.0f);
+        b = (1.0f - (1.0f - a) / keep) * 255.0f + 0.5f, b = b > 0.0f ? (float)(int)b : 0.0f, b = b < 255.0f ? b : 255.0f;
+        al[i] = b, keep *= 1.0f - b * (1.0f / 255.0f);
+        if (keep < 1e-4f) keep = 1e-4f;
+    }
+}
 // one ray: every slice's 1 / view depth and its alpha in 255ths. Slice i stands where j = i + 0.5 slices' share of the ray's fog is reached
 static void FogMistRay(const FogCurveT *c, const FogGroundT *g, FogRayT *r, const FogPlanT *p, float *iw, float *al)
 {
     float tw[FOG_RAY_J + 1], ta[FOG_RAY_J + 1], tj = p->nh, a0 = c->top, a1 = c->top, keep = 1.0f;
     const float all = 1.0f - powf(p->q, p->nh), h1 = r->h0 < g->fl.H ? r->h0 : g->fl.H, lq = 1.0f / logf(p->q);
+    const float he = r->m > 0.0f && r->h0 * g->iwc > r->m ? r->h0 - r->m / g->iwc : 0.0f;  // v3.91 MIST (0: down to the floor, as it was)
     float dy;
     int i, j, in = 0;
-    if (r->m > 1e-6f && r->h0 > 0.0f && r->tot > 0.0f && (r->h0 - h1) / r->m < FOG_MIST_W1) {
+    if (g->in && r->tot > 0.0f) {  // v3.91 MIST: the eye is in it: equal steps from the eye on, as many as the ray's fog needs
+        FogMistIn(c, g, r, p, iw, al);
+        return;
+    }
+    if (r->m > 1e-6f && r->h0 > 0.0f && r->tot > 0.0f && (r->h0 - h1) / r->m < FOG_MIST_W1 && he < h1) {
         r->tot *= 1.0f - FogEaseT(((r->h0 - h1) / r->m - FOG_MIST_W0) / (FOG_MIST_W1 - FOG_MIST_W0));
         for (j = 0; j <= FOG_RAY_J; ++j) {
-            const float h = h1 * (1.0f - (float)j / (float)FOG_RAY_J);
+            const float h = he + (h1 - he) * (1.0f - (float)j / (float)FOG_RAY_J);
             tw[j] = (r->h0 - h) / r->m, ta[j] = FogRayAt(c, g, r, tw[j]);
             if (j && ta[j] < ta[j - 1]) ta[j] = ta[j - 1];
         }
@@ -1511,12 +1677,25 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
         else if (b.m > mIn && y0 + (y1 - y0) * (mIn - a.m) / (b.m - a.m) < yt) yt = y0 + (y1 - y0) * (mIn - a.m) / (b.m - a.m);
     }
     s->nr = 0;
+    if (g->in && g->fl.far_ > 0.0f) {  // v3.91 MIST: the eye is in it: the rows stand closest round the horizon, above it too
+        FogRayT a, b;
+        int nu;
+        float dm;
+        FogRayMake(g, hx, y0, &a), FogRayMake(g, hx, y1, &b);
+        yt = b.m > a.m ? y0 + (y1 - y0) * (0.0f - a.m) / (b.m - a.m) : y0, yt = yt < y0 ? y0 : yt > y1 ? y1 : yt;
+        nu = yt <= y0 + 1e-4f ? 0 : yt >= y1 - 1e-4f ? FOG_SH_R - 1 : 15;
+        dm = b.m > a.m ? (h0 > 6.0f * g->s ? h0 : 6.0f * g->s) / (FOG_LOW_ROW * g->s) * (y1 - y0) / (b.m - a.m) : 1.0f;
+        for (r = 0; r < nu; ++r) s->yf[s->nr++] = r ? yt - (yt - y0) * powf(1.0f - (float)r / (float)nu, 1.5f) : y0;
+        for (q = FOG_SH_R - s->nr, r = 0; r < q; ++r) s->yf[s->nr++] = r == q - 1 ? y1 : yt + dm * (powf(1.0f + (y1 - yt) / dm, (float)r / (float)(q - 1)) - 1.0f);  // (even in the logarithm of the floor's distance)
+        goto rows;
+    }
     if (g->wv.on && yt >= y1 - 1e-4f) up = FOG_SH_ALL - 1;  // v3.89 FA2
     if (yt > y0 + 1e-4f)
         for (r = 0; r < up; ++r) s->yf[s->nr++] = y0 + (yt - y0) * (float)r / (float)up;
     if (yt >= y1 - 1e-4f) s->yf[s->nr++] = y1;
     else
         for (q = FOG_SH_R - s->nr, r = 0; r < q; ++r) s->yf[s->nr++] = r == q - 1 ? y1 : yt + (y1 - yt) * powf((float)r / (float)(q - 1), 1.3f);
+rows:
     s->mist = p->nh > 0.0f, memset(s->amax, 0, sizeof s->amax);  // v3.90 FOG
     for (i = 0; i < p->n; ++i) s->r0[i] = s->nr - 1;
     for (r = 0; r < s->nr; ++r)
@@ -1529,7 +1708,7 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
             else FogRayDepths(c, g, &ray, p, iw, k);
             for (i = 0; i < p->n; ++i) {
                 if (s->mist && k[i] > (float)s->amax[i]) s->amax[i] = (unsigned char)k[i];
-                if (s->mist && k[i] > 0.0f && s->r0[i] > r) s->r0[i] = r > 0 ? r - 1 : 0;  // (nothing of this slice higher up: not drawn there)
+                if (s->mist && k[i] > 0.0f && s->r0[i] >= r) s->r0[i] = r > 0 ? r - 1 : 0;  // (nothing of this slice higher up: not drawn there; v3.91 MIST: >=: a slice in the last row alone was a draw of no triangles, count -2)
                 s->iw[i][r][q] = iw[i], s->k[i][r][q] = k[i];
                 if (!s->mist && (k[i] != 1.0f || fabsf(iw[i] * p->w[i] - 1.0f) > 1e-4f) && r - 1 < s->r0[i]) s->r0[i] = r > 0 ? r - 1 : 0;
             }

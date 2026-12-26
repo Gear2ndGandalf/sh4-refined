@@ -632,11 +632,13 @@ def readme_documents(e, rtext):
 
 def menu_table_keys():
     """v3.87: [Menu] keys that src\\menucheat.inc reads and writes through its table kMcSpec (a variable key: no literal site), and Place1..5."""
-    p = os.path.join(os.path.dirname(README), 'src', 'menucheat.inc')
-    if not os.path.exists(p):
+    src, keys = os.path.join(os.path.dirname(README), 'src'), []
+    if not os.path.exists(os.path.join(src, 'menucheat.inc')):
         return []
-    m = re.search(r'kMcSpec\[MC_N\] = \{(.*?)\};', rd(p), re.S)
-    keys = re.findall(r'\{ "(\w+)",', m.group(1)) if m else []
+    for f, table in (('menucheat.inc', r'kMcSpec\[MC_N\]'), ('menucheat_a.inc', r'kMcaSpec\[MCA_N\]'), ('menucheat_b.inc', r'kMcbSpec\[MCB_N\]')):  # v3.91: two more tables
+        p = os.path.join(src, f)
+        m = re.search(table + r' = \{(.*?)\};', rd(p), re.S) if os.path.exists(p) else None
+        keys += re.findall(r'\{ "(\w+)",', m.group(1)) if m else []
     return keys + ['Place1', 'Place5']
 
 

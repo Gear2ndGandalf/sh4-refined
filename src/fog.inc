@@ -95,6 +95,10 @@ static int FogSpecNow(void)
 // + a second site: `call 4337D0` at 0x433C50 (in 0x433B70, once per grid lamp, before the bytes are computed) -> hkFogGridLamp:
 // the lamp's colour x T^2, T = what the fog leaves at the lamp's own depth. With it in place FogGridC scales nothing.
 #include "foglit_sim.h"
+static int DrkPicture(void);    // v3.91 GLOW: dark.inc (included later)
+static float DrkPitch(void);
+static float DrkGlow(int own);
+static float DrkFog(void);
 static DWORD g_fogGridNext = 0x433C70;   // the tail jump's own target (checked)
 static int g_fogGridOn;                  // 0 not tried, 1 in place, -1 refused (byte check or write)
 static int g_fogGridFault;               // a fault in FogGridC: it only jumps on from now (the game's grid)
@@ -120,7 +124,13 @@ static void __cdecl FogGridC(void)
     int i, ch;
     if (g_fogGridOn != 1 || g_fogGridFault) return;
     arm = FogArmTake(&g_fogGridArm, (long)now);  // v3.84 FIX1 F8: once, and only after this pass's fog drew (0x433F00's only caller)
+    float drkG = 1.0f, drkH = 1.0f;  // v3.91 GLOW: the Darkness: the glow left, and what the far haze takes on top of it
     __try {
+        if (DrkPicture()) {
+            const float g = DrkGlow(0), p = DrkPitch(), d = g + (1.0f - g) * p;
+            drkG = g;
+            drkH = d > 0.0f ? DrkFog() / d : 0.0f;  // lamps dimmed one by one: together the haze is left x DrkFog()
+        }
         base = *(BYTE *const volatile *)0x6122F0;
         if (!FogGridPtrOk((unsigned long)(ULONG_PTR)base)) {
             static int s_seen;
@@ -139,7 +149,14 @@ static void __cdecl FogGridC(void)
                     r[FOG_GRID_RGB1 + ch] = FogGridScaleByte(r[FOG_GRID_RGB1 + ch], g_fogGridDimN);
                     r[FOG_GRID_RGB0 + ch] = FogGridScaleByte(r[FOG_GRID_RGB0 + ch], g_fogGridDimF);
                 }
+            if (!g_fogLampOn && drkG < 1.0f)  // v3.91 GLOW: no lamp hook: the sums as a whole
+                for (ch = 0; ch < 3; ++ch) {
+                    r[FOG_GRID_RGB1 + ch] = FogGridScaleByte(r[FOG_GRID_RGB1 + ch], drkG);
+                    r[FOG_GRID_RGB0 + ch] = FogGridScaleByte(r[FOG_GRID_RGB0 + ch], drkG);
+                }
             for (ch = 0; ch < 3; ++ch) g_fogGridCopy.near_[i][ch] = r[FOG_GRID_RGB1 + ch], g_fogGridCopy.far_[i][ch] = r[FOG_GRID_RGB0 + ch];
+            if (drkH < 1.0f)  // v3.91 GLOW: after the copy: Scatter's lamp light keeps the glow's strength
+                for (ch = 0; ch < 3; ++ch) r[FOG_GRID_RGB0 + ch] = FogGridScaleByte(r[FOG_GRID_RGB0 + ch], drkH);
         }
         g_fogGridHave = 1, g_fogGridStamp = now;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -166,6 +183,15 @@ static void __cdecl FogGridC(void)
     }
     g_fogLampStat.n = 0;
 }
+// v3.91 GLOW: 1 = the grid lamp at pos is the player's own (0x10A5040: torch, stun gun, Eileen's shots; dark.inc DrkLamps). The place is
+// the game's bit-for-bit copy of the light slot's (0x4212C0)
+static int FogLampOwn(const float *pos)
+{
+    int i;
+    if (*(volatile DWORD *)0x10A5090 != 0x10A5040) return 0;
+    i = *(volatile int *)0x10A5094;
+    return i >= 0 && i < 32 && memcmp(pos, (const void *)(ULONG_PTR)(0x12E4280u + 0xC0u * (unsigned)i + 0x20u), 12) == 0;
+}
 // v3.86 LT: 433C50 was `call 4337D0` (cdecl, the caller pops: add one lamp to the grid's 204 points): pos = the lamp in the world
 static void __cdecl hkFogGridLamp(const float *pos, float strength, const void *u, float r, float g, float b)
 {
@@ -174,6 +200,13 @@ static void __cdecl hkFogGridLamp(const float *pos, float strength, const void *
     if (T < 1.0f) {  // (exactly 1: the game's own call, untouched)
         const float k = g_fogLampP == 2.0f ? FogLampK(T) : powf(T, g_fogLampP);  // v3.89 FB
         r *= k, g *= k, b *= k;
+    }
+    __try {  // v3.91 GLOW: the grid's bytes are 80 x root(sum): the colour x glow^2 leaves glow on the screen
+        if (DrkPicture()) {
+            const float d = DrkGlow(FogLampOwn(pos));
+            if (d < 1.0f) r *= d * d, g *= d * d, b *= d * d;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     ((void(__cdecl *)(const float *, float, const void *, float, float, float))(ULONG_PTR)0x4337D0)(pos, strength, u, r, g, b);
 }
@@ -277,6 +310,51 @@ static void FogGridInstall(void)
         Log("fog: the light grid's lamps hooked (00433C50): each lamp's glow fades with the fog at its own depth");
     }
 }
+// v3.91 GLOW: the game's two FOGCOLOR writes in play (422646: the room's fog per object; 4272D2: the figures'): `call [dev+0xC8]`
+// (SetRenderState, 6 bytes) -> hkStockFogColor. The two writes of white (4028B2, 426E7E) switch the fog off and are left alone
+static int g_fogStockOn;  // 0 not tried, 1 both in place, -1 refused
+static HRESULT __stdcall hkStockFogColor(void *dev, DWORD state, DWORD v)
+{
+    __try {
+        const float k = DrkFog();
+        if (k < 1.0f)
+            v = (v & 0xFF000000u) | (DWORD)((float)(v >> 16 & 255u) * k + 0.5f) << 16 | (DWORD)((float)(v >> 8 & 255u) * k + 0.5f) << 8 |
+                (DWORD)((float)(v & 255u) * k + 0.5f);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return ((HRESULT(__stdcall *)(void *, DWORD, DWORD))(*(void ***)dev)[50])(dev, state, v);
+}
+static void FogStockInstall(void)
+{
+    static const Site kRoom = { 0x422639, { 0x8B, 0x0D, 0xF0, 0x83, 0xED, 0x00, 0xA1, 0x94, 0x7D, 0x6E, 0x00, 0x8B, 0x10, 0x51, 0x6A, 0x22,
+                                            0x50, 0xFF, 0x92, 0xC8, 0x00, 0x00, 0x00 }, 23 };
+    static const Site kFig = { 0x4272C5, { 0x8B, 0x15, 0x2C, 0xE8, 0xF4, 0x00, 0xA1, 0x94, 0x7D, 0x6E, 0x00, 0x8B, 0x08, 0x52, 0x6A, 0x22,
+                                           0x50, 0xFF, 0x91, 0xC8, 0x00, 0x00, 0x00 }, 23 };
+    int a, b;
+    if (g_fogStockOn) return;
+    g_fogStockOn = -1;
+    if (!SiteOk(&kRoom) || !SiteOk(&kFig)) {
+        Log("darkness: the game's fog colour writes (00422639, 004272C5) are not the game's code: not hooked; the game's own fog stays bright");
+        return;
+    }
+    a = PokeBranch(0x42264A, 0xE8, (const void *)hkStockFogColor, 6);
+    b = PokeBranch(0x4272D6, 0xE8, (const void *)hkStockFogColor, 6);
+    if (a && b) g_fogStockOn = 1;
+    Log(a && b ? "darkness: the game's fog colour is dimmed with the Darkness (0042264A, 004272D6)" :
+                 "darkness: the game's fog colour: a write failed (0042264A / 004272D6): it stays bright there");
+}
+// v3.91 GLOW: FogFrame's entry, every picture, with the Fog row Off too: the grid and fog colour hooks once the darkness is first drawn
+static void FogDrkHooks(void)
+{
+    __try {
+        if (!DrkPicture()) return;
+        FogGridInstall();
+        FogStockInstall();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        static int s_said;
+        if (!s_said++) Log("darkness: the glow and fog hooks faulted while they were placed (logged once)");
+    }
+}
 // v3.84 GRID: Scatter's lit fog for one frame: the vertex colours of the 17 x 12 grids (fog colour + the lamp term)
 typedef struct { unsigned rgb[FOG_GRID_ROWS][FOG_GRID_COLS], base; int scat, spec; float k, cap; } FogLitT;  // v3.89 FA: + what it was made of; FB: k, cap: a fog type's own (0: by scat)
 static int g_fogLitWhyWas = -1;          // the last "Scatter not lit this frame" reason logged
@@ -290,6 +368,16 @@ static void FogLitBuild(FogLitT *lt, unsigned base, int scat, int spec)
             float L[3];
             FogLitSample(&g_fogGridCopy, c, r, L);
             lt->rgb[r][c] = lt->cap > 0.0f ? FogLitColourK(base, L, lt->k, lt->cap, spec) : FogLitColour(base, L, scat, spec, 0);  // v3.89 FB
+            if (g_fogDrkK < 1.0f) {  // v3.91 GLOW: lit - base is the lamps' share; only the base sinks
+                const unsigned was = base & 0xFFFFFFu, now = FogDim(was);
+                unsigned v = lt->rgb[r][c], out = v & 0xFF000000u;
+                int sh;
+                for (sh = 0; sh < 24; sh += 8) {
+                    const int x = (int)(v >> sh & 255u) - (int)((was >> sh & 255u) - (now >> sh & 255u));
+                    out |= (unsigned)(x < 0 ? 0 : x) << sh;
+                }
+                lt->rgb[r][c] = out;
+            }
         }
 }
 // slice at depth z as one 17 x 12 vertex-coloured grid (ONE draw call, as the flat quad; 352 triangles), alpha b8 everywhere
@@ -445,13 +533,73 @@ static float g_fogCrvGrAt[3];            // ... round her feet
 static LONG g_fogCrvGrFrame = -1;        // ... and its g_fxFrame
 static float FogItemFactor(const float p[3], float w)
 {
-    float a = FogFrameAlphaAt(w), k = FogSpriteFactor(w);
-    if (g_fogCrvGrFrame == g_fxFrame && a > 0.0f && g_fogCrvGr.fl.H > 1.0f) {
-        const float dx = p[0] - g_fogCrvGrAt[0], dz = p[2] - g_fogCrvGrAt[2];
-        const float tot = g_fogCrvGr.fl.at0 + (g_fogCrvGr.fl.far_ - g_fogCrvGr.fl.at0) * FogEaseT(sqrtf(dx * dx + dz * dz) / (g_fogCrvGr.fl.reachM * FOG_METRE));
-        k *= 1.0f - FogFloorHide(&g_fogCrvGr.fl, FogFloorNear(&g_fogCrvGr, tot, w), (g_fogCrvGr.floorY - p[1]) * g_fogCrvGr.up);
+    float k = FogSpriteFactor(w);
+    if (g_fogCrvGrFrame == g_fxFrame && FogFrameAlphaAt(w) > 0.0f && g_fogCrvGr.fl.H > 1.0f) {
+        const float dx = p[0] - g_fogCrvGrAt[0], dz = p[2] - g_fogCrvGrAt[2], dy = g_fogCrvGr.floorY - g_fogCrvGrAt[1];  // v3.91 STAIRS: + dy (0 on the floor), as FogRayMake
+        const float tot = g_fogCrvGr.fl.at0 + (g_fogCrvGr.fl.far_ - g_fogCrvGr.fl.at0) * FogEaseT(sqrtf(dx * dx + dz * dz + dy * dy) / (g_fogCrvGr.fl.reachM * FOG_METRE));
+        float a = FogFloorHide(&g_fogCrvGr.fl, FogFloorNearS(&g_fogCrvGr, tot, w, FogLowSpan(&g_fogCrvGr)), (g_fogCrvGr.floorY - p[1]) * g_fogCrvGr.up);
+        a *= FogLowOut(&g_fogCrvGr, (g_fogCrvGr.floorY - g_fogCrvGr.c) * g_fogCrvGr.up, (p[1] - g_fogCrvGr.c) * g_fogCrvGr.up / w);
+        if (g_fogCrvGr.bR > 0.0f) a *= 1.0f - g_fogCrvGr.bR * (1.0f - FogEaseT(w / g_fogCrvGr.wr));  // v3.91 MIST: as FogRayPoint
+        k *= 1.0f - a;
     }
     return k;
+}
+// v3.91 STAIRS: the floor the layer lies on (fogfloor_sim.h), one step a drawn frame for FogGroundFrame, FogWaveFrame and the kept pause
+// picture. The room's floors are read once a room from its collision file (0x12F6D70, set by 0x561A20), 1 to 2 ms
+#include "fogfloor_sim.h"
+static FflRoom g_fogFlr;
+static FflState g_fogFlrSt;
+static LONG g_fogFlrFrame = -1;          // the g_fxFrame of the last step
+static int g_fogFlrOff;                  // reading the collision faulted: her feet, calmly, for the session
+static void FogFloorStep(const float feet[3])
+{
+    static DWORD s_room, s_coll, s_sig[12];
+    static int s_rf, s_phase;
+    static LONGLONG s_t;
+    const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF), coll = *(volatile DWORD *)0x12F6D70;
+    const int rf = *(volatile int *)0xFD6C80, phase = *(volatile int *)0xFD5C20;  // (frames in this room: it starts again at a door and a load)
+    DWORD sig[12] = { 0 };
+    LARGE_INTEGER t;
+    int cut, fades = g_fogFlrSt.fades;
+    float dt;
+    if (g_fogFlrFrame == g_fxFrame) return;
+    g_fogFlrFrame = g_fxFrame;
+    QueryPerformanceCounter(&t);
+    dt = s_t && g_dofQf.QuadPart ? (float)((double)(t.QuadPart - s_t) / (double)g_dofQf.QuadPart) : 1.0f, s_t = t.QuadPart;
+    if (coll && !g_fogFlrOff) {
+        __try {
+            memcpy(sig, (const void *)(size_t)coll, sizeof sig);  // (its head and the room's box: another file at the same address)
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            memset(sig, 0, sizeof sig);
+        }
+    }
+    cut = room != s_room || coll != s_coll || rf < s_rf || memcmp(sig, s_sig, sizeof sig);
+    if (cut) {
+        static volatile LONG s_q;
+        s_room = room, s_coll = coll, memcpy(s_sig, sig, sizeof sig), g_fogFlr.ok = 0;
+        if (sig[0]) {
+            __try {
+                FflBuild(&g_fogFlr, (const unsigned char *)(size_t)coll, 0);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                g_fogFlr.ok = 0, g_fogFlrOff = 1;
+                Log("fog: the room's floors could not be read (a fault): the fog on the floor follows her feet for this session");
+            }
+        }
+        if (LogQuota(&s_q, 60)) {
+            const int z = FflZoneAt(&g_fogFlr, feet);
+            const FflZone *f = z >= 0 ? &g_fogFlr.zone[z] : NULL;
+            LogV("fog: stage %lX room %lX: floors: %d polygon(s), %d zone(s); hers: %s, %d real floor(s), the lowest at %.0f, the highest at %.0f (her feet %.0f)",
+                 room >> 16, room & 0xFFFF, g_fogFlr.polys, g_fogFlr.nZone, !f ? "not known" : !f->n ? "open ground" : f->even ? "one level floor" : "floors with steps",
+                 f ? f->n : 0, f && f->n ? f->y[0] : 0.0f, f && f->n ? f->y[f->n - 1] : 0.0f, feet[1]);
+        }
+    }
+    cut |= phase == 1 || s_phase == 1 || rf < 15;  // (a cut-scene places her as it likes; her position is stale in a room's first frames)
+    s_rf = rf, s_phase = phase;
+    FflStep(&g_fogFlrSt, &g_fogFlr, feet, cut, dt);
+    if (g_fogFlrSt.fades != fades) {
+        static volatile LONG s_q2;
+        if (LogQuota(&s_q2, 40)) LogV("fog: the fog on the floor changes to %s at %.0f (her feet %.0f)", g_fogFlrSt.at < 0 ? "open ground" : "the floor", g_fogFlrSt.y, feet[1]);
+    }
 }
 // v3.89 FA2: the wavering front (fog_sim.h FogWaveSetup) from the camera's matrices and her feet (0x10A0F60). gr: Ground Fog's frame (it
 // takes the waver too), NULL: g becomes a frame with no layer, only the screen's mapping. Returns what FogDraw bends its slices by (NULL:
@@ -472,6 +620,7 @@ static FogGroundT *FogWaveFrame(FogGroundT *gr, FogGroundT *g, const FogLookT *l
         Log("fog: the front stays even for this session: reading the camera's matrices / her position faulted");
         return gr;
     }
+    if (playerOk) FogFloorStep(feet);  // v3.91 STAIRS
     FogWaveStep(g_fogWave, lk->wind, spec, dt);
     if (!FogWaveSetup(V, P, playerOk ? feet : NULL, crv, lk->weight.level, g_fogWave, &wv)) {
         static volatile LONG s_q;
@@ -481,10 +630,12 @@ static FogGroundT *FogWaveFrame(FogGroundT *gr, FogGroundT *g, const FogLookT *l
     if (!gr) {
         gr = g;  // (her floor's plane alone, for the layers' soft ends on it; not usable: the screen's mapping alone)
         if (!playerOk || !FogGroundSetup(FOG_GR_LOW, V, P, feet, pw, 0, 0.0f, g)) FogGroundNone(g, P, wv.hx);
+        else FogGroundPlace(g, g_fogFlrSt.y, g_fogFlrSt.k, g_fogFlrSt.above);  // v3.91 STAIRS
         g->level = FOG_GR_OFF, g->fl = kFogFloor[FOG_GR_OFF];
         g->vx = (float)vp->x, g->vy = (float)vp->y, g->vw = (float)vp->w, g->vh = (float)vp->h;
     }
     gr->wv = wv, gr->upK = lk->up, gr->upW = crv->b + crv->L + crv->wOff;  // v3.89 FB: + thicker overhead
+    if (gr->fd > 0.0f && gr->upK > 1.0f) gr->upK = 1.0f + (gr->upK - 1.0f) * (1.0f - gr->fd);  // v3.91 STAIRS
     return gr;
 }
 // a slice's stencil test (fog_sim.h FogSliceTest; v3.84.1 CORE: only FOGT_NONE / FOGT_HOLES are ever asked: no player code)
@@ -524,6 +675,7 @@ static int FogGroundFrame(FogGroundT *g, const FogLookT *lk, float pw, int playe
     if (r == 2) g_fogGrVer = 1;
     else if (r == 3) g_fogGrVer = 0;
     use = r == 2 || (r == 1 && g_fogGrVer == 1);
+    if (use) FogFloorStep(feet), FogGroundPlace(g, g_fogFlrSt.y, g_fogFlrSt.k, g_fogFlrSt.above);  // v3.91 STAIRS: checked with her feet, laid on its own floor
     if (use) g->vx = (float)vp->x, g->vy = (float)vp->y, g->vw = (float)vp->w, g->vh = (float)vp->h, FogGroundFloor(g, &lk->floor);  // v3.89 FA
     if (use) g_fogCrvGr = *g, memcpy(g_fogCrvGrAt, feet, sizeof feet), g_fogCrvGrFrame = g_fxFrame;  // v3.89 FB (FogItemFactor)
     if (r != g_fogGrWhyWas) {
@@ -733,6 +885,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
             unsigned char qb8;
             if (pass) i = j;
             FogDbgSlice(g_fogDbg, i, col, noisy ? p->n8[i] : p->b8[i], &qrgb, &qb8);  // v3.84 DBG: FogDebug=1: the slice's own hue, a fixed alpha (off: unchanged)
+            if (!pass) qrgb = FogDim(qrgb);  // v3.91 GLOW
             if (ty && s_sh.mist ? !s_sh.amax[i] : !qb8) continue;  // v3.90 FOG: + Low Mist
             if (!pass) z = FogSliceZ(1.0f / p->w[i], p22, p32);  // v3.89 FA
             else if (!FogQuadZ(p->w[i], p22, p32, &z)) continue;  // (beyond the far plane or before the near one: none)
@@ -779,6 +932,8 @@ static void FogFrame(void *dev)
     Viewport8 vp;
     LARGE_INTEGER t0, t1;
     g_pe.now.hook = 1, g_pe.now.k0 = g_fogK;  // v3.88 G: post.inc's pause check line
+    g_fogDrkK = 1.0f;  // v3.91 GLOW (a fault inside FogDraw may have left it)
+    FogDrkHooks();
     FogCrvOff();  // v3.84.1 CORE: FogFrameAlphaAt = 0 unless this frame's slices are drawn (before any early return)
     spec = FogSpecNow();
     cplx = !ty && FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
@@ -888,7 +1043,7 @@ static void FogFrame(void *dev)
             FogLookNow(room >> 16, spec, g_fogTyBreath, g_fogTyLayer, &s_look);
         }
         rgb = s_look.nearRgb;
-        StwFogNote(s_look.farRgb);  // v3.89 W: the dark ground outside a room takes the fog's colour (walls.inc)
+        g_fogDrkK = DrkPicture() ? DrkFog() : 1.0f;  // v3.91 GLOW: the ground outside, then this frame's fog
         specK = FogVisionK(spec, s_look.weight.level);  // v3.89 FB: by Density too (was FogColour's, FogCplxSpecK's one number)
         g_fogLampP = s_look.lampP > 0.0f ? s_look.lampP : 2.0f;
         scat = s_look.scatter;
@@ -912,7 +1067,7 @@ static void FogFrame(void *dev)
                     FogCutK(g_fogCutT), kFtyName[lv]);
         }
         if (spec == FOGX_IR && FogIrLampPlan(playerOk ? pw : 0.0f, g_fogK, nSl, &g_fogIrLamp)) lamp = &g_fogIrLamp, g_fogIrLampFrame = g_fxFrame;
-        if (s_pl.n <= 0 && !lamp) return;
+        if (s_pl.n <= 0 && !lamp) { g_fogDrkK = 1.0f; return; }  // v3.91 GLOW
         FogGridInstall();  // v3.84 GRID: the first frame the fog draws (once; its own byte checks; refused: the fog draws as before)
         // v3.81 F1 (NOTES_B 1, the One Truth room's hard line): the walls' depth fill BEFORE the slices (it ran only inside DofFrame,
         // after the fog, and not at all with depth of field Off). Strictly sequential: DofHfRun saves and puts back g_dofCtx itself,
@@ -1002,9 +1157,11 @@ static void FogFrame(void *dev)
         // armed below only after FogDraw drew (FogArmSet, cleared at the hook's entry by FogGridVisit)
         if (s_pl.n > 0) FogCrvPublish(&s_crv);
         if (!FogDraw(dev, &s_pl, &s_crv, &s_look, lit, lamp, holeW, playerOk ? pw : 0.0f, cf, gr, wsp, &quads, &litQuads)) {
+            g_fogDrkK = 1.0f;
             FogFail("a fog quad could not be drawn");  // (FogFail clears the curve: FogCrvOff)
             return;
         }
+        g_fogDrkK = 1.0f;  // v3.91 GLOW
         if (quads <= 0) FogCrvOff();  // (nothing drawn: e.g. a failed hole mark, or every slice beyond the far plane)
         FogWispLog(room, playerOk ? pw : 0.0f, spec);  // v3.84 WISP: the once-a-room line (drawn inside FogDraw)
         {   // v3.84 GRID: the light grid (after us in this frame) dimmed by the fog that was drawn; v3.84.1 CORE (Revision 1 F6): by

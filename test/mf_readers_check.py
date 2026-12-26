@@ -25,6 +25,9 @@ afterimage.inc AiPostDraw 1 window the trail; its age is the tick's clock, which
 bindguard.inc BgForceTick 2 pause tick
 bodymask.inc BmMarkFrame 1 asks MfLive: the HUD byte is closed, the bars stay
 collision.inc CoGameplay 1 pause tick
+lantern.inc LanFrame 1 window v3.91 LANT: the flame stands (no clock, place or wall test); only the row's own fade and reach act at once
+dark.inc DrkFrame 1 window a log line only
+dark.inc DrkGateNow 2 window v3.91 DARK: the rooms, dark as in play; a changed step shows at once (its half second runs on the real clock, nothing of the world ages)
 deathpresence.inc DpTickC 1 asks MfStands (before its read): the last tick's fog stands
 deathpresence.inc DpAvoidShape 1 pause hooks of enemy ticks: they do not run
 deathpresence.inc DpBackOffC 1 pause hooks of enemy ticks: they do not run
@@ -65,6 +68,7 @@ fadein.inc FiDrawC 1 window Fade In's draws (their clock asks: FiClockTick)
 fadein.inc FiDrawFrame 1 window Fade In's draws (their clock asks: FiClockTick)
 fadein.inc FiTick 1 pause tick: the hold stands
 fadein.inc FiPass2Draw 1 window Fade In's draws (their clock asks: FiClockTick)
+fog.inc FogFloorStep 1 window v3.91 STAIRS: only a cut-scene matters to it (1), a pause reads as play; the fog's change to another floor runs on the real clock, nothing of the world ages
 fog.inc FogFrame 2 window the distance fog: a changed setting shows at once
 graph.inc GraphDraw 1 pause the Options page at the frame's end
 hbody.inc HyShowHide 1 pause Room 302's player task: a tick
@@ -79,6 +83,8 @@ items.inc SparkleFrameC 1 window Item Shine: a periodic flash, no lifetime
 items.inc SpMarkFrame 1 window Item Shine: a periodic flash, no lifetime
 lensghost.inc LnCollect 1 window the lens' ghosts
 loghealth.inc LhFrameEndC 1 asks MfPhase; the read left here is the pause menu's row (sub-mode 2)
+menucheat_a.inc McaNotNow 1 pause v3.91 CHA: tick (McaQueue): Defeat All waits until the scene or the door is over
+menucheat_a.inc McaQueue 1 pause v3.91 CHA: tick: Defeat All waits until the menu has gone
 noclip.inc NcStep 1 pause tick
 obscure.inc ObHides 1 window the ghosts' see-through draw
 omni.inc OmGate 1 pause the input poll
@@ -88,10 +94,8 @@ pausepic.inc PicFrameEnd 1 pause frame end; photo state 1 only
 perfhud.inc PerfDrawC 1 pause frame end; photo state 1 only
 pickup.inc PkTick 1 pause tick
 post.inc PeFrameEnd 3 window v3.88 G: the pause check's log line only: the living picture counts as live frames there (wanted)
-post.inc PpPass 1 window v3.86 PV: only the pause picture drawn again (where 3) asks; a living frame is where 1, the eased strength as in play
 post.inc PpSceneGate 4 window the look as in play; the 4th read is unit M1's edit 9 (the menu's own overlay, behind MfOpen)
 post.inc PpLensFrame 1 asks MfStands: the room's lens seconds in the log
-post.inc DkFrame 1 window Darkness eases to its new level (wanted)
 pvlive.inc PvvPauseTick 1 asks v3.87 M2B: frame end, the true phase; MfOpen: a frame kept for the pause the menu came from goes
 pvlive.inc PvvBeginC 2 asks v3.87 M2B: only a capture or F7 frame, never a living one; MfOpen: the menu's own photo keeps nothing
 pvlive.inc PvvEnd 1 window v3.87 M2B: which depth of field row the frame was drawn with; read by a kept frame only (g_pvv.frame), never a living one
@@ -127,7 +131,7 @@ screenfx.inc GvPeep 1 window the visions' bodies (their clocks ask: TpClockTick,
 sh4windowmod.c InterpGameplay 2 pause frame end: no in-between pictures while the menu is up
 sh4windowmod.c Governor 1 pause tick (unit M1's edit 20: MfKeepRate)
 sh4windowmod.c hkPhase2 1 pause the game's own write of phase 2
-shadows.inc ShDrawHook 1 window the pause page's capture: photo state 1 only
+shadows.inc ShDrawHookB 1 window the pause page's capture: photo state 1 only
 shadows.inc ShMode 1 pause Options pages / frame end
 shadows.inc ShFrameEnd 2 pause Options pages / frame end
 spiritkey.inc SkNotLive 4 window the key's flash and drain see sub-mode 1: nothing runs, nothing is drawn over

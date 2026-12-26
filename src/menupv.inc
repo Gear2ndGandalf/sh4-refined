@@ -70,4 +70,6 @@ static void PvwRead(PvwSet *s, int kind, void *dev)  // hp, charge, fsK and t ar
         if (g_hbPe) HbPeIni(), s->tag = "PLAYER", memcpy(s->th, g_hbPeTh, sizeof s->th);
     }
     if (kind == MPV_STOCK) s->gauge = PvwGauge(dev);
+    s->row = -1;                               // v3.91 LOOK: (the caller's); the belt cursor's two colours as the belt would show them
+    s->cur[0] = HudRowGet(HUDR_BELT) == 1 ? HudCursorRgb(0) : HbltRgbOfPs2(HBLT_STOCK_WEAPON), s->cur[1] = HudRowGet(HUDR_BELT) == 1 ? HudCursorRgb(1) : HbltRgbOfPs2(HBLT_STOCK_ITEM);
 }

@@ -16,6 +16,7 @@ def cut(name, first, last):
 
 
 out = [
+    cut('fogwisp.inc', 'static float g_fogDrkK = 1.0f;', '\n}\n'),  # v3.91 GLOW
     cut('items_draw.inc', 'typedef HRESULT(STDMETHODCALLTYPE *SpCreateTex_t)', 'SPV_GETPS = 89 };'),
     cut('items_draw.inc', 'typedef struct { float x, y, z, rhw; DWORD c; float u, v; } SpVtx;', '\n'),
     cut('screenfx.inc', 'typedef struct { float x, y, z, rhw; DWORD c; float t[4][2]; } FxVtx4;', '\n'),
@@ -33,5 +34,12 @@ out = [
     cut('fog.inc', 'static void FogSheetLit(', '\n}\n'),
     cut('fog.inc', 'static HRESULT FogCplxLitGrid(', '\n}\n'),
     cut('fog.inc', 'static int FogDraw(', '\n}\n'),
+    # v3.91 STAIRS: the layer's own floor (TestStairs); a tree without it: the layer at her feet
+    '#ifdef FOGFLOOR_SIM_H\n' + cut('fog.inc', 'static FflRoom g_fogFlr;', '\n}\n') + '#endif\n' if os.path.exists(os.path.join(SRC, 'fogfloor_sim.h')) else '',
+    cut('fog.inc', 'static FogGroundT g_fogCrvGr;', '\n}\n'),
+    cut('fog.inc', 'static float g_fogWave[3];', '\n}\n'),
+    cut('fog.inc', 'static int g_fogGrVer = -1;', '\n}\n'),
 ]
-open(sys.argv[1], 'w', encoding='latin-1', newline='\n').write(re.sub(r'(?<!\w)0x12E3ED0', 'g_proj', '\n'.join(out)))
+text = re.sub(r'(?<!\w)0x12E3ED0', 'g_proj', '\n'.join(out))
+text = re.sub(r'\)0x(F4E720|F4E760|10A0F60|FD5A90|FD5A94|12F6D70|FD6C80|FD5C20)\b', r')Mem(0x\1)', text)
+open(sys.argv[1], 'w', encoding='latin-1', newline='\n').write(text)

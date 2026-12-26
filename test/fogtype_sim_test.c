@@ -264,10 +264,18 @@ static void TestMist(void)
             if (al[j] > big) big = al[j];
             keep *= 1 - al[j] / 255;
         }
-        if (!(r.m > 1e-6f) || !(r.h0 > 0) || (r.h0 - f.g.fl.H) / r.m > FOG_MIST_W1) {
+        if (f.g.in) {  // v3.91 MIST: the eye is in the layer: haze and layer in one, up to where the slices are shared out; equal steps, none larger than the ray needs
+            const float a1 = FogRayAt(&f.c, &f.g, &r, r.m > 1e-6f && r.h0 > 0 && r.h0 / r.m * f.g.iwc < 1 ? r.h0 / r.m : 1 / f.g.iwc), dA = max(a1 / f.p.n, half ? 3 / 255.0f : 2 / 255.0f);
+            float k2 = 1;
+            for (j = 0; j < f.p.n; ++j) {
+                CHECK(k2 * al[j] / 255 < dA + 1.6f / 255, "an eye in the layer: a slice takes %.4f of the picture (%.4f)", k2 * al[j] / 255, dA);
+                k2 *= 1 - al[j] / 255;
+            }
+            want = a1;
+        } else if (!(r.m > 1e-6f) || !(r.h0 > 0) || (r.h0 - f.g.fl.H) / r.m > FOG_MIST_W1) {
             CHECK(big <= (half ? 3 : 2), "above the layer a slice of %.0f / 255", big);
             want = f.c.top;
-        } else wf = r.h0 / r.m, want = FogRayAt(&f.c, &f.g, &r, wf);
+        } else wf = r.h0 / r.m, wf = wf * f.g.iwc > 1 ? 1 / f.g.iwc : wf, want = FogRayAt(&f.c, &f.g, &r, wf);
         CHECK(fabsf(1 - keep - want) < 0.012f, "all of them together: the fog on her floor, or the haze (%.3f, %.3f)", 1 - keep, want);
     }
 #endif

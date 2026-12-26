@@ -797,7 +797,7 @@ RZ_ITSESS = re.compile(r'^randomizer: item types session: (\d+) slot\(s\) at roo
 RZ_LIST = re.compile(r'^randomizer: room (\d+):(\d+): (bit .+)$')
 RZ_SET = re.compile(r'^randomizer: (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons|WeaponLimits) '
                     r'(By Room|By World|Same World|All Worlds|\w+) \(was (By Room|By World|Same World|All Worlds|\w+); applies at '
-                    r'the next room load(?: and the next drop; only a One Weapon game reads it| and the next drop \(Off: for testing, may crash\))?\)$')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons
+                    r'the next room load(?: and the next drop; only a One Weapon game reads it| and the next drop \((?:Off: for testing, may crash|Off, the default: any weapon anywhere; it may crash)\))?\)$')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons
 RZ_SEEDSET = re.compile(r'^randomizer: (New Seed|Seed back to|Roll Now: seed) (\d+) \(was (\d+); (saved|NOT saved); applies at the next room load\)$')  # v3.65 RZ365R: + Roll Now
 RZ_REREAD = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|Seed|IncludeRoom|'
                        r'OneWeaponWeapons|WeaponLimits|RerollSpread) read again: (By Room|By World|Same World|All Worlds|\S+)')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons, RerollSpread

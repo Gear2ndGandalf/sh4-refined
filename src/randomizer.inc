@@ -519,7 +519,7 @@ static void RzSetLocked(int which, LONG v, const char *why)  // which: RZS_* (Gp
             g_rzUnsaved ? "NOT saved" : "saved");
     else
         Log("randomizer: %s %s (was %s; applies at the next room load%s)", kRzKey[which], val, RzValName(which, was, w, sizeof w),
-            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : which == RZS_LIMITS ? " and the next drop (Off: for testing, may crash)" :
+            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : which == RZS_LIMITS ? " and the next drop (Off, the default: any weapon anywhere; it may crash)"  /* v3.91 ROWS */ :
             which == RZS_GHOSTS ? (v == 1 ? "; Any Time: Cynthia, Jasper and Richard before their deaths" : "; Story: each story ghost only after its death") : "");  // v3.70 P4  // v3.65 RZ365R  // v3.69 P4
 }
 // v3.65 RZ365R: a New Game's fresh seed (Q2; DESIGN 1): W-B's RzBeforeScriptC calls this at its top, on the game thread,
@@ -867,8 +867,9 @@ static int RzStep(int which, int count)
         return 0;
     }
     GpLock();
-    v = StepValue((int)*RzSetting(which), count);
-    if (v >= 0) RzSetLocked(which, v, "");
+    v = (int)*RzSetting(which);
+    v = StepValue(which == RZS_LIMITS ? OfFlip(v, 2) : v, count);  // v3.91 ORDER: Weapon Limits reads Off, Safe
+    if (v >= 0) RzSetLocked(which, which == RZS_LIMITS ? OfFlip(v, 2) : v, "");
     GpUnlock();
     return 0;
 }
@@ -893,7 +894,7 @@ static int __cdecl RzInPerVisit(BYTE *cfg, int count)  // round 2  // v3.56 RI35
 }
 static int __cdecl RzInOneWpn(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_ONEWPN, 2); }  // v3.65 RZ365R
 static int __cdecl RzInLimits(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_LIMITS, 2); }  // v3.69 P4 (no origin page row: layout.inc builds it)
-static int __cdecl RzGetLimits(void) { return RzLimitsOff(); }
+static int __cdecl RzGetLimits(void) { return OfFlip(RzLimitsOff(), 2); }  // v3.91 ORDER: the place (0 Off / 1 Safe)
 static int __cdecl RzDescLimits(void) { return PS_WL_ID0 + 2 + RzLimitsOff(); }
 // v3.70 P4: Enemy Types > Story Ghosts > Ghosts Appear (no origin page row: layout.inc OlSrcNew builds it; rzmon.inc RmSgText).
 // Texts MSG_V66 + 128 .. 132 (X-PK's reserved 128 .. 159, never used: 128 Story, 129 Any Time, 130 / 131 their lines)

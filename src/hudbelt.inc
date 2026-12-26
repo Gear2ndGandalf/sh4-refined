@@ -90,6 +90,8 @@ static void HbltLookSet(int vision, float fsK)
     g_hbltC.vision = vision;
     g_hbltC.fsK = fsK;
 }
+static DWORD g_hbltSelIn, g_hbltSelOut;                    // v3.91 LOOK: the last colour the game asked for, and what it got: with one colour for
+                                                           // both cursors only the first still tells a weapon from an item (the visions need that)
 static const HbltRamp *HbltRampNow(const HbltSite *s)      // NULL = the stock draw
 {
     HbltGate g;
@@ -106,8 +108,8 @@ static const HbltRamp *HbltRampNow(const HbltSite *s)      // NULL = the stock d
     HbltLookSet(v, fsK);
     r = &g_hbltC.r[s->ramp];
     if (s->ramp == HBLR_CURSOR) {                          // the colour the game set for the cursor, as a vision shows it
-        const HudHidden *h = HudHiddenNow();
-        r->lo = r->mid = r->hi = HbltSelRgb(&g_hbltC.l, HbltSelKind(*(volatile DWORD *)0x108D940, h->weaponRgb, h->itemRgb));
+        const DWORD now = *(volatile DWORD *)0x108D940;    // v3.91 LOOK
+        r->lo = r->mid = r->hi = HbltSelRgb(&g_hbltC.l, HbltSelKind(now == g_hbltSelOut ? g_hbltSelIn : now, HudCursorRgb(0), HudCursorRgb(1)));
     }
     return r;
 }
@@ -363,8 +365,9 @@ typedef DWORD(__cdecl *HbltSelFn)(DWORD);
 static HbltSelFn g_hbltSelTramp;
 static DWORD __cdecl hkHbltSel(DWORD c)
 {
-    const HudHidden *h = HudHiddenNow();
-    return g_hbltSelTramp(HbltSelMap(c, HudRowGet(HUDR_BELT) == 1 && HudOwns(4), h->weaponRgb, h->itemRgb));
+    g_hbltSelIn = c;
+    g_hbltSelOut = HbltSelMap(c, HudRowGet(HUDR_BELT) == 1 && HudOwns(4), HudCursorRgb(0), HudCursorRgb(1));  // v3.91 LOOK: the rows' colours
+    return g_hbltSelTramp(g_hbltSelOut);
 }
 
 // ---------------------------------------------------------------- the curse rings (hudbars.inc: HbArgb asks while HbCurse draws)

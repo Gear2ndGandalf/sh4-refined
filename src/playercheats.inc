@@ -259,13 +259,25 @@ static int __cdecl PcAmmoTake(int item)
 // Dark Pact, damage taken: call from 0x52D0E8 (12 bytes: fmul [5B7460] / fadd [5B7520]; the call + 7 nops); st0 = the random 0..1 from
 // 0x4215D0; out st0 = rnd x 0.2 k + 0.9 k for slot 0 (esi = slot x 420h), stock for any other slot. The flags are dead
 // here (0x52D0E1's je has run; 0x52D0FD's fcom sets them again).
+static volatile LONG g_mcbSafe302;  // v3.91 CHB: Safe Room 302 (menucheat_b.inc): in Room 302 (world 1, 10) the factor is 0
+static const float kMcbZero = 0.0f;  // v3.91 CHB
 static __declspec(naked) void hkPactTake(void)
 {
     __asm {
         test esi, esi
         jnz stock
+        cmp dword ptr g_mcbSafe302, 0  // v3.91 CHB
+        je pact
+        cmp dword ptr ds:[0FD5A90h], 1
+        je safe
+        cmp dword ptr ds:[0FD5A90h], 0Ah
+        je safe
+    pact:
         fmul dword ptr g_pcTakeA
         fadd dword ptr g_pcTakeB
+        ret
+    safe:
+        fmul dword ptr kMcbZero  // v3.91 CHB
         ret
     stock:
         fmul dword ptr ds:[5B7460h]

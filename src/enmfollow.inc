@@ -86,18 +86,19 @@ static int __cdecl EfIn(BYTE *cfg, int count)
         return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold
     }
     GpLock();
-    v = StepValue((int)g_enmPursuit, EF_PURSUIT_N);
-    if (v >= 0) EfSetLocked(v);
+    v = StepValue(OfFlip((int)g_enmPursuit, EF_PURSUIT_N), EF_PURSUIT_N);  // v3.91 ORDER: the place
+    if (v >= 0) EfSetLocked(OfFlip(v, EF_PURSUIT_N));
     GpUnlock();
     return 0;
 }
 static int __cdecl EfGet(void) { return EfPursuitOk((int)g_enmPursuit) ? (int)g_enmPursuit : EF_PURSUIT_DEFAULT; }
+static int __cdecl EfPlace(void) { return OfFlip(EfGet(), EF_PURSUIT_N); }  // v3.91 ORDER: the Options row: Forgetful, Normal, Relentless
 static int __cdecl EfDesc(void) { return MSG_EF0 + (!EfAvail() ? EFM_NA : EFM_D0 + EfGet()); }
 static void EfPursuitFillRow(DWORD *r)  // a complete 7-dword row (gameplay.inc GpBuildPages: the Enemies page, under Enemies Follow)
 {
     int v;
-    for (v = 0; v < EF_PURSUIT_N; ++v) g_efIds[v] = MSG_EF0 + EFM_V0 + v;
-    FillRow(r, EfIn, EfGet, g_efIds, EF_PURSUIT_N, MSG_EF0 + EFM_L, EfDesc);
+    for (v = 0; v < EF_PURSUIT_N; ++v) g_efIds[v] = MSG_EF0 + EFM_V0 + OfFlip(v, EF_PURSUIT_N);  // v3.91 ORDER: v = the place
+    FillRow(r, EfIn, EfPlace, g_efIds, EF_PURSUIT_N, MSG_EF0 + EFM_L, EfDesc);
 }
 static void EfReadIni(void)  // gameplay.inc GpReadIni (missing = Normal, added by IniStr; unknown text = Normal)
 {

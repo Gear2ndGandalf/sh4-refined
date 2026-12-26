@@ -86,6 +86,15 @@ static const char *Name(int i) { return i >= 0 && i < g_mhPage.n ? g_mhPage.rows
 static float g_want[MF_MAXROWS];
 static int g_undone, g_other;
 static void Learn(void) { int i; for (i = 0; i < g_mhPage.n; ++i) if (IsValueRow(g_mhPage.rows[i])) g_want[i] = Shown(i); }
+// v3.91 LOOK: only two things may move another row: HUD Look moves the seven rows it stands in for (to the look's own values, but for Own), and one of
+// the seven, set by hand, moves HUD Look
+static int HudOf(int i) { const MfRow *r = i >= 0 && i < g_mhPage.n ? g_mhPage.rows[i] : NULL; return r && r->get == MrGet && r->arg >> 8 == MOG_HUD ? r->arg & 0xFF : -1; }
+static int ByLook(int but, int i)
+{
+    const int b = HudOf(but), h = HudOf(i), at = h >= 0 ? HudLookAt(h) : -1, look = HudRowGet(HUDR_LOOK);
+    if (b == HUDR_LOOK && at >= 0) return look == HUDL_OWN || HudRowGet(h) == kHudLook[look][at];
+    return b >= 0 && HudLookAt(b) >= 0 && h == HUDR_LOOK;
+}
 static void Same(int but, const char *when)  // every row shows what was chosen last
 {
     int i;
@@ -94,6 +103,7 @@ static void Same(int but, const char *when)  // every row shows what was chosen 
         if (i == but || !IsValueRow(r)) continue;
         ++g_n;
         if (Eq(Shown(i), g_want[i])) continue;
+        if (ByLook(but, i)) { g_want[i] = Shown(i); continue; }
         ++g_undone, ++g_bad;
         if (g_undone <= 12) printf("BAD %.0f fps, t %.0f: %s (page %d) went from %g to %g by itself (%s)\n", g_fps, g_clkD, r->label, U->page, g_want[i], Shown(i), when);
         g_want[i] = Shown(i);
@@ -121,7 +131,7 @@ static void Frame(unsigned live, unsigned press, int wheel)  // one tick of the 
 static void Wait(int ms) { const double t = g_clkD + ms; while (g_clkD < t) { Frame(0, 0, 0); Same(-1, "waiting"); } }
 static void Hold(unsigned c, int ms) { const double t = g_clkD + ms; while (g_clkD < t) { Frame(c, 0, 0); Same(-1, "a button held"); } }
 static void At(float x, float y) { g_mx = x, g_my = y; }
-static void Page(int p) { At(G.rail.x + 20 * G.u, G.rail.y + (12 + 49 * (float)p + 24) * G.u); Frame(MFB(MFI_ML), MFB(MFI_ML), 0); CK(U->page == p, "page %d for %d", U->page, p); Learn(); Frame(0, 0, 0); Same(-1, "a page opened"); }
+static void Page(int p) { At(G.rail.x + 20 * G.u, G.rail.y + (12 + MfTabPitch(&G) * ((float)p + 0.5f)) * G.u); Frame(MFB(MFI_ML), MFB(MFI_ML), 0); CK(U->page == p, "page %d for %d", U->page, p); Learn(); Frame(0, 0, 0); Same(-1, "a page opened"); }
 static int Row(const char *l) { int i; for (i = 0; i < g_mhPage.n; ++i) if (!strcmp(g_mhPage.rows[i]->label, l)) return i; CK(0, "no row %s", l); return 0; }
 static void See(int i) { U->focus = i; MfUiShow(U, &g_mhPage, &G); }
 static int Seen(int i) { return i < g_mhPage.nDial || (i - g_mhPage.nDial >= U->scroll && i - g_mhPage.nDial < U->scroll + G.vis); }
@@ -141,6 +151,10 @@ static void InFile(int i)  // ... and it means the row's value
     if (r->get != MrGet || r->arg == MO_FSTR || r->arg == MO_VIB || r->arg == CAMO(CAMK_SIDE)) return;
     IniOf(i, b, sizeof b);
     if (!b[0]) return;
+    if (HudOf(i) >= 0 && HudRowGet(HUDR_LOOK) != HUDL_OWN && HudLookAt(HudOf(i)) >= 0) {  // v3.91 LOOK: a look is drawn, the file keeps the player's own
+        CK(!strcmp(b, HudRowWord(HudOf(i), g_hstMix.own[HudOf(i)])), "%s: the file says %s, the player's own is %s", r->label, b, HudRowWord(HudOf(i), g_hstMix.own[HudOf(i)]));
+        return;
+    }
     CK(fabsf(MrFromIni(r->arg, b) - Shown(i)) < 1e-3f, "%s: the file says %s, the row %g", r->label, b, Shown(i));
 }
 // ---- what the player does; the model says what must stand then
@@ -184,7 +198,7 @@ static unsigned g_rnd = 1;
 static int Rnd(int n) { g_rnd = g_rnd * 1103515245u + 12345u; return (int)((g_rnd >> 16) % (unsigned)n); }
 
 static const char *const kWait[6] = { "Frame Rate", "Death Presence", "Echo Doubles", "Echo Count", "After Shock", "Otherworld Lens" };
-static const int kWaitPage[6] = { MFP_SETTINGS, MFP_ENEMIES, MFP_SETTINGS, MFP_SETTINGS, MFP_SETTINGS, MFP_PICTURE };
+static const int kWaitPage[6] = { MFP_SETTINGS, MFP_COMBAT, MFP_COMBAT, MFP_COMBAT, MFP_COMBAT, MFP_PICTURE };  // v3.91 TABS
 static int WaitLive(int k) { return k == 0 ? (int)g_fpsSel : k == 1 ? (int)g_dpLevel : k == 2 ? (int)g_echoMode : k == 3 ? (int)g_echoCountV : k == 4 ? (int)g_aiLevel : (int)g_pp[PPE_LENS]; }
 static float RowVal(int page, const char *l) { int i; for (i = 0; i < g_mrCount[page]; ++i) { const MfRow *r = &g_mrDef[g_mrFirst[page] + i]; if (!strcmp(r->label, l)) return r->get(r->arg); } CK(0, "no row %s", l); return 0; }
 static void Reopen(const char *when)  // close, some ticks of play with the polls, open again on the same page
@@ -340,7 +354,7 @@ static void Cycles(void)  // every word that a row offers can be entered by slow
                 const MfRow *r = g_mhPage.rows[i]; unsigned seen = 0;
                 if (r->kind != MF_CHOICE || MfRowWhy(r) || (r->flags & MFR_ASK) || r->arg == MO_HERWEAPON) continue;
                 See(i); RowAt(i, 0.5f, &x, &y, &back); n = r->count; ++rows;
-                for (k = 0; k < n; ++k) { Press(x, y, i, Next(i, 1), "a slow click on the word"); Wait(800); seen |= 1u << (int)Shown(i); if (r->arg == MO_WORLD) See(i), RowAt(i, 0.5f, &x, &y, &back); }
+                for (k = 0; k < n; ++k) { Press(x, y, i, Next(i, 1), "a slow click on the word"); Wait(800); seen |= 1u << (int)Shown(i); if (r->arg == MO_WORLD || r->arg == MO_MENUSIZE) See(i), RowAt(i, 0.5f, &x, &y, &back); }  /* v3.91 ROWS: Menu Size moves its own word: aim again */
                 if (r->arg == MO_SEE && StwDead()) {  // v3.89: this world has no game code to open: the row turned itself off at its first opening word, grey with its reason
                     CK(cam && MfRowWhy(r) && !strcmp(MfRowWhy(r), MrShort(OLW_OFF_SESSION)) && Shown(i) != (float)STW_OFF, "%s: off for the session, its reason '%s'", r->label, MfRowWhy(r) ? MfRowWhy(r) : "none");
                     continue;
@@ -470,6 +484,45 @@ static void OldIni(void)
     TestWpps("ScreenEffects", "FogType", "Off", ""), TestWpps("ScreenEffects", "FogWeight", "Medium", ""), TestWpps("ScreenEffects", "FogCeiling", NULL, ""), FogReadIni();
     CK(g_fogRow[0] == FTY_OFF && g_fogRow[1] == FOGW_MEDIUM && !g_fogCeil, "a new install: Fog Off");
 }
+// v3.91 TABS: what is PAINTED is what is hit: each of the 13 pictures of the rail is drawn once, inside the window, on its own tab
+static void Tabs(void)
+{
+    static const int kR[8][2] = { {640,480},{800,600},{1024,768},{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160} };
+    static const int kIcon[13] = { HSI_HEART, HSI_BLADES, HSI_ITEMS, HSI_ENEMY, HSI_DIE, HSI_CAMERA, HSI_PICTURE, HSI_WAVES, HSI_EYE, HSI_SPEAKER, HSI_TRAVEL, HSI_FRIEND, HSI_SETTINGS };
+    static HstVtx mem[MF_VTX];
+    static HstBatch b;
+    HstLook look; HstPick pick; MfView v; MfGeo g;
+    int i, s, t, q, bad = 0;
+    memset(&pick, 0, sizeof pick), pick.style = HSS_FLAT, pick.opacity = 1.0f, pick.bright = 0.7f;
+    HstLookMake(&look, &pick, HBT_STOCK, 1.0f), look.cells = 1;
+    memset(&v, 0, sizeof v);
+    v.g = &g, v.p = &g_mhPage, v.ui = &g_mhUi, v.an = &g_mhAn;
+    for (i = 0; i < MFK_N; ++i) v.cap[i] = "A";
+    for (i = 0; i < 8; ++i) for (s = 100; s <= 150; s += 25) {
+        MfLayoutPage(kR[i][0], kR[i][1], s, 1.0f, 0.5f, g_mhPage.nDial, 0, &g);
+        HstBegin(&b, mem, MF_VTX, (float)kR[i][0], (float)kR[i][1]);
+        MfPaint(&b, &look, HstFontNow(), &v);
+        for (t = 0; t < 13; ++t) {
+            const float u0 = (512.0f + 64.0f * (float)(kIcon[t] & 7)) / HST_AW, v0 = (512.0f + 64.0f * (float)(kIcon[t] >> 3)) / HST_AW;
+            int found = 0, x = -1;
+            for (q = 0; q + 3 <= b.n; q += 3) {
+                float ax = 1e9f, ay = 1e9f, cx = -1e9f, cy = -1e9f, au = 9, av = 9;
+                int k;
+                for (k = 0; k < 3; ++k) {
+                    const HstVtx *p = &b.v[q + k];
+                    if (p->x < ax) ax = p->x; if (p->x > cx) cx = p->x; if (p->y < ay) ay = p->y; if (p->y > cy) cy = p->y;
+                    if (p->u < au) au = p->u; if (p->v < av) av = p->v;
+                }
+                if (fabsf(au - u0) > 0.001f || fabsf(av - v0) > 0.001f) continue;
+                if (fabsf(0.5f * (ax + cx) - (g.rail.x + 30.0f * g.u)) > 2.0f) continue;
+                if (MfHit(&g, 0, 0, 0, g_mhKind, 0.5f * (ax + cx), 0.5f * (ay + cy), &x) != MFH_RAIL || x != t || cy > g.win.y + g.win.h) ++bad;
+                ++found;
+            }
+            if (found != 2) ++bad;  // one quad, two triangles
+        }
+    }
+    CK(!bad, "the rail: %d pictures not where their tab is hit", bad);
+}
 int main(int argc, char **argv)
 {
     int k;
@@ -495,12 +548,14 @@ int main(int argc, char **argv)
     for (k = 0; k < NKEYS; ++k) if (kIniKeys[k].def && kIniKeys[k].def[0]) TestWpps(kIniKeys[k].section, kIniKeys[k].key, kIniKeys[k].def, "");  // a new install's file
     TestWpps("Camera", "Enable", "1", "");  // the shoulder camera on: its rows are not grey
     g_camOwner = CAM_OWN_REFINED; g_camHooked = 1; g_enmFollowReady = 1; g_fpsHigh = 1; g_fpsSel = 1; g_fxOn = 1; g_subOn = 1; g_moveOn = g_medOn = g_ohkOn = 1; g_rateHooks = 1; g_ncReady = g_dpReady = g_aiReady = g_echoReady = 1;
+    g_drkIn = 3;  // v3.91 DROW: every hook in: the darkness' call stands (no game code here for its byte check)
     CamReadIni(1), HudSetInit();
     MfUiInit(U, 1, 0.5f); MfRowsInit(); g_mhOn = 1; g_mhLive = 0; MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G);
     g_fpsUser = kFps[g_fpsSel], g_force = InForce();
     OldIni();
     TestWpps("Test", "Start", "1", ""); for (k = 0; k < 90; ++k) Frame(0, 0, 0);  // both polls have read this file
     g_force = InForce(); Learn();
+    Tabs();
     printf("the user's points\n"); Cycle(MFP_ENEMIES, "Pursuit"); Cycle(MFP_HUD, "Health Bars"); Cycle(MFP_CAMERA, "Side"); Cycle(MFP_CAMERA, "Tilt Speed");
     Hand(); Rate(); Mouse(); List(); Custom(); OnClose(); Cycles(); Question();
     printf("the random run\n"); k = argc > 2 ? atoi(argv[2]) : 1500;

@@ -141,6 +141,8 @@ static const struct { const char *row, *why; } kExempt[] = {
     { "OLW_HUDCOLOURS_HEALTH_V_", "v3.86 U6: HUD > Colours: the word is drawn in its colour; a line would only repeat it (OA1-8)" },
     { "OLW_HUDCOLOURS_OUTLINE_V_", "v3.86 U6: the same six" },
     { "OLW_HUDCOLOURS_RING_V_", "v3.86 U6: the same six" },
+    { "OLW_HUDCOLOURS_WEAPON_CURSOR_V_", "v3.91 LOOK: the same six, White and Blue (Own has a line)" },
+    { "OLW_HUDCOLOURS_ITEM_CURSOR_V_", "v3.91 LOOK: the same" },
     { "OLW_DROPS_RARITY_V_", "v3.80 L0: unit G2 decides whether the rarity words get a line each" },
     { "OLW_RARITY_RARITY_V_", "v3.84 RM item 11: the line under the Rarity row is dynamic (\"Set [Item] to [Rarity] class.\")" },
     // v3.64 OL364: OA1-8 (the user chose it, 2026-11-30): the colour lines that only repeated the value are gone; the row's

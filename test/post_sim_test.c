@@ -15,6 +15,7 @@
 #include <math.h>
 #include <float.h>  // (_finite: thermal_sim.h)
 #include "../src/post_sim.h"
+#include "../src/dark_sim.h"  // v3.91 DROW: the stand-in holds the same numbers
 #include "px_model.h"  // v3.47 PX347
 #include "../src/thermal_sim.h"  // v3.88 G: ThCopyDrawnNow
 #include "../src/fog_sim.h"  // v3.86 BL: the fog colours, tops and the fade the bloom hold is tested against
@@ -45,14 +46,14 @@ static void TestParse(void)
                 CHECK(PpParse(k, kPpName[k][v]) == v, "each name reads back %d %d", k, v);
             }
         {   // the pause-copy keys are distinct
-            int seen[512], b, g, l, d, dup = 0;  // v3.86 PV: + Darkness
+            int seen[1024], b, g, l, d, dup = 0;  // v3.86 PV: + Darkness; v3.91 DROW: 5 steps
             memset(seen, 0, sizeof seen);
             for (b = 0; b < PPB_N; ++b)
                 for (g = 0; g < PPG_N; ++g)
                     for (l = 0; l < PPL_N; ++l)
                         for (d = 0; d < DK_N; ++d) {
                             const int key = PpKey(b, g, l, d);
-                            if (key < 0 || key >= 512 || seen[key]++) dup = 1;
+                            if (key < 0 || key >= 1024 || seen[key]++) dup = 1;
                         }
             CHECK(!dup, "every combination its own pause key");
         }
@@ -1023,10 +1024,19 @@ static void TestDarkness(void)
     DkLook L;
     CHECK(PsLint(kPsPpDark, 64, &at, &why) == PSL_OK, "darkness: proven forms (%s at %d)", why, at);
     // the words (the ini's, fxrows.inc's order; new values only at the end)
-    CHECK(DK_N == 4 && DkParse("Off") == DK_OFF && DkParse("low") == DK_LOW && DkParse(" HIGH ") == DK_HIGH &&
-          DkParse("Pitch Black") == DK_PITCH && DkParse("pitchblack") == DK_PITCH && DkParse("3") == DK_PITCH, "darkness: words");
-    CHECK(DkParse("4") == -1 && DkParse("") == -1 && DkParse("Pitch") == -1 && DkParse(NULL) == -1 && DkParse("Black") == -1,
+    // v3.91 DROW: the user's five steps (Off, Low, Medium, High, Ultra); the old words are read by dark_sim.h DsFromOldWord
+    CHECK(DK_N == 6 && DkParse("Off") == DK_OFF && DkParse("low") == DK_LOW && DkParse(" HIGH ") == DK_HIGH &&
+          DkParse("Medium") == DK_MEDIUM && DkParse("ultra") == DK_ULTRA && DkParse("3") == DK_HIGH && DkParse("Pitch Black") == DK_PITCH, "darkness: words");  // v3.91 PITCH: the user's last step
+    CHECK(DkParse("6") == -1 && DkParse("") == -1 && DkParse("Ultr") == -1 && DkParse(NULL) == -1 && DkParse("Pitch") == -1,
           "darkness: not values");
+    // v3.91 DROW: the pass is the Options page's stand-in: its two ends are the true darkness' numbers; it draws on the page only
+    for (v = DK_LOW; v < DK_N && v < DS_N; ++v)
+        CHECK(fabsf(kDkLook[v].e - kDsLook[v].b) < 1e-6f && fabsf(kDkLook[v].e - kDkLook[v].s - kDsLook[v].k) < 1e-6f && kDkLook[v].p == 0.0f,
+              "darkness: the stand-in's room and lamp factors are dark_sim.h's (%d)", v);
+    CHECK(DkStandIn(0, DK_ULTRA, 0, 0) == DK_ULTRA && DkStandIn(1, DK_ULTRA, 0, 0) == DK_OFF && DkStandIn(3, DK_ULTRA, 0, 0) == DK_OFF,
+          "darkness: the old pass draws on the Options page only: not in the scene, not over the pause picture drawn again");
+    CHECK(DkStandIn(0, DK_HIGH, 1, 0) == DK_OFF && DkStandIn(0, DK_HIGH, 0, 1) == DK_OFF && DkStandIn(0, DK_N, 0, 0) == DK_OFF,
+          "darkness: not over a picture that has it already, not while the row is grey");
     for (v = 0; v < DK_N; ++v) CHECK(DkParse(kDkName[v]) == v, "darkness: each name reads back %d", v);
     CHECK(DkLevel(-1) == DK_OFF && DkLevel(DK_N) == DK_OFF && DkLevel(DK_HIGH) == DK_HIGH, "darkness: level clamp");
     // the vision gate: lifted under the three night visions, and under Thermal Vision (v3.86 PV, the user's choice)
@@ -1051,7 +1061,7 @@ static void TestDarkness(void)
     for (k = 0; k <= 10; ++k) {
         const float in[3] = { k / 10.0f, k / 10.0f, k / 10.0f };
         float o[3];
-        DkLookAt(DK_PITCH, 0.0f, &L), DkPixel(&L, in, o);
+        DkLookAt(DK_ULTRA, 0.0f, &L), DkPixel(&L, in, o);
         CHECK(fabsf(o[0] - in[0]) < 1e-5f && fabsf(o[2] - in[2]) < 1e-5f, "darkness: strength 0 is the plain frame (%d)", k);
     }
     for (v = DK_LOW; v < DK_N; ++v) {
@@ -1080,13 +1090,16 @@ static void TestDarkness(void)
                 DkLookAt(v, 1.0f, &L), DkPixel(&L, in, o[v][i]);
             }
         for (i = 0; i < 3; ++i)
-            CHECK(o[DK_HIGH][i][0] < o[DK_LOW][i][0] && o[DK_PITCH][i][0] < o[DK_HIGH][i][0], "darkness: each level darker (grey %.1f)", kGrey[i]);
-        CHECK(o[DK_LOW][2][0] / 1.0f < o[DK_LOW][0][0] / 0.2f, "darkness: Low takes more off the lights than off the shadows");
-        CHECK(o[DK_PITCH][0][0] < 0.02f && o[DK_PITCH][2][0] > 0.15f, "darkness: Pitch Black: shadows black, a lamp still reads (%.3f, %.3f)",
-              o[DK_PITCH][0][0], o[DK_PITCH][2][0]);
+            CHECK(o[DK_MEDIUM][i][0] < o[DK_LOW][i][0] && o[DK_HIGH][i][0] < o[DK_MEDIUM][i][0] && o[DK_ULTRA][i][0] < o[DK_HIGH][i][0],
+                  "darkness: each level darker (grey %.1f)", kGrey[i]);
+        // v3.91 DROW: the user's "lamps stay lit": the opposite of the old pass, which took most off the lit parts
+        for (v = DK_LOW; v < DK_PITCH; ++v) CHECK(o[v][2][0] / 1.0f > o[v][0][0] / 0.2f, "darkness: a lamp keeps more than the dim parts (%d)", v);
+        CHECK(o[DK_ULTRA][0][0] < 0.02f && o[DK_ULTRA][2][0] > 0.15f, "darkness: Ultra: shadows black, a lamp still reads (%.3f, %.3f)",
+              o[DK_ULTRA][0][0], o[DK_ULTRA][2][0]);
+        for (i = 0; i < 9; ++i) CHECK(o[DK_PITCH][i / 3][i % 3] == 0.0f, "darkness: Pitch Black: nothing left of the picture (%d)", i);  // v3.91 PITCH
         CHECK(o[DK_LOW][1][0] > 0.3f, "darkness: Low keeps a mid grey readable (%.3f)", o[DK_LOW][1][0]);
     }
-    {  // colours keep their hue (one factor per pixel; Pitch Black squares each channel: more saturated, never a new hue)
+    {  // colours keep their hue (one factor per pixel)
         const float in[3] = { 0.8f, 0.4f, 0.2f };
         float o[3];
         DkLookAt(DK_HIGH, 1.0f, &L), DkPixel(&L, in, o);

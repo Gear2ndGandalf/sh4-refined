@@ -226,6 +226,7 @@ enum {
     OLS_RZ_GHOSTSAPPEAR,  // v3.70 P4: Enemy Types > Story Ghosts > Ghosts Appear ([Randomizer] StoryGhosts; no origin page: OlSrcNew)
     // (v3.69 P4, the two above: Randomizer > Item Types / Items > Supply Weights > Weapon Limits (one setting, two rows; no origin page)
     OLS_SEETHRU,  // v3.89 W: Controls > Camera > Steering > See Through Walls ([Camera] SeeThrough; walls.inc StwFillRow; no origin page: OlSrcNew)
+    OLS_LANTERN,  // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc FxrFillRow; no origin page: OlSrcNew)
     OLS_CUSTOM, OLS_LOGDETAIL,
     OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
     OLS_CHEATS,  // v3.69 P5: Gameplay > Your Content > Your Cheats ([Custom] Cheats; cheats.inc CheSetEnabled; modrows.inc CheRowIn; no origin page: built by OlSrcNew)
@@ -247,6 +248,7 @@ enum {
     // v3.86 U6: Interface > HUD and HUD > Colours ([HUD]; hudset.inc HstFillRow; no origin page: OlSrcNew), in the order of
     // hudset_fwd.h's HUDR_*: OLS_HUDSTYLE + r is row r
     OLS_HUDSTYLE, OLS_HUDCOLOUR, OLS_HUDLINE, OLS_HUDRING, OLS_HUDSIZE, OLS_HUDOPAC, OLS_HUDCHARGE, OLS_HUDREGEN, OLS_HUDBELT, OLS_HUDEYE,
+    OLS_HUDWCUR, OLS_HUDICUR, OLS_HUDLOOK,  // v3.91 LOOK: still HUDR_*'s order
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -388,6 +390,7 @@ static const OlRowDef kOlHealthBars[] = {  // v3.83 HB: HUD > Health Bars (page 
     OLV(OLS_HBPLACE, "healthbars", "Placement"),    // [Gameplay] HealthBarPlacement (grey while Health Bars is Off)
     OL_BACK(OLW_BACK_HUD), OL_END };
 static const OlRowDef kOlHud[] = {  // v3.86 U6: Interface > HUD (page id 27; hudset.inc; Curse Meter: hudbars.inc)
+    OLV(OLS_HUDLOOK, "hud", "HUD Look"),  // v3.91 LOOK
     OLV(OLS_HUDSTYLE, "hud", "HUD Style"),
     OLF(LP_HUDCOL, OLW_HUD_COLOURS_L, OLW_HUD_COLOURS_D, "hud", "Colours"),
     OLV(OLS_HUDSIZE, "hud", "Size"),            // these four are grey with HUD Style Stock
@@ -403,6 +406,8 @@ static const OlRowDef kOlHudCol[] = {  // v3.86 U6: HUD > Colours (page id 28)
     OLV(OLS_HUDLINE, "hudcolours", "Outline"),
     OLV(OLS_HUDRING, "hudcolours", "Ring"),
     OLV(OLS_HUDBELT, "hudcolours", "Belt Colours"),
+    OLV(OLS_HUDWCUR, "hudcolours", "Weapon Cursor"),  // v3.91 LOOK: these two are grey with Belt Colours Stock
+    OLV(OLS_HUDICUR, "hudcolours", "Item Cursor"),
     OL_BACK(OLW_BACK_HUD), OL_END };
 static const OlRowDef kOlMenus[] = {
     OLV(OLS_EM0, "pause", "Storage Chest"), OLV(OLS_EM1, "pause", "Save Game"), OLV(OLS_EM2, "pause", "Load Game"),
@@ -437,6 +442,7 @@ static const OlRowDef kOlEffects[] = {  // v3.80 L0 (LAYOUT_380 section 5): Togg
 static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the records stay on their origin pages)
     OLF(LP_FOG, OLW_SETUP_FOG_L, OLW_SETUP_FOG_D, "setup", "Fog"),  // v3.84 PAGE: the five fog rows (v3.83 EN) moved to the Fog page (id 24); this folder is first
     OLV(OLS_DARK, "setup", "Darkness"),  // v3.81 L0: the Effects page is full (11 rows): Darkness sits here; v3.83 EN: above the timers
+    OLV(OLS_LANTERN, "setup", "Lantern"),  // v3.91 LANT
     OLV(OLS_SPDUR, "setup", "Vision Duration"), OLV(OLS_SPCOOL, "setup", "Vision Cooldown"),  // v3.62 SK362 (was Powers > Spirit Key > Duration / Cooldown)
     OLV(OLS_CUT, "setup", "Cutscene Filter"), OLV(OLS_PREVIEW, "setup", "Preview"),  // v3.58 PV358 (were Effects rows)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };

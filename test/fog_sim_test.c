@@ -988,7 +988,37 @@ static void TestGround(void)
             CHECK(FogRayHide(&g, &ray, 3000.0f) == 0.0f, "high up: nothing");
             CHECK(g.fl.H == kFogFloor[FOG_GR_LOW].H, "a camera 160 up: the layer as it is");
             GrCam(50.0f, 0.0f, V, P);
-            CHECK(FogGroundSetup(FOG_GR_HIGH, V, P, feet, 600.0f, 0, 0.0f, &g) == 1 && g.fl.H < 31.0f && g.fl.far_ < kFogFloor[FOG_GR_HIGH].far_, "a low camera: a lower, thinner layer (%.0f)", g.fl.H);
+            CHECK(FogGroundSetup(FOG_GR_HIGH, V, P, feet, 600.0f, 0, 0.0f, &g) == 1 && g.fl.H == kFogFloor[FOG_GR_HIGH].H && g.fl.far_ == kFogFloor[FOG_GR_HIGH].far_ && g.in, "a low camera: the layer keeps its height (%.0f)", g.fl.H);  // v3.91 MIST (was: a lower, thinner layer)
+            {   // v3.91 MIST: the old frame at the old limit and over it; no jump on any ray as the eye goes down, through the floor too; monotone
+                float was[7][6], hw[7][6], hMost = 0.0f, back = 0.0f, at = 0.0f;
+                int e, a, b, first = 1;
+                static const float kW[6] = { 150.0f, 400.0f, 600.0f, 900.0f, 2000.0f, 5000.0f };
+                for (e = 0; e < 4; ++e) {
+                    static const float kE[4] = { 250.01f, 300.0f, 600.0f, 2000.0f };
+                    GrCam(kE[e], 0.0f, V, P);
+                    CHECK(FogGroundSetup(FOG_GR_HIGH, V, P, feet, 600.0f, 0, 0.0f, &g) == 1 && !g.in && g.bS == 0.0f && g.bR == 0.0f && g.bN == 0.0f && g.iwc == 0.0f && !memcmp(&g.fl, &kFogFloor[FOG_GR_HIGH], sizeof g.fl), "an eye %.0f up: v3.90's rule, nothing else", kE[e]);
+                }
+                for (e = 340; e >= -110; --e, first = 0) {
+                    GrCam((float)e + 0.5f, 0.0f, V, P);
+                    if (FogGroundSetup(FOG_GR_HIGH, V, P, feet, 600.0f, 0, 0.0f, &g) != 1) { CHECK(0, "eye %d: no layer", e); break; }
+                    for (a = 0; a < 7; ++a) {
+                        float last = 0.0f;
+                        FogRayMake(&g, 0.5f, 0.05f + 0.15f * (float)a, &ray);
+                        for (b = 0; b < 6; ++b) {
+                            const float y = FogRayHide(&g, &ray, kW[b]), d = Absf(y - was[a][b]), h = ray.h0 - ray.m * kW[b];
+                            const int seen = h >= 0.0f && !first && hw[a][b] >= 0.0f;  // (a point under her floor: a pit, as it was)
+                            hw[a][b] = h;
+                            if (seen && d > hMost) hMost = d, at = (float)e;
+                            if (last - y > back && ray.m <= 0.0f) back = last - y;
+                            CHECK(y >= 0.0f && (h < 0.0f || y <= 0.98f), "eye %d ray %d: %.3f", e, a, y);
+                            was[a][b] = last = y;
+                        }
+                    }
+                }
+                printf("low eye: a unit's step of the eye changes what a ray hides by at most %.3f (eye %.0f)\n", hMost, at);
+                CHECK(hMost < 0.06f && back < 1e-4f, "no jump on the way down and through the floor (%.3f at %.0f; back %.4f)", hMost, at, back);
+                CHECK(e != -111 || was[1][4] == 0.0f, "an eye far under the floor: nothing");
+            }
             GrCam(160.0f, 0.0f, V, P);
         }
         CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 600.0f, 0, 0.0f, &g) == 1, "feet off screen: usable, unconfirmed");

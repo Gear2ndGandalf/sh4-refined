@@ -350,7 +350,7 @@ static int QsRestart(BYTE *img, const QsHeader *hd)
     }
     if (hd) {  // the session values a title Load takes from the catalog
         *(volatile DWORD *)0x13D1AA0 = hd->mode;
-        *(volatile DWORD *)0x13D1A68 = hd->awUnlock;
+        *(volatile DWORD *)0x13D1A68 |= hd->awUnlock;  // v3.91 CHB: joined as the outfits below (Unlock Extras' All Weapons is not lost)
         *(volatile DWORD *)0x13D1A90 = hd->saveCount;
     }
     // system data rides in the image header and 0x4FC5B0 writes it back: never take back newer unlocks

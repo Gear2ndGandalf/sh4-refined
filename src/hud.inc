@@ -303,8 +303,10 @@ static void HudSampleC(void)
     static LONG s_frame = -10;
     static float s_t;
     static int s_logged;
+    static PvwTurn s_turn;                         // v3.91 LOOK
     const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f;
     const int a256 = GrFadeA256(*(volatile int *)0x137F98C), page = g_lpage;
+    int hudRow;
     void *dev = DEV;
     float dt, side, cx, cy, hp, ch;
     HstPick pick;
@@ -315,10 +317,13 @@ static void HudSampleC(void)
     if (!(W >= 64.0f) || !(H >= 64.0f) || *(volatile int *)0x12E3E2C == 1 || !FxOnBackBuffer(dev)) return;
     if (HudSamplePv(dev, page, a256)) return;      // v3.88 P
     dt = HudClock(&s_clock);
-    if (g_fxFrame - s_frame > 2 || g_fxFrame < s_frame) memset(&s_st, 0, sizeof s_st), s_t = dt = 0.0f;  // the page was opened
+    if (g_fxFrame - s_frame > 2 || g_fxFrame < s_frame) memset(&s_st, 0, sizeof s_st), s_t = dt = 0.0f, s_turn.on = 0;  // the page was opened
     s_frame = g_fxFrame;
     s_t += dt < 0.1f ? dt : 0.1f;
     if (s_t >= HUD_SAMPLE_S) s_t -= HUD_SAMPLE_S;
+    hudRow = HstRowAt(page, ActiveCursor());       // v3.91 LOOK: as the floating menu: a row that has a moment of its own starts the round there
+    if (PvwTurned(&s_turn, hudRow, HudRowGet(hudRow)) && HudSampleFrom(PvwAsk(hudRow)) >= 0.0f)
+        s_t = HudSampleFrom(PvwAsk(hudRow)), dt = 0.0f, memset(&s_st, 0, sizeof s_st);
     HudPick(&pick);
     HstLookMake(&look, &pick, HBT_STOCK, 1.0f);
     look.cells = HstCells(dev, &pick);

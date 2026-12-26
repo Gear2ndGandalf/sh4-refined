@@ -1,0 +1,181 @@
+// lantern_sim.h - v3.91 LANT: the lantern she carries while the Darkness is on, pure rules (test\lantern_sim_test.c). No Windows, no device, no
+// game address. The user's decisions (2026-12-26): a light at the hip, no object to be seen; Off / Short / Long; only with Darkness on; it goes
+// out softly in cutscenes and comes back; it throws her shadow (the wide wedge round her feet is wanted).
+// Units: about 188 to a metre, Y points down. The picture the user chose from has the flame 34 to the side, 30 ahead and 140 up on a figure 330 tall.
+#ifndef LANTERN_SIM_H
+#define LANTERN_SIM_H
+#include <math.h>
+#include <string.h>
+
+enum { LAN_OFF, LAN_SHORT, LAN_LONG, LAN_N };  // [ScreenEffects] Lantern
+static const char *const kLanName[LAN_N] = { "Off", "Short", "Long" };
+static const float kLanReach[LAN_N] = { 0.0f, 450.0f, 700.0f };   // about 2.4 and 3.7 metres
+static const float kLanRgb[3] = { 0.92f, 0.69f, 0.54f };          // near the game's burning Torch (.89 .67 .54)
+#define LAN_FADE_S 0.5f     // on, off, into a cutscene and out of it
+#define LAN_EASE_S 0.12f    // the place follows her with this time constant
+#define LAN_BODY_S 0.25f    // ... and her measured build with this one
+#define LAN_DT_MAX 0.1f     // one picture never counts for more
+#define LAN_UP 0.485f       // of the height of her head bone (Eileen 280, Henry 292 standing): 136, 142
+#define LAN_AHEAD 30.0f
+#define LAN_HEAD_DEF 285.0f
+#define LAN_HIPS_DEF 30.0f
+#define LAN_SWAY 3.0f       // the flame's place moves by this much, slowly
+
+static float LanSat(float x) { return x > 0.0f ? x < 1.0f ? x : 1.0f : 0.0f; }  // (not a number: 0)
+static float LanSmooth(float x) { x = LanSat(x); return x * x * (3.0f - 2.0f * x); }
+static int LanFin(const float *p) { return fabsf(p[0]) < 1.0e6f && fabsf(p[1]) < 1.0e6f && fabsf(p[2]) < 1.0e6f; }  // (not a number: 0)
+
+// ---------------------------------------------------------------- the flicker: a function of the time played, so the same at every frame rate
+static float LanHash(int i, unsigned seed)  // 0 .. 1
+{
+    unsigned h = (unsigned)i * 374761393u + seed * 668265263u;
+    h = (h ^ h >> 13) * 1274126177u;
+    return (float)((h ^ h >> 16) & 0xFFFFu) / 65535.0f;
+}
+static float LanNoise(double t, unsigned seed)  // one new value a unit of t, smoothly between them
+{
+    const double fl = floor(t);
+    const int i = (int)fmod(fl, 1.0e6);
+    const float a = LanHash(i, seed), b = LanHash(i + 1, seed);
+    return a + (b - a) * LanSmooth((float)(t - fl));
+}
+// strength 0.88 .. 1: a slow part of 9 % (1.3 values a second) and a quick one of 3 % (4 a second). A flash is a pair of changes of 10 % or more,
+// at most three a second are safe: the quick part never reaches 10 %, the slow one cannot turn round three times (the test counts them)
+static float LanFlicker(double t, float amount) { return 1.0f - amount * (0.09f * LanNoise(t * 1.3, 1u) + 0.03f * LanNoise(t * 4.0, 2u)); }
+static float LanBreath(double t, float amount) { return 1.0f + amount * 0.03f * (2.0f * LanNoise(t * 0.7, 3u) - 1.0f); }  // the reach
+
+// ---------------------------------------------------------------- a picture
+typedef float (*LanFreeFn)(void *ctx, const float a[3], const float b[3]);  // the share of the way from a to b that is free (1: all of it)
+typedef struct {
+    float dt;                     // seconds since the last picture
+    int live;                     // the game runs (0: a pause or a menu: the flame stands still, only the row's fade goes on)
+    int step, scene, snap;        // LAN_*; a cutscene; a new room or a jump: no easing
+    int body, eye;                // she is there; first person (Room 302): the place hangs on the eye
+    float feet[3], yaw;           // eye: the eye and where it looks
+    float head, hips;             // the head bone above the feet, the distance of the hip bones (0: not known)
+    float side;                   // which way her free hand is: +1 or -1 along (cos yaw, 0, -sin yaw)
+    float flicker;                // 0 .. 1
+} LanIn;
+typedef struct {
+    int have, eye;
+    float on, reach;              // the fade (linear), the reach on its way
+    double clock;                 // the seconds played
+    float feet[3], yaw, side, up, ahead, head, hips, k;  // k: how far the flame is out (a wall pulls it back)
+} LanSt;
+typedef struct { int on; float p[3], r, rgb[3]; } LanOut;
+static float LanTo(float v, float to, float dt, float tau) { return to + (v - to) * expf(-dt / tau); }
+static float LanArc(float a) { return a - 6.2831853f * floorf((a + 3.1415927f) / 6.2831853f); }  // -pi .. pi
+static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *o)
+{
+    const float dt = in->dt > 0.0f ? in->dt < LAN_DT_MAX ? in->dt : LAN_DT_MAX : 0.0f;
+    const int step = in->step > LAN_OFF && in->step < LAN_N ? in->step : LAN_OFF;
+    const int ok = in->body && LanFin(in->feet) && fabsf(in->yaw) < 1.0e4f;
+    float a[3], d[3], cy, sy, f, w;
+    int i;
+    memset(o, 0, sizeof *o);
+    // the fade and the reach
+    f = dt / LAN_FADE_S;
+    if (step && !in->scene && (ok || (!in->live && s->have))) s->on = s->on + f < 1.0f ? s->on + f : 1.0f;
+    else s->on = s->on - f > 0.0f ? s->on - f : 0.0f;
+    if (step) {
+        const float to = kLanReach[step], m = (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]) * f;
+        s->reach = s->on <= f || s->reach < 1.0f ? to : fabsf(to - s->reach) <= m ? to : s->reach + (to > s->reach ? m : -m);
+    }
+    // the place: only while the game runs (or none is known yet)
+    if (ok && (in->live || !s->have)) {
+        const int snap = !s->have || in->snap || s->eye != in->eye ||
+                         fabsf(in->feet[0] - s->feet[0]) + fabsf(in->feet[1] - s->feet[1]) + fabsf(in->feet[2] - s->feet[2]) > 300.0f;
+        const float head = in->head >= 80.0f && in->head <= 420.0f ? in->head : s->have ? s->head : LAN_HEAD_DEF;
+        const float hips = in->hips >= 12.0f && in->hips <= 60.0f ? in->hips : s->have ? s->hips : LAN_HIPS_DEF;
+        float side, up, ahead;
+        s->head = snap ? head : LanTo(s->head, head, dt, LAN_BODY_S), s->hips = snap ? hips : LanTo(s->hips, hips, dt, LAN_BODY_S);
+        if (in->eye) side = 30.0f, up = -60.0f, ahead = 60.0f;                                       // from the eye
+        else side = 34.0f + s->hips / 3.0f, up = LAN_UP * s->head, ahead = LAN_AHEAD;                // beside the hip: 42 Eileen, 46 Henry
+        if (in->side < 0.0f) side = -side;
+        s->yaw = snap ? in->yaw : s->yaw + LanArc(in->yaw - s->yaw) * (1.0f - expf(-dt / LAN_EASE_S));
+        s->side = snap ? side : LanTo(s->side, side, dt, LAN_EASE_S), s->up = snap ? up : LanTo(s->up, up, dt, LAN_EASE_S);
+        s->ahead = snap ? ahead : LanTo(s->ahead, ahead, dt, LAN_EASE_S);
+        memcpy(s->feet, in->feet, 12), s->eye = in->eye;
+        if (in->live) s->clock += dt;
+        if (snap) s->k = 1.0f;
+        s->have = 1;
+        // a wall: the test goes a quarter further than the flame, so 80 % of the free way is just the share that is free
+        cy = cosf(s->yaw), sy = sinf(s->yaw);
+        d[0] = s->side * cy + s->ahead * sy, d[1] = 0.0f, d[2] = -s->side * sy + s->ahead * cy;
+        a[0] = s->feet[0], a[1] = s->feet[1] - (s->eye ? 0.0f : s->up), a[2] = s->feet[2];
+        if (s->eye) d[1] = -s->up;
+        for (i = 0; i < 3; ++i) o->p[i] = a[i] + 1.25f * d[i];
+        w = fr ? LanSat(fr(ctx, a, o->p)) : 1.0f;
+        s->k = snap ? w : LanTo(s->k, w, dt, w < s->k ? 0.04f : 0.25f);
+        if (s->k > 1.2f * w) s->k = 1.2f * w;  // never into the wall
+        if (s->k > 1.0f) s->k = 1.0f;
+    }
+    if (!s->have || !(s->on > 0.0f)) return;
+    cy = cosf(s->yaw), sy = sinf(s->yaw);
+    o->p[0] = s->feet[0] + s->k * (s->side * cy + s->ahead * sy);
+    o->p[1] = s->feet[1] - (s->eye ? s->k : 1.0f) * s->up;
+    o->p[2] = s->feet[2] + s->k * (-s->side * sy + s->ahead * cy);
+    f = LanSat(in->flicker);
+    for (i = 0; i < 3; ++i) o->p[i] += f * s->k * LAN_SWAY * (2.0f * LanNoise(s->clock * 0.8, 10u + (unsigned)i) - 1.0f);
+    o->r = s->reach * LanBreath(s->clock, f);
+    w = LanSmooth(s->on) * LanFlicker(s->clock, f);
+    for (i = 0; i < 3; ++i) o->rgb[i] = kLanRgb[i] * w;
+    o->on = 1;
+}
+
+// ---------------------------------------------------------------- her shadow
+// The game throws a closed mesh away from one light. A light INSIDE a limb would put the whole room in shadow, so the light her shadow is thrown
+// from keeps clear of her legs, trunk and arms (capsules between her bones, wide enough for Henry): moved out sideways, never up or down.
+typedef struct { float a[3], b[3], r; } LanCap;
+static void LanClear(float p[3], const LanCap *c, int n, const float mid[3])  // mid: her middle, the way out when the light is on a bone
+{
+    int pass, i, k;
+    for (pass = 0; pass < 4; ++pass) {
+        int moved = 0;
+        for (i = 0; i < n; ++i) {
+            float ab[3], q[3], l = 0.0f, t = 0.0f, dy, h, need, x, z;
+            for (k = 0; k < 3; ++k) ab[k] = c[i].b[k] - c[i].a[k], l += ab[k] * ab[k], t += (p[k] - c[i].a[k]) * ab[k];
+            t = l > 1.0f ? LanSat(t / l) : 0.0f;
+            for (k = 0; k < 3; ++k) q[k] = c[i].a[k] + t * ab[k];
+            dy = p[1] - q[1], x = p[0] - q[0], z = p[2] - q[2], h = sqrtf(x * x + z * z);
+            if (!(fabsf(dy) < c[i].r)) continue;
+            need = sqrtf(c[i].r * c[i].r - dy * dy);
+            if (!(h < need - 0.01f)) continue;
+            if (h < 1.0f) x = p[0] - mid[0], z = p[2] - mid[2], h = sqrtf(x * x + z * z);
+            if (h < 1.0f) x = 1.0f, z = 0.0f, h = 1.0f;
+            p[0] = q[0] + x / h * need, p[2] = q[2] + z / h * need, moved = 1;
+        }
+        if (!moved) return;
+    }
+}
+// How dark the inside of the shadows is (0 .. 1). b: what the Darkness leaves of the room's light (dark_sim.h DsLook.b): the more, the less of the
+// light the lantern can take away; lamp: the pool of the room's lamps at her place 0 .. 1; pitch 0 .. 1: no other light at all
+static float LanDeep(float b, float pitch, float lamp)
+{
+    const float s = 0.75f - 0.25f * LanSat((b - 0.32f) / 0.68f) - 0.30f * LanSat(lamp) * (1.0f - LanSat(pitch));
+    return s + (0.95f - s) * LanSat(pitch);
+}
+typedef struct { int on; float A, col; } LanMix;  // on 0: the game's own; A the inside, col: the share of the stage's shadow colour that is kept
+// One mask holds all shadows of the picture, so there is one strength. While the lantern comes, the game's shadow fades out, her shadow changes to
+// the lantern at the half (nothing to be seen then) and fades in. stock: the inside without the lantern; real 0: the game draws none here
+// share: Shadow Darkness (0 .. 1; its normal 85 % is LanDeep as it stands)
+#define LAN_SHARE_DEF 0.85f
+static int LanTurned(float on, int real) { return on > 0.0f && (!real || on >= 0.5f); }  // her shadow falls away from the lantern now
+static float LanInside(float on, int real, float stock, float share, float deep)
+{
+    float a = deep * share / LAN_SHARE_DEF;
+    if (a > 0.95f) a = 0.95f;
+    if (real && a < stock) a = stock;
+    if (!real) return a * LanSmooth(on);
+    return on < 0.5f ? stock * (1.0f - LanSmooth(2.0f * on)) : a * LanSmooth(2.0f * on - 1.0f);
+}
+// The game's two copies of its mask (alpha a each) for an inside of A: the stage's alpha operation (4: x 1, 5: x 2, 6: x 4) and the factor's byte
+static unsigned LanCopies(int tfAlpha, float A, int *op)
+{
+    const float a = (float)(tfAlpha > 255 ? 255 : tfAlpha < 1 ? 1 : tfAlpha) / 255.0f;
+    float s = (1.0f - sqrtf(1.0f - LanSat(A))) / a;
+    *op = s <= 1.0f ? 4 : s <= 2.0f ? 5 : 6;
+    s = s / (*op == 4 ? 1.0f : *op == 5 ? 2.0f : 4.0f) * 255.0f + 0.5f;
+    return s >= 255.0f ? 255u : (unsigned)s;
+}
+#endif

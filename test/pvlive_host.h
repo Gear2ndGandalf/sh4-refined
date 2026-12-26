@@ -109,6 +109,8 @@ static int DofPlayGet(void) { return g_pageDof; }
 static int DofCutGet(void) { return 0; }
 static int DofPlayer(const Viewport8 *vp, float *w, float f[2][2], int *ok) { (void)vp; *w = g_herW, memcpy(f, g_fig, sizeof g_fig), *ok = 1; return g_herW > 0; }
 static int FogPlayerShown(void) { return g_herW > 0; }
+static struct { float y; int above; } g_fogFlrSt;  // v3.91 STAIRS: the layer's floor (fog.inc FogFloorStep): here at her feet
+static void FogFloorStep(const float feet[3]) { g_fogFlrSt.y = feet[1], g_fogFlrSt.above = 0; }
 static void DofHfRun(void *dev, DWORD room, int a, int b, int c) { (void)dev, (void)room, (void)a, (void)b, (void)c; ++g_hfRuns, g_ownBad += g_own != 0; }
 static void FogGridInstall(void) {}
 static int FogCrvLiveNow(void) { return g_fogK > 0.0f && g_baked & 1; }

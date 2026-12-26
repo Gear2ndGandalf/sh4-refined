@@ -12,17 +12,18 @@ static int HudSamplePv(void *dev, int page, int a256)
     static LARGE_INTEGER s_clock;
     static LONG s_frame = -10;
     static float s_t;
-    static int s_said;
+    static int s_said, s_kind;
     const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f, cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = HUD_SAMPLE_Y * sy;
     const int row = page == g_lpage ? ActiveCursor() : -1, onCurse = page == LP_HUD && (unsigned)row < OL_ROWS && g_olSrc[page][row] == OLS_CURSE;
-    const int kind = PvwKind(onCurse, page == LP_HEALTHBARS, HudRowGet(HUDR_STYLE) <= 0);
+    const int hudRow = HstRowAt(page, row);        // v3.91 LOOK
+    const int kind = PvwOnBelt(hudRow) ? MPV_BELT : PvwKind(onCurse, page == LP_HEALTHBARS, HudRowGet(HUDR_STYLE) <= 0);
     HstPick pick;
     HstLook look;
     PvwSet s;
     float dt;
     if (kind == MPV_PLUS) return 0;
     dt = HudClock(&s_clock);
-    if (g_fxFrame - s_frame > 2 || g_fxFrame < s_frame) s_t = dt = 0.0f;   // the page was opened
+    if (g_fxFrame - s_frame > 2 || g_fxFrame < s_frame) s_t = dt = 0.0f, s_kind = MPV_NONE;   // the page was opened
     s_frame = g_fxFrame;
     s_t += dt < 0.1f ? dt : 0.1f;
     if (s_t >= HUD_SAMPLE_S) s_t -= HUD_SAMPLE_S;
@@ -38,6 +39,11 @@ static int HudSamplePv(void *dev, int page, int a256)
     }
     look.a = (float)a256 / 256.0f;
     PvwRead(&s, kind, dev);
+    s.row = hudRow;                                // v3.91 LOOK
+    if (kind != s_kind) {                          // v3.91 LOOK: Curse Meter starts with a curse, not with the empty ring
+        s_kind = kind;
+        if (kind == MPV_CURSE) s_t = HUD_SAMPLE_S * PvwCurseFrom(s.th);
+    }
     s.t = s_t;
     HudSampleAt(s_t, &s.hp, &s.charge);
     HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
@@ -53,7 +59,8 @@ static int HudSamplePv(void *dev, int page, int a256)
         int st[4];
         const int n = PvwStages(s.th, v, st);
         PvwRing(&g_hudB, &look, &s, (int)(s_t * (float)n / HUD_SAMPLE_S) % n, cx, cy, 1.3f * sy);
-    } else if (kind == MPV_STOCK && s.gauge) PvwStock(&g_hudB, &look, &s, cx, cy, 0.5f * sx, 0.5f * sy);
+    } else if (kind == MPV_BELT) PvwBelt(&g_hudB, &look, &s, cx, cy, sy);  // v3.91 LOOK
+    else if (kind == MPV_STOCK && s.gauge) PvwStock(&g_hudB, &look, &s, cx, cy, 0.5f * sx, 0.5f * sy);
     else {
         PvwText(&g_hudB, &look, cx, cy - 7.0f * sy, 13.0f * sy, HSL_CENTRE, "Stock: the game's", 104.0f * sx);
         PvwText(&g_hudB, &look, cx, cy + 7.0f * sy, 13.0f * sy, HSL_CENTRE, "own gauge", 104.0f * sx);

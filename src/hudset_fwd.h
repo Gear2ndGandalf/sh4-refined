@@ -12,10 +12,16 @@ enum { HUDR_STYLE,    // 0 Stock 1 Glass 2 Grunge 3 Abstract 4 Flat            =
        HUDR_REGEN,    // 0 Off 1 On 2 Always
        HUDR_BELT,     // 0 Stock 1 By Type
        HUDR_EYE,      // 0 Eye 1 Hand
+       HUDR_WCUR,     // v3.91 LOOK: Weapon Cursor: 0..5 the six colours, 6 White 7 Blue 8 Own (the hex of the hidden key WeaponColour)
+       HUDR_ICUR,     // v3.91 LOOK: Item Cursor: the same words (Own = ItemColour)
+       HUDR_LOOK,     // v3.91 LOOK: HUD Look: 0 Own 1 Clean 2 Classic 3 Blood 4 Night. HudRowGet gives what is drawn, look included
        HUDR_N };
 static int HudRowGet(int r);
 static void HudRowSet(int r, int v, int save);   // clamps; save 0 = live only; save 1 writes the key even if the value is unchanged
 static int HudRowCount(int r);
+static int HudRowOffers(int r);                  // v3.91 LOOK: how many of them a row steps through (a cursor's Own only when the ini has a colour of its own)
+static const char *HudRowWhy(int r);             // v3.91 LOOK: NULL = usable, else the grey reason
+static unsigned HudCursorRgb(int item);          // v3.91 LOOK: the belt cursor's colour By Type, 0xRRGGBB
 static const char *HudRowWord(int r, int v);     // the word in the ini
 static const char *HudRowShown(int r, int v);    // v3.90 HUD: the word on the row (Charge Ring's Always is On; Regen Effect's On is Healing, its Always is On)
 // hidden keys, read once and after an ini change (names in hudset_sim.h): place, brightness, pulse, curse ring place and size, belt colours as hex

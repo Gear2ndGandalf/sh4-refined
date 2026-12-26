@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.90.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.91.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.90.0 dll except for its time stamps.
+>   v3.91.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.90.0 (tested in game 2026-12-26).** Repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0).** A true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1643,6 +1643,74 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## Details for v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.91.0 brings a true Darkness, a longer and re-sorted floating menu, 13 new cheats and a HUD Look row.
+
+**Darkness**
+- The Darkness row (Options > Effects > Environment, and the floating menu's Picture tab) is now a true darkness: what no lamp, candle or window lights sinks towards black. It has six values: **Off**, Low, Medium, High, Ultra and Pitch Black. Off is the game's own picture.
+
+- **Pitch Black** takes away all light of the rooms: no lamps, no windows, no daylight, and no Bloom. Only your own light is left: a placed Holy Candle, a burning Torch, the flash of a stun gun or of Eileen's shots, and the new Lantern.
+- People, monsters, the weapon in your hand and items on the floor go as dark as the room. They light up in a lamp's pool of light or in your own light.
+- The glow of lamps, the far haze and every fog dim with the room.
+- Blood, stains, water, dust and smoke no longer glow in Pitch Black. They show only where your own light falls. On Low to Ultra they look as in the game.
+- The street and car lamps outside the window of Room 302 dim on every step.
+
+**Lantern** (new)
+- A small warm flame at your side for dark rooms. The row is Options > Effects > Environment > Lantern, and under Darkness in the floating menu's Picture tab: **Off**, Short (about 2.4 metres) or Long (about 3.7 metres). The settings key is `[ScreenEffects] Lantern`.
+- The row is grey while Darkness is Off. The lantern does not burn in cutscenes, or under Thermal Vision, Infrared Vision, Night Vision and Night Mono. Monsters do not notice it.
+- Your shadow falls away from it, also with Realtime Shadow Off. In Pitch Black, others near you throw their shadows from it too.
+- Your own light (Lantern, Holy Candle, Torch) reaches the floor evenly at Pitch Black and near you, also where a floor is built of very large pieces (Subway, Forest). Doors and loose things are lit a little more coarsely.
+
+**Repaired**
+- **Low Mist and Ground Fog** no longer climb stairs with you. Walk up a stair and you come out of the mist. A real upper floor has its own mist. In the Forest the mist still follows the ground, but more calmly. It also keeps its height and body when the camera is near the floor and looks up; before, it became a flat strip there. Rolling Fog, Rust Haze and Ground Fog follow the same rule.
+- **See Through Walls** now works like the one in the Cheat Table. Parts of a room no longer vanish or flicker, there is no dark oval, and it opens wide only when something is really in the way. Doors and furniture open too. With the camera behind a wall, black can show beside or above you, as in the table. Small opens half as wide as Wide.
+
+**Tools in the package:** SH4 Content Manager 0.8.3 (was 0.8.1).
+
+- Lamps and windows dim with the room and keep only a small pool of light. A placed Holy Candle or a burning Torch lights its surroundings fully.
+- Cutscenes are as dark as play. Thermal Vision, Infrared Vision, Night Vision and Night Mono are not darkened. Menus and the HUD are not darkened.
+- Your old choice is carried over: Low becomes Low, High becomes **Medium**, Pitch Black becomes Ultra. The picture will look different from before. The settings key is `[ScreenEffects] DarkLevel`; the old key `Darkness` counts only while there is no `DarkLevel`; it is never written.
+- The row is grey with `PostEffects=0` in the settings file, or after an error.
+- In Options, the preview on the Environment page shows a still picture with the darkness. A picture you took yourself with F7 while Darkness was on looks darkened twice there.
+- Not tested in game: how each step and the lantern look in the different worlds, and what they cost in speed.
+
+**The floating menu**
+- It has **13 tabs**: Player, Combat, Items, Enemies, Random, Camera, Picture, Fog, HUD, Sound, Travel, Eileen, Settings. Combat, Random, Fog and Sound are new. Many rows moved; their names and settings are the same. The menu says so once at its first opening.
+- Settings that were only in Options are now in the menu too, for example extra and returning enemies, Obscure Victims, more Randomizer rows, Wall Zoom, grain type and colour, music and effects volume, and subtitles.
+- **Menu Size** is a new row (Auto, 100 %, 125 %, 150 %). The window changes size at once.
+- Voice Volume is a round dial. Colour names are written in their own colour. On small pictures and at 125 % or 150 % the tabs are shorter, so that all of them stay inside the window.
+- All rows are listed in "Details for v3.87.0".
+
+**13 new cheats** (Off, or the normal value, is the game's own behaviour)
+
+| Row (tab) | What it does, and its limits |
+|---|---|
+| Safe Room 302 (Player) | Hauntings in Room 302 do no damage. |
+| Hold to Fire (Combat) | Pistol and revolver keep firing while you hold aim and attack. An empty gun clicks once. |
+| Drinks per Find, Ampoules per Find (Items) | 1 to 99 from one find, and the Storage Chest hands out the same number. Large saved stacks stay. |
+| Hit Each Other (Enemies) | Enemies' blows hurt other enemies. Not in boss fights. |
+| Enemy Size (Enemies) | Half to double size for ordinary monsters. |
+| Defeat All (Enemies) | Every enemy in the room falls. Bosses and story ghosts stay. |
+| Random Music (Random) | Each world plays another world's music. |
+| Game Cam Distance (Camera) | The game's own cameras stand nearer or farther. Not with the shoulder camera. |
+| Hide HUD (HUD) | Health, belt and icons are not drawn. |
+| Choose Ending (Settings) | Picks the ending. Your save is copied first. Not played to the end with it. |
+| Unlock Extras (Settings) | Nurse outfit, second outfit and All Weapons. Your save is copied first. |
+| Copy My Save (Settings) | Keeps up to 10 copies of your save file. |
+
+Keep Cheats keeps the values of these rows, as of the older cheats. A quick load no longer takes All Weapons away once it is unlocked.
+
+**HUD**
+- **HUD Look** changes style, colours, opacity and belt cursor colours together: **Own**, Clean, Classic, Blood or Night. Own brings your own settings back.
+- **Weapon Cursor** and **Item Cursor** choose the colour of the belt's cursor for weapons and for items.
+- The HUD sample shows what the chosen row changes at once: a charge, the healing or a curse.
+
+**Word order**
+- Rows with an Off or None choice list it first, then the middle settings, then the full one: Curse Meter, Cutscene Filter, Wall Zoom, Subtitle Edge, Weapon Limits and Enemy Pursuit. The pause menu's Camera row reads Game, Shoulder. Your settings stay as they were.
+
+**Not tested in game:** all of the above, among it Hold to Fire at high frame rates, big enemies in narrow places, Defeat All on every kind of enemy, and Hit Each Other in a full room.
+
 ## Details for v3.90.0 (tested in game 2026-12-26)
 
 Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-26: it works. Two faults were found: Low Mist climbs the stairs with you, and See Through Walls can make parts of a room flicker or draw a dark oval round you (until then set it to Off); v3.91.0 repairs both. v3.90.0 repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
@@ -1718,13 +1786,15 @@ It is counted from your character, not from the camera. A gap in the banks shows
 | Value | What it does |
 |---|---|
 | Off | the camera moves in at walls, as before |
-| Small | a small opening round you |
-| Wide (normal) | a larger opening when a wall or a pillar is in the way |
+| Small | the opening is half as wide as with Wide |
+| Wide (normal) | a small opening round you, and a wide one when a wall or a thing is in the way |
 
-- With Small and Wide the camera no longer has to move right up to your back at a wall. It can stand a little way behind the wall, and the wall opens in a soft oval so that you stay visible.
-- Doors, items, enemies and floors never open. At a door the camera moves in as before.
+- Since v3.91.0 it works like the see-through walls of the Cheat Table.
+- With Small and Wide the camera no longer has to move right up to your back at a wall. The wall lets it back to about half its distance, and what stands between the camera and you opens in a soft, finely dotted oval so that you stay visible.
+- Doors, furniture, and the floor and ceiling between the camera and you open too. Items and enemies never do.
+- With the camera behind a wall, black can show beside or above you: there the walls of the room opened and nothing lies behind them.
 - Item Shine, the health bars of enemies and the footprints in Thermal Vision still show while the camera is behind a wall.
-- In Spirit Vision and Memo Sketch the opening has one clear edge. The other visions have a rim of their own.
+- In Spirit Vision and Memo Sketch the opening has one clear edge.
 - It works with SH4 Refined's shoulder camera only: not with the game's own cameras, in cut-scenes or in Room 302, and not while Playable Eileen's camera has the view.
 
 **Known limits.**
@@ -1734,7 +1804,7 @@ It is counted from your character, not from the camera. A gap in the banks shows
 - With In Cutscenes On the fog in a cut-scene is lighter, so lamps can show through it.
 - On Rolling Fog, faint lines can show on far walls at Medium.
 
-**What only the game can show.** An outdoor room while the camera stands behind something solid: the sky could turn dark there, or take the fog's colour. The frame rate at Ultra, the most expensive Density, on slower graphics cards. If a room looks wrong, set See Through Walls to Off, or choose a lower Density.
+**What only the game can show.** The frame rate at Ultra, the most expensive Density, on slower graphics cards. If a room looks wrong, set See Through Walls to Off, or choose a lower Density.
 
 **In the log.** `fog: the rows of v3.88 and earlier` stands there once, with what your fog became. `fog: Mist, Density Medium: first frame drawn` names each kind once a session. `camera: See Through Walls is new and starts at Wide` comes at the first start, `see through walls: first opening` at the first wall that opens. If the feature cannot run on your system, a line that begins with `see through walls` says why, and the camera behaves as with Off.
 
@@ -1789,7 +1859,7 @@ Built and tested offline (unit tests, the build and drawn test pictures), then p
 
 ## Details for v3.87.0 (tested in game 2026-12-25)
 
-Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. v3.88.0 repairs all but Ground Fog High, v3.89.0 repairs that too. The controls, rows and help texts below are those of v3.89.0. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
+Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. v3.88.0 repairs all but Ground Fog High, v3.89.0 repairs that too. The controls, rows and help texts below are those of v3.91.0 (new, not yet tested in game). v3.87.0 adds one thing: **the floating menu**, a window over the paused game with pages of cheats and settings (thirteen tabs since v3.91.0). Everything of v3.86.0 is in it too.
 
 **Read this first.**
 - **The living picture.** Behind the menu you see the game itself, standing still, not a photo. It was new in v3.87.0 and has run in the game since. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: then a still picture stands behind the menu, and the menu does the same as before. `[Menu] Enabled=0` turns the menu off completely. Both need a restart of the game.
@@ -1814,15 +1884,15 @@ If F8 already has another use in your settings (Quick Save, Quick Load, the prev
 | Select, switch, Yes | A | Enter | click |
 | Back to the normal value | Y | Del | - |
 | Scroll a page or list | - | - | turn the wheel, or drag the scroll bar |
-| Other page | LB / RB | Q / E | click an icon at the left |
+| Other tab | LB / RB | Q / E | click an icon at the left |
 | Look past the window | hold X | hold H | - |
 | Close, No | B or Back | Esc | right click |
 
 In the long lists of items, Left and Right jump to the next group. Drag the window by its title; its place is kept after a restart. A change is written to `SH4Refined.ini` when you let go, not while you drag. Some rows ask first: "Confirm again" means yes, any other press means no; with the mouse a click on the question is the yes.
 
 **When a change works.** The bottom line of the window says it for the chosen row: "Works at once", "When you close the menu", "In the next room" or "At the next start".
-- **When you close the menu:** Item Stacks, Extended Toolbelt, Storage Chest, Death Presence, Fixed Cameras, Otherworld Lens, No Haunting Tint, Belt Colours, Examine Icon, Go to Place, Go Back, Her Weapon, Her Outfit, Frame Rate, Echo Doubles, Echo Count, After Shock. Also every item you take and every journey. The choice itself is shown and saved at once.
-- **In the next room:** Enemy Health, She Follows, Random Enemies, Random Items, New Seed.
+- **When you close the menu:** Enemy Size, Defeat All, Game Cam Distance, Health Gauge, Item Icons, Weapon Cursor, Item Cursor, Item Stacks, Extended Toolbelt, Storage Chest, Death Presence, Fixed Cameras, Otherworld Lens, No Haunting Tint, Belt Colours, Examine Icon, Go to Place, Go Back, Her Weapon, Her Outfit, Frame Rate, Echo Doubles, Echo Count, After Shock. Also every item you take and every journey. The choice itself is shown and saved at once.
+- **In the next room:** Enemy Health, She Follows, Random Enemies, Random Items, New Seed, Extra Enemies, Enemies Return, Room 302 Items, Spawn Site, One Weapon Mode, Weapon Limits, Random Outfit, Reroll, Random Music.
 - **At the next start:** Keep Cheats.
 
 **The living picture, and what stands still.** While the menu is open the world stands: you, the enemies, Eileen, doors, Room 302's hauntings, and the time of everything that runs out (subtitles, footprints, After Shock, Echo Doubles, Death Presence, portals). The sound is held down as in a pause. The picture itself is alive: fog, Depth of Field, Bloom, filters, Darkness, shadows, health bars, the HUD and the camera change before your eyes while you turn a dial. Small things that carry no time, such as smoke and film grain, may go on moving. The flame of a placed Holy Candle holds one picture, but it may still flicker.
@@ -1830,9 +1900,9 @@ In the long lists of items, Left and Right jump to the next group. Drag the wind
 - If the living picture cannot be used, or has an error, the menu shows a still picture instead by itself, and the log says why. Picture changes then show after you close the menu.
 - In Room 302 the menu always opens over a still picture if the settings file has `[Window] HauntRate=0` or `[Window] FrameMode=1`, or if another mod has changed the game's code for the hauntings. SH4 Refined cannot stop the hauntings there while they are drawn.
 
-**The look.** Since v3.90.0 the window always has the Flat look, and its accent follows Health Colour. Until v3.89.0 it followed HUD Style and the three HUD colours. Thermal Vision, Spirit Vision, Night Vision and Night Mono give it colours that suit them. The size is chosen by the height of the picture: 125 % below 720 lines, else 100 %. `[Menu] Size` sets it to 100, 125 or 150.
+**The look.** Since v3.90.0 the window always has the Flat look, and its accent follows Health Colour. Until v3.89.0 it followed HUD Style and the three HUD colours. Thermal Vision, Spirit Vision, Night Vision and Night Mono give it colours that suit them. The size is chosen by the height of the picture: 125 % below 720 lines, else 100 %. `[Menu] Size` sets it to 100, 125 or 150; since v3.91.0 the row Menu Size does it too.
 
-**The nine pages.** Player, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings: 123 rows, 92 items and 212 rooms. The value in bold is the normal one, the one that the notch on a dial or bar shows and that Reset brings back. A row with "cheat" is one of the 23 new cheats and obeys Keep Cheats. **A row with a key of another section is an existing setting of SH4 Refined,** the same one as in Options: it is saved as always and stays after a restart. (Camera FOV and Smoothing have no row in Options; until now they were only in the settings file.)
+**The thirteen tabs.** Player, Combat, Items, Enemies, Random, Camera, Picture, Fog, HUD, Sound, Travel, Eileen, Settings: 170 rows, 92 items and 212 rooms. The value in bold is the normal one, the one that the notch on a dial or bar shows and that Reset brings back. A row with "cheat" is one of the 33 rows that obey Keep Cheats. **A row with a key of another section is an existing setting of SH4 Refined,** the same one as in Options: it is saved as always and stays after a restart. Rows marked "kept with your next save" are the game's own settings. A line in slanted letters inside a table is a heading in the menu.
 
 *Player*
 
@@ -1844,41 +1914,61 @@ In the long lists of items, Left and Right jump to the next group. Drag the wind
 | Health | Your health now. | 1 to your full health | at once |  |
 | Heal Now | Fills your health. | (select it) | at once |  |
 | Full Health | The most health you can have. Normal is 100. | 50 to 500 in steps of 10, **100** | at once | `[Menu] FullHealth`, cheat |
-| One-Hit Kill | Your hits kill monsters; ghosts fall. | **Off**, On | at once | `[Gameplay] OneHitKill` |
-| Walk Speed | How fast you walk and run. | **Normal**, x1.25, x1.5, x2 | at once | `[Gameplay] MoveSpeed` |
-| Attack Speed | How fast you swing. Very fast blows can miss. | 25 to 250 % in steps of 5, **100 %** | at once | `[Menu] AttackSpeed`, cheat |
 | Regeneration | Heals you slowly when unhurt. | **Off**, x1, x1.25, x2 | at once | `[Gameplay] Regen` |
-| Life Steal | Hits on monsters heal you. | **Off**, 5 %, 10 % | at once | `[Gameplay] LifeSteal` |
-| Dark Pact | Hit harder, get hurt more. | **Off**, Pact, Blood | at once | `[Gameplay] DarkPact` |
-| Quick Charge | Charged swings fill faster. | **Off**, x1.5, x2, x3 | at once | `[Gameplay] QuickCharge` |
-| Grab Escape | Break free of grabs sooner. | **Normal**, Quick, Instant | at once | `[Gameplay] GrabBreaker` |
-| No Clip | Walk through walls, except in Room 302. | **Off**, On, Fly | at once | `[Gameplay] NoClip` |
-| Ghost Teleport | Run and Action together warp you. | **Off**, On | at once | `[Gameplay] GhostTeleport` |
+| Walk Speed | How fast you walk and run. | **Normal**, x1.25, x1.5, x2 | at once | `[Gameplay] MoveSpeed` |
 | Player Size | Looks only. Normal in Room 302 and in cutscenes. | 30 to 300 % in steps of 5, **100 %** | at once | `[Menu] HenrySize`, cheat |
 | Invisible Body | You are not drawn. Enemies still find you. | **Off**, On | at once | `[Menu] Invisible`, cheat |
+| Safe Room 302 | Hauntings in Room 302 do not hurt you. | **Off**, On | at once | `[Menu] SafeRoom302`, cheat |
+| No Clip | Walk through walls, except in Room 302. | **Off**, On, Fly | at once | `[Gameplay] NoClip` |
+| Ghost Teleport | Run and Action together warp you. | **Off**, On | at once | `[Gameplay] GhostTeleport` |
 
 - **Full Health** above 100 never gets into a save: the game saves 100, and after a load the row's value comes back while it is on. Below 100 your health is lowered with it, also after a load.
+- **Safe Room 302** stops the damage of hauntings in Room 302, nothing else.
 
-*Items*
+*Combat*
 
 | Row | What it does | Values | Works | Key |
 |---|---|---|---|---|
 | Pistol Magazine | Rounds in a magazine and in a box. A gun keeps its load. | 1 to 99, **12 / 10 / 8** on Easy / Normal / Hard | at once | `[Menu] PistolMagazine`, cheat |
 | Revolver Load | Rounds in the revolver and in a box. A gun keeps its load. | 1 to 99, **6** | at once | `[Menu] RevolverLoad`, cheat |
 | Rapid Fire | How fast the pistol and the revolver shoot. | 100 to 900 % in steps of 50, **100 %** | at once | `[Menu] RapidFire`, cheat |
+| Hold to Fire | Hold aim and attack: pistol and revolver keep firing. | **Off**, On | at once | `[Menu] HoldToFire`, cheat |
+| One-Hit Kill | Your hits kill monsters; ghosts fall. | **Off**, On | at once | `[Gameplay] OneHitKill` |
+| Attack Speed | How fast you swing. Very fast blows can miss. | 25 to 250 % in steps of 5, **100 %** | at once | `[Menu] AttackSpeed`, cheat |
+| Quick Charge | Charged swings fill faster. | **Off**, x1.5, x2, x3 | at once | `[Gameplay] QuickCharge` |
+| Life Steal | Hits on monsters heal you. | **Off**, 5 %, 10 % | at once | `[Gameplay] LifeSteal` |
+| Dark Pact | Hit harder, get hurt more. | **Off**, Pact, Blood | at once | `[Gameplay] DarkPact` |
+| Grab Escape | Break free of grabs sooner. | **Normal**, Quick, Instant | at once | `[Gameplay] GrabBreaker` |
 | Ammo Saver | Spares pistol and revolver rounds. | **Off**, Saver, Endless | at once | `[Gameplay] AmmoSaver` |
+| Unbreakable | Wine Bottle and golf clubs never break. | **Off**, On | at once | `[Gameplay] Unbreakable` |
+| *Powers* | | | | |
+| Death Presence | A dark fog round you drains all life. | **Off**, Weak, Strong | on closing | `[Gameplay] DeathPresence` |
+| Echo Doubles | Shadow copies of you fight beside you. | **Off**, Copy, Cast | on closing | `[Gameplay] Echo` |
+| Echo Count | How many shadow doubles. | **1**, 2, 3 | on closing | `[Gameplay] EchoCount` |
+| After Shock | Electric copies trail you and stun monsters. | **Off**, Short, Medium, Long | on closing | `[Gameplay] AfterImage` |
+
+- **Hold to Fire:** without it the game shoots when you let the attack button go. With it the pistol and the revolver keep firing while you hold aim and attack. An empty gun clicks once, then waits for a new press. Off is the game's own behaviour.
+
+*Items*
+
+| Row | What it does | Values | Works | Key |
+|---|---|---|---|---|
 | Endless Healing | Drinks, ampoules and kits are not used up. | **Off**, On | at once | `[Menu] EndlessHealing`, cheat |
 | Endless Candles | Holy Candles are not used up. | **Off**, On | at once | `[Menu] EndlessCandles`, cheat |
 | Endless Swords | Swords of Obedience are not used up. | **Off**, On | at once | `[Menu] EndlessSwords`, cheat |
 | Nobody Steals | Nobody takes items away from you. | **Off**, On | at once | `[Menu] NobodySteals`, cheat |
-| Unbreakable | Wine Bottle and golf clubs never break. | **Off**, On | at once | `[Gameplay] Unbreakable` |
 | Medallion Lasts | How long the Saint Medallion lasts. | **Normal**, x2, x3, x4 | at once | `[Gameplay] MedallionDurability` |
 | Supply Drops | Whether kills leave items. | Off, x0.25, x0.5, **x1**, x2 | at once | `[Gameplay] SupplyDrops` |
+| Drinks per Find | How many Nutrition Drinks one find gives. | 1 to 99, **1** | at once | `[Menu] DrinksPerFind`, cheat |
+| Ampoules per Find | How many Ampoules one find gives. | 1 to 99, **1** | at once | `[Menu] AmpoulesPerFind`, cheat |
 | Item Stacks | Same items share a slot, up to 99. | Off, **On** | on closing | `[Gameplay] StackableItems` |
 | Extended Toolbelt | How many items the belt holds. | **Off**, On | on closing | `[Gameplay] ExtendedToolbelt` |
 | Item Shine | A shine shows where items lie. | **Off**, On | at once | `[Items] Shine` |
+| Discard Broken | Use a broken club to throw it away. | Off, **On** | at once | `[Gameplay] DiscardBroken` |
 | Storage Chest | Opens the chest. | (select it) | on closing |  |
 | How Many | For the list below. Bullets come as boxes, not one by one. | 1 to 99, **1** | at once |  |
+
+- **Drinks per Find, Ampoules per Find:** the Storage Chest hands out the same number each time you take one. An item taken from the list below is still one. Large stacks that a save already holds stay, also after the row is set back to 1 and also without SH4 Refined. 1 is the game's own.
 
 Below these rows stands the list to take from, in six groups: Healing, Ammunition, Weapons, Eileen's weapons, Other, Story items. See "Give" below.
 
@@ -1889,12 +1979,38 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Enemy Health | How much enemies can take. | 10 to 1000 % in steps of 10, **100 %** | next room | `[Menu] EnemyHealth`, cheat |
 | Stand Still | Enemies stop. You cannot hurt them meanwhile. | **Off**, On | at once | `[Menu] StandStill`, cheat |
 | Ignore Player | Enemies do not notice you. | **Off**, On | at once | `[Menu] IgnoreHenry`, cheat |
+| Hit Each Other | Their blows hurt other enemies too. They still hunt you. | **Off**, On | at once | `[Menu] HitEachOther`, cheat |
+| Enemy Size | How big enemies are. Their reach grows or shrinks too. | 50 to 200 % in steps of 5, **100 %** | on closing | `[Menu] EnemySize`, cheat |
 | Door Chase | Who follows you through doors. | Off, Monsters, Victims, **Both** | at once | `[Gameplay] EnemyFollow` |
-| Pursuit | How long they keep chasing. | Relentless, **Normal**, Forgetful | at once | `[Gameplay] EnemyPursuit` |
-| Death Presence | A dark fog round you drains all life. | **Off**, Weak, Strong | on closing | `[Gameplay] DeathPresence` |
+| Pursuit | How long they keep chasing. | Forgetful, **Normal**, Relentless | at once | `[Gameplay] EnemyPursuit` |
 | Reveal Method | How monsters and ghosts arrive. | Off, Fade In, **Portal** | at once | `[Gameplay] FadeIn` |
+| Extra Enemies | More of every monster and ghost. | **Off**, x2, x3, x4 | next room | `[Gameplay] EnemyCopies` |
+| Enemies Return | When killed monsters come back. | Off, By Room, **By World** | next room | `[Gameplay] EnemyRevive` |
+| Obscure Victims | Hides the victims' ghosts and their effects. | **Off**, On | at once | `[Gameplay] ObscureVictims` |
+| Seen in Visions | What the Lens and Spirit Vision reveal. | Hidden, **Shown**, Ghostly | at once | `[Gameplay] ObscureReveal` |
+| Defeat All | Enemies here fall as your kills, not bosses or story ghosts. | (select it, asks first) | on closing |  |
 
 - **Stand Still** and **Ignore Player** are grey in a boss fight and pause while an enemy holds you. Ghosts of the story and enemies that are part of a place are not fooled by Ignore Player.
+- **Hit Each Other:** grey during a boss fight, and it comes back by itself. Enemies still hunt you. Their blows on each other do not count for Damage Dealt, One-Hit Kill or Life Steal. Off is the game's own behaviour.
+- **Enemy Size:** changes the size of ordinary monsters. Fixed ones, Tremers, story ghosts, Walter and the wall boss keep theirs. A big enemy may get stuck in narrow places (not tested). 100 % is the game's own.
+- **Defeat All:** the enemies count as your kills. Bosses and story ghosts stay. Victims' ghosts only fall down for a while. Grey while Stand Still is on.
+
+*Random*
+
+| Row | What it does | Values | Works | Key |
+|---|---|---|---|---|
+| Random Items | Other items than usual in each room. | **Off**, Same World, All Worlds | next room | `[Randomizer] Items` |
+| Random Enemies | Other enemies than usual in each room. | **Off**, Same World, All Worlds | next room | `[Randomizer] Enemies` |
+| Room 302 Items | Room 302's own pickups in the draw. | **Off**, On | next room | `[Randomizer] IncludeRoom` |
+| Spawn Site | Where each enemy starts in its room. | **Off**, On | next room | `[Randomizer] SpawnSite` |
+| One Weapon Mode | Random weapons in One Weapon games. | **Off**, On | next room | `[Randomizer] OneWeaponWeapons` |
+| Weapon Limits | Keeps each weapon to places where it works. | **Off**, Safe | next room | `[Randomizer] WeaponLimits` |
+| Random Outfit | Companion Eileen's outfit. | **Off**, Random | next room | `[Randomizer] EileenOutfit` |
+| Reroll | When to draw again. Retrying a load never does. | **Off**, By World, By Room | next room | `[Randomizer] Reroll` |
+| Random Music | Each world plays another world's music. | **Off**, On | next room | `[Menu] RandomMusic`, cheat |
+| New Seed | Mixes the random items and enemies anew. | (select it) | next room |  |
+
+- **Random Music:** each world plays the music of another world. New Seed deals them again. Off is the game's own music.
 
 *Camera*
 
@@ -1907,20 +2023,26 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Side | Left or right of your shoulder. | Left 150 to Right 150 in steps of 25, **Centre** | at once | `[Camera] Side` |
 | Look Down | Starting angle down, in degrees. | -68 to 68 degrees, **17** | at once | `[Camera] TiltDown` |
 | Smoothing | How softly the camera follows. Low is softer. | 0.01 to 1, **0.2** | at once | `[Camera] Smoothing` |
+| World FOV | View angle in the worlds, in degrees. | **Default**, 60 to 120 in steps of 5 | at once | `[Window] FOV` |
+| Room 302 FOV | View angle in Room 302, in degrees. | **Default**, 100 to 120 in steps of 5 | at once | `[Window] FOVFirstPerson` |
+| Fixed Cameras | Rooms' fixed angles take the view. | **Off**, On | on closing | `[Camera] FixedCameras` |
+| No Run Zoom | The game's cameras do not zoom when you run. | **Off**, On | at once | `[Menu] NoRunZoom`, cheat |
+| Game Cam Distance | How far the game's own following cameras stand. | 30 to 400 % in steps of 10, **100 %** | on closing | `[Menu] GameCamDistance`, cheat |
+| *Walls* | | | | |
+| See Through Walls | Walls between the camera and you open up. | Off, Small, **Wide** | at once | `[Camera] SeeThrough` |
+| Wall Zoom | Moves in instead of through walls. | Off, **On** | at once | `[Camera] WallZoom` |
+| Wall Margin | Gap the camera keeps from walls. | 0 to 200 in steps of 10, **50** | at once | `[Camera] WallMargin` |
+| *Steering* | | | | |
 | Turn Speed | How fast the stick turns the camera. | 0 to 1, **0.1** | at once | `[Camera] TurnSpeed` |
 | Tilt Speed | How fast the stick tilts the camera. | 0 to 1, **0.1** | at once | `[Camera] TiltSpeed` |
 | Invert Sideways | Turns the view the other way. | **Off**, On | at once | `[Camera] InvertX` |
 | Invert Up/Down | Tilts the view the other way. | **Off**, On | at once | `[Camera] InvertY` |
 | Mouse Camera | The mouse turns the camera too. | Off, **On** | at once | `[Camera] MouseCamera` |
 | Mouse Speed | How far the camera turns as the mouse moves. | 1 to 20, **6** | at once | `[Camera] MouseSensitivity` |
-| See Through Walls | Walls between the camera and you open up. | Off, Small, **Wide** | at once | `[Camera] SeeThrough` |
-| Fixed Cameras | Rooms' fixed angles take the view. | **Off**, On | on closing | `[Camera] FixedCameras` |
-| World FOV | View angle in the worlds, in degrees. | **Default**, 60 to 120 in steps of 5 | at once | `[Window] FOV` |
-| Room 302 FOV | View angle in Room 302, in degrees. | **Default**, 100 to 120 in steps of 5 | at once | `[Window] FOVFirstPerson` |
-| No Run Zoom | The game's cameras do not zoom when you run. | **Off**, On | at once | `[Menu] NoRunZoom`, cheat |
 
 - **The notches.** The dials and bars of the camera run over the whole range the settings file allows, wider than in Options. The notch shows the normal value. On Distance, Height, Look Down, Turn Speed and Tilt Speed a thin line with a mark at each end shows the part that Options offers: Distance 0 to 1000, Height 150 to 400, Look Down 0 to 40, Turn Speed 0.02 to 0.3, Tilt Speed 0.02 to 0.3. Values outside it work, but the view can get odd.
-- Most rows need the shoulder camera; without it they are grey.
+- Most camera rows need the shoulder camera; without it they are grey.
+- **Game Cam Distance** is for the game's own cameras only, so it is grey while the shoulder camera is on. 100 % is the game's own.
 
 *Picture*
 
@@ -1930,25 +2052,36 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Contrast | The notch is your Options setting. | 40 to 255, **the game's own** | at once | `[Menu] Contrast` |
 | Filter | A look for the whole scene. | **None**, Vivid, Vignette, Sepia, Red Remains, CRT, Old Film, Rust, Memo Sketch, Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision | at once | `[ScreenEffects] Filter` |
 | Filter Strength | How far the filter takes the picture. | Low, Medium, **High**, Ultra | at once | `[ScreenEffects] FilterStrength` |
-| Darkness | Dims the picture. Not in Night, Thermal or Infrared. | **Off**, Low, High, Pitch Black | at once | `[ScreenEffects] Darkness` |
+| Darkness | Unlit places go black. Pitch Black: only your light. | **Off**, Low, Medium, High, Ultra, Pitch Black | at once | `[ScreenEffects] DarkLevel` |
+| Lantern | A small flame you carry. Monsters do not notice it. | **Off**, Short, Long | at once | `[ScreenEffects] Lantern` |
 | Bloom | Bright lights glow. | **Off**, Low, Medium, High, Ultra | at once | `[ScreenEffects] Bloom` |
 | Colour Grade | A colour mood for the scene. | **Off**, PS2, Otherworld, Apartment, Bleach | at once | `[ScreenEffects] Grading` |
+| Depth of Field | Blur by distance while you play. | **Off**, Low, Medium, High, Ultra | at once | `[ScreenEffects] DofPlay` |
 | Otherworld Lens | Near a ghost the picture bulges and darkens. | **Off**, On | on closing | `[ScreenEffects] Lens` |
+| No Haunting Tint | Hauntings do not colour the picture. They still hurt. | **Off**, On | on closing | `[Menu] NoHauntTint`, cheat |
+| *Shadows* | | | | |
+| Shadow Edge | Hard or soft edges of the shadows. | **Stock**, Soft | at once | `[Shadows] Edge` |
+| Shadow Darkness | How dark shadows are. | 25 %, 40 %, 55 %, 70 %, **85 %**, 100 % | at once | `[Shadows] Darkness` |
+| *Film grain* | | | | |
+| Noise Strength | How much grain. Normal is the game's. | Low, **Normal**, High, Ultra | at once | `[ScreenEffects] NoiseStrength` |
+| Grain Type | The grain's look. Stock is the game's. | **Stock**, Fine, Coarse, Film, VHS, Scan Roll, Rain | at once | `[ScreenEffects] NoiseType` |
+| Grain Colour | The grain's colour. Stock: each type's own. | **Stock**, Mono, Full Colour, Red, Green, Blue, Amber, Sepia | at once | `[ScreenEffects] NoiseColour` |
+
+- The notch of **Brightness** and **Contrast** is your setting in the game's Options; on the notch the game's own value is used again. Under Thermal Vision, Spirit Vision and the night visions the game's own values are used.
+- **Darkness** is described in "Details for v3.91.0".
+
+*Fog*
+
+| Row | What it does | Values | Works | Key |
+|---|---|---|---|---|
 | Fog | What kind of fog lies over the world. | **Off**, Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom | at once | `[ScreenEffects] FogType` |
-| Fog Density | How far you can see in the fog: about 25, 10, 4 to 5, or 1 to 2 metres. | Low, **Medium**, High, Ultra | at once | `[ScreenEffects] FogWeight` |
+| Fog Density | How far you can see in the fog. | Low, **Medium**, High, Ultra | at once | `[ScreenEffects] FogWeight` |
 | Fog Colour | The fog's colour. | **By Type**, World, Grey, White, Black, Brown, Green, Blue, Red | at once | `[ScreenEffects] FogTint`; for Custom `[ScreenEffects] FogColour` (**World**) |
 | Fog Scatter | Lamps light the fog round them. | **Off**, Low, High | at once | `[ScreenEffects] FogScatter` |
 | Fog Style | Drifting banks in the fog. | **Simple**, Complex | at once | `[ScreenEffects] FogStyle` |
 | Fog Wisps | Fog drifting close to the camera. | Off, **Low**, High | at once | `[ScreenEffects] FogWisps` |
 | Ground Fog | The fog lies thicker near the floor. | Off, **Low**, High | at once | `[ScreenEffects] FogGround` |
 | Game's Own Fog | The fog the game itself puts in some rooms. | Off, **On** | at once | `[Menu] GameFog`, cheat |
-| Depth of Field | Blur by distance while you play. | **Off**, Low, Medium, High, Ultra | at once | `[ScreenEffects] DofPlay` |
-| Shadow Edge | Hard or soft edges of the shadows. | **Stock**, Soft | at once | `[Shadows] Edge` |
-| Shadow Darkness | How dark shadows are. | 25 %, 40 %, 55 %, 70 %, **85 %**, 100 % | at once | `[Shadows] Darkness` |
-| Noise Strength | How much grain. Normal is the game's. | Low, **Normal**, High, Ultra | at once | `[ScreenEffects] NoiseStrength` |
-| No Haunting Tint | Hauntings do not colour the picture. They still hurt. | **Off**, On | on closing | `[Menu] NoHauntTint`, cheat |
-
-- The notch of **Brightness** and **Contrast** is your setting in the game's Options; on the notch the game's own value is used again. Under Thermal Vision, Spirit Vision and the night visions the game's own values are used.
 
 *HUD*
 
@@ -1957,18 +2090,48 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | HUD Size | How big the health and the rings are. | 50 to 200 % in steps of 25, **100 %** | at once | `[HUD] Size` |
 | HUD Opacity | How solid the HUD is. | 10 to 100 % in steps of 10, **100 %** | at once | `[HUD] Opacity` |
 | Bar Opacity | How solid the enemies' health bars are. | 10 to 100 % in steps of 10, **100 %** | at once | `[Gameplay] HealthBarOpacity` |
+| HUD Look | Style, colours and opacity at once. Own = your own. | **Own**, Clean, Classic, Blood, Night | at once | `[HUD] Look` |
 | HUD Style | The look of the HUD. | Stock, **Glass**, Grunge, Abstract, Flat | at once | `[HUD] Style` |
 | Health Colour | The colour of your health. | **Pink**, Cyan, Gold, Red, Green, Silver | at once | `[HUD] Colour` |
 | Outline Colour | The colour of the HUD's outline. | **Pink**, Cyan, Gold, Red, Green, Silver | at once | `[HUD] ColourLine` |
 | Ring Colour | The colour of the charge ring. | **Pink**, Cyan, Gold, Red, Green, Silver | at once | `[HUD] ColourRing` |
 | Charge Ring | When the ring for charged swings shows. | Off, Charging, **On** | at once | `[HUD] ChargeRing` |
 | Regen Effect | A soft pulse while your health comes back. | Off, **Healing**, On | at once | `[HUD] RegenEffect` |
+| Curse Meter | A ring for Eileen's curse. | Off, With Curse, **Always** | at once | `[Gameplay] CurseMeter` |
+| Health Gauge | Auto Hide shows it when needed. Kept with your next save. | Always, **Auto Hide** | on closing | kept with your next save |
+| Item Icons | The item icons on screen. Kept with your next save. | Always, **Auto Hide** | on closing | kept with your next save |
 | Belt Colours | The Toolbelt's frames by kind of item. | Stock, **By Type** | on closing | `[HUD] BeltColours` |
+| Weapon Cursor | The belt cursor's colour on a weapon. | Pink, Cyan, Gold, Red, Green, Silver, **White**, Blue | on closing | `[HUD] WeaponCursor` |
+| Item Cursor | The belt cursor's colour on an item. | Pink, Cyan, Gold, Red, Green, Silver, White, **Blue** | on closing | `[HUD] ItemCursor` |
 | Examine Icon | What shows when you can look at something. | Eye, **Hand** | on closing | `[HUD] ExamineIcon` |
-| Curse Meter | A ring for Eileen's curse. | Off, **Always**, With Curse | at once | `[Gameplay] CurseMeter` |
+| Hide HUD | Health, belt and icons are not drawn. For pictures. | **Off**, On | at once | `[Menu] HideHud`, cheat |
+| *Enemies' bars* | | | | |
 | Health Bars | Health bars for monsters. | **Off**, Target, All | at once | `[Gameplay] EnemyHealthBars` |
+| Bar Place | Where the enemies' health bars are drawn. | **Enemy**, HUD | at once | `[Gameplay] HealthBarPlacement` |
 
-- A box at the top of this page shows a sample of what the chosen row changes: the stages of Curse Meter, three figures with health bars for Health Bars and Bar Opacity, the game's own gauge with HUD Style Stock, and a moving health plus for every other row. If the window has no room for it, the box stands beside the window; if there is no room there either, it is left out. With the living picture the real plus follows the rows too.
+- A box at the top of this page shows a sample of what the chosen row changes: the stages of Curse Meter, three figures with health bars for Health Bars and Bar Opacity, the game's own gauge with HUD Style Stock, and a moving health plus for the other rows. Charge Ring and Ring Colour show a charge, Regen Effect the healing, Curse Meter a curse, and the two cursor rows the belt's cursor. If the window has no room for it, the box stands beside the window; if there is no room there either, it is left out. With the living picture the real plus follows the rows too.
+- **HUD Look** sets style, colours, opacity and the two cursor colours together. **Own** brings your own settings back. If you change one of those rows by hand under a look, what you see becomes your Own. Size, Charge Ring, Regen Effect, Belt Colours and Examine Icon are never changed by a look. A look does not switch Belt Colours on.
+- **Hide HUD** is for taking pictures: health, belt and icons are not drawn. Off is the game's own behaviour.
+
+*Sound*
+
+| Row | What it does | Values | Works | Key |
+|---|---|---|---|---|
+| Music Volume | Music volume. Kept with your next save. | 0 to 100 % in steps of 10, **100 %** | at once | kept with your next save |
+| SFX Volume | Effects volume. Kept with your next save. | 0 to 100 % in steps of 10, **100 %** | at once | kept with your next save |
+| Voice Volume | Henry's and Eileen's voices in play, not cut-scenes. | 0 to 100 % in steps of 10, **100 %** | at once | `[Sound] VoiceVolume` |
+| Sound Output | How sound reaches your speakers. | Mono, **Stereo**, Headphones, Surround | at once | `[Sound] Mode` |
+| Night Mode | Quieter loud parts, louder quiet ones. | **Off**, Low, High | at once | `[Sound] NightMode` |
+| Stereo Width | How far sounds spread left and right. | 0 to 100 % in steps of 10, **100 %** | at once | `[Sound] Width` |
+| Room Reverb | The game's own room echo, off in the PC port. | Off, **On** | at once | `[Sound] Reverb` |
+| *Subtitles* | | | | |
+| Subtitles | Subtitles on or off. Kept with your next save. | Off, **On** | at once | kept with your next save |
+| Subtitle Size | Text size; long lines are fitted. | Small, **Normal**, Large, Huge | at once | `[Subtitles] Size` |
+| Subtitle Colour | The colour of the subtitles. | **White**, Yellow, Cyan, Green, Red, Pink, Orange, Amber, Ice Blue | at once | `[Subtitles] Colour` |
+| Subtitle Edge | Shadow or outline round the letters. | None, **Shadow**, Outline, Both | at once | `[Subtitles] Edge` |
+| Subtitle Box | A dark box behind the line. | **None**, Translucent, Solid | at once | `[Subtitles] Box` |
+
+- Music Volume and SFX Volume act at once. Voice Volume is a round dial since v3.91.0. While Subtitle Size, Colour or another subtitle row is chosen, a sample line stands beside the menu.
 
 *Travel*
 
@@ -1998,27 +2161,29 @@ Below stand the rooms of the chosen world. See "Travel" below.
 
 | Row | What it does | Values | Works | Key |
 |---|---|---|---|---|
+| Menu Size | Size of this window. Auto: larger below 720 lines. | **Auto**, 100 %, 125 %, 150 % | at once | `[Menu] Size` |
 | Frame Rate | More is smoother. Above 60 needs a fast PC. | **30**, 60, 120, 180 | on closing | `[Window] FrameRate` |
 | Difficulty | Health and items now; enemies next room. | Easy, Normal, Hard | at once |  |
-| Subtitle Size | Text size; long lines are fitted. | Small, **Normal**, Large, Huge | at once | `[Subtitles] Size` |
-| Subtitle Colour | The colour of the subtitles. | **White**, Yellow, Cyan, Green, Red, Pink, Orange, Amber, Ice Blue | at once | `[Subtitles] Colour` |
-| Vibration | Pad rumble. Low is the game's own. | Off, **Low**, Medium, High | at once | `[Input] Vibration` |
-| Voice Volume | Henry's and Eileen's voices in play, not cut-scenes. | 0 to 100 % in steps of 10, **100 %** | at once | `[Sound] VoiceVolume` |
-| Night Mode | Quieter loud parts, louder quiet ones. | **Off**, Low, High | at once | `[Sound] NightMode` |
-| Sound Output | How sound reaches your speakers. | Mono, **Stereo**, Headphones, Surround | at once | `[Sound] Mode` |
-| Toggle Vision | A key switches to a special vision and back. | **Off**, Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision | at once | `[Gameplay] SpiritKey` |
+| Keep Cheats | This menu's cheats stay on at the next start. | **Off**, On | next start | `[Menu] KeepCheats` |
+| *Controls* | | | | |
+| Vibration | Pad rumble. Low is the game's. Off: kept at your next save. | Off, **Low**, Medium, High | at once | `[Input] Vibration` |
 | Lock-On Walk | Walk with your weapon raised, even while attacking. | Off, **On** | at once | `[Gameplay] LockOnWalk` |
 | Map Shortcut | Scrap Book button on the Map opens the Scrap Book. | Off, **On** | at once | `[Input] MapShortcut` |
-| Discard Broken | Use a broken club to throw it away. | Off, **On** | at once | `[Gameplay] DiscardBroken` |
-| Echo Doubles | Shadow copies of you fight beside you. | **Off**, Copy, Cast | on closing | `[Gameplay] Echo` |
-| Echo Count | How many shadow doubles. | **1**, 2, 3 | on closing | `[Gameplay] EchoCount` |
-| After Shock | Electric copies trail you and stun monsters. | **Off**, Short, Medium, Long | on closing | `[Gameplay] AfterImage` |
-| Random Enemies | Other enemies than usual in each room. | **Off**, Same World, All Worlds | next room | `[Randomizer] Enemies` |
-| Random Items | Other items than usual in each room. | **Off**, Same World, All Worlds | next room | `[Randomizer] Items` |
-| New Seed | Mixes the random items and enemies anew. | (select it) | next room |  |
-| Keep Cheats | This menu's cheats stay on at the next start. | **Off**, On | next start | `[Menu] KeepCheats` |
+| Default Speed | Walk or run when you move. Kept with your next save. | **Walk**, Run | at once | kept with your next save |
+| Analog Movement | Walk at any angle with the left stick. | Off, **On** | at once | `[Input] OmniMove` |
+| *Vision key* | | | | |
+| Toggle Vision | A key switches to a special vision and back. | **Off**, Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision | at once | `[Gameplay] SpiritKey` |
+| Vision Duration | How long the key's vision lasts, from its next use. | Off, 10 s, 20 s, **30 s**, 60 s | at once | `[Gameplay] SpiritDuration` |
+| Vision Cooldown | Rest before the key works again. | Off, 5 s, **10 s**, 30 s, 60 s | at once | `[Gameplay] SpiritCooldown` |
+| *Story and save* | | | | |
+| Choose Ending | Set it before the last fight ends. Your save counts it. | **As Played**, Escape, Mother, Eileen's Death, 21 Sacraments | at once | `[Menu] ChooseEnding`, cheat |
+| Unlock Extras | Nurse and second outfit, All Weapons. Copies the save first. | (select it, asks first) | at once |  |
+| Copy My Save | Keeps a copy of your save file next to it. | (select it) | at once |  |
 
-- While Subtitle Size or Subtitle Colour is chosen, a sample line stands beside the menu.
+- **Menu Size** is first, so that the pointer can find it again after the window changed size.
+- **Choose Ending:** set it before the last fight ends; your save counts that ending. Your save is copied first; if no copy can be made it stays As Played. As Played is the game's own. The endings have not been played through to the end with it.
+- **Unlock Extras** unlocks the nurse outfit, the second outfit and All Weapons. Your save is copied first. Save the game to keep them.
+- **Copy My Save** makes a copy of your save file in the `save` folder, named `sh4_copy_<date>_<time>.sav`. At most 10 are kept; nothing is ever deleted or written over.
 
 **Give.** Choose How Many, then an item: the menu closes and you get it. Everything can be given again, as often as you like. "How Many" counts pickups: bullets come as boxes. If the belt is full, it stops and says "Belt is full". Your real one still lies in its room. A story item asks first, because it can open the way too early.
 
@@ -2049,7 +2214,7 @@ The first three end with "The save is copied." or, for a room that is not ready,
 
 **When something has to wait.** A journey, an item, Heal Now and the Storage Chest start when the menu has closed and you stand free. If they have to wait, the screen says for what ("Waiting: a scene is running"). After five seconds they are dropped, and the screen says why ("Not now: a scene is running").
 
-**Keep Cheats** (page Settings, normally Off). Off: the 23 new cheats start at their normal values at every start of the game, whatever the settings file says. On: they come back as you left them. Brightness, Contrast and the five places always stay. The existing settings of SH4 Refined are not part of it: One-Hit Kill, for example, stays On until you turn it off.
+**Keep Cheats** (page Settings, normally Off). Off: the 33 rows marked "cheat" start at their normal values at every start of the game, whatever the settings file says. On: they come back as you left them. Brightness, Contrast and the five places always stay. The existing settings of SH4 Refined are not part of it: One-Hit Kill, for example, stays On until you turn it off.
 
 **Your save.** Some rows change what your next save holds. **Before such a step SH4 Refined copies your save file** into the `save` folder as `sh4_backup_<date>_<time>.sav`. With Save Banks it copies the file of the bank in use.
 - **Each state of the save file is copied once.** If you have saved since the last copy, the next such step makes a new one. If the newest copy is already the same as your save, no second one is made. A second copy within the same second gets a letter after the time.
@@ -2062,6 +2227,7 @@ A copy is made before:
 - every story item,
 - Full Health above 100 (as a safety net; the save itself keeps 100),
 - a change of Difficulty,
+- Unlock Extras and Choose Ending,
 - Her Health, Her Curse, Her Weapon, She Is Unhurt and She Is Uncursed.
 
 No copy is made for other items, Health and Heal Now, although they are in your next save too. The copy holds your last save: what you played since then is not in it, and quick saves are not copied. So keep a copy of the whole `save` folder of your own.
@@ -2070,13 +2236,24 @@ No copy is made for other items, Health and Heal Now, although they are in your 
 
 | Row | Grey when | It says |
 |---|---|---|
-| Camera page, all but Shoulder Camera, World FOV, Room 302 FOV and No Run Zoom | the shoulder camera is off | Needs the Shoulder camera. |
+| Camera page, all but Shoulder Camera, World FOV, Room 302 FOV, No Run Zoom and Game Cam Distance | the shoulder camera is off | Needs the Shoulder camera. |
+| Game Cam Distance | the shoulder camera is on | Only for the game's cameras. |
+| Wall Margin | Wall Zoom is Off | Needs Wall Zoom on. |
+| Lantern | Darkness is Off | Turn Darkness on first. |
+| Hit Each Other | a boss fight | Not in a boss fight |
+| Defeat All | Stand Still is on, or no enemy is there | Not while they stand still / Nobody here to defeat |
+| Seen in Visions | Obscure Victims is Off | Needs Obscure Victims on. |
+| Vision Duration, Vision Cooldown | Toggle Vision is Off | Needs Toggle Vision on. |
+| Weapon Cursor, Item Cursor | Belt Colours is Stock | Belt Colours is Stock. |
+| Drinks per Find, Ampoules per Find | the crash guard for large stacks is not in | Stack guards are not in |
+| Unlock Extras | all three are unlocked | Already unlocked |
+| Copy My Save | there is no save file, or 10 copies exist | No save file yet / 10 copies kept: delete one first |
 | Mouse Speed | Mouse Camera is off | Needs Mouse Camera on. |
 | Fog Density, Fog Colour | Fog is Off | Needs Fog on. |
 | Fog Scatter, Fog Style, Fog Wisps, Ground Fog | Fog is not Custom | Only with Custom. |
 | Filter Strength | no filter, or a special filter | Needs a Filter other than None. / Ultra: locked for this special filter. |
 | HUD Size, HUD Opacity, the three colours, Charge Ring, Regen Effect | HUD Style is Stock | Needs a HUD Style. |
-| Bar Opacity | Health Bars are off | Needs Health Bars on. |
+| Bar Opacity, Bar Place | Health Bars are off | Needs Health Bars on. |
 | Echo Count | Echo Doubles are off | Needs Echo Doubles on. |
 | Shadow Edge, Shadow Darkness / Noise Strength | the game's Shadows / Film Grain are off | Needs Shadows on. / Needs Film Grain on. |
 | Player Size | you are in Room 302 | Not in Room 302 |
@@ -2110,6 +2287,17 @@ A row can also be grey because another mod holds its place in the game ("Used by
 | `[Menu] PosY` | 500 | Place of the window: 0 = top edge, 1000 = bottom edge. |
 | `[Menu] KeepCheats` | 0 | 1 = the cheats below come back at the next start. |
 | `[Menu] LivePicture` | (absent) 1 | Hidden. 0 = always a still picture behind the menu. |
+| `[Menu] TabsSeen` | (absent) 0 | v3.91.0, hidden: 1 = the notice about the menu's new tabs has been shown. |
+| `[Menu] SafeRoom302` | (absent) 0 | v3.91.0, Safe Room 302: 1 = hauntings in Room 302 do not hurt you, 0 = off. |
+| `[Menu] DrinksPerFind` | (absent) 1 | v3.91.0, Drinks per Find: 1 to 99 Nutrition Drinks from one find. |
+| `[Menu] AmpoulesPerFind` | (absent) 1 | v3.91.0, Ampoules per Find: 1 to 99 Ampoules from one find. |
+| `[Menu] HideHud` | (absent) 0 | v3.91.0, Hide HUD: 1 = health, belt and icons are not drawn, 0 = off. |
+| `[Menu] RandomMusic` | (absent) 0 | v3.91.0, Random Music: 1 = each world plays another world's music, 0 = off. |
+| `[Menu] ChooseEnding` | (absent) 0 | v3.91.0, Choose Ending: 0 = as played, 1 = Escape, 2 = Mother, 3 = Eileen's Death, 4 = 21 Sacraments. |
+| `[Menu] HoldToFire` | (absent) 0 | v3.91.0, Hold to Fire: 1 = pistol and revolver keep firing while aim and attack are held, 0 = off. |
+| `[Menu] HitEachOther` | (absent) 0 | v3.91.0, Hit Each Other: 1 = enemies' blows hurt other enemies too (not in boss fights), 0 = off. |
+| `[Menu] EnemySize` | (absent) 100 | v3.91.0, Enemy Size: 50 to 200 (%). |
+| `[Menu] GameCamDistance` | (absent) 100 | v3.91.0, Game Cam Distance: 30 to 400 (%), the game's own following cameras. |
 | `[Menu] DamageTaken` | (absent) 100 | Damage Taken: 0 to 300 (%). |
 | `[Menu] DamageDealt` | (absent) 100 | Damage Dealt: 10 to 1000 (%). |
 | `[Menu] GameSpeed` | (absent) 100 | Game Speed: 25 to 200 (%). |
@@ -4267,13 +4455,14 @@ Size, Opacity, Charge Ring and Regen Effect are grey with HUD Style Stock ("Need
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
+| HUD Look (v3.91.0) | **Own**, Clean, Classic, Blood, Night | [HUD] Look | (new) |
 | HUD Style | Stock, **Glass**, Grunge, Abstract, Flat | [HUD] Style | Playable Eileen pause menu > HUD > Style |
 | Colours > | opens **HUD > Colours** | | |
 | Size | 50 %, 75 %, **100 %**, 125 %, 150 %, 175 %, 200 % | [HUD] Size | (Playable Eileen) |
 | Opacity | **100 %**, 90 % .. 10 % | [HUD] Opacity | (Playable Eileen; Right raises the value) |
 | Charge Ring | Off, Charging, **On** (v3.90.0; before: Always, Charging, Off) | [HUD] ChargeRing | (Playable Eileen's Chain Ring; Off is new) |
 | Regen Effect | Off, **Healing**, On (v3.90.0; before: Off, On, Always) | [HUD] RegenEffect | (Playable Eileen) |
-| Curse Meter | Off, **Always**, With Curse | [Gameplay] CurseMeter | Interface > Curse Meter (On is Always now; the ini's old `Companion` reads on) |
+| Curse Meter | Off, With Curse, **Always** | [Gameplay] CurseMeter | Interface > Curse Meter (On is Always now; the ini's old `Companion` reads on) |
 | Examine Icon | Eye, **Hand** | [HUD] ExamineIcon | (Playable Eileen's Room 302 Icon) |
 | Health Bars > | opens **HUD > Health Bars** | | Interface > Health Bars |
 | Back | | | |
@@ -4288,6 +4477,8 @@ Health, Outline and Ring show each word in its own colour, and are grey with HUD
 | Outline | **Pink**, Cyan, Gold, Red, Green, Silver | [HUD] ColourLine | (Playable Eileen) |
 | Ring | **Pink**, Cyan, Gold, Red, Green, Silver | [HUD] ColourRing | (Playable Eileen) |
 | Belt Colours | Stock, **By Type** | [HUD] BeltColours | (Playable Eileen) |
+| Weapon Cursor (v3.91.0) | Pink, Cyan, Gold, Red, Green, Silver, **White**, Blue (grey while Belt Colours is Stock) | [HUD] WeaponCursor | (new) |
+| Item Cursor (v3.91.0) | Pink, Cyan, Gold, Red, Green, Silver, White, **Blue** (grey while Belt Colours is Stock) | [HUD] ItemCursor | (new) |
 | Back | | | |
 
 #### HUD > Health Bars
@@ -4306,7 +4497,7 @@ Health, Outline and Ring show each word in its own colour, and are grey with HUD
 | Subtitles | Off (ini `0`), **On** (ini `1`) | cfg+0x12 | Option 3 > Subtitles (stock On / Off) |
 | Size | Small, **Normal**, Large, Huge | [Subtitles] Size | Subtitle Style > Size |
 | Colour | **White**, Yellow, Cyan, Green, Red, Pink, Orange, Amber, Ice Blue | [Subtitles] Colour | Subtitle Style > Colour |
-| Edge | **Shadow**, None, Outline, Both (ini `Outline+Shadow`) | [Subtitles] Edge | Subtitle Style > Edge |
+| Edge | None, **Shadow**, Outline, Both (ini `Outline+Shadow`) | [Subtitles] Edge | Subtitle Style > Edge |
 | Box | **None**, Translucent, Solid | [Subtitles] Box | Subtitle Style > Box |
 | Appear | **None**, Typewriter, Fade In, Wave, Glitch, Blood Drip, Embers | [Subtitles] Effect | Subtitle Style > Effect |
 | Vanish | **None**, Fade Out, Burn Out, Paper Peel | [Subtitles] Exit | Subtitle Style > Exit |
@@ -4364,10 +4555,11 @@ v3.88.0: samples in Options: Curse Meter on the page HUD, the game's own gauge w
 | Row | Values | ini / save | Was |
 |---|---|---|---|
 | Fog > (v3.84.0) | opens **Effects > Environment > Fog** | | (the five fog rows moved there from this page) |
-| Darkness (v3.81.0) | **Off**, Low, High, Pitch Black | `[ScreenEffects] Darkness` | (new; not the Shadows page's Shadow Darkness; v3.86.0: Thermal Vision ignores it too, as Night Vision, Night Mono and Infrared Vision do) |
+| Darkness (v3.81.0; new in v3.91.0) | **Off**, Low, Medium, High, Ultra, Pitch Black | `[ScreenEffects] DarkLevel` | (the old key `Darkness` counts only while there is no `DarkLevel`; it is never written; not the Shadows page's Shadow Darkness; not under Thermal Vision, Night Vision, Night Mono and Infrared Vision) |
+| Lantern (v3.91.0) | **Off**, Short, Long (about 2.4 / 3.7 metres; grey while Darkness is Off) | `[ScreenEffects] Lantern` | (new) |
 | Vision Duration | Off, 10 s, 20 s, **30 s**, 60 s (grey with "Needs Toggle Vision on." while Toggle Vision is Off) | [Gameplay] SpiritDuration (Off / 10 / 20 / 30 / 60) | Gameplay > Powers > Spirit Key > Duration |
 | Vision Cooldown | Off, 5 s, **10 s**, 30 s, 60 s (grey the same way) | [Gameplay] SpiritCooldown (Off / 5 / 10 / 30 / 60) | Gameplay > Powers > Spirit Key > Cooldown |
-| Cutscene Filter | **On**, Off | [ScreenEffects] Cutscenes | Effects > Cut-scene Filter |
+| Cutscene Filter | Off, **On** | [ScreenEffects] Cutscenes | Effects > Cut-scene Filter |
 | Preview | Off, On (ini `Stock`), **Live** | [ScreenEffects] Preview | Effects > Preview |
 | Back | | | "Back to Effects." |
 
@@ -4484,7 +4676,7 @@ Item Rarity > Share.)
 |---|---|---|---|
 | Extra Enemies | **Off**, x2, x3, x4 | [Gameplay] EnemyCopies | Option 5 > Enemies > Enemy Copies |
 | Door Chase | **Off**, Monsters, Victims, Both (ini `Monsters + Victims`) | [Gameplay] EnemyFollow | Option 5 > Enemies > Enemies Follow |
-| Pursuit | Relentless, **Normal**, Forgetful | [Gameplay] EnemyPursuit | Option 5 > Enemies > Enemy Pursuit |
+| Pursuit | Forgetful, **Normal**, Relentless | [Gameplay] EnemyPursuit | Option 5 > Enemies > Enemy Pursuit |
 | Enemies Return | **Off**, By Room, By World | [Gameplay] EnemyRevive | Option 5 > Enemies > Revive Enemies (v3.55: Off / On) |
 | Reveal Method | Off, Fade In (ini `Fade`), **Portal** (ini `Fade + Portal`) | [Gameplay] FadeIn | Option 5 > Enemies > Fade In (v3.57: Fade In, values Off / Fade / Portal) |
 | Obscure Victims | **Off**, On | [Gameplay] ObscureVictims | (new in v3.83.0) |
@@ -4515,7 +4707,7 @@ Item Rarity > Share.)
 | Eileen Outfit | **Off**, Random | [Randomizer] EileenOutfit | Randomizer > Eileen Outfit |
 | Reroll | **Off**, By World, By Room | [Randomizer] Reroll (was PerVisit: On -> By Room, Off -> By World, migrated once) | Randomizer > Change Each Visit (v3.56 - v3.64: By Room / By World) |
 | One Weapon Mode | **Off**, On | [Randomizer] OneWeaponWeapons | (v3.80.0: one row; was on Item Types and on Supply Weights) |
-| Weapon Limits | Safe, **Off** | [Randomizer] WeaponLimits | (v3.80.0: one row; was on Item Types and on Supply Weights) |
+| Weapon Limits | **Off**, Safe | [Randomizer] WeaponLimits | (v3.80.0: one row; was on Item Types and on Supply Weights) |
 | Chances > | opens **Gameplay > Randomizer > Chances** (presets and every drop and spawn chance) |  | (new in v3.78.0) |
 | Roll Now | (action) A new seed now; each New Game gets one too. |  | (new in v3.65.0) |
 | Back | | | "Back to Gameplay." |
@@ -5602,7 +5794,11 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] FogDensity` | (retired) | v3.80.0 to v3.88.0: Low, Medium, High, Very High or Closest. Read once together with Fog: the nearest of the four new steps goes into FogWeight. The line stays in the file and is not read again. |
 | `[ScreenEffects] FogColour` | World | Options: Effects > Environment > Fog > Colour (v3.80.0; on Depth of Field until v3.82.1). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. v3.89.0: the colour of Custom only (the other kinds: FogTint). |
 | `[ScreenEffects] FogStyle` | Simple | Options: Effects > Environment > Fog > Complex Fog (v3.81.0 as Fog Style on Depth of Field; shown Off / On since v3.83.0, the ini words stay). Simple (Off, the plain fog) or Complex (On: drifting banks, thicker in places; v3.84.0: it adds density, and the floor-hugging look is Ground Fog's; v3.84.1: it drifts in two slow layers). v3.89.0: acts only while Fog is Custom. |
-| `[ScreenEffects] Darkness` | Off | Options: Effects > Environment > Darkness (v3.81.0). Off (the game's own light), Low, High or Pitch Black: dims the whole picture, lamps and windows most. Never the HUD, menus or cut-scenes; lifted under Night Vision, Night Mono, Infrared Vision and (v3.86.0) Thermal Vision. Not the same as `[Shadows] Darkness`. |
+| `[ScreenEffects] DarkLevel` | Off | Darkness (Options > Effects > Environment > Darkness): what no lamp, candle or window lights sinks towards black: Off, Low, Medium, High, Ultra or Pitch Black (no light of the rooms and no Bloom, only your own light). Not under Night Vision, Night Mono, Thermal or Infrared Vision. |
+| `[ScreenEffects] Lantern` | Off | Lantern (Options > Effects > Environment > Lantern, v3.91.0): a small flame at your side while Darkness is on: Off, Short (about 2.4 metres) or Long (about 3.7). Monsters do not notice it. |
+| `[ScreenEffects] LanternFlicker` | 100 | How much the Lantern flickers, 0 to 100 percent. 0 is a calm light. |
+| `[ScreenEffects] LanternShadow` | 1 | 1: the Lantern throws your shadow, also with Realtime Shadow Off. 0: the shadows stay the game's. |
+| `[ScreenEffects] Darkness` | (old) | v3.81 .. v3.90: counts only while there is no DarkLevel (Low -> Low, High -> Medium, Pitch Black -> Ultra); never written. |
 | `[ScreenEffects] FogScatter` | Off | Options: Effects > Environment > Fog > Scatter (v3.80.0; on Depth of Field until v3.82.1). v3.84.0: Off (no lamp glow shows through the fog: the game's glow round lamps is dimmed by the fog), Low or High (the fog itself is lit by the nearby lamps: Low a little, High brightly; 0.6 under Night Vision and Night Mono, none under Thermal, Spirit or Infrared Vision; Complex Fog's banks are not lit; v3.84.1: lit fog is capped so it never bleaches to white, and the glow near the player is no longer darkened). v3.89.0: acts only while Fog is Custom. |
 | `[ScreenEffects] FogWisps` | Low | Options: Effects > Environment > Fog > Wisps (v3.84.0). Off, Low or High: soft puffs of fog drift past close to the camera (20 at Low, 40 at High), never over your character; none in cut-scenes. v3.89.0: acts only while Fog is Custom. A new key: a missing key is added as Low. |
 | `[ScreenEffects] FogGround` | Low | Options: Effects > Environment > Fog > Ground Fog (v3.84.0). Off, Low or High: the fog lies thicker near the floor (Low a little, up to your knees; High pooled, up to your waist, clearer above). v3.89.0: acts only while Fog is Custom. A new key: a missing key is added as Low. |
@@ -5613,7 +5809,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Gameplay] LifeSteal` | Off | Options: Gameplay > Combat > Life Steal. v3.29.0 (was Option 5 > Player): Off, 5 or 10 (% of your damage to monsters, at most 10 % of max health a hit; not ghosts, Walter or the Wall boss). |
 | `[Gameplay] Regen` | Off | Options: Gameplay > Player > Regeneration. v3.47.0 (was Option 5 > Player > Regeneration): Off, x1, x1.25 or x2 (15 / 18.75 / 30 % of max health a minute after RegenDelay s unhurt, up to full; On reads as x1, anything else as Off). Henry, and Playable Eileen while her own regeneration is off; grey Off while hers is on. The first start of v3.47 copies Playable Eileen's `[Defense] Regen` / `RegenRate` (a standard rate; else Off). Applies at once, also when edited while the game runs. |
 | `[Gameplay] RegenDelay` | 30 | v3.47.0, no Options row: seconds without healing after any damage, 10 to 120. The first start of v3.47 copies Playable Eileen's `[Defense] RegenDelay`. |
-| `[Gameplay] CurseMeter` | Off (Always for a new install, v3.66.0; an ini that lacks the key keeps Off) | Options: Interface > HUD > Curse Meter. v3.29.0; v3.86.0: Off, Always or With Curse (companion Eileen's ring only while her curse is above zero). Older values are not rewritten: Companion, Both and On read as Always, Player as Off. |
+| `[Gameplay] CurseMeter` | Off (Always for a new install, v3.66.0; an ini that lacks the key keeps Off) | Options: Interface > HUD > Curse Meter. v3.29.0; v3.86.0: Off, With Curse or Always (companion Eileen's ring only while her curse is above zero). Older values are not rewritten: Companion, Both and On read as Always, Player as Off. |
 | `[HUD] Style` | Glass | Options: Interface > HUD > HUD Style (v3.86.0). Stock (the game's own gauge), Glass, Grunge, Abstract or Flat: a health plus with a charge ring, for Henry and for Eileen. An ini without any `[HUD]` key gets Playable Eileen's HUD settings once, or Stock when there are none; a word that is none of these reads as Glass and is not rewritten. |
 | `[HUD] Colour` | Pink | Options: Interface > HUD > Colours > Health (v3.86.0). Pink, Cyan, Gold, Red, Green or Silver. |
 | `[HUD] ColourLine` | Pink | Options: Interface > HUD > Colours > Outline (v3.86.0). The same six. |
@@ -5629,6 +5825,8 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[HUD] Pulse` | (absent) 1 | v3.86.0, hidden: 0 = the health plus does not pulse. |
 | `[HUD] CurseX` / `CurseY` | (absent) 452 / 42 | v3.86.0, hidden: the middle of the player's curse ring on the 512 x 448 canvas, when Refined draws that ring (today's Playable Eileen draws her own). |
 | `[HUD] CurseSize` | (absent) 100 | v3.86.0, hidden: 50 to 200 (%), the size of your own curse ring. |
+| `[HUD] Look` | (absent) Own | v3.91.0, HUD Look: Own (the values of the other HUD keys), Clean, Classic, Blood or Night. A look lies over HUD Style, the three colours, HUD Opacity and the two cursor colours; those keys keep your own values. |
+| `[HUD] WeaponCursor` / `ItemCursor` | (absent) White / Blue | v3.91.0: the belt cursor's colour on a weapon and on an item: Pink, Cyan, Gold, Red, Green, Silver, White or Blue. Without them the older WeaponColour / ItemColour count. |
 | `[HUD] StyleModule` | (absent) 1 | v3.86.0, hidden: 0 = the drawing module behind HUD Style is off for the session: the HUD stays stock and the floating menu cannot open. Read at start. |
 | `[HUD] WeaponColour` / `ItemColour` | (absent) FFFFFF / 3C8CFF | v3.86.0, hidden: the two cursor colours of Belt Colours By Type, as RRGGBB. |
 | `[Randomizer] Items` | Off | Options: Gameplay > Randomizer > Items. v3.48.0 (was Option 5 > Randomizer > Items); v3.65.0: Off, Same World or All Worlds (or 0, 1, 2; v3.64's Shuffle reads as Same World, Random as All Worlds): the item and weapon pickups' mode. Read again while the game runs (an edit applies at the next door); an unknown value is read as the default and logged. |
@@ -5829,7 +6027,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Camera] MouseSensitivity` | 6 | Options: Controls > Camera > Steering > Mouse Sensitivity (v3.84.0): 1 to 20, how far the camera turns for each mouse count, 0.011 degrees a count per step (6 = 0.066 degrees, about 53 degrees an inch at 800 DPI). Grey while Mouse Camera is Off. |
 | `[Camera] TurnSpeed` / `TiltSpeed` | 0.1 / 0.1 | How fast the camera keys or the right stick turn / tilt the view (0 - 1). |
 | `[Camera] InvertX` / `InvertY` | 0 / 0 | 1 = turns / tilts the other way. |
-| `[Camera] SeeThrough` | Wide | Options: Controls > Camera > Steering > See Through Walls (v3.89.0): Off, Small or Wide (also 0 / 1 / 2). Walls and other parts of the room between the shoulder camera and you open in a soft oval, and the camera may stand a little way behind a wall. Doors, items, enemies and floors never open. Off = the camera moves in at walls, as before. A new key: a missing key is added as Wide, also after an update. Does nothing with [Window] FrameMode=1 or while another camera has the view. |
+| `[Camera] SeeThrough` | Wide | Options: Controls > Camera > Steering > See Through Walls (v3.89.0): Off, Small or Wide (also 0 / 1 / 2). Walls and other parts of the room between the shoulder camera and you open in a soft oval, and a wall lets the camera back to about half its distance. Doors, furniture, floor and ceiling open too, items and enemies never. Made anew in v3.91.0 after the Cheat Table's. Off = the camera moves in at walls, as before. A new key: a missing key is added as Wide, also after an update. Does nothing with [Window] FrameMode=1 or while another camera has the view. |
 | `[Camera] WallZoom` / `WallMargin` | 1 / 50 | 1 = the camera moves in instead of going through walls; the distance it keeps from walls (0 - 200). |
 | `[Camera] Smoothing` / `ZoomIn` / `ZoomOut` / `StairSmoothing` / `CeilingLimit` / `Follow` / `Fov` | 0.2 / 0.25 / 0.06 / 0.25 / 450 / 0 / 63 | How fast the view follows a turn (0.01 - 1); how fast it moves in / back out near a wall (0 - 1); the stair height smoothing (0 off, 0.15 heavy, 0.4 light); the highest camera point near walls (0 = no limit); 1 = the view turns with the player; the field of view (20 - 120; any other value except 0 reads as 63; 0 = the game's). |
 | `[Gameplay] StackableItems` | On | Options: Gameplay > Items > Item Stacks: the same items stack on the toolbelt, up to 99 an entry. Needs the stack guards (hidden `StackGuards`). |
@@ -6015,6 +6213,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.91.0 (2026-12-26; new, not yet tested in game; the last tested version is v3.90.0): the true Darkness for rooms and props (`[ScreenEffects] DarkLevel`), the floating menu with 13 tabs and 170 rows, 13 new cheats, HUD Look with Weapon and Item Cursor, Off listed first; Pitch Black, people, items and fog in the Darkness, the Lantern; Low Mist on stairs and See Through Walls repaired; SH4 Content Manager 0.8.3 (`staging/v391in/NOTES_*.md`).
 - v3.90.0 (2026-12-26; tested in game 2026-12-26): repairs after the first test of v3.89.0, and small HUD wishes (`staging/v390in/NOTES_FOG.md`, `NOTES_BODY.md`, `NOTES_GUM.md`, `NOTES_HUD.md`, changelog `staging/v390in/CHANGELOG_390.md`). Low Mist without view-facing lines or a cloud pattern, clear above its layer; Ash with dark flakes. Invisible Body: the two bits of the model are taken at each actor's draw (0x52AEB5) and given back before the next step, the hidden body is still posed, and the game's companion weapon in the player's hand is hidden too. `[Fixes] GumHeadGuard` (hidden, 1): the poster lookup 0x49B70A and the position getter 0x45C3C0 are guarded, or left to Playable Eileen, decided at the first frame when she is loaded; the randomizer may then make Gum Heads. Charge Ring Off / Charging / On and Regen Effect Off / Healing / On (ini words unchanged), the floating menu always Flat, Red Remains themes nothing, the gauge as the Stock sample with Playable Eileen on.
 - v3.89.0 (2026-12-25; tested in game 2026-12-26, as a part of v3.90.0): the fog made new, see-through walls (`staging/v388in/NOTES_FA.md`, `NOTES_FB.md`, `NOTES_W.md`, changelog `staging/v389in/CHANGELOG_389.md`). Fog is a kind now (`[ScreenEffects] FogType`: Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom), Density a distance (`FogWeight`: 95 % hidden about 25, 10, 4.5 or 1.5 m past the player), Colour By Type or a tint (`FogTint`); a closing layer lets no lamp through; Ground Fog lies on the floor and thins nothing; the four special visions follow the Density. The old Fog and FogDensity become Custom and the nearest Density once (hidden `FogCeiling` for a light fog). `[Camera] SeeThrough` (Off, Small, Wide; Wide for everybody): the shoulder camera may stand behind an upright wall, which opens round the player; Item Shine, enemy health bars and Thermal Vision's footprints test their sight from the opening.
 - v3.88.0 (2026-12-25; tested in game 2026-12-25): repairs and samples (`staging/v388in/NOTES_*.md`, changelog `staging/v388in/CHANGELOG_388.md`). The menu's journeys, gifts and Storage Chest also work while the item bar is hidden and say what they wait for; rooms Cynthia cannot enter and all journeys in the opening nightmare are grey; a changed row stays changed (the ini polls wait for the menu); new mouse rules (the wheel scrolls and turns only the round dials, a click goes on, only the left arrow goes back, pressing the wheel does nothing); six rows really change when the menu closes; the page Henry is called Player. Samples for Curse Meter, Health Bars, the Stock gauge and the subtitles, also in Options. The fog stands in full from the first picture after a pause, a scene, a door or a load. No first-person body in the opening nightmare. No key or default changed. Open there: Ground Fog High thinned the fog in the distance (v3.89.0 repairs it).

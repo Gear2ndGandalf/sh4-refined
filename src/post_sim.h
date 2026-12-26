@@ -62,8 +62,8 @@ static int PpOnceTake(int *armed)
 }
 // what a pause copy was made with (the frozen copy is drawn again when this changes during the pause)
 // v3.52 FX352: bloom 3 bits (5 levels; was 2)
-// v3.86 PV: + Darkness 2 bits (4 levels: a level changed in the pause's Options shows on the pause menu too)
-static int PpKey(int bloom, int grade, int lens, int dark) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6 | (dark & 3) << 7; }
+// v3.86 PV: + Darkness; v3.91 DROW: 3 bits (5 steps). post.inc passes Off: the darkness is in the rooms and a pause picture is not redrawn for it
+static int PpKey(int bloom, int grade, int lens, int dark) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6 | (dark & 7) << 7; }
 
 // ---------------------------------------------------------------- which filters each effect runs under (Filter ids)
 // None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette, Red Remains,
@@ -78,6 +78,15 @@ static const unsigned char kPpGradeWith[PP_FILTERS] = { 1, 1, 1, 0, 0, 0, 0, 0, 
 static const unsigned char kPpBloomWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1 };  // v3.81 E1: [11] Infrared Vision 1 -> 0 (a special vision: its own glow, unit E2)
 static const unsigned char kPpLensWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };  // v3.80 E5 D14: [8] 0 -> 1
 static int PpWith(const unsigned char *t, int filter) { return filter >= 0 && filter < PP_FILTERS ? t[filter] : 0; }
+// v3.91 GLOW: the strength the Bloom row is drawn with, -1 = no pass. k: the look's own strength (guarded); pitch: how far into Pitch
+// Black the scene is (0 .. 1); where: 0 the page preview (keeps its look), 1 the scene and cut-scenes, 3 the kept pause picture
+#define PP_HAS_BLOOM_K 1
+static float PpBloomK(int level, float k, float pitch, int filter, int where)
+{
+    if (level <= PPB_OFF || level >= PPB_N || !PpWith(kPpBloomWith, filter)) return -1.0f;
+    if (where == 0 || !(pitch > 0.0f)) return k;
+    return pitch >= 1.0f ? -1.0f : k * (1.0f - pitch);
+}
 
 // ---------------------------------------------------------------- bloom
 // Bright pass (per channel, so a lamp keeps its colour): B = sat((m - th) x gain), m = the mean of 16 frame texels (four
@@ -895,19 +904,26 @@ static float VgAdaptStep(float A, const float mean[3], float dt, int fresh)
 // Shader (proven forms; one constant each; 7 arithmetic): c0 luma x g / 4, c1 -th g / 4, c2 -s, c3 e (.a 1), c4 p (.a 0).
 //   dp3 r0 = L g / 4; add_x4_sat r0 = sat(g (L - th)); mul r1 = -s ramp; add r1 = f; mul r1 = t0 f; mul r0 = t0^2 f;
 //   lrp r0 = p (t0^2 f) + (1 - p) (t0 f). Alpha: f.a = 1, p.a = 0: the frame's alpha unchanged.
-enum { DK_OFF, DK_LOW, DK_HIGH, DK_PITCH, DK_N };
-static const char *const kDkName[DK_N] = { "Off", "Low", "High", "Pitch Black" };
+// v3.91 DROW: play no longer draws this pass: the Darkness row drives dark.inc's true darkness. The pass is only the Options page's stand-in
+// over a picture that has no darkness in it: e = what dark_sim.h keeps away from light (b), e - s = what a lamp keeps (k), p 0.
+enum { DK_OFF, DK_LOW, DK_MEDIUM, DK_HIGH, DK_ULTRA, DK_PITCH, DK_N };  // dark_sim.h DS_*
+static const char *const kDkName[DK_N] = { "Off", "Low", "Medium", "High", "Ultra", "Pitch Black" };
 typedef struct { float e, s, th, g, p; } DkLook;
 static const DkLook kDkLook[DK_N] = {
-    { 1.00f, 0.00f, 1.00f, 1.0f, 0.00f },  // Off (never drawn)
-    { 0.72f, 0.20f, 0.50f, 2.0f, 0.00f },  // Low: a dim room, lamps lose their punch
-    { 0.50f, 0.18f, 0.45f, 2.0f, 0.40f },  // High: night; shadows sink
-    { 0.35f, 0.12f, 0.40f, 2.0f, 1.00f },  // Pitch Black: only lit spots read (a 20 % grey ends at 1.4 %)
+    { 1.00f,  0.00f, 1.00f, 1.0f, 0.0f },  // Off (never drawn)
+    { 0.60f, -0.28f, 0.25f, 2.0f, 0.0f },  // Low: room x 0.60, lamp x 0.88
+    { 0.32f, -0.36f, 0.25f, 2.0f, 0.0f },  // Medium: 0.32, 0.68
+    { 0.14f, -0.34f, 0.25f, 2.0f, 0.0f },  // High: 0.14, 0.48
+    { 0.03f, -0.27f, 0.25f, 2.0f, 0.0f },  // Ultra: 0.03, 0.30
+    { 0.00f,  0.00f, 1.00f, 1.0f, 0.0f },  // v3.91 PITCH: Pitch Black: nothing (no light of the player's own in a still picture)
 };
 #define DK_EASE_S 0.5f   // the strength's ease in / out (cut-scenes), linear
 #define DK_DT_MAX 0.25f  // one step's time at most
 #define DK_MIN    0.004f // below this strength: no pass
 static int DkLevel(int v) { return v > DK_OFF && v < DK_N ? v : DK_OFF; }
+// v3.91 DROW: the stand-in's step: only on the Options page (where 0), not where the row is grey, and not over a pause picture that was taken
+// with the darkness in it (that one shows it already)
+static int DkStandIn(int where, int row, int picDark, int grey) { return where == 0 && !picDark && !grey ? DkLevel(row) : DK_OFF; }
 static int DkParse(const char *s)  // the ini word (case and spaces ignored) or its number; -1 = not a value
 {
     int v;

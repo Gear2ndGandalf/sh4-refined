@@ -3,8 +3,11 @@
 // window. Part 2 (PVH_PART2) stands after it: the checks. With /DMENUPV_BASE it builds on the sources before v3.88 (to see it fail there).
 #ifndef PVH_PART2
 #define MO(g, i) ((g) << 8 | (i))              // (menurows.inc)
-enum { MOG_SUB = 6, MOG_HB = 8, MO_BAROP = MO(10, 8), MO_OTHER = 0x900 };
-enum { SUB_SIZE, SUB_COLOUR };                 // (sh4windowmod.c)
+enum { MOG_SUB = 6, MOG_HB = 8, MOG_HUD = 9 /* v3.91 LOOK */, MO_BAROP = MO(10, 8), MO_OTHER = 0x900 };
+enum { SUB_SIZE, SUB_COLOUR, SUB_EDGE, SUB_BOX };  // (sh4windowmod.c)  // v3.91 ROWS: + Edge, Box
+enum { MO_SUBS = MO(10, 60) };                 // v3.91 ROWS (menurows.inc: the Subtitles switch)
+static BYTE g_pvCfg[0x24];                     // v3.91 ROWS (the game's options; byte 0x12 = subtitles)
+#define CFG g_pvCfg
 #include "../src/hudbars_sim.h"
 #include "../src/hbhud_sim.h"
 #include "../src/hud_sim.h"
@@ -18,18 +21,36 @@ static void HbPeFind(void) { g_hbPe = g_pvOurs ? g_pvX : NULL; } static void HbP
 static int HudPe(void) { return g_pvPe; } static int HudOwns(int bit) { (void)bit; return g_pvOurs; }
 static float HwS(void) { const float s = g_w / g_h * 0.75f; return s > 1.001f ? s : 1.0f; }
 static BYTE *__cdecl G_PvBank(DWORD id) { return id == 0xF004F1DF && g_pvBank[0] ? (BYTE *)g_pvBank : NULL; }
+#include "../src/hudbelt_sim.h"                 // v3.91 LOOK: the belt cursor's stock colours and its vision colours
+static unsigned HstOwnHex(int r) { return r == HUDR_WCUR ? 0x123456u : 0xAA33CCu; }
+static unsigned HudCursorRgb(int item) { return HudCurRgb(HudRowGet(item ? HUDR_ICUR : HUDR_WCUR), HstOwnHex(item ? HUDR_ICUR : HUDR_WCUR)); }
 #ifndef MENUPV_BASE
 #include "../src/menupv.inc"
 #endif
 static float PvGet(int a) { (void)a; return 0; } static void PvSet(int a, float v, int s) { (void)a, (void)v, (void)s; }
 enum { PR_BAROP, PR_OTHER, PR_CURSE, PR_BARS };
+// v3.91 LOOK: the HUD's rows, by their HUDR_* number, as menurows.inc makes them
+static float MrGet(int a) { return (float)HudRowGet(a & 0xFF); }
+static const char *PvWhy(int a) { return HudSetWhy(a & 0xFF, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT)) ? "grey" : NULL; }
+enum { PVH_HEALTH, PVH_LINE, PVH_RING, PVH_CHARGE, PVH_REGEN, PVH_BELT, PVH_WCUR, PVH_ICUR };
+static const MfRow *PvHud(int i)
+{
+    static const int kRow[8] = { HUDR_COLOUR, HUDR_LINE, HUDR_RING, HUDR_CHARGE, HUDR_REGEN, HUDR_BELT, HUDR_WCUR, HUDR_ICUR };
+    static MfRow r[8];
+    MfRow *const o = &r[i & 7];
+    const int h = kRow[i & 7];
+    o->label = "Row", o->help = "h", o->page = MFP_HUD, o->kind = MF_CHOICE, o->get = MrGet, o->set = PvSet, o->why = PvWhy, o->arg = MO(MOG_HUD, h);
+    o->names = kHudSetWord[h], o->count = kHudSetCount[h], o->hi = (float)(o->count - 1), o->step = o->big = 1, o->def = -1;
+    return o;
+}
+static unsigned g_pvFind; static int g_pvFound;       // how many corners of the last frame have this very colour
 static const MfRow *PvRow(int i)
 {
     static const MfRow k[4] = { { "Bar Opacity", "h", 0, MF_DIAL, 0, 0, 0, 100, 10, 50, 100, "%", PvGet, PvSet, NULL, MO_BAROP }, { "Other", "h", 0, MF_BAR, 0, 0, 0, 100, 1, 10, 0, NULL, PvGet, PvSet, NULL, MO_OTHER },
         { "Curse Meter", "h", 0, MF_BAR, 0, 0, 0, 2, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_HB, HB_K_CURSE) }, { "Health Bars", "h", 0, MF_BAR, 0, 0, 0, 2, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_HB, HB_K_BARS) } };
     static const MfRow sub[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 100, 10, 50, 100, "%", PvGet, PvSet, NULL, 1 }, { "Subtitle Edge", "h", 0, MF_BAR, 0, 0, 0, 3, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_SUB, 2) },
         { "Subtitle Size", "h", 0, MF_BAR, 0, 0, 0, 3, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_SUB, SUB_SIZE) }, { "Subtitle Colour", "h", 0, MF_BAR, 0, 0, 0, 8, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_SUB, SUB_COLOUR) } };
-    return g_pvRows == 2 ? &sub[i & 3] : &k[i & 3];
+    return g_pvRows == 3 ? PvHud(i) : g_pvRows == 2 ? &sub[i & 3] : &k[i & 3];
 }
 // what the last frame drew: in the window's sample box, beside the window; user pictures; anything off the screen
 static float g_pvWin[4], g_pvBox[4], g_pvWant[4]; static int g_pvIn, g_pvOut, g_pvUser, g_pvOff; static double g_pvAlpha;
@@ -37,6 +58,7 @@ static void PvSee(const HstBatch *b)
 {
     int i, s;
     g_pvIn = g_pvOut = g_pvUser = g_pvOff = 0, g_pvAlpha = 0;
+    for (g_pvFound = i = 0; i < b->n; ++i) g_pvFound += b->v[i].c == g_pvFind;
     for (s = 0; s < b->nseg; ++s) g_pvUser += b->seg[s].tex == HST_USER;
     for (i = 0; i < b->n; ++i) {
         const float x = b->v[i].x, y = b->v[i].y, q = (b->v[i].c & 0xFFFFFF ? 20.0f : 30.0f) * g_h / 720;  // v3.90 HUD: a window's shadow falls 1.35 x 22 = 29.7 units down; Flat's square corner shows it at the screen's edge
@@ -101,13 +123,57 @@ static void PvHost(void)
 #ifndef MENUPV_BASE
     for (i = 0; i < 8; ++i) for (k = 0; k < 4; ++k) {
         float x = -1, room = -1, px; MfGeo g; const float sx = kS[i].w / (512.0f * (g_w = kS[i].w, g_h = kS[i].h, HwS()));
-        g_mhSize = 100; PvOpen(MFP_SETTINGS, 2); g_mhUi.focus = k; MhGeo(&g);
-        T(MhPvSubAt(&x, &room) == (k >= 2)); if (k < 2) continue;
+        g_mhSize = 100; PvOpen(MFP_SOUND, 2); g_mhUi.focus = k; MhGeo(&g);
+        T(MhPvSubAt(&x, &room) == (k >= 1)); if (k < 1) continue;  /* v3.91 ROWS: Subtitle Edge shows the sample too */
         px = 0.5f * g_w + (x - 256.0f) * sx; T(room > 0 && px - 0.5f * room * sx >= 0 && px + 0.5f * room * sx <= g_w && (px + 0.5f * room * sx <= g.win.x || px - 0.5f * room * sx >= g.win.x + g.win.w));
-        g_mhUi.hide = 1; T(!MhPvSubAt(&x, &room)); g_mhUi.hide = 0; T(MhPvSubAt(&x, &room)); g_mhUi.page = MFP_HUD; T(!MhPvSubAt(&x, &room)); g_mhUi.page = MFP_SETTINGS;
+        g_mhUi.hide = 1; T(!MhPvSubAt(&x, &room)); g_mhUi.hide = 0; T(MhPvSubAt(&x, &room)); g_mhUi.page = MFP_HUD; T(!MhPvSubAt(&x, &room)); g_mhUi.page = MFP_SOUND;
         Pad(1, 1), Tick(1), Pad(1, 0), Tick(4); T(!MfOpen() && !MhPvSubAt(&x, &room));
     }
 #endif
+    // ---- v3.91 LOOK: the chosen row starts the sample; the belt's cursor; the colour words
+    {
+        static const int kColRow[5] = { PVH_HEALTH, PVH_LINE, PVH_RING, PVH_WCUR, PVH_ICUR };
+        HstPick p = { HSS_FLAT, 0, 0, 0, 1.0f, 0.7f }; HstLook l; int hudKeep[HUDR_N], q;
+        memcpy(hudKeep, g_hudV, sizeof hudKeep);
+        g_w = 1280, g_h = 720, g_mhSize = 100; PvOpen(MFP_HUD, 3); T(g_mhPage.n >= 8);
+#define LKSTEP(ms) do { for (q = 0; q < (ms); q += 16) g_now += 16, MfDraw(); } while (0)
+        for (i = 0; i < 10; ++i) {             // whenever in the ten seconds the row is chosen
+            g_mhUi.focus = PVH_BELT; LKSTEP(300 + 1000 * i);
+            g_mhUi.focus = PVH_CHARGE; LKSTEP(350); T(g_mhHpl.charge > 0.1f); LKSTEP(1500); T(g_mhHpl.charge > 0.95f);
+            g_mhUi.focus = PVH_REGEN; LKSTEP(600); T(g_mhHpl.regenAny > 0.2f && g_mhHpl.level > 0.45f && g_mhHpl.level < 0.75f);
+            g_mhUi.focus = PVH_RING; LKSTEP(350); T(g_mhHpl.charge > 0.1f);
+            g_mhUi.focus = PVH_HEALTH; LKSTEP(350); T(g_mhHpl.level > 0.8f && g_mhHpl.charge < 0.01f);
+        }
+        g_mhUi.focus = PVH_CHARGE; LKSTEP(3200); T(g_mhHpl.charge < 0.5f); LKSTEP(8500); T(g_mhHpl.charge > 0.5f);  // the loop goes on by itself
+        LKSTEP(2500); g_hudV[HUDR_CHARGE] = 1; LKSTEP(350); T(g_mhHpl.charge > 0.1f); g_hudV[HUDR_CHARGE] = 0;      // another value: again from the charge
+        // the belt: its three rows show it, each cursor in its own colour, Stock in the game's two
+        for (k = PVH_BELT; k <= PVH_ICUR; ++k) { PvAim(k); T(MhPvKind() == MPV_BELT && g_pvIn + g_pvOut > 60 && !g_pvOff); }
+        for (z = 0; z < 2; ++z) for (i = 0; i < 9; ++i) {
+            const int r = z ? HUDR_ICUR : HUDR_WCUR; const float a = 0.86f;
+            g_hudV[HUDR_BELT] = 1, g_hudV[r] = i, g_vis = HBT_STOCK, HstLookMake(&l, &p, HBT_STOCK, 1.0f), l.style = HSS_GLASS;
+            g_pvFind = HstC(&l, i < 8 ? kHudSetRgb[i] : HstOwnHex(r), a); PvAim(z ? PVH_ICUR : PVH_WCUR); T(g_pvFound > 8);
+        }
+        g_hudV[HUDR_BELT] = 0; g_pvFind = HstC(&l, HbltRgbOfPs2(HBLT_STOCK_WEAPON), 0.86f); PvAim(PVH_BELT); T(g_pvFound > 8); g_hudV[HUDR_BELT] = 1;
+        // the words: each in its colour, readable on the window and on the chosen row, whatever the HUD's colour; grey when the row is; plain in a vision
+        for (c = 0; c < HSC_N; ++c) {
+            g_hudV[HUDR_COLOUR] = c, p.colMain = c, HstLookMake(&l, &p, HBT_STOCK, 1.0f);
+            for (i = 0; i < 8; ++i) { const unsigned w = MfWordRgb(&l, kHudSetRgb[i]); T(HstContrast(w, l.panel0) >= 4.5f && HstContrast(w, l.panel1) >= 4.5f && HstContrast(w, HstMix(l.panel0, l.accent, 0.24f * HstClampF(0.34f / (HstLight(l.accent) + 0.02f), 0.40f, 1.0f))) >= 4.4f); }
+            for (k = 0; k < 5; ++k) for (i = 0; i < 8; ++i) {
+                const int h = PvHud(kColRow[k])->arg & 0xFF; if (i >= kHudSetCount[h]) continue;
+                memcpy(g_hudV, hudKeep, sizeof hudKeep), g_hudV[HUDR_COLOUR] = c, g_hudV[h] = i, p.colMain = g_hudV[HUDR_COLOUR], HstLookMake(&l, &p, HBT_STOCK, 1.0f);
+                g_pvFind = HstC(&l, MfWordRgb(&l, kHudSetRgb[i]), 1.0f); PvAim(PVH_REGEN); T(g_pvFound > 0);
+            }
+        }
+        memcpy(g_hudV, hudKeep, sizeof hudKeep), g_hudV[HUDR_BELT] = 0, g_hudV[HUDR_WCUR] = 4, p.colMain = 0, HstLookMake(&l, &p, HBT_STOCK, 1.0f), g_pvFind = HstC(&l, MfWordRgb(&l, kHudSetRgb[4]), 1.0f); PvAim(PVH_REGEN); T(!g_pvFound);
+        g_hudV[HUDR_BELT] = 1; PvAim(PVH_REGEN); T(g_pvFound > 0);
+        for (i = 1; i < HBT_N; ++i) {          // a vision: its own palette only: the same picture for every colour of the player's
+            int m[2]; g_vis = i, g_now += 16;   // (a new opening: the frame pulses from its start)
+            for (z = 0; z < 2; ++z) { g_hudV[HUDR_WCUR] = z ? 3 : 4, g_hudV[HUDR_COLOUR] = z ? 3 : 4, HstLookMake(&l, &p, i, 1.0f), g_pvFind = HstC(&l, kHudSetRgb[z ? 3 : 4], 1.0f); PvAim(PVH_WCUR); T(!g_pvFound); m[z] = g_pvIn + g_pvOut; g_pvFind = HstC(&l, HbltSelRgb(&l, HBLS_WEAPON), 0.86f), PvAim(PVH_WCUR); T(g_pvFound > 8); }
+            T(m[0] == m[1]);
+        }
+        g_vis = HBT_STOCK, memcpy(g_hudV, hudKeep, sizeof hudKeep), g_pvFind = 0;
+        for (i = 0; i < 8; ++i) for (z = 0; z < 3; ++z) for (k = PVH_BELT; k <= PVH_ICUR; ++k) { g_w = kS[i].w, g_h = kS[i].h, g_mhSize = kZ[z], g_lostN = 0; PvOpen(MFP_HUD, 3); PvAim(k); T(g_pvIn + g_pvOut > 60 && !g_pvOff && !g_lostN); }
+    }
     // ---- nothing of the game or of the settings was written
     g_hb[HB_K_BARS] = hb[0], g_hb[HB_K_CURSE] = hb[1]; T(!memcmp(hud, (void *)0x108DAC0, 64) && !memcmp(gauge, (void *)0x10A0F20, 64) && g_draws > drawn && !g_anom);
     g_w = 1280, g_h = 720, g_mhSize = size, g_pvRows = 0, g_hudV[HUDR_STYLE] = 1; Fresh();

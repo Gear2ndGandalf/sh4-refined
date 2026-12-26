@@ -1,4 +1,4 @@
-// v3.89 W: native test of src\walls.inc (test\build_walls_host_test.cmd): the real file, its two stubs and its device code run against
+// v3.89 W, v3.91 WALLS: native test of src\walls.inc (test\build_walls_host_test.cmd): the real file, its two stubs and its device code run against
 //   * a stand-in for the map drawer 0x424830 with the real bytes at its entry and at both calls, the part in ebx, and the room's part lists;
 //   * a software Direct3D 8 device (colour, depth, 8 stencil bits, clip planes in clip space, alpha test) that keeps every state.
 // So the pictures are compared pixel by pixel: outside the opening = the game's own, she is visible, nothing else is opened, every state is back.
@@ -115,7 +115,11 @@ static BOOL Qpc(LARGE_INTEGER *t) { t->QuadPart = g_clock; return 1; }
 static BOOL Qpf(LARGE_INTEGER *t) { t->QuadPart = 1000000; return 1; }
 #define QueryPerformanceCounter Qpc
 #define QueryPerformanceFrequency Qpf
+static int g_pe = 1;
+static int TpPeOn(void) { return g_pe; }
 #include "../src/walls.inc"
+#include "walls_ref.h"
+// /DSTW_BASE: the same scenes against v3.90's walls.inc (its folder holds a copy of this file): only the gates run, they must fail there
 
 // ---------------------------------------------------------------- the software device
 static int W = 320, H = 180;
@@ -124,6 +128,7 @@ static float (*g_col)[3], *g_z;  // (allocated: static arrays of this size would
 static BYTE *g_st;
 static DWORD g_rs[256], g_tss[8][32], g_vs = 77, g_ps = 5, g_dsFmt = 75, g_planes = 6;
 static float g_clip[6][4], g_mat[16];
+static int g_clipBlind;  // the device does not tell its clip planes
 static int g_failDraw, g_lost, g_texN, g_texFail, g_draws, g_vbRef = 1, g_oldTexRef = 1, g_strideNow = 32;
 static struct Tex { void **vt; int ref; DWORD px[64]; } g_tex[16], g_oldTex;
 static struct { void **vt; } g_vb, g_ds;
@@ -145,7 +150,7 @@ static HRESULT __stdcall DsDesc(void *d, FxSurfDesc8 *o) { (void)d; memset(o, 0,
 static ULONG __stdcall NoRel(void *d) { (void)d; return 1; }
 static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; v->x = v->y = 0, v->w = W, v->h = H, v->minZ = 0, v->maxZ = 1; return 0; }
 static HRESULT __stdcall DSetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); memcpy(g_clip[i], p, 16); return 0; }
-static HRESULT __stdcall DGetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); memcpy(p, g_clip[i], 16); return 0; }
+static HRESULT __stdcall DGetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); if (g_clipBlind) return E_FAIL; memcpy(p, g_clip[i], 16); return 0; }
 static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { (void)d; g_rs[s & 255] = v; return 0; }
 static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; *v = g_rs[s & 255]; return 0; }
 static HRESULT __stdcall DGetTex(void *d, DWORD s, void **o) { (void)d, (void)s; *o = g_curTex; if (g_curTex) ++((struct Tex *)g_curTex)->ref; return 0; }
@@ -237,10 +242,10 @@ static HRESULT __stdcall DDrawUp(void *d, DWORD type, UINT cnt, const void *data
 }
 
 // ---------------------------------------------------------------- the scene
-enum { MAXP = 40 };
+enum { MAXP = 90 };
 typedef struct { float p[4][3], rgb[3], alpha; int tile; } Quad;
-static struct { Quad q[8]; int n, lit, li, off; } g_partQ[MAXP];
-static int g_partCount, g_modelParts;
+static struct { Quad q[8]; int n, lit, li, off, draws; } g_partQ[MAXP];
+static int g_partCount;
 static BYTE *g_data;
 static BYTE *PartAt(int i) { return g_data + g_partQ[i].off; }
 static void DrawQuad(const Quad *q)  // a grid with a shade a cell: a surface one can read in the stills
@@ -291,7 +296,8 @@ static void __cdecl DrawPart(int lit)
     for (i = 0; i < g_partCount && PartAt(i) != part; ++i) {}
     T(i < g_partCount, "a known part");
     if (i >= g_partCount) return;
-    if (g_vs != 77 || g_ps != 5 || g_curTex != &g_oldTex || !g_rs[168] || g_rs[23] != 7 || g_rs[15]) ++g_badStates;  // the game's own states at its own function
+    ++g_partQ[i].draws;
+    if (g_vs != 77 || g_ps != 5 || g_curTex != &g_oldTex || !g_rs[168] || g_rs[23] != 7 || g_rs[15] != 0) ++g_badStates;  // the game's own states at its own function
     for (k = 0; k < g_partQ[i].n; ++k) DrawQuad(&g_partQ[i].q[k]);
 }
 static __declspec(naked) void Target0(void)
@@ -372,7 +378,7 @@ static int __cdecl FLine(const float *s, float *pl)
     return best <= 1;
 }
 static int __cdecl FDoorN(unsigned r) { (void)r; return 1; }
-static float g_doorRec[12] = { 200, 0, -120, 0, 320, 0, -120 };
+static float g_doorRec[12] = { 5000, 0, -120, 0, 5100, 0, -120 };
 static const float *__cdecl FDoor(unsigned r, unsigned i) { (void)r, (void)i; return g_doorRec; }
 static void Wrap(DWORD va, const BYTE *head, int len, const void *fn)  // the real first bytes are asked for, and the stand-in has to run: a copy elsewhere
 {
@@ -392,11 +398,35 @@ static void Flat(Quad *q, float x0, float z0, float x1, float z1, float y, float
 }
 static int NewPart(int li, int lit, int nq) { g_partQ[g_partCount].li = li, g_partQ[g_partCount].lit = lit, g_partQ[g_partCount].n = nq; return g_partCount++; }
 enum { P_BACK, P_LEFT, P_RIGHT, P_FAR, P_FLOOR, P_PILLAR, P_DECAL, P_DOOR, P_ITEM };
+static void Lists(void)  // the parts into the room's lists 0 and 1 (li -1: drawn by the same drawer, but in no list), each with its box
+{
+    int i, k, c, li, at = 0x100;
+    memset(g_data, 0, 0x5000);
+    *(DWORD *)g_data = 0xFC030001;
+    for (li = -1; li < 2; ++li) {
+        int head = at, cnt = 0, prev = -1;
+        if (li < 0) at = 0x3000; else *(int *)(g_data + 8 + 4 * li) = head, at += 0x10;
+        for (i = 0; i < g_partCount; ++i)
+            if (g_partQ[i].li == li) {
+                float *b;
+                if (li >= 0) { if (prev < 0) *(int *)(g_data + head + 4) = at - head; else *(int *)(g_data + prev) = at - prev; }
+                g_partQ[i].off = prev = at, ++cnt;
+                *(int *)(g_data + at + 0x14) = 0x20;
+                b = (float *)(g_data + at + 0x20);
+                for (k = 0; k < 3; ++k) b[k] = 1e9f, b[4 + k] = -1e9f;
+                for (c = 0; c < 4 * g_partQ[i].n; ++c)
+                    for (k = 0; k < 3; ++k) { const float v = g_partQ[i].q[c / 4].p[c % 4][k]; if (v < b[k]) b[k] = v; if (v > b[4 + k]) b[4 + k] = v; }
+                at += 0x40;
+            }
+        if (li < 0) at = head; else *(int *)(g_data + head) = cnt;
+    }
+}
+static void Solid(float x0, float y0, float z0, float x1, float y1, float z1) { const Box b = { { x0, y0, z0 }, { x1, y1, z1 } }; g_box[g_boxN++] = b; }
 static void Scene(int pillar)
 {
-    int i, k, c, at = 0x100, li;
+    int i;
     Quad *q;
-    g_partCount = 0;
+    g_partCount = g_boxN = 0;
     // the back wall with its skirting board and the strip of floor before it in one part; a room 1300 x 1300, 420 high; she at 0,0
     i = NewPart(0, 0, 4), q = g_partQ[i].q;
     Wall(q, -600, -420, -100, 600, 0, -100, 0.55f, 0.47f, 0.38f, 14), Wall(q + 1, -600, -40, -94, 600, 0, -94, 0.30f, 0.22f, 0.17f, 10);
@@ -409,36 +439,62 @@ static void Scene(int pillar)
     if (pillar) Wall(q, -45, -420, -170, 45, 0, -170, 0.6f, 0.6f, 0.55f, 6), Wall(q + 1, -45, -420, -110, 45, 0, -110, 0.6f, 0.6f, 0.55f, 6);
     else Wall(q, 380, -420, 500, 470, 0, 500, 0.6f, 0.6f, 0.55f, 6), Wall(q + 1, 380, -420, 590, 470, 0, 590, 0.6f, 0.6f, 0.55f, 6);
     i = NewPart(1, 0, 1), Wall(g_partQ[i].q, -140, -330, -99, 60, -130, -99, 0.45f, 0.06f, 0.05f, 4), g_partQ[i].q[0].alpha = 0.7f;  // a stain on the back wall
-    g_modelParts = g_partCount;
     i = NewPart(-1, 1, 1), Wall(g_partQ[i].q, 90, -300, -92, 190, 0, -92, 0.25f, 0.35f, 0.62f, 4);  // a door on the back wall: drawn by the same drawer, not in the lists
     i = NewPart(-1, 0, 1), Wall(g_partQ[i].q, -110, -50, 150, -60, 0, 150, 0.9f, 0.8f, 0.2f, 1);   // an item on the floor beside her, behind the wall for the eye
-    memset(g_data, 0, 0x4000);
-    *(DWORD *)g_data = 0xFC030001;
-    for (li = 0; li < 2; ++li) {
-        int head = at, cnt = 0, prev = -1;
-        *(int *)(g_data + 8 + 4 * li) = head, at += 0x10;
-        for (i = 0; i < g_modelParts; ++i)
-            if (g_partQ[i].li == li) {
-                float *b;
-                if (prev < 0) *(int *)(g_data + head + 4) = at - head; else *(int *)(g_data + prev) = at - prev;
-                g_partQ[i].off = prev = at, ++cnt;
-                *(int *)(g_data + at + 0x14) = 0x20;
-                b = (float *)(g_data + at + 0x20);
-                for (k = 0; k < 3; ++k) b[k] = 1e9f, b[4 + k] = -1e9f;
-                for (c = 0; c < 4 * g_partQ[i].n; ++c)
-                    for (k = 0; k < 3; ++k) { const float v = g_partQ[i].q[c / 4].p[c % 4][k]; if (v < b[k]) b[k] = v; if (v > b[4 + k]) b[4 + k] = v; }
-                at += 0x40;
-            }
-        *(int *)(g_data + head) = cnt;
+    Lists();
+    if (pillar) Solid(-45, -420, -170, 45, 300, -110); else Solid(-3000, -2000, -900, 3000, 300, -100);
+}
+// the user's two pictures: a corridor of the Subway kind, 520 wide; posters and a light strip on its walls are parts of their own (in no list);
+// side +1: the eye over her right shoulder close to the right wall, -1: the left one. back: where the wall behind her stands
+static void Corridor(int side, float back)
+{
+    const float s = (float)side, wl = -260 * s, wn = 260 * s;
+    int i, k;
+    g_partCount = g_boxN = 0;
+    i = NewPart(0, 0, 1), Wall(g_partQ[i].q, wn, -420, back, wn, 0, 2600, 0.36f, 0.36f, 0.31f, 14);           // the near side wall
+    i = NewPart(0, 1, 1), Wall(g_partQ[i].q, wl, -420, back, wl, 0, 2600, 0.40f, 0.39f, 0.33f, 14);           // the other one
+    i = NewPart(0, 0, 1), Flat(g_partQ[i].q, -260, back, 260, 2600, 0, 0.30f, 0.28f, 0.25f, 14);              // floor, ceiling, the far end, the back wall
+    i = NewPart(0, 0, 1), Flat(g_partQ[i].q, -260, back, 260, 2600, -420, 0.24f, 0.24f, 0.22f, 14);
+    i = NewPart(0, 0, 1), Wall(g_partQ[i].q, -260, -420, 2600, 260, 0, 2600, 0.30f, 0.26f, 0.22f, 8);
+    i = NewPart(0, 0, 2), Wall(g_partQ[i].q, -260, -420, back, 260, 0, back, 0.46f, 0.38f, 0.30f, 10), Wall(g_partQ[i].q + 1, 260, -420, back - 12, -260, 0, back - 12, 0.20f, 0.17f, 0.15f, 10);
+    i = NewPart(0, 1, 2), Wall(g_partQ[i].q, 130 * s, -420, 700, wn, 0, 700, 0.5f, 0.48f, 0.42f, 8), Wall(g_partQ[i].q + 1, 130 * s, -420, 700, 130 * s, 0, 860, 0.44f, 0.42f, 0.37f, 8);  // a pier
+    for (k = 0; k < 3; ++k) i = NewPart(-1, 0, 1), Wall(g_partQ[i].q, wn - 2 * s, -260, 150.0f + 260 * k, wn - 2 * s, -190, 200.0f + 260 * k, 0.85f, 0.83f, 0.75f, 1);  // posters
+    i = NewPart(-1, 0, 1), Wall(g_partQ[i].q, wn - 3 * s, -152, back, wn - 3 * s, -140, 2600, 0.95f, 0.93f, 0.75f, 4);                                          // the strip
+    Lists();
+    Solid(260, -900, -5000, 900, 300, 5000), Solid(-900, -900, -5000, -260, 300, 5000), Solid(-3000, -2000, back - 900, 3000, 300, back);
+}
+static void Tiles(void)  // 60 parts over the oval: the back wall as 10 x 6 tiles, and the floor
+{
+    int i, x, y;
+    g_partCount = g_boxN = 0;
+    for (y = 0; y < 6; ++y) for (x = 0; x < 10; ++x)
+        i = NewPart(0, (x + y) & 1, 1), Wall(g_partQ[i].q, -140.0f + 28 * x, -420.0f + 58 * y, -100, -112.0f + 28 * x, -362.0f + 58 * y, -100, 0.4f + 0.02f * x, 0.4f, 0.3f + 0.03f * y, 2);
+    i = NewPart(0, 0, 1), Flat(g_partQ[i].q, -600, -20, 600, 1100, 0, 0.36f, 0.34f, 0.31f, 16);
+    i = NewPart(0, 0, 1), Wall(g_partQ[i].q, -600, -420, 1100, 600, 0, 1100, 0.5f, 0.42f, 0.36f, 14);
+    Lists();
+    Solid(-3000, -2000, -900, 3000, 300, -100);
+}
+static void Things(void)  // objects round her in an open place (sky at the right and ahead): crates, a shelf before her
+{
+    static const float k[5][6] = { { -170, -120, -190, -70, 0, -110 }, { 75, -150, -170, 165, 0, -90 }, { -300, -260, 60, -180, 0, 160 }, { 170, -200, 40, 270, 0, 150 }, { -30, -350, -210, 50, -120, -170 } };
+    int i, j;
+    Scene(0), g_partCount = P_RIGHT, g_partQ[P_BACK].q[0].p[0][2] = g_partQ[P_BACK].q[0].p[1][2] = g_partQ[P_BACK].q[0].p[2][2] = g_partQ[P_BACK].q[0].p[3][2] = -900, g_partQ[P_BACK].n = 1;
+    i = NewPart(0, 0, 1), Flat(g_partQ[i].q, -600, -900, 600, 1100, 0, 0.36f, 0.34f, 0.31f, 16);
+    for (j = 0; j < 5; ++j) {
+        const float *b = k[j], c = 0.5f + 0.06f * j;
+        i = NewPart(j & 1 ? 0 : -1, 0, 5);
+        Wall(g_partQ[i].q, b[0], b[1], b[2], b[3], b[4], b[2], c, c * 0.8f, c * 0.55f, 3), Wall(g_partQ[i].q + 1, b[0], b[1], b[5], b[3], b[4], b[5], c, c * 0.8f, c * 0.55f, 3);
+        Wall(g_partQ[i].q + 2, b[0], b[1], b[2], b[0], b[4], b[5], c * 0.85f, c * 0.7f, c * 0.5f, 3), Wall(g_partQ[i].q + 3, b[3], b[1], b[2], b[3], b[4], b[5], c * 0.85f, c * 0.7f, c * 0.5f, 3);
+        Flat(g_partQ[i].q + 4, b[0], b[2], b[3], b[5], b[1], c * 1.1f, c * 0.9f, c * 0.65f, 3);
     }
-    at = 0x3000;
-    for (i = g_modelParts; i < g_partCount; ++i, at += 0x40) g_partQ[i].off = at;
-    g_boxN = 0;
-    { const Box b = { { -3000, -2000, -900 }, { 3000, 300, -100 } }, p = { { -45, -420, -170 }, { 45, 300, -110 } }; if (pillar) g_box[g_boxN++] = p; else g_box[g_boxN++] = b; }
+    Lists();
+    g_boxN = 0, Solid(-3000, -2000, -1800, 3000, 300, -900), Solid(-300, -500, -460, 300, 300, -240);  // something large that has no picture: the eye stands in it
 }
 static const float kBone[14][3] = { { 0, -318, 0 }, { 0, -285, 0 }, { -38, -262, 0 }, { 38, -262, 0 }, { -52, -205, 6 }, { 52, -205, -4 }, { -56, -150, 14 }, { 56, -150, 10 }, { 0, -215, 0 }, { 0, -165, 0 },
                                     { -18, -85, 4 }, { 18, -85, -4 }, { -20, -8, 10 }, { 20, -8, -8 } };
 static __declspec(align(16)) float g_bones[25][16];
+static int g_rBlocked;  // the rule's own view of the drawn camera (walls_ref.h)
+static float g_rWall[4], g_rEye[3];
 static void Eye(const float *eye, const float *at, float aspect)
 {
     float f[3], r[3], d[3], v[16], l, h = 1 / tanf(0.45f), P[4][4] = { 0 }, *cam = MF(0xFD5AC0);
@@ -454,7 +510,28 @@ static void Eye(const float *eye, const float *at, float aspect)
     MF(0x12E3ED0)[10] = P[2][2], MF(0x12E3ED0)[14] = P[3][2];
     for (i = 0; i < 4; ++i) for (j = 0; j < 4; ++j) for (g_mat[4 * i + j] = 0, k = 0; k < 4; ++k) g_mat[4 * i + j] += v[4 * i + k] * P[k][j];
     memcpy(MF(0xED8510), g_mat, 64);
-    StwNoteEye(cam + 12);
+    {   // what the game's camera holds, and what CamFrame tells: the eye's way from the shoulder, the first wall on it
+        static float s_cam[0x290 / 4];
+        float s[8] = { 0, -280, 0, 1 }, pl[4] = { 0 }, back = 0, wall;
+        int hit;
+        memcpy(s_cam, cam, 48), memcpy(s_cam + 12, eye, 12), memcpy(s_cam + 0x240 / 4, g_mat, 64);
+        for (k = 1; k < 16; k += 4) s_cam[0x240 / 4 + k] = -s_cam[0x240 / 4 + k];
+        M(0xED83D0) = (DWORD)(ULONG_PTR)s_cam;
+        for (k = 0; k < 3; ++k) s[4 + k] = eye[k], back += (eye[k] - s[k]) * (eye[k] - s[k]);
+        back = sqrtf(back), s[7] = 1;
+        for (k = 0; k < 3; ++k) s[4 + k] = s[k] + (eye[k] - s[k]) / back * (back + 60);
+        memcpy(g_seg, s, 32), hit = FLine(g_seg, g_pl), memcpy(pl, g_pl, 16), wall = back + 60;
+        if (hit) {
+            const float a = pl[0] * s[0] + pl[1] * s[1] + pl[2] * s[2] + pl[3], b = pl[0] * s[4] + pl[1] * s[5] + pl[2] * s[6] + pl[3];
+            wall = a / (a - b) * (back + 60) - 2;
+        }
+        g_rBlocked = back > wall + 1, memcpy(g_rWall, pl, 16), memcpy(g_rEye, eye, 12);
+#ifdef STW_BASE
+        StwNoteEye(cam + 12);
+#else
+        StwNoteEye(cam + 12, back, wall, pl);
+#endif
+    }
 }
 static BYTE *g_her;
 static void Her(void)  // a body of boxes; g_her marks its pixels
@@ -473,16 +550,36 @@ static void Her(void)  // a body of boxes; g_her marks its pixels
     }
 }
 static DWORD g_rs0[256], g_tss0[8][32];
-static void Frame(void)  // a picture as the game draws it: cleared, the lists, the props, her
+static RefSize g_rSize;
+static RefView g_rView;
+static int g_rOk, g_rIn[MAXP];
+static __int64 g_rT;
+static const float *BoxOf(int i) { return (const float *)(PartAt(i) + 0x20); }
+static double Tall(void) { return g_pe == 1 ? 318 : 330; }
+static void RefStep(void)  // the rule's own account of the picture to come: how wide, the oval, which parts
 {
-    int i, bits = 0;
-    for (i = 0; i < W * H; ++i) g_col[i][0] = 0.55f, g_col[i][1] = 0.62f, g_col[i][2] = 0.75f, g_z[i] = 0, g_st[i] = 0;  // (a bright clear: a hole would show)
+    static const float feet[3] = { 0, 0, 0 };
+    double wide, edge;
+    int i;
+    wide = RefWide(&g_rSize, g_stwMode, g_rBlocked, (double)(g_clock - g_rT) / 1e6), g_rT = g_clock;
+    g_rOk = RefMake(g_mat, g_rEye, feet, Tall(), wide, g_rBlocked ? g_rWall : NULL, &g_rView);
+    for (i = 0; i < g_partCount; ++i) g_rIn[i] = g_rOk && RefPart(&g_rView, g_mat, BoxOf(i), BoxOf(i) + 4, &g_rSize.thing, &edge);
+}
+static void Clear(void)
+{
+    int i;
+    for (i = 0; i < W * H; ++i) g_col[i][0] = 0.55f, g_col[i][1] = 0.62f, g_col[i][2] = 0.75f, g_z[i] = 0, g_st[i] = 0;  // (a bright clear: a hole shows)
     memset(g_rs, 0, sizeof g_rs), memset(g_tss, 0, sizeof g_tss);
     g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[168] = 7, g_rs[22] = 2, g_rs[28] = 1, g_rs[9] = 2, g_rs[137] = 0, g_rs[53] = g_rs[54] = g_rs[55] = 1, g_rs[56] = 8, g_rs[58] = g_rs[59] = 0xFFFFFFFF;
     g_tss[0][1] = 4, g_tss[0][2] = 2, g_tss[0][4] = 4, g_tss[0][16] = 2, g_tss[1][1] = 1;
+}
+static void Pictures(void)  // as the game draws one: cleared, the lists, the props, her
+{
+    int i, bits = 0;
+    Clear();
     g_calls[0] = g_calls[1] = g_badRegs = g_passN = g_badStates = 0, g_passPart = NULL;
     for (i = 0; i < g_partCount; ++i) {
-        g_rs[14] = g_partQ[i].li != 1, g_rs[27] = g_partQ[i].li == 1;
+        g_rs[14] = g_partQ[i].li != 1, g_rs[27] = g_partQ[i].li == 1, g_partQ[i].draws = 0;
         memcpy(g_rs0, g_rs, sizeof g_rs), memcpy(g_tss0, g_tss, sizeof g_tss);
         g_curTex = &g_oldTex, g_curVb = &g_vb, g_strideNow = 32, g_oldTex.ref = 1, g_vbRef = 1;
         DrawMap(PartAt(i), g_partQ[i].lit);
@@ -495,10 +592,48 @@ static void Frame(void)  // a picture as the game draws it: cleared, the lists, 
     for (i = 0; i < W * H; ++i) bits |= g_st[i];
     T(!bits, "the stencil is as the game left it");
     T(!g_badRegs && !g_badStates, "registers %d, states at the game's function %d", g_badRegs, g_badStates);
-    ++g_fxFrame, g_clock += 16667;
 }
+static void Frame(void) { RefStep(), Pictures(), ++g_fxFrame, g_clock += 16667; }
 static float (*g_ref)[3], *g_refZ;
 static void HerAlone(void) { int i; for (i = 0; i < W * H; ++i) g_z[i] = 0, g_col[i][0] = -1; memset(g_rs, 0, sizeof g_rs); g_rs[7] = g_rs[14] = 1, g_rs[23] = 7, g_rs[168] = 7; Her(); for (i = 0; i < W * H; ++i) g_her[i] = g_col[i][0] >= 0; }
+static void Own(void)  // the game's own picture of this camera (as dof.inc's redraw: every part passes whole) -> g_ref
+{
+    g_dofHfGameHeld = 1, Pictures(), g_dofHfGameHeld = 0;
+    memcpy(g_ref, g_col, PIX * 12), memcpy(g_refZ, g_z, PIX * 4);
+}
+static BYTE *g_mask;
+static void RefPaint(int hard)  // the whole picture by the rule written once more (walls_ref.h), for the view RefStep worked out -> g_col
+{
+    double a[4][5];
+    int i, j, k, x, y;
+    // the cut in clip space: q with q . (p M) = near4 . p for every p
+    for (i = 0; i < 4; ++i) for (a[i][4] = g_rView.near4[i], j = 0; j < 4; ++j) a[i][j] = g_mat[4 * i + j];
+    for (i = 0; i < 4 && g_rOk; ++i) {
+        for (k = i, j = i + 1; j < 4; ++j) if (fabs(a[j][i]) > fabs(a[k][i])) k = j;
+        for (j = 0; j < 5; ++j) { const double t = a[i][j]; a[i][j] = a[k][j], a[k][j] = t; }
+        for (k = 0; k < 4; ++k) if (k != i) { const double f = a[k][i] / a[i][i]; for (j = 0; j < 5; ++j) a[k][j] -= f * a[i][j]; }
+    }
+    Clear();
+    for (y = 0; y < H && g_rOk; ++y) for (x = 0; x < W; ++x) {
+        const double sh = RefShare(&g_rView, 2.0 * x / W - 1, 1 - 2.0 * y / H, hard);
+        g_mask[y * W + x] = floor(sh + 0.5) + RefTile(x & 7, y & 7) >= 255 ? 0x80 : 0;
+    }
+    for (i = 0; i < g_partCount; ++i) {
+        g_st[0] = 0, g_rs[14] = g_partQ[i].li != 1, g_rs[27] = g_partQ[i].li == 1;
+        if (g_rIn[i]) {
+            for (k = 0; k < 4; ++k) g_clip[0][k] = (float)(-a[k][4] / a[k][k]);
+            g_rs[152] = 1;
+            for (k = 0; k < g_partQ[i].n; ++k) DrawQuad(&g_partQ[i].q[k]);
+            for (k = 0; k < 4; ++k) g_clip[0][k] = -g_clip[0][k];
+            memcpy(g_st, g_mask, W * H);
+            g_rs[52] = 1, g_rs[56] = 6, g_rs[57] = g_rs[58] = 0x80, g_rs[59] = 0;
+        }
+        for (k = 0; k < g_partQ[i].n; ++k) DrawQuad(&g_partQ[i].q[k]);
+        g_rs[52] = 0, g_rs[152] = 0, g_rs[56] = 8, g_rs[58] = g_rs[59] = 0xFFFFFFFF;
+    }
+    g_rs[14] = 1, g_rs[27] = 0, memset(g_st, 0, W * H);
+    Her();
+}
 static int Eq(const float *a, const float *b) { return a[0] == b[0] && a[1] == b[1] && a[2] == b[2]; }
 static void Shot(const char *dir, const char *name)
 {
@@ -513,6 +648,104 @@ static void Shot(const char *dir, const char *name)
     fclose(f);
 }
 static void Settle(void) { int i; for (i = 0; i < 12; ++i) g_clock += 90000, Frame(); }  // over a second
+static float (*g_new)[3];
+// pixels that are not the game's own although the rule's oval at `wide` (with a pixel to spare) does not reach them; g_ref = Own()
+static int Outside(double wide, int *changed)
+{
+    static const float feet[3] = { 0, 0, 0 };
+    RefView v;
+    int x, y, bad2 = 0;
+    *changed = 0;
+    if (!RefMake(g_mat, g_rEye, feet, Tall(), wide, NULL, &v)) v.rx = v.ry = 1e-6, v.x = v.y = 9;
+    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+        const int p = y * W + x;
+        const double dx = (2.0 * x / W - 1 - v.x) / (v.rx + 3.0 / W), dy = (1 - 2.0 * y / H - v.y) / (v.ry + 3.0 / H);
+        if (Eq(g_new[p], g_ref[p])) continue;
+        ++*changed, bad2 += dx * dx + dy * dy > 1;
+    }
+    return bad2;
+}
+static void Take(void) { memcpy(g_new, g_col, PIX * 12), Own(); }  // the picture just drawn against the game's own
+static int Dark(void) { int i, k = 0; for (i = 0; i < W * H; ++i) k += g_new[i][0] < 0.07f && g_new[i][1] < 0.07f && g_new[i][2] < 0.07f; return k; }  // nothing in the scenes is that dark
+static void Look2(const float *eye, const float *at) { Eye(eye, at, 16 / 9.0f), Eye(eye, at, 16 / 9.0f); }
+static void Restart(void) { const int m = g_stwMode; g_stwMode = 0, StwTick(), g_stwMode = m, StwTick(), g_rSize.open = 0, g_rSize.thing = 0; }
+
+// the gates of the user's report; they fail on v3.90's walls.inc (scratch_WALLS\b3t)
+static void Gates(void)
+{
+    static const float at[3] = { 0, -230, 60 };
+    int i, k, z, c, worst, most, dark;
+    g_stwMode = STW_WIDE, g_look = 0, g_dofPlay = 0, StwTick();
+    // (a) 60 parts over the oval: each is opened, in every picture of a slow walk of the camera
+    {
+        int less = 0, was = 0, sw = 0, before[MAXP] = { 0 };
+        Tiles(), Restart();
+        { const float e[3] = { 0, -330, -330 }; Look2(e, at), Settle(); }
+        for (z = 0; z < 40; ++z) {
+            const float e[3] = { -30.0f + z, -330, -330 - 0.5f * z };
+            Eye(e, at, 16 / 9.0f), Frame();
+            for (i = c = 0; i < g_partCount; ++i) {
+                const int cut2 = g_partQ[i].draws > 1;
+                c += g_rIn[i], less += g_rIn[i] && !cut2;
+                sw += z && g_rIn[i] && (before[i] >> 1) && cut2 != (before[i] & 1), before[i] = cut2 | g_rIn[i] << 1;
+            }
+            if (c > was) was = c;
+        }
+        T(was >= 60 && !less && !sw, "(a) %d parts lie over the oval; %d times one was left whole, %d times one switched", was, less, sw);
+    }
+    // (b) the eye goes back through the wall, 4 units a picture: nothing outside 3.2 x her body changes
+    // (e) while it is still before the wall: nothing outside her small oval
+    Scene(0), Restart();
+    for (worst = most = dark = c = 0, z = 60; z < 420; z += 6) {
+        const float e[3] = { 30, -320, (float)-z };
+        Eye(e, at, 16 / 9.0f), Frame(), Take();
+        i = Outside(3.2, &k), worst = max(worst, i), dark = max(dark, Dark());
+        if (z < 100) c = max(c, Outside(1, &k));
+    }
+    T(!worst, "(b) up to %d pixels outside 3.2 x her body changed on the way through the wall", worst);
+    T(!c, "(e) up to %d pixels outside her small oval changed before the wall was reached", c);
+    // (c) nothing behind the opening: no pixel is painted by us
+    {
+        const float e[3] = { 40, -330, -330 };
+        int own = 0;
+        Scene(0), g_partCount = 1, Lists(), g_partQ[P_BACK].n = 1, Restart(), Look2(e, at), Settle(), Take();
+        for (i = 0; i < W * H; ++i) own += !Eq(g_new[i], g_ref[i]) && !(g_new[i][0] == 0.55f && g_new[i][1] == 0.62f && g_new[i][2] == 0.75f);
+        for (g_partCount = 0, Pictures(), i = k = 0; i < W * H; ++i) k += !Eq(g_new[i], g_ref[i]) && Eq(g_new[i], g_col[i]);
+        for (i = c = 0; i < W * H; ++i) c += !Eq(g_new[i], g_ref[i]);
+        T(c > 1000 && k == c, "(c) %d pixels opened, %d of them show what is behind (the clear and her), %d are something else", c, k, own);
+    }
+    // (d) objects round her, the camera in something solid: no dark oval, nothing outside her small or the wide oval
+    {
+        const float e[3] = { 30, -330, -330 };
+        Things(), Restart(), Look2(e, at), Settle(), Take();
+        i = Outside(3.2, &k);
+        T(!Dark() && !i, "(d) %d near-black pixels, %d changed outside the oval", Dark(), i);
+    }
+    // (e) a free corridor behind her, the eye from 200 before the back wall up to it, and 13 before a side wall: her small oval only
+    for (k = 0; k < 2; ++k) {
+        const int side = k ? 1 : -1;
+        Corridor(side, -560), Restart();
+        for (worst = 0, z = 200; z >= 0; z -= 8) {  // (the rule itself calls a wall passed from 1 before it on)
+            const float e[3] = { 60.0f * side, -330, -557.0f + z }, a2[3] = { 40.0f * side, -260, 300 };
+            Eye(e, a2, 16 / 9.0f), Frame(), Take(), worst = max(worst, Outside(1, &c));
+        }
+        T(!worst, "(e) %d pixels outside her small oval before the back wall", worst);
+        for (worst = 0, z = 200; z >= 0; z -= 8) {
+            const float e[3] = { (257.0f - z) * side, -330, -330 }, a2[3] = { (257.0f - z) * side * 0.9f, -260, 300 };
+            Eye(e, a2, 16 / 9.0f), Frame(), Take(), worst = max(worst, Outside(1, &c));
+        }
+        T(!worst, "(e) %d pixels outside her small oval before the side wall", worst);
+    }
+    // (f) the user's two pictures: every wall stands, nothing floats
+    for (k = 0; k < 2; ++k) {
+        const int side = k ? -1 : 1;
+        const float e[3] = { 243.0f * side, -300, -330 }, a2[3] = { 170.0f * side, -250, 300 };
+        Corridor(side, -900), Restart(), Look2(e, a2), Settle(), Take();
+        i = Outside(1, &c);
+        T(!i && !Dark(), "(f) picture %d: %d pixels of the walls are gone, %d are near-black", k + 1, i, Dark());
+    }
+}
+
 
 static LONG WINAPI Boom(EXCEPTION_POINTERS *e)
 {
@@ -523,13 +756,13 @@ static LONG WINAPI Boom(EXCEPTION_POINTERS *e)
 }
 int main(int argc, char **argv)
 {
-    static const float at[3] = { 0, -230, 60 }, eyeOut[3] = { 40, -330, -330 }, eyeIn[3] = { 40, -330, -300 };
+    static const float at[3] = { 0, -230, 60 }, eyeOut[3] = { 40, -330, -330 };
     static const BYTE kDraw[9] = { 0x55, 0x8B, 0xEC, 0x53, 0x8B, 0x5D, 0x08, 0x56, 0x57 };
     DWORD old;
     int i, k;
     SetUnhandledExceptionFilter(Boom);
-    g_col = malloc(PIX * 12), g_ref = malloc(PIX * 12), g_z = malloc(PIX * 4), g_refZ = malloc(PIX * 4), g_st = malloc(PIX), g_her = malloc(PIX);
-    if (!g_col || !g_ref || !g_z || !g_refZ || !g_st || !g_her || (ULONG_PTR)g_arena > 0x400000 || (ULONG_PTR)g_arena + sizeof g_arena < 0x139A000) {
+    g_col = malloc(PIX * 12), g_ref = malloc(PIX * 12), g_z = malloc(PIX * 4), g_refZ = malloc(PIX * 4), g_st = malloc(PIX), g_her = malloc(PIX), g_mask = malloc(PIX), g_new = malloc(PIX * 12);
+    if (!g_col || !g_ref || !g_z || !g_refZ || !g_st || !g_her || !g_mask || !g_new || (ULONG_PTR)g_arena > 0x400000 || (ULONG_PTR)g_arena + sizeof g_arena < 0x139A000) {
         printf("the stand-in's memory is not where the game's is (%p)\n", (void *)g_arena);
         return 2;
     }
@@ -565,11 +798,36 @@ int main(int argc, char **argv)
     g_devObj.vt = g_devVt, g_dev = &g_devObj, g_oldTex.vt = g_texVt, g_vb.vt = g_vbVt, g_ds.vt = g_dsVt;
     // her place and bones, the room
     M(0xFD5A90) = 2, M(0xFD5A94) = 5, M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_data, M(0xFD6C70) = 0;
-    MF(0x10A0F60)[0] = MF(0x10A0F60)[1] = MF(0x10A0F60)[2] = 0;
+    MF(0x10A0F60)[0] = MF(0x10A0F60)[1] = MF(0x10A0F60)[2] = 0;  // (0x10A1B70, where she stands, is 0 too)
     for (i = 0; i < 25; ++i) memcpy(&g_bones[i][12], kBone[i % 14], 12);
     M(0x10A0F20 + 0x1B0) = 0x1398000, M(0x1398000 + 0xC0) = (DWORD)(ULONG_PTR)g_bones, M(0x1398000 + 0xE0) = 0x1399000, M(0x1399000 + 0x14) = 25;
     g_cam.on = 1;
 
+    if (argc > 2 && !strcmp(argv[1], "still")) {  // the pictures of the sheet (built with /DSTW_BASE: v3.90's)
+        static const struct { const char *name; int scene; float e[3], at[3]; } kS[8] = {
+            { "wall", 0, { 40, -330, -330 }, { 0, -230, 60 } }, { "corridor", 1, { 60, -330, -440 }, { 30, -250, 300 } }, { "things", 2, { 30, -330, -330 }, { 0, -230, 60 } }, { "corner", 0, { 330, -330, -330 }, { 300, -230, 60 } },
+            { "user1", 3, { 243, -300, -330 }, { 170, -250, 300 } }, { "user2", 4, { -243, -300, -330 }, { -170, -250, 300 } }, { "before", 0, { 40, -330, -85 }, { 0, -230, 60 } }, { "pillar", 5, { 0, -300, -300 }, { 0, -230, 60 } } };
+        static const struct { const char *name; int look, dof; } kV[7] = { { "plain", HBT_STOCK, 0 }, { "thermal", HBT_THERMAL, 0 }, { "spirit", HBT_SPIRIT, 0 }, { "nv", HBT_NV, 0 }, { "mono", HBT_MONO, 0 }, { "sketch", HBT_SKETCH, 0 }, { "dof", HBT_STOCK, 1 } };
+        char s[64];
+        W = 960, H = 540;
+        for (k = 0; k < 8; ++k) {
+            const int c = kS[k].scene;
+            if (c == 0 || c == 5) Scene(c == 5); else if (c == 1) Corridor(1, -200); else if (c == 2) Things(); else Corridor(c == 3 ? 1 : -1, -900);
+            g_stwMode = STW_WIDE, g_look = g_dofPlay = 0, Restart(), Look2(kS[k].e, kS[k].at), Settle(), Shot(argv[2], kS[k].name), Take(), sprintf(s, "%s_own", kS[k].name), Shot(argv[2], s);
+#ifndef STW_BASE
+            RefPaint(0), sprintf(s, "%s_rule", kS[k].name), Shot(argv[2], s);
+            if (!k) for (g_stwMode = STW_SMALL, Restart(), Settle(), Shot(argv[2], "small"), g_stwMode = STW_WIDE, i = 1; i < 7; ++i) g_look = kV[i].look, g_dofPlay = kV[i].dof, Restart(), Settle(), sprintf(s, "look_%s", kV[i].name), Shot(argv[2], s);
+#endif
+        }
+        printf("stills written, %d failed\n", bad);
+        return bad != 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "gates")) {
+        Gates();
+        printf("walls_host_test, the gates alone: %d checks, %d failed: %s\n", n, bad, bad ? "FAILED" : "PASSED");
+        return bad != 0;
+    }
+#ifndef STW_BASE
     // ---- the start value: a new key, Wide for everybody, one log line says so
     StwReadIni(1);
     T(g_stwMode == STW_WIDE && strstr(g_all, "See Through Walls is new and starts at Wide for everybody"), "the start value and its line");
@@ -578,71 +836,79 @@ int main(int argc, char **argv)
     strcpy(g_ini, "off"), StwReadIni(0);
     T(g_stwMode == STW_OFF, "an outside edit is read again");
 
-    if (argc > 2 && !strcmp(argv[1], "still")) {  // the pictures for the stills
-        static const char *const kL[4] = { "off", "small", "wide", "widepillar" };
-        static const struct { const char *name; int look, dof; } kV[6] = { { "plain", HBT_STOCK, 0 }, { "thermal", HBT_THERMAL, 0 }, { "spirit", HBT_SPIRIT, 0 }, { "nv", HBT_NV, 0 }, { "mono", HBT_MONO, 0 }, { "dof", HBT_STOCK, 1 } };
-        char s[64];
-        W = 960, H = 540;
-        for (k = 0; k < 4; ++k)
-            for (i = 0; i < 6; ++i) {
-                float e[3] = { 40, -330, -72 };  // Off: the eye where the old rule puts it: 30 before the wall
-                Scene(k == 3), g_look = kV[i].look, g_dofPlay = kV[i].dof, g_stwMode = k > 2 ? 2 : k, StwApply();
-                if (k) memcpy(e, k == 3 ? eyeIn : eyeOut, 12);
-                Eye(e, at, 16 / 9.0f), Eye(e, at, 16 / 9.0f), Settle();
-                sprintf(s, "%s_%s", kL[k], kV[i].name), Shot(argv[2], s);
-            }
-        for (i = 0; i < 9; ++i) {  // the eye goes back through the wall
-            const float e[3] = { 40, -330, -60.0f - 30 * i };
-            Scene(0), g_look = 0, g_dofPlay = 0, g_stwMode = 2, StwApply(), Eye(e, at, 16 / 9.0f), Eye(e, at, 16 / 9.0f), Settle();
-            sprintf(s, "walk_%d", i), Shot(argv[2], s);
-        }
-        printf("stills written, %d failed\n", bad);
-        return bad != 0;
-    }
-
     // ---- Off: the game's bytes, the game's picture
-    Scene(0), Eye(eyeOut, at, 16 / 9.0f), Eye(eyeOut, at, 16 / 9.0f), HerAlone();
+    Scene(0), Look2(eyeOut, at), HerAlone();
     StwTick();
     T(!g_stwIn && StwSiteStock(0) && StwSiteStock(1) && !g_pokes, "Off writes nothing");
     T(StwCamMode() == STW_OFF, "Off: the old camera rule");
-    g_draws = 0, Frame();
-    memcpy(g_ref, g_col, PIX * 12), memcpy(g_refZ, g_z, PIX * 4);
-    T(!g_draws && g_calls[0] + g_calls[1] == g_partCount, "Off: one draw a part");
-    for (i = k = 0; i < W * H; ++i) k += g_her[i] && !Eq(g_col[i], g_ref[i]);
-    // ---- Wide, the eye behind the wall
+    g_draws = 0, Frame(), memcpy(g_new, g_col, PIX * 12), i = g_calls[0] + g_calls[1], Own();
+    T(!g_draws && i == g_partCount && !memcmp(g_new, g_ref, W * H * 12), "Off: one draw a part, the game's picture");
+    // ---- Small and Wide, the eye behind the wall, under every look, Depth of Field, both bodies: the rule's picture, pixel for pixel
     for (k = STW_SMALL; k <= STW_WIDE; ++k) {
-        int seen = 0, her = 0, out = 0, diff = 0, bright = 0, doorDiff = 0, itemSeen = 0, x, y, look;
-        for (look = 0; look < HBT_N; ++look) {
-            g_look = look, g_stwMode = k, StwTick();
+        int look;
+        for (look = 0; look < HBT_N + 2; ++look) {
+            const int hard = look == HBT_SPIRIT || look == HBT_SKETCH;
+            int seen = 0, her = 0, diff, changed, off = 0, x;
+            g_look = look < HBT_N ? look : 0, g_dofPlay = look == HBT_N, g_pe = look == HBT_N + 1 ? 0 : 1, g_stwMode = k, StwTick();
             T(g_stwIn && StwSiteOurs(0) && StwSiteOurs(1), "our calls are in");
             T(StwCamMode() == STW_OFF || look || k == STW_WIDE, "the eye keeps the old rule until a picture has shown that it works");
-            Settle();
-            T(StwCamMode() == k && g_stwF.act && g_stwF.pl.outside, "it acts");
-            T(g_texN == 2, "two small textures, once: %d", g_texN);
-            T(g_calls[0] + g_calls[1] > g_partCount && g_calls[0] + g_calls[1] <= g_partCount + 9, "%d draws", g_calls[0] + g_calls[1]);
-            for (y = 0; y < H; ++y)
-                for (x = 0; x < W; ++x) {
-                    const int p = y * W + x;
-                    const float c = StwCover(&g_stwF.oval, kStwRim[g_stwF.look].rim, (float)x + 0.5f, (float)y + 0.5f), dx = ((float)x + 0.5f - g_stwF.oval.cx) / (g_stwF.oval.rx + 2), dy = ((float)y + 0.5f - g_stwF.oval.cy) / (g_stwF.oval.ry + 2);
-                    if (dx * dx + dy * dy > 1 && g_refZ[p] > 0) out++, diff += !Eq(g_col[p], g_ref[p]);
-                    if (g_her[p]) ++her, seen += c >= 1 && !Eq(g_col[p], g_ref[p]);
-                    if (g_col[p][2] > 0.74f && g_col[p][0] < 0.56f && g_col[p][0] > 0.54f) ++bright;
-                    if (g_ref[p][2] > 0.45f && g_ref[p][0] < 0.27f && g_ref[p][2] < 0.7f) doorDiff += !Eq(g_col[p], g_ref[p]);  // the door's blue
-                    if (g_col[p][0] > 0.7f && g_col[p][2] < 0.25f) ++itemSeen;
-                }
+            if (!look) g_rSize.open = g_stwSize.open, g_rSize.thing = g_stwSize.thing;
+            if (look) Frame(), Frame(); else Settle();
+            T(StwCamMode() == k && g_stwF.act && g_stwF.blocked && fabsf(g_stwF.v.wide - kStwWide[k]) < 1e-4f, "it acts, %.2f wide", g_stwF.v.wide);
+            T(g_texN == 1, "one small texture, once: %d", g_texN);
+            for (i = x = 0; i < g_partCount; ++i) x += (g_partQ[i].draws > 1) != g_rIn[i];
+            T(!x, "%d parts judged otherwise than by the rule", x);
+            Take(), diff = Outside(kStwWide[k], &changed);
+            T(changed > 500 && !diff, "mode %d look %d: %d of %d changed pixels lie outside the opening", k, look, diff, changed);
+            RefPaint(hard);
+            for (i = 0; i < W * H; ++i) off += !Eq(g_col[i], g_new[i]), her += g_her[i], seen += g_her[i] && !Eq(g_new[i], g_ref[i]);
+            T(off <= changed / 500, "mode %d look %d: %d pixels of %d are not the rule's", k, look, off, changed);
+            if (hard) T(seen > her * 97 / 100, "mode %d look %d: she is seen whole: %d of %d", k, look, seen, her);
+            else T(seen > her * 70 / 100 && seen < her * 98 / 100, "mode %d look %d: she is seen, with a few dots: %d of %d", k, look, seen, her);
         }
-        T(out > 100 && !diff, "mode %d: %d of %d pixels outside the opening differ from the game's own", k, diff, out);
-        T(seen > her * 85 / 100, "mode %d: she is seen: %d of %d", k, seen, her);
-        T(!bright, "mode %d: %d pixels of the bright clear show", k, bright);
-        T(!doorDiff, "mode %d: the door changed in %d pixels", k, doorDiff);
-        T(itemSeen > 50, "mode %d: the item is there: %d", k, itemSeen);
+        g_dofPlay = 0, g_pe = 1, g_look = 0;
     }
-    // ---- the fog's colour outside
-    g_look = 0;
-    for (i = 0; i < 3; ++i) StwFogNote(0x808890), Frame();
-    for (i = k = 0; i < W * H; ++i) k += fabsf(g_col[i][0] - 0x80 / 255.0f) < 0.004f && fabsf(g_col[i][2] - 0x90 / 255.0f) < 0.004f;
-    T(k > 100, "the outside takes the fog's colour: %d pixels", k);
+    // ---- the gates of the user's report
+    Gates();
+    // ---- (g) the eye really past the back wall of the corridor, the pillar, the corner, things round her: the rule's picture, also while it opens and closes
+    for (k = 0; k < 6; ++k) {
+        static const float kE[6][3] = { { 60, -330, -440 }, { -60, -330, -440 }, { 0, -300, -300 }, { 330, -330, -330 }, { 30, -330, -330 }, { 200, -330, -380 } }, kA[6][3] = { { 30, -250, 300 }, { -30, -250, 300 }, { 0, -230, 60 }, { 300, -230, 60 }, { 0, -230, 60 }, { 150, -250, 300 } };
+        int off = 0, out = 0, sum = 0, worst = 0, wide = 0;
+        if (k < 2 || k == 5) Corridor(k == 1 ? -1 : 1, -200); else if (k == 4) Things(); else Scene(k == 2);
+        Look2(kE[k], kA[k]), Restart();
+        for (i = 0; i < 20; ++i) {
+            int c, j, here = 0;
+            if (i == 14) { const float in[3] = { 30, -330, -150 }; if (k < 2 || k == 5) Look2(in, kA[k]); }  // back before the wall: it closes
+            g_clock += 33333, Frame(), memcpy(g_new, g_col, PIX * 12), RefPaint(0);
+            for (j = 0; j < W * H; ++j) here += !Eq(g_col[j], g_new[j]);
+            Own(), out += Outside(3.2, &c), sum += c, off += here, worst = max(worst, here), wide += g_rView.wide > 3.1;
+        }
+        T(sum > 3000 && off <= sum / 500 && !out && wide >= 5, "(g) scene %d: %d pixels in 20 pictures are not the rule's (at most %d in one) of %d opened, %d outside; %d pictures wide", k, off, worst, sum, out, wide);
+    }
+    // ---- a thing that ends near the middle of the oval: the oval's middle rises as it opens and leaves the thing: the rule itself then stands at a
+    // part of its width and moves a little; it must stay little
+    {
+        float lo = 9, hi = 0;
+        Things(), g_boxN = 1, g_partQ[g_partCount - 1].n = 1, Wall(g_partQ[g_partCount - 1].q, -30, -300, -190, 50, -120, -190, 0.7f, 0.6f, 0.4f, 3), Lists();
+        { const float e[3] = { 30, -330, -330 }; Look2(e, at), Restart(); }
+        for (i = 0; i < 60; ++i) { Frame(); if (i > 30) lo = min(lo, g_stwF.v.wide), hi = max(hi, g_stwF.v.wide); }
+        T(hi - lo < 0.3f && fabs(g_rView.wide - g_stwF.v.wide) < 1e-3, "its width goes between %.2f and %.2f", lo, hi);
+        printf("a thing chest-high before her: the opening stands at %.2f to %.2f times her width\n", lo, hi);
+    }
+    // ---- the same opening after the same time at 30, 60 and 180 pictures a second
+    {
+        static const int fps[3] = { 30, 60, 180 };
+        float w[3];
+        for (k = 0; k < 3; ++k) {
+            Scene(0), Look2(eyeOut, at), Restart(), Frame();
+            g_stwSize.open = 0;
+            for (i = 0; i < fps[k] / 5; ++i) g_clock += 1000000 / fps[k] - 16667, Frame();
+            w[k] = g_stwF.v.wide;
+        }
+        T(fabsf(w[0] - w[1]) < 0.02f && fabsf(w[2] - w[1]) < 0.02f && w[0] > 2.3f && w[0] < 3.0f, "%.3f, %.3f, %.3f times her width after 0.2 s", w[0], w[1], w[2]);
+    }
     // ---- sight tests
+    Scene(0), Look2(eyeOut, at), Settle();
     {
         int both;
         float seg[8] = { 0 };
@@ -653,39 +919,32 @@ int main(int argc, char **argv)
         T(!FLine(g_seg, g_pl), "an item in the room is in sight from there");
         T(StwSightFrom(at, &both) == at, "another place than the drawn eye: as ever");
     }
-    // ---- the eye passes the wall: no picture is filled by the wall round a small hole
-    Eye(eyeIn, at, 16 / 9.0f);
-    {
-        int worst = 0, z;
-        const float e0[3] = { 30, -320, -70 };
-        Eye(e0, at, 16 / 9.0f), Eye(e0, at, 16 / 9.0f), Settle();
-        for (z = 70; z < 330; z += 12) {  // a fast camera: 12 units a picture
-            const float e[3] = { 30, -320, (float)-z };
-            int wall = 0;
-            Eye(e, at, 16 / 9.0f), Frame();
-            for (i = 0; i < W * H; ++i) wall += g_col[i][0] < 0.125f && g_col[i][0] > 0.06f;  // the wall's outer face
-            if (z < 180 && wall > worst) worst = wall;
-        }
-        T(worst < W * H / 3, "the wall's outer face fills at most %d of %d pixels just past it", worst, W * H);
-    }
-    // ---- a pillar in the room
-    Scene(1), Eye(eyeIn, at, 16 / 9.0f), Eye(eyeIn, at, 16 / 9.0f);
-    { const float e[3] = { 0, -300, -300 }; Eye(e, at, 16 / 9.0f), Eye(e, at, 16 / 9.0f), HerAlone(), Settle(); }
-    for (i = k = 0; i < W * H; ++i) k += g_her[i] && fabsf(g_col[i][0] - g_col[i][1]) < 0.02f && g_col[i][0] > 0.45f && g_col[i][2] < 0.56f;
-    T(g_stwF.pl.blocked && !g_stwF.pl.outside && k < 6, "a pillar before her opens (%d of its pixels left on her)", k);
+    // ---- too near: no opening, the eye stays free
+    { const float e[3] = { 20, -200, -60 }; Scene(0), Look2(e, at), Settle(), T(!g_stwF.act && g_calls[0] + g_calls[1] == g_partCount && StwCamMode() == STW_WIDE, "nearer than 90: nothing opens"); }
     // ---- not our picture: another camera, first person, the walls' depth redraw, another matrix
-    StwNoteEye(NULL), StwNoteEye(NULL), Frame();
+    Look2(eyeOut, at), StwNoteEye(NULL, 0, 0, NULL), StwNoteEye(NULL, 0, 0, NULL), Frame();
     T(!g_stwF.act && g_calls[0] + g_calls[1] == g_partCount, "another camera is shown: nothing opens");
-    Scene(0), Eye(eyeOut, at, 16 / 9.0f), Eye(eyeOut, at, 16 / 9.0f), g_dofHfGameHeld = 1, Frame(), g_dofHfGameHeld = 0;
+    Look2(eyeOut, at), g_dofHfGameHeld = 1, Frame(), g_dofHfGameHeld = 0;
     T(g_calls[0] + g_calls[1] == g_partCount, "the walls' depth is drawn from whole parts");
-    g_draws = 0, MF(0xED8510)[0] = -MF(0xED8510)[0], Frame(), T(!g_draws, "a mirrored matrix: nothing opens"), MF(0xED8510)[0] = -MF(0xED8510)[0];
-    // ---- the stencil or clip planes in use at a part: it is drawn whole
+    { float *const vp = (float *)(ULONG_PTR)(M(0xED83D0) + 0x240); g_draws = 0, vp[0] = -vp[0], vp[8] = -vp[8], Frame(), T(!g_draws, "a mirrored matrix: nothing opens"), vp[0] = -vp[0], vp[8] = -vp[8]; }
+    // ---- a part with a matrix list and no box; a prop drawn with a matrix of its own (its box is tested with that one)
+    {
+        const int was = *(int *)(PartAt(P_FAR) + 0x14);
+        *(int *)(PartAt(P_FAR) + 0x14) = 0, Settle(), T(g_partQ[P_FAR].draws == 2, "no box: in two halves"), *(int *)(PartAt(P_FAR) + 0x14) = was;
+        Settle(), T(g_partQ[P_FAR].draws == 1 && g_partQ[P_BACK].draws == 2, "the far wall is not touched");
+        MF(0xED8510)[12] += 9e5f, Frame(), T(g_partQ[P_BACK].draws == 1, "a part that stands elsewhere by its own matrix: whole"), MF(0xED8510)[12] = g_mat[12];
+    }
+    // ---- clip planes or the stencil in use at a part: both work on, and stand as before
     for (i = 0; i < 24; ++i) g_clip[i / 4][i % 4] = (float)(100 + i);  // somebody's planes, none of them on
     Settle(), i = g_calls[0] + g_calls[1], T(i > g_partCount, "opens");
     for (i = k = 0; i < 24; ++i) k += g_clip[i / 4][i % 4] != (float)(100 + i);
     T(!k && !g_rs[152], "the clip planes stand as before (%d numbers do not)", k);
-    g_rs[152] = 1, g_calls[0] = g_calls[1] = 0, DrawMap(PartAt(P_BACK), 0), T(g_calls[0] == 1 && g_rs[152] == 1, "clip planes in use: whole");
-    g_rs[152] = 0, g_rs[52] = 1, g_calls[0] = 0, DrawMap(PartAt(P_BACK), 0), T(g_calls[0] == 1 && g_rs[52] == 1, "the stencil in use: whole"), g_rs[52] = 0;
+    memset(g_clip, 0, sizeof g_clip), g_rs[152] = 4, g_partQ[P_BACK].draws = 0, DrawMap(PartAt(P_BACK), 0), T(g_partQ[P_BACK].draws == 2 && g_rs[152] == 4, "a clip plane in use stays in use");
+    // ... a device that does not tell its planes: a plane in use is left alone (the part whole), without one the opening works
+    g_clip[0][3] = 7, g_clipBlind = 1, g_rs[152] = 1, g_partQ[P_BACK].draws = 0, DrawMap(PartAt(P_BACK), 0);
+    T(g_partQ[P_BACK].draws == 1 && g_rs[152] == 1 && g_clip[0][3] == 7 && !g_stwFault, "a plane in use that cannot be read: whole, and the plane stands");
+    g_rs[152] = 0, g_clip[0][3] = 0, g_partQ[P_BACK].draws = 0, DrawMap(PartAt(P_BACK), 0), T(g_partQ[P_BACK].draws == 2 && !g_rs[152] && !g_stwFault, "no plane in use: opens"), g_clipBlind = 0;
+    g_rs[152] = 0, g_rs[52] = 1, g_rs[57] = 3, g_partQ[P_BACK].draws = 0, DrawMap(PartAt(P_BACK), 0), T(g_partQ[P_BACK].draws == 2 && g_rs[52] == 1 && g_rs[57] == 3, "the stencil states are back"), g_rs[52] = g_rs[57] = 0;
     // ---- a lost device costs nothing, a device that fails switches it off
     g_lost = 1, Frame(), Frame(), Frame(), Frame(), g_lost = 0;
     T(!g_stwFault, "a lost device is not our fault");
@@ -697,22 +956,20 @@ int main(int argc, char **argv)
     T(g_stwFault && g_anoms == 1 && StwCamMode() == STW_OFF && !g_stwIn && StwSiteStock(0) && StwSiteStock(1), "failed draws: off, the game's bytes, one line (%d)", g_anoms);
     Frame();
     T(StwDead() && !strcmp(Txt(StwDesc()), OLW_OFF_SESSION), "the row says so");
-    // ---- fewer stencil bits, fewer planes: off before anything is opened
+    // ---- fewer stencil bits, no plane: off before anything is opened
     g_stwFault = g_stwFails = 0, g_dsFmt = 80, StwTick(), Frame(), StwTick();
     T(g_stwFault && StwSiteStock(0) && strstr(g_last, "back at"), "D16: off");
     g_dsFmt = 75, g_stwFault = 0, g_stwDev = NULL, g_planes = 0, StwTick(), Frame(), StwTick();
     T(g_stwFault && StwSiteStock(1), "no clip planes: off");
     g_planes = 6, g_stwFault = 0, g_stwDev = NULL, g_texN = 0, StwTick(), Frame();
     T(g_stwF.act && !g_stwFault, "a new device: on again");
-    {   // ---- a new device: the older one's patterns are given back once; one that is gone already is forgotten, not a fault of ours
-        struct Tex *was[STWX_N];
-        for (i = k = 0; i < STWX_N; ++i) was[i] = (struct Tex *)g_stwTex[i], k += was[i] && was[i]->ref == 1;
-        T(k == STWX_N, "each pattern is held once (%d of %d)", k, STWX_N);
+    {   // ---- a new device: the older one's pattern is given back once; one that is gone already is forgotten, not a fault of ours
+        struct Tex *const was = (struct Tex *)g_stwTex;
+        T(was && was->ref == 1, "the pattern is held once");
         g_stwDev = NULL, StwTick(), Frame();
-        for (i = k = 0; i < STWX_N; ++i) k += was[i]->ref == 0 && g_stwTex[i] && g_stwTex[i] != (void *)was[i];
-        T(k == STWX_N && g_stwF.act && !g_stwFault, "a new device: given back and made again (%d of %d)", k, STWX_N);
-        g_stwTex[0] = (void *)8, g_stwDev = NULL, StwTick(), Frame();
-        T(g_stwTex[0] && g_stwTex[0] != (void *)8 && g_stwF.act && !g_stwFault, "a pattern that is gone: forgotten");
+        T(was->ref == 0 && g_stwTex && g_stwTex != (void *)was && g_stwF.act && !g_stwFault, "a new device: given back and made again");
+        g_stwTex = (void *)8, g_stwDev = NULL, StwTick(), Frame();
+        T(g_stwTex && g_stwTex != (void *)8 && g_stwF.act && !g_stwFault, "a pattern that is gone: forgotten");
     }
     // ---- when it may be in
     g_ours = 0, StwTick(), T(!g_stwIn && StwSiteStock(0) && StwSiteStock(1), "another mod's camera: the game's bytes"), g_ours = 1;
@@ -731,11 +988,6 @@ int main(int argc, char **argv)
         g_rowGrey = 1, g_stepTo = 1;
         T(((int(__cdecl *)(BYTE *, int))(ULONG_PTR)row[0])(NULL, 0) == 1 && g_stwMode == STW_WIDE, "grey: no step"), g_rowGrey = 0;
     }
-    // ---- a door holds the eye, a wall does not, something loose holds it
-    {
-        const float pl[4] = { 0, 0, 1, 100 }, door[3] = { 260, -200, -100 }, wall[3] = { -200, -200, -100 }, loose[3] = { -200, -200, 300 }, lp[4] = { 0, 0, 1, -300 };
-        T(StwThing(NULL, door, pl) == 1 && StwThing(NULL, wall, pl) == 0 && StwThing(NULL, loose, lp) == 1, "door / wall / loose");
-    }
     // ---- other bytes: nothing is written, one line, off
     StwSet(STW_OFF, "test");
     ((BYTE *)0x424915)[1] = 0x11, g_pokes = g_anoms = 0, g_all[0] = 0, StwSet(STW_WIDE, "test"), StwTick(), StwTick();
@@ -745,6 +997,7 @@ int main(int argc, char **argv)
     T(g_stwRefused && !g_pokes && strstr(g_last, "Playable Eileen's hook"), "Playable Eileen's hook is named, and stays");
     Put(0x42490E, kStwSite[0].b, 5), g_stwRefused = 0;
     g_pokeFail = 1, StwTick(), g_pokeFail = 0, T(g_stwRefused && !g_stwIn && StwSiteStock(0) && StwSiteStock(1), "a write that fails: off");
+#endif
     printf("walls_host_test: %d checks, %d failed: %s\n", n, bad, bad ? "FAILED" : "PASSED");
     return bad != 0;
 }

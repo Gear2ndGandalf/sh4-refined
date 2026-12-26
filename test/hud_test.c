@@ -251,6 +251,31 @@ static void TestWord(void)
 // v3.88 P: the samples that are not the health plus. A stand-in for the game's gauge picture lies in memory as its file does
 static int SampleN(int page, int row) { int d = g_draws; g_lpage = page, g_cursor = row, ++g_fxFrame, g_got.n = g_got.nseg = 0, HudSampleDraw(); return g_draws == d + 1 ? g_got.n : -1; }
 static int Users(void) { int i, n = 0; for (i = 0; i < g_got.nseg; ++i) n += g_got.seg[i].tex == HST_USER; return n; }
+// v3.91 LOOK: the light of the sample after frames of 40 ms with the cursor on a row
+static double SampleLight(int row, int frames)
+{
+    double s = 0.0;
+    int i;
+    for (; frames > 0; --frames) Sleep(40), SampleN(LP_HUD, row);
+    for (i = 0; i < g_got.n; ++i) s += (g_got.v[i].c & 255) + (g_got.v[i].c >> 8 & 255) + (g_got.v[i].c >> 16 & 255);
+    return s;
+}
+static void TestSampleRow(void)      // the chosen row's own moment is there at once, then the round goes on
+{
+    static DWORD tab[7 * 8];
+    const LONG keep = g_hst[HUDR_CHARGE];
+    double still, charge, health;
+    Fresh(1), g_lpage = LP_HUD, g_fxFrame += 10;
+    tab[0] = (DWORD)(ULONG_PTR)HstIn0, tab[7 * 3] = (DWORD)(ULONG_PTR)kHstIn[HUDR_COLOUR], tab[7 * 5] = (DWORD)(ULONG_PTR)kHstIn[HUDR_CHARGE];
+    g_lpTable[LP_HUD] = tab, g_lpCount[LP_HUD] = 8;
+    still = SampleLight(0, 10), charge = SampleLight(5, 10);
+    CHECK(charge > 1.05 * still, "Charge Ring chosen: the ring is lit within half a second (%.0f, before %.0f)", charge, still);
+    health = SampleLight(3, 10);
+    CHECK(health < 0.97 * charge, "Health Colour chosen: full health, no charge (%.0f, with a charge %.0f)", health, charge);
+    charge = SampleLight(5, 1), charge = SampleLight(5, 9), g_hst[HUDR_CHARGE] = 1, still = SampleLight(5, 10);
+    CHECK(still > 0.0 && g_got.n > 0, "another value of the row: the sample goes on");
+    g_hst[HUDR_CHARGE] = keep, g_lpTable[LP_HUD] = NULL, g_lpCount[LP_HUD] = 0;
+}
 static void TestSamples(void)
 {
     static BYTE bank[0x400];
@@ -268,7 +293,15 @@ static void TestSamples(void)
     Fresh(1), g_olSrc[LP_HUD][6] = OLS_CURSE;
     plus = SampleN(LP_HUD, 0);
     g_hb[HB_K_CURSE] = HB_CMV_OFF, a = SampleN(LP_HUD, 6), g_hb[HB_K_CURSE] = HB_CMV_ON, b = SampleN(LP_HUD, 6), g_hb[HB_K_CURSE] = HB_CMV_WITH, c = SampleN(LP_HUD, 6);
-    CHECK(a > 0 && b > 0 && c > 0 && a != b && b != c && a != plus && b != plus, "Curse Meter chosen: a ring by its value (%d %d %d, plus %d)", a, b, c, plus);
+    // v3.91 LOOK (the user: "Colours and samples"): the row starts with a curse, so Always and With Curse begin alike; they differ in the round's empty stage
+    CHECK(a > 0 && b > 0 && c > 0 && a != b && b == c && a != plus && b != plus, "Curse Meter chosen: a ring by its value, with a curse at once (%d %d %d, plus %d)", a, b, c, plus);
+    {
+        PvwSet s;
+        float v[4];
+        int st[4], n, at;
+        PvwRead(&s, MPV_CURSE, DEV), n = PvwStages(s.th, v, st), at = (int)(PvwCurseFrom(s.th) * (float)n);
+        CHECK(n >= 2 && at > 0 && at < n && st[at] == 2 && v[at] > 0.0f, "the round starts at stage %d of %d", at, n);
+    }
     CHECK(SampleN(LP_HUD, 5) > 0 && g_got.n != c, "the row above: the plus again");
     g_hb[HB_K_BARS] = 0, a = SampleN(LP_HEALTHBARS, 0), g_hb[HB_K_BARS] = 1, b = SampleN(LP_HEALTHBARS, 0), g_hb[HB_K_BARS] = 2, c = SampleN(LP_HEALTHBARS, 1);
     CHECK(a > 0 && a < b && b < c, "Health Bars: Off, Locked Target, All Near (%d %d %d)", a, b, c);
@@ -332,6 +365,7 @@ static void TestValues(void)
     g_lpage = LP_HUDCOL, HudSampleDraw();
     CHECK(g_draws == i + 2, "drawn on HUD > Colours");
     TestSamples();                              // v3.88 P: Style Stock (no sample before), Curse Meter, Health Bars
+    TestSampleRow();                            // v3.91 LOOK
     g_lpage = LP_HUDCOL, i = g_draws - 2, *(int *)0x137F98C = 0x80, HudSampleDraw(), *(int *)0x137F98C = 0, g_atlas = 0, HudSampleDraw();
     CHECK(g_draws == i + 2, "not on a black page or without pictures");
 }
@@ -452,7 +486,7 @@ static int RowsB(const BYTE *w) { int r; for (r = 0; r < HUDR_N; ++r) if (HudRow
 static int Rows(const int *w) { int r; for (r = 0; r < HUDR_N; ++r) if (HudRowGet(r) != w[r]) { printf("  row %d is %s\n", r, HudRowWord(r, HudRowGet(r))); return 0; } return 1; }
 static void TestImport(void)
 {
-    static const int kUser[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1 }, kOther[HUDR_N] = { 2, 3, 0, 1, 3, 5, 1, 0, 1, 0 };
+    static const int kUser[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1, 6, 7, 0 }, kOther[HUDR_N] = { 2, 3, 0, 1, 3, 5, 1, 0, 1, 0, 8, 7, 0 };  // v3.91 LOOK: + the cursors (FF8000 is Own), HUD Look Own
     static const char *const kOwnRows = "[HUD]\nStyle=Grunge\nColour=Cyan\nOutline=Cyan\nChargeRingColour=Cyan\n";
     const HudHidden *h;
     char b[64];

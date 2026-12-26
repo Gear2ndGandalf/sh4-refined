@@ -14,9 +14,15 @@ enum { MOG_GP = 1, MOG_PC, MOG_FOG, MOG_FXR, MOG_PP, MOG_SUB, MOG_CAM, MOG_HB, M
 enum { MO_NC = MO(MOG_ONE, 0), MO_GT, MO_UB, MO_STACKS, MO_BELT, MO_SHINE, MO_PURSUIT, MO_REVEAL, MO_BAROP, MO_FILTER, MO_FSTR, MO_NOISE,
        MO_DOF, MO_SHEDGE, MO_SHDARK, MO_FOV, MO_FOVFP, MO_MOUSE, MO_MSENS, MO_SEE /* v3.89 W */, MO_FPS, MO_DIF, MO_VIB, MO_VOICE, MO_NIGHT, MO_SOUND,
        MO_VISION, MO_LOCKWALK, MO_MAP, MO_DISCARD, MO_RZMON, MO_RZITEMS, MO_OUTFIT, MO_BRIGHT, MO_CONTRAST, MO_HERWEAPON,
-       MO_WORLD, MO_PLACE, MO_AMOUNT, MO_ONE_END };
+       MO_WORLD, MO_PLACE, MO_AMOUNT,
+       // v3.91 ROWS: the Options rows that are now in this menu too (each through its owner's setter)
+       MO_OBSCURE, MO_OBREVEAL, MO_RZINCL, MO_SPAWNSITE, MO_ONEWPN, MO_LIMITS, MO_RZOUT, MO_REROLL, MO_NTYPE, MO_NCOLOUR, MO_GAUGE,
+       MO_ICONS, MO_BARPLACE, MO_MUSIC, MO_SFX, MO_WIDTH, MO_REVERB, MO_SUBS, MO_SPEED, MO_ANALOG, MO_VISDUR, MO_VISCOOL, MO_MENUSIZE, MO_ONE_END };
+static int MfSizeGet(void);                    // v3.91 ROWS: menu.inc: [Menu] Size in force, 0 = Auto, else 100 / 125 / 150
+static void MfSizeApply(int size, int save);   // v3.91 ROWS: menu.inc: the window at that size at once, staying under the pointer
+static const int kMrSize[4] = { 0, 100, 125, 150 };  // v3.91 ROWS: Menu Size's values; the ini holds the number
 // actions of this file, beside MQ_*; the arg of an action or list row = action << 16 | index
-enum { MRA_SEED = 100, MRA_PLACE_SAVE };  // v3.87 M2B: MRA_MORE (More in Options) is gone: it only closed the menu
+enum { MRA_SEED = 100, MRA_PLACE_SAVE, MRA_DEFEAT, MRA_CHB };  // v3.87 M2B: MRA_MORE (More in Options) is gone: it only closed the menu
 #define MA(a, i) ((a) << 16 | (i))
 
 // ---------------------------------------------------------------- the two lists as data
@@ -149,15 +155,24 @@ static int MrCount(int o)
     case MO_HERWEAPON: return 6;
     case MO_WORLD: return MR_WORLDS;
     case MO_PLACE: return MR_PLACES;
+    case MO_OBREVEAL: return OBR_N;  // v3.91 ROWS
+    case MO_REROLL: return RZR_N;
+    case MO_NTYPE: return kFxCount[FX_NTYPE];
+    case MO_NCOLOUR: return kFxCount[FX_NCOLOUR];
+    case MO_BARPLACE: return HBP_N;
+    case MO_VISDUR: return kSkCount[1];
+    case MO_VISCOOL: return kSkCount[2];
+    case MO_MENUSIZE: return 4;
     }
     return 2;  // the switches
 }
+static int MrCamSwitch(int i) { return i == CAMK_ENABLE || i == CAMK_INVERTX || i == CAMK_INVERTY || i == CAMK_FIXED || i == CAMK_WALLZOOM; }  // v3.91 ROWS: + Wall Zoom
 // the text in SH4Refined.ini for value v (the owner's table), or NULL = this setting has no key
 static const char *MrIniText(int o, float fv, char *b, size_t n)
 {
     const int g = o >> 8, i = o & 0xFF, v = MrIdx(fv);
-    static const char *const k01[2] = { "0", "1" };
-    if (g == MOG_CAM && i != CAMK_SIDE && i != CAMK_ENABLE && i != CAMK_INVERTX && i != CAMK_INVERTY && i != CAMK_FIXED) {
+    static const char *const k01[2] = { "0", "1" }, *const kSize[4] = { "0", "100", "125", "150" };
+    if (g == MOG_CAM && i != CAMK_SIDE && !MrCamSwitch(i)) {
         CamFmt(b, n, fv);  // the dials
         return b;
     }
@@ -165,7 +180,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
         sprintf_s(b, n, "%d %%", v);
         return b;
     }
-    if (o == MO_BAROP || o == MO_VOICE || o == MO_MSENS) {
+    if (o == MO_BAROP || o == MO_VOICE || o == MO_MSENS || o == MO_WIDTH) {
         sprintf_s(b, n, "%d", v);
         return b;
     }
@@ -176,8 +191,8 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MOG_FOG: return kFogRowWords[i][v];
     case MOG_FXR: return kFxrWords[i][v];
     case MOG_PP: return kPpName[i][v];
-    case MOG_SUB: return kSubName[i][v];
-    case MOG_HB: return kHbName[i][v];
+    case MOG_SUB: return kSubName[i][i == SUB_EDGE ? OfSubEdge(v) : v];  // v3.91 ROWS: v = Edge's place
+    case MOG_HB: return kHbName[i][i == HB_K_CURSE ? OfCurse(v) : v];  // v3.91 ORDER: v = the place
     case MOG_CAM:
         if (i != CAMK_SIDE) return k01[v];
         if (v >= kCamOptN[CAMR_SIDE]) return g_mrSideTxt;
@@ -191,7 +206,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MO_UB: return kUbName[v];
     case MO_STACKS: case MO_BELT: return kInvName[v];
     case MO_SHINE: return k01[v];
-    case MO_PURSUIT: return kEfPursuitName[v];
+    case MO_PURSUIT: return kEfPursuitName[OfFlip(v, EF_PURSUIT_N)];  // v3.91 ORDER
     case MO_REVEAL: return kFiModeName[v];
     case MO_FILTER: return kFxName[FX_FILTER][FxOrderAt(v)];
     case MO_FSTR: return kPvFsName[v];
@@ -214,6 +229,21 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MO_RZMON: return kRmMonName[kRmRowMode[v]];
     case MO_RZITEMS: return kRzItemsName[v];
     case MO_OUTFIT: sprintf_s(b, n, "%d", v - 1); return b;
+    case MO_OBSCURE: return kObName[v];  // v3.91 ROWS (Health Gauge .. Default Speed are the game's bytes: no key)
+    case MO_OBREVEAL: return kObRevName[v];
+    case MO_RZINCL: case MO_ONEWPN: return kRzKeepName[v];
+    case MO_SPAWNSITE: return kRzgName[v];
+    case MO_LIMITS: return kRzLimitsName[OfFlip(v, 2)];  // v = the place: Off, Safe
+    case MO_RZOUT: return kRzoName[v];
+    case MO_REROLL: return kRzRerollName[kRzRerollRow[v]];
+    case MO_NTYPE: return kFxName[FX_NTYPE][v];
+    case MO_NCOLOUR: return kFxName[FX_NCOLOUR][v];
+    case MO_BARPLACE: return kHbxPlIni[v];
+    case MO_REVERB: return kRzKeepName[v];  // Off / On
+    case MO_ANALOG: return kOmModeName[v];
+    case MO_VISDUR: return kSkDurIni[v];
+    case MO_VISCOOL: return kSkCoolIni[v];
+    case MO_MENUSIZE: return kSize[v];
     }
     return NULL;
 }
@@ -266,6 +296,23 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     case MO_RZMON: *sect = "Randomizer"; *key = kRzKey[RZS_MON]; return 1;
     case MO_RZITEMS: *sect = "Randomizer"; *key = kRzKey[RZS_ITEMS]; return 1;
     case MO_OUTFIT: *sect = "EileenOutfit"; *key = "Outfit"; return 1;
+    case MO_OBSCURE: *key = "ObscureVictims"; return 1;  // v3.91 ROWS
+    case MO_OBREVEAL: *key = "ObscureReveal"; return 1;
+    case MO_RZINCL: *sect = "Randomizer"; *key = kRzKey[RZS_INCL]; return 1;
+    case MO_SPAWNSITE: *sect = "Randomizer"; *key = kRzlKey[1]; return 1;
+    case MO_ONEWPN: *sect = "Randomizer"; *key = kRzKey[RZS_ONEWPN]; return 1;
+    case MO_LIMITS: *sect = "Randomizer"; *key = kRzKey[RZS_LIMITS]; return 1;
+    case MO_RZOUT: *sect = "Randomizer"; *key = kRzlKey[0]; return 1;
+    case MO_REROLL: *sect = "Randomizer"; *key = kRzKey[RZS_REROLL]; return 1;
+    case MO_NTYPE: *sect = "ScreenEffects"; *key = kFxIniKey[FX_NTYPE]; return 1;
+    case MO_NCOLOUR: *sect = "ScreenEffects"; *key = kFxIniKey[FX_NCOLOUR]; return 1;
+    case MO_BARPLACE: *key = kHbxKey[HBX_PLACE]; return 1;
+    case MO_WIDTH: *sect = "Sound"; *key = "Width"; return 1;
+    case MO_REVERB: *sect = "Sound"; *key = "Reverb"; return 1;
+    case MO_ANALOG: *sect = "Input"; *key = "OmniMove"; return 1;
+    case MO_VISDUR: *key = kSkIniKey[1]; return 1;
+    case MO_VISCOOL: *key = kSkIniKey[2]; return 1;
+    case MO_MENUSIZE: *sect = "Menu"; *key = "Size"; return 1;
     }
     return 0;
 }
@@ -274,14 +321,17 @@ static const char *MrWord(int o, int v)  // the word on the row: what the Option
     static char t[SH_DARK_N][8];
     static const char *const kOutfit[3] = { "Default", "Dress", "Nurse" },
                              *const kHerWeapon[6] = { "None", "Purse", "Nightstick", "Riding Crop", "Chain", "Submachine Gun" },
-                             *const kPlace[MR_PLACES] = { "1", "2", "3", "4", "5" };
+                             *const kPlace[MR_PLACES] = { "1", "2", "3", "4", "5" },
+                             *const kGameHud[2] = { OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS, OLW_INTERFACE_HEALTH_GAUGE_V_AUTO_HIDE },  // v3.91 ROWS
+                             *const kSpeed[2] = { OLW_CONTROLS_DEFAULT_SPEED_V_WALK, OLW_CONTROLS_DEFAULT_SPEED_V_RUN },
+                             *const kSize[4] = { "Auto", "100 %", "125 %", "150 %" };
     static char side[32];
     const int g = o >> 8, i = o & 0xFF;
     const char *w;
     if (v < 0 || v >= MrCount(o)) return "";
     if (g == MOG_HUD) return HudRowShown(i, HudSetTurn(i, v));  // v3.90 HUD: (the two dials show their number)
     if (g == MOG_PC) return kPcName[i][v];
-    if (g == MOG_HB) return i == HB_K_BARS ? OlShow(OLM_HEALTHBARS_HEALTH_BARS, kHbShown[i][v]) : kHbCmvShown[v];
+    if (g == MOG_HB) return i == HB_K_BARS ? OlShow(OLM_HEALTHBARS_HEALTH_BARS, kHbShown[i][v]) : kHbCmvShown[OfCurse(v)];  // v3.91 ORDER
     if (o == MO(MOG_CAM, CAMK_SIDE)) return v < kCamOptN[CAMR_SIDE] ? kCamOptName[CAMR_SIDE][v] : "Custom";
     switch (o) {
     case MO_DIF: return kDifName[v];
@@ -294,6 +344,9 @@ static const char *MrWord(int o, int v)  // the word on the row: what the Option
     case MO_VIB: return kVibName[v];
     case MO_VISION: return kSkShow[v];
     case MO_SHDARK: sprintf_s(t[v], sizeof t[v], "%d %%", kShDarkPct[v]); return t[v];
+    case MO_GAUGE: case MO_ICONS: return kGameHud[v];  // v3.91 ROWS
+    case MO_SPEED: return kSpeed[v];
+    case MO_MENUSIZE: return kSize[v];
     }
     w = MrIniText(o, (float)v, side, sizeof side);
     if (!w) return "";
@@ -302,6 +355,9 @@ static const char *MrWord(int o, int v)  // the word on the row: what the Option
     if (o == MO_FILTER) return OlShow(OLM_EFFECTS_FILTER, w);
     if (o == MO_NOISE) return OlShow(OLM_GRAIN_STRENGTH, w);
     if (o == MO_REVEAL) return OlShow(OLM_ENEMIES_REVEAL_METHOD, w);
+    if (o == MO(MOG_SUB, SUB_EDGE)) return OlShow(OLM_SUBTITLES_EDGE, w);  // v3.91 ROWS: Outline+Shadow shows Both
+    if (o == MO_VISDUR) return OlShow(OLM_SETUP_VISION_DURATION, w);
+    if (o == MO_VISCOOL) return OlShow(OLM_SETUP_VISION_COOLDOWN, w);
     return w;
 }
 static float MrFromIni(int o, const char *s)  // the row's value for an ini text; -1e9 = none (a test and the defaults read it)
@@ -310,8 +366,8 @@ static float MrFromIni(int o, const char *s)  // the row's value for an ini text
     const char *w;
     int v;
     const int g = o >> 8, i = o & 0xFF;
-    if (g == MOG_CAM && i != CAMK_SIDE && i != CAMK_ENABLE && i != CAMK_INVERTX && i != CAMK_INVERTY && i != CAMK_FIXED) return (float)atof(s);
-    if (o == MO_BAROP || o == MO_VOICE || o == MO_MSENS || o == MO(MOG_HUD, HUDR_SIZE) || o == MO(MOG_HUD, HUDR_OPAC)) return (float)atoi(s);
+    if (g == MOG_CAM && i != CAMK_SIDE && !MrCamSwitch(i)) return (float)atof(s);
+    if (o == MO_BAROP || o == MO_VOICE || o == MO_MSENS || o == MO_WIDTH || o == MO(MOG_HUD, HUDR_SIZE) || o == MO(MOG_HUD, HUDR_OPAC)) return (float)atoi(s);
     for (v = 0; v < MrCount(o); ++v)
         if ((w = MrIniText(o, (float)v, b, sizeof b)) != NULL && !_stricmp(w, s)) return (float)v;
     return -1e9f;
@@ -322,6 +378,10 @@ static float MrDefault(int o)  // the normal value: the one Refined writes into 
     int k;
     if (o == MO_DOF) return 0;     // not in kIniKeys (DofRowsMigrate): a new install starts with Off
     if (o == MO_AMOUNT) return 1;
+    // v3.91 ROWS: the game's own bytes: its default options block (0x5C5AF4: 9 = 1, 0x0A = 1, 0x0D = 10, 0x0E = 10, 0x12 = 1, 0x18 = 0)
+    if (o == MO_GAUGE || o == MO_ICONS || o == MO_SUBS) return 1;
+    if (o == MO_SPEED) return 0;
+    if (o == MO_MUSIC || o == MO_SFX) return 100;
     if (!MrKey(o, &sect, &key)) return -1e9f;
     for (k = 0; k < NKEYS; ++k)
         if (!strcmp(kIniKeys[k].section, sect) && !strcmp(kIniKeys[k].key, key)) return MrFromIni(o, kIniKeys[k].def);
@@ -350,15 +410,15 @@ static float MrGet(int o)
     case MOG_FOG: return (float)(FogRowGet(i) - (i == 2 && FogCustomNow()));  // v3.89 FB: Custom's colours have no "By Type" (MfPageBuild)
     case MOG_FXR: return (float)FxrGet(i);
     case MOG_PP: return (float)g_pp[i];
-    case MOG_SUB: return (float)g_sub[i];
-    case MOG_HB: return (float)g_hb[i];
+    case MOG_SUB: return (float)(i == SUB_EDGE ? OfSubEdge((int)g_sub[i]) : (int)g_sub[i]);  // v3.91 ROWS
+    case MOG_HB: return (float)(i == HB_K_CURSE ? OfCurse((int)g_hb[i]) : (int)g_hb[i]);  // v3.91 ORDER
     case MOG_CAM:
         if (i == CAMK_SIDE) {
             for (v = 0; v < kCamOptN[CAMR_SIDE]; ++v)
                 if (g_camRaw[i] == kCamOptVal[CAMR_SIDE][v]) return (float)v;
             return (float)(g_mrSideCustom ? kCamOptN[CAMR_SIDE] : 6);
         }
-        if (i == CAMK_ENABLE || i == CAMK_INVERTX || i == CAMK_INVERTY || i == CAMK_FIXED) return g_camRaw[i] != 0.0f ? 1.0f : 0.0f;
+        if (MrCamSwitch(i)) return g_camRaw[i] != 0.0f ? 1.0f : 0.0f;
         if (i == CAMK_FOV && g_camRaw[i] == 0.0f) return kCamDefault[i];  // 0 in the ini = the game's angle, no number: the dial rests at the normal one
         return g_camRaw[i];
     case MOG_HUD:
@@ -371,7 +431,7 @@ static float MrGet(int o)
     case MO_STACKS: return (float)g_invStSet;
     case MO_BELT: return (float)g_invTbSet;
     case MO_SHINE: return (float)g_sparkleOn;
-    case MO_PURSUIT: return (float)g_enmPursuit;
+    case MO_PURSUIT: return (float)OfFlip((int)g_enmPursuit, EF_PURSUIT_N);  // v3.91 ORDER
     case MO_REVEAL: return (float)g_fiMode;
     case MO_BAROP: return (float)HboPct(HbxGet(HBX_OPAC));
     case MO_FILTER: return (float)FxOrderPos((int)g_fx[FX_FILTER]);
@@ -409,8 +469,41 @@ static float MrGet(int o)
     case MO_WORLD: return (float)g_mrWorld;
     case MO_PLACE: return (float)g_mrPlace;
     case MO_AMOUNT: return (float)g_mrAmount;
+    case MO_OBSCURE: return (float)ObGetRaw();  // v3.91 ROWS
+    case MO_OBREVEAL: return (float)ObRevGet();
+    case MO_RZINCL: return (float)RzIncludeRoom();
+    case MO_SPAWNSITE: return g_rzgMode ? 1.0f : 0.0f;
+    case MO_ONEWPN: return g_rzOneWpn ? 1.0f : 0.0f;
+    case MO_LIMITS: return (float)OfFlip(RzLimitsOff(), 2);
+    case MO_RZOUT: return g_rzoMode ? 1.0f : 0.0f;
+    case MO_REROLL: return (float)RzRerollRowOf(RzRerollNow());
+    case MO_NTYPE: return (float)g_fx[FX_NTYPE];
+    case MO_NCOLOUR: return (float)g_fx[FX_NCOLOUR];
+    case MO_GAUGE: return CFG[9] ? 1.0f : 0.0f;
+    case MO_ICONS: return CFG[0x0A] ? 1.0f : 0.0f;
+    case MO_BARPLACE: return (float)HbxGet(HBX_PLACE);
+    case MO_MUSIC: case MO_SFX: v = CFG[o == MO_MUSIC ? 0x0D : 0x0E]; return (float)(10 * (v > 10 ? 10 : v));
+    case MO_WIDTH: return (float)(SndWidthGet() * SND_WIDTH_STEP);
+    case MO_REVERB: return g_sndReverb ? 1.0f : 0.0f;
+    case MO_SUBS: return CFG[0x12] ? 1.0f : 0.0f;
+    case MO_SPEED: return CFG[0x18] ? 1.0f : 0.0f;
+    case MO_ANALOG: return (float)OmGet();
+    case MO_VISDUR: return (float)g_skVal[1];
+    case MO_VISCOOL: return (float)g_skVal[2];
+    case MO_MENUSIZE: for (v = 3; v > 0 && kMrSize[v] != MfSizeGet(); --v) {} return (float)v;
     }
     return 0;
+}
+// v3.91 ROWS: Music / SFX Volume, as the game's own rows do it (0x524C00 / 0x524CD0): the byte 0 .. 10, then 0x524250(level) -> the
+// volume, set by 0x56D3A0 (music) / 0x56C470 (effects). Nothing is called while the level stays.
+static void MrVolume(int o, int percent)
+{
+    const int at = o == MO_MUSIC ? 0x0D : 0x0E, level = (percent + 5) / 10;
+    float v;
+    if (level < 0 || level > 10 || CFG[at] == (BYTE)level) return;
+    CFG[at] = (BYTE)level;
+    v = ((float(__cdecl *)(int))0x524250)(level);
+    ((void(__cdecl *)(float))(ULONG_PTR)(o == MO_MUSIC ? 0x56D3A0u : 0x56C470u))(v);
 }
 static void MrApply(int o, float fv, int save)  // the owner's setter; with save 0 g_iniFallback is up
 {
@@ -433,8 +526,8 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MOG_FOG: FogSetRow(i, v + (i == 2 && FogCustomNow()), save); return;
     case MOG_FXR: FxrSet(i, v, save); return;
     case MOG_PP: PpSet(i, v, save); return;
-    case MOG_SUB: SubSet(i, v); return;
-    case MOG_HB: GpLock(); HbSetLocked(i, v); GpUnlock(); return;
+    case MOG_SUB: SubSet(i, i == SUB_EDGE ? OfSubEdge(v) : v); return;  // v3.91 ROWS
+    case MOG_HB: GpLock(); HbSetLocked(i, i == HB_K_CURSE ? OfCurse(v) : v); GpUnlock(); return;  // v3.91 ORDER
     case MOG_CAM:
         if (!CamOurs()) return;
         t = MrIniText(o, fv, b, sizeof b);
@@ -460,7 +553,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
         GpUnlock();
         return;
     case MO_SHINE: SparkleUserChanged(v); return;
-    case MO_PURSUIT: GpLock(); EfSetLocked(v); GpUnlock(); return;
+    case MO_PURSUIT: GpLock(); EfSetLocked(OfFlip(v, EF_PURSUIT_N)); GpUnlock(); return;  // v3.91 ORDER
     case MO_REVEAL: GpLock(); FiSetLocked(v); GpUnlock(); return;
     case MO_BAROP: HbxSet(HBX_OPAC, (100 - v + 5) / 10, save); return;
     case MO_FILTER: FxSet(FX_FILTER, FxOrderAt(v)); return;
@@ -525,6 +618,28 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MO_WORLD: g_mrWorld = v; return;
     case MO_PLACE: g_mrPlace = v; return;
     case MO_AMOUNT: g_mrAmount = v; return;
+    case MO_OBSCURE: ObSet(v, from); return;  // v3.91 ROWS
+    case MO_OBREVEAL: ObRevSet(v, from); return;
+    case MO_RZINCL: GpLock(); RzSetLocked(RZS_INCL, v, from); GpUnlock(); return;
+    case MO_SPAWNSITE: GpLock(); RzlSetLocked(1, v); GpUnlock(); return;
+    case MO_ONEWPN: GpLock(); RzSetLocked(RZS_ONEWPN, v, from); GpUnlock(); return;
+    case MO_LIMITS: GpLock(); RzSetLocked(RZS_LIMITS, OfFlip(v, 2), from); GpUnlock(); return;
+    case MO_RZOUT: GpLock(); RzlSetLocked(0, v); GpUnlock(); return;
+    case MO_REROLL: GpLock(); RzSetLocked(RZS_REROLL, kRzRerollRow[v], from); GpUnlock(); return;
+    case MO_NTYPE: FxSet(FX_NTYPE, v); return;
+    case MO_NCOLOUR: FxSet(FX_NCOLOUR, v); return;
+    case MO_GAUGE: CFG[9] = (BYTE)v; return;  // the game's bytes: kept by the game when it writes its options (a save, leaving Options)
+    case MO_ICONS: CFG[0x0A] = (BYTE)v; return;
+    case MO_BARPLACE: HbxSet(HBX_PLACE, v, save); return;
+    case MO_MUSIC: case MO_SFX: MrVolume(o, v); return;
+    case MO_WIDTH: SndSetWidth((v + SND_WIDTH_STEP / 2) / SND_WIDTH_STEP * SND_WIDTH_STEP, from); return;
+    case MO_REVERB: SndSetReverb(v, from); return;
+    case MO_SUBS: CFG[0x12] = (BYTE)v; return;
+    case MO_SPEED: CFG[0x18] = (BYTE)v; return;
+    case MO_ANALOG: GpLock(); OmSetLocked(v, from); GpUnlock(); return;
+    case MO_VISDUR: GpLock(); SkSetLocked(1, v, from); GpUnlock(); return;
+    case MO_VISCOOL: GpLock(); SkSetLocked(2, v, from); GpUnlock(); return;
+    case MO_MENUSIZE: MfSizeApply(kMrSize[v], save); return;
     }
 }
 static void MrWaitSet(int w, int v, int save)  // v3.88 M: the menu is open: noted (and saved), not in force
@@ -544,7 +659,7 @@ static void MrSet(int o, float v, int save)
     char b[32];
     if (!(v > -1e6f && v < 1e6f)) return;  // (NaN too)
     if (o == MO_AMOUNT) v = v < 1 ? 1.0f : v > 99 ? 99.0f : v;
-    else if (o == MO_VOICE) v = v < 0 ? 0 : v > 100 ? 100.0f : v;
+    else if (o == MO_VOICE || o == MO_MUSIC || o == MO_SFX || o == MO_WIDTH) v = v < 0 ? 0 : v > 100 ? 100.0f : v;  // v3.91 ROWS
     else if (o == MO_BAROP) v = v < 10 ? 10.0f : v > 100 ? 100.0f : v;
     else if (o == MO_MSENS) v = v < CM_SENS_MIN ? (float)CM_SENS_MIN : v > CM_SENS_MAX ? (float)CM_SENS_MAX : v;
     else if (o >> 8 != MOG_CAM && o >> 8 != MOG_HUD && o != MO_BRIGHT && o != MO_CONTRAST &&
@@ -594,18 +709,20 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
         if (i == GP_REGEN) return RgRowModeNow() == RGR_PE ? "Playable Eileen heals her now." : NULL;
         if (i == GP_ECHON && g_echoReady && MrGet(MO(MOG_GP, GP_ECHO)) == 0.0f) return MrShort(kLkReason[LKR_ECHO]);
         ok = i == GP_MOVE ? g_moveOn : i == GP_MED ? g_medOn : i == GP_OHK ? g_ohkOn : i == GP_DP ? g_dpReady : i == GP_AI ? g_aiReady :
-             i == GP_ECHO || i == GP_ECHON ? g_echoReady : i == GP_FOLLOW ? g_enmFollowReady : i == GP_DROP ? g_dropReady : 1;
+             i == GP_ECHO || i == GP_ECHON ? g_echoReady : i == GP_FOLLOW ? g_enmFollowReady : i == GP_DROP ? g_dropReady :
+             i == GP_COPIES ? g_enmCopiesReady : i == GP_REVIVE ? g_enmReviveReady : 1;  // v3.91 ROWS
         return ok ? NULL : MrShort(OLW_NA_GAME);
     case MOG_PC: return g_pcOn[i] ? NULL : MrShort(OLW_NA_GAME);
     case MOG_FOG: return FogRowWhy(i);  // v3.89 FB: dof.inc
     case MOG_FXR: return FxrFogWhy(i);  // v3.89 FB: fxrows.inc
-    case MOG_PP: return g_ppDead || g_ppFailed[i] ? MrShort(OLW_OFF_SESSION) : NULL;
+    case MOG_PP: return g_ppDead || g_ppFailed[i] ? MrShort(OLW_OFF_SESSION) : i == PPE_BLOOM && PpBloomPitch() ? "Off in Pitch Black." : NULL;  // v3.91 GLOW
     case MOG_SUB: return g_subOn ? NULL : MrShort(OLW_NA_GAME);
     case MOG_CAM:
         if (!CamOurs()) return MrShort(OLW_CAM_PE);
+        if (i == CAMK_WALLMARGIN && LkRuleOn(LKR_CAM) && !LkRuleOn(LKR_MARGIN)) return MrShort(kLkReason[LKR_MARGIN]);  // v3.91 ROWS
         return i == CAMK_ENABLE || LkRuleOn(LKR_CAM) ? NULL : MrShort(kLkReason[LKR_CAM]);
     case MOG_HUD:
-        return HudSetGrey(i, HudRowGet(HUDR_STYLE)) ? "Needs a HUD Style." : NULL;
+        return HudRowWhy(i);  // v3.91 LOOK: + the cursor rows' reason (hudset.inc)
     case MOG_HB: return NULL;
     }
     switch (o) {
@@ -627,8 +744,8 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     case MO_FSTR:
         if (!LkRuleOn(LKR_FILTER)) return MrShort(kLkReason[LKR_FILTER]);
         return PvFsLocked((int)g_fx[FX_FILTER]) && g_pvFsFloorOn ? MrShort(OLW_FS_LOCKED_ULTRA) : NULL;
-    case MO_NOISE:
-        if (!g_fxOn) break;
+    case MO_NOISE: case MO_NTYPE: case MO_NCOLOUR:  // v3.91 ROWS
+        if (!g_fxOn) { ok = 0; break; }
         return LkRuleOn(LKR_GRAIN) ? NULL : MrShort(kLkReason[LKR_GRAIN]);
     case MO_DOF: return g_dofFailed ? MrShort(OLW_OFF_SESSION) : NULL;
     case MO_SHEDGE: case MO_SHDARK:
@@ -646,6 +763,17 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     case MO_BRIGHT: return McWhy(MC_BRIGHT);
     case MO_CONTRAST: return McWhy(MC_CONTRAST);
     case MO_HERWEAPON: return McWhy(MC_HER_WEAPON);
+    case MO_OBREVEAL: return ObGetRaw() ? NULL : MrShort(OLW_ENEMIES_SEEN_IN_VISIONS_GREY);  // v3.91 ROWS
+    case MO_RZINCL: case MO_REROLL: ok = RzAvail(); break;
+    case MO_SPAWNSITE: ok = RzgAvail(); break;
+    case MO_RZOUT: ok = RzoAvail(); break;
+    case MO_BARPLACE: return HbxBarsOff() ? OLW_HEALTHBARS_GREY : NULL;
+    case MO_WIDTH:
+        if (!g_sndPanOn) return MrShort(OLW_NA_SESSION);
+        return LkRuleOn(LKR_WIDTH) ? NULL : MrShort(kLkReason[LKR_WIDTH]);
+    case MO_REVERB: return g_sndRevOn && g_sndRevProbe != 0 ? NULL : MrShort(OLW_NA_SESSION);
+    case MO_ANALOG: ok = g_omReady; break;
+    case MO_VISDUR: case MO_VISCOOL: return !SkAvail() ? MrShort(OLW_NA_GAME) : g_skVal[0] ? NULL : OLW_SK_NEEDS_KEY;
     }
     return ok ? NULL : MrShort(OLW_NA_GAME);
 }
@@ -662,6 +790,8 @@ static const char *MrActWhy(int arg)
         m = RzGameMode();  // 0x13D1AA0: 1 and 2 = the One Weapon games, whose belt holds one weapon only
         if (m == 1 || m == 2) return "Not in One Weapon Mode.";
     }
+    if (a == MRA_DEFEAT) return McaActWhy(MCAQ_DEFEAT, 0);  // v3.91 CHA
+    if (a == MRA_CHB) return McbActWhy(i, 0);                // v3.91 CHB: Unlock Extras, Copy My Save
     return McActWhy(a, i);
 }
 
@@ -673,6 +803,11 @@ static const char *MrActWhy(int arg)
 #define MOS(l, h, p, w, o) MOR(l, h, p, MF_SWITCH, w, 0, 1, 1, 1, NULL, o)
 #define MOC(l, h, p, w, o) MOR(l, h, p, MF_CHOICE, w, 0, 0, 1, 1, NULL, o)
 #define MOA(l, h, p, w, f, a, i) { l, h, p, MF_ACTION, w, f, 0, 0, 0, 0, -1, NULL, NULL, NULL, MrActWhy, MA(a, i), NULL, 0, 0, 0 }
+#define MAR(l, h, p, k, w, lo, hi, st, big, def, un, id) { l, h, p, k, w, MFR_CHEAT, lo, hi, st, big, def, un, McaGet, McaSet, McaWhy, id, NULL, 0, 0, 0 }  // v3.91 CHA (menucheat_a.inc)
+#define MAS(l, h, p, w, id) MAR(l, h, p, MF_SWITCH, w, 0, 1, 1, 1, 0, NULL, id)
+#define MBR(l, h, p, k, w, lo, hi, st, big, def, id) { l, h, p, k, w, MFR_CHEAT, lo, hi, st, big, def, NULL, McbGet, McbSet, McbWhy, id, NULL, 0, 0, 0 }  // v3.91 CHB (menucheat_b.inc)
+#define MBS(l, h, p, w, id) MBR(l, h, p, MF_SWITCH, w, 0, 1, 1, 1, 0, id)
+#define MRH(l, p) { l, "", p, MF_HEAD, MF_NOW, 0, 0, 0, 1, 1, -1, NULL, NULL, NULL, NULL, 0, NULL, 0, 0, 0 }  // v3.91 TABS: a heading in a page's own rows
 #define GPO(i) MO(MOG_GP, i)
 #define PCO(i) MO(MOG_PC, i)
 #define CAMO(i) MO(MOG_CAM, i)
@@ -680,6 +815,7 @@ static const char *MrActWhy(int arg)
 static char g_mrPlaceHelp[61], g_mrGoHelp[61], g_mrBackHelp[61];
 // when = MF_ONCLOSE also stands for what is drawn, but not in the standing picture behind the menu (unit M2's verdict table): clocks that stand
 // (Death Presence, the lens, Echo Doubles, After Shock) and things the open menu hides (the haunting's tint, the belt, the icon, the curse rings).
+static const char *const kMrEnding[MCBE_N] = { "As Played", "Escape", "Mother", "Eileen's Death", "21 Sacraments" };  // v3.91 CHB
 static MfRow g_mrDef[] = {
     // Henry
     MCR("Damage Taken", "How hard hits hurt you. 0: they do not.", MFP_HENRY, MF_DIAL, MF_NOW, MFR_CHEAT, 0, 300, 10, 50, 100, "%", MC_TAKEN),
@@ -688,99 +824,160 @@ static MfRow g_mrDef[] = {
     MCR("Health", "Your health now.", MFP_HENRY, MF_BAR, MF_NOW, 0, 1, 100, 1, 10, 0, NULL, MC_HEALTH),
     MOA("Heal Now", "Fills your health.", MFP_HENRY, MF_NOW, 0, MQ_HEAL, 0),
     MCR("Full Health", "The most health you can have. Normal is 100.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 50, 500, 10, 50, 100, NULL, MC_FULL_HEALTH),
-    MOS("One-Hit Kill", OLW_COMBAT_ONE_HIT_KILL_D, MFP_HENRY, MF_NOW, GPO(GP_OHK)),
-    MOC("Walk Speed", OLW_PLAYER_MOVE_SPEED_D, MFP_HENRY, MF_NOW, GPO(GP_MOVE)),
-    MCR("Attack Speed", "How fast you swing. Very fast blows can miss.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 25, 250, 5, 25, 100, "%", MC_ATTACK),
     MOC("Regeneration", OLW_PLAYER_REGENERATION_D, MFP_HENRY, MF_NOW, GPO(GP_REGEN)),
-    MOC("Life Steal", OLW_COMBAT_LIFE_STEAL_D, MFP_HENRY, MF_NOW, PCO(PC_STEAL)),
-    MOC("Dark Pact", OLW_COMBAT_DARK_PACT_D, MFP_HENRY, MF_NOW, PCO(PC_PACT)),
-    MOC("Quick Charge", OLW_COMBAT_QUICK_CHARGE_D, MFP_HENRY, MF_NOW, PCO(PC_QC)),
-    MOC("Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, MFP_HENRY, MF_NOW, PCO(PC_GRAB)),
-    MOC("No Clip", OLW_PLAYER_NO_CLIP_D, MFP_HENRY, MF_NOW, MO_NC),
-    MOS("Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, MFP_HENRY, MF_NOW, MO_GT),
+    MOC("Walk Speed", OLW_PLAYER_MOVE_SPEED_D, MFP_HENRY, MF_NOW, GPO(GP_MOVE)),
     MCR("Player Size", "Looks only. Normal in Room 302 and in cutscenes.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 30, 300, 5, 25, 100, "%", MC_SIZE),
     MCS("Invisible Body", "You are not drawn. Enemies still find you.", MFP_HENRY, MF_NOW, MFR_CHEAT, MC_INVISIBLE),
+    MBS("Safe Room 302", "Hauntings in Room 302 do not hurt you.", MFP_HENRY, MF_NOW, MCB_SAFE302),  // v3.91 CHB
+    MOC("No Clip", OLW_PLAYER_NO_CLIP_D, MFP_HENRY, MF_NOW, MO_NC),
+    MOS("Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, MFP_HENRY, MF_NOW, MO_GT),
+    // Combat (v3.91 TABS)
+    MCR("Pistol Magazine", "Rounds in a magazine and in a box. A gun keeps its load.", MFP_COMBAT, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 10, NULL, MC_MAG_PISTOL),
+    MCR("Revolver Load", "Rounds in the revolver and in a box. A gun keeps its load.", MFP_COMBAT, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 6, NULL, MC_MAG_REVOLVER),
+    MCR("Rapid Fire", "How fast the pistol and the revolver shoot.", MFP_COMBAT, MF_DIAL, MF_NOW, MFR_CHEAT, 100, 900, 50, 100, 100, "%", MC_RAPID),
+    MAS("Hold to Fire", "Hold aim and attack: pistol and revolver keep firing.", MFP_COMBAT, MF_NOW, MCA_FIRE),  // v3.91 CHA
+    MOS("One-Hit Kill", OLW_COMBAT_ONE_HIT_KILL_D, MFP_COMBAT, MF_NOW, GPO(GP_OHK)),
+    MCR("Attack Speed", "How fast you swing. Very fast blows can miss.", MFP_COMBAT, MF_BAR, MF_NOW, MFR_CHEAT, 25, 250, 5, 25, 100, "%", MC_ATTACK),
+    MOC("Quick Charge", OLW_COMBAT_QUICK_CHARGE_D, MFP_COMBAT, MF_NOW, PCO(PC_QC)),
+    MOC("Life Steal", OLW_COMBAT_LIFE_STEAL_D, MFP_COMBAT, MF_NOW, PCO(PC_STEAL)),
+    MOC("Dark Pact", OLW_COMBAT_DARK_PACT_D, MFP_COMBAT, MF_NOW, PCO(PC_PACT)),
+    MOC("Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, MFP_COMBAT, MF_NOW, PCO(PC_GRAB)),
+    MOC("Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, MFP_COMBAT, MF_NOW, PCO(PC_AMMO)),
+    MOS("Unbreakable", OLW_COMBAT_UNBREAKABLE_D, MFP_COMBAT, MF_NOW, MO_UB),
+    MRH("Powers", MFP_COMBAT),
+    MOC("Death Presence", OLW_POWERS_DEATH_PRESENCE_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_DP)),
+    MOC("Echo Doubles", OLW_POWERS_ECHO_DOUBLES_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_ECHO)),
+    MOC("Echo Count", OLW_POWERS_ECHO_COUNT_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_ECHON)),
+    MOC("After Shock", OLW_POWERS_AFTER_SHOCK_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_AI)),
     // Items: the settings, then the give list (MfPageBuild)
-    MCR("Pistol Magazine", "Rounds in a magazine and in a box. A gun keeps its load.", MFP_ITEMS, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 10, NULL, MC_MAG_PISTOL),
-    MCR("Revolver Load", "Rounds in the revolver and in a box. A gun keeps its load.", MFP_ITEMS, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 6, NULL, MC_MAG_REVOLVER),
-    MCR("Rapid Fire", "How fast the pistol and the revolver shoot.", MFP_ITEMS, MF_DIAL, MF_NOW, MFR_CHEAT, 100, 900, 50, 100, 100, "%", MC_RAPID),
-    MOC("Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, MFP_ITEMS, MF_NOW, PCO(PC_AMMO)),
     MCS("Endless Healing", "Drinks, ampoules and kits are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_HEALING),
     MCS("Endless Candles", "Holy Candles are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_CANDLES),
     MCS("Endless Swords", "Swords of Obedience are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_SWORDS),
     MCS("Nobody Steals", "Nobody takes items away from you.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_NO_STEAL),
-    MOS("Unbreakable", OLW_COMBAT_UNBREAKABLE_D, MFP_ITEMS, MF_NOW, MO_UB),
     MOC("Medallion Lasts", OLW_COMBAT_MEDALLION_D, MFP_ITEMS, MF_NOW, GPO(GP_MED)),
     MOC("Supply Drops", OLW_DROPS_DROP_RATE_D, MFP_ITEMS, MF_NOW, GPO(GP_DROP)),
+    MBR("Drinks per Find", "How many Nutrition Drinks one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_DRINKS),  // v3.91 CHB
+    MBR("Ampoules per Find", "How many Ampoules one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_AMPOULES),  // v3.91 CHB
     MOS("Item Stacks", OLW_ITEMS_ITEM_STACKS_D, MFP_ITEMS, MF_ONCLOSE, MO_STACKS),
     MOS("Extended Toolbelt", OLW_ITEMS_TOOLBELT_D, MFP_ITEMS, MF_ONCLOSE, MO_BELT),
     MOS("Item Shine", OLW_ITEMS_ITEM_SHINE_D, MFP_ITEMS, MF_NOW, MO_SHINE),
+    MOS("Discard Broken", OLW_ITEMS_DISCARD_BROKEN_D, MFP_ITEMS, MF_NOW, MO_DISCARD),
     MOA("Storage Chest", "Opens the chest.", MFP_ITEMS, MF_ONCLOSE, MFR_QUEUED, MQ_CHEST, 0),
     MOR("How Many", "For the list below. Bullets come as boxes, not one by one.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, NULL, MO_AMOUNT),
     // Enemies (Health Bars and Bar Opacity are on the HUD page)
     MCR("Enemy Health", "How much enemies can take.", MFP_ENEMIES, MF_DIAL, MF_NEXTROOM, MFR_CHEAT, 10, 1000, 10, 100, 100, "%", MC_ENEMY_HP),
     MCS("Stand Still", "Enemies stop. You cannot hurt them meanwhile.", MFP_ENEMIES, MF_NOW, MFR_CHEAT, MC_STAND),
     MCS("Ignore Player", "Enemies do not notice you.", MFP_ENEMIES, MF_NOW, MFR_CHEAT, MC_IGNORE),
+    MAS("Hit Each Other", "Their blows hurt other enemies too. They still hunt you.", MFP_ENEMIES, MF_NOW, MCA_HITEACH),  // v3.91 CHA
+    MAR("Enemy Size", "How big enemies are. Their reach grows or shrinks too.", MFP_ENEMIES, MF_BAR, MF_ONCLOSE, 50, 200, 5, 25, 100, "%", MCA_ESIZE),  // v3.91 CHA
     MOC("Door Chase", OLW_ENEMIES_DOOR_CHASE_D, MFP_ENEMIES, MF_NOW, GPO(GP_FOLLOW)),
     MOC("Pursuit", OLW_ENEMIES_PURSUIT_D, MFP_ENEMIES, MF_NOW, MO_PURSUIT),
-    MOC("Death Presence", OLW_POWERS_DEATH_PRESENCE_D, MFP_ENEMIES, MF_ONCLOSE, GPO(GP_DP)),
     MOC("Reveal Method", OLW_ENEMIES_REVEAL_METHOD_D, MFP_ENEMIES, MF_NOW, MO_REVEAL),
+    MOC("Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, MFP_ENEMIES, MF_NEXTROOM, GPO(GP_COPIES)),  // v3.91 ROWS
+    MOC("Enemies Return", OLW_ENEMIES_ENEMIES_RETURN_D, MFP_ENEMIES, MF_NEXTROOM, GPO(GP_REVIVE)),  // v3.91 ROWS
+    MOS("Obscure Victims", OLW_ENEMIES_OBSCURE_VICTIMS_D, MFP_ENEMIES, MF_NOW, MO_OBSCURE),  // v3.91 ROWS
+    MOC("Seen in Visions", OLW_ENEMIES_SEEN_IN_VISIONS_D, MFP_ENEMIES, MF_NOW, MO_OBREVEAL),  // v3.91 ROWS
+    MOA("Defeat All", "Enemies here fall as your kills, not bosses or story ghosts.", MFP_ENEMIES, MF_ONCLOSE, MFR_QUEUED | MFR_ASK, MRA_DEFEAT, 0),  // v3.91 CHA
+    // Random (v3.91 TABS)
+    MOC("Random Items", "Other items than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZITEMS),
+    MOC("Random Enemies", "Other enemies than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZMON),
+    MOS("Room 302 Items", OLW_RANDO_INCLUDE_ROOM_D, MFP_RANDOM, MF_NEXTROOM, MO_RZINCL),  // v3.91 ROWS
+    MOS("Spawn Site", OLW_RANDO_SPAWN_SITE_D, MFP_RANDOM, MF_NEXTROOM, MO_SPAWNSITE),  // v3.91 ROWS
+    MOS("One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, MFP_RANDOM, MF_NEXTROOM, MO_ONEWPN),  // v3.91 ROWS
+    MOC("Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, MFP_RANDOM, MF_NEXTROOM, MO_LIMITS),  // v3.91 ROWS
+    MOC("Random Outfit", OLW_RANDO_EILEEN_OUTFIT_D, MFP_RANDOM, MF_NEXTROOM, MO_RZOUT),  // v3.91 ROWS
+    MOC("Reroll", OLW_RANDO_REROLL_D, MFP_RANDOM, MF_NEXTROOM, MO_REROLL),  // v3.91 ROWS
+    MBS("Random Music", "Each world plays another world's music.", MFP_RANDOM, MF_NEXTROOM, MCB_MUSIC),  // v3.91 CHB
+    MOA("New Seed", "Mixes the random items and enemies anew.", MFP_RANDOM, MF_NEXTROOM, 0, MRA_SEED, 0),
     // Camera
     MOR("Distance", OLW_CAMERA_DISTANCE_D, MFP_CAMERA, MF_DIAL, MF_NOW, 0, 2000, 25, 100, NULL, CAMO(CAMK_DISTANCE)),
     MOR("Height", OLW_CAMERA_HEIGHT_D, MFP_CAMERA, MF_DIAL, MF_NOW, 0, 600, 10, 50, NULL, CAMO(CAMK_HEIGHT)),
     MOR("Camera FOV", "View angle of the shoulder camera.", MFP_CAMERA, MF_DIAL, MF_NOW, 20, 120, 1, 10, "deg", CAMO(CAMK_FOV)),
     MOS("Shoulder Camera", OLW_CAMERA_CAMERA_MODE_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_ENABLE)),
     MOC("Side", OLW_CAMERA_SIDE_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_SIDE)),
-    MOC("See Through Walls", OLW_STEERING_SEE_THROUGH_WALLS_D, MFP_CAMERA, MF_NOW, MO_SEE),  // v3.89 W
     MOR("Look Down", OLW_CAMERA_TILT_DOWN_D, MFP_CAMERA, MF_BAR, MF_NOW, -68, 68, 1, 10, "deg", CAMO(CAMK_TILTDOWN)),
     MOR("Smoothing", "How softly the camera follows. Low is softer.", MFP_CAMERA, MF_BAR, MF_NOW, 0.01f, 1, 0.01f, 0.1f, NULL, CAMO(CAMK_SMOOTHING)),
+    MOC("World FOV", OLW_CONTROLS_WORLD_FOV_D, MFP_CAMERA, MF_NOW, MO_FOV),
+    MOC("Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_D, MFP_CAMERA, MF_NOW, MO_FOVFP),
+    MOS("Fixed Cameras", OLW_CAMERA_FIXED_ANGLES_D, MFP_CAMERA, MF_ONCLOSE, CAMO(CAMK_FIXED)),
+    // (no Freeze Camera: unit M4 did not find it safe, MC_FREEZE_CAM has no row)
+    MCS("No Run Zoom", "The game's cameras do not zoom when you run.", MFP_CAMERA, MF_NOW, MFR_CHEAT, MC_NO_RUN_ZOOM),
+    MAR("Game Cam Distance", "How far the game's own following cameras stand.", MFP_CAMERA, MF_BAR, MF_ONCLOSE, 30, 400, 10, 50, 100, "%", MCA_CAMDIST),  // v3.91 CHA
+    MRH("Walls", MFP_CAMERA),
+    MOC("See Through Walls", OLW_STEERING_SEE_THROUGH_WALLS_D, MFP_CAMERA, MF_NOW, MO_SEE),  // v3.89 W
+    MOS("Wall Zoom", OLW_STEERING_WALL_ZOOM_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_WALLZOOM)),  // v3.91 ROWS
+    MOR("Wall Margin", OLW_STEERING_WALL_MARGIN_D, MFP_CAMERA, MF_BAR, MF_NOW, 0, 200, 10, 50, NULL, CAMO(CAMK_WALLMARGIN)),  // v3.91 ROWS
+    MRH("Steering", MFP_CAMERA),
     MOR("Turn Speed", OLW_STEERING_TURN_SPEED_D, MFP_CAMERA, MF_BAR, MF_NOW, 0, 1, 0.01f, 0.1f, NULL, CAMO(CAMK_TURNSPEED)),
     MOR("Tilt Speed", OLW_STEERING_TILT_SPEED_D, MFP_CAMERA, MF_BAR, MF_NOW, 0, 1, 0.01f, 0.1f, NULL, CAMO(CAMK_TILTSPEED)),
     MOS("Invert Sideways", OLW_STEERING_INVERT_TURN_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_INVERTX)),
     MOS("Invert Up/Down", OLW_STEERING_INVERT_TILT_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_INVERTY)),
     MOS("Mouse Camera", OLW_STEERING_MOUSE_CAMERA_D, MFP_CAMERA, MF_NOW, MO_MOUSE),
     MOR("Mouse Speed", OLW_STEERING_MOUSE_SENSITIVITY_D, MFP_CAMERA, MF_BAR, MF_NOW, CM_SENS_MIN, CM_SENS_MAX, 1, 5, NULL, MO_MSENS),
-    MOS("Fixed Cameras", OLW_CAMERA_FIXED_ANGLES_D, MFP_CAMERA, MF_ONCLOSE, CAMO(CAMK_FIXED)),
-    MOC("World FOV", OLW_CONTROLS_WORLD_FOV_D, MFP_CAMERA, MF_NOW, MO_FOV),
-    MOC("Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_D, MFP_CAMERA, MF_NOW, MO_FOVFP),
-    // (no Freeze Camera: unit M4 did not find it safe, MC_FREEZE_CAM has no row)
-    MCS("No Run Zoom", "The game's cameras do not zoom when you run.", MFP_CAMERA, MF_NOW, MFR_CHEAT, MC_NO_RUN_ZOOM),
     // Picture
     MOR("Brightness", "The notch is your Options setting.", MFP_PICTURE, MF_DIAL, MF_NOW, 60, 255, 1, 10, NULL, MO_BRIGHT),
     MOR("Contrast", "The notch is your Options setting.", MFP_PICTURE, MF_DIAL, MF_NOW, 40, 255, 1, 10, NULL, MO_CONTRAST),
     MOC("Filter", OLW_EFFECTS_FILTER_D, MFP_PICTURE, MF_NOW, MO_FILTER),
     MOC("Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, MFP_PICTURE, MF_NOW, MO_FSTR),
     MOC("Darkness", OLW_SETUP_DARKNESS_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_DARK)),
+    MOC("Lantern", OLW_SETUP_LANTERN_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LANT)),  // v3.91 LANT
     MOC("Bloom", OLW_EFFECTS_BLOOM_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_BLOOM)),
     MOC("Colour Grade", OLW_EFFECTS_COLOUR_GRADE_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_GRADE)),
-    MOS("Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, MFP_PICTURE, MF_ONCLOSE, MO(MOG_PP, PPE_LENS)),
-    MOC("Fog", OLW_FOG_FOG_D, MFP_PICTURE, MF_NOW, MO(MOG_FOG, 0)),
-    MOC("Fog Density", OLW_FOG_DENSITY_D, MFP_PICTURE, MF_NOW, MO(MOG_FOG, 1)),
-    MOC("Fog Colour", OLW_FOG_COLOUR_D, MFP_PICTURE, MF_NOW, MO(MOG_FOG, 2)),
-    MOC("Fog Scatter", OLW_FOG_SCATTER_D, MFP_PICTURE, MF_NOW, MO(MOG_FOG, 3)),
-    MOC("Fog Style", OLW_FOG_COMPLEX_FOG_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_STYLE)),
-    MOC("Fog Wisps", OLW_FOG_WISPS_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_WISPS)),
-    MOC("Ground Fog", OLW_FOG_GROUND_FOG_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_GROUND)),
-    MCR("Game's Own Fog", "The fog the game itself puts in some rooms.", MFP_PICTURE, MF_SWITCH, MF_NOW, MFR_CHEAT, 0, 1, 1, 1, 1, NULL, MC_GAME_FOG),
     MOC("Depth of Field", OLW_DOF_IN_PLAY_D, MFP_PICTURE, MF_NOW, MO_DOF),
+    MOS("Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, MFP_PICTURE, MF_ONCLOSE, MO(MOG_PP, PPE_LENS)),
+    MCS("No Haunting Tint", "Hauntings do not colour the picture. They still hurt.", MFP_PICTURE, MF_ONCLOSE, MFR_CHEAT, MC_NO_TINT),
+    MRH("Shadows", MFP_PICTURE),
     MOC("Shadow Edge", "Hard or soft edges of the shadows.", MFP_PICTURE, MF_NOW, MO_SHEDGE),
     MOC("Shadow Darkness", "How dark shadows are.", MFP_PICTURE, MF_NOW, MO_SHDARK),
+    MRH("Film grain", MFP_PICTURE),
     MOC("Noise Strength", OLW_GRAIN_STRENGTH_D, MFP_PICTURE, MF_NOW, MO_NOISE),
-    MCS("No Haunting Tint", "Hauntings do not colour the picture. They still hurt.", MFP_PICTURE, MF_ONCLOSE, MFR_CHEAT, MC_NO_TINT),
+    MOC("Grain Type", OLW_GRAIN_GRAIN_TYPE_D, MFP_PICTURE, MF_NOW, MO_NTYPE),  // v3.91 ROWS
+    MOC("Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, MFP_PICTURE, MF_NOW, MO_NCOLOUR),  // v3.91 ROWS
+    // Fog (v3.91 TABS)
+    MOC("Fog", OLW_FOG_FOG_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 0)),
+    MOC("Fog Density", OLW_FOG_DENSITY_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 1)),
+    MOC("Fog Colour", OLW_FOG_COLOUR_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 2)),
+    MOC("Fog Scatter", OLW_FOG_SCATTER_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 3)),
+    MOC("Fog Style", OLW_FOG_COMPLEX_FOG_D, MFP_FOG, MF_NOW, MO(MOG_FXR, FXR_STYLE)),
+    MOC("Fog Wisps", OLW_FOG_WISPS_D, MFP_FOG, MF_NOW, MO(MOG_FXR, FXR_WISPS)),
+    MOC("Ground Fog", OLW_FOG_GROUND_FOG_D, MFP_FOG, MF_NOW, MO(MOG_FXR, FXR_GROUND)),
+    MCR("Game's Own Fog", "The fog the game itself puts in some rooms.", MFP_FOG, MF_SWITCH, MF_NOW, MFR_CHEAT, 0, 1, 1, 1, 1, NULL, MC_GAME_FOG),
     // HUD
     MOR("HUD Size", "How big the health and the rings are.", MFP_HUD, MF_DIAL, MF_NOW, 50, 200, 25, 25, "%", HUDO(HUDR_SIZE)),
     MOR("HUD Opacity", "How solid the HUD is.", MFP_HUD, MF_DIAL, MF_NOW, 10, 100, 10, 20, "%", HUDO(HUDR_OPAC)),
     MOR("Bar Opacity", "How solid the enemies' health bars are.", MFP_HUD, MF_DIAL, MF_NOW, 10, 100, 10, 20, "%", MO_BAROP),
+    MOC("HUD Look", "Style, colours and opacity at once. Own = your own.", MFP_HUD, MF_NOW, HUDO(HUDR_LOOK)),  // v3.91 LOOK
     MOC("HUD Style", "The look of the HUD.", MFP_HUD, MF_NOW, HUDO(HUDR_STYLE)),
     MOC("Health Colour", "The colour of your health.", MFP_HUD, MF_NOW, HUDO(HUDR_COLOUR)),
     MOC("Outline Colour", "The colour of the HUD's outline.", MFP_HUD, MF_NOW, HUDO(HUDR_LINE)),
     MOC("Ring Colour", "The colour of the charge ring.", MFP_HUD, MF_NOW, HUDO(HUDR_RING)),
     MOC("Charge Ring", "When the ring for charged swings shows.", MFP_HUD, MF_NOW, HUDO(HUDR_CHARGE)),
     MOC("Regen Effect", "A soft pulse while your health comes back.", MFP_HUD, MF_NOW, HUDO(HUDR_REGEN)),
-    MOC("Belt Colours", "The Toolbelt's frames by kind of item.", MFP_HUD, MF_ONCLOSE, HUDO(HUDR_BELT)),
-    MOC("Examine Icon", "What shows when you can look at something.", MFP_HUD, MF_ONCLOSE, HUDO(HUDR_EYE)),
     MOC("Curse Meter", OLW_HUD_CURSE_METER_D, MFP_HUD, MF_NOW, MO(MOG_HB, HB_K_CURSE)),
+    MOC("Health Gauge", "Auto Hide shows it when needed. Kept with your next save.", MFP_HUD, MF_ONCLOSE, MO_GAUGE),  // v3.91 ROWS
+    MOC("Item Icons", "The item icons on screen. Kept with your next save.", MFP_HUD, MF_ONCLOSE, MO_ICONS),  // v3.91 ROWS
+    MOC("Belt Colours", "The Toolbelt's frames by kind of item.", MFP_HUD, MF_ONCLOSE, HUDO(HUDR_BELT)),
+    MOC("Weapon Cursor", "The belt cursor's colour on a weapon.", MFP_HUD, MF_ONCLOSE, HUDO(HUDR_WCUR)),  // v3.91 LOOK
+    MOC("Item Cursor", "The belt cursor's colour on an item.", MFP_HUD, MF_ONCLOSE, HUDO(HUDR_ICUR)),  // v3.91 LOOK
+    MOC("Examine Icon", "What shows when you can look at something.", MFP_HUD, MF_ONCLOSE, HUDO(HUDR_EYE)),
+    MBS("Hide HUD", "Health, belt and icons are not drawn. For pictures.", MFP_HUD, MF_NOW, MCB_HIDEHUD),  // v3.91 CHB
+    MRH("Enemies' bars", MFP_HUD),
     MOC("Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, MFP_HUD, MF_NOW, MO(MOG_HB, HB_K_BARS)),
+    MOC("Bar Place", "Where the enemies' health bars are drawn.", MFP_HUD, MF_NOW, MO_BARPLACE),  // v3.91 ROWS
+    // Sound (v3.91 TABS)
+    MOR("Music Volume", "Music volume. Kept with your next save.", MFP_SOUND, MF_DIAL, MF_NOW, 0, 100, 10, 20, "%", MO_MUSIC),  // v3.91 ROWS
+    MOR("SFX Volume", "Effects volume. Kept with your next save.", MFP_SOUND, MF_DIAL, MF_NOW, 0, 100, 10, 20, "%", MO_SFX),  // v3.91 ROWS
+    MOR("Voice Volume", OLW_SOUND_VOICE_VOLUME_D, MFP_SOUND, MF_DIAL, MF_NOW, 0, 100, SND_VOICE_STEP, 20, "%", MO_VOICE),
+    MOC("Sound Output", OLW_SOUND_SOUND_MODE_D, MFP_SOUND, MF_NOW, MO_SOUND),
+    MOC("Night Mode", OLW_SOUND_NIGHT_MODE_D, MFP_SOUND, MF_NOW, MO_NIGHT),
+    MOR("Stereo Width", OLW_SOUND_STEREO_WIDTH_D, MFP_SOUND, MF_BAR, MF_NOW, 0, 100, SND_WIDTH_STEP, 20, "%", MO_WIDTH),  // v3.91 ROWS
+    MOS("Room Reverb", OLW_SOUND_ROOM_REVERB_D, MFP_SOUND, MF_NOW, MO_REVERB),  // v3.91 ROWS
+    MRH("Subtitles", MFP_SOUND),
+    MOS("Subtitles", "Subtitles on or off. Kept with your next save.", MFP_SOUND, MF_NOW, MO_SUBS),  // v3.91 ROWS
+    MOC("Subtitle Size", OLW_SUBTITLES_SIZE_D, MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_SIZE)),
+    MOC("Subtitle Colour", "The colour of the subtitles.", MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_COLOUR)),
+    MOC("Subtitle Edge", OLW_SUBTITLES_EDGE_D, MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_EDGE)),  // v3.91 ROWS
+    MOC("Subtitle Box", OLW_SUBTITLES_BOX_D, MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_BOX)),  // v3.91 ROWS
     // Travel: the places, then World with its rooms right below (MfPageBuild)
     MOC("Place", g_mrPlaceHelp, MFP_TRAVEL, MF_NOW, MO_PLACE),
     MOA("Remember Here", "Keeps this spot as the chosen place.", MFP_TRAVEL, MF_NOW, 0, MRA_PLACE_SAVE, 0),
@@ -795,26 +992,25 @@ static MfRow g_mrDef[] = {
     MCS("She Follows", "Eileen comes along even when she is far away.", MFP_EILEEN, MF_NEXTROOM, MFR_CHEAT, MC_HER_FOLLOWS),
     MOC("Her Weapon", "What Eileen holds. She takes it when she is free.", MFP_EILEEN, MF_ONCLOSE, MO_HERWEAPON),
     MOC("Her Outfit", "Default: the game decides. The Randomizer can overrule it.", MFP_EILEEN, MF_ONCLOSE, MO_OUTFIT),
-    // Settings
+    // Settings (Menu Size first: a second click finds it again after the window changed)
+    MOC("Menu Size", "Size of this window. Auto: larger below 720 lines.", MFP_SETTINGS, MF_NOW, MO_MENUSIZE),  // v3.91 ROWS
     MOC("Frame Rate", "More is smoother. Above 60 needs a fast PC.", MFP_SETTINGS, MF_ONCLOSE, MO_FPS),
     { "Difficulty", OLW_COMBAT_DIFFICULTY_D, MFP_SETTINGS, MF_CHOICE, MF_NOW, MFR_ASK, 0, 0, 1, 1, MR_NO, NULL, MrGet, MrSet, MrWhy, MO_DIF, NULL, 0, 0, 0 },
-    MOC("Subtitle Size", OLW_SUBTITLES_SIZE_D, MFP_SETTINGS, MF_NOW, MO(MOG_SUB, SUB_SIZE)),
-    MOC("Subtitle Colour", "The colour of the subtitles.", MFP_SETTINGS, MF_NOW, MO(MOG_SUB, SUB_COLOUR)),
-    MOC("Vibration", OLW_CONTROLS_VIBRATION_D, MFP_SETTINGS, MF_NOW, MO_VIB),
-    MOR("Voice Volume", OLW_SOUND_VOICE_VOLUME_D, MFP_SETTINGS, MF_BAR, MF_NOW, 0, 100, SND_VOICE_STEP, 20, "%", MO_VOICE),
-    MOC("Night Mode", OLW_SOUND_NIGHT_MODE_D, MFP_SETTINGS, MF_NOW, MO_NIGHT),
-    MOC("Sound Output", OLW_SOUND_SOUND_MODE_D, MFP_SETTINGS, MF_NOW, MO_SOUND),
-    MOC("Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, MFP_SETTINGS, MF_NOW, MO_VISION),
+    MCS("Keep Cheats", "This menu's cheats stay on at the next start.", MFP_SETTINGS, MF_NEXTSTART, 0, MC_KEEP),
+    MRH("Controls", MFP_SETTINGS),
+    MOC("Vibration", "Pad rumble. Low is the game's. Off: kept at your next save.", MFP_SETTINGS, MF_NOW, MO_VIB),  // v3.91 ROWS: Off is the game's byte
     MOS("Lock-On Walk", OLW_COMBAT_LOCK_ON_WALK_D, MFP_SETTINGS, MF_NOW, MO_LOCKWALK),
     MOS("Map Shortcut", OLW_CONTROLS_MAP_SHORTCUT_D, MFP_SETTINGS, MF_NOW, MO_MAP),
-    MOS("Discard Broken", OLW_ITEMS_DISCARD_BROKEN_D, MFP_SETTINGS, MF_NOW, MO_DISCARD),
-    MOC("Echo Doubles", OLW_POWERS_ECHO_DOUBLES_D, MFP_SETTINGS, MF_ONCLOSE, GPO(GP_ECHO)),
-    MOC("Echo Count", OLW_POWERS_ECHO_COUNT_D, MFP_SETTINGS, MF_ONCLOSE, GPO(GP_ECHON)),
-    MOC("After Shock", OLW_POWERS_AFTER_SHOCK_D, MFP_SETTINGS, MF_ONCLOSE, GPO(GP_AI)),
-    MOC("Random Enemies", "Other enemies than usual in each room.", MFP_SETTINGS, MF_NEXTROOM, MO_RZMON),
-    MOC("Random Items", "Other items than usual in each room.", MFP_SETTINGS, MF_NEXTROOM, MO_RZITEMS),
-    MOA("New Seed", "Mixes the random items and enemies anew.", MFP_SETTINGS, MF_NEXTROOM, 0, MRA_SEED, 0),
-    MCS("Keep Cheats", "This menu's cheats stay on at the next start.", MFP_SETTINGS, MF_NEXTSTART, 0, MC_KEEP),
+    MOC("Default Speed", "Walk or run when you move. Kept with your next save.", MFP_SETTINGS, MF_NOW, MO_SPEED),  // v3.91 ROWS
+    MOS("Analog Movement", OLW_CONTROLS_ANALOG_MOVEMENT_D, MFP_SETTINGS, MF_NOW, MO_ANALOG),  // v3.91 ROWS
+    MRH("Vision key", MFP_SETTINGS),
+    MOC("Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, MFP_SETTINGS, MF_NOW, MO_VISION),
+    MOC("Vision Duration", "How long the key's vision lasts, from its next use.", MFP_SETTINGS, MF_NOW, MO_VISDUR),  // v3.91 ROWS
+    MOC("Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, MFP_SETTINGS, MF_NOW, MO_VISCOOL),  // v3.91 ROWS
+    MRH("Story and save", MFP_SETTINGS),  // v3.91 CHB
+    { "Choose Ending", "Set it before the last fight ends. Your save counts it.", MFP_SETTINGS, MF_CHOICE, MF_NOW, MFR_CHEAT, 0, MCBE_N - 1, 1, 1, 0, NULL, McbGet, McbSet, McbWhy, MCB_ENDING, kMrEnding, MCBE_N, 0, 0 },
+    MOA("Unlock Extras", "Nurse and second outfit, All Weapons. Copies the save first.", MFP_SETTINGS, MF_NOW, MFR_CHEAT | MFR_ASK, MRA_CHB, MCBQ_UNLOCK),
+    MOA("Copy My Save", "Keeps a copy of your save file next to it.", MFP_SETTINGS, MF_NOW, 0, MRA_CHB, MCBQ_COPY),
 };
 #define MR_DEFS ((int)(sizeof g_mrDef / sizeof g_mrDef[0]))
 static int g_mrFirst[MFP_N], g_mrCount[MFP_N];  // each page's part of g_mrDef
@@ -899,9 +1095,26 @@ static void MrPlaceTexts(void)  // the lines of Place, Go to Place and Go Back
 }
 
 // ---------------------------------------------------------------- the contract
+// v3.91 TABS: once, at the first opening after the update, the bottom line names the new tabs. [Menu] TabsSeen (hidden) keeps that it was said.
+static int g_mrTabsDone;
+static void MrTabsSeen(void)
+{
+    if (!g_iniFallback && !WritePrivateProfileStringA("Menu", "TabsSeen", "1", g_iniPath))
+        Log("floating menu: [Menu] TabsSeen could not be saved (error %lu): the notice of the new tabs comes again", GetLastError());
+}
+static void MrTabsNotice(void)
+{
+    char b[8];
+    if (g_mrTabsDone || !MfOpen()) return;
+    g_mrTabsDone = 1;
+    GetPrivateProfileStringA("Menu", "TabsSeen", "0", b, sizeof b, g_iniPath);
+    if (b[0] == '1') return;
+    MfSay("New tabs: Combat, Random, Fog, Sound.");
+    MrTabsSeen();
+}
 static void MfRowsInit(void)
 {
-    static const char *pool[384];
+    static const char *pool[512];  // v3.91 TABS: room for the rows this version adds
     static int used;
     int i, v, n;
     if (used) return;
@@ -926,15 +1139,18 @@ static void MfRowsInit(void)
         if (r->def < r->lo || r->def > r->hi) r->def = r->lo - 1;  // none (World, Place, Difficulty)
         if (r->arg >> 8 == MOG_CAM)  // two notches: what the Options row offers
             for (v = 0; v < CAMR_N; ++v)
-                if (kCamRowKey[v] == (r->arg & 0xFF) && CamIsRange(v)) r->mark0 = kCamLo[v], r->mark1 = kCamHi[v];
+                if (kCamRowKey[v] == (r->arg & 0xFF) && CamIsRange(v) && (kCamLo[v] > r->lo || kCamHi[v] < r->hi))  // v3.91 ROWS: none for Wall Margin
+                    r->mark0 = kCamLo[v], r->mark1 = kCamHi[v];
     }
     MfPageBuild(MFP_ITEMS);
     MfPageBuild(MFP_TRAVEL);
+    if (g_iniCreated) MrTabsSeen();  // v3.91 TABS: a new install has no old tabs to be told about
 }
 static void MfPageBuild(int page)
 {
     int i, v, d;
     if (page < 0 || page >= MFP_N) return;
+    MrTabsNotice();  // v3.91 TABS: (the first page built while the menu is open: MhBegin)
     // v3.88 M: every changed choice builds its page again: what is chosen but not saved yet (Frame Rate, Her Weapon, a Side beside Custom) stays then
     if (!MfEditPending()) g_mrPendFps = g_mrPendDif = g_mrPendWeapon = -1;  // a question that was answered with No leaves nothing behind
     if (page == MFP_CAMERA && !MfEditPending()) {        // a Side of the ini that is none of the words stays reachable while the page is open
@@ -953,7 +1169,7 @@ static void MfPageBuild(int page)
         MrPlaceTexts();
     }
     if (page == MFP_ITEMS) MrBuildItems();
-    d = page == MFP_ITEMS ? DifRead() : 0;
+    d = page == MFP_COMBAT ? DifRead() : 0;  // v3.91 TABS: the magazines' tab
     for (i = 0; i < g_mrCount[page]; ++i) {
         MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
         if (r->get == MrGet && (r->arg == CAMO(CAMK_SIDE) || r->arg == MO_FPS)) {
@@ -970,6 +1186,7 @@ static void MfPageBuild(int page)
             if (!s_all) s_all = r->names;
             r->names = s_all + cu, r->count = MrCount(r->arg) - cu, r->hi = (float)(r->count - 1), r->def = MrDefault(r->arg) - (float)cu;
         }
+        if (r->get == MrGet && (r->arg == HUDO(HUDR_WCUR) || r->arg == HUDO(HUDR_ICUR))) r->count = HudRowOffers(r->arg & 0xFF), r->hi = (float)(r->count - 1);  // v3.91 LOOK
         if (r->get == MrGet && (r->arg == MO_BRIGHT || r->arg == MO_CONTRAST)) r->def = (float)MrPicGame(r->arg == MO_BRIGHT);
         if (r->get == McGet && r->arg == MC_MAG_PISTOL)  // the game's own magazine: 12 on Easy, 10 on Normal, 8 on Hard (the revolver: always 6)
             r->def = d == 1 ? 12.0f : d == 3 ? 8.0f : 10.0f;
@@ -1027,6 +1244,11 @@ static int MfRowAct(const MfRow *r)
         MfSay(g_mrPlaceHelp);
         return 1;
     case MQ_HEAL: return McAct(MQ_HEAL, 0, 0);
+    case MRA_DEFEAT:  // v3.91 CHA: runs after the menu has closed (McaTick); a refusal is said there
+        if (!McaAct(MCAQ_DEFEAT, 0, 0)) return 0;
+        MfCloseSoon();
+        return 1;
+    case MRA_CHB: return McbAct(i, 0, 0);  // v3.91 CHB: at once, the menu stays open
     }
     if (!McAct(a, i, a == MQ_GIVE ? g_mrAmount : 1)) return 0;
     MfCloseSoon();

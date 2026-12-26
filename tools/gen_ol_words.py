@@ -227,6 +227,9 @@ EXTRA += EXTRA380
 EXTRA380E4 = [('OLW_DOF_FOG_GREY', 'D', 'Needs Fog on.'), ('OLW_DOF_FOG_NA_ROOM', 'D', 'Not available in this room.'),
               ('OLW_DOF_FOG_CUSTOM', 'D', 'Only with Custom.')]  # v3.89 FB: Fog Style, Wisps, Ground Fog, Scatter under any other fog
 EXTRA += EXTRA380E4
+EXTRA391DARK = [('OLW_DARK_NOPOST', 'D', 'PostEffects=0 in SH4Refined.ini.'),
+                ('OLW_DARK_FIRST', 'D', 'Turn Darkness on first.')]  # v3.91 LANT: the Lantern row's  # v3.91 DROW: the Darkness row's grey reason
+EXTRA += EXTRA391DARK
 # v3.80 G2: Enemy Drops' Chance grey reason when the picked rarity holds no item (the rows Common / Uncommon / Rare are gone)
 EXTRA380G2 = [('OLW_DROPS_CHANCE_GREY', 'D', 'No item has this rarity.')]
 EXTRA += EXTRA380G2
@@ -249,7 +252,8 @@ EXTRA += EXTRA384OB
 # v3.86 U6: Interface > HUD (page id 27) and HUD > Colours (28): the pages' titles (look.inc draws "Parent > Page"), Back to HUD and the
 # grey line of the rows that need a HUD Style (hudset.inc)
 EXTRA386U6 = [('OLW_T_HUD', 'T', 'HUD'), ('OLW_T_COLOURS', 'T', 'Colours'), ('OLW_BACK_HUD', 'D', 'Back to HUD.'),
-              ('OLW_HUD_GREY', 'D', 'Needs a HUD Style.')]
+              ('OLW_HUD_GREY', 'D', 'Needs a HUD Style.'),
+              ('OLW_HUDCOLOURS_BELT_GREY', 'D', 'Belt Colours is Stock.')]  # v3.91 LOOK: the two cursor rows
 EXTRA += EXTRA386U6
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'

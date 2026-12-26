@@ -79,7 +79,9 @@ static HstCell HstCellOf(int style, int cell, int frame);                     //
 static void HstCellTri(HstBatch *b, HstCell k, const HstXf *t, const float lx[3], const float ly[3], const HstCol c[3]);
 static void HstCellQuad(HstBatch *b, HstCell k, const HstXf *t, float x0, float y0, float x1, float y1, HstCol c);
 enum { HSI_HAND, HSI_EYE, HSI_HEART, HSI_CAMERA, HSI_PICTURE, HSI_ITEMS, HSI_TRAVEL, HSI_ENEMY, HSI_FRIEND, HSI_SETTINGS,
-       HSI_PIN, HSI_BACK, HSI_CLOSE, HSI_RESET, HSI_LOCK, HSI_CHECK, HSI_N, HSI_MAX = 32 };   // 64 texel cells, white
+       HSI_PIN, HSI_BACK, HSI_CLOSE, HSI_RESET, HSI_LOCK, HSI_CHECK,
+       HSI_BLADES, HSI_DIE, HSI_WAVES, HSI_SPEAKER,   // v3.91 TABS: the tabs Combat, Random, Fog, Sound
+       HSI_N, HSI_MAX = 32 };   // 64 texel cells, white
 static void HstIcon(HstBatch *b, int icon, float cx, float cy, float size, HstCol c);
 static void HstUserQuad(HstBatch *b, void *tex, int grey, float x0, float y0, float x1, float y1,
                        float u0, float v0, float u1, float v1, HstCol c);     // a game texture (item icons); not AddRef'd: this frame only

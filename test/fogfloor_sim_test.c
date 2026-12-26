@@ -1,0 +1,128 @@
+// v3.91 STAIRS: src\fogfloor_sim.h: which floor the fog lies on, from drawn rooms (coll_make.h), and over a whole walk
+#include <stdio.h>
+#include "../src/fogfloor_sim.h"
+#include "coll_make.h"
+static int g_n, g_fail;
+#define CHECK(c, ...) do { static int s_said; ++g_n; if (!(c)) { ++g_fail; if (s_said++ < 3) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
+static FflRoom R;
+static CollMake C;
+static FflState S;
+static void Room(void) { C.n = 0; }
+static int Build(void) { const unsigned char *f = CmFile(&C); return FflBuild(&R, f, C.size); }
+static void Stair(float x0, float x1, float z0, float y0, int n, float rise, float run)  // up along +z
+{
+    int i;
+    for (i = 0; i < n; ++i) CmQuad(&C, x0, z0 + run * i, x1, z0 + run * (i + 1), y0 - rise * (i + 1), y0 - rise * (i + 1));
+}
+static float At(float x, float y, float z, int cut, float dt) { const float p[3] = { x, y, z }; FflStep(&S, &R, p, cut, dt); return S.y; }
+static const FflZone *Zone(float x, float y, float z) { const float p[3] = { x, y, z }; const int i = FflZoneAt(&R, p); return i < 0 ? NULL : &R.zone[i]; }
+int main(void)
+{
+    const float dt = 1.0f / 60.0f;
+    const FflZone *z;
+    int i, hz;
+    // one level floor: her feet to the bit, whatever they are near it
+    Room(), CmQuad(&C, -500, -500, 500, 500, 0.0095f, 0.0095f);
+    CHECK(Build() && R.nZone == 1 && R.zone[0].n == 1 && R.zone[0].even, "one level floor");
+    CHECK(At(0, 0.0095f, 0, 1, dt) == 0.0095f && S.k == 1.0f && !S.above, "her feet");
+    for (i = 0; i < 200; ++i) { const float y = 0.0095f + 0.6f * sinf(0.3f * i); CHECK(At(2.0f * i, y, 0, 0, dt) == y && S.k == 1.0f, "still her feet"); }
+    CHECK(At(0, -14.99f, 0, 1, dt) == -14.99f, "Room 302's first person: 15 over the floor, as today");
+    At(0, 0.0095f, 0, 1, dt);
+    CHECK(At(0, -120.0f, 0, 0, dt) == 0.0095f && S.k == 1, "lifted off the floor: it stays there");
+    // nothing known / open ground: her feet, calmly
+    R.ok = 0;
+    CHECK(At(0, 5, 0, 1, dt) == 5, "nothing known: her feet");
+    // two storeys with a stair (the Building's: 800 up, steps of 32) and a landing half way
+    Room(), CmQuad(&C, -600, -1200, 600, 3200, 0, 0), Stair(-150, 150, 400, 0, 12, 32, 50);
+    CmQuad(&C, -150, 1000, 150, 1300, -400, -400), Stair(-150, 150, 1300, -400, 13, 400.0f / 13, 50);
+    CmQuad(&C, -600, 1950, 600, 3200, -800, -800), CmQuad(&C, 500, -1200, 580, -1000, -180, -180);  // (+ a table)
+    CHECK(Build(), "read");
+    z = Zone(0, 0, 0);
+    CHECK(z && z->n == 2 && z->y[0] == 0 && z->y[1] == -800, "two real floors (%d), the landing and the table are none", z ? z->n : -1);
+    for (hz = 30; hz <= 240; hz *= 2) {
+        const float d = 1.0f / hz, sp = 330.0f;  // up and down at a run
+        float y, zz, ky = 0, worst = 0, solid = 0, was = 0, low = 1;
+        int moved = 0, dir;
+        At(0, 0, 0, 1, d);
+        for (dir = 1; dir >= -1; dir -= 2)
+            for (zz = dir > 0 ? 0.0f : 2600.0f; dir > 0 ? zz < 2600.0f : zz > 0.0f; zz += dir * sp * d) {
+                y = zz < 400 ? 0 : zz < 1000 ? -32 * floorf((zz - 400) / 50 + 1) : zz < 1300 ? -400 : zz < 1950 ? -400 - 400.0f / 13 * floorf((zz - 1300) / 50 + 1) : -800;
+                was = S.y, At(0, y, zz, 0, d);
+                if (S.k > 0.0f && was != S.y && ky > 0.0f) ++moved;  // it moved while it was to be seen
+                ky = S.k, low = S.k < low ? S.k : low;
+                if (y > -790 && dir > 0) CHECK(S.y == 0 && S.k == 1, "going up: the layer stays on the lower floor (%g at %g)", S.y, y);
+                if (S.k > 0 && y - S.y > solid) solid = y - S.y;  // she is under the layer's floor by this
+                if (dir < 0 && y > -600) CHECK(S.y == 0, "going down: the lower floor's layer long before she is down (%g at %g)", S.y, y);
+                if (fabsf(S.y - 0) > worst && fabsf(S.y + 800) > worst) worst = fabsf(S.y - 0) < fabsf(S.y + 800) ? fabsf(S.y) : fabsf(S.y + 800);
+            }
+        CHECK(!moved, "%d Hz: it slid %d times", hz, moved);
+        CHECK(worst == 0, "%d Hz: never between two floors (%g)", hz, worst);
+        CHECK(low < 0.05f && S.k == 1.0f, "%d Hz: faded out and in", hz);
+        CHECK(solid < 330.0f, "%d Hz: under the upper floor's layer by %g while it is seen", hz, solid);
+        CHECK(S.fades % 2 == 0, "one change up, one down");
+    }
+    // the change takes about a second; above says the upper floor has one below it
+    At(0, 0, 0, 1, dt);
+    for (i = 0; i < 50; ++i) At(0, -800.0f * i / 50, 2500, 0, dt);
+    for (i = 0, At(0, -800, 2500, 0, dt); (S.k < 1.0f || S.y != -800) && i < 200; ++i) At(0, -800, 2500, 0, dt);
+    CHECK(i > 50 && i < 70 && S.above == 1, "a change takes a second (%d frames)", i);
+    // back before it is over: the same floor comes back, nothing jumps
+    At(0, -800, 1960, 1, dt);
+    for (i = 0; i < 8; ++i) At(0, -700, 1900, 0, dt);
+    CHECK(S.k > 0.4f && S.k < 0.6f && S.y == -800, "half faded");
+    for (i = 0; i < 30; ++i) At(0, -800, 1960, 0, dt);
+    CHECK(S.k == 1.0f && S.y == -800, "and back");
+    // a door, a load, a teleport, a long gap, a cut-scene: at once
+    CHECK(At(0, 0, 0, 1, dt) == 0 && S.k == 1, "cut");
+    CHECK(At(0, -800, 2500, 0, dt) == -800 && S.k == 1, "a teleport");
+    CHECK(At(0, -780, 2450, 0, 2.0f) == -800 && S.k == 1, "after a gap");
+    CHECK(At(0, -256, 780, 1, dt) == 0 && S.k == 1, "a load on the stair: the floor below it");
+    // terraces: a large one 160 up has its own layer, a small one has not; a kerb is no floor of its own; a small floor at the foot of a stair is
+    Room(), CmQuad(&C, -1000, -1000, 1000, 1000, 0, 0), Stair(-100, 100, 1000, 0, 4, 32, 50), CmQuad(&C, -1000, 1200, 1000, 2000, -160, -160);
+    CHECK(Build() && (z = Zone(0, 0, 0)) != NULL && z->n == 2 && z->y[1] == -160, "a large terrace");
+    Room(), CmQuad(&C, -1000, -1000, 1000, 1000, 0, 0), Stair(-100, 100, 1000, 0, 4, 32, 50), CmQuad(&C, -300, 1200, 300, 1800, -160, -160);
+    CHECK(Build() && (z = Zone(0, 0, 0)) != NULL && z->n == 1 && z->y[0] == 0 && !z->even, "a small terrace");
+    Room(), CmQuad(&C, -500, -1000, 500, 1000, 0, 0), CmQuad(&C, -500, 1000, 500, 1300, 40, 40);
+    CHECK(Build() && (z = Zone(0, 0, 0)) != NULL && z->n == 1 && z->y[0] == 0, "a kerb down: the larger of the two");
+    At(0, 0, 900, 1, dt);
+    for (i = 0; i < 60; ++i) CHECK(At(0, 40, 1100, 0, dt) == 0 && S.k == 1, "over the kerb nothing changes");
+    Room(), CmQuad(&C, -500, -1000, 500, 400, -480, -480), Stair(-100, 100, 400, 0 - 480, 0, 0, 0);
+    for (i = 0; i < 14; ++i) CmQuad(&C, -100, 400 + 50.0f * i, 100, 450 + 50.0f * i, -480 + 32.0f * (i + 1), -480 + 32.0f * (i + 1));
+    CmQuad(&C, -200, 1100, 200, 1300, 0, 0);
+    CHECK(Build() && (z = Zone(0, -480, 0)) != NULL && z->n == 2 && z->y[0] == 0, "the foot of the stair has a floor of its own");
+    // open ground (a slope, a rolling meadow): follows, calmly, never far from her, exact when she stands
+    Room();
+    for (i = 0; i < 40; ++i) CmQuad(&C, -1000, 100.0f * i, 1000, 100.0f * (i + 1), 90 * sinf(0.3f * i) - 20.0f * i, 90 * sinf(0.3f * (i + 1)) - 20.0f * (i + 1));
+    CHECK(Build() && (z = Zone(0, 0, 50)) != NULL && z->n == 0, "open ground");
+    {
+        float most = 0, stepL = 0, stepF = 0, was, fy = 0, t;
+        At(0, 0, 0, 1, dt);
+        for (t = 0; t < 3900; t += 5.5f) {
+            const int k = (int)(t / 100);
+            const float a = 90 * sinf(0.3f * k) - 20.0f * k, b = 90 * sinf(0.3f * (k + 1)) - 20.0f * (k + 1), y = a + (b - a) * (t / 100 - k), lift = 10 * sinf(0.4f * t);
+            was = S.y, At(0, y + lift, t, 0, dt);
+            CHECK(S.k == 1 && S.y - (y + lift) < 70.01f && S.y - (y + lift) > -40.01f, "near her feet (%g)", S.y - y - lift);
+            if (t > 0) stepL = fmaxf(stepL, fabsf(S.y - was)), stepF = fmaxf(stepF, fabsf(y + lift - fy));
+            fy = y + lift, most = fmaxf(most, fabsf(S.y - fy));
+        }
+        CHECK(stepL < 0.7f * stepF, "calmer than her feet (%.2f a frame, hers %.2f)", stepL, stepF);
+        for (i = 0; i < 900; ++i) At(0, fy, 3890, 0, dt);
+        CHECK(S.y == fy, "standing: her feet to the bit");
+    }
+    // broken files: refused, never a read past the end
+    Room(), CmQuad(&C, -500, -500, 500, 500, 0, 0), CmQuad(&C, -500, 500, 500, 900, 0, 0);
+    {
+        static unsigned char b[sizeof C.f];
+        unsigned seed = 7, k;
+        CmFile(&C);
+        for (i = 0; i < 20000; ++i) {
+            memcpy(b, C.f, C.size);
+            for (k = 0; k < 3; ++k) seed = seed * 1103515245u + 12345u, b[(seed >> 8) % C.size] = (unsigned char)(seed >> 24);
+            FflBuild(&R, b, C.size);
+        }
+        CHECK(!FflBuild(&R, C.f, 40) && !R.ok && !FflBuild(&R, NULL, 0), "refused");
+        CHECK(Zone(0, 0, 0) == NULL, "then no floor is known");
+    }
+    printf("fogfloor_sim_test: %d checks, %d failed\n", g_n, g_fail);
+    return g_fail ? 1 : 0;
+}

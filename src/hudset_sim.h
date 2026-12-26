@@ -21,16 +21,18 @@
 #define HUDSET_SECTION "HUD"
 #define HUDSET_VMAX 10  // the most values a row has (Opacity)
 static const char *const kHudSetKey[HUDR_N] = { "Style", "Colour", "ColourLine", "ColourRing", "Size", "Opacity", "ChargeRing", "RegenEffect",
-                                                "BeltColours", "ExamineIcon" };
-static const int kHudSetCount[HUDR_N] = { 5, 6, 6, 6, 7, 10, 3, 3, 2, 2 };
-static const unsigned char kHudSetNew[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1 };  // Glass, Pink x3, 100 %, 100 %, Always, On, By Type, Hand
-static const unsigned char kHudSetOld[HUDR_N] = { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0 };  // Stock, Stock's cursor colour, Eye: what v3.85 drew
+                                                "BeltColours", "ExamineIcon", "WeaponCursor", "ItemCursor", "Look" };
+static const int kHudSetCount[HUDR_N] = { 5, 6, 6, 6, 7, 10, 3, 3, 2, 2, 9, 9, 5 };
+static const unsigned char kHudSetNew[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0 };  // Glass, Pink x3, 100 %, 100 %, Always, On, By Type, Hand, White, Blue, Own
+static const unsigned char kHudSetOld[HUDR_N] = { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0 };  // Stock, Stock's cursor colour, Eye: what v3.85 drew (the cursors: from the hex keys, HudCurOf)
 #define HUDSET_COLOURS "Pink", "Cyan", "Gold", "Red", "Green", "Silver"
 static const char *const kHudSetWord[HUDR_N][HUDSET_VMAX] = {
     { "Stock", "Glass", "Grunge", "Abstract", "Flat" }, { HUDSET_COLOURS }, { HUDSET_COLOURS }, { HUDSET_COLOURS },
     { "50 %", "75 %", "100 %", "125 %", "150 %", "175 %", "200 %" },
     { "100 %", "90 %", "80 %", "70 %", "60 %", "50 %", "40 %", "30 %", "20 %", "10 %" },
-    { "Always", "Charging", "Off" }, { "Off", "On", "Always" }, { "Stock", "By Type" }, { "Eye", "Hand" } };
+    { "Always", "Charging", "Off" }, { "Off", "On", "Always" }, { "Stock", "By Type" }, { "Eye", "Hand" },
+    { HUDSET_COLOURS, "White", "Blue", "Own" }, { HUDSET_COLOURS, "White", "Blue", "Own" },  // v3.91 LOOK
+    { "Own", "Clean", "Classic", "Blood", "Night" } };
 
 static int HudSetRowOk(int r) { return r >= 0 && r < HUDR_N; }
 static int HudSetClamp(int r, int v)  // a value row r has: under 0 -> the first, past the end -> the last
@@ -87,10 +89,75 @@ static int HudSetNeedsStyle(int r)
     return r == HUDR_COLOUR || r == HUDR_LINE || r == HUDR_RING || r == HUDR_SIZE || r == HUDR_OPAC || r == HUDR_CHARGE || r == HUDR_REGEN;
 }
 static int HudSetGrey(int r, int style) { return style == 0 && HudSetNeedsStyle(r); }
+static int HudSetIsCursor(int r) { return r == HUDR_WCUR || r == HUDR_ICUR; }  // v3.91 LOOK
+// v3.91 LOOK: the grey rule in full: 0 = usable, 1 = needs a HUD Style, 2 = Belt Colours is Stock (the two cursor rows)
+static int HudSetWhy(int r, int style, int belt) { return HudSetGrey(r, style) ? 1 : HudSetIsCursor(r) && belt == 0 ? 2 : 0; }
 
 // the colour a colour word is drawn in (the six colours' full step), 0xRRGGBB
-static const unsigned kHudSetRgb[6] = { 0xFF5FA8, 0x9FF0FF, 0xFFD25A, 0xE8303C, 0x8CFF5A, 0xE8E8F0 };
+// v3.91 LOOK: + White and Blue, the two colours the belt's cursor always had (HUDSET_WEAPON_RGB, HUDSET_ITEM_RGB)
+#define HUDSET_CUR_OWN 8  // a cursor row's Own: the hex of the hidden key
+static const unsigned kHudSetRgb[HUDSET_CUR_OWN] = { 0xFF5FA8, 0x9FF0FF, 0xFFD25A, 0xE8303C, 0x8CFF5A, 0xE8E8F0, 0xFFFFFF, 0x3C8CFF };
 static int HudSetIsColour(int r) { return r == HUDR_COLOUR || r == HUDR_LINE || r == HUDR_RING; }
+// v3.91 LOOK: a hex colour as a cursor row's value: its word, or Own. An ini from before v3.91 has only the hex, and shows the right word
+static int HudCurOf(unsigned rgb)
+{
+    int v;
+    for (v = HUDSET_CUR_OWN - 1; v >= 0; --v) if (kHudSetRgb[v] == (rgb & 0xFFFFFF)) return v;
+    return HUDSET_CUR_OWN;
+}
+static int HudCurNorm(int v, unsigned rgb) { return v == HUDSET_CUR_OWN ? HudCurOf(rgb) : v; }  // Own beside a hex that has a word: that word
+static unsigned HudCurRgb(int v, unsigned rgb) { return v >= 0 && v < HUDSET_CUR_OWN ? kHudSetRgb[v] : rgb & 0xFFFFFF; }
+
+// ---------------------------------------------------------------- v3.91 LOOK: HUD Look, seven rows chosen at once
+// The rule that keeps the player's own values safe: the ini's keys (HudMix.own) ARE the player's own values, and a look never writes one of them.
+// Choosing a look changes the key Look and nothing else; what is drawn (HudMixVal) is the look's mix laid over the own values. So Own brings back
+// exactly what was there: after a restart, after a preset, after anything. Only the player ends a look by changing one of its seven rows: then what
+// is on screen, with that change, becomes the own values (HudMixSet). Size, Charge Ring, Regen Effect and the rest are never part of a look.
+enum { HUDL_OWN, HUDL_CLEAN, HUDL_CLASSIC, HUDL_BLOOD, HUDL_NIGHT, HUDL_N };
+enum { HUDL_ROWS = 7 };
+static const unsigned char kHudLookRow[HUDL_ROWS] = { HUDR_STYLE, HUDR_COLOUR, HUDR_LINE, HUDR_RING, HUDR_OPAC, HUDR_WCUR, HUDR_ICUR };
+static const unsigned char kHudLook[HUDL_N][HUDL_ROWS] = {
+    { 0 },
+    { 4, 1, 5, 5, 1, 6, 1 },  // Clean: Flat, Cyan, Silver, Silver ring, 90 %; White, Cyan (Silver health: its half-full level is lost in the dark)
+    { 1, 4, 5, 2, 0, 3, 4 },  // Classic: Glass, Green, Silver, Gold ring, 100 %; Red, Green (the game's own two cursor colours)
+    { 1, 3, 3, 2, 0, 3, 2 },  // Blood: Glass, Red, Red, Gold ring, 100 %; Red, Gold (Grunge is steel whatever the colour: no blood, no level to see)
+    { 1, 1, 1, 5, 3, 5, 7 },  // Night: Glass, Cyan, Cyan, Silver ring, 70 %; Silver, Blue (an empty Abstract plus cannot be seen in the dark)
+};
+static int HudLookAt(int r) { int i; for (i = 0; i < HUDL_ROWS; ++i) if (kHudLookRow[i] == r) return i; return -1; }  // -1 = no part of a look
+typedef struct { int own[HUDR_N], was[HUDR_N], wasLook; } HudMix;  // own[HUDR_LOOK] = the look; was, wasLook: before the change that ended a look
+#define HUDSET_BIT(r) (1u << (r))
+static unsigned HudLookBits(void) { unsigned m = HUDSET_BIT(HUDR_LOOK); int i; for (i = 0; i < HUDL_ROWS; ++i) m |= HUDSET_BIT(kHudLookRow[i]); return m; }
+static int HudMixVal(const HudMix *m, int r)  // what is drawn
+{
+    const int look = m->own[HUDR_LOOK], i = look > 0 && look < HUDL_N ? HudLookAt(r) : -1;
+    return i >= 0 ? kHudLook[look][i] : m->own[r];
+}
+// the player sets row r to v (both valid): the rows whose own value is another one now, or is to be written anyway, as bits. 0 = a look is on and
+// draws v already: there is nothing to write, and the own value under it stays
+static unsigned HudMixSet(HudMix *m, int r, int v)
+{
+    const int look = m->own[HUDR_LOOK], at = HudLookAt(r);
+    int i;
+    if (r == HUDR_LOOK) {
+        if (v != look) m->wasLook = 0;
+        m->own[r] = v;
+        return HUDSET_BIT(r);
+    }
+    if (look > 0 && at >= 0) {
+        if (v == HudMixVal(m, r)) return 0;
+        memcpy(m->was, m->own, sizeof m->was), m->wasLook = look;
+        for (i = 0; i < HUDL_ROWS; ++i) m->own[kHudLookRow[i]] = kHudLook[look][i];
+        m->own[r] = v, m->own[HUDR_LOOK] = HUDL_OWN;
+        return HudLookBits();
+    }
+    m->own[r] = v;
+    if (!m->wasLook || at < 0) return HUDSET_BIT(r);
+    // a step to the side and back: the mix is the look's again, so nothing was meant: the look is on, with the own values it had
+    for (i = 0; i < HUDL_ROWS; ++i) if (m->own[kHudLookRow[i]] != kHudLook[m->wasLook][i]) return HUDSET_BIT(r);
+    for (i = 0; i < HUDL_ROWS; ++i) m->own[kHudLookRow[i]] = m->was[kHudLookRow[i]];
+    m->own[HUDR_LOOK] = m->wasLook, m->wasLook = 0;
+    return HudLookBits();
+}
 // (as the menu's text colour, 0x556A90: graph_sim.h GrTextBgr)
 
 // ---------------------------------------------------------------- the hidden keys (no row; written only when they are not the default)

@@ -46,8 +46,7 @@ typedef struct {
     float hy, hv, hLast[3];
     unsigned hColl;
     float roomS, roomB, wantB; // v3.88 M: how far the walls let the side and the boom go in this frame, and the boom's full length (the log)
-    StwThingFn stwThing;         // v3.89 W: a door or a loose thing holds the eye (NULL: every upright wall lets it past)
-    int stwPast;                // v3.89 W: the eye stands past a wall
+    float stwWall, stwPlane[4]; // v3.91 WALLS: See Through Walls: how far from the shoulder the first wall stands (1e30: none), and its plane
 } CamState;
 
 // 1 = a plane was hit: seg = from x y z 1, to x y z 1; plane out = nx ny nz d (the game's 0x561CD0)
@@ -369,7 +368,7 @@ static int CamPitRule(CamRayFn q, void *qctx, const float *seg, int r, float *pl
 #define CAMF_CEIL 8   // v3.64 OC364: with CAMF_WALL: the CeilingLimit, not a wall, was the nearer limit (for the log)
 #define CAMF_SIDE 16  // v3.88 M: a wall beside the player holds the Side in (from its ray, so also while the view still eases outwards)
 #define CAMF_BOOM 32  // v3.88 M: a wall behind holds the Distance in (from its ray; CAMF_WALL also stands while the view eases outwards)
-#define CAMF_PAST 64   // v3.89 W: with see: the eye stands past an upright wall
+#define CAMF_PAST 64   // v3.89 W: with see: an upright wall let the eye go further than it did before
 // v3.89 W: the boom's ray, its plane kept (See Through Walls; c->see 0 never comes here)
 typedef struct { CamRayFn ray; void *ctx; int hit; float plane[4]; } CamKeepRay;
 static int CamKeepRayFn(void *ctx, const float *seg, float *plane)
@@ -379,16 +378,14 @@ static int CamKeepRayFn(void *ctx, const float *seg, float *plane)
     if (k->hit) memcpy(k->plane, plane, sizeof k->plane);
     return k->hit;
 }
-static int CamSeeRay(CamState *s, const float *S, const float *D, float wl, float margin, CamRayFn ray, void *ctx, float *res, float *hit)
+static int CamSeeRay(CamState *s, float dist, const float *S, const float *D, float wl, float margin, CamRayFn ray, void *ctx, float *res, float *hit)
 {
     CamKeepRay k = { ray, ctx, 0, { 0.0f, 0.0f, 0.0f, 0.0f } };
-    int how;
     CamRay(S, D, wl, margin, CamKeepRayFn, &k, res, hit);
-    how = k.hit ? StwBoom(S, D, wl, wl + margin, k.plane, s->stwThing, ctx, res, hit) : STWB_NONE;
-    if (how == STWB_PAST) s->stwPast = 1;
-    else if (s->stwPast && s->curB > *hit && *hit < wl) *hit = s->curB;  // back in front of a door from behind a wall: eased, no jump
-    else s->stwPast = 0;
-    return how == STWB_PAST;
+    if (!k.hit) return 0;
+    s->stwWall = *hit;  // v3.91 WALLS: the opening (walls.inc) asks whether the eye stands behind it
+    memcpy(s->stwPlane, k.plane, sizeof s->stwPlane);
+    return StwBoom(dist, wl, k.plane, res, hit);
 }
 // The eye. R / F = the camera's right and forward rows (0x4FEEF0: rows right, down, forward), pos = the player's
 // position, hy = CamHeight's height, coll = the room collision file (a change snaps), collLoaded = it is loaded.
@@ -399,6 +396,7 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
     float P[3], Sd[3], S[3], D[3], hp, sg, sl, res, hit = 0.0f, wl;
     int k, ceilHeld = 0;  // v3.64 OC364
     *flags = 0;
+    s->stwWall = 1e30f;  // v3.91 WALLS
     if (!c->wall || !(c->dist > 0.0f) || !collLoaded) {
         s->wReset = 1;
         s->wFp = 0;
@@ -440,7 +438,7 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
     wl = sqrtf(D[0] * D[0] + D[1] * D[1] + D[2] * D[2]);
     for (k = 0; k < 3; ++k) D[k] /= wl;
     if (!c->see) CamRay(S, D, wl, c->margin, ray, ctx, &res, &hit);
-    else if (CamSeeRay(s, S, D, wl, c->margin, ray, ctx, &res, &hit)) *flags |= CAMF_PAST;  // v3.89 W
+    else if (CamSeeRay(s, c->dist, S, D, wl, c->margin, ray, ctx, &res, &hit)) *flags |= CAMF_PAST;  // v3.89 W
     if (c->ceil > 0.0f && D[1] < 0.0f) {  // the collision has no ceilings: stay within CeilingLimit above the feet
         float lim = -(c->ceil - hp) / D[1];
         if (!(0.0f < lim)) lim = 0.0f;

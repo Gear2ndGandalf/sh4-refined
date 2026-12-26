@@ -414,10 +414,10 @@
 #define OLW_SUBTITLES_COLOUR_VD_ICE_BLUE             "Ice Blue: pale blue text."  /* Interface > Subtitles / Colour / Ice Blue */
 #define OLW_SUBTITLES_EDGE_L                         "Edge"  /* Interface > Subtitles / Edge */
 #define OLW_SUBTITLES_EDGE_D                         "Shadow or outline round the letters."  /* Interface > Subtitles / Edge */
-#define OLW_SUBTITLES_EDGE_V_SHADOW                  "Shadow"  /* Interface > Subtitles / Edge */
-#define OLW_SUBTITLES_EDGE_VD_SHADOW                 "Shadow: the game's own drop shadow."  /* Interface > Subtitles / Edge / Shadow */
 #define OLW_SUBTITLES_EDGE_V_NONE                    "None"  /* Interface > Subtitles / Edge */
 #define OLW_SUBTITLES_EDGE_VD_NONE                   "None: no edge round the letters."  /* Interface > Subtitles / Edge / None */
+#define OLW_SUBTITLES_EDGE_V_SHADOW                  "Shadow"  /* Interface > Subtitles / Edge */
+#define OLW_SUBTITLES_EDGE_VD_SHADOW                 "Shadow: the game's own drop shadow."  /* Interface > Subtitles / Edge / Shadow */
 #define OLW_SUBTITLES_EDGE_V_OUTLINE                 "Outline"  /* Interface > Subtitles / Edge */
 #define OLW_SUBTITLES_EDGE_VD_OUTLINE                "Outline: a dark ring round each letter."  /* Interface > Subtitles / Edge / Outline */
 #define OLW_SUBTITLES_EDGE_V_BOTH                    "Both"  /* Interface > Subtitles / Edge */
@@ -642,15 +642,27 @@
 #define OLW_SETUP_FOG_L                              "Fog"  /* Effects > Environment / Fog */
 #define OLW_SETUP_FOG_D                              "Fog: how thick, how near, its colour and light."  /* Effects > Environment / Fog */
 #define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_D                         "Dims the picture. Not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_D                         "Unlit places go black. Pitch Black: only your light."  /* Effects > Environment / Darkness */
 #define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Environment / Darkness */
 #define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Environment / Darkness / Off */
 #define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a bit dim. Not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness / Low */
+#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: dimmer rooms; lamps and candles stand out."  /* Effects > Environment / Darkness / Low */
+#define OLW_SETUP_DARKNESS_V_MEDIUM                  "Medium"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_VD_MEDIUM                 "Medium: dark rooms with light round the lamps."  /* Effects > Environment / Darkness / Medium */
 #define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: very dark. Not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness / High */
+#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: very dark away from lamps and windows."  /* Effects > Environment / Darkness / High */
+#define OLW_SETUP_DARKNESS_V_ULTRA                   "Ultra"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_VD_ULTRA                  "Ultra: all but black away from a lamp or candle."  /* Effects > Environment / Darkness / Ultra */
 #define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness / Pitch Black */
+#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: only your own light, like a candle."  /* Effects > Environment / Darkness / Pitch Black */
+#define OLW_SETUP_LANTERN_L                          "Lantern"  /* Effects > Environment / Lantern */
+#define OLW_SETUP_LANTERN_D                          "A small flame you carry. Monsters do not notice it."  /* Effects > Environment / Lantern */
+#define OLW_SETUP_LANTERN_V_OFF                      "Off"  /* Effects > Environment / Lantern */
+#define OLW_SETUP_LANTERN_VD_OFF                     "Off: no light of your own."  /* Effects > Environment / Lantern / Off */
+#define OLW_SETUP_LANTERN_V_SHORT                    "Short"  /* Effects > Environment / Lantern */
+#define OLW_SETUP_LANTERN_VD_SHORT                   "Short: lights about 2.4 metres around you."  /* Effects > Environment / Lantern / Short */
+#define OLW_SETUP_LANTERN_V_LONG                     "Long"  /* Effects > Environment / Lantern */
+#define OLW_SETUP_LANTERN_VD_LONG                    "Long: lights about 3.7 metres around you."  /* Effects > Environment / Lantern / Long */
 #define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Environment / Vision Duration */
@@ -677,10 +689,10 @@
 #define OLW_SETUP_VISION_COOLDOWN_VD_60_S            "60 s: from when the vision ends."  /* Effects > Environment / Vision Cooldown / 60 s */
 #define OLW_SETUP_CUTSCENE_FILTER_L                  "Cutscene Filter"  /* Effects > Environment / Cutscene Filter */
 #define OLW_SETUP_CUTSCENE_FILTER_D                  "Filter and Bloom in cutscenes too."  /* Effects > Environment / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_V_ON               "On"  /* Effects > Environment / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_VD_ON              "On: also in cutscenes."  /* Effects > Environment / Cutscene Filter / On */
 #define OLW_SETUP_CUTSCENE_FILTER_V_OFF              "Off"  /* Effects > Environment / Cutscene Filter */
 #define OLW_SETUP_CUTSCENE_FILTER_VD_OFF             "Off: only in play."  /* Effects > Environment / Cutscene Filter / Off */
+#define OLW_SETUP_CUTSCENE_FILTER_V_ON               "On"  /* Effects > Environment / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_VD_ON              "On: also in cutscenes."  /* Effects > Environment / Cutscene Filter / On */
 #define OLW_SETUP_PREVIEW_L                          "Preview"  /* Effects > Environment / Preview */
 #define OLW_SETUP_PREVIEW_D                          "What the Effects pages show behind them."  /* Effects > Environment / Preview */
 #define OLW_SETUP_PREVIEW_V_OFF                      "Off"  /* Effects > Environment / Preview */
@@ -1071,12 +1083,12 @@
 #define OLW_ENEMIES_DOOR_CHASE_VD_BOTH               "Both: monsters and victims' ghosts follow."  /* Gameplay > Enemies / Door Chase / Both */
 #define OLW_ENEMIES_PURSUIT_L                        "Pursuit"  /* Gameplay > Enemies / Pursuit */
 #define OLW_ENEMIES_PURSUIT_D                        "How long they keep chasing."  /* Gameplay > Enemies / Pursuit */
-#define OLW_ENEMIES_PURSUIT_V_RELENTLESS             "Relentless"  /* Gameplay > Enemies / Pursuit */
-#define OLW_ENEMIES_PURSUIT_VD_RELENTLESS            "Relentless: once they see you, they never stop."  /* Gameplay > Enemies / Pursuit / Relentless */
-#define OLW_ENEMIES_PURSUIT_V_NORMAL                 "Normal"  /* Gameplay > Enemies / Pursuit */
-#define OLW_ENEMIES_PURSUIT_VD_NORMAL                "Normal: they give up after 10 seconds unseen."  /* Gameplay > Enemies / Pursuit / Normal */
 #define OLW_ENEMIES_PURSUIT_V_FORGETFUL              "Forgetful"  /* Gameplay > Enemies / Pursuit */
 #define OLW_ENEMIES_PURSUIT_VD_FORGETFUL             "Forgetful: they give up after 4 seconds unseen."  /* Gameplay > Enemies / Pursuit / Forgetful */
+#define OLW_ENEMIES_PURSUIT_V_NORMAL                 "Normal"  /* Gameplay > Enemies / Pursuit */
+#define OLW_ENEMIES_PURSUIT_VD_NORMAL                "Normal: they give up after 10 seconds unseen."  /* Gameplay > Enemies / Pursuit / Normal */
+#define OLW_ENEMIES_PURSUIT_V_RELENTLESS             "Relentless"  /* Gameplay > Enemies / Pursuit */
+#define OLW_ENEMIES_PURSUIT_VD_RELENTLESS            "Relentless: once they see you, they never stop."  /* Gameplay > Enemies / Pursuit / Relentless */
 #define OLW_ENEMIES_ENEMIES_RETURN_L                 "Enemies Return"  /* Gameplay > Enemies / Enemies Return */
 #define OLW_ENEMIES_ENEMIES_RETURN_D                 "When killed monsters come back."  /* Gameplay > Enemies / Enemies Return */
 #define OLW_ENEMIES_ENEMIES_RETURN_V_OFF             "Off"  /* Gameplay > Enemies / Enemies Return */
@@ -1197,10 +1209,10 @@
 #define OLW_RANDO_ONE_WEAPON_MODE_VD_ON              "On: One Weapon games get random weapons too."  /* Gameplay > Randomizer / One Weapon Mode / On */
 #define OLW_RANDO_WEAPON_LIMITS_L                    "Weapon Limits"  /* Gameplay > Randomizer / Weapon Limits */
 #define OLW_RANDO_WEAPON_LIMITS_D                    "Keeps each weapon to places where it works."  /* Gameplay > Randomizer / Weapon Limits */
-#define OLW_RANDO_WEAPON_LIMITS_V_SAFE               "Safe"  /* Gameplay > Randomizer / Weapon Limits */
-#define OLW_RANDO_WEAPON_LIMITS_VD_SAFE              "Safe: only weapons that work where they land."  /* Gameplay > Randomizer / Weapon Limits / Safe */
 #define OLW_RANDO_WEAPON_LIMITS_V_OFF                "Off"  /* Gameplay > Randomizer / Weapon Limits */
 #define OLW_RANDO_WEAPON_LIMITS_VD_OFF               "Off: every weapon, anywhere; some may not work."  /* Gameplay > Randomizer / Weapon Limits / Off */
+#define OLW_RANDO_WEAPON_LIMITS_V_SAFE               "Safe"  /* Gameplay > Randomizer / Weapon Limits */
+#define OLW_RANDO_WEAPON_LIMITS_VD_SAFE              "Safe: only weapons that work where they land."  /* Gameplay > Randomizer / Weapon Limits / Safe */
 #define OLW_RANDO_CHANCES_L                          "Chances"  /* Gameplay > Randomizer / Chances */
 #define OLW_RANDO_CHANCES_D                          "Presets, and every drop and spawn chance."  /* Gameplay > Randomizer / Chances */
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
@@ -1225,6 +1237,18 @@
 #define OLW_HEALTHBARS_PLACEMENT_VD_ENEMY            "Enemy: over each monster."  /* HUD > Health Bars / Placement / Enemy */
 #define OLW_HEALTHBARS_PLACEMENT_V_HUD               "HUD"  /* HUD > Health Bars / Placement */
 #define OLW_HEALTHBARS_PLACEMENT_VD_HUD              "HUD: a list at the right edge; your target first."  /* HUD > Health Bars / Placement / HUD */
+#define OLW_HUD_HUD_LOOK_L                           "HUD Look"  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_D                           "Style, colours and opacity in one step."  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_V_OWN                       "Own"  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_VD_OWN                      "Own: your own style and colours."  /* Interface > HUD / HUD Look / Own */
+#define OLW_HUD_HUD_LOOK_V_CLEAN                     "Clean"  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_VD_CLEAN                    "Clean: a flat plus, cyan and silver."  /* Interface > HUD / HUD Look / Clean */
+#define OLW_HUD_HUD_LOOK_V_CLASSIC                   "Classic"  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_VD_CLASSIC                  "Classic: green glass, the old belt colours."  /* Interface > HUD / HUD Look / Classic */
+#define OLW_HUD_HUD_LOOK_V_BLOOD                     "Blood"  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_VD_BLOOD                    "Blood: red glass with a gold ring."  /* Interface > HUD / HUD Look / Blood */
+#define OLW_HUD_HUD_LOOK_V_NIGHT                     "Night"  /* Interface > HUD / HUD Look */
+#define OLW_HUD_HUD_LOOK_VD_NIGHT                    "Night: dim cyan glass for dark rooms."  /* Interface > HUD / HUD Look / Night */
 #define OLW_HUD_HUD_STYLE_L                          "HUD Style"  /* Interface > HUD / HUD Style */
 #define OLW_HUD_HUD_STYLE_D                          "Who draws your health, charge and curse."  /* Interface > HUD / HUD Style */
 #define OLW_HUD_HUD_STYLE_V_STOCK                    "Stock"  /* Interface > HUD / HUD Style */
@@ -1282,10 +1306,10 @@
 #define OLW_HUD_CURSE_METER_D                        "A ring for Eileen's curse."  /* Interface > HUD / Curse Meter */
 #define OLW_HUD_CURSE_METER_V_OFF                    "Off"  /* Interface > HUD / Curse Meter */
 #define OLW_HUD_CURSE_METER_VD_OFF                   "Off: no ring."  /* Interface > HUD / Curse Meter / Off */
-#define OLW_HUD_CURSE_METER_V_ALWAYS                 "Always"  /* Interface > HUD / Curse Meter */
-#define OLW_HUD_CURSE_METER_VD_ALWAYS                "Always: the ring is always there."  /* Interface > HUD / Curse Meter / Always */
 #define OLW_HUD_CURSE_METER_V_WITH_CURSE             "With Curse"  /* Interface > HUD / Curse Meter */
 #define OLW_HUD_CURSE_METER_VD_WITH_CURSE            "With Curse: only while Eileen is cursed."  /* Interface > HUD / Curse Meter / With Curse */
+#define OLW_HUD_CURSE_METER_V_ALWAYS                 "Always"  /* Interface > HUD / Curse Meter */
+#define OLW_HUD_CURSE_METER_VD_ALWAYS                "Always: the ring is always there."  /* Interface > HUD / Curse Meter / Always */
 #define OLW_HUD_EXAMINE_ICON_L                       "Examine Icon"  /* Interface > HUD / Examine Icon */
 #define OLW_HUD_EXAMINE_ICON_D                       "The examine icon in Room 302."  /* Interface > HUD / Examine Icon */
 #define OLW_HUD_EXAMINE_ICON_V_EYE                   "Eye"  /* Interface > HUD / Examine Icon */
@@ -1323,7 +1347,31 @@
 #define OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK          "Stock"  /* HUD > Colours / Belt Colours */
 #define OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK         "Stock: the game's own cursor colour."  /* HUD > Colours / Belt Colours / Stock */
 #define OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE        "By Type"  /* HUD > Colours / Belt Colours */
-#define OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE       "By Type: white on weapons, blue on items."  /* HUD > Colours / Belt Colours / By Type */
+#define OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE       "By Type: a colour for weapons, one for items."  /* HUD > Colours / Belt Colours / By Type */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_L               "Weapon Cursor"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_D               "The belt cursor on a weapon."  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_PINK          "Pink"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_CYAN          "Cyan"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_GOLD          "Gold"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_RED           "Red"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_GREEN         "Green"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_SILVER        "Silver"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_WHITE         "White"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_BLUE          "Blue"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_V_OWN           "Own"  /* HUD > Colours / Weapon Cursor */
+#define OLW_HUDCOLOURS_WEAPON_CURSOR_VD_OWN          "Own: the colour you wrote in the ini."  /* HUD > Colours / Weapon Cursor / Own */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_L                 "Item Cursor"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_D                 "The belt cursor on an item."  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_PINK            "Pink"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_CYAN            "Cyan"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_GOLD            "Gold"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_RED             "Red"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_GREEN           "Green"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_SILVER          "Silver"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_WHITE           "White"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_BLUE            "Blue"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_V_OWN             "Own"  /* HUD > Colours / Item Cursor */
+#define OLW_HUDCOLOURS_ITEM_CURSOR_VD_OWN            "Own: the colour you wrote in the ini."  /* HUD > Colours / Item Cursor / Own */
 #define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_D                         "Enter loads it; see the table."  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_V_VANILLA                 "Vanilla"  /* Randomizer > Chances / Preset */
@@ -1678,6 +1726,8 @@
 #define OLW_DOF_FOG_GREY                             "Needs Fog on."  /* R1 */
 #define OLW_DOF_FOG_NA_ROOM                          "Not available in this room."  /* R1 */
 #define OLW_DOF_FOG_CUSTOM                           "Only with Custom."  /* R1 */
+#define OLW_DARK_NOPOST                              "PostEffects=0 in SH4Refined.ini."  /* R1 */
+#define OLW_DARK_FIRST                               "Turn Darkness on first."  /* R1 */
 #define OLW_DROPS_CHANCE_GREY                        "No item has this rarity."  /* R1 */
 #define OLW_FS_LOCKED_ULTRA                          "Ultra: locked for this special filter."  /* R1 */
 #define OLW_T_HEALTH_BARS                            "Health Bars"  /* R1 */
@@ -1690,6 +1740,7 @@
 #define OLW_T_COLOURS                                "Colours"  /* R1 */
 #define OLW_BACK_HUD                                 "Back to HUD."  /* R1 */
 #define OLW_HUD_GREY                                 "Needs a HUD Style."  /* R1 */
+#define OLW_HUDCOLOURS_BELT_GREY                     "Belt Colours is Stock."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2102,10 +2153,10 @@
     X('D', OLW_SUBTITLES_COLOUR_VD_ICE_BLUE, "OLW_SUBTITLES_COLOUR_VD_ICE_BLUE") \
     X('L', OLW_SUBTITLES_EDGE_L, "OLW_SUBTITLES_EDGE_L") \
     X('D', OLW_SUBTITLES_EDGE_D, "OLW_SUBTITLES_EDGE_D") \
-    X('V', OLW_SUBTITLES_EDGE_V_SHADOW, "OLW_SUBTITLES_EDGE_V_SHADOW") \
-    X('D', OLW_SUBTITLES_EDGE_VD_SHADOW, "OLW_SUBTITLES_EDGE_VD_SHADOW") \
     X('V', OLW_SUBTITLES_EDGE_V_NONE, "OLW_SUBTITLES_EDGE_V_NONE") \
     X('D', OLW_SUBTITLES_EDGE_VD_NONE, "OLW_SUBTITLES_EDGE_VD_NONE") \
+    X('V', OLW_SUBTITLES_EDGE_V_SHADOW, "OLW_SUBTITLES_EDGE_V_SHADOW") \
+    X('D', OLW_SUBTITLES_EDGE_VD_SHADOW, "OLW_SUBTITLES_EDGE_VD_SHADOW") \
     X('V', OLW_SUBTITLES_EDGE_V_OUTLINE, "OLW_SUBTITLES_EDGE_V_OUTLINE") \
     X('D', OLW_SUBTITLES_EDGE_VD_OUTLINE, "OLW_SUBTITLES_EDGE_VD_OUTLINE") \
     X('V', OLW_SUBTITLES_EDGE_V_BOTH, "OLW_SUBTITLES_EDGE_V_BOTH") \
@@ -2335,10 +2386,22 @@
     X('D', OLW_SETUP_DARKNESS_VD_OFF, "OLW_SETUP_DARKNESS_VD_OFF") \
     X('V', OLW_SETUP_DARKNESS_V_LOW, "OLW_SETUP_DARKNESS_V_LOW") \
     X('D', OLW_SETUP_DARKNESS_VD_LOW, "OLW_SETUP_DARKNESS_VD_LOW") \
+    X('V', OLW_SETUP_DARKNESS_V_MEDIUM, "OLW_SETUP_DARKNESS_V_MEDIUM") \
+    X('D', OLW_SETUP_DARKNESS_VD_MEDIUM, "OLW_SETUP_DARKNESS_VD_MEDIUM") \
     X('V', OLW_SETUP_DARKNESS_V_HIGH, "OLW_SETUP_DARKNESS_V_HIGH") \
     X('D', OLW_SETUP_DARKNESS_VD_HIGH, "OLW_SETUP_DARKNESS_VD_HIGH") \
+    X('V', OLW_SETUP_DARKNESS_V_ULTRA, "OLW_SETUP_DARKNESS_V_ULTRA") \
+    X('D', OLW_SETUP_DARKNESS_VD_ULTRA, "OLW_SETUP_DARKNESS_VD_ULTRA") \
     X('V', OLW_SETUP_DARKNESS_V_PITCH_BLACK, "OLW_SETUP_DARKNESS_V_PITCH_BLACK") \
     X('D', OLW_SETUP_DARKNESS_VD_PITCH_BLACK, "OLW_SETUP_DARKNESS_VD_PITCH_BLACK") \
+    X('L', OLW_SETUP_LANTERN_L, "OLW_SETUP_LANTERN_L") \
+    X('D', OLW_SETUP_LANTERN_D, "OLW_SETUP_LANTERN_D") \
+    X('V', OLW_SETUP_LANTERN_V_OFF, "OLW_SETUP_LANTERN_V_OFF") \
+    X('D', OLW_SETUP_LANTERN_VD_OFF, "OLW_SETUP_LANTERN_VD_OFF") \
+    X('V', OLW_SETUP_LANTERN_V_SHORT, "OLW_SETUP_LANTERN_V_SHORT") \
+    X('D', OLW_SETUP_LANTERN_VD_SHORT, "OLW_SETUP_LANTERN_VD_SHORT") \
+    X('V', OLW_SETUP_LANTERN_V_LONG, "OLW_SETUP_LANTERN_V_LONG") \
+    X('D', OLW_SETUP_LANTERN_VD_LONG, "OLW_SETUP_LANTERN_VD_LONG") \
     X('L', OLW_SETUP_VISION_DURATION_L, "OLW_SETUP_VISION_DURATION_L") \
     X('D', OLW_SETUP_VISION_DURATION_D, "OLW_SETUP_VISION_DURATION_D") \
     X('V', OLW_SETUP_VISION_DURATION_V_OFF, "OLW_SETUP_VISION_DURATION_V_OFF") \
@@ -2365,10 +2428,10 @@
     X('D', OLW_SETUP_VISION_COOLDOWN_VD_60_S, "OLW_SETUP_VISION_COOLDOWN_VD_60_S") \
     X('L', OLW_SETUP_CUTSCENE_FILTER_L, "OLW_SETUP_CUTSCENE_FILTER_L") \
     X('D', OLW_SETUP_CUTSCENE_FILTER_D, "OLW_SETUP_CUTSCENE_FILTER_D") \
-    X('V', OLW_SETUP_CUTSCENE_FILTER_V_ON, "OLW_SETUP_CUTSCENE_FILTER_V_ON") \
-    X('D', OLW_SETUP_CUTSCENE_FILTER_VD_ON, "OLW_SETUP_CUTSCENE_FILTER_VD_ON") \
     X('V', OLW_SETUP_CUTSCENE_FILTER_V_OFF, "OLW_SETUP_CUTSCENE_FILTER_V_OFF") \
     X('D', OLW_SETUP_CUTSCENE_FILTER_VD_OFF, "OLW_SETUP_CUTSCENE_FILTER_VD_OFF") \
+    X('V', OLW_SETUP_CUTSCENE_FILTER_V_ON, "OLW_SETUP_CUTSCENE_FILTER_V_ON") \
+    X('D', OLW_SETUP_CUTSCENE_FILTER_VD_ON, "OLW_SETUP_CUTSCENE_FILTER_VD_ON") \
     X('L', OLW_SETUP_PREVIEW_L, "OLW_SETUP_PREVIEW_L") \
     X('D', OLW_SETUP_PREVIEW_D, "OLW_SETUP_PREVIEW_D") \
     X('V', OLW_SETUP_PREVIEW_V_OFF, "OLW_SETUP_PREVIEW_V_OFF") \
@@ -2759,12 +2822,12 @@
     X('D', OLW_ENEMIES_DOOR_CHASE_VD_BOTH, "OLW_ENEMIES_DOOR_CHASE_VD_BOTH") \
     X('L', OLW_ENEMIES_PURSUIT_L, "OLW_ENEMIES_PURSUIT_L") \
     X('D', OLW_ENEMIES_PURSUIT_D, "OLW_ENEMIES_PURSUIT_D") \
-    X('V', OLW_ENEMIES_PURSUIT_V_RELENTLESS, "OLW_ENEMIES_PURSUIT_V_RELENTLESS") \
-    X('D', OLW_ENEMIES_PURSUIT_VD_RELENTLESS, "OLW_ENEMIES_PURSUIT_VD_RELENTLESS") \
-    X('V', OLW_ENEMIES_PURSUIT_V_NORMAL, "OLW_ENEMIES_PURSUIT_V_NORMAL") \
-    X('D', OLW_ENEMIES_PURSUIT_VD_NORMAL, "OLW_ENEMIES_PURSUIT_VD_NORMAL") \
     X('V', OLW_ENEMIES_PURSUIT_V_FORGETFUL, "OLW_ENEMIES_PURSUIT_V_FORGETFUL") \
     X('D', OLW_ENEMIES_PURSUIT_VD_FORGETFUL, "OLW_ENEMIES_PURSUIT_VD_FORGETFUL") \
+    X('V', OLW_ENEMIES_PURSUIT_V_NORMAL, "OLW_ENEMIES_PURSUIT_V_NORMAL") \
+    X('D', OLW_ENEMIES_PURSUIT_VD_NORMAL, "OLW_ENEMIES_PURSUIT_VD_NORMAL") \
+    X('V', OLW_ENEMIES_PURSUIT_V_RELENTLESS, "OLW_ENEMIES_PURSUIT_V_RELENTLESS") \
+    X('D', OLW_ENEMIES_PURSUIT_VD_RELENTLESS, "OLW_ENEMIES_PURSUIT_VD_RELENTLESS") \
     X('L', OLW_ENEMIES_ENEMIES_RETURN_L, "OLW_ENEMIES_ENEMIES_RETURN_L") \
     X('D', OLW_ENEMIES_ENEMIES_RETURN_D, "OLW_ENEMIES_ENEMIES_RETURN_D") \
     X('V', OLW_ENEMIES_ENEMIES_RETURN_V_OFF, "OLW_ENEMIES_ENEMIES_RETURN_V_OFF") \
@@ -2885,10 +2948,10 @@
     X('D', OLW_RANDO_ONE_WEAPON_MODE_VD_ON, "OLW_RANDO_ONE_WEAPON_MODE_VD_ON") \
     X('L', OLW_RANDO_WEAPON_LIMITS_L, "OLW_RANDO_WEAPON_LIMITS_L") \
     X('D', OLW_RANDO_WEAPON_LIMITS_D, "OLW_RANDO_WEAPON_LIMITS_D") \
-    X('V', OLW_RANDO_WEAPON_LIMITS_V_SAFE, "OLW_RANDO_WEAPON_LIMITS_V_SAFE") \
-    X('D', OLW_RANDO_WEAPON_LIMITS_VD_SAFE, "OLW_RANDO_WEAPON_LIMITS_VD_SAFE") \
     X('V', OLW_RANDO_WEAPON_LIMITS_V_OFF, "OLW_RANDO_WEAPON_LIMITS_V_OFF") \
     X('D', OLW_RANDO_WEAPON_LIMITS_VD_OFF, "OLW_RANDO_WEAPON_LIMITS_VD_OFF") \
+    X('V', OLW_RANDO_WEAPON_LIMITS_V_SAFE, "OLW_RANDO_WEAPON_LIMITS_V_SAFE") \
+    X('D', OLW_RANDO_WEAPON_LIMITS_VD_SAFE, "OLW_RANDO_WEAPON_LIMITS_VD_SAFE") \
     X('L', OLW_RANDO_CHANCES_L, "OLW_RANDO_CHANCES_L") \
     X('D', OLW_RANDO_CHANCES_D, "OLW_RANDO_CHANCES_D") \
     X('L', OLW_RANDO_ROLL_NOW_L, "OLW_RANDO_ROLL_NOW_L") \
@@ -2913,6 +2976,18 @@
     X('D', OLW_HEALTHBARS_PLACEMENT_VD_ENEMY, "OLW_HEALTHBARS_PLACEMENT_VD_ENEMY") \
     X('V', OLW_HEALTHBARS_PLACEMENT_V_HUD, "OLW_HEALTHBARS_PLACEMENT_V_HUD") \
     X('D', OLW_HEALTHBARS_PLACEMENT_VD_HUD, "OLW_HEALTHBARS_PLACEMENT_VD_HUD") \
+    X('L', OLW_HUD_HUD_LOOK_L, "OLW_HUD_HUD_LOOK_L") \
+    X('D', OLW_HUD_HUD_LOOK_D, "OLW_HUD_HUD_LOOK_D") \
+    X('V', OLW_HUD_HUD_LOOK_V_OWN, "OLW_HUD_HUD_LOOK_V_OWN") \
+    X('D', OLW_HUD_HUD_LOOK_VD_OWN, "OLW_HUD_HUD_LOOK_VD_OWN") \
+    X('V', OLW_HUD_HUD_LOOK_V_CLEAN, "OLW_HUD_HUD_LOOK_V_CLEAN") \
+    X('D', OLW_HUD_HUD_LOOK_VD_CLEAN, "OLW_HUD_HUD_LOOK_VD_CLEAN") \
+    X('V', OLW_HUD_HUD_LOOK_V_CLASSIC, "OLW_HUD_HUD_LOOK_V_CLASSIC") \
+    X('D', OLW_HUD_HUD_LOOK_VD_CLASSIC, "OLW_HUD_HUD_LOOK_VD_CLASSIC") \
+    X('V', OLW_HUD_HUD_LOOK_V_BLOOD, "OLW_HUD_HUD_LOOK_V_BLOOD") \
+    X('D', OLW_HUD_HUD_LOOK_VD_BLOOD, "OLW_HUD_HUD_LOOK_VD_BLOOD") \
+    X('V', OLW_HUD_HUD_LOOK_V_NIGHT, "OLW_HUD_HUD_LOOK_V_NIGHT") \
+    X('D', OLW_HUD_HUD_LOOK_VD_NIGHT, "OLW_HUD_HUD_LOOK_VD_NIGHT") \
     X('L', OLW_HUD_HUD_STYLE_L, "OLW_HUD_HUD_STYLE_L") \
     X('D', OLW_HUD_HUD_STYLE_D, "OLW_HUD_HUD_STYLE_D") \
     X('V', OLW_HUD_HUD_STYLE_V_STOCK, "OLW_HUD_HUD_STYLE_V_STOCK") \
@@ -2970,10 +3045,10 @@
     X('D', OLW_HUD_CURSE_METER_D, "OLW_HUD_CURSE_METER_D") \
     X('V', OLW_HUD_CURSE_METER_V_OFF, "OLW_HUD_CURSE_METER_V_OFF") \
     X('D', OLW_HUD_CURSE_METER_VD_OFF, "OLW_HUD_CURSE_METER_VD_OFF") \
-    X('V', OLW_HUD_CURSE_METER_V_ALWAYS, "OLW_HUD_CURSE_METER_V_ALWAYS") \
-    X('D', OLW_HUD_CURSE_METER_VD_ALWAYS, "OLW_HUD_CURSE_METER_VD_ALWAYS") \
     X('V', OLW_HUD_CURSE_METER_V_WITH_CURSE, "OLW_HUD_CURSE_METER_V_WITH_CURSE") \
     X('D', OLW_HUD_CURSE_METER_VD_WITH_CURSE, "OLW_HUD_CURSE_METER_VD_WITH_CURSE") \
+    X('V', OLW_HUD_CURSE_METER_V_ALWAYS, "OLW_HUD_CURSE_METER_V_ALWAYS") \
+    X('D', OLW_HUD_CURSE_METER_VD_ALWAYS, "OLW_HUD_CURSE_METER_VD_ALWAYS") \
     X('L', OLW_HUD_EXAMINE_ICON_L, "OLW_HUD_EXAMINE_ICON_L") \
     X('D', OLW_HUD_EXAMINE_ICON_D, "OLW_HUD_EXAMINE_ICON_D") \
     X('V', OLW_HUD_EXAMINE_ICON_V_EYE, "OLW_HUD_EXAMINE_ICON_V_EYE") \
@@ -3012,6 +3087,30 @@
     X('D', OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK, "OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK") \
     X('V', OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE, "OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE") \
     X('D', OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE, "OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE") \
+    X('L', OLW_HUDCOLOURS_WEAPON_CURSOR_L, "OLW_HUDCOLOURS_WEAPON_CURSOR_L") \
+    X('D', OLW_HUDCOLOURS_WEAPON_CURSOR_D, "OLW_HUDCOLOURS_WEAPON_CURSOR_D") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_PINK, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_PINK") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_CYAN, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_CYAN") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_GOLD, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_GOLD") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_RED, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_RED") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_GREEN, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_GREEN") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_SILVER, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_SILVER") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_WHITE, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_WHITE") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_BLUE, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_BLUE") \
+    X('V', OLW_HUDCOLOURS_WEAPON_CURSOR_V_OWN, "OLW_HUDCOLOURS_WEAPON_CURSOR_V_OWN") \
+    X('D', OLW_HUDCOLOURS_WEAPON_CURSOR_VD_OWN, "OLW_HUDCOLOURS_WEAPON_CURSOR_VD_OWN") \
+    X('L', OLW_HUDCOLOURS_ITEM_CURSOR_L, "OLW_HUDCOLOURS_ITEM_CURSOR_L") \
+    X('D', OLW_HUDCOLOURS_ITEM_CURSOR_D, "OLW_HUDCOLOURS_ITEM_CURSOR_D") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_PINK, "OLW_HUDCOLOURS_ITEM_CURSOR_V_PINK") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_CYAN, "OLW_HUDCOLOURS_ITEM_CURSOR_V_CYAN") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_GOLD, "OLW_HUDCOLOURS_ITEM_CURSOR_V_GOLD") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_RED, "OLW_HUDCOLOURS_ITEM_CURSOR_V_RED") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_GREEN, "OLW_HUDCOLOURS_ITEM_CURSOR_V_GREEN") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_SILVER, "OLW_HUDCOLOURS_ITEM_CURSOR_V_SILVER") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_WHITE, "OLW_HUDCOLOURS_ITEM_CURSOR_V_WHITE") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_BLUE, "OLW_HUDCOLOURS_ITEM_CURSOR_V_BLUE") \
+    X('V', OLW_HUDCOLOURS_ITEM_CURSOR_V_OWN, "OLW_HUDCOLOURS_ITEM_CURSOR_V_OWN") \
+    X('D', OLW_HUDCOLOURS_ITEM_CURSOR_VD_OWN, "OLW_HUDCOLOURS_ITEM_CURSOR_VD_OWN") \
     X('L', OLW_CHANCES_PRESET_L, "OLW_CHANCES_PRESET_L") \
     X('D', OLW_CHANCES_PRESET_D, "OLW_CHANCES_PRESET_D") \
     X('V', OLW_CHANCES_PRESET_V_VANILLA, "OLW_CHANCES_PRESET_V_VANILLA") \
@@ -3366,6 +3465,8 @@
     X('D', OLW_DOF_FOG_GREY, "OLW_DOF_FOG_GREY") \
     X('D', OLW_DOF_FOG_NA_ROOM, "OLW_DOF_FOG_NA_ROOM") \
     X('D', OLW_DOF_FOG_CUSTOM, "OLW_DOF_FOG_CUSTOM") \
+    X('D', OLW_DARK_NOPOST, "OLW_DARK_NOPOST") \
+    X('D', OLW_DARK_FIRST, "OLW_DARK_FIRST") \
     X('D', OLW_DROPS_CHANCE_GREY, "OLW_DROPS_CHANCE_GREY") \
     X('D', OLW_FS_LOCKED_ULTRA, "OLW_FS_LOCKED_ULTRA") \
     X('T', OLW_T_HEALTH_BARS, "OLW_T_HEALTH_BARS") \
@@ -3378,6 +3479,7 @@
     X('T', OLW_T_COLOURS, "OLW_T_COLOURS") \
     X('D', OLW_BACK_HUD, "OLW_BACK_HUD") \
     X('D', OLW_HUD_GREY, "OLW_HUD_GREY") \
+    X('D', OLW_HUDCOLOURS_BELT_GREY, "OLW_HUDCOLOURS_BELT_GREY") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3585,6 +3687,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Environment", 'f', "setup") \
     X("setup", "Fog", 'f', "fog") \
     X("setup", "Darkness", 'v', "") \
+    X("setup", "Lantern", 'v', "") \
     X("setup", "Vision Duration", 'v', "") \
     X("setup", "Vision Cooldown", 'v', "") \
     X("setup", "Cutscene Filter", 'v', "") \
@@ -3669,6 +3772,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("healthbars", "Health Bars", 'v', "") \
     X("healthbars", "Opacity", 'v', "") \
     X("healthbars", "Placement", 'v', "") \
+    X("hud", "HUD Look", 'v', "") \
     X("hud", "HUD Style", 'v', "") \
     X("hud", "Colours", 'f', "hudcolours") \
     X("hud", "Size", 'v', "") \
@@ -3682,6 +3786,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hudcolours", "Outline", 'v', "") \
     X("hudcolours", "Ring", 'v', "") \
     X("hudcolours", "Belt Colours", 'v', "") \
+    X("hudcolours", "Weapon Cursor", 'v', "") \
+    X("hudcolours", "Item Cursor", 'v', "") \
     X("chances", "Preset", 'v', "") \
     X("chances", "Enemy Drops", 'f', "drops") \
     X("chances", "Item Rarity", 'f', "rarity") \
@@ -3818,8 +3924,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("subtitles", "Size", OLW_SUBTITLES_SIZE_D, OLW_SUBTITLES_SIZE_V_HUGE, OLW_SUBTITLES_SIZE_VD_HUGE) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_WHITE, OLW_SUBTITLES_COLOUR_VD_WHITE) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_ICE_BLUE, OLW_SUBTITLES_COLOUR_VD_ICE_BLUE) \
-    X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_SHADOW, OLW_SUBTITLES_EDGE_VD_SHADOW) \
     X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_NONE, OLW_SUBTITLES_EDGE_VD_NONE) \
+    X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_SHADOW, OLW_SUBTITLES_EDGE_VD_SHADOW) \
     X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_OUTLINE, OLW_SUBTITLES_EDGE_VD_OUTLINE) \
     X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_BOTH, OLW_SUBTITLES_EDGE_VD_BOTH) \
     X("subtitles", "Box", OLW_SUBTITLES_BOX_D, OLW_SUBTITLES_BOX_V_NONE, OLW_SUBTITLES_BOX_VD_NONE) \
@@ -3902,8 +4008,13 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_ON, OLW_EFFECTS_OTHERWORLD_LENS_VD_ON) \
     X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_OFF, OLW_SETUP_DARKNESS_VD_OFF) \
     X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_LOW, OLW_SETUP_DARKNESS_VD_LOW) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_MEDIUM, OLW_SETUP_DARKNESS_VD_MEDIUM) \
     X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_HIGH, OLW_SETUP_DARKNESS_VD_HIGH) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_ULTRA, OLW_SETUP_DARKNESS_VD_ULTRA) \
     X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_PITCH_BLACK, OLW_SETUP_DARKNESS_VD_PITCH_BLACK) \
+    X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_VD_OFF) \
+    X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_VD_SHORT) \
+    X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_LONG, OLW_SETUP_LANTERN_VD_LONG) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_OFF, OLW_SETUP_VISION_DURATION_VD_OFF) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_10_S, OLW_SETUP_VISION_DURATION_VD_10_S) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_20_S, OLW_SETUP_VISION_DURATION_VD_20_S) \
@@ -3914,8 +4025,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_10_S, OLW_SETUP_VISION_COOLDOWN_VD_10_S) \
     X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_30_S, OLW_SETUP_VISION_COOLDOWN_VD_30_S) \
     X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_60_S, OLW_SETUP_VISION_COOLDOWN_VD_60_S) \
-    X("setup", "Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, OLW_SETUP_CUTSCENE_FILTER_V_ON, OLW_SETUP_CUTSCENE_FILTER_VD_ON) \
     X("setup", "Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, OLW_SETUP_CUTSCENE_FILTER_V_OFF, OLW_SETUP_CUTSCENE_FILTER_VD_OFF) \
+    X("setup", "Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, OLW_SETUP_CUTSCENE_FILTER_V_ON, OLW_SETUP_CUTSCENE_FILTER_VD_ON) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_OFF, OLW_SETUP_PREVIEW_VD_OFF) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_ON, OLW_SETUP_PREVIEW_VD_ON) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_LIVE, OLW_SETUP_PREVIEW_VD_LIVE) \
@@ -4039,9 +4150,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("enemies", "Door Chase", OLW_ENEMIES_DOOR_CHASE_D, OLW_ENEMIES_DOOR_CHASE_V_MONSTERS, OLW_ENEMIES_DOOR_CHASE_VD_MONSTERS) \
     X("enemies", "Door Chase", OLW_ENEMIES_DOOR_CHASE_D, OLW_ENEMIES_DOOR_CHASE_V_VICTIMS, OLW_ENEMIES_DOOR_CHASE_VD_VICTIMS) \
     X("enemies", "Door Chase", OLW_ENEMIES_DOOR_CHASE_D, OLW_ENEMIES_DOOR_CHASE_V_BOTH, OLW_ENEMIES_DOOR_CHASE_VD_BOTH) \
-    X("enemies", "Pursuit", OLW_ENEMIES_PURSUIT_D, OLW_ENEMIES_PURSUIT_V_RELENTLESS, OLW_ENEMIES_PURSUIT_VD_RELENTLESS) \
-    X("enemies", "Pursuit", OLW_ENEMIES_PURSUIT_D, OLW_ENEMIES_PURSUIT_V_NORMAL, OLW_ENEMIES_PURSUIT_VD_NORMAL) \
     X("enemies", "Pursuit", OLW_ENEMIES_PURSUIT_D, OLW_ENEMIES_PURSUIT_V_FORGETFUL, OLW_ENEMIES_PURSUIT_VD_FORGETFUL) \
+    X("enemies", "Pursuit", OLW_ENEMIES_PURSUIT_D, OLW_ENEMIES_PURSUIT_V_NORMAL, OLW_ENEMIES_PURSUIT_VD_NORMAL) \
+    X("enemies", "Pursuit", OLW_ENEMIES_PURSUIT_D, OLW_ENEMIES_PURSUIT_V_RELENTLESS, OLW_ENEMIES_PURSUIT_VD_RELENTLESS) \
     X("enemies", "Enemies Return", OLW_ENEMIES_ENEMIES_RETURN_D, OLW_ENEMIES_ENEMIES_RETURN_V_OFF, OLW_ENEMIES_ENEMIES_RETURN_VD_OFF) \
     X("enemies", "Enemies Return", OLW_ENEMIES_ENEMIES_RETURN_D, OLW_ENEMIES_ENEMIES_RETURN_V_BY_ROOM, OLW_ENEMIES_ENEMIES_RETURN_VD_BY_ROOM) \
     X("enemies", "Enemies Return", OLW_ENEMIES_ENEMIES_RETURN_D, OLW_ENEMIES_ENEMIES_RETURN_V_BY_WORLD, OLW_ENEMIES_ENEMIES_RETURN_VD_BY_WORLD) \
@@ -4085,14 +4196,19 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_ROOM, OLW_RANDO_REROLL_VD_BY_ROOM) \
     X("rando", "One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, OLW_RANDO_ONE_WEAPON_MODE_V_OFF, OLW_RANDO_ONE_WEAPON_MODE_VD_OFF) \
     X("rando", "One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, OLW_RANDO_ONE_WEAPON_MODE_V_ON, OLW_RANDO_ONE_WEAPON_MODE_VD_ON) \
-    X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_SAFE, OLW_RANDO_WEAPON_LIMITS_VD_SAFE) \
     X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_OFF, OLW_RANDO_WEAPON_LIMITS_VD_OFF) \
+    X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_SAFE, OLW_RANDO_WEAPON_LIMITS_VD_SAFE) \
     X("healthbars", "Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, OLW_HEALTHBARS_HEALTH_BARS_V_OFF, OLW_HEALTHBARS_HEALTH_BARS_VD_OFF) \
     X("healthbars", "Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, OLW_HEALTHBARS_HEALTH_BARS_V_TARGET, OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET) \
     X("healthbars", "Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, OLW_HEALTHBARS_HEALTH_BARS_V_ALL, OLW_HEALTHBARS_HEALTH_BARS_VD_ALL) \
     X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_D, OLW_HEALTHBARS_OPACITY_V_100, OLW_HEALTHBARS_OPACITY_VD_100) \
     X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_ENEMY, OLW_HEALTHBARS_PLACEMENT_VD_ENEMY) \
     X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_HUD, OLW_HEALTHBARS_PLACEMENT_VD_HUD) \
+    X("hud", "HUD Look", OLW_HUD_HUD_LOOK_D, OLW_HUD_HUD_LOOK_V_OWN, OLW_HUD_HUD_LOOK_VD_OWN) \
+    X("hud", "HUD Look", OLW_HUD_HUD_LOOK_D, OLW_HUD_HUD_LOOK_V_CLEAN, OLW_HUD_HUD_LOOK_VD_CLEAN) \
+    X("hud", "HUD Look", OLW_HUD_HUD_LOOK_D, OLW_HUD_HUD_LOOK_V_CLASSIC, OLW_HUD_HUD_LOOK_VD_CLASSIC) \
+    X("hud", "HUD Look", OLW_HUD_HUD_LOOK_D, OLW_HUD_HUD_LOOK_V_BLOOD, OLW_HUD_HUD_LOOK_VD_BLOOD) \
+    X("hud", "HUD Look", OLW_HUD_HUD_LOOK_D, OLW_HUD_HUD_LOOK_V_NIGHT, OLW_HUD_HUD_LOOK_VD_NIGHT) \
     X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_STOCK, OLW_HUD_HUD_STYLE_VD_STOCK) \
     X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_GLASS, OLW_HUD_HUD_STYLE_VD_GLASS) \
     X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_GRUNGE, OLW_HUD_HUD_STYLE_VD_GRUNGE) \
@@ -4107,12 +4223,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_HEALING, OLW_HUD_REGEN_EFFECT_VD_HEALING) \
     X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_ON, OLW_HUD_REGEN_EFFECT_VD_ON) \
     X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_OFF, OLW_HUD_CURSE_METER_VD_OFF) \
-    X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_ALWAYS, OLW_HUD_CURSE_METER_VD_ALWAYS) \
     X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_WITH_CURSE, OLW_HUD_CURSE_METER_VD_WITH_CURSE) \
+    X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_ALWAYS, OLW_HUD_CURSE_METER_VD_ALWAYS) \
     X("hud", "Examine Icon", OLW_HUD_EXAMINE_ICON_D, OLW_HUD_EXAMINE_ICON_V_EYE, OLW_HUD_EXAMINE_ICON_VD_EYE) \
     X("hud", "Examine Icon", OLW_HUD_EXAMINE_ICON_D, OLW_HUD_EXAMINE_ICON_V_HAND, OLW_HUD_EXAMINE_ICON_VD_HAND) \
     X("hudcolours", "Belt Colours", OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK, OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK) \
     X("hudcolours", "Belt Colours", OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE, OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_D, OLW_HUDCOLOURS_WEAPON_CURSOR_V_OWN, OLW_HUDCOLOURS_WEAPON_CURSOR_VD_OWN) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_D, OLW_HUDCOLOURS_ITEM_CURSOR_V_OWN, OLW_HUDCOLOURS_ITEM_CURSOR_VD_OWN) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_VANILLA, OLW_CHANCES_PRESET_VD_VANILLA) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CASUAL, OLW_CHANCES_PRESET_VD_CASUAL) \
@@ -4277,6 +4395,24 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hud", "Opacity", OLW_HUD_OPACITY_V_30, 0) \
     X("hud", "Opacity", OLW_HUD_OPACITY_V_20, 0) \
     X("hud", "Opacity", OLW_HUD_OPACITY_V_10, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_PINK, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_CYAN, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_GOLD, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_RED, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_GREEN, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_SILVER, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_WHITE, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_BLUE, 0) \
+    X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_OWN, OLW_HUDCOLOURS_WEAPON_CURSOR_VD_OWN) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_PINK, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_CYAN, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_GOLD, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_RED, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_GREEN, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_SILVER, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_WHITE, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_BLUE, 0) \
+    X("hudcolours", "Item Cursor", OLW_HUDCOLOURS_ITEM_CURSOR_V_OWN, OLW_HUDCOLOURS_ITEM_CURSOR_VD_OWN) \
 
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },

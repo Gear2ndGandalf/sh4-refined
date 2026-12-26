@@ -60,7 +60,7 @@ static int HstCells(void *dev, HstPick *p) { (void)dev; if (g_baked) p->style = 
 static const HstFont *HstFontNow(void) { static const HstFont f; return &f; }
 static int HstVisionNow(float *fsK) { if (fsK) *fsK = 1.0f; return g_vis; }
 #include "../src/hudset_sim.h"
-static int g_hudV[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1 };
+static int g_hudV[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0 };
 static int HudRowGet(int r) { return g_hudV[r]; }
 static const HudHidden *HudHiddenNow(void) { static HudHidden h; HudHidDefault(&h); return &h; }
 #include "../src/hudplus_sim.h"
@@ -121,13 +121,14 @@ static int MfKeepRate(void) { return 0; } static void MfRepair(void) { ++g_repai
 static void LiveSetup(void) {} static void LiveFrame(void) {} static int LiveClean(void) { return 1; }
 #endif
 static void McTick(void) { ++g_mcTicks; if (MfOpen()) ++g_mcOpenTicks; } static void McQueueTick(void) {}
+static int g_mcaTicks; static void McaTick(void) { ++g_mcaTicks; }  // v3.91 CHA
 static float g_val[4]; static int g_saves, g_acts;
 static float VGet(int a) { return g_val[a]; } static void VSet(int a, float v, int s) { g_val[a] = v, g_saves += s; }
 static const MfRow kR[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 300, 10, 50, 100, "%", VGet, VSet, NULL, 0 }, { "Bar", "h", 0, MF_BAR, 0, 0, 1, 100, 1, 10, 0, NULL, VGet, VSet, NULL, 1 },
                              { "Go", "h", 0, MF_ACTION, 1, MFR_QUEUED, 0, 0, 0, 0, -1, NULL, NULL, NULL, NULL, 2 }, { "Switch", "h", 0, MF_SWITCH, 0, 0, 0, 1, 1, 1, 0, NULL, VGet, VSet, NULL, 3 } };
 static int g_pvRows; static const MfRow *PvRow(int i);  // v3.88 P
 static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { if (g_pvRows) return PvRow(i); (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
-static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
+static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return g_pvRows == 3 ? 8 : 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
 static int g_lastN, g_peakN, g_lostN;
 static void PvSee(const HstBatch *b);  // v3.88 P
 static HstVtx g_shot[MF_VTX]; static HstSeg g_shotSeg[HST_SEG_MAX]; static int g_shotN, g_shotSegN, g_shotStyle;  // v3.90 HUD: the last frame
@@ -266,6 +267,7 @@ int main(void)
     Fresh(); T(Play()); g_keyVk[VK_F8] = 1; Tick(1); T(MfOpen() && !Up()); Tick(3); T(Up() && g_live == g_liveLeft + 1); Tick(200); T(Up()); g_keyVk[VK_F8] = 0; Tick(5); T(Up() && !g_seenHeld);
     k = g_leaves; g_keyVk[VK_F8] = 1; Tick(1); T(g_leaves == k + 1 && g_live == g_liveLeft); T(MfOpen()); Tick(1); T(Play()); g_keyVk[VK_F8] = 0; Tick(6); T(Play() && g_seenHeld);
     T(g_mcOpenTicks > 100 && g_mcTicks > g_mcOpenTicks && g_draws > 100);
+    T(g_mcaTicks == g_mcTicks);  // v3.91 CHA: menucheat_a.inc ticks beside menucheat.inc, also while the menu is open
     // ---- the closing press does not reach the game: B, Esc, the cross by mouse
     for (i = 0; i < 2; ++i) {
         Fresh(); F8(2); Tick(3); T(Up()); if (i) Key(1, 1); else Pad(1, 1); Tick(1); for (k = 0; k < 30; ++k) { Tick(1); T(!MfOpen() && !g_seenHeld && !g_seenLetGo); }

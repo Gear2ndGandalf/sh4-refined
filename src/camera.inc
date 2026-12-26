@@ -99,7 +99,7 @@ static int CmLive(void)  // v3.84 FIX2: CamMouseLive on the current state (every
 }
 static void CmBypass(void)  // v3.84 FIX2: CamFilter did not run the player camera's frame: the counts so far are discarded
 {
-    StwNoteEye(NULL);  // v3.89 W: another camera is shown: nothing opens
+    StwNoteEye(NULL, 0.0f, 0.0f, NULL);  // v3.89 W: another camera is shown: nothing opens
     g_cmPlayerCam = 0;
     CamMouseClear(&g_cmSum);
 }
@@ -188,14 +188,14 @@ static const float kCamStep[CAMR_N] = { 0.0f, 25.0f, 0.0f, 10.0f, 1.0f, 0.02f, 0
 // list rows (lists wrap; Enable / the switches match on zero / non-zero, as the camera reads them; Side on the number)
 #define CAM_OPTMAX 13
 static const char *const kCamOptName[CAMR_N][CAM_OPTMAX] = {
-    { OLW_CAMERA_CAMERA_MODE_V_SHOULDER, OLW_CAMERA_CAMERA_MODE_V_GAME }, { NULL },  // v3.55 OL56: Shoulder (was "OTS"): the Options word; [Camera] Enable stays 1 / 0  // v3.64 OL364
+    { OLW_CAMERA_CAMERA_MODE_V_GAME, OLW_CAMERA_CAMERA_MODE_V_SHOULDER }, { NULL },  // v3.91 ORDER: as Options  // v3.55 OL56: Shoulder (was "OTS"): the Options word; [Camera] Enable stays 1 / 0  // v3.64 OL364
     { "Left 150", "Left 125", "Left 100", "Left 75", "Left 50", "Left 25", "Centre", "Right 25", "Right 50", "Right 75",
       "Right 100", "Right 125", "Right 150" },
-    { NULL }, { NULL }, { NULL }, { NULL }, { "Off", "On" }, { "Off", "On" }, { "On", "Off" }, { NULL }, { "Off", "On" } };
+    { NULL }, { NULL }, { NULL }, { NULL }, { "Off", "On" }, { "Off", "On" }, { "Off", "On" }, { NULL }, { "Off", "On" } };  // v3.91 ORDER: Wall Zoom
 static const float kCamOptVal[CAMR_N][CAM_OPTMAX] = {
-    { 1.0f, 0.0f }, { 0.0f },
+    { 0.0f, 1.0f }, { 0.0f },  // v3.91 ORDER
     { -150.0f, -125.0f, -100.0f, -75.0f, -50.0f, -25.0f, 0.0f, 25.0f, 50.0f, 75.0f, 100.0f, 125.0f, 150.0f },
-    { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f, 1.0f }, { 0.0f, 1.0f }, { 1.0f, 0.0f }, { 0.0f }, { 0.0f, 1.0f } };
+    { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f, 1.0f }, { 0.0f, 1.0f }, { 0.0f, 1.0f }, { 0.0f }, { 0.0f, 1.0f } };
 static const int kCamOptN[CAMR_N] = { 2, 0, 13, 0, 0, 0, 0, 2, 2, 2, 0, 2 };
 #define CAM_VMAX 42                        // the most values a row has: Distance / Tilt down, 41 + Custom
 // the text block MSG_CAM0.. (sh4windowmod.c): fixed ids first, then the rows' value ids (CamTexts hands them out)
@@ -668,7 +668,7 @@ static const float *CamFrame(const float *m, DWORD stage)
     }
     ((void(__cdecl *)(float *, float, float))0x4FEEF0)(g_camMat, s->curP, s->cur);
     hy = CamHeight(s, &g_cam, pos, coll, rk);
-    g_cam.see = StwCamMode(), s->stwThing = StwThing;  // v3.89 W: 0 unless the opening is known to work
+    g_cam.see = StwCamMode();  // v3.89 W: 0 unless the opening is known to work
     if (!CamEye(s, &g_cam, g_camMat, g_camMat + 8, pos, hy, coll, *(volatile const DWORD *)0x12F6D74 != 0, rk, CamRayGame, &oa,
                 g_camMat + 12, &flags)) {
         if (LogQuota(&s_qa, 20))
@@ -728,7 +728,7 @@ static const float *CamFrame(const float *m, DWORD stage)
                  stage, *(volatile const DWORD *)0xFD5A94 & 0xFFFF, pos[0], pos[2]);
     }
     CamMode(flags & CAMF_FP ? CAMM_FP : CAMM_OTS, m, stage);
-    StwNoteEye(flags & CAMF_FP ? NULL : g_camMat + 12);  // v3.89 W
+    StwNoteEye(flags & CAMF_FP ? NULL : g_camMat + 12, s->curB, s->stwWall, s->stwPlane);  // v3.89 W  // v3.91 WALLS: + the first wall on its way
     InterlockedExchange(&g_camShownTick, (LONG)GetTickCount());
     g_cmPlayerCam = 1;  // v3.84 FIX2: the player camera's frame is shown: the mouse counts are live again from the next poll
     return g_camMat;

@@ -23,6 +23,15 @@ static unsigned g_wspDrawnN;
 static WspIn g_wspIn;                     // v3.84 MERGE: this frame's prepared batch (game thread only)
 static WspOut g_wspOut;
 static void *g_wspTex;
+// v3.91 GLOW: the Darkness takes the fogs' own brightness: set by FogFrame round play's drawing only (1 otherwise: previews keep their look)
+static float g_fogDrkK = 1.0f;
+static unsigned FogDim(unsigned rgb)  // exactly rgb at 1
+{
+    const float k = g_fogDrkK;
+    if (!(k < 1.0f)) return rgb;
+    return (rgb & 0xFF000000u) | (unsigned)((float)(rgb >> 16 & 255u) * k + 0.5f) << 16 |
+           (unsigned)((float)(rgb >> 8 & 255u) * k + 0.5f) << 8 | (unsigned)((float)(rgb & 255u) * k + 0.5f);
+}
 static unsigned g_wspRgb;
 static float g_wspP22, g_wspP32;
 static int g_wspDrawn;                    // sprites drawn this frame
@@ -100,7 +109,7 @@ static int FogWispPrepB(void *dev, int lv, const FogLookT *lk, int spec, float k
         g_wspOut.n = 0;
         return 0;
     }
-    g_wspRgb = ty && spec != FOGX_THERMAL ? FogTyScale(lk->nearRgb, ty->wspTone) : lk->nearRgb, g_wspP22 = P[10], g_wspP32 = P[14];
+    g_wspRgb = FogDim(ty && spec != FOGX_THERMAL ? FogTyScale(lk->nearRgb, ty->wspTone) : lk->nearRgb),  /* v3.91 GLOW */ g_wspP22 = P[10], g_wspP32 = P[14];
     return 1;
 }
 // v3.84 FIX1 (F6, AUDIT1 L1): a fault anywhere in the wisps' frame code switches only the wisps off (never the fog)
@@ -137,7 +146,7 @@ static int FogFleckPrep(void *dev, const FogLookT *lk, const FogGroundT *gr, con
         FogWispFail("a fault inside the flakes' step");
         return 0;
     }
-    g_wspP22 = p22, g_wspP32 = p32, g_fogFleckRgb = FogTyFleckRgb(lk->type, spec);
+    g_wspP22 = p22, g_wspP32 = p32, g_fogFleckRgb = FogDim(FogTyFleckRgb(lk->type, spec));  // v3.91 GLOW
     return g_fogFleckN > 0;
 }
 // inside FogDraw (its DofCtxSave already holds every state; DofCtxRestore there puts them back): the batch on the target W x H;

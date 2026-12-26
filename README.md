@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.90.0 (tested in game 2026-12-26)**
+**Current version: v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,15 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.90.0** repairs the fog, Invisible Body and a crash of the original game, and tidies the HUD rows. All your settings keep their value.
+**v3.91.0** brings a true Darkness with a Lantern, repairs See Through Walls and Low Mist, and adds a floating menu with 13 tabs and new cheats.
 
-- Low Mist is smooth: no hard lines on walls and ceilings, and clear air above it. Ash has a few dark flakes that tumble and drift, instead of pale ones that looked like snow.
-- Invisible Body no longer shows you for a moment. It hides Playable Eileen's own weapons too.
-- A crash of the original game is repaired: a Gum Head that was following the call of a monster that had just vanished could close the game.
-- Charge Ring reads Off, Charging, On, and Regen Effect reads Off, Healing, On. The floating menu always has the Flat look, and Red Remains no longer turns the HUD grey.
-- Tested in game on 2026-12-26, after the release: it works. Two known faults, both repaired in the next version: Low Mist climbs the stairs with you, and See Through Walls can make parts of a room flicker or draw a dark oval round you (until then set it to Off: Options > Controls > Camera > Steering).
+- Darkness is new: what no lamp, candle or window lights sinks towards black, people and items too. Its step Pitch Black takes away all the light of the rooms and the Bloom. If you had Darkness on, the picture will look different.
+- The Lantern gives you a small light at your side while Darkness is on, and it throws your shadow.
+- See Through Walls works like the one in the Cheat Table: no parts of a room vanish or flicker, and there is no dark oval.
+- Low Mist no longer follows you up and down stairs, and no longer goes flat when a low camera looks up.
+- The floating menu has a new layout with 13 tabs, a Menu Size row, and many settings that were only in Options.
+- New optional cheats, such as Safe Room 302, Hold to Fire, Enemy Size and Choose Ending, and new HUD looks and cursor colours.
+- Not yet tested in game. The last tested version is v3.90.0.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

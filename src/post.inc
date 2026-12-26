@@ -83,8 +83,10 @@ static LONG g_vgFrame = -1;               // g_fxFrame of the chain made (FxPass
 static int g_vgWhere = -1;                // ... and the same place (0 page, 1 scene, 3 paused scene)
 static VgLook g_vgLook;                   // the look made
 static volatile LONG g_vgQ;
-// v3.81 E3: Darkness ([ScreenEffects] Darkness, fxrows.inc FxrDark; post_sim.h Dk*): one pass first in PpDraw
-static float g_dkA, g_dkT = -1.0f;        // the eased strength (0 .. 1) and the last step's time (FxSecs)
+// v3.81 E3: Darkness (post_sim.h Dk*): one pass first in PpDraw. v3.91 DROW: only the Options page's stand-in (DkStandIn); play is dark.inc's
+static int DrkDrawn(void);                // v3.91 DROW: dark.inc: this picture's rooms are darkened
+static LONG g_dkPicSeq = -1;              // v3.91 DROW: the pause picture that was taken with the darkness in it (g_fxPausePicSeq)
+static int PvPicDark(void) { return g_dkPicSeq >= 0 && g_dkPicSeq == g_fxPausePicSeq; }
 static int g_dkFailed;                    // off for this session (its shader could not be made)
 static volatile LONG g_dkQ;
 static float g_lnCu = 0.5f, g_lnCv = 0.5f, g_lnCk = 1.0f;  // the drawn centre (0..1 of the frame) and bulge kept, eased
@@ -101,7 +103,7 @@ typedef struct { float s, u, v, k; int filter; } LnArgs;  // one lens draw: stre
 
 // ---------------------------------------------------------------- texts (the MSG_PP0 block) and the rows
 enum { PPM_BLOOM_L, PPM_GRADE_L, PPM_LENS_L, PPM_BLOOM_D, PPM_GRADE_D, PPM_LENS_D, PPM_NA_D, PPM_BLOOM_FD, PPM_GRADE_FD,
-       PPM_LENS_FD, PPM_NORESET_D, PPM_V0, PPM_N = PPM_V0 + PPE_N * PP_VMAX };
+       PPM_LENS_FD, PPM_NORESET_D, PPM_PITCH_D, PPM_V0, PPM_N = PPM_V0 + PPE_N * PP_VMAX };
 typedef char PpTextsFit[PPM_N <= MSG_GT0 - MSG_PP0 ? 1 : -1];
 typedef char PpRowsFit[PPE_N == FX_PP_ROWS ? 1 : -1];  // sh4windowmod.c's g_rowsFx has room for FX_PP_ROWS
 static BYTE g_txtPp[PPM_N][72];
@@ -125,13 +127,14 @@ static void PpTexts(void)
     Encode(g_txtPp[PPM_GRADE_FD], 72, OLW_PP_NOT_FILTER);
     Encode(g_txtPp[PPM_LENS_FD], 72, OLW_PP_NOT_SPIRIT);
     Encode(g_txtPp[PPM_NORESET_D], 72, OLW_PP_NORESET);
+    Encode(g_txtPp[PPM_PITCH_D], 72, "Off in Pitch Black.");  // v3.91 GLOW
     for (k = 0; k < PPE_N; ++k)
         for (v = 0; v < kPpCount[k]; ++v) {
             Encode(g_txtPp[PPM_V0 + k * PP_VMAX + v], 72, kPpName[k][v]);
             g_ppIds[k][v] = MSG_PP0 + PPM_V0 + k * PP_VMAX + v;
         }
 }
-static int PpKeyNow(void) { return PpKey((int)g_pp[PPE_BLOOM], (int)g_pp[PPE_GRADE], (int)g_pp[PPE_LENS], DkLevel(FxrDark())); }  // v3.86 PV: + Darkness
+static int PpKeyNow(void) { return PpKey((int)g_pp[PPE_BLOOM], (int)g_pp[PPE_GRADE], (int)g_pp[PPE_LENS], DK_OFF); }  // v3.91 DROW: no redraw for the darkness: it is in the rooms
 // v3.52 FX352: Bloom written in post_sim.h PpBloomWriteOrder's order (the BloomV marker); NULL = written, else what failed
 static int g_ppBloomMarked;  // the marker is on disk (read at the start or written since)
 static const char *PpBloomWrite(int v)
@@ -182,10 +185,16 @@ static int __cdecl PpGet0(void) { return PpGet(PPE_BLOOM); }
 static int __cdecl PpGet1(void) { return PpGet(PPE_GRADE); }
 static int __cdecl PpGet2(void) { return PpGet(PPE_LENS); }
 static int PpFilterNow(void) { const int f = (int)g_fx[FX_FILTER]; return f >= 0 && f < PP_FILTERS ? f : 0; }
+// v3.91 GLOW: no Bloom in Pitch Black (the Darkness's step 5). The scene's last value: the pause draws no rooms, its kept picture keeps it
+static float DrkPitch(void);             // dark.inc (included later)
+static volatile LONG g_drkLevel;         // ... its row
+static float g_ppPitch;
+static int PpBloomPitch(void) { return (int)g_drkLevel == DS_PITCH && g_ppPitch > 0.0f; }  // the row is grey: chosen and really drawn
 static int __cdecl PpDesc0(void)
 {
     if (g_ppDead || g_ppFailed[PPE_BLOOM]) return MSG_PP0 + PPM_NA_D;
     if (!g_ppResetHook) return MSG_PP0 + PPM_NORESET_D;
+    if (g_pp[PPE_BLOOM] && PpBloomPitch()) return MSG_PP0 + PPM_PITCH_D;
     return MSG_PP0 + (g_pp[PPE_BLOOM] && !PpWith(kPpBloomWith, PpFilterNow()) ? PPM_BLOOM_FD : PPM_BLOOM_D);
 }
 static int __cdecl PpDesc1(void)
@@ -303,8 +312,10 @@ static int PpRtMake(void *dev, PpRt *r, int w, int h)
     return 1;
 }
 // 0x402DF4 (was `call 4432F0`): the device reset 0x402CD0 is about to release its DEFAULT objects and Reset
+static void DrkBeforeReset(void);  // v3.91 DARK (dark.inc)
 static void __cdecl PpBeforeReset(void)
 {
+    DrkBeforeReset();  // v3.91 DARK: its vertex shader (guarded inside)
     __try {
         if (g_ppDev == DEV) PpFreeAll("device reset");
         else PpFreeOld("device reset (targets of an older device)");
@@ -1223,16 +1234,19 @@ static int PpPass(int where)
     PpBloomLook bl;  // v3.66 WP366: the look drawn (the sky guard's)
     // v3.81 E2: the vision glow runs whatever the rows say (Bloom Off still glares)
     const int vgWant = VgKind(f) != VG_NONE && !g_vgFailed && g_ppResetHook && !g_ppFailed[PPE_BLOOM];
-    // v3.81 E3: Darkness: the level, lifted under the night visions, at the eased strength (the page preview: full)
-    const int dl = DkLevel(FxrDark());
-    const float da = dl && !g_dkFailed && DkGate(f) ? DkPassA(where, *(volatile int *)0xFD5C20, g_dkA) : 0.0f;  // v3.86 PV: + the pause picture drawn again
+    // v3.81 E3: Darkness, lifted under the night visions; v3.91 DROW: the page preview's stand-in only, at full strength
+    const int dl = DkStandIn(where, FxrDark(), g_fxPrevPause && PvPicDark(), FxrFogWhy(FXR_DARK) != NULL);
+    const float da = dl && !g_dkFailed && DkGate(f) ? 1.0f : 0.0f;
     int doD = da >= DK_MIN;
     DkLook dk;
+    if (where == 1) {  // v3.91 GLOW
+        __try { g_ppPitch = DrkPitch(); } __except (EXCEPTION_EXECUTE_HANDLER) { g_ppPitch = 0.0f; }
+    }
     if (!g_ppOn || g_ppDead || (!b && !g && !l && !vgWant && !doD)) return 0;
     if (!dev || !*(void *volatile *)0x13DC3A0 || !FxOnBackBuffer(dev)) return 0;
     FxDeviceCheck(dev);
     PpDeviceCheck(dev);
-    doB = b && g_ppResetHook && !g_ppFailed[PPE_BLOOM] && PpWith(kPpBloomWith, f);
+    doB = PpBloomK(b, 1.0f, g_ppPitch, f, where) >= 0.0f && g_ppResetHook && !g_ppFailed[PPE_BLOOM];  // v3.91 GLOW: not drawn in Pitch Black
     doG = g && !g_ppFailed[PPE_GRADE] && PpWith(kPpGradeWith, f);
     // v3.80 E5: the page preview runs the in-game curve over a simulated distance cycle (post_sim.h LnPreviewS), its centre a
     // fixed point of the picture; the scene and the paused scene the eased strength and the ghost's eased centre
@@ -1268,21 +1282,15 @@ static int PpPass(int where)
         Log("post effects: Darkness off for this session: its pixel shader could not be made");
     }
     if (doD) {
-        static int s_key = -1;
-        const int key = dl << 4 | f;
+        static int s_pg = -1;  // v3.91 DROW: the stand-in draws on the page only (play's darkness logs itself, dark.inc)
         DkLookAt(dl, da, &dk);
-        if (where == 0) {  // v3.86 PV: the page shows it: one line a level
-            static int s_pg = -1;
-            if (dl != s_pg && LogQuota(&g_dkQ, 20)) LogV("post effects: the Options preview shows Darkness %s (x %.2f, lights x %.2f)", kDkName[dl], dk.e, dk.e - dk.s);
-            s_pg = dl;
-        }
-        if (where == 1 && da >= 1.0f && key != s_key && LogQuota(&g_dkQ, 20))
-            s_key = key, LogV("post effects: Darkness %s drawn first (before Bloom, the grade, the lens and the filter %s): x %.2f, lights x %.2f%s",
-                 kDkName[dl], kFxName[FX_FILTER][f], dk.e, dk.e - dk.s, dk.p > 0.0f ? ", shadows squared" : "");
+        if (dl != s_pg && LogQuota(&g_dkQ, 20)) LogV("post effects: the Options preview shows Darkness %s (x %.2f, lights x %.2f)", kDkName[dl], dk.e, dk.e - dk.s);
+        s_pg = dl;
     }
     if (!doB && !doG && !doV && !doD && ls < PP_LENS_MIN) return 0;
     if (doB) PpSkyLook(where, &bl);  // v3.66 WP366
     else bl = kPpBloom[g_pp[PPE_BLOOM]];
+    if (doB) bl.k = PpBloomK(b, bl.k, g_ppPitch, f, where);  // v3.91 GLOW: x (1 - pitch)
     __try {
         ln.s = ls, ln.filter = f;
         if (where == 0 && g_pvLnFrame == g_fxFrame) ln.u = g_pvLnU, ln.v = g_pvLnV, ln.k = g_pvLnK;  // v3.82 FX: on the picture's victim / the capture's centre
@@ -1371,22 +1379,11 @@ static void PpLensFrame(void)
     }
 }
 // FxSceneFrame, every scene frame (before the filter); capture = the frame whose copy becomes the pause picture
-// v3.81 E3: Darkness' strength, one step per scene frame (post_sim.h DkTarget / DkStep): in in play, out in a cut-scene
-// (0.5 s each), held in the pause, a menu or out of gameplay; Off: 0 at once (the next level eases in from nothing)
-static void DkFrame(void)
-{
-    const float now = FxSecs();
-    const float dt = g_dkT < 0.0f ? 0.0f : now - g_dkT;
-    const int level = DkLevel(FxrDark());
-    const int target = DkTarget(level, FxGameplay(), *(volatile int *)0xFD5C20);
-    g_dkT = now;
-    g_dkA = level == DK_OFF ? 0.0f : DkStep(g_dkA, target, dt);
-}
 static void PpSceneB(int capture)
 {
     if (!g_ppOn) return;
     PpLensFrame();
-    DkFrame();  // v3.81 E3
+    if (capture) g_dkPicSeq = DrkDrawn() ? g_fxPausePicSeq : -1;  // v3.91 DROW
     PpFogScene(capture);  // v3.86 BL
     if (capture) g_ppCopyKey = PpKeyNow();
     if (capture) {  // v3.82 FX: the lens' centre in this pause picture (FxCaptureClean numbered it): the Live preview's centre
@@ -1397,8 +1394,8 @@ static void PpSceneB(int capture)
     // v3.75 C2-07: Bloom Off frees its DEFAULT targets here, at the next scene frame (game thread; PpSet may run on the ini
     // watcher's thread, so not there). Was: kept until the next device reset (6.3 MB at 3440x1440).
     if (!g_pp[PPE_BLOOM] && g_ppVram && VgKind(PpFilterNow()) == VG_NONE) PpFreeOld("bloom off");  // v3.81 E2: kept under a vision (its glow)
-    if (g_ppDead || (!g_pp[PPE_BLOOM] && !g_pp[PPE_GRADE] && !g_pp[PPE_LENS] && VgKind(PpFilterNow()) == VG_NONE && g_dkA < DK_MIN) ||
-        !PpSceneGate()) return;  // v3.81 E3: + Darkness (Off: g_dkA 0, the v3.80 test)
+    if (g_ppDead || (!g_pp[PPE_BLOOM] && !g_pp[PPE_GRADE] && !g_pp[PPE_LENS] && VgKind(PpFilterNow()) == VG_NONE) ||
+        !PpSceneGate()) return;  // v3.91 DROW: Darkness draws nothing here any more
     BG_RUN(BGC_POST, PpPass(1));
 }
 // v3.88 G: the pause check. The user (2026-12-25): "a bright flash" when a pause opens; v3.87's code predicts a dark or pale dip there

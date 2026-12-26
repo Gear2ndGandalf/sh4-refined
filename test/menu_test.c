@@ -55,7 +55,15 @@ static void Draft(void)
         MfTrackBox(&L, 0, &b); T(MfHit(&L, d, 12, 0, kind, b.x + b.w / 2, b.y + b.h / 2, &x) == MFH_TRACK && x == d);
         MfRowBox(&L, 1, &b);   T(MfHit(&L, d, 12, 0, kind, b.x + b.w / 2, b.y + b.h / 2, &x) == MFH_ROW && x == d + 1);
         MfPickBox(&L, 2, &b);  T(MfHit(&L, d, 12, 0, kind, b.x + 9 * L.u, b.y + b.h / 2, &x) == MFH_PREV && MfHit(&L, d, 12, 0, kind, b.x + b.w - 9 * L.u, b.y + b.h / 2, &x) == MFH_NEXT && x == d + 2);
-        T(MfHit(&L, d, 12, 0, kind, L.rail.x + 20 * L.u, L.rail.y + (12 + 49 * 8 + 20) * L.u, &x) == MFH_RAIL && x == 8);
+        {   // v3.91 TABS: 13 tabs, each hit in its middle and wholly inside the window (the height worked out here, not asked of menu_sim.h)
+            const float fit = (L.win.h / L.u - 16.0f) / 13.0f, p = fit < 49.0f ? fit : 49.0f;
+            int t;
+            T(MF_PAGES == 13 && MFP_N == 13 && p >= 30.0f);
+            for (t = 0; t < 13; ++t) {
+                const float ty = L.rail.y + (12.0f + p * ((float)t + 0.5f)) * L.u;
+                T(ty + 0.5f * p * L.u <= L.win.y + L.win.h && MfHit(&L, d, 12, 0, kind, L.rail.x + 30 * L.u, ty, &x) == MFH_RAIL && x == t);
+            }
+        }
         T(MfHit(&L, d, 12, 0, kind, L.cross.x + 0.5f * L.cross.w, L.cross.y + 0.5f * L.cross.h, &x) == MFH_CLOSE && L.cross.y + L.cross.h <= L.rows.y);
         T(MfHit(&L, d, 12, 0, kind, L.head.x, L.head.y + 5, &x) == MFH_TITLE);
         T((MfHit(&L, d, 60, 0, kind, L.bar.x + 1, L.bar.y + 5, &x) == MFH_SCROLL) && L.bar.x + L.bar.w <= L.win.x + L.win.w);

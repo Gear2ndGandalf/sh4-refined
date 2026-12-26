@@ -15,11 +15,13 @@ static DWORD TestGpps(const char *sect, const char *key, const char *def, char *
 
 static int g_bad, g_n, g_writes, g_otherWrites;
 static char g_wSect[32], g_wKey[48], g_wVal[128];
+static char g_tabsSeen[8];  // v3.91 TABS
 static const char *g_expSect, *g_expKey;
 static BOOL TestWpps(const char *sect, const char *key, const char *val, const char *path)
 {
     (void)path;
     ++g_writes;
+    if (!strcmp(key, "TabsSeen")) strcpy_s(g_tabsSeen, sizeof g_tabsSeen, val ? val : "");
     if (g_expKey && (strcmp(sect, g_expSect) || strcmp(key, g_expKey))) { ++g_otherWrites; return TRUE; }  // (a version marker beside the key)
     strcpy_s(g_wSect, sizeof g_wSect, sect);
     strcpy_s(g_wKey, sizeof g_wKey, key);
@@ -28,8 +30,8 @@ static BOOL TestWpps(const char *sect, const char *key, const char *val, const c
 }
 static DWORD TestGpps(const char *sect, const char *key, const char *def, char *out, DWORD n, const char *path)
 {
-    (void)sect; (void)key; (void)path;
-    strcpy_s(out, n, def ? def : "");
+    (void)sect; (void)path;
+    strcpy_s(out, n, !strcmp(key, "TabsSeen") && g_tabsSeen[0] ? g_tabsSeen : def ? def : "");
     return (DWORD)strlen(out);
 }
 #define CK(c, ...) do { ++g_n; if (!(c)) { ++g_bad; if (g_bad < 60) { printf("BAD line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
@@ -81,8 +83,8 @@ static int IsCheat(int id) { int i; for (i = 0; i < (int)(sizeof kCheat / sizeof
 // ---- 1. every row of every page as data
 static void TestPages(void)
 {
-    static const char *const kPage[MFP_N] = { "Player", "Items", "Enemies", "Camera", "Picture", "HUD", "Travel", "Eileen", "Settings" };
-    int seen[MC_N] = { 0 };
+    static const char *const kPage[MFP_N] = { "Player", "Combat", "Items", "Enemies", "Random", "Camera", "Picture", "Fog", "HUD", "Sound", "Travel", "Eileen", "Settings" };  // v3.91 TABS
+    int seen[MC_N] = { 0 }, seenA[MCA_N] = { 0 }, seenB[MCB_N] = { 0 };
     int p, i, j, k;
     for (p = 0; p < MFP_N; ++p) {
         int n, dials = 0, rest = 0, own = 0;
@@ -95,12 +97,13 @@ static void TestPages(void)
             CK(r->page == p, "%s: page %d", r->label, r->page);
             CK(r->label[0] && Ascii(r->label) && strlen(r->label) <= (list ? 40u : 18u), "label '%s' %u", r->label, (unsigned)strlen(r->label));
             CK(r->help && Ascii(r->help) && strlen(r->help) <= 60 && (r->help[0] || r->kind == MF_HEAD), "%s: help '%s' %u", r->label, r->help, (unsigned)strlen(r->help));
-            for (j = 0; j < i; ++j) CK(strcmp(r->label, MfRowAt(p, j)->label), "%s twice on page %s", r->label, kPage[p]);
+            for (j = 0; j < i; ++j) CK(r->kind == MF_HEAD || MfRowAt(p, j)->kind == MF_HEAD || strcmp(r->label, MfRowAt(p, j)->label), "%s twice on page %s", r->label, kPage[p]);  // v3.91 ROWS: a heading may share a row's name (Subtitles)
             if (!list) ++own;
             if (r->kind == MF_DIAL) { ++dials; CK(!rest, "%s: a dial after another row", r->label); } else ++rest;
             w = r->why ? r->why(r->arg) : NULL;
             CK(!w || (strlen(w) <= 40 && Ascii(w)), "%s: reason '%s'", r->label, w);
             if (r->get == McGet) { CK(r->arg >= 0 && r->arg < MC_N, "%s", r->label); ++seen[r->arg]; CK(!!(r->flags & MFR_CHEAT) == IsCheat(r->arg), "%s: cheat flag", r->label); }
+            else if (r->get == McaGet || r->get == McbGet || (r->kind == MF_ACTION && r->arg == MA(MRA_CHB, MCBQ_UNLOCK))) { CK(r->flags & MFR_CHEAT, "%s: no cheat flag", r->label); if (r->get == McaGet) ++seenA[r->arg]; if (r->get == McbGet) ++seenB[r->arg]; }  // v3.91 CHA, CHB
             else CK(!(r->flags & MFR_CHEAT), "%s: cheat flag on a setting that is saved as before", r->label);
             if (r->kind == MF_HEAD) { CK(!r->get && !r->why, "%s", r->label); continue; }
             if (r->kind == MF_ITEM || r->kind == MF_ACTION) {
@@ -126,11 +129,64 @@ static void TestPages(void)
         CK(dials <= 3, "%s: %d dials", kPage[p], dials);
         printf("  %-8s %3d rows of its own, %3d with its list, %d dials\n", kPage[p], own, n, dials);
     }
+    for (i = 0; i < MCA_N; ++i) CK(seenA[i] == 1, "MCA %d is on %d rows", i, seenA[i]);
+    for (i = 0; i < MCB_N; ++i) CK(seenB[i] == 1, "MCB %d is on %d rows", i, seenB[i]);
     for (i = 0; i < MC_N; ++i) CK(seen[i] == (i == MC_BRIGHT || i == MC_CONTRAST || i == MC_HER_WEAPON || i == MC_FREEZE_CAM ? 0 : 1), "MC %d is on %d rows", i, seen[i]);
-    CK(MfRowCount(MFP_SETTINGS) >= 19 && MfRowCount(MFP_SETTINGS) <= 30, "Settings %d", MfRowCount(MFP_SETTINGS));
-    CK(!strcmp(MfRowAt(MFP_SETTINGS, MfRowCount(MFP_SETTINGS) - 1)->label, "Keep Cheats"), "the last row of Settings");  // v3.87 M2B: More in Options is gone
     for (p = 0; p < MFP_N; ++p) { int k; MfPageBuild(p); for (k = 0; k < MfRowCount(p); ++k) CK(!strstr(MfRowAt(p, k)->label, "Options"), "%s: a row that only leads away", MfRowAt(p, k)->label); }
     CK(MfRowAt(MFP_HENRY, 999)->kind == MF_HEAD && MfRowCount(99) == 0 && MfRowCount(-1) == 0, "outside");
+}
+// ---- 1b. v3.91 TABS: which row stands on which tab, in which order ([x] = a heading). v3.91: 170 rows (LANT: + Lantern; 124, the 29 from Options, 13 cheats, HUD Look and the two cursors), each exactly once
+static const char *const kWhere[MFP_N] = {
+    "Damage Taken|Damage Dealt|Game Speed|Health|Heal Now|Full Health|Regeneration|Walk Speed|Player Size|Invisible Body|Safe Room 302|No Clip|Ghost Teleport",
+    "Pistol Magazine|Revolver Load|Rapid Fire|Hold to Fire|One-Hit Kill|Attack Speed|Quick Charge|Life Steal|Dark Pact|Grab Escape|Ammo Saver|Unbreakable|[Powers]|Death Presence|Echo Doubles|Echo Count|After Shock",
+    "Endless Healing|Endless Candles|Endless Swords|Nobody Steals|Medallion Lasts|Supply Drops|Drinks per Find|Ampoules per Find|Item Stacks|Extended Toolbelt|Item Shine|Discard Broken|Storage Chest|How Many",
+    "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
+    "Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|New Seed",  // v3.91 ROWS
+    "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
+    "Brightness|Contrast|Filter|Filter Strength|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour",  // v3.91 ROWS
+    "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
+    "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
+    "Music Volume|SFX Volume|Voice Volume|Sound Output|Night Mode|Stereo Width|Room Reverb|[Subtitles]|Subtitles|Subtitle Size|Subtitle Colour|Subtitle Edge|Subtitle Box",  // v3.91 ROWS
+    "Place|Remember Here|Go to Place|Go Back|World",
+    "Her Health|Her Curse|She Is Unhurt|She Is Uncursed|She Follows|Her Weapon|Her Outfit",
+    "Menu Size|Frame Rate|Difficulty|Keep Cheats|[Controls]|Vibration|Lock-On Walk|Map Shortcut|Default Speed|Analog Movement|[Vision key]|Toggle Vision|Vision Duration|Vision Cooldown|[Story and save]|Choose Ending|Unlock Extras|Copy My Save",  // v3.91 ROWS
+};
+static void TestWhere(void)
+{
+    int p, i, q, rows = 0;
+    CK(MFP_N == 13, "%d tabs", MFP_N);
+    for (p = 0; p < MFP_N; ++p) {
+        char got[1024] = "";
+        MfPageBuild(p);
+        for (i = 0; i < g_mrCount[p]; ++i) {
+            const MfRow *r = MfRowAt(p, i);
+            if (i) strcat_s(got, sizeof got, "|");
+            if (r->kind == MF_HEAD) strcat_s(got, sizeof got, "["), strcat_s(got, sizeof got, r->label), strcat_s(got, sizeof got, "]");
+            else {
+                strcat_s(got, sizeof got, r->label), ++rows;
+                for (q = 0; q < MR_DEFS; ++q)
+                    CK(&g_mrDef[q] == r || g_mrDef[q].kind == MF_HEAD || strcmp(g_mrDef[q].label, r->label), "%s is there twice", r->label);
+            }
+        }
+        CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
+    }
+    CK(rows == 170, "%d rows", rows);
+    CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
+}
+// v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen
+static void TestNotice(void)
+{
+    static const char kSay[] = "New tabs: Combat, Random, Fog, Sound.";
+    const MfSt st = g_mhSt;
+    const int on = g_mhOn, fb = g_iniFallback;
+    CK(strlen(kSay) <= 60, "the notice's length");
+    g_mhOn = 1, g_iniFallback = 0, g_mrTabsDone = 0, g_tabsSeen[0] = 0, g_mhSay[0] = 0;
+    g_mhSt.st = MFS_CLOSED, MfPageBuild(MFP_HENRY); CK(!g_mhSay[0] && !g_tabsSeen[0], "closed: no notice");
+    g_mhSt.st = MFS_OPEN, MfPageBuild(MFP_HENRY);
+    CK(!strcmp(g_mhSay, kSay) && !strcmp(g_tabsSeen, "1"), "the first opening: '%s', TabsSeen '%s'", g_mhSay, g_tabsSeen);
+    g_mhSay[0] = 0, MfPageBuild(MFP_COMBAT); CK(!g_mhSay[0], "once a session");
+    g_mrTabsDone = 0, MfPageBuild(MFP_HENRY); CK(!g_mhSay[0], "not after TabsSeen=1");
+    g_mhSt = st, g_mhOn = on, g_iniFallback = fb, g_mhSayT = 0;
 }
 // ---- 2. the two lists
 static void TestLists(void)
@@ -190,7 +246,8 @@ static void TestSetters(void)
             hasKey = MrKey(r->arg, &sect, &key);
             if (r->arg == MO_BRIGHT) mc = MC_BRIGHT;
             if (r->arg == MO_CONTRAST) mc = MC_CONTRAST;
-            CK(hasKey || mc >= 0 || r->arg == MO_WORLD || r->arg == MO_PLACE || r->arg == MO_AMOUNT || r->arg == MO_DIF || r->arg == MO_HERWEAPON, "%s: no key", r->label);
+            CK(hasKey || mc >= 0 || r->arg == MO_WORLD || r->arg == MO_PLACE || r->arg == MO_AMOUNT || r->arg == MO_DIF || r->arg == MO_HERWEAPON ||
+               r->arg == MO_GAUGE || r->arg == MO_ICONS || r->arg == MO_SUBS || r->arg == MO_SPEED || r->arg == MO_MUSIC || r->arg == MO_SFX, "%s: no key", r->label);  // v3.91 ROWS: the game's bytes
             ++rows;
 #ifndef MF_SANDBOX
             if (r->arg == MO_HERWEAPON) continue;  // (she is not in a blank memory: M4 refuses, as it must)
@@ -311,27 +368,27 @@ static void TestRest(void)
     for (i = 0; i < DIFT_N; ++i) CK(strlen(MrShort(kDifLine[i])) <= 40, "%s", kDifLine[i]);
     for (i = 0; i < 6; ++i) CK(strlen(MrShort(kLong[i])) <= 40, "%s", kLong[i]);
     CK(!strcmp(MrShort(OLW_NA_GAME), "Not available in this game."), "%s", MrShort(OLW_NA_GAME));
-    MfPageBuild(MFP_PICTURE);
-    Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), 0, 1);
-    r = Find(MFP_PICTURE, "Fog Density");
+    MfPageBuild(MFP_FOG);
+    Find(MFP_FOG, "Fog")->set(MO(MOG_FOG, 0), 0, 1);
+    r = Find(MFP_FOG, "Fog Density");
     w = r->why(r->arg); CK(w && !strcmp(w, "Needs Fog on."), "Fog Density: %s", w ? w : "-");
     w = Find(MFP_PICTURE, "Darkness")->why(MO(MOG_FXR, FXR_DARK)); CK(!w, "Darkness: %s", w);
-    Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), 2, 1);
+    Find(MFP_FOG, "Fog")->set(MO(MOG_FOG, 0), 2, 1);
     CK(!r->why(r->arg), "Fog Density with Fog on");
     {   // v3.89 FB: the four rows of the fog Custom; Fog Colour's words: a kind of fog's with "By Type", Custom's own without, each its own key
         static const char *const kC[4] = { "Fog Style", "Fog Wisps", "Ground Fog", "Fog Scatter" };
         const MfRow *c;
-        for (i = 0; i < 4; ++i) { r = Find(MFP_PICTURE, kC[i]), w = r->why(r->arg); CK(w && !strcmp(w, "Only with Custom."), "%s: %s", kC[i], w ? w : "-"); }
-        MfPageBuild(MFP_PICTURE), c = Find(MFP_PICTURE, "Fog Colour");
+        for (i = 0; i < 4; ++i) { r = Find(MFP_FOG, kC[i]), w = r->why(r->arg); CK(w && !strcmp(w, "Only with Custom."), "%s: %s", kC[i], w ? w : "-"); }
+        MfPageBuild(MFP_FOG), c = Find(MFP_FOG, "Fog Colour");
         CK(c->count == FTT_N && !strcmp(c->names[0], "By Type") && c->get(c->arg) == 0 && c->def == 0, "a kind of fog: By Type first (%d, %s)", c->count, c->names[0]);
         c->set(c->arg, 3, 1); CK(!strcmp(g_wKey, "FogTint") && !strcmp(g_wVal, "White") && g_fogCol == FOGC_WORLD, "the kinds' tint: %s=%s", g_wKey, g_wVal);
-        Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), FTY_CUSTOM, 1), MfPageBuild(MFP_PICTURE);
-        for (i = 0; i < 4; ++i) { r = Find(MFP_PICTURE, kC[i]), w = r->why(r->arg); CK(!w, "%s with Custom: %s", kC[i], w); }
+        Find(MFP_FOG, "Fog")->set(MO(MOG_FOG, 0), FTY_CUSTOM, 1), MfPageBuild(MFP_FOG);
+        for (i = 0; i < 4; ++i) { r = Find(MFP_FOG, kC[i]), w = r->why(r->arg); CK(!w, "%s with Custom: %s", kC[i], w); }
         CK(c->count == FOGC_N && !strcmp(c->names[0], "World") && c->get(c->arg) == 0 && c->def == 0, "Custom: World first (%d, %s)", c->count, c->names[0]);
         c->set(c->arg, FOGC_N - 1, 1); CK(!strcmp(g_wKey, "FogColour") && !strcmp(g_wVal, kFogColName[FOGC_N - 1]) && g_fogRow[2] == 3, "Custom's own colour: %s=%s", g_wKey, g_wVal);
-        InterlockedExchange(&g_fogCeil, 50), r = Find(MFP_PICTURE, "Fog Density"), r->set(r->arg, FOGW_LOW, 1);
+        InterlockedExchange(&g_fogCeil, 50), r = Find(MFP_FOG, "Fog Density"), r->set(r->arg, FOGW_LOW, 1);
         CK(!g_fogCeil && FogRowGet(1) == FOGW_LOW, "Fog Density chosen anew: the kept ceiling goes");
-        Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), 2, 1), g_fogRow[2] = FTT_TYPE, g_fogCol = FOGC_WORLD, MfPageBuild(MFP_PICTURE);
+        Find(MFP_FOG, "Fog")->set(MO(MOG_FOG, 0), 2, 1), g_fogRow[2] = FTT_TYPE, g_fogCol = FOGC_WORLD, MfPageBuild(MFP_FOG);
     }
     MfPageBuild(MFP_HUD);
     HudRowSet(HUDR_STYLE, 0, 1);
@@ -384,8 +441,8 @@ static void TestRest(void)
     SetFov(0, 0, 0);
     CK(*(DWORD *)0xFD5B80 == 0x3F800000, "World FOV back: %08lX", *(DWORD *)0xFD5B80);
     // what the standing picture cannot show says "when you close"
-    { static const struct { int p; const char *l; } kC[] = { { MFP_ENEMIES, "Death Presence" }, { MFP_PICTURE, "Otherworld Lens" }, { MFP_PICTURE, "No Haunting Tint" },
-        { MFP_SETTINGS, "Echo Doubles" }, { MFP_SETTINGS, "Echo Count" }, { MFP_SETTINGS, "After Shock" }, { MFP_CAMERA, "Fixed Cameras" }, { MFP_HUD, "Belt Colours" },
+    { static const struct { int p; const char *l; } kC[] = { { MFP_COMBAT, "Death Presence" }, { MFP_PICTURE, "Otherworld Lens" }, { MFP_PICTURE, "No Haunting Tint" },
+        { MFP_COMBAT, "Echo Doubles" }, { MFP_COMBAT, "Echo Count" }, { MFP_COMBAT, "After Shock" }, { MFP_CAMERA, "Fixed Cameras" }, { MFP_HUD, "Belt Colours" },
         { MFP_HUD, "Examine Icon" }, { MFP_EILEEN, "Her Weapon" }, { MFP_EILEEN, "Her Outfit" } };
       for (i = 0; i < (int)(sizeof kC / sizeof kC[0]); ++i) CK(Find(kC[i].p, kC[i].l)->when == MF_ONCLOSE, "%s: when", kC[i].l); }
 #ifdef MF_SANDBOX
@@ -420,7 +477,7 @@ static void TestRest(void)
     f_close = 0; CK(MfRowAct(Find(MFP_TRAVEL, "Go to Place")) == 1 && f_act == MQ_PLACE_GO && f_actArg == 2 && f_close == 1, "Go to Place: %d", f_actArg);
     *(int *)0xFD5A90 = 7; *(int *)0xFD5AA0 = 0; MfPageBuild(MFP_TRAVEL); CK(!strcmp(kMfWorld[kMrStage[g_mrWorld]], "Hospital World"), "the list starts at the player's world");
     r = Find(MFP_TRAVEL, "World"); r->set(r->arg, 0, 1); MfPageBuild(MFP_TRAVEL); CK(g_mrWorld == 0, "a chosen world stays");
-    r = Find(MFP_SETTINGS, "New Seed"); g_enmInstalled = 1; { const LONG was = g_rzSeed; CK(MfRowAct(r) == 1 && g_rzSeed != was, "New Seed"); }
+    r = Find(MFP_RANDOM, "New Seed"); g_enmInstalled = 1; { const LONG was = g_rzSeed; CK(MfRowAct(r) == 1 && g_rzSeed != was, "New Seed"); }
     // Difficulty: the save is copied first, and only for a real change; no copy = no change
     MfPageBuild(MFP_SETTINGS);
     r = Find(MFP_SETTINGS, "Difficulty"); *(int *)0xFD5A84 = 2; f_copies = 0;
@@ -444,7 +501,7 @@ static void TestM4(void)
             const McSpec *s;
             const char *a;
             if (r->kind == MF_ITEM || r->kind == MF_ACTION) {
-                a = r->arg >> 16 < MRA_SEED ? McActAsk(r->arg >> 16, MrIdxOf(r->arg)) : NULL;
+                a = r->arg >> 16 == MRA_DEFEAT ? McaActAsk(MCAQ_DEFEAT, 0) : r->arg >> 16 == MRA_CHB ? McbActAsk(MrIdxOf(r->arg), 0) : r->arg >> 16 < MRA_SEED ? McActAsk(r->arg >> 16, MrIdxOf(r->arg)) : NULL;
                 CK(!!a == !!(r->flags & MFR_ASK), "%s: M4 asks '%s'", r->label, a ? a : "-");
                 CK(!a || (strlen(a) <= 60 && !strcmp(a, r->help)), "%s: the question '%s'", r->label, a);
                 continue;
@@ -461,8 +518,8 @@ static void TestM4(void)
     }
     for (i = 1; i <= 3; ++i) {
         *(int *)0xFD5A84 = i;
-        MfPageBuild(MFP_ITEMS);
-        CK(Find(MFP_ITEMS, "Pistol Magazine")->def == (float)g_mcP[17].stock[i] && Find(MFP_ITEMS, "Revolver Load")->def == (float)g_mcP[18].stock[i], "magazines, difficulty %d", i);
+        MfPageBuild(MFP_COMBAT);
+        CK(Find(MFP_COMBAT, "Pistol Magazine")->def == (float)g_mcP[17].stock[i] && Find(MFP_COMBAT, "Revolver Load")->def == (float)g_mcP[18].stock[i], "magazines, difficulty %d", i);
     }
     *(int *)0xFD5A84 = 2;
     printf("  %d rows agree with menucheat.inc: range, normal value, cheat flag; all its questions\n", n);
@@ -534,12 +591,14 @@ int main(int argc, char **argv)
         return printf("the block at 0x400000 is not free\n"), 1;
     }
     memset((void *)0x401000, 0xC3, 0x1BE000);
+    { static const BYTE fild[5] = { 0xDB, 0x44, 0x24, 0x04, 0xC3 }; memcpy((void *)0x524250, fild, 5); }  // v3.91 ROWS: level -> volume
     // a game in play, every hook in: the values the rows read
     *(int *)0x1236D4C = 6; *(int *)0xFD5A84 = 2; *(int *)0xFD5A90 = 4; *(int *)0xFD5AA0 = 0;
     { static const BYTE lv[24] = { 112, 116, 120, 124, 128, 132, 136, 140, 144, 0, 0, 0, 128, 80, 96, 112, 128, 144, 160, 176, 192 }; memcpy((void *)0x5C5AA8, lv, 24); }
     CFG[0x10] = 4; CFG[0x15] = 4; CFG[0x0B] = 1; CFG[0x14] = 1; CFG[0x19] = 1;
     strcpy_s(g_iniPath, sizeof g_iniPath, "X:\\none\\SH4Refined.ini");
     g_camOwner = CAM_OWN_REFINED; g_camHooked = 1;
+    g_drkIn = 3;  // v3.91 DROW: every hook in: the darkness' call stands (no game code here for its byte check)
     for (k = 0; k < CAMK_N; ++k) CamFmt(g_camTxt[k], sizeof g_camTxt[k], kCamDefault[k]);
     CamApply("test");
 #ifdef MF_SANDBOX
@@ -548,7 +607,7 @@ int main(int argc, char **argv)
     MfRowsInit();
     if (argc > 2 && !strcmp(argv[2], "table")) { Table(); return 0; }
     MfPageBuild(MFP_TRAVEL); CK(kMrStage[g_mrWorld] == 4, "Travel starts at world %d", kMrStage[g_mrWorld]);  // v3.87 CR2: the player's world, not the one asked for
-    printf("pages\n"); TestPages();
+    printf("pages\n"); TestPages(); TestWhere(); TestNotice();
     printf("lists\n"); TestLists();
     printf("normal values\n"); TestDefaults();
     printf("setters\n"); TestSetters();
