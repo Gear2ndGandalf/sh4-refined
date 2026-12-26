@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.88.0 (new, not yet tested in game; the last tested version is v3.87.0)**
+**Current version: v3.88.0 (tested in game 2026-12-25)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -58,7 +58,7 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 - A setting you change in the menu stays changed, also with quick mouse clicks. The mouse wheel now scrolls, and turns only the round dials.
 - The fog stands in full from the first picture after a pause, a scene, a door or a load. Ground Fog on High still thins the fog in the distance.
 - Samples for the Curse Meter, enemy health bars, the game's own gauge and the subtitles.
-- Not yet tested in game. The last tested version is v3.87.0.
+- Tested in game on 2026-12-25, after the release: the repairs work.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

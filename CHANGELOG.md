@@ -4,9 +4,9 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.88.0 (new, not yet tested in game; the last tested version is v3.87.0)
+## v3.88.0 (tested in game 2026-12-25)
 
-New, not yet tested in game: built and tested offline. It repairs what the first test of v3.87.0 found, and adds samples to the floating menu. No value in your settings file is changed.
+Built and tested offline, then played after the release: the repairs work. It repairs what the first test of v3.87.0 found, and adds samples to the floating menu. No value in your settings file is changed.
 
 **Three of the four known faults of v3.87.0 are repaired**
 - **Travel, Give and Storage Chest work while the item bar is hidden.** Before, they were dropped after five seconds unless you had just used the bar. So a journey you had chosen often did not start.
