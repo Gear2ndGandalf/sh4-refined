@@ -193,6 +193,11 @@ static void MfLiveLeave(void)
     if (g_mfL.state == ML_OUT) return;
     MfDo(MlLeave(&g_mfL, *ML_PHASE, *ML_SUB), "closed");
 }
+static void MfLiveDrop(void)  // v3.91.2 MTEXT: the menu goes, the overlay (the game's text) stays: MlGone gives its photo back
+{
+    MfCamHeldLog();
+    if (g_mfL.state != ML_OUT) MfDo(MlDrop(&g_mfL, *ML_PHASE, *ML_SUB), "closed over the game's text");
+}
 static void MfLiveGone(void)  // DllMain's DLL_PROCESS_DETACH: the game must not keep a pointer into this dll
 {
     __try {

@@ -40,6 +40,13 @@ static void Draft(void)
     W(phase, 1, MFW_SCENE); W(movie, 1, MFW_SCENE); W(phase, 2, MFW_MENU); W(sub, 2, MFW_MENU); W(sub, -1, MFW_MENU); W(sub, 8, MFW_MENU);
     W(subReq, 1, MFW_MENU); W(picture, 2, MFW_MENU); W(loading, 1, MFW_LOAD); W(roomChange, 1, MFW_LOAD); W(dying, 1, MFW_DYING);
     W(allowed, 0, MFW_EVENT); W(fading, 1, MFW_FADE);
+    // v3.91.2 MTEXT: a text's own overlay (sub-mode 1, phase 2, the photo, events holding the player) is no reason; between two pages it is tried again
+    { MfGate o = g; o.sub = 1, o.phase = 2, o.picture = 2, o.allowed = 0; T(MfWhyNot(&o) == MFW_MENU); o.text = 1; T(MfWhyNot(&o) == MFW_OK); o.text = -1; T(MfWhyNot(&o) == MFW_EVENT && MfWaits(MFW_EVENT, MFQ_KEY));
+      o.text = 1, o.dying = 1; T(MfWhyNot(&o) == MFW_DYING); o.dying = 0, o.loading = 1; T(MfWhyNot(&o) == MFW_LOAD); o.loading = 0, o.movie = 1; T(MfWhyNot(&o) == MFW_SCENE); }
+    for (s = 0; s < 10; ++s) for (k = 1; k < 10; ++k) for (x = 0; x < 9; ++x) {
+        const int page = x == 1 || x == 3 || x == 5 || x == 6, still = s == 0 || s == 3 || s == 8;
+        T(MfTextStands(s, k, 0, 0, x) == (still && (page || k == 5 || k == 6) ? 1 : -1) && MfTextStands(s, k, 1, 0, x) == -1 && MfTextStands(s, k, 0, 1, x) == -1);
+    }
     T(!MfHoldStep(&h, 1, 1, 0) && !MfHoldStep(&h, 1, 1, 499) && MfHoldStep(&h, 1, 1, 500) && !MfHoldStep(&h, 1, 1, 9000));
     T(!MfHoldStep(&h, 0, 1, 9001) && !MfHoldStep(&h, 1, 1, 9002) && !MfHoldStep(&h, 1, 0, 9100) && !MfHoldStep(&h, 1, 1, 9900));  // a cut-scene in the hold
     MfHoldStep(&h, 0, 1, 1); T(!MfHoldStep(&h, 1, 1, 0xFFFFFF00u) && MfHoldStep(&h, 1, 1, 0xFFFFFF00u + 500u));                   // the clock wraps

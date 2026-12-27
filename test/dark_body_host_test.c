@@ -356,8 +356,11 @@ int main(void)
     g_lantern.on = 1, g_lantern.p[0] = 60, g_lantern.p[1] = -95, g_lantern.p[2] = 120, g_lantern.r = 700, g_lantern.rgb[0] = .8f, g_lantern.rgb[1] = .6f, g_lantern.rgb[2] = .5f;
     STEP(DS_PITCH), Frame(&g_fig), a = Mean(0);
     T(a > .1 && fabs(Mean(1) / a - .75) < .01 && Slots() == 3, "Pitch Black: the lantern lights a monster: %f", a);
-    M(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)&g_fig, Frame(&g_fig), T(fabs(Mean(0) / a - .55) < .005, "... her own body %f of that", Mean(0) / a);
-    Place(&g_weapon, 0, 0, 0), *(void **)(g_weapon.m + 0x50) = &g_fig, Frame(&g_weapon), T(fabs(Mean(0) / a - .55) < .005, "... and what hangs on it %f", Mean(0) / a);
+    M(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)&g_fig, Frame(&g_fig), T(fabs(Mean(0) / a - DRB_SELF) < .005, "... her own body %f of that", Mean(0) / a);
+    Place(&g_weapon, 0, 0, 0), *(void **)(g_weapon.m + 0x50) = &g_fig, Frame(&g_weapon), T(fabs(Mean(0) / a - DRB_SELF) < .005, "... and what hangs on it %f", Mean(0) / a);
+    g_drkCarrier = g_fig.m, M(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)&g_weapon, Frame(&g_fig);  // v3.91.2 LANT2: a cutscene: the scene's figure carries it
+    T(fabs(Mean(0) / a - DRB_SELF) < .005, "a cutscene: who carries it there %f", Mean(0) / a);
+    g_drkCarrier = NULL, Frame(&g_fig); T(fabs(Mean(0) / a - 1) < .005, "... play again: another figure is another figure %f", Mean(0) / a);
     M(0x10A0F20 + 0x1B0) = 0;
     for (i = 0; i < 32; ++i) T(!((BYTE *)0x12E4280)[0xC0 * i + 0xB8], "nothing in the game's table");
     STEP(DS_HIGH), Frame(&g_fig), b = Mean(0), g_lantern.on = 0, Frame(&g_fig), c = Mean(0);

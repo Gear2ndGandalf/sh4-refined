@@ -503,7 +503,12 @@ static void Together(void)
         CK(McAct(MQ_TRAVEL, McRoomFind(k ? 3 : 2, k ? 1 : 2), 1) == 1, "the journey is taken");
         for (i = 0; i < 7 * g_fps; ++i) Tick(0);           // (the menu stays open longer than the 5 s of the queue)
         CK(g_mcQ.act == MQ_TRAVEL && !w_rooms, "it waits for the closing");
-        MfStLeave(&g_mhSt), SUB = 0;
+        MfStLeave(&g_mhSt);
+        if (k) {                                           // v3.91.2 MTEXT: closed over a text of the game: its overlay stays 8 s, nothing comes into force under it
+            for (i = 0; i < 8 * g_fps; ++i) w_ms += 1000.0 / g_fps, g_now = 100000 + (DWORD)w_ms, MfTick();
+            CK(!MfOpen() && MfRowsWait() == 2 && !g_fpsSel && !g_aiLevel && g_mcQ.act == MQ_TRAVEL && !w_rooms, "all wait for the text: %d waiting, rate %d, queue %d", MfRowsWait(), (int)g_fpsSel, g_mcQ.act);
+        }
+        SUB = 0;
         for (i = 0; i < g_fps; ++i) {
             w_ms += 1000.0 / g_fps, g_now = 100000 + (DWORD)w_ms;
             Bar(0), World(), MfTick(), Look();

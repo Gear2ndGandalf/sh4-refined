@@ -126,11 +126,11 @@ static void TestLight(void)
     FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), g_lanFlick = 0;
     Lit(), Next(3);
     for (i = 0; i < 3; ++i) d[i] = g_drkCarry.p[i] - F(0x10A0F60)[i];
-    CK(g_drkCarry.on && fabsf(d[0] + 42) < 4 && fabsf(d[1] + 138) < 3 && fabsf(d[2] - 30) < 3 && fabsf(g_drkCarry.r - 700) < 1, "at her left hip: %f %f %f, reach %f", d[0], d[1], d[2], g_drkCarry.r);
-    CK(fabsf(g_drkCarry.rgb[0] - kLanRgb[0]) < .01f, "its colour %f", g_drkCarry.rgb[0]);
+    CK(g_drkCarry.on && fabsf(d[0] + 42) < 4 && fabsf(d[1] + 138) < 3 && fabsf(d[2] - 30) < 3 && fabsf(g_drkCarry.r - 1300) < 1, "at her left hip: %f %f %f, reach %f", d[0], d[1], d[2], g_drkCarry.r);
+    CK(fabsf(g_drkCarry.rgb[0] - kLanGain[LAN_LONG] * kLanRgb[0]) < .01f, "its colour %f", g_drkCarry.rgb[0]);
     D(0xFD5C20) = 1;
     for (i = 0; i < 4 && g_drkCarry.on; ++i) Sleep(110), Next(1);
-    CK(g_drkCarry.on, "a cutscene: it goes out softly (still there after 0.4 s)");
+    CK(g_drkCarry.on, "a cutscene without her figure: it goes out softly (still there after 0.4 s)");
     for (i = 0; i < 4; ++i) Sleep(110), Next(1);
     CK(!g_drkCarry.on, "and is out");
     D(0xFD5C20) = 0, D(0xFD5A90) = 1;  // Room 302: from the eye
@@ -165,7 +165,7 @@ static void TestShadow(void)
     FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
     Shadow(0);
     d = sqrtf((l[0] - g_drkCarry.p[0]) * (l[0] - g_drkCarry.p[0]) + (l[2] - g_drkCarry.p[2]) * (l[2] - g_drkCarry.p[2]));
-    CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight && fabsf(Len() - 840) < 2, "hers from the lantern (%lX, %f)", g_volLight, Len());
+    CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight && fabsf(Len() - 1560) < 2, "hers from the lantern (%lX, %f)", g_volLight, Len());
     CK(d < 40 && l[1] == g_drkCarry.p[1] && D(g_lanLight + 0x30) == 3 && l[3] == 1, "from its place, clear of her arm (moved %f)", d);
     CK(hypotf(l[0] - g_mats[20][12], l[2] - g_mats[20][14]) >= 19.9f, "not inside her hand");
     Shadow(1); CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight, "the weapon in her hand too");
@@ -175,7 +175,7 @@ static void TestShadow(void)
     LightAt(0, 100, -300, 400, 1000, 777), Shadow(0), Shadow(2); CK(Len() == 777, "a light with a length of its own keeps it: %f", Len());
     LightAt(0, 100, -300, 400, 1000, 0);
     g_lan.on = .4f, Shadow(0); CK(g_volLight == room, "coming on: the game's light until the half"); g_lan.on = 1;
-    D(0xFD5C20) = 1, g_lanIn.scene = 1, Shadow(0); CK(g_volLight == room, "a cutscene: the game's"); D(0xFD5C20) = 0, g_lanIn.scene = 0;
+    D(0xFD5C20) = 1, g_lanIn.scene = 1, Shadow(0); CK(g_volLight == room, "a cutscene without her figure: the game's"); D(0xFD5C20) = 0, g_lanIn.scene = 0;
     g_drkF.act = 0, Shadow(0); CK(g_volLight == room, "a picture without the darkness (Night Vision): the game's"); g_drkF.act = 1;
     // Realtime Shadow Off
     ((BYTE *)(ULONG_PTR)cfg)[0x19] = 0, D(0xFD5A90) = 5;
@@ -300,6 +300,87 @@ static void TestDoor(void)
     CK(AtHer(), "a room without walls to ask");
     g_lanBad = g_lanRayBad = 0, g_lanRay = -1;
 }
+// v3.91.2 LANT2 (the user: "Make the lantern show in cutscenes"). The scene's own list of figures, two of them; the game's own 0x418440 works out the
+// bones (world places, set as the scene's track sets them). The model's matrices stay those of the picture before until it is drawn, as in the game
+static BYTE __declspec(align(16)) g_sbone[2][24][0x70];
+static BYTE __declspec(align(16)) g_smod[2][0x100];
+static float __declspec(align(16)) g_smat[2][24][16];
+static BYTE g_sskel[2][0x44], g_stask[2][0x410];
+static DWORD g_sarena[2];
+static void Stand(int f, float x, float z, float yaw)  // its bones for this picture
+{
+    static const struct { BYTE b; short side, up; } k[] = { { 2, 18, 172 }, { 3, 18, 85 }, { 4, 18, 10 }, { 5, -18, 172 }, { 6, -18, 85 }, { 7, -18, 10 }, { 8, 0, 195 }, { 9, 0, 240 }, { 11, 0, 292 },
+                                                            { 14, 40, 210 }, { 15, 42, 160 }, { 16, 42, 145 }, { 19, -40, 210 }, { 20, -42, 160 }, { 21, -42, 145 } };
+    int i;
+    for (i = 0; i < 24; ++i) {
+        BYTE *b = g_sbone[f][i];
+        memset(b, 0, 0x70), F(b)[3] = F(b + 0x30)[3] = 1, F(b + 0x20)[0] = F(b + 0x20)[1] = F(b + 0x20)[2] = 1;
+        F(b + 0x40)[0] = x, F(b + 0x40)[1] = -180, F(b + 0x40)[2] = z, F(b + 0x40)[3] = 1, *(WORD *)(b + 0x5E) = 0x1E;
+    }
+    for (i = 0; i < (int)(sizeof k / sizeof k[0]); ++i) {
+        float *p = F(g_sbone[f][k[i].b] + 0x40);
+        p[0] = x + (float)k[i].side * cosf(yaw), p[1] = -(float)k[i].up, p[2] = z - (float)k[i].side * sinf(yaw), memcpy(g_sbone[f][k[i].b] + 0x10, p, 12);
+    }
+}
+static void Figure(int f, int id)
+{
+    BYTE *m = g_smod[f];
+    memset(m, 0, 0x100), D(m + 0xB4) = 1, D(m + 0xC0) = (DWORD)(ULONG_PTR)g_smat[f], D(m + 0xD4) = (DWORD)(ULONG_PTR)g_sskel[f], D(m + 0xE0) = (DWORD)(ULONG_PTR)g_sskel[f], D(m + 0xF0) = id;
+    D(g_sskel[f] + 0x10) = (DWORD)(ULONG_PTR)g_sbone[f], D(g_sskel[f] + 0x14) = 24;
+    g_sarena[f] = (DWORD)(ULONG_PTR)m, D(g_stask[f] + 0x400) = (DWORD)(ULONG_PTR)&g_sarena[f], D(0x1077460 + 4 * f) = (DWORD)(ULONG_PTR)g_stask[f];
+}
+static void Drawn(int f) { ((void(__cdecl *)(void *, void *))0x418440)(g_sskel[f], g_smat[f]); }  // the model's draw: its matrices are this picture's
+static void Cam(float x, float z, float lx, float lz) { F(0xFD5AC0)[8] = lx, F(0xFD5AC0)[9] = 0, F(0xFD5AC0)[10] = lz, F(0xFD5AC0)[12] = x, F(0xFD5AC0)[13] = -250, F(0xFD5AC0)[14] = z; }
+static int AtHip(float x, float z, float yaw)  // the lantern at the left hip of a figure there: 46 beside, 30 ahead, 142 up
+{
+    const float a = g_drkCarry.p[0] - (x - 46 * cosf(yaw) + 30 * sinf(yaw)), b = g_drkCarry.p[1] + 142, c = g_drkCarry.p[2] - (z + 46 * sinf(yaw) + 30 * cosf(yaw));
+    return g_drkCarry.on && a * a + b * b + c * c < 4;
+}
+static void Secs(float s) { const DWORD t = GetTickCount(); while ((float)(GetTickCount() - t) < 1000 * s) Sleep(40), Next(1); }
+static void TestCutscene(void)
+{
+    const float full = kLanGain[LAN_LONG] * kLanRgb[0];
+    int i, k;
+    g_lanFault = g_lanBad = 0, g_lanFlick = 0, g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 1, D(0xFD5A94) = 1;  // Room 302, seen through her eyes in play
+    D(0x12F6D70) = D(0x12F6D74) = D(0x12F6D78) = 0, FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    CK(g_drkCarry.on && g_lan.eye, "play: from the eye");
+    for (k = 0; k < 2; ++k) {  // Henry's scene model, then the model of play in a scene (13D)
+        D(0xFD5C20) = 1, D(0x10774B4) = 0, D(0x10774A8) = 0, D(0x10774B8) = 2 + k, Next(2);  // the scene is read, the screen is black
+        Figure(0, 0x133), Figure(1, k ? 0x13D : 0x12C), Stand(0, 900, 900, 0), Stand(1, 400, -200, 1), Drawn(0), Drawn(1), Cam(0, 0, 0, 1);
+        D(0x10774A8) = 2, D(0x10774B4) = 3, Next(1);
+        CK(AtHip(400, -200, 1) && fabsf(g_drkCarry.rgb[0] - full) < .01f, "scene %d: at the hip of the player's figure in the first picture, at full: %d %.0f %.0f %.0f, %f", k, g_drkCarry.on, g_drkCarry.p[0], g_drkCarry.p[1], g_drkCarry.p[2], g_drkCarry.rgb[0]);
+        CK(g_drkCarrier == g_smod[1] && LanWho(g_smod[1]) && !LanWho(g_smod[0]), "the others know who carries it");
+        CK(LanSheCasts(), "and it throws its shadow");
+        Drawn(1), Secs(.7f); CK(AtHip(400, -200, 1) && g_lan.on == 1, "it stays");
+        // a cut: the game moves the figure, the camera follows one picture later; the matrices are still those of the shot before
+        Stand(1, 440, -170, 2.5f), Next(1); CK(AtHip(440, -170, 2.5f), "a cut: with the figure in the same picture (%.0f %.0f)", g_drkCarry.p[0], g_drkCarry.p[2]);
+        Drawn(1), Cam(300, 50, 1, 0), Next(1); CK(AtHip(440, -170, 2.5f) && g_lan.on == 1, "and the camera's turn changes nothing");
+        Stand(1, 450, -170, 2.7f), Cam(0, 0, 0, 1), Next(1); CK(AtHip(450, -170, 2.7f), "a small change across a cut of the camera: no easing");
+        // its shadow, by the game's own code
+        NewModel(2, 430, 0, -100), D(0x699C30) = 0, ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = 1, LightAt(0, 100, -300, 400, 3000, 0);
+        D(g_smod[1] + 0xC0) = (DWORD)(ULONG_PTR)g_smat[1], Drawn(1), g_volLight = 0xDEAD, ((void(__cdecl *)(void *))0x55C860)(g_smod[1]);
+        CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight && fabsf(Len() - 1560) < 2, "its shadow falls away from the lantern (%lX)", g_volLight);
+        Shadow(2); CK(g_volLight == 0x12E5A80, "another figure's from the scene's light (%lX)", g_volLight);
+        // a movie: nothing, and nothing eased behind it
+        D(0xECB1B4) = 1, Next(1); CK(!g_drkCarry.on && !g_drkCarrier, "a movie: nothing"); D(0xECB1B4) = 0, Next(1); CK(AtHip(450, -170, 2.7f), "there again");
+        // hidden, or without bones: out, softly
+        *(WORD *)(g_smod[1] + 0xE4) = 4, Next(1); CK(g_drkCarry.on && !g_drkCarrier && !LanSheCasts(), "hidden: not at once"); Secs(.7f); CK(!g_drkCarry.on, "but out");
+        *(WORD *)(g_smod[1] + 0xE4) = 0, Next(1); CK(AtHip(450, -170, 2.7f), "shown again");
+        D(g_smod[1] + 0xE0) = 0, Secs(.7f); CK(!g_drkCarry.on && !g_lanBad, "no bones: out, no fault (%d)", g_lanBad);
+        // a pause of the scene does not light it
+        D(0xFD5C20) = 2, Secs(.3f); CK(!g_drkCarry.on, "a pause: still out"); D(0xFD5C20) = 1, D(g_smod[1] + 0xE0) = (DWORD)(ULONG_PTR)g_sskel[1], Next(1); CK(AtHip(450, -170, 2.7f), "and back");
+        // the scene ends: play, from the eye, at once
+        D(0x10774B4) = 4, D(0x10774A8) = 0, Next(1), D(0xFD5C20) = 0, Next(1);
+        CK(g_drkCarry.on && g_lan.eye && g_lan.on == 1 && fabsf(g_drkCarry.p[1] + 190) < 2, "play again: from the eye, at full (%f %f)", g_lan.on, g_drkCarry.p[1]);
+    }
+    // a scene without the player's figure, one whose list leads nowhere
+    D(0xFD5C20) = 1, D(0x10774B4) = 3, D(0x10774B8) = 9, Figure(0, 0x133), Figure(1, 0x12D), D(0x10774A8) = 2, Next(1); i = g_drkCarry.on, Secs(.7f);
+    CK(i && !g_drkCarry.on, "a scene without the player's figure: out, softly");
+    Figure(1, 0x12C), Stand(1, 0, 0, 0), D(0x1077464) = 0x36000000, Next(1); CK(!g_drkCarry.on && g_lanBad == 1 && !g_lanFault, "a list that leads nowhere: dark, no more (%d)", g_lanBad);
+    D(0x1077464) = (DWORD)(ULONG_PTR)g_stask[1], Next(1); CK(AtHip(0, 0, 0), "and there in the next picture");
+    *(BYTE *)0x418444 ^= 1, g_lanPoseOk = -1, Next(1); CK(g_drkCarry.on && !g_lanPoseOk, "foreign bytes at 418440: the drawn bones do"); *(BYTE *)0x418444 ^= 1, g_lanPoseOk = -1;
+    D(0xFD5C20) = 0, D(0x10774B4) = 0, D(0x10774A8) = 0, D(0xFD5A90) = 5, g_lanBad = 0, Next(1);
+}
 static void TestFault(void)
 {
     g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 5, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
@@ -373,6 +454,7 @@ int main(int argc, char **argv)
     TestShadow();
     TestDraw();
     TestDoor();
+    TestCutscene();
     TestFault();
     printf("lantern_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;

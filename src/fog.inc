@@ -537,7 +537,7 @@ static float FogItemFactor(const float p[3], float w)
     if (g_fogCrvGrFrame == g_fxFrame && FogFrameAlphaAt(w) > 0.0f && g_fogCrvGr.fl.H > 1.0f) {
         const float dx = p[0] - g_fogCrvGrAt[0], dz = p[2] - g_fogCrvGrAt[2], dy = g_fogCrvGr.floorY - g_fogCrvGrAt[1];  // v3.91 STAIRS: + dy (0 on the floor), as FogRayMake
         const float tot = g_fogCrvGr.fl.at0 + (g_fogCrvGr.fl.far_ - g_fogCrvGr.fl.at0) * FogEaseT(sqrtf(dx * dx + dz * dz + dy * dy) / (g_fogCrvGr.fl.reachM * FOG_METRE));
-        float a = FogFloorHide(&g_fogCrvGr.fl, FogFloorNearS(&g_fogCrvGr, tot, w, FogLowSpan(&g_fogCrvGr)), (g_fogCrvGr.floorY - p[1]) * g_fogCrvGr.up);
+        float a = g_fogCrvGr.fld ? FogFieldItem(&g_fogCrvGr, p, g_fogCrvGrAt, w) : FogFloorHide(&g_fogCrvGr.fl, FogFloorNearS(&g_fogCrvGr, tot, w, FogLowSpan(&g_fogCrvGr)), (g_fogCrvGr.floorY - p[1]) * g_fogCrvGr.up);
         a *= FogLowOut(&g_fogCrvGr, (g_fogCrvGr.floorY - g_fogCrvGr.c) * g_fogCrvGr.up, (p[1] - g_fogCrvGr.c) * g_fogCrvGr.up / w);
         if (g_fogCrvGr.bR > 0.0f) a *= 1.0f - g_fogCrvGr.bR * (1.0f - FogEaseT(w / g_fogCrvGr.wr));  // v3.91 MIST: as FogRayPoint
         k *= 1.0f - a;
@@ -550,6 +550,9 @@ static float FogItemFactor(const float p[3], float w)
 static int DrkRoomStands(void);  // dark.inc
 static FflRoom g_fogFlr;
 static FflState g_fogFlrSt;
+static FflField g_fogFfd;                // v3.91.2 MISTW: where in the room the mist lies (once a room)
+static FflField g_fogFfdV;               // v3.91.2 JOIN: ... and in front of the void (FflField.out; ok only in the rooms of kFogSky in a void; under the open sky one map serves both)
+static int FogFloorEven(void) { return g_fogFlr.ok && g_fogFlrSt.zone >= 0 && g_fogFlr.zone[g_fogFlrSt.zone].even; }
 static LONG g_fogFlrFrame = -1;          // the g_fxFrame of the last step
 static int g_fogFlrOff, g_fogFlrBad;     // reading the collision faulted for the third time (v3.91.1): her feet, calmly, for the session
 static void FogFloorStep(const float feet[3])
@@ -572,7 +575,7 @@ static void FogFloorStep(const float feet[3])
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         stands = 0;
     }
-    if (!stands) s_room = ~room, g_fogFlr.ok = 0;  // v3.91.1: the next room is being read in: its floors are read once it stands, not half of them
+    if (!stands) s_room = ~room, g_fogFlr.ok = g_fogFfd.ok = g_fogFfdV.ok = 0;  // v3.91.1: the next room is being read in: its floors are read once it stands, not half of them
     if (stands && coll && !g_fogFlrOff) {
         __try {
             memcpy(sig, (const void *)(size_t)coll, sizeof sig);  // (its head and the room's box: another file at the same address)
@@ -583,12 +586,15 @@ static void FogFloorStep(const float feet[3])
     cut = room != s_room || coll != s_coll || rf < s_rf || memcmp(sig, s_sig, sizeof sig);
     if (cut && stands) {
         static volatile LONG s_q;
-        s_room = room, s_coll = coll, memcpy(s_sig, sig, sizeof sig), g_fogFlr.ok = 0;
+        s_room = room, s_coll = coll, memcpy(s_sig, sig, sizeof sig), g_fogFlr.ok = g_fogFfd.ok = g_fogFfdV.ok = 0;
         if (sig[0]) {
             __try {
-                FflBuild(&g_fogFlr, (const unsigned char *)(size_t)coll, 0);
+                const FogSkyT *const sky = FogSkyOf(room >> 16, room & 0xFFFF);  // v3.91.2 JOIN
+                g_fogFfd.out = sky && sky->w0 < sky->w1;
+                if (FflBuild(&g_fogFlr, (const unsigned char *)(size_t)coll, 0)) FfdBuild(&g_fogFfd, &g_fogFlr, (const unsigned char *)(size_t)coll, 0);  // v3.91.2 MISTW: + the map
+                if (g_fogFfd.ok && sky && !g_fogFfd.out) g_fogFfdV.out = 2, FfdBuild(&g_fogFfdV, &g_fogFlr, (const unsigned char *)(size_t)coll, 0);  // v3.91.2 JOIN
             } __except (EXCEPTION_EXECUTE_HANDLER) {
-                g_fogFlr.ok = 0, g_fogFlrOff = ++g_fogFlrBad >= 3;
+                g_fogFlr.ok = g_fogFfd.ok = g_fogFfdV.ok = 0, g_fogFlrOff = ++g_fogFlrBad >= 3;
                 Log("fog: the room's floors could not be read (a fault): the fog on the floor follows her feet %s", g_fogFlrOff ? "for this session" : "in this room");
             }
         }
@@ -598,6 +604,9 @@ static void FogFloorStep(const float feet[3])
             LogV("fog: stage %lX room %lX: floors: %d polygon(s), %d zone(s); hers: %s, %d real floor(s), the lowest at %.0f, the highest at %.0f (her feet %.0f)",
                  room >> 16, room & 0xFFFF, g_fogFlr.polys, g_fogFlr.nZone, !f ? "not known" : !f->n ? "open ground" : f->even ? "one level floor" : "floors with steps",
                  f ? f->n : 0, f && f->n ? f->y[0] : 0.0f, f && f->n ? f->y[f->n - 1] : 0.0f, feet[1]);
+            LogV("fog: the fog on the floors: %s: %d layer(s) from %.0f to %.0f%s, %d stair cell(s) with none", g_fogFfd.ok ? "a map of the room" : "no map, her own floor",
+                 g_fogFfd.ok ? g_fogFfd.n : 0, g_fogFfd.ok && g_fogFfd.n ? g_fogFfd.L[0].y : 0.0f, g_fogFfd.ok && g_fogFfd.n ? g_fogFfd.L[g_fogFfd.n - 1].y : 0.0f,
+                 g_fogFfd.ok && g_fogFfd.n && g_fogFfd.L[g_fogFfd.n - 1].ground ? " (the ground)" : "", g_fogFfd.ok ? g_fogFfd.stairs : 0);  // v3.91.2 MISTW
         }
     }
     cut |= phase == 1 || s_phase == 1 || rf < 15;  // (a cut-scene places her as it likes; her position is stale in a room's first frames)
@@ -605,7 +614,7 @@ static void FogFloorStep(const float feet[3])
     FflStep(&g_fogFlrSt, &g_fogFlr, feet, cut, dt);
     if (g_fogFlrSt.fades != fades) {
         static volatile LONG s_q2;
-        if (LogQuota(&s_q2, 40)) LogV("fog: the fog on the floor changes to %s at %.0f (her feet %.0f)", g_fogFlrSt.at < 0 ? "open ground" : "the floor", g_fogFlrSt.y, feet[1]);
+        if (LogQuota(&s_q2, 40)) LogV("fog: the fog on the floor changes overhead to %s at %.0f (her feet %.0f)", g_fogFlrSt.at < 0 ? "open ground" : "the floor", g_fogFlrSt.y, feet[1]);
     }
 }
 // v3.89 FA2: the wavering front (fog_sim.h FogWaveSetup) from the camera's matrices and her feet (0x10A0F60). gr: Ground Fog's frame (it
@@ -650,7 +659,7 @@ static void FogSliceStencil(void *dev, int t)
 {
     DofRs(dev, 52 /*STENCILENABLE*/, t != FOGT_NONE);
     if (t == FOGT_NONE) return;
-    DofRs(dev, 56 /*STENCILFUNC*/, t == FOGT_BOTH ? 3 /*EQUAL*/ : 6 /*NOTEQUAL*/);
+    DofRs(dev, 56 /*STENCILFUNC*/, t == FOGT_BOTH || t == FOGT_VOID ? 3 /*EQUAL*/ : 6 /*NOTEQUAL*/);
     DofRs(dev, 57 /*STENCILREF*/, t == FOGT_BOTH ? 0 : (t == FOGT_PLAYER ? FOG_M_CODE : DOF_HF_M1) << DOF_STENCIL_SHIFT);
     DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
     DofRs(dev, 59 /*STENCILWRITEMASK*/, 0);
@@ -683,6 +692,7 @@ static int FogGroundFrame(FogGroundT *g, const FogLookT *lk, float pw, int playe
     else if (r == 3) g_fogGrVer = 0;
     use = r == 2 || (r == 1 && g_fogGrVer == 1);
     if (use) FogFloorStep(feet), FogGroundPlace(g, g_fogFlrSt.y, g_fogFlrSt.k, g_fogFlrSt.above);  // v3.91 STAIRS: checked with her feet, laid on its own floor
+    if (use) FogGroundField(g, &g_fogFfd, FogFloorEven()), g->fldV = !g->fld ? NULL : g_fogFfdV.ok ? &g_fogFfdV : g_fogFfd.out ? &g_fogFfd : NULL;  // v3.91.2 MISTW: every floor of the room has its own
     if (use) g->vx = (float)vp->x, g->vy = (float)vp->y, g->vw = (float)vp->w, g->vh = (float)vp->h, FogGroundFloor(g, &lk->floor);  // v3.89 FA
     if (use) g_fogCrvGr = *g, memcpy(g_fogCrvGrAt, feet, sizeof feet), g_fogCrvGrFrame = g_fxFrame;  // v3.89 FB (FogItemFactor)
     if (r != g_fogGrWhyWas) {
@@ -829,12 +839,14 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
                    const FogCplxFrameT *cf, const FogGroundT *gr, int wsp, int *quads, int *litQuads)
 {
     static FogSheetT s_sh;  // (game thread only)
+    static FogGroundT s_grV;
     static unsigned s_shRgb[FOG_SH_R][FOG_SH_C], s_shFar[FOG_SH_R][FOG_SH_C], s_shMix[FOG_SH_R][FOG_SH_C];
     const int ty = lk->type && gr && !g_fogDbg, two = ty && lit;  // v3.89 FB: a fog type: a colour and a brightness for every slice
     int j, litNew = 1;
     FxSurfDesc8 d;
     float p22, p32, w, h, zh = 0.0f;
-    int i, ok = 1, pass, holes = holeW < FOG_HOLE_ALL, st8 = 0, cur;
+    const int end = g_fogEnd.w1 > 0.0f && pl && pl->n > 0 && !g_fogDbg;  // v3.91.2 EDGE
+    int i, ok = 1, pass, holes = holeW < FOG_HOLE_ALL || end, st8 = 0, cur, part = 0, parts = 1;
     *quads = *litQuads = 0;
     __try {
         p22 = *(volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(volatile float *)(0x12E3ED0 + 4 * 14);
@@ -874,7 +886,28 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
     DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
     DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
     DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
-    if (gr) FogSheetMake(crv, gr, pl, -gr->vx / gr->vw, -gr->vy / gr->vh, (w - gr->vx) / gr->vw, (h - gr->vy) / gr->vh, lit != NULL, &s_sh);
+    if (end && holes) {  // v3.91.2 EDGE: under the fog: what lies far off goes over to the sky's colour; in the Darkness the sky sinks as the fogs do
+        const unsigned c = g_fogEnd.rgb;
+        const float dk = g_fogEnd.dark;
+        const DWORD far_ = (DWORD)((float)(c >> 16 & 255u) * dk + 0.5f) << 16 | (DWORD)((float)(c >> 8 & 255u) * dk + 0.5f) << 8 | (DWORD)((float)(c & 255u) * dk + 0.5f);
+        const DWORD dim = (DWORD)(255.0f * (1.0f - dk) * g_fogEnd.k + 0.5f);
+        FogSliceStencil(dev, FOGT_HOLES);
+        for (i = 0; i < FOG_END_N && ok && g_fogEnd.w0 < g_fogEnd.w1; ++i) {  // (w0 = w1: a room in a void: nothing fades)
+            unsigned char b8;
+            const float z = DofDepthAt(FogEndLayer(i, &b8), p22, p32);
+            if (b8 && z > 0.0f && z < 1.0f) ok = SUCCEEDED(DofQuadZ(dev, w, h, z, (DWORD)b8 << 24 | FogSrcRgb(far_, i, b8), -1e9f, 1e9f));
+        }
+        if (dim && (c & 0xFFFFFFu) && ok) {
+            DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
+            ok = SUCCEEDED(DofQuadZ(dev, w, h, FOG_Z_SKY, dim << 24, -1e9f, 1e9f));
+        }
+        DofRs(dev, 52 /*STENCILENABLE*/, 0);
+    }
+    if (end && holes && gr && gr->fld && gr->fldV && gr->fl.far_ > 0.0f && (lk->type == FTY_LOW || !lk->type)) parts = 2;  // v3.91.2 JOIN: Low Mist, Ground Fog: the things of the room, then the sky or the void with its own map
+again:
+    if (part && gr->fldV == gr->fld && s_sh.mist) FogSheetVoid(&s_sh, pl->n);
+    else if (part) s_grV = *gr, s_grV.fld = gr->fldV, s_grV.sky = 1, gr = &s_grV;
+    if (gr && (!part || gr->sky)) FogSheetMake(crv, gr, pl, -gr->vx / gr->vw, -gr->vy / gr->vh, (w - gr->vx) / gr->vw, (h - gr->vy) / gr->vh, lit != NULL, &s_sh);
     if (two) {  // v3.89 FB: the lamps' light on the nearest and on the farthest colour, once; each slice lies between
         FogLitBuild(lit, lk->farRgb, lit->scat, lit->spec), FogSheetLit(lit, gr, &s_sh, w, h, s_shFar);
         FogLitBuild(lit, lk->nearRgb, lit->scat, lit->spec), FogSheetLit(lit, gr, &s_sh, w, h, s_shRgb);
@@ -883,7 +916,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
     for (pass = 0; pass < 2 && ok; ++pass) {  // v3.81 F1: 0 the fog, 1 Infrared Vision's lamp (black)
         const FogPlanT *p = pass ? lamp : pl;
         int strips = 0;  // v3.81 F2: Complex Fog's noise strips (the lamp and v3.89's closing slice stay flat): the stages are on
-        if (!p) continue;
+        if (!p || (pass && part + 1 < parts)) continue;
         for (j = 0; j < p->n && ok; ++j) {
             const DWORD col = pass ? FOG_IR_RGB : FogLookRgb(lk, i = g_fogDbg ? j : p->n - 1 - j, p->n);
             const int noisy = !pass && cf && i >= p->nz0 && i < p->nz1;  // v3.89 FB: (Complex Fog: every slice but the closing one)
@@ -899,7 +932,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
             if (noisy != strips) ty ? FogTyStates(dev, noisy) : FogCplxStates(dev, noisy), strips = noisy;
             if (!pass && lit && !two && lit->base != col) FogLitBuild(lit, col, lit->scat, lit->spec), litNew = 1;
             {
-                const int t = FogSliceTest(p->w[i], 0, 0.0f, pw, holes, holeW);  // v3.84.1 CORE: mask 0 (FOGT_NONE / FOGT_HOLES)
+                const int t = parts > 1 && !pass ? (part ? FOGT_VOID : FOGT_HOLES) : FogSliceTest(p->w[i], 0, 0.0f, pw, holes, holeW);  // v3.84.1 CORE: mask 0 (FOGT_NONE / FOGT_HOLES)
                 if (t != cur) FogSliceStencil(dev, t), cur = t;
             }
             if (!pass && ty) {  // v3.89 FB
@@ -923,10 +956,27 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
         }
         if (strips) ty ? FogTyStates(dev, 0) : FogCplxStates(dev, 0);
     }
+    if (ok && ++part < parts) goto again;  // v3.91.2 JOIN
     if (ok && wsp) FogWispDraw(dev, w, h, pw);  // the wisps after the slices (own fault path; v3.84.1: x 1 - the curve at their depth)
     if (holes || st8) DofStDisarm(dev);  // v3.81 F1: our bits back to zero (a failed cleanup is logged there; DofCtxRestore tries again)
     DofCtxRestore(dev);
     return ok;
+}
+// v3.91.2 EDGE: this frame's end of the world (fog_sim.h kFogSky). The colour is the one the game clears the picture to (0x13C5CBC, set with
+// the room's fog and by cut-scenes; `Clear` in the present): it IS the sky, black in the Building World, 200 grey outside the Water Prison
+// voidOk: the entry's probe has answered, the room is no open air and its walls have their depth (else a wall without depth would pass for
+// the void and take all of the fog): the rooms in a void (w0 = w1) wait for it and are b0's until then
+static void FogEndFrame(DWORD room, float k, int voidOk)
+{
+    const FogSkyT *const s = k > 0.0f ? FogSkyOf(room >> 16, room & 0xFFFF) : NULL;
+    memset(&g_fogEnd, 0, sizeof g_fogEnd);
+    if (!s || (!(s->w0 < s->w1) && !voidOk)) return;
+    __try {
+        g_fogEnd.rgb = *(volatile DWORD *)0x13C5CBC & 0xFFFFFFu;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+    g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = k, g_fogEnd.dark = g_fogDrkK;
 }
 static void FogFrame(void *dev)
 {
@@ -1093,15 +1143,19 @@ static void FogFrame(void *dev)
         }
         holeW = FogHoleW(wallW, guard, s_crv.on ? s_crv.pw : 0.0f);  // v3.89 FA: + her depth
         guard = guard || holeW < FOG_HOLE_ALL;  // (the line below: logged when the holes' rule changes)
+        FogEndFrame(room, s_pl.n > 0 ? g_fogK : 0.0f, g_dofHoleProbed &&
+                    DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles) != DOFH_SKY && (!closed || g_dofHfWhy == DOFHF_FILL || g_dofHfWhy == DOFHF_STALE));
+        if (g_fogEnd.w1 > 0.0f) holeW = FOG_HOLE_ALL, guard = 2;  // v3.91.2 EDGE: an open sky or a void (2: its own words in the line below)
         if (gate == FOGG_UNGUESS) holeW = g_fogHoleWas, guard = g_fogGuardWas;  // v3.88 G: no step while a wrong guess thins out
         g_fogHoleWas = holeW;
         if (guard != g_fogGuardWas) {
             static volatile LONG s_q;
             if (LogQuota(&s_q, 60))
-                LogV("fog: stage %lX room %lX: %s%.0f; the walls' depth fill is %s", room >> 16, room & 0xFFFF, !guard ?
+                LogV("fog: stage %lX room %lX: %s%.0f; the walls' depth fill is %s", room >> 16, room & 0xFFFF, guard == 2 ?
+                     "an open sky or a void: it takes all of the fog; things far off (none in a void) go over to its colour up to view depth " : !guard ?
                      "no hole mark (no depth estimate; the no-depth pixels take every slice, as v3.83)" : wallW > 0.0f ?
                      "the no-depth pixels (open ceiling, sky) fog like the room's far wall at view depth " : "a closed room with no depth "
-                     "estimate: its no-depth walls fog like a wall at view depth ", guard && holeW > 0.0f ? holeW : 0.0f,
+                     "estimate: its no-depth walls fog like a wall at view depth ", guard == 2 ? g_fogEnd.w1 : guard && holeW > 0.0f ? holeW : 0.0f,
                      (unsigned)g_dofHfWhy < DOFHF_N ? kDofHfWhy[g_dofHfWhy] : "?");
             g_fogGuardWas = guard;
         }

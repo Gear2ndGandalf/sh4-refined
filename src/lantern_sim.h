@@ -1,6 +1,6 @@
 // lantern_sim.h - v3.91 LANT: the lantern she carries while the Darkness is on, pure rules (test\lantern_sim_test.c). No Windows, no device, no
 // game address. The user's decisions (2026-12-26): a light at the hip, no object to be seen; Off / Short / Long; only with Darkness on; it goes
-// out softly in cutscenes and comes back; it throws her shadow (the wide wedge round her feet is wanted).
+// out softly in cutscenes and comes back (v3.91.2, the user: it shows in them, at the hip of the figure that plays the player); it throws her shadow (the wide wedge round her feet is wanted).
 // Units: about 188 to a metre, Y points down. The picture the user chose from has the flame 34 to the side, 30 ahead and 140 up on a figure 330 tall.
 #ifndef LANTERN_SIM_H
 #define LANTERN_SIM_H
@@ -9,7 +9,8 @@
 
 enum { LAN_OFF, LAN_SHORT, LAN_LONG, LAN_N };  // [ScreenEffects] Lantern
 static const char *const kLanName[LAN_N] = { "Off", "Short", "Long" };
-static const float kLanReach[LAN_N] = { 0.0f, 450.0f, 700.0f };   // about 2.4 and 3.7 metres
+static const float kLanReach[LAN_N] = { 0.0f, 750.0f, 1300.0f };  // v3.91.2 LANT2: 4 and 7 metres, decided by the user (was 450, 700)
+static const float kLanGain[LAN_N] = { 0.0f, 0.775f, 0.898f };    // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
 static const float kLanRgb[3] = { 0.92f, 0.69f, 0.54f };          // near the game's burning Torch (.89 .67 .54)
 #define LAN_FADE_S 0.5f     // on, off, into a cutscene and out of it
 #define LAN_EASE_S 0.12f    // the place follows her with this time constant
@@ -50,6 +51,7 @@ typedef struct {
     float dt;                     // seconds since the last picture
     int live;                     // the game runs (0: a pause or a menu: the flame stands still, only the row's fade goes on)
     int step, scene, snap;        // LAN_*; a cutscene; a new room or a jump: no easing
+    int cut;                      // v3.91.2 LANT2: a new shot (a scene begins or ends, its camera jumps): the place without easing, the light at once at full
     int body, eye;                // she is there; first person (Room 302): the place hangs on the eye
     float feet[3], yaw;           // eye: the eye and where it looks
     float head, hips;             // the head bone above the feet, the distance of the hip bones (0: not known)
@@ -57,7 +59,7 @@ typedef struct {
     float flicker;                // 0 .. 1
 } LanIn;
 typedef struct {
-    int have, eye;
+    int have, eye, there;         // there: somebody carries it (in a pause: did when it began)
     float on, reach;              // the fade (linear), the reach on its way
     double clock;                 // the seconds played
     float feet[3], yaw, side, up, ahead, head, hips, k;  // k: how far the flame is out (a wall pulls it back)
@@ -65,6 +67,38 @@ typedef struct {
 typedef struct { int on; float p[3], r, rgb[3]; } LanOut;
 static float LanTo(float v, float to, float dt, float tau) { return to + (v - to) * expf(-dt / tau); }
 static float LanArc(float a) { return a - 6.2831853f * floorf((a + 3.1415927f) / 6.2831853f); }  // -pi .. pi
+// v3.91.2 LANT2: a cutscene ---------------------------------------------------
+#define LAN_SCENE_HEAD 292.0f  // the height its place is reckoned with there (Henry's; the tracks carry his joints for both bodies)
+#define LAN_SCENE_DROP 30.0f   // so far below the hip bones is the lantern in play, for both bodies
+#define LAN_FLOOR 20.0f        // never lower than this over the lowest bone (a figure that lies)
+// a new shot? where the camera stands (3) and looks (3), the picture before and now
+static int LanNewShot(const float *was, const float *now)
+{
+    const float x = now[0] - was[0], y = now[1] - was[1], z = now[2] - was[2];
+    return !(x * x + y * y + z * z < 40.0f * 40.0f && was[3] * now[3] + was[4] * now[4] + was[5] * now[5] > 0.985f);  // (10 degrees)
+}
+// where the scene's figure would stand upright so that the lantern hangs at its hip, and where it looks. b: its bones, 16 floats each (0 .. 21 are
+// the same in all bodies). 0 = no bones to go by
+static int LanSceneBody(const float *b, LanIn *in)
+{
+    static const int kLow[] = { 2, 3, 4, 5, 6, 7, 8, 11 };
+    const float *const l = b + 16 * 5 + 12, *const r = b + 16 * 2 + 12;
+    const float x = l[0] - r[0], y = l[1] - r[1], z = l[2] - r[2], hips = sqrtf(x * x + y * y + z * z);
+    float low = -1.0e6f, at;
+    int i;
+    if (!LanFin(l) || !LanFin(r) || !(hips > 12.0f && hips < 60.0f)) return 0;
+    for (i = 0; i < (int)(sizeof kLow / sizeof kLow[0]); ++i) if (b[16 * kLow[i] + 13] > low) low = b[16 * kLow[i] + 13];
+    at = 0.5f * (l[1] + r[1]) + LAN_SCENE_DROP;
+    if (at > low - LAN_FLOOR) at = low - LAN_FLOOR;
+    in->feet[0] = 0.5f * (l[0] + r[0]), in->feet[1] = at + LAN_UP * LAN_SCENE_HEAD, in->feet[2] = 0.5f * (l[2] + r[2]);
+    if (x * x + z * z > 0.12f * hips * hips) in->yaw = atan2f(z, -x);  // (on its side: as before)
+    in->head = LAN_SCENE_HEAD, in->hips = hips, in->side = -1.0f;      // the left hip, as in play
+    return 1;
+}
+static float LanStrength(float reach)  // for a reach on its way from Short to Long too
+{
+    return kLanGain[LAN_SHORT] + (kLanGain[LAN_LONG] - kLanGain[LAN_SHORT]) * LanSat((reach - kLanReach[LAN_SHORT]) / (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]));
+}
 static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *o)
 {
     const float dt = in->dt > 0.0f ? in->dt < LAN_DT_MAX ? in->dt : LAN_DT_MAX : 0.0f;
@@ -75,7 +109,9 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
     memset(o, 0, sizeof *o);
     // the fade and the reach
     f = dt / LAN_FADE_S;
-    if (step && !in->scene && (ok || (!in->live && s->have))) s->on = s->on + f < 1.0f ? s->on + f : 1.0f;
+    if (in->live || in->scene || !s->have) s->there = ok;  // v3.91.2 LANT2: nobody there (a cutscene without the player's figure): out, softly
+    if (in->cut && in->live && step && ok) s->on = 1.0f;
+    if (step && s->there) s->on = s->on + f < 1.0f ? s->on + f : 1.0f;
     else s->on = s->on - f > 0.0f ? s->on - f : 0.0f;
     if (step) {
         const float to = kLanReach[step], m = (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]) * f;
@@ -83,7 +119,8 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
     }
     // the place: only while the game runs (or none is known yet)
     if (ok && (in->live || !s->have)) {
-        const int snap = !s->have || in->snap || s->eye != in->eye ||
+        const int snap = !s->have || in->snap || in->cut || s->eye != in->eye ||  // v3.91.2 LANT2: + a cut, a figure that is set elsewhere in a scene
+                         (in->scene && (fabsf(in->feet[0] - s->feet[0]) + fabsf(in->feet[1] - s->feet[1]) + fabsf(in->feet[2] - s->feet[2]) > 60.0f || cosf(in->yaw - s->yaw) < 0.8f)) ||
                          fabsf(in->feet[0] - s->feet[0]) + fabsf(in->feet[1] - s->feet[1]) + fabsf(in->feet[2] - s->feet[2]) > 300.0f;
         const float head = in->head >= 80.0f && in->head <= 420.0f ? in->head : s->have ? s->head : LAN_HEAD_DEF;
         const float hips = in->hips >= 12.0f && in->hips <= 60.0f ? in->hips : s->have ? s->hips : LAN_HIPS_DEF;
@@ -118,7 +155,7 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
     f = LanSat(in->flicker);
     for (i = 0; i < 3; ++i) o->p[i] += f * s->k * LAN_SWAY * (2.0f * LanNoise(s->clock * 0.8, 10u + (unsigned)i) - 1.0f);
     o->r = s->reach * LanBreath(s->clock, f);
-    w = LanSmooth(s->on) * LanFlicker(s->clock, f);
+    w = LanSmooth(s->on) * LanFlicker(s->clock, f) * LanStrength(s->reach);  // v3.91.2 LANT2: + the strength
     for (i = 0; i < 3; ++i) o->rgb[i] = kLanRgb[i] * w;
     o->on = 1;
 }

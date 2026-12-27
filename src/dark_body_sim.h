@@ -14,7 +14,7 @@
 #include "dark_sim.h"
 
 #define DRB_MID 80.0f        // from a figure's place (its feet; y points down) to its middle
-#define DRB_SELF 0.55f       // the carried light on who carries it
+#define DRB_SELF 0.62f       // the carried light on who carries it (v3.91.2: the lantern's strength fell with its longer reach (kLanGain); her own body stays as bright as in v3.91.1; was .55)
 #define DRB_NEAR 0.35f       // a point light is full to this share of its reach: the game's a / d + b is then nearest to (1 - d^2 / r^2)^2
 #define DRB_CANDLES 3        // at most so many candles light one figure (the game takes four point lights: one is left for the lantern)
 typedef struct { float p[3], rgb[3], n, r; } DrbLight;       // place, colour x strength, full to, gone at

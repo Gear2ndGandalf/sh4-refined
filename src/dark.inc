@@ -40,6 +40,7 @@ static struct { const BYTE *model[2]; DWORD room, sig; int have, shown, said, vi
 static struct { const BYTE *part; int nv, ni; float lo, hi; int flat; } g_drkPart[DRK_CACHE];
 static int g_drkPartN;
 static DsCarry g_drkCarry;                // v3.91 b3: the lantern in this picture
+static const BYTE *g_drkCarrier;          // v3.91.2 LANT2: the model that carries it in a cutscene (NULL: the player's own)
 static void DrmDrop(void), DrmFrame(void *dev), DrmBind(void *dev, const BYTE *part, int lit, BYTE *frame);  // v3.91 MESH: dark_mesh.inc
 static void LanFrame(void);               // ... lantern.inc: fills it (called once a picture, only while the darkness is drawn)
 

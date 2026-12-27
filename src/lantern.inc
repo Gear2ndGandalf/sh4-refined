@@ -1,6 +1,7 @@
 // ================================================================ v3.91 LANT: the lantern (Effects > Environment > Lantern, [ScreenEffects] Lantern)
 // A small flickering light at her hip while the Darkness is drawn. The rules: lantern_sim.h (test\lantern_sim_test.c); this file: her place and
 // build, the wall test, the shadow's three call sites, the row's hooks (test\lantern_test.c runs the game's own code with them).
+// In a cutscene (v3.91.2 LANT2): the same, at the hip of the figure that plays the player (LanLookScene).
 // LanFrame() fills g_drkCarry once a picture; the rooms' shader (dark.inc) and the figures (dark_body.inc) read it.
 //
 // The shadow. The game throws one shadow per figure, away from one light of its shadow list, in ModelDrawShadow 0x55C860 (ebx = the figure's model):
@@ -42,6 +43,15 @@ static int g_lanRay = -1;
 static int g_lanBad, g_lanRayBad;             // v3.91.1: faults so far (one bad read is no reason to go out for the session)
 static volatile LONG g_lanBadQ;
 #define LAN_BAD_MAX 10
+// v3.91.2 LANT2: a cutscene. Its figures are models of their own (list 1077460, how many 10774A8, made while the screen is black), the player's own is not
+// drawn. Henry is 12C, or 13D (the model of play); Playable Eileen puts her body into the same two. A scene without them has no lantern.
+// The room is drawn BEFORE the game works the figure's bones out for the picture, so we ask for them ourselves: else the light would hang at the
+// place of the shot before for one picture after every cut
+static const BYTE *g_lanFig;                  // the figure that carries it in this picture's scene; NULL: play, or none
+static __declspec(align(16)) float g_lanPose[128][16];
+static const Site kLanPose = { 0x418440, { 0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0, 0x74, 0x34, 0x53, 0x8B, 0x58, 0x14, 0x56, 0x8B, 0x74, 0x24 }, 16 };  // (skeleton, out): one matrix a bone
+static int g_lanPoseOk = -1;
+static volatile LONG g_lanSceneQ;
 
 // ---------------------------------------------------------------- the light
 static float LanFree(void *ctx, const float a[3], const float b[3])  // the share of the way that is free (the room's collision, as Item Shine asks it)
@@ -79,7 +89,38 @@ static const float *LanBones(const BYTE *m, int *n)  // her bones' matrices (16 
     *n = *(const int *)(sk + 0x14);
     return *n >= 22 && *n <= 128 ? mats : NULL;
 }
+static const BYTE *LanFigure(void)  // v3.91.2 LANT2
+{
+    const int n = *(volatile int *)0x10774A8;
+    const BYTE *r = NULL;
+    int i;
+    if (*(volatile int *)0x10774B4 != 3 || n > 16) return NULL;  // (3: it runs)
+    for (i = 0; i < n; ++i) {
+        const BYTE *const t = *(const BYTE *const *)(ULONG_PTR)(0x1077460u + 4u * (unsigned)i), *const *const top = t ? *(const BYTE *const *const *)(t + 0x400) : NULL, *const m = top ? *top : NULL;
+        const int id = m ? *(const int *)(m + 0xF0) : 0;
+        if ((id == 0x12C || (id == 0x13D && !r)) && !(*(const WORD *)(m + 0xE4) & 4)) r = m;  // (4: not drawn)
+    }
+    return r;
+}
 static BYTE *LanHer(void) { return *(BYTE *const volatile *)(0x10A0F20 + 0x1B0); }
+static void LanLookScene(LanIn *in)  // v3.91.2 LANT2: where the scene's figure is, now
+{
+    static float s_cam[6];
+    static const BYTE *s_fig;
+    static int s_id = -1;
+    const float *const c = (const float *)0xFD5AC0;
+    const float cam[6] = { c[12], c[13], c[14], c[8], c[9], c[10] };
+    const int id = *(volatile int *)0x10774B8;
+    int n;
+    const float *b = LanBones(g_lanFig, &n);
+    if (g_lanPoseOk < 0 && !(g_lanPoseOk = SiteOk(&kLanPose))) Log("lantern: 00418440 is not the game's code: in cutscenes it follows one picture late");
+    if (b && g_lanPoseOk) ((void(__cdecl *)(const void *, float *))0x418440)(*(const void *const *)(g_lanFig + 0xE0), g_lanPose[0]), b = g_lanPose[0];
+    in->eye = 0, in->body = b && LanSceneBody(b, in);
+    if (!in->body) g_lanFig = NULL;
+    if (g_lanFig != s_fig || id != s_id || LanNewShot(s_cam, cam)) in->cut = 1;
+    if (id != s_id && LogQuota(&g_lanSceneQ, 40)) LogV("lantern: cutscene %X: %s", id, in->body ? "at the hip of the figure that plays the player" : "nobody to carry it (yet)");
+    s_fig = g_lanFig, s_id = id, memcpy(s_cam, cam, sizeof cam);
+}
 static void LanLook(LanIn *in)  // where she is and how she is built, now
 {
     static DWORD s_room = 0xFFFFFFFFu;
@@ -118,20 +159,31 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
     LanOut o;
     const float now = FxSecs();
     const int phase = *(volatile int *)0xFD5C20;
+    g_lanFig = g_drkCarrier = NULL;  // v3.91.2 LANT2
     if (g_lanFault) return;
     g_lanIn.dt = s_clock < 0.0f ? 0.0f : now - s_clock, s_clock = now;
     __try {
         g_lanIn.step = (int)g_lanStep;
-        if (!g_lanIn.step && g_lan.on <= 0.0f) return;
+        if (!g_lanIn.step && g_lan.on <= 0.0f) {  // v3.91.2 LANT2: + which scene it is, for a lantern that is lit in the pause of one
+            if (phase != 2) s_scene = phase == 1, g_lanIn.cut = 0;
+            return;
+        }
+        if (*(volatile int *)0xECB1B4) {  // v3.91.2 LANT2: a movie: nothing, and the place is looked for anew behind it
+            memset(&g_lan, 0, sizeof g_lan), g_lanIn.cut = 1;
+            return;
+        }
         g_lanIn.live = phase != 2;
-        if (phase != 2) s_scene = phase == 1;
+        if (phase != 2 && s_scene != (phase == 1)) s_scene = phase == 1, g_lanIn.cut = 1;
+        if (s_scene) g_lanFig = LanFigure();
         g_lanIn.scene = s_scene, g_lanIn.flicker = (float)g_lanFlick / 100.0f;
-        if (!*(volatile int *)0xFD6C78) {  // v3.91.1: the next room is being read, or a look at another place: the flame stands still
+        if (!*(volatile int *)0xFD6C78 && !s_scene) {  // v3.91.1: the next room is being read, or a look at another place: the flame stands still
             if (!g_lan.have) return;
             g_lanIn.live = 0;
         }
-        if (g_lanIn.live || !g_lan.have) LanLook(&g_lanIn);
+        if (g_lanIn.live || !g_lan.have) s_scene ? LanLookScene(&g_lanIn) : LanLook(&g_lanIn);  // v3.91.2 LANT2
+        g_drkCarrier = g_lanFig;
         LanStep(&g_lan, &g_lanIn, LanFree, NULL, &o);
+        if (g_lanIn.live) g_lanIn.cut = 0;
         if (!o.on) return;
         g_drkCarry.on = 1, g_drkCarry.r = o.r;
         memcpy(g_drkCarry.p, o.p, 12), memcpy(g_drkCarry.rgb, o.rgb, 12);
@@ -149,11 +201,11 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
 }
 
 // ---------------------------------------------------------------- her shadow
-static int LanWho(const BYTE *m) { return m && (m == LanHer() || m == *(BYTE *const volatile *)(0x10A0F20 + 0x340) || m == EchoPeWeapon()); }
+static int LanWho(const BYTE *m) { return m && (m == g_lanFig || m == LanHer() || m == *(BYTE *const volatile *)(0x10A0F20 + 0x340) || m == EchoPeWeapon()); }
 static int LanDrawn(void) { return DrkPicture() && !g_lanFault && g_drkCarry.on; }
-static int LanSheCasts(void)  // the lantern throws her shadow in this picture (not in a cutscene, not through her eyes)
+static int LanSheCasts(void)  // the lantern throws her shadow in this picture (not in a cutscene without her figure, not through her eyes)
 {
-    return LanDrawn() && g_lanShIn == 7 && !g_lan.eye && !g_lanIn.scene;
+    return LanDrawn() && g_lanShIn == 7 && !g_lan.eye && (!g_lanIn.scene || g_lanFig);  // v3.91.2 LANT2
 }
 static int LanReal(void) { return ShStockShadowsHere(); }  // the game itself draws shadows here (Realtime Shadow, its own list of rooms)
 static void LanLenBack(void)
@@ -177,7 +229,7 @@ static void LanFlame(float p[3])  // the lantern's place, clear of her limbs as 
     static const struct { BYTE a, b; float r; } kCap[] = { { 8, 9, 40 }, { 5, 6, 30 }, { 2, 3, 30 }, { 6, 7, 28 }, { 3, 4, 28 }, { 19, 20, 22 }, { 14, 15, 22 }, { 20, 21, 20 }, { 15, 16, 20 } };
     LanCap c[sizeof kCap / sizeof kCap[0]];
     int n, i, k, q = 0;
-    const float *const b = LanBones(LanHer(), &n);
+    const float *const b = LanBones(g_lanFig ? g_lanFig : LanHer(), &n);  // v3.91.2 LANT2
     memcpy(p, g_drkCarry.p, 12);
     if (!b) return;
     for (i = 0; i < (int)(sizeof kCap / sizeof kCap[0]); ++i) {
@@ -204,7 +256,7 @@ static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 =
     if (DrkPicture() && g_drkNow.pitch >= 0.5f) {  // the rooms' lamps are out
         const float *const q = (const float *)0x12E73A0;  // the figure's place, as the game has just handed it to its lights
         const float x = q[0] - g_drkCarry.p[0], y = q[1] - g_drkCarry.p[1], z = q[2] - g_drkCarry.p[2], d = sqrtf(x * x + y * y + z * z);
-        if (LanDrawn() && !g_lanIn.scene && !LanWho(model) && d < g_drkCarry.r) LanHand(g_drkCarry.p, 1.2f * g_drkCarry.r);
+        if (LanDrawn() && !LanWho(model) && d < g_drkCarry.r) LanHand(g_drkCarry.p, 1.2f * g_drkCarry.r);
         else ((void(__cdecl *)(void *))0x424A20)(NULL);
         return 1;
     }

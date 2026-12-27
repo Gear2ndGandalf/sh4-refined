@@ -4,6 +4,33 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline. It repairs what the play of v3.91.1 showed. No setting is added or changed.
+
+**Fog**
+- Low Mist now lies on the floors of the world: every floor, landing and roof has its own mist at the same time, and it no longer follows you. Stairs stay clear, also the long spiral of the Water Prison.
+- Mist on a roof ends at the edge of the roof. It no longer cuts across the houses around it.
+- Every kind of fog now hides the edge of the world: the end of the water outside the Water Prison no longer shows, and far houses in the Building World no longer stand out bright against the black sky. The same goes for the Subway platforms and other rooms that are open to nothing.
+- With Darkness on, the bright sky outside the Water Prison grows dark too while a fog is on.
+
+**See Through Walls**
+- What stands between the camera and you now fades as a whole: a pillar, a crate, a railing with its posts, a wall from corner to corner. No more blocky pieces.
+- Small takes only what hides you. Wide also takes what hides the place round you.
+- Behind a whole wall you may see black: nothing is built there.
+
+**Lantern**
+- It lights further: Short about 4 metres, Long about 7. Close to you it is not brighter than before.
+- It burns in cutscenes too, at the hip of your character. In scenes without them it goes out softly.
+
+**Floating menu**
+- It opens over the game's text: while someone speaks or the radio plays, over an examined thing, a question, a memo or an item text. The text and its sound wait until you close the menu.
+
+**Good to know**
+- The Lantern's light still passes through thin walls. With the longer reach you will notice it more, most of all in the Building World.
+- Mist needs a floor you could stand on: the street far below the roofs has none. In rooms that are all stairs, such as the escalator of the Subway World, Low Mist hardly shows.
+- The floating menu still does not open in a cutscene, over the save menu, the chest, a key pad or the scrapbook, or while you dial the telephone.
+
 ## v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0)
 
 New, not yet tested in game: built and tested offline. It repairs what the first play of v3.91.0 showed. No setting changes.

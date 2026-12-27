@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.91.1). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.91.2). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.91.1 dll except for its time stamps.
+>   v3.91.2 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0).** Repairs to See Through Walls, the Lantern and the fog; see "Details for v3.91.1" below. v3.91.0: a true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0).** Low Mist lies on the floors of the world, our fogs hide its edge, See Through Walls takes whole objects, the Lantern reaches farther and burns in cutscenes, the floating menu opens over game text; see "Details for v3.91.2" below. v3.91.1: Repairs to See Through Walls, the Lantern and the fog; see "Details for v3.91.1" below. v3.91.0: a true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1643,7 +1643,23 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
-## Details for v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0)
+## Details for v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0)
+
+Built and tested offline (unit tests, drawn test pictures of real rooms), not yet tested in game. v3.91.2 repairs what the play of v3.91.1 showed. No setting is added or changed.
+
+- **Low Mist lies in the world.** Every floor, landing and roof has its own mist, all at the same time, and it no longer follows you. Stairs stay clear, also the long spiral of the Water Prison. Mist on a roof ends at the edge of the roof. Rolling Fog, Rust Haze and Ground Fog follow the same rule for the part that lies on the ground.
+- **Our fogs hide the edge of the world.** With a fog of ours on, the end of the water outside the Water Prison no longer shows, and far houses in the Building World no longer stand out bright against the black sky. The same goes for the Subway platforms and other rooms that are open to nothing. With Darkness on, the bright sky outside the Water Prison grows dark too while a fog is on.
+- **See Through Walls takes whole objects.** A pillar, a crate, a railing with its posts or a wall from corner to corner, with its posters, trim and doors, fades as one. There are no blocky pieces and there is no oval. Small takes only what hides you; Wide also takes what hides the place round you. Behind a whole wall you may see black: nothing is built there.
+- **Lantern:** Short now lights about 4 metres and Long about 7 (2.4 and 3.7 before). Close to you it is not brighter than before. It also burns in cutscenes in which your character appears, and goes out softly in the others.
+- **The floating menu opens over the game's text:** while someone speaks or the radio plays, over an examined thing, a question, a memo or an item text. The text and its sound wait and go on when you close the menu.
+
+**Good to know**
+- The light of the Lantern still passes through thin walls. With the longer reach you will notice it more, most of all in the Building World.
+- Mist needs a floor you could stand on. The street far below the roofs, and the depth under the walkway of the Water Prison, have none. In rooms that are all stairs (the escalator of the Subway World, the spiral at the foot of the Water Prison) Low Mist hardly shows.
+- The floating menu still does not open in a cutscene, over the save menu, the chest, a key pad or the scrapbook, or while you dial the telephone.
+
+
+## Details for v3.91.1 (first played 2026-12-26; what was found then is repaired in v3.91.2)
 
 Built and tested offline (unit tests, drawn test pictures of real rooms), not yet tested in game. v3.91.1 repairs what the first play of v3.91.0 showed. No setting changes.
 
@@ -1669,8 +1685,8 @@ Built and tested offline (unit tests, the build and drawn test pictures), not ye
 - The street and car lamps outside the window of Room 302 dim on every step.
 
 **Lantern** (new)
-- A small warm flame at your side for dark rooms. The row is Options > Effects > Environment > Lantern, and under Darkness in the floating menu's Picture tab: **Off**, Short (about 2.4 metres) or Long (about 3.7 metres). The settings key is `[ScreenEffects] Lantern`.
-- The row is grey while Darkness is Off. The lantern does not burn in cutscenes, or under Thermal Vision, Infrared Vision, Night Vision and Night Mono. Monsters do not notice it.
+- A small warm flame at your side for dark rooms. The row is Options > Effects > Environment > Lantern, and under Darkness in the floating menu's Picture tab: **Off**, Short or Long (since v3.91.2 about 4 and 7 metres; 2.4 and 3.7 before). The settings key is `[ScreenEffects] Lantern`.
+- The row is grey while Darkness is Off. Since v3.91.2 the lantern also burns in cutscenes in which your character appears; in others it goes out. It does not burn under Thermal Vision, Infrared Vision, Night Vision and Night Mono. Monsters do not notice it.
 - Your shadow falls away from it, also with Realtime Shadow Off. In Pitch Black, others near you throw their shadows from it too.
 - Your own light (Lantern, Holy Candle, Torch) reaches the floor evenly at Pitch Black and near you, also where a floor is built of very large pieces (Subway, Forest). Doors and loose things are lit a little more coarsely.
 
@@ -1764,7 +1780,7 @@ This happens once, at the first start. The old lines `Fog` and `FogDensity` stay
 |---|---|
 | Off | no fog (normal) |
 | Mist | a soft, even haze in the colour of the world you are in |
-| Low Mist | lies on the floor; the air above is clear (v3.90.0) |
+| Low Mist | lies on every floor of the world; stairs and the air above stay clear (v3.91.2) |
 | Rolling Fog | thick banks drift past, with gaps |
 | Smog | dirty yellow air; lamps glow far into it |
 | Ash | dark smoke, and a few dark flakes adrift (v3.90.0; pale flakes before) |
@@ -1789,7 +1805,7 @@ It is counted from your character, not from the camera. A gap in the banks shows
 
 **Nothing shines through thick fog.** Lamps, windows and far shadows are gone behind it, whatever colour filter, brightness or contrast you use. A lamp close behind you still glows.
 
-**Ground Fog is repaired.** It lies on the floor and hides it, on stairs and slopes too, and High no longer thins the fog in the distance.
+**Ground Fog is repaired.** It lies on the floor and hides it, on slopes too (stairs stay clear since v3.91.2), and High no longer thins the fog in the distance.
 
 **The special visions.** Night Vision, Night Mono, Thermal Vision and Spirit Vision show the fog in their own colour, thicker at a higher Density. They still see farther than you do without them, and far lamps show in them. Infrared Vision shows every Density at half strength. Memo Sketch has no fog, and Spirit Vision shows Custom only with Complex Fog On.
 
@@ -1798,15 +1814,15 @@ It is counted from your character, not from the camera. A gap in the banks shows
 | Value | What it does |
 |---|---|
 | Off | the camera moves in at walls, as before |
-| Small | the opening is half as wide as with Wide |
-| Wide (normal) | a small opening round you, and a wide one when a wall or a thing is in the way |
+| Small | what hides you fades away |
+| Wide (normal) | what hides you fades away, and what hides the place round you |
 
-- Since v3.91.1 only what hides you opens: walls, objects, floors and ceilings between the camera and the place you are in.
-- With Small and Wide the camera no longer has to move right up to your back at a wall. The wall lets it back to about half its distance, and what stands between the camera and you opens in an oval with a soft, finely dotted rim so that you stay visible.
-- Doors, furniture, and the floor and ceiling between the camera and you open too. Items and enemies never do.
-- Farther walls stay, and so does every wall that you see from the camera's side. Black shows only where the room itself is open to nothing.
+- Since v3.91.2 whole objects go: a pillar, a crate, a railing with its posts, a wall from corner to corner with its posters, trim and doors. Nothing is cut in pieces.
+- With Small and Wide the camera no longer has to move right up to your back at a wall. The wall lets it back to about half its distance, and what stands between the camera and you fades out so that you stay visible. It comes back a moment after it has stopped hiding you.
+- Doors, furniture, and the floor and ceiling between the camera and you go too. What you stand on stays, and so do items and enemies.
+- Behind a whole wall you may see black, or the sky: nothing is built there.
 - Item Shine, the health bars of enemies and the footprints in Thermal Vision still show while the camera is behind a wall.
-- In Spirit Vision and Memo Sketch the opening has one clear edge.
+- In Spirit Vision and Memo Sketch an object goes in one step instead of fading.
 - It works with SH4 Refined's shoulder camera only: not with the game's own cameras, in cut-scenes or in Room 302, and not while Playable Eileen's camera has the view.
 
 **Known limits.**
@@ -1883,7 +1899,7 @@ Built and tested offline (unit tests, the build and drawn test pictures), then p
 - **Back (View) held for half a second** on a pad (`[Menu] PadHold`); a short press still does its usual job,
 - **Pause > Extra Menu > Floating Menu**. From there it closes straight into play, not back into the pause.
 
-If F8 already has another use in your settings (Quick Save, Quick Load, the preview picture key or the Toggle Vision key), that use stays and the menu has no key; the log says so. The two other ways still work. F6, F7 and F12 cannot be the menu's key. In a cut-scene, at a door or while something happens it does not open and says "Not during a scene" or "Not right now".
+If F8 already has another use in your settings (Quick Save, Quick Load, the preview picture key or the Toggle Vision key), that use stays and the menu has no key; the log says so. The two other ways still work. F6, F7 and F12 cannot be the menu's key. Since v3.91.2 it also opens over the text of the game: while someone speaks or the radio plays, over an examined thing, a question, a memo or an item text; the text and its sound wait. In a cut-scene, at a door or while the game runs an event it does not open and says "Not during a scene", "Not right now" or "Not while the game runs an event".
 
 **How it closes.** F8, B or Back, Esc, the cross in the corner, or a right click. The press that opened the menu does nothing in it, and the press that closed it does nothing in the game.
 
@@ -2041,7 +2057,7 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | No Run Zoom | The game's cameras do not zoom when you run. | **Off**, On | at once | `[Menu] NoRunZoom`, cheat |
 | Game Cam Distance | How far the game's own following cameras stand. | 30 to 400 % in steps of 10, **100 %** | on closing | `[Menu] GameCamDistance`, cheat |
 | *Walls* | | | | |
-| See Through Walls | Walls between the camera and you open up. | Off, Small, **Wide** | at once | `[Camera] SeeThrough` |
+| See Through Walls | What stands between the camera and you fades away. | Off, Small, **Wide** | at once | `[Camera] SeeThrough` |
 | Wall Zoom | Moves in instead of through walls. | Off, **On** | at once | `[Camera] WallZoom` |
 | Wall Margin | Gap the camera keeps from walls. | 0 to 200 in steps of 10, **50** | at once | `[Camera] WallMargin` |
 | *Steering* | | | | |
@@ -4411,7 +4427,7 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Invert Tilt | **Off**, On | [Camera] InvertY | pause > Camera > Vertical invert |
 | Mouse Camera | Off, **On** | [Camera] MouseCamera | (new in v3.84.0; the mouse turns and tilts the camera as well as I / J / K / L and the stick; grey with the other Steering rows when the camera is not ours) |
 | Mouse Sensitivity | 1 .. 20, **6** | [Camera] MouseSensitivity | (new in v3.84.0; shows its number; grey while Mouse Camera is Off, "Needs Mouse Camera on."; a held arrow repeats) |
-| See Through Walls | Off, Small, **Wide** | [Camera] SeeThrough | (new in v3.89.0; walls between the shoulder camera and you open up; grey with the other Steering rows when the camera is not ours) |
+| See Through Walls | Off, Small, **Wide** | [Camera] SeeThrough | (new in v3.89.0; what stands between the shoulder camera and you fades away, since v3.91.2 as whole objects; grey with the other Steering rows when the camera is not ours) |
 | Wall Zoom | Off, **On** | [Camera] WallZoom | pause > Camera > Wall zoom |
 | Wall Margin | **50** | [Camera] WallMargin (0-200 step 10) | pause > Camera > Wall margin |
 | Back | | | "Back to Camera." |
@@ -4568,7 +4584,7 @@ v3.88.0: samples in Options: Curse Meter on the page HUD, the game's own gauge w
 |---|---|---|---|
 | Fog > (v3.84.0) | opens **Effects > Environment > Fog** | | (the five fog rows moved there from this page) |
 | Darkness (v3.81.0; new in v3.91.0) | **Off**, Low, Medium, High, Ultra, Pitch Black | `[ScreenEffects] DarkLevel` | (the old key `Darkness` counts only while there is no `DarkLevel`; it is never written; not the Shadows page's Shadow Darkness; not under Thermal Vision, Night Vision, Night Mono and Infrared Vision) |
-| Lantern (v3.91.0) | **Off**, Short, Long (about 2.4 / 3.7 metres; grey while Darkness is Off) | `[ScreenEffects] Lantern` | (new) |
+| Lantern (v3.91.0) | **Off**, Short, Long (about 4 / 7 metres; grey while Darkness is Off) | `[ScreenEffects] Lantern` | (new) |
 | Vision Duration | Off, 10 s, 20 s, **30 s**, 60 s (grey with "Needs Toggle Vision on." while Toggle Vision is Off) | [Gameplay] SpiritDuration (Off / 10 / 20 / 30 / 60) | Gameplay > Powers > Spirit Key > Duration |
 | Vision Cooldown | Off, 5 s, **10 s**, 30 s, 60 s (grey the same way) | [Gameplay] SpiritCooldown (Off / 5 / 10 / 30 / 60) | Gameplay > Powers > Spirit Key > Cooldown |
 | Cutscene Filter | Off, **On** | [ScreenEffects] Cutscenes | Effects > Cut-scene Filter |
@@ -5807,7 +5823,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] FogColour` | World | Options: Effects > Environment > Fog > Colour (v3.80.0; on Depth of Field until v3.82.1). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. v3.89.0: the colour of Custom only (the other kinds: FogTint). |
 | `[ScreenEffects] FogStyle` | Simple | Options: Effects > Environment > Fog > Complex Fog (v3.81.0 as Fog Style on Depth of Field; shown Off / On since v3.83.0, the ini words stay). Simple (Off, the plain fog) or Complex (On: drifting banks, thicker in places; v3.84.0: it adds density, and the floor-hugging look is Ground Fog's; v3.84.1: it drifts in two slow layers). v3.89.0: acts only while Fog is Custom. |
 | `[ScreenEffects] DarkLevel` | Off | Darkness (Options > Effects > Environment > Darkness): what no lamp, candle or window lights sinks towards black: Off, Low, Medium, High, Ultra or Pitch Black (no light of the rooms and no Bloom, only your own light). Not under Night Vision, Night Mono, Thermal or Infrared Vision. |
-| `[ScreenEffects] Lantern` | Off | Lantern (Options > Effects > Environment > Lantern, v3.91.0): a small flame at your side while Darkness is on: Off, Short (about 2.4 metres) or Long (about 3.7). Monsters do not notice it. |
+| `[ScreenEffects] Lantern` | Off | Lantern (Options > Effects > Environment > Lantern, v3.91.0): a small flame at your side: Off, Short (about 4 metres) or Long (about 7). It burns only while Darkness is on, in cutscenes too where your character is in the scene. Monsters do not notice it. |
 | `[ScreenEffects] LanternFlicker` | 100 | How much the Lantern flickers, 0 to 100 percent. 0 is a calm light. |
 | `[ScreenEffects] LanternShadow` | 1 | 1: the Lantern throws your shadow, also with Realtime Shadow Off. 0: the shadows stay the game's. |
 | `[ScreenEffects] Darkness` | (old) | v3.81 .. v3.90: counts only while there is no DarkLevel (Low -> Low, High -> Medium, Pitch Black -> Ultra); never written. |
@@ -6039,7 +6055,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Camera] MouseSensitivity` | 6 | Options: Controls > Camera > Steering > Mouse Sensitivity (v3.84.0): 1 to 20, how far the camera turns for each mouse count, 0.011 degrees a count per step (6 = 0.066 degrees, about 53 degrees an inch at 800 DPI). Grey while Mouse Camera is Off. |
 | `[Camera] TurnSpeed` / `TiltSpeed` | 0.1 / 0.1 | How fast the camera keys or the right stick turn / tilt the view (0 - 1). |
 | `[Camera] InvertX` / `InvertY` | 0 / 0 | 1 = turns / tilts the other way. |
-| `[Camera] SeeThrough` | Wide | Options: Controls > Camera > Steering > See Through Walls (v3.89.0): Off, Small or Wide (also 0 / 1 / 2). Walls and other parts of the room between the shoulder camera and you open in a soft oval, and a wall lets the camera back to about half its distance. Doors, furniture, floor and ceiling open too, items and enemies never. Since v3.91.1 only what hides you opens ("Details for v3.91.1"). Off = the camera moves in at walls, as before. A new key: a missing key is added as Wide, also after an update. Does nothing with [Window] FrameMode=1 or while another camera has the view. |
+| `[Camera] SeeThrough` | Wide | Options: Controls > Camera > Steering > See Through Walls (v3.89.0): Off, Small or Wide (also 0 / 1 / 2). What stands between the shoulder camera and you fades away as whole objects (since v3.91.2), and a wall lets the camera back to about half its distance. Doors, furniture, floor and ceiling go too, items and enemies never. Small: only what hides you; Wide: also what hides the place round you. Off = the camera moves in at walls, as before. A new key: a missing key is added as Wide, also after an update. Does nothing with [Window] FrameMode=1 or while another camera has the view. |
 | `[Camera] WallZoom` / `WallMargin` | 1 / 50 | 1 = the camera moves in instead of going through walls; the distance it keeps from walls (0 - 200). |
 | `[Camera] Smoothing` / `ZoomIn` / `ZoomOut` / `StairSmoothing` / `CeilingLimit` / `Follow` / `Fov` | 0.2 / 0.25 / 0.06 / 0.25 / 450 / 0 / 63 | How fast the view follows a turn (0.01 - 1); how fast it moves in / back out near a wall (0 - 1); the stair height smoothing (0 off, 0.15 heavy, 0.4 light); the highest camera point near walls (0 = no limit); 1 = the view turns with the player; the field of view (20 - 120; any other value except 0 reads as 63; 0 = the game's). |
 | `[Gameplay] StackableItems` | On | Options: Gameplay > Items > Item Stacks: the same items stack on the toolbelt, up to 99 an entry. Needs the stack guards (hidden `StackGuards`). |
@@ -6225,7 +6241,8 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
-- v3.91.1 (2026-12-26; new, not yet tested in game; the last tested version is v3.90.0): repairs after the first play of v3.91.0 (`staging/v3911in/NOTES_3911.md`). See Through Walls asks our copy of the room's triangles what hides her (`src/walls_see.h`, `src/walls_world.inc`) instead of cutting along one endless plane; the Lantern, the Darkness and the ground fog wait while a room is read in; the fog sets its own SHADEMODE (the submachine gun's flash leaves flat shading); a sample for Bar Place.
+- v3.91.2 (2026-12-26; new, not yet tested in game; the last tested version is v3.90.0): repairs after the play of v3.91.1 (`staging/v3912in/NOTES_*.md`). Low Mist, Rolling Fog, Rust Haze and Ground Fog ask a map of the room's floors where mist lies (`src/fogfloor_sim.h`, `src/fogfield_sim.h`) instead of one level plane under the player; in rooms under open sky, or open to nothing, our fogs also cover the clear colour and close at the far end (`kFogSky` in `src/fog_sim.h`); See Through Walls sorts the triangles of a room into whole objects (`src/walls_group.h`, `src/walls_show.h`) and hooks the two draw calls 0x4246A2 / 0x4247E6 instead of 0x42490E / 0x424915; the Lantern reaches 750 / 1300 units and burns in cutscenes; the floating menu opens over the game's text boxes.
+- v3.91.1 (2026-12-26; first played 2026-12-26): repairs after the first play of v3.91.0 (`staging/v3911in/NOTES_3911.md`). See Through Walls asks our copy of the room's triangles what hides her (`src/walls_see.h`, `src/walls_world.inc`) instead of cutting along one endless plane; the Lantern, the Darkness and the ground fog wait while a room is read in; the fog sets its own SHADEMODE (the submachine gun's flash leaves flat shading); a sample for Bar Place.
 - v3.91.0 (2026-12-26; first played 2026-12-26): the true Darkness for rooms and props (`[ScreenEffects] DarkLevel`), the floating menu with 13 tabs and 170 rows, 13 new cheats, HUD Look with Weapon and Item Cursor, Off listed first; Pitch Black, people, items and fog in the Darkness, the Lantern; Low Mist on stairs and See Through Walls repaired; SH4 Content Manager 0.8.3 (`staging/v391in/NOTES_*.md`).
 - v3.90.0 (2026-12-26; tested in game 2026-12-26): repairs after the first test of v3.89.0, and small HUD wishes (`staging/v390in/NOTES_FOG.md`, `NOTES_BODY.md`, `NOTES_GUM.md`, `NOTES_HUD.md`, changelog `staging/v390in/CHANGELOG_390.md`). Low Mist without view-facing lines or a cloud pattern, clear above its layer; Ash with dark flakes. Invisible Body: the two bits of the model are taken at each actor's draw (0x52AEB5) and given back before the next step, the hidden body is still posed, and the game's companion weapon in the player's hand is hidden too. `[Fixes] GumHeadGuard` (hidden, 1): the poster lookup 0x49B70A and the position getter 0x45C3C0 are guarded, or left to Playable Eileen, decided at the first frame when she is loaded; the randomizer may then make Gum Heads. Charge Ring Off / Charging / On and Regen Effect Off / Healing / On (ini words unchanged), the floating menu always Flat, Red Remains themes nothing, the gauge as the Stock sample with Playable Eileen on.
 - v3.89.0 (2026-12-25; tested in game 2026-12-26, as a part of v3.90.0): the fog made new, see-through walls (`staging/v388in/NOTES_FA.md`, `NOTES_FB.md`, `NOTES_W.md`, changelog `staging/v389in/CHANGELOG_389.md`). Fog is a kind now (`[ScreenEffects] FogType`: Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom), Density a distance (`FogWeight`: 95 % hidden about 25, 10, 4.5 or 1.5 m past the player), Colour By Type or a tint (`FogTint`); a closing layer lets no lamp through; Ground Fog lies on the floor and thins nothing; the four special visions follow the Density. The old Fog and FogDensity become Custom and the nearest Density once (hidden `FogCeiling` for a light fog). `[Camera] SeeThrough` (Off, Small, Wide; Wide for everybody): the shoulder camera may stand behind an upright wall, which opens round the player; Item Shine, enemy health bars and Thermal Vision's footprints test their sight from the opening.

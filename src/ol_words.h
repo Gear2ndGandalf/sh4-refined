@@ -228,13 +228,13 @@
 #define OLW_STEERING_WALL_ZOOM_V_ON                  "On"  /* Camera > Steering / Wall Zoom */
 #define OLW_STEERING_WALL_ZOOM_VD_ON                 "On: the camera moves in at walls."  /* Camera > Steering / Wall Zoom / On */
 #define OLW_STEERING_SEE_THROUGH_WALLS_L             "See Through Walls"  /* Camera > Steering / See Through Walls */
-#define OLW_STEERING_SEE_THROUGH_WALLS_D             "Walls between the camera and you open up."  /* Camera > Steering / See Through Walls */
+#define OLW_STEERING_SEE_THROUGH_WALLS_D             "What stands between the camera and you fades away."  /* Camera > Steering / See Through Walls */
 #define OLW_STEERING_SEE_THROUGH_WALLS_V_OFF         "Off"  /* Camera > Steering / See Through Walls */
 #define OLW_STEERING_SEE_THROUGH_WALLS_VD_OFF        "Off: the camera moves in at walls."  /* Camera > Steering / See Through Walls / Off */
 #define OLW_STEERING_SEE_THROUGH_WALLS_V_SMALL       "Small"  /* Camera > Steering / See Through Walls */
-#define OLW_STEERING_SEE_THROUGH_WALLS_VD_SMALL      "Small: a small opening round you."  /* Camera > Steering / See Through Walls / Small */
+#define OLW_STEERING_SEE_THROUGH_WALLS_VD_SMALL      "Small: only what hides you."  /* Camera > Steering / See Through Walls / Small */
 #define OLW_STEERING_SEE_THROUGH_WALLS_V_WIDE        "Wide"  /* Camera > Steering / See Through Walls */
-#define OLW_STEERING_SEE_THROUGH_WALLS_VD_WIDE       "Wide: a large one when a wall is in the way."  /* Camera > Steering / See Through Walls / Wide */
+#define OLW_STEERING_SEE_THROUGH_WALLS_VD_WIDE       "Wide: also what hides the place round you."  /* Camera > Steering / See Through Walls / Wide */
 #define OLW_STEERING_WALL_MARGIN_L                   "Wall Margin"  /* Camera > Steering / Wall Margin */
 #define OLW_STEERING_WALL_MARGIN_D                   "Gap the camera keeps from walls."  /* Camera > Steering / Wall Margin */
 #define OLW_STEERING_WALL_MARGIN_V_50                "50"  /* Camera > Steering / Wall Margin */
@@ -660,9 +660,9 @@
 #define OLW_SETUP_LANTERN_V_OFF                      "Off"  /* Effects > Environment / Lantern */
 #define OLW_SETUP_LANTERN_VD_OFF                     "Off: no light of your own."  /* Effects > Environment / Lantern / Off */
 #define OLW_SETUP_LANTERN_V_SHORT                    "Short"  /* Effects > Environment / Lantern */
-#define OLW_SETUP_LANTERN_VD_SHORT                   "Short: lights about 2.4 metres around you."  /* Effects > Environment / Lantern / Short */
+#define OLW_SETUP_LANTERN_VD_SHORT                   "Short: lights about 4 metres around you."  /* Effects > Environment / Lantern / Short */
 #define OLW_SETUP_LANTERN_V_LONG                     "Long"  /* Effects > Environment / Lantern */
-#define OLW_SETUP_LANTERN_VD_LONG                    "Long: lights about 3.7 metres around you."  /* Effects > Environment / Lantern / Long */
+#define OLW_SETUP_LANTERN_VD_LONG                    "Long: lights about 7 metres around you."  /* Effects > Environment / Lantern / Long */
 #define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Environment / Vision Duration */

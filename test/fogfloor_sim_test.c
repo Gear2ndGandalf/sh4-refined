@@ -16,6 +16,52 @@ static void Stair(float x0, float x1, float z0, float y0, int n, float rise, flo
 }
 static float At(float x, float y, float z, int cut, float dt) { const float p[3] = { x, y, z }; FflStep(&S, &R, p, cut, dt); return S.y; }
 static const FflZone *Zone(float x, float y, float z) { const float p[3] = { x, y, z }; const int i = FflZoneAt(&R, p); return i < 0 ? NULL : &R.zone[i]; }
+// v3.91.2 MISTW: the map of the room's mist (FfdBuild): which floors have a layer, and how much lies at a place of it
+static FflField F;
+static int Map(void) { CmFile(&C); return FflBuild(&R, C.f, C.size) && FfdBuild(&F, &R, C.f, C.size); }
+static int Lay(float y) { int i; for (i = 0; i < F.n; ++i) if (!F.L[i].ground && fabsf(F.L[i].y - y) < 1.0f) return i; return -1; }
+static float K(float y, float x, float z) { const int i = Lay(y); return i < 0 ? -1.0f : FfdAt(&F, &F.L[i], x, z, NULL); }
+static void TestMap(void)
+{
+    float x, was, most = 0;
+    int i;
+    // a hall, a stair of 25 treads, a landing half way up a second one, an upper floor: every floor has mist, the treads none, soft between
+    Room(), CmQuad(&C, -900, -1300, 900, 3300, 0, 0), Stair(-200, 200, 400, 0, 25, 32, 50), CmQuad(&C, -900, 1650, 900, 3300, -800, -800);
+    CHECK(Map() && F.n == 2 && F.stairs > 0 && F.open && !F.plain, "a hall and its upper floor: %d layers", F.n);
+    CHECK(K(0, -600, 0) == 1 && K(0, 0, 2500) == 1 && K(-800, 0, 2600) == 1 && K(-800, -600, 2200) == 1, "each its own mist, at the same time");
+    for (x = 480; x < 1550; x += 25) CHECK((x > 570 || K(0, 0, x) < 0.2f) && K(-800, 0, x) < 0.05f, "none on the stair (%g: %g, %g)", x, K(0, 0, x), K(-800, 0, x));
+    for (was = K(0, 0, -400), x = -400; x < 700; x += 10) most = fmaxf(most, fabsf(K(0, 0, x) - was)), was = K(0, 0, x);
+    CHECK(most < 0.25f, "a soft edge at the stair's foot (%.2f in 10 units)", most);
+    CHECK(K(-800, -600, 1300) == 0, "the upper floor's mist ends at its edge");
+    // a smooth ramp in a building is a stair; the same slope of grass is ground, and the mist follows it
+    Room(), CmQuad(&C, -900, -1300, 900, 400, 0, 0), CmQuad(&C, -200, 400, 200, 1400, 0, -500), CmQuad(&C, -900, 1400, 900, 3300, -500, -500);
+    CHECK(Map() && F.n == 2 && F.stairs > 0 && K(0, 0, 900) == 0 && K(-500, 0, 900) == 0, "a ramp of 27 degrees");
+    Room(), CmQuad(&C, -900, -1300, 900, 400, 0, 0), CmSoil(&C), CmQuad(&C, -900, 400, 900, 2400, 0, -400), CmSoil(&C), CmQuad(&C, -900, 2400, 900, 3300, -400, -400), CmSoil(&C);
+    CHECK(Map() && !F.stairs && F.L[F.n - 1].ground, "a slope of grass is ground");
+    for (x = 500; x < 2300; x += 100) {
+        float y = 0;
+        CHECK(FfdAt(&F, &F.L[F.n - 1], 0, x, &y) > 0.95f && fabsf(y + (x - 400) * 0.2f) < 40, "the mist lies on the slope (%g at %g)", y, x);
+    }
+    // a gentle spiral that passes over itself: clear; the ground below and the landing at its top: not
+    Room(), CmQuad(&C, -1500, -1500, 1500, 1500, 0, 0);
+    for (i = 0; i < 8; ++i) {
+        const float h = -80.0f * i, g = h - 80.0f;
+        if (i % 4 == 0) CmQuad(&C, 600, -900, 900, 900, h, g);
+        else if (i % 4 == 2) CmQuad(&C, -900, -900, -600, 900, g, h);
+        else { const float v[4][3] = { { -600, i % 4 == 1 ? g : h, i % 4 == 1 ? 900.0f : -900.0f }, { 600, i % 4 == 1 ? h : g, i % 4 == 1 ? 900.0f : -900.0f }, { 600, i % 4 == 1 ? h : g, i % 4 == 1 ? 1200.0f : -600.0f }, { -600, i % 4 == 1 ? g : h, i % 4 == 1 ? 1200.0f : -600.0f } }; memcpy(C.q[C.n], v, sizeof v), C.s[C.n++] = 0; }
+    }
+    CHECK(Map() && Lay(0) >= 0 && K(0, 0, 0) > 0.9f, "the ground under a spiral");
+    // a crate, a table: no floor; a roof ends at its edge, so nothing stands on the houses round it
+    Room(), CmQuad(&C, -900, -900, 900, 900, 0, 0), CmQuad(&C, 200, 200, 420, 420, -150, -150);
+    CHECK(Map() && F.n == 1, "a crate is no floor");
+    CmWall(&C, -900, -900, -900, 900, -600, 0), CmWall(&C, 900, -900, 900, 900, -600, 0), CmWall(&C, -900, -900, 900, -900, -600, 0), CmWall(&C, -900, 900, 900, 900, -600, 0), C.q[1][0][1] = C.q[1][1][1] = C.q[1][2][1] = C.q[1][3][1] = 0;
+    CHECK(Map() && F.n == 1 && F.plain && K(0, 5000, 5000) == 1, "walls all round one floor: a plane, as ever");
+    Room(), CmQuad(&C, -900, -900, 900, 900, 0, 0), CmQuad(&C, 2500, -900, 4000, 900, 1200, 1200);
+    CHECK(Map() && F.n == 2 && K(0, 0, 0) == 1 && K(0, 1200, 0) == 0 && K(0, 3000, 0) == 0 && K(1200, 3000, 0) == 1, "a roof's mist stays on the roof, the one below has its own");
+    // the upper landing's mist does not come through the wall into the stairwell beside it
+    Room(), CmQuad(&C, -900, -900, 0, 900, -800, -800), CmQuad(&C, 0, -900, 900, 900, 0, 0), CmWall(&C, 0, -900, 0, 900, -1600, 0);
+    CHECK(Map() && K(-800, -120, 0) > 0.9f && K(-800, 130, 0) == 0, "a wall between (%g, %g)", K(-800, -120, 0), K(-800, 130, 0));
+}
 int main(void)
 {
     const float dt = 1.0f / 60.0f;
@@ -118,11 +164,12 @@ int main(void)
         for (i = 0; i < 20000; ++i) {
             memcpy(b, C.f, C.size);
             for (k = 0; k < 3; ++k) seed = seed * 1103515245u + 12345u, b[(seed >> 8) % C.size] = (unsigned char)(seed >> 24);
-            FflBuild(&R, b, C.size);
+            if (FflBuild(&R, b, C.size)) FfdBuild(&F, &R, b, C.size);  // v3.91.2 MISTW: + the map
         }
         CHECK(!FflBuild(&R, C.f, 40) && !R.ok && !FflBuild(&R, NULL, 0), "refused");
         CHECK(Zone(0, 0, 0) == NULL, "then no floor is known");
     }
+    TestMap();
     printf("fogfloor_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

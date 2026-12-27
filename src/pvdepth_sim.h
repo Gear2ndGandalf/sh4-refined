@@ -34,6 +34,7 @@ typedef struct {
     unsigned stage;
     unsigned flags;                // v3.86 PV2: PVD_F_* (0 in the shipped file)
     float anc;                     // v3.86 PV2: the live fog's anchor in a paused scene (0: settled at her depth; never in a file)
+    const FflField *fld; int layEven;  // v3.91.2 MISTW: ... and the room's own layers (FogGroundField); NULL in every file
     float lay; int layOpen;        // v3.91 STAIRS: a paused scene's fog layer: this far under her feet (FogGroundPlace); 0 in every file
     FogGridCopyT grid;
 } PvdInfo;
@@ -69,7 +70,7 @@ static void PvdRdInfo(const unsigned char *f, PvdInfo *in)  // of a file of at l
     const unsigned char *p = f + PVL_HDR + 4;
     in->pw = PvdRdF(p), in->tanY = PvdRdF(p + 4), in->pitch = PvdRdF(p + 8), in->eyeH = PvdRdF(p + 12);
     in->foot[0] = PvdRdF(p + 16), in->foot[1] = PvdRdF(p + 20), in->head[0] = PvdRdF(p + 24), in->head[1] = PvdRdF(p + 28);
-    in->stage = PvlRd32(p + 32), in->flags = PvlRd32(p + 36), in->anc = 0.0f, in->lay = 0.0f, in->layOpen = 0;  // v3.86 PV2: + flags  // v3.91 STAIRS: + lay
+    in->stage = PvlRd32(p + 32), in->flags = PvlRd32(p + 36), in->anc = 0.0f, in->lay = 0.0f, in->layOpen = 0, in->fld = NULL, in->layEven = 0;  // v3.86 PV2: + flags  // v3.91 STAIRS: + lay
     memcpy(in->grid.near_, f + PVL_HDR + PVD_FIX, PVD_LAMPS);
     memcpy(in->grid.far_, f + PVL_HDR + PVD_FIX + PVD_LAMPS, PVD_LAMPS);
 }
@@ -228,6 +229,7 @@ static int PvdLookF(const PvdInfo *in, const FogLookT *lk, int noise, float nMea
         wt.haze = FOG_MIST_ALONE, PvdCurveW(in, &wt, L->c.cap, &L->c);
     }
     if (L->ground && (in->lay != 0.0f || in->layOpen)) FogGroundPlace(&L->g, L->g.floorY + in->lay, 1.0f, in->layOpen);  // v3.91 STAIRS
+    if (L->ground && layer) FogGroundField(&L->g, in->fld, in->layEven);  // v3.91.2 MISTW
     if (L->ground) FogGroundFloor(&L->g, &lk->floor), L->g.upK = lk->up, L->g.upW = L->c.b + L->c.L;
     L->lamp = spec == FOGX_IR && FogIrLampPlan(in->flags & PVD_F_NOPL ? 0.0f : in->pw, 1.0f, FogSlicesN(FOG_LOW, 0, 0), &L->pl);
     return L->fog || L->lamp;

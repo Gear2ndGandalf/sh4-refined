@@ -63,7 +63,7 @@ static void DrbDie(const char *where)
 }
 static int DrbIsPlayer(const BYTE *model)  // her own model, or a thing that hangs on it (the weapon in the hand): the top of its bones' parents
 {
-    const BYTE *const her = *(const BYTE *const volatile *)(0x10A0F20 + 0x1B0), *b = model;
+    const BYTE *const her = g_drkCarrier ? g_drkCarrier : *(const BYTE *const volatile *)(0x10A0F20 + 0x1B0), *b = model;
     int i;
     for (i = 0; i < 64 && b && b != her; ++i) b = *(const BYTE *const *)(b + 0x50);
     return her && b == her;

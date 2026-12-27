@@ -20,7 +20,7 @@
 #ifndef DM_EDGE
 #define DM_EDGE 250.0f
 #endif
-#define DM_REACH 650.0f        // so near a place where she can be at hip height (the longest reach is 700: the last 50 give nothing to see)
+#define DM_REACH 650.0f        // so near a place where she can be at hip height (made for a reach of 700; v3.91.2 LANT2: measured at 750 and 1300, it is enough: test\dark_mesh_test.c)
 #define DM_HIP 185.0f
 #define DM_FAR 12000.0f        // a backdrop, never cut
 #define DM_INNER 0.29f         // a point inside a triangle is at most this share of its longest side away from a side

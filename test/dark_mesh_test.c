@@ -172,14 +172,14 @@ static double Lit(const float t[3][3], const float *x, const float *lamp, float 
     for (i = 0; i < 3; ++i) { double q = 1; for (k = 0; k < 3; ++k) q -= ((double)p[i][k] - lamp[k]) * ((double)p[i][k] - lamp[k]) / ((double)r * r); v += w[i] * (q > 0 ? q * q : 0); }
     return v;
 }
-typedef struct { const char *pre, *name; int rooms; double pts[2], poor[2][2], sum[2][2]; int badRooms[2][2]; } World;  // [reach][before / after]
+typedef struct { const char *pre, *name; int rooms; double pts[2], poor[2][2], sum[2][2]; int badRooms[2][2]; double farN, farPoor[2], farSum[2]; } World;  // [reach][before / after]
 static World g_w[] = { { "hs", "Hospital" }, { "rl", "Room 302" }, { "sb", "Subway" }, { "fr", "Forest" }, { "bd", "Building" }, { "ie", "Apartment" }, { "mz", "Water Prison" }, { "cm", "cm" }, { "st", "one-off st" } };
 typedef struct { float t[3][3]; double upto; } FT;
 static FT *g_f;
 static int g_fn, g_fcap;
 static void Measure(World *w)
 {
-    static const float R[2] = { 450, 700 };
+    static const float R[2] = { 750, 1300 };  // v3.91.2 LANT2 (was 450, 700)
     double all = g_fn ? g_f[g_fn - 1].upto : 0, poor[2][2] = { 0 }, pts = 0;
     int i, r, c, tries;
     if (!g_fn || !g_r.ok) return;
@@ -197,6 +197,25 @@ static void Measure(World *w)
             const double q = 1 - 185. * 185 / (R[r] * R[r]), h = Lit(g_f[lo].t, x, lamp, R[r], c) / (q * q);
             poor[r][c] += h < .5, w->sum[r][c] += h;
         }
+    }
+    // v3.91.2 LANT2: the far part of Long: any floor 600 .. 1000 from a place where she can stand
+    for (tries = i = 0; i < 400 && tries < 20000; ++tries) {
+        float x[2][3];
+        int f[2], j, k;
+        double h[2], q = 1;
+        for (j = 0; j < 2; ++j) {
+            const double at = Rnd() * all;
+            const float u = sqrtf(Rnd()), v = Rnd(), l[3] = { 1 - u, u * (1 - v), u * v };
+            int lo = 0, hi = g_fn - 1;
+            while (lo < hi) { const int m = (lo + hi) / 2; if (g_f[m].upto < at) lo = m + 1; else hi = m; }
+            for (f[j] = lo, k = 0; k < 3; ++k) x[j][k] = g_f[lo].t[0][k] * l[0] + g_f[lo].t[1][k] * l[1] + g_f[lo].t[2][k] * l[2];
+        }
+        x[1][1] -= 185;
+        if (DmAway2(&g_r, x[1]) > 40.0f * 40.0f) continue;
+        for (k = 0; k < 3; ++k) q -= ((double)x[0][k] - x[1][k]) * ((double)x[0][k] - x[1][k]) / (1300. * 1300);
+        if (q > 1 - .2130 || q < 1 - .5917) continue;
+        ++i, ++w->farN;
+        for (j = 0; j < 2; ++j) h[j] = Lit(g_f[f[0]].t, x[0], x[1], 1300, j) / (q * q), w->farPoor[j] += h[j] < .5, w->farSum[j] += h[j];
     }
     if (pts < 50) return;
     ++w->rooms;
@@ -408,7 +427,9 @@ int main(int argc, char **argv)
         World *w = &g_w[i];
         if (!w->rooms) continue;
         printf("  %-13s %3d rooms", w->name, w->rooms);
-        for (r = 0; r < 2; ++r) printf(" | reach %d: under half %4.1f -> %4.1f %% of the floor, bad rooms %d -> %d, mean %.2f -> %.2f", r ? 700 : 450, 100 * w->poor[r][0] / w->pts[r], 100 * w->poor[r][1] / w->pts[r], w->badRooms[r][0], w->badRooms[r][1], w->sum[r][0] / w->pts[r], w->sum[r][1] / w->pts[r]);
+        for (r = 0; r < 2; ++r) printf(" | reach %d: under half %4.1f -> %4.1f %% of the floor, bad rooms %d -> %d, mean %.2f -> %.2f", r ? 1300 : 750, 100 * w->poor[r][0] / w->pts[r], 100 * w->poor[r][1] / w->pts[r], w->badRooms[r][0], w->badRooms[r][1], w->sum[r][0] / w->pts[r], w->sum[r][1] / w->pts[r]);
+        printf(" | 600 .. 1000 away: under half %4.1f -> %4.1f %%, mean %.2f -> %.2f", 100 * w->farPoor[0] / w->farN, 100 * w->farPoor[1] / w->farN, w->farSum[0] / w->farN, w->farSum[1] / w->farN);
+        T(w->farPoor[1] < .02 * w->farN && w->farSum[1] > .93 * w->farN, "%s: the far part of the long lantern does not arrive: under half %.1f %%, mean %.2f", w->name, 100 * w->farPoor[1] / w->farN, w->farSum[1] / w->farN);  // v3.91.2 LANT2
         puts("");
     }
     printf("dark_mesh_test: %d checks, %d failed\n", n, bad);

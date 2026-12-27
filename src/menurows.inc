@@ -689,7 +689,7 @@ static void MrSet(int o, float v, int save)
 static void MfRowsTick(void)  // v3.88 M: the menu has closed and the world runs again: what waited is in force now
 {
     int k;
-    if (!MfRowsWait() || MfOpen() || MfStands()) return;
+    if (!MfRowsWait() || MfOpen() || MfStands() || *(volatile int *)0x107BF54 == 1) return;  // v3.91.2 MTEXT: (1: closed over a text of the game: when that has gone)
     for (k = 0; k < MR_WAITS; ++k) {
         const int o = kMrWait[k], v = g_mrWait[k] - 1, due = g_mrWaitDue[k];
         if (v < 0) continue;

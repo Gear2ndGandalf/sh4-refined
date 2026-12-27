@@ -36,6 +36,7 @@ static int MfLiveWhyNot(void);                 // 0 = the living picture may be 
 static int MfLiveEnter(void);                  // first call of the overlay callback: photo dropped, 0x62BD08 swapped; 1 = living, 0 = photo stays
 static void MfLiveLeave(void);                 // pointer back, words back; safe to call twice and when never entered
 static int MfLive(void);                       // this frame shows the living picture
+static void MfLiveDrop(void);                  // v3.91.2 MTEXT: at once, with the photo back: the overlay under it goes on
 static int MfStands(void);                     // the world stands: lifetimes in the draw half must not advance
 static int MfPhase(void);                      // the true phase: 2 inside a window, else *(int*)0xFD5C20
 static int MfKeepRate(void);                   // open and not faulted: the Governor keeps the player's rate

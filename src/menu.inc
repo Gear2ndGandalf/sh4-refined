@@ -18,6 +18,12 @@
 #define MH_PAD ((volatile DWORD *)0x1236C30)   // held, let go, repeat, directions held, directions pressed; then the sticks' eight floats
 #define MH_ACT(n) (((const volatile DWORD *)0x107A1A0)[n])  // gInputActionMask
 #define MH_MOUSE ((volatile int *)0x5FF268)    // mode, flags, dx, dy, wheel, x, y, fx, fy, buttons[3]; the poll before: + 0x30
+// v3.91.2 MTEXT: the game's text (msgbox, message script, the two sound streams of 0x50 bytes)
+#define MH_BOX (*(volatile int *)0x108CF60)    // 0 none, 1 / 5 / 6 a page, 3 with answers, 7 / 8 a spoken line
+#define MH_BOX_FLAGS (*(volatile int *)0x108CF70)  // 2 = 0x50BE60 draws the box but takes no key and no time (0x50BE50, from the leave 0x4F9110, ends it)
+#define MH_SCR(o) (*(volatile int *)(0x108CE70 + (o)))
+#define MH_TEXT_CB 0x50A5A0u
+#define MH_STREAM(i) ((volatile int *)(0x13CD790 + 0x50 * (i)))  // state (1 / 2 plays, 3 paused), the state before
 #define MH_NODRAW_MS 2500u
 #define MH_MUTE_MS 10000u
 typedef int(__cdecl *MhFn0)(void);
@@ -44,6 +50,9 @@ static HstVtx g_mhVtx[MF_VTX];
 static HplState g_mhHpl;                        // the HUD page's sample (MhSample)
 static unsigned g_mhHplT;
 static int g_mhPicStyle = HSS_GLASS;            // v3.90 HUD: the HUD's style on screen (its picture sheet's): the samples wear it, the window is Flat
+
+static DWORD g_mhText;                         // v3.91.2 MTEXT: the text's own callback while ours stands in its place
+static int g_mhFroze, g_mhStreams;             // the box is held by us; the streams that wait with a timed line (bits)
 
 static int MfOpen(void) { return MfStOpen(&g_mhSt); }
 // v3.88 M: a step works at once but is written MF_SAVE_MS later (or on release). An ini poll in between found the file of the step before and put
@@ -85,6 +94,64 @@ static __declspec(naked) void hkMhCb(void)     // called with `call eax` at 0x4F
 static DWORD MfCbAddr(void) { return (DWORD)(ULONG_PTR)hkMhCb; }
 static int MhOwn(void) { return (MH_SUB == 1 || MH_REQ == 1) && MH_CB == MfCbAddr(); }
 static void MhMuteStart(unsigned now) { g_mhMute.on = 1, g_mhMute.clean = 0, g_mhMuteBy = ~0u, g_mhMuteT0 = now; }
+// ---- v3.91.2 MTEXT: the menu over the game's text. A spoken line in play needs nothing: its event runs in play only (task group 2) and the overlay's
+// sound mode 2 holds its stream. A text with an overlay of its own (examine, item, memo, question: 0x50A5A0; Discard Broken's box) stands in phase 2
+// already: only the callback is ours for a while, so its script counts nothing, reads no key and leaves nothing.
+static int MhTextNow(void)
+{
+    const DWORD cb = MH_CB;
+    if (MH_SUB != 1 || MH_PHASE != 2) return 0;
+    if (cb == DcAskFrameAddr()) return MH_BOX == 3 && MH_PHOTO == 2 ? 1 : -1;
+    if (cb != MH_TEXT_CB) return 0;
+    return MH_PHOTO != 2 ? -1 : MfTextStands(MH_SCR(0), MH_SCR(0x44) & 0xFF, MH_SCR(0x20), MH_SCR(0x24) | MH_SCR(0x28), MH_BOX);
+}
+static void MhTextHold(void)                   // the tick that opens the menu
+{
+    int i;
+    g_mhText = MH_CB, g_mhStreams = 0;
+    MH_CB = MfCbAddr();
+    if (g_mhText != MH_TEXT_CB || !MfTextTimed(MH_SCR(0x44) & 0xFF) || *(volatile BYTE *)0x5698B0 != 0xE9) return;
+    for (i = 0; i < 2; ++i) {                  // the recording began after the overlay's own sound mode: held here, as 0x56E960 does it
+        volatile int *const s = MH_STREAM(i);
+        if (s[0] != 1 && s[0] != 2) continue;
+        ((int(__cdecl *)(int, int))0x5698B0)(i, 1);
+        s[1] = s[0], s[0] = 3, g_mhStreams |= 1 << i;
+    }
+}
+static void MhFreeze(void)                     // each step of the open menu: a page or a question waits (a spoken line has no key and no clock here)
+{
+    if (MH_BOX == 0 || MH_BOX == 8) return;
+    MH_BOX_FLAGS |= 2, g_mhFroze = 1;
+}
+static void MhBlankPad(void);
+static void MhBlankMouse(void)
+{
+    MH_MOUSE[4] = 0, MH_MOUSE[9] = MH_MOUSE[10] = MH_MOUSE[11] = 0;
+    MH_MOUSE[12 + 4] = 0, MH_MOUSE[12 + 9] = MH_MOUSE[12 + 10] = MH_MOUSE[12 + 11] = 0;
+}
+static int MhTextBack(void)                    // the menu has gone (or faulted): the text as it was. 1 = its overlay goes on: no leave call
+{
+    int i, own = 0;
+    if (g_mhFroze) {
+        g_mhFroze = 0, MH_BOX_FLAGS &= ~2;
+        MhBlankPad(), MhBlankMouse();          // (the closing press is not the text's; the mute does the ticks after this one)
+    }
+    if (!g_mhText) return 0;
+    for (i = 0; i < 2; ++i) {
+        volatile int *const s = MH_STREAM(i);
+        if (!(g_mhStreams >> i & 1) || s[0] != 3) continue;
+        ((int(__cdecl *)(int, int))0x5698B0)(i, 0);
+        s[0] = s[1], s[1] = 3;
+    }
+    g_mhStreams = 0;
+    if (MhOwn() && MH_SUB == 1) {
+        MhBlankPad(), MhBlankMouse();
+        MfLiveDrop();                          // the photo behind the text again
+        MH_CB = g_mhText, own = 1;
+    }
+    g_mhText = 0;
+    return own;
+}
 static void MhGate(MfGate *g)
 {
     const int act = *(volatile int *)0x10A1134;
@@ -97,8 +164,10 @@ static void MhGate(MfGate *g)
     g->roomChange = *(volatile int *)0xFD5AA0 || *(volatile int *)0xFD5AA4;
     g->dying = *(volatile int *)0xFD5BB0 || *(volatile int *)0xFD5BB4 || *(volatile int *)0xFD5BB8 || !(*(volatile float *)0x10A0F28 > 0.0f) || act == 0x64 || act == 0x65 ||
                *(volatile int *)0x10A1C34 == 0x0A;
-    g->allowed = *(volatile int *)0x107BF50 && !*(volatile int *)0xFD5C28 && !*(volatile int *)0x10A1914 && !*(volatile int *)0x108CF60 && !g_qsReq;
-    g->fading = g->mode == 6 && QsGuardPassing() != NULL;
+    g->allowed = *(volatile int *)0x107BF50 && !*(volatile int *)0xFD5C28 && !*(volatile int *)0x10A1914;
+    g->text = MhTextNow();                     // v3.91.2 MTEXT: (a box in play is no reason any more: MhFreeze)
+    if (g_qsReq && g->text) g->text = -1;
+    g->fading = g_qsReq || (g->mode == 6 && !g->text && !g_mhText && QsGuardPassing() != NULL);
 }
 static void MhOff(const char *where, DWORD code)  // a fault: the game gets its play back, the menu stays away until the next start
 {
@@ -107,7 +176,7 @@ static void MhOff(const char *where, DWORD code)  // a fault: the game gets its 
     if (code) LogAnomaly("floating menu", "%s faulted (code %08lX): the menu is off until the game is started again", where, code);
     else LogAnomaly("floating menu", "%s: the menu is off until the game is started again", where);
     __try {
-        if (was && MhOwn() && MH_SUB != 8) ((MhFn0)0x4F8E60)();  // (also when the fault came between our leaving and the call)
+        if (!MhTextBack() && was && MhOwn() && MH_SUB != 8) ((MhFn0)0x4F8E60)();  // (also when the fault came between our leaving and the call)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     __try {
@@ -185,8 +254,16 @@ static void MhTick(unsigned now)
     if (gap > 250) g_mhSt.t0 += gap, g_mhDrawT = now;  // no ticks for a while (a device reset, the window dragged): that time does not count
     MhGate(&g);
     c = MfStTick(&g_mhSt, MfWhyNot(&g), MhOwn(), g.movie || g.loading || g.roomChange || g.dying || g.phase == 1, now, &say);
+    if (c == MFC_LEFT || c == MFC_FORGET || c == MFC_CANCEL) MhTextBack();  // v3.91.2 MTEXT: a tick after the closing press, before the game's step
     switch (c) {
     case MFC_OPEN:
+        if (g.text > 0) {                      // v3.91.2 MTEXT
+            MhTextHold();
+            MfStTaken(&g_mhSt, 1, now);
+            MhBegin(now);
+            LogV("floating menu: opens over the game's text (%s; page %02X, box %d)", kFrom[g_mhSt.from & 3], MH_SCR(0x44) & 0xFF, MH_BOX);
+            break;
+        }
         if (!((MhFn0)0x4F8DD0)()) return;     // not this tick: asked again until MF_WAIT_MS is over
         if (!((MhFn1)0x4F8E40)((int)MfCbAddr())) {  // never seen: an overlay without its callback would never end
             ((MhFn0)0x4F8E60)();
@@ -201,6 +278,9 @@ static void MhTick(unsigned now)
     case MFC_REFUSE:
         MfSay(MfWhyText(say));
         LogT("floating menu: not opened (%s): reason %d", kFrom[g_mhSt.from & 3], say);
+        if (say == MFW_EVENT || say == MFW_MENU)  // v3.91.2 MTEXT: which word it was
+            LogT("floating menu: overlays allowed %d, event %d, player held %d, sub-mode %d (%08lX), text box %d, script %d / %02X", *(volatile int *)0x107BF50,
+                 *(volatile int *)0xFD5C28, *(volatile int *)0x10A1914, MH_SUB, MH_CB, MH_BOX, MH_SCR(0), MH_SCR(0x44) & 0xFF);
         break;
     case MFC_CANCEL:                           // asked for, never begun, and something else has: the overlay's words back, the scene's phase untouched
         if (MhOwn()) {
@@ -244,7 +324,7 @@ static void MfTick(void)
     McaTick();                                 // v3.91 CHA: the same for menucheat_a.inc (own __try)
     // v3.88 MERGE: the menu ends inside MhTick, MfRowsTick ran before it: a queued journey would go one tick before the settings that waited for the
     // same closing, which then came into force during the room change. So the queue goes when nothing waits any more (open: its clock must run)
-    if (MfOpen() || !MfRowsWait()) McQueueTick();  // it waits by itself until the menu has gone
+    if (MfOpen() || !MfRowsWait() || MH_SUB == 1) McQueueTick();  // it waits by itself until the menu has gone
 }
 
 // ================================================================ the input
@@ -302,8 +382,7 @@ static void MhPoll(void)
             }
             if (MfMuteStep(&g_mhMute, g_mhMuteBy != 0)) {
                 MhBlankPad();
-                MH_MOUSE[4] = 0, MH_MOUSE[9] = MH_MOUSE[10] = MH_MOUSE[11] = 0;
-                MH_MOUSE[12 + 4] = 0, MH_MOUSE[12 + 9] = MH_MOUSE[12 + 10] = MH_MOUSE[12 + 11] = 0;
+                MhBlankMouse();
             }
         }
     }
@@ -312,7 +391,7 @@ static void MhPoll(void)
         !((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_SHIFT)) & 0x8000)) MhAsk(MFQ_KEY);
     g_mhVkWas = vk;
     if (g_mhPadHold) {
-        if (MfHoldStep(&g_mhHold, back, st == MFS_CLOSED && !g_mhMute.on && SkNotLive() == NULL, now)) g_mhBackEat = 2, MhAsk(MFQ_PAD);
+        if (MfHoldStep(&g_mhHold, back, st == MFS_CLOSED && !g_mhMute.on && (SkNotLive() == NULL || MhTextNow()), now)) g_mhBackEat = 2, MhAsk(MFQ_PAD);
         if (g_mhBackEat) {                     // its let-go would open the map (or what Back is bound to) after a refusal
             MH_PAD[1] &= ~(MH_ACT(2) | MH_ACT(3) | MH_ACT(4));
             if (!back) --g_mhBackEat;
@@ -387,7 +466,7 @@ static void MhFrameC(void)
     MfGeo g;
     int ev = 0;
     if (g_mhSt.st != MFS_OPEN) {               // never seen: the overlay runs and we do not know of it: it must not stay up
-        if (MhOwn() && MH_SUB == 1) ((MhFn0)0x4F8E60)();
+        if (!MhTextBack() && MhOwn() && MH_SUB == 1) ((MhFn0)0x4F8E60)();
         return;
     }
     if (first) {
@@ -395,6 +474,7 @@ static void MhFrameC(void)
         g_mhLive = MfLiveEnter();
         LogV("floating menu: open, page %d, %s", g_mhUi.page, g_mhLive ? "the living picture" : "the frozen photo");
     }
+    MhFreeze();                                // v3.91.2 MTEXT
     in = g_mhIn;
     g_mhIn.press = 0, g_mhIn.wheel = g_mhIn.moved = 0;
     if (!front) {
@@ -432,6 +512,10 @@ static void MhFrameC(void)
     MfUiDrop(&g_mhUi, now);                    // writes what is changed
     MfStLeave(&g_mhSt);
     MhMuteStart(now);
+    if (g_mhText) {                            // v3.91.2 MTEXT: MhTextBack at the next tick: in this one the press is still there
+        LogV("floating menu: closed after %u ms: the game's text goes on", now - g_mhOpenT);
+        return;
+    }
     MfLiveLeave();                             // in the same tick as the leave call (menulive.inc); MfRepair does the rest at the next tick
     ((MhFn0)0x4F8E60)();                       // sub-mode 8; the next tick is play again
     LogV("floating menu: closed after %u ms", now - g_mhOpenT);

@@ -180,7 +180,7 @@ static void PvvBeginC(void *dev)
     if (!PvvInfo(V, P, feet, shown ? pw : 0.0f, foot, head, figOk, (unsigned)stage & 0xFFu, &g_pvv.in)) return;
     if (!DofProjOk(*(volatile float *)(0x12E3ED0 + 4 * 10), *(volatile float *)(0x12E3ED0 + 4 * 14))) return;
     if (g_fogK > 0.0f && g_fogAnc > 0.0f) g_pvv.in.anc = g_fogAnc;  // (v3.89 FA: the depth the live fog counts from, when she is not drawn)
-    if (shown) FogFloorStep(feet), g_pvv.in.lay = g_fogFlrSt.y - feet[1], g_pvv.in.layOpen = g_fogFlrSt.above;  // v3.91 STAIRS
+    if (shown) FogFloorStep(feet), g_pvv.in.lay = g_fogFlrSt.y - feet[1], g_pvv.in.layOpen = g_fogFlrSt.above, g_pvv.in.fld = g_fogFfd.ok ? &g_fogFfd : NULL, g_pvv.in.layEven = FogFloorEven();  // v3.91 STAIRS; v3.91.2 MISTW: + fld
     PvvPlan(&g_pvv.in, g_pvv.W);
     DofHfRun(dev, room, 0, 0, 1);  // the walls' own depth first (FogFrame and DofFrame then skip it in this frame)
     g_dofHfDoneFrame = g_fxFrame;

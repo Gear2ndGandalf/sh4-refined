@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.91.1** repairs See Through Walls, the Lantern and the fog after the first play of v3.91.0.
+**v3.91.2** repairs the fog, See Through Walls, the Lantern and the floating menu after the play of v3.91.1.
 
-- See Through Walls opens only what really hides you, at once and completely. Far walls stay, so you no longer look out of the map.
-- The Lantern no longer stays dark after a door.
-- Low Mist keeps its soft look when Eileen fires her submachine gun.
-- The Bar Place row in the floating menu has a sample now.
+- Low Mist lies on every floor of the world and no longer follows you. Stairs stay clear.
+- Every fog hides the edge of the world outside the Water Prison and in the Building World.
+- See Through Walls takes whole objects. No more blocky pieces.
+- The Lantern reaches farther (about 4 or 7 metres) and burns in cutscenes too.
+- The floating menu opens over the game's text.
 - Not yet tested in game. The last tested version is v3.90.0.
 <!-- whats-new:end -->
 

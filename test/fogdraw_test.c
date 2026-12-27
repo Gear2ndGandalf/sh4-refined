@@ -15,7 +15,11 @@
 #include "../src/fogtype_sim.h"  // v3.89 FB
 static int g_n, g_fail;
 #define CHECK(c, ...) do { static int s_said; ++g_n; if (!(c)) { ++g_fail; if (s_said++ < 3) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
-enum { W = 320, H = 180, DOF_HF_M1_ = 1 };
+#ifndef FD_W  // (v3.91.2 EDGE: fogedge_test.c draws smaller pictures and has a slice file of its own)
+#define FD_W 320
+#define FD_SLICE "out/fogdraw_slice.h"
+#endif
+enum { W = FD_W, H = FD_W * 9 / 16, DOF_HF_M1_ = 1 };
 #define VT(o, i) ((*(void ***)(o))[i])
 typedef struct { DWORD x, y, w, h; float minZ, maxZ; } Viewport8;
 typedef struct { DWORD fmt, type, usage, pool, size, ms; DWORD w, h; } FxSurfDesc8;
@@ -154,7 +158,7 @@ static void LogV(const char *f, ...) { (void)f; }
 static float FogFrameAlphaAt(float w) { (void)w; return 0.5f; }
 static float FogSpriteFactor(float w) { (void)w; return 1.0f; }
 #define QueryPerformanceCounter(t) ((t)->QuadPart = g_clock)
-#include "out/fogdraw_slice.h"
+#include FD_SLICE
 #undef QueryPerformanceCounter
 static void DofFlatStates(void *d)  // v3.91.1 SMG: the render states of the shipped table (screenfx.inc FxBase)
 {
@@ -605,7 +609,7 @@ static void TestStairs(float p22, float p32, int sheet)
         printf("  walking down, the most the layer hides of her feet: %.2f; over 0.6 in %d frame(s)\n", up, j);
         CHECK(up < 0.8f && j <= 12, "kind %d: walking down she was inside solid mist in %d frames (%.2f)", t, j, up);
     }
-    // on one floor the layer is what it was, to the bit; the check of her feet stays with her feet
+    // on one floor the layer is what it was, to the bit (v3.91.2 MISTW: its plane, height and place; the rest is the room's map: TestWorld); the check of her feet stays with her feet
     for (t = 0; t < 3; ++t) for (i = 0; i < 40; ++i) {
         FogGroundT a;
         const float z = 20.0f * i - 500, pw = (StFrame(kTy[t], kDen[t], -500, z < 390 ? z : 390, 1 / 60.0f, 0, p22, p32), StView(g_mFeet, 2));
@@ -615,6 +619,10 @@ static void TestStairs(float p22, float p32, int sheet)
         else FogLookType(kTy[t], kDen[t], FTT_TYPE + 3, 3, FOGX_NONE, 0.25f, 1.0f, &lk);
         CHECK(FogGroundSetup(lk.ground, g_mV, g_mP, g_mFeet, pw, 0, 0, &a) == 1, "usable");
         FogGroundFloor(&a, &lk.floor), a.vx = g_stG.vx, a.vy = g_stG.vy, a.vw = g_stG.vw, a.vh = g_stG.vh, a.wv = g_stG.wv, a.upK = g_stG.upK, a.upW = g_stG.upW;
+#ifdef FOG_FLD_N
+        a.fld = g_stG.fld, a.eyeY = g_stG.eyeY, a.eyeK = g_stG.eyeK, a.tol = g_stG.tol, a.cutH = g_stG.cutH, a.fl.open = g_stG.fl.open;
+        a.in = g_stG.in, a.bS = g_stG.bS, a.bR = g_stG.bR, a.bN = g_stG.bN, a.wr = g_stG.wr, a.iwc = g_stG.iwc;
+#endif
         CHECK(!memcmp(&a, &g_stG, sizeof a), "on the floor the frame is the old one to the bit");
     }
     {   // the matrices put her feet elsewhere: no layer, on the stair too
@@ -630,6 +638,72 @@ static void TestStairs(float p22, float p32, int sheet)
         fig[0][1] -= 0.2f * H;
         CHECK(FogGroundFrame(&a, &lk, StView(g_mFeet, 2), 1, (const float (*)[2])fig, 1, &vp) == 0, "her place on the screen does not match");
     }
+}
+// v3.91.2 MISTW: the mist lies in the world. The same hall and stair: what the picture shows at places of the room while she stands on the lower floor,
+// on the stair and upstairs. (v3.91.1: one layer, at her feet's floor: the upper floor bare until she is there, then the hall bare)
+static float StAt(float x, float y, float z)  // the mist seen at a place of the room, 0 .. 255; -1: not on the screen or hidden
+{
+    const float p[3] = { x, y, z }, w = StView(p, 2), px = (0.5f + 0.5f * StView(p, 0) / w * g_mP[0]) * W, py = (0.5f + 0.5f * StView(p, 1) / w / ST_TAN) * H;
+    if (!(w > 1) || px < 1 || px >= W - 1 || py < 1 || py >= H - 1 || fabsf(g_stW[(int)py][(int)px] - w) > 0.04f * w) return -1;
+    return (float)g_fb[(int)py][(int)px][0];
+}
+static void LeCam(float h, float pitch);
+static void LeTrace(int her);
+static void TestWorld(float p22, float p32)
+{
+    static const float kEye[2][3] = { { 820, -1500, -1150 }, { 600, -1250, 2700 } }, kAt[2][3] = { { -200, -500, 1300 }, { -200, -300, 400 } };  // from the hall's end; from upstairs over the edge
+    static const float kP[8][3] = { { -700, 0, 600 }, { -500, 0, 1300 }, { 400, -800, 2300 }, { -500, -800, 2700 }, { 0, -224, 725 }, { 0, -576, 1275 }, { -500, 0, -600 }, { -100, 0, -900 } };  // the hall, the upper floor, two treads; the hall for the second eye
+    static const char *const kN[8] = { "hall", "hall, far", "upstairs", "upstairs, far", "tread", "tread, high", "hall from upstairs", "hall from upstairs, far" };
+    static const int kTy[4] = { FTY_LOW, FTY_LOW, FTY_ROLL, FTY_CUSTOM }, kDen[4] = { FOGW_LOW, FOGW_ULTRA, FOGW_HIGH, FOGW_LOW };
+    static const float kZ[7] = { -300, 300, 610, 1010, 1700, 1900, 2100 };
+    int t, i, k, n;
+    StRoom(), g_stSkip = 0;
+    for (t = 0; t < 4; ++t) {
+        float lo[2][8], hi[2][8];  // [0] the picture, [1] the layer alone (Rolling Fog and Custom have the fog of the distance too, which goes with her)
+        for (k = 0; k < 8; ++k) lo[0][k] = lo[1][k] = 1e9f, hi[0][k] = hi[1][k] = -1e9f;
+        for (i = 0; i < 7; ++i) {
+            if (i == 0 || i == 4) StCam(kEye[i / 4], kAt[i / 4]), StTrace(0);
+            g_mRoomN = 0, StFrame(kTy[t], kDen[t], 0, kZ[i], 0.02f, 0, p22, p32), g_mRoomN = 100, StFrame(kTy[t], kDen[t], 0, kZ[i], 0.02f, 0, p22, p32);
+            for (k = i < 4 ? 0 : 6; k < (i < 4 ? 6 : 8); ++k) {
+                const float *const p = kP[k], w = StView(p, 2), dx = p[0] - g_mFeet[0], dy = p[1] - g_mFeet[1], dz = p[2] - g_mFeet[2];
+                float a[2], near_;
+                FogRayT ray;
+                CHECK(StAt(p[0], p[1], p[2]) >= 0, "%s is seen", kN[k]);
+                FogRayMake(&g_stG, 0.5f + 0.5f * StView(p, 0) / w * g_mP[0], 0.5f + 0.5f * StView(p, 1) / w / ST_TAN, &ray);
+                if (w < 1.2f * StView(g_mFeet, 2) && (k < 4 || k > 5)) continue;  // (between the eye and her it thins out, on one level floor too)
+                near_ = sqrtf(dx * dx + dy * dy + dz * dz) / (188.0f * g_stG.fl.reachM), near_ = g_stG.fl.at0 + (g_stG.fl.far_ - g_stG.fl.at0) * FogEaseT(near_ < 1 ? near_ : 1);  // (near her it is thinner, on one level floor too: taken out)
+                a[0] = StAt(p[0], p[1], p[2]) / (near_ > 0.05f ? near_ : 0.05f), a[1] = 255.0f * FogRayHide(&g_stG, &ray, w * 0.995f) / (near_ > 0.05f ? near_ : 0.05f);
+                for (n = 0; n < 2; ++n) lo[n][k] = a[n] < lo[n][k] ? a[n] : lo[n][k], hi[n][k] = a[n] > hi[n][k] ? a[n] : hi[n][k];
+            }
+        }
+        for (n = t < 2 ? 0 : 1; n < 2; ++n) {
+            printf("world, kind %d, %s:", t, n ? "layer" : "picture");
+            for (k = 0; k < 8; ++k) printf(" %s %.0f..%.0f;", kN[k], lo[n][k], hi[n][k]);
+            printf("\n");
+            for (k = 0; k < 8; ++k) if (k < 4 || k > 5) CHECK(lo[n][k] > max(hi[n][4], hi[n][5]) + 40, "kind %d: %s has its mist wherever she stands (%g .. %g), the treads have none", t, kN[k], lo[n][k], hi[n][k]);
+            for (k = 0; k < 8; ++k) if (k < 4 || k > 5) CHECK(hi[n][k] - lo[n][k] < 30, "kind %d: %s: the same mist wherever she stands (%g .. %g)", t, kN[k], lo[n][k], hi[n][k]);
+        }
+    }
+#ifdef FOG_FLD_N
+    {   // a level corridor: the picture is the one without the map (v3.91's own code), to the bit
+        static int was[H][W];
+        static const float kH[4] = { 430, 200, 80, 30 };
+        int x, y, most = 0;
+        g_stC.n = 0, CmQuad(&g_stC, -700, -1500, 700, 3000, 0, 0);
+        CmWall(&g_stC, -700, -1500, -700, 3000, -800, 0), CmWall(&g_stC, 700, -1500, 700, 3000, -800, 0), CmWall(&g_stC, -700, -1500, 700, -1500, -800, 0), CmWall(&g_stC, -700, 3000, 700, 3000, -800, 0);
+        g_mColl = (DWORD)(size_t)CmFile(&g_stC);
+        for (t = 0; t < 4; ++t) for (i = 0; i < 4; ++i) {
+            LeCam(kH[i], 0.1f), LeTrace(0), g_mRoomN = 0, StFrame(kTy[t], kDen[t], 0, 0, 0.02f, 0, p22, p32), g_mRoomN = 100, g_fogFfd.ok = 0;
+            StFrame(kTy[t], kDen[t], 0, 0, 0.0f, 0, p22, p32);
+            for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) was[y][x] = g_fb[y][x][0];
+            g_fogFfd.ok = 1, StFrame(kTy[t], kDen[t], 0, 0, 0.0f, 0, p22, p32);
+            CHECK(g_stG.fld != NULL, "the map is used");
+            for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) most = max(most, abs(g_fb[y][x][0] - was[y][x]));
+        }
+        printf("world: a level corridor with and without the map: %d level(s) apart at most\n", most);
+        CHECK(most == 0, "a level floor looks as it did (%d)", most);
+    }
+#endif
 }
 // v3.91 MIST: a corridor with a far wall, a wheel and her figure, seen by a shoulder camera that goes down to the floor and tilts up: through the shipped
 // FogGroundFrame, FogWaveFrame, FogDraw. White mist, a black room. sheet: also the pictures (out\mist_*.ppm), shaded
@@ -810,12 +884,14 @@ int main(int argc, char **argv)
     FogNoiseFill(FOG_NOISE_SEED, g_noiseA, work);
     for (i = 0; i < FOG_GRID_N; ++i) for (k = 0; k < 3; ++k) g_fogGridCopy.near_[i][k] = (unsigned char)((i * 7 + k * 40) % 90), g_fogGridCopy.far_[i][k] = (unsigned char)((i * 3) % 60);
     if (argc > 2 && argv[2][0] == 'f') { TestShade(p22, p32), TestDoor(); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
+    if (argc > 2 && argv[2][0] == 'w') { TestWorld(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.91.2 MISTW: x w
     if (argc > 2) { TestLowEye(p22, p32, argv[2][0] == 's'); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // (out\fogdraw_test x p: this part alone; x s: + its pictures)
     TestFloorPicture(p22, p32);
     TestTypes(p22, p32);  // v3.89 FB
     TestWalls(p22, p32);  // v3.90 FOG
     TestDarkFog(p22, p32);  // v3.91 GLOW
     (void)argv, TestStairs(p22, p32, argc == 2);  // v3.91 STAIRS
+    TestWorld(p22, p32);  // v3.91.2 MISTW
     TestLowEye(p22, p32, 0);  // v3.91 MIST
     TestShade(p22, p32);  // v3.91.1 SMG
     TestDoor();

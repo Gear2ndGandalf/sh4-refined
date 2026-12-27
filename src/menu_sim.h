@@ -22,7 +22,17 @@ typedef char MfPagesFit[MFP_N == MF_PAGES ? 1 : -1];
 // why not (0 = open). Some end by themselves within frames (MfWaits): tried again for MF_WAIT_MS
 enum { MFW_OK, MFW_OFF, MFW_NOTPLAY, MFW_SCENE, MFW_MENU, MFW_LOAD, MFW_DYING, MFW_EVENT, MFW_NOTFRONT, MFW_FADE, MFW_N };
 #define MF_WAIT_MS 1000u
-typedef struct { int ready, front, mode, step, state, phase, picture, sub, subReq, allowed, loading, movie, roomChange, dying, fading; } MfGate;
+typedef struct { int ready, front, mode, step, state, phase, picture, sub, subReq, allowed, loading, movie, roomChange, dying, fading;
+    int text; } MfGate;  // v3.91.2 MTEXT: MfTextStands
+// v3.91.2 MTEXT: a text over the game's own overlay (0x50A5A0, the message script): 1 = its page stands and may be held, -1 = between two pages, a fade, a
+// picture that loads or an answer just given (tried again for MF_WAIT_MS). state, code, next, end: the script's; box: the message box's state
+static int MfTextStands(int state, int code, int next, int end, int box)
+{
+    if ((state != 0 && state != 3 && state != 8) || next || end) return -1;
+    if (code == 5 || code == 6) return 1;                 // a line with a time of its own, the pause between two
+    return box == 1 || box == 3 || box == 5 || box == 6 ? 1 : -1;
+}
+static int MfTextTimed(int code) { return code == 5 || code == 6; }  // it runs beside a recording
 static int MfWhyNot(const MfGate *g)
 {
     if (!g->ready) return MFW_OFF;
@@ -30,6 +40,7 @@ static int MfWhyNot(const MfGate *g)
     if (g->mode != 6 || g->step != 2 || g->state != 1) return MFW_NOTPLAY;
     if (g->movie || g->phase == 1) return MFW_SCENE;
     if (g->loading || g->roomChange) return MFW_LOAD;
+    if (g->text) return g->dying ? MFW_DYING : g->text > 0 ? MFW_OK : MFW_EVENT;  // v3.91.2 MTEXT: the text's own overlay is up: ours takes its place for a while
     if (g->sub || g->subReq || g->phase != 0 || g->picture) return MFW_MENU;
     if (g->dying) return MFW_DYING;
     if (!g->allowed) return MFW_EVENT;
@@ -44,7 +55,8 @@ static const char *MfWhyText(int why)  // the notice; NULL = nothing is said (dy
     case MFW_OFF: return "The menu is off until you restart the game";
     case MFW_SCENE: return "Not during a scene";
     case MFW_MENU: return "Close the other menu first";
-    case MFW_LOAD: case MFW_EVENT: case MFW_FADE: return "Not right now";
+    case MFW_LOAD: case MFW_FADE: return "Not right now";
+    case MFW_EVENT: return "Not while the game runs an event";  // v3.91.2 MTEXT: its script would go on under the menu
     default: return NULL;
     }
 }
