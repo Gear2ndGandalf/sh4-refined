@@ -25,8 +25,12 @@ afterimage.inc AiPostDraw 1 window the trail; its age is the tick's clock, which
 bindguard.inc BgForceTick 2 pause tick
 bodymask.inc BmMarkFrame 1 asks MfLive: the HUD byte is closed, the bars stay
 collision.inc CoGameplay 1 pause tick
+lantern_pass.inc LpaFrame 1 window v3.92 L6: the rooms and 4EF760 are both among the nine draw steps: one phase for the picture; nothing ages
+lantern_pass.inc LpaPass 1 window v3.92 L6: notes the phase the pass ran in, for the next picture's LpaFrame
 lantern.inc LanFrame 1 window v3.91 LANT: the flame stands (no clock, place or wall test); only the row's own fade and reach act at once
 dark.inc DrkFrame 1 window a log line only
+dark_sky.inc DskWhy 1 window v3.91.3 SKY: whether the pause's photo lies there; nothing ages
+dark_sky.inc DskFirst 1 window a log line only
 dark.inc DrkGateNow 2 window v3.91 DARK: the rooms, dark as in play; a changed step shows at once (its half second runs on the real clock, nothing of the world ages)
 deathpresence.inc DpTickC 1 asks MfStands (before its read): the last tick's fog stands
 deathpresence.inc DpAvoidShape 1 pause hooks of enemy ticks: they do not run
@@ -134,6 +138,8 @@ sh4windowmod.c hkPhase2 1 pause the game's own write of phase 2
 shadows.inc ShDrawHookB 1 window the pause page's capture: photo state 1 only
 shadows.inc ShMode 1 pause Options pages / frame end
 shadows.inc ShFrameEnd 2 pause Options pages / frame end
+shadows_fade.inc ShfPicture 1 asks queued S1: MfStands: a change of light stands with the world
+shadows_fade.inc ShfFrameEnd 1 pause queued S1: frame end: the change's clock stands
 spiritkey.inc SkNotLive 4 window the key's flash and drain see sub-mode 1: nothing runs, nothing is drawn over
 spiritkey.inc SkForceWhy 1 window the key's flash and drain see sub-mode 1: nothing runs, nothing is drawn over
 teleport.inc GtPreDraw 1 window Ghost Teleport's fade: the tick ended it at the first paused tick, as in every pause

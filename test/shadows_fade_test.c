@@ -1,0 +1,880 @@
+// shadows_fade_test.c: queued S1: a figure's shadow changes its light softly (shadows_fade.inc), over the whole mod source. The game's memory
+// 0x400000..0x1400000 is a block with the stock exe's sections in it (the program starts itself a second time to get it), so the shadows are the
+// game's own: ModelDrawShadow 0x55C860, the choice of the light 0x55D500, the volumes 0x424E80 .. 0x425700, the composite 0x55F660, its camera
+// 0x41D1D0. The device is a small software Direct3D 8: triangles with depth (SH4's backwards one) and stencil, the few stage and blend modes used,
+// the three shaders of the soft edge. Stand-ins in the exe: 0x55C090 (the figure's place: model + 0x10), the two buffer makers 0x4174F0 / 0x417410,
+// D3DXMatrixTranspose 0x58300A.
+// The first half says nothing of S1's names, so it builds on a tree without it (there "the shadow jumps" fails). The clock is the test's.
+// Arguments: strip <file> [pose] = pictures over a change, raw; cost <pose> = the time a change takes. Without: the checks.
+#define _CRT_SECURE_NO_WARNINGS
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+static LONGLONG g_now = 10000000;  // 10 MHz
+static int g_realClock;
+static BOOL WINAPI RealQpc(LARGE_INTEGER *q) { return QueryPerformanceCounter(q); }
+static BOOL WINAPI RealQpf(LARGE_INTEGER *q) { return QueryPerformanceFrequency(q); }
+static BOOL WINAPI TestQpc(LARGE_INTEGER *q) { if (g_realClock) return RealQpc(q); q->QuadPart = g_now; return TRUE; }
+static BOOL WINAPI TestQpf(LARGE_INTEGER *q) { if (g_realClock) return RealQpf(q); q->QuadPart = 10000000; return TRUE; }
+static UINT TestGpi(const char *sect, const char *key, int def, const char *path) { (void)sect, (void)path; return !strcmp(key, "Preview") ? 0u : (UINT)def; }
+static DWORD TestGpps(const char *sect, const char *key, const char *def, char *out, DWORD n, const char *path) { (void)sect, (void)key, (void)path; strcpy_s(out, n, def ? def : ""); return (DWORD)strlen(out); }
+#define QueryPerformanceCounter TestQpc
+#define QueryPerformanceFrequency TestQpf
+#define GetPrivateProfileIntA TestGpi
+#define GetPrivateProfileStringA TestGpps
+#include "../src/sh4windowmod.c"
+static int g_bad, g_n;
+#define CK(c, ...) do { ++g_n; if (!(c)) { ++g_bad; printf("FAILED line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define D(a) (*(DWORD *)(ULONG_PTR)(a))
+#define F(a) ((float *)(ULONG_PTR)(a))
+
+// ---------------------------------------------------------------- the device
+#define WMAX 640
+#define HMAX 360
+static int W = 240, H = 136;
+typedef struct Surf { void **vt; int w, h, depth; DWORD *px; float *z; BYTE *st; } Surf;
+typedef struct { void **vt; Surf s; } Tex;
+typedef struct { void **vt; BYTE *mem; } Buf;
+static struct { void **vt; } g_dev;
+static void *g_vt[100], *g_vtS[32], *g_vtT[32], *g_vtB[32];
+static DWORD g_rs[256], g_ts[8][32], g_vs, g_ps;
+static float g_c[96][4], g_pscK[8][4];
+static Surf *g_rt, *g_ds, g_back, g_depth;
+static Tex g_mask, g_pool[16];
+static int g_poolN, g_dips, g_volDraws, g_clears, g_ups, g_noDraw, g_failGet, g_fails, g_locks, g_failClear, g_failUp;
+static const int *g_only;  // a refusal counts only while this is not 0
+static void *g_tex[4], *g_vb, *g_ib;
+static UINT g_stride, g_base;
+static Viewport8 g_vp;
+static unsigned g_hash;  // of every call that changes or draws
+static void Hash(const void *p, int n) { if (g_noDraw) return; { const BYTE *b = (const BYTE *)p; while (n--) g_hash = (g_hash ^ *b++) * 16777619u; } }
+static void Hash3(DWORD a, DWORD b, DWORD c) { DWORD v[3]; v[0] = a, v[1] = b, v[2] = c; Hash(v, 12); }
+static BYTE g_thunk[100][12];
+static void __cdecl Trap(int k) { printf("FAILED: the device has no method %d\n", k); ExitProcess(3); }
+static ULONG __stdcall URef(void *o) { (void)o; return 1; }
+typedef struct { float x, y, z, w; DWORD c; float u, v, t[4][2]; } Vx;
+static BYTE U8(float v) { return (BYTE)(v <= 0 ? 0 : v >= 1 ? 255 : (int)(v * 255.0f + 0.5f)); }
+static void Texel(const Surf *s, float u, float v, float o[4])  // bilinear, clamp
+{
+    const float x = u * s->w - 0.5f, y = v * s->h - 0.5f;
+    const int x0 = (int)floorf(x), y0 = (int)floorf(y);
+    int i, j, k;
+    o[0] = o[1] = o[2] = o[3] = 0;
+    for (j = 0; j < 2; ++j)
+        for (i = 0; i < 2; ++i) {
+            const int xx = x0 + i < 0 ? 0 : x0 + i >= s->w ? s->w - 1 : x0 + i, yy = y0 + j < 0 ? 0 : y0 + j >= s->h ? s->h - 1 : y0 + j;
+            const float q = (i ? x - x0 : 1 - (x - x0)) * (j ? y - y0 : 1 - (y - y0));
+            const DWORD p = s->px[yy * s->w + xx];
+            if (q > 0) for (k = 0; k < 4; ++k) o[k] += q * (float)(p >> (k == 3 ? 24 : 16 - 8 * k) & 255) / 255.0f;
+        }
+}
+static float Arg(DWORD a, int k, const float dif[4], const float tex[4])
+{
+    const DWORD tf = g_rs[60];
+    return a == 0 ? dif[k] : a == 2 ? tex[k] : a == 3 ? (float)(tf >> (k == 3 ? 24 : 16 - 8 * k) & 255) / 255.0f : 0;
+}
+static int Cmp(DWORD f, double a, double b) { return f == 8 || (f == 2 && a < b) || (f == 3 && a == b) || (f == 4 && a <= b) || (f == 5 && a > b) || (f == 6 && a != b) || (f == 7 && a >= b); }
+static void Sten(BYTE *s, DWORD op)
+{
+    const BYTE wm = (BYTE)g_rs[59];
+    BYTE v = *s;
+    if (op == 2) v = 0; else if (op == 3) v = (BYTE)g_rs[57]; else if (op == 7) ++v; else if (op == 8) --v; else if (op != 1) Trap(200 + op);
+    *s = (BYTE)((*s & ~wm) | (v & wm));
+}
+static void Pixel(int x, int y, float z, const Vx *v, const float b[3])
+{
+    const int at = y * g_rt->w + x;
+    float dif[4], tex[4] = { 1, 1, 1, 1 }, src[4], dst[4];
+    BYTE *st = g_ds && g_rs[52] ? &g_ds->st[y * g_ds->w + x] : NULL;
+    int k, zok;
+    DWORD p;
+    if (st && !Cmp(g_rs[56], g_rs[57] & g_rs[58] & 255, *st & g_rs[58] & 255)) { Sten(st, g_rs[53]); return; }
+    zok = !g_ds || !g_rs[7] || Cmp(g_rs[23], z, g_ds->z[y * g_ds->w + x]);
+    if (st) Sten(st, zok ? g_rs[55] : g_rs[54]);
+    if (!zok) return;
+    if (g_ds && g_rs[7] && g_rs[14]) g_ds->z[y * g_ds->w + x] = z;
+    if (!(g_rs[168] & 15)) return;
+    for (k = 0; k < 4; ++k) dif[k] = (float)(v[0].c >> (k == 3 ? 24 : 16 - 8 * k) & 255) / 255.0f;
+    if (g_ps) {  // the soft edge's three
+        const DWORD *fn = (const DWORD *)(ULONG_PTR)g_ps;
+        float m = 0;
+        int t;
+        for (t = 0; t < 4; ++t) {
+            Texel(&((Tex *)g_tex[t])->s, b[0] * v[0].t[t][0] + b[1] * v[1].t[t][0] + b[2] * v[2].t[t][0], b[0] * v[0].t[t][1] + b[1] * v[1].t[t][1] + b[2] * v[2].t[t][1], tex);
+            m += tex[3] / 4;
+        }
+        if (fn == kPsShNorm) m = m * g_pscK[1][3] * 32 > 1 ? 1 : m * g_pscK[1][3] * 32;
+        if (fn == kPsShComp) { for (k = 0; k < 3; ++k) src[k] = g_pscK[2][k]; src[3] = g_pscK[1][3] * (m + m * (1 - m)); }
+        else src[0] = src[1] = src[2] = src[3] = m;
+    } else {
+        if (g_tex[0]) Texel(&((Tex *)g_tex[0])->s, b[0] * v[0].u + b[1] * v[1].u + b[2] * v[2].u, b[0] * v[0].v + b[1] * v[1].v + b[2] * v[2].v, tex);
+        for (k = 0; k < 4; ++k) {
+            const DWORD *s = g_ts[0] + (k == 3 ? 3 : 0);
+            const float a = Arg(s[2], k, dif, tex), c = s[1] == 2 ? 1 : Arg(s[3], k, dif, tex);
+            if (s[1] != 2 && s[1] != 4) Trap(300 + s[1]);
+            src[k] = a * c;
+        }
+    }
+    p = g_rt->px[at];
+    if (g_rs[27])
+        for (k = 0; k < 4; ++k) {
+            float fs, fd;
+            const float sa = U8(src[3]) / 255.0f;
+            dst[k] = (float)(p >> (k == 3 ? 24 : 16 - 8 * k) & 255) / 255.0f;
+            fs = g_rs[19] == 2 ? 1 : g_rs[19] == 5 ? sa : 0, fd = g_rs[20] == 2 ? 1 : g_rs[20] == 6 ? 1 - sa : 0;
+            if (g_rs[171] == 5) { if (dst[k] > src[k]) src[k] = dst[k]; }
+            else src[k] = src[k] * fs + dst[k] * fd;
+        }
+    for (k = 0; k < 4; ++k)
+        if (g_rs[168] >> (k == 3 ? 3 : k) & 1) {
+            const int sh = k == 3 ? 24 : 16 - 8 * k;
+            p = (p & ~(255u << sh)) | (DWORD)U8(src[k]) << sh;
+        }
+    g_rt->px[at] = p;
+}
+static void Tri(const Vx *v)  // screen space (x, y the pixel centres at whole numbers), z
+{
+    LONGLONG X[3], Y[3], ar, row[3], sx[3], sy[3], edge[3];
+    int i, x, y, x0, y0, x1, y1;
+    Vx o[3];
+    for (i = 0; i < 3; ++i) X[i] = (LONGLONG)floor(v[i].x * 256.0 + 0.5), Y[i] = (LONGLONG)floor(v[i].y * 256.0 + 0.5), o[i] = v[i];
+    ar = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);  // > 0: clockwise on the screen
+    if (!ar || (g_rs[22] == 2 && ar > 0) || (g_rs[22] == 3 && ar < 0)) return;
+    if (ar < 0) { LONGLONG t = X[1]; X[1] = X[2], X[2] = t, t = Y[1], Y[1] = Y[2], Y[2] = t, ar = -ar, o[1] = v[2], o[2] = v[1]; }
+    x0 = y0 = 1 << 20, x1 = y1 = -(1 << 20);
+    for (i = 0; i < 3; ++i) {
+        const int a = (int)(X[i] >> 8), b = (int)(Y[i] >> 8);
+        x0 = a < x0 ? a : x0, y0 = b < y0 ? b : y0, x1 = a + 1 > x1 ? a + 1 : x1, y1 = b + 1 > y1 ? b + 1 : y1;
+    }
+    if (x0 < (int)g_vp.x) x0 = (int)g_vp.x;
+    if (y0 < (int)g_vp.y) y0 = (int)g_vp.y;
+    if (x1 > (int)(g_vp.x + g_vp.w) - 1) x1 = (int)(g_vp.x + g_vp.w) - 1;
+    if (y1 > (int)(g_vp.y + g_vp.h) - 1) y1 = (int)(g_vp.y + g_vp.h) - 1;
+    if (x0 > x1 || y0 > y1) return;
+    for (i = 0; i < 3; ++i) {
+        const int p = (i + 1) % 3, q = (i + 2) % 3;
+        const LONGLONG dx = X[q] - X[p], dy = Y[q] - Y[p];
+        row[i] = dx * ((LONGLONG)y0 * 256 - Y[p]) - dy * ((LONGLONG)x0 * 256 - X[p]), sx[i] = -dy * 256, sy[i] = dx * 256;
+        edge[i] = dy < 0 || (!dy && dx > 0) ? 0 : 1;  // a pixel on an edge belongs to one side
+    }
+    for (y = y0; y <= y1; ++y, row[0] += sy[0], row[1] += sy[1], row[2] += sy[2]) {
+        LONGLONG e0 = row[0], e1 = row[1], e2 = row[2];
+        for (x = x0; x <= x1; ++x, e0 += sx[0], e1 += sx[1], e2 += sx[2])
+            if (e0 >= edge[0] && e1 >= edge[1] && e2 >= edge[2]) {
+                float b[3];
+                b[0] = (float)((double)e0 / (double)ar), b[1] = (float)((double)e1 / (double)ar), b[2] = (float)((double)e2 / (double)ar);
+                Pixel(x, y, b[0] * o[0].z + b[1] * o[1].z + b[2] * o[2].z, o, b);
+            }
+    }
+}
+static void ClipTri(const float c[3][4], DWORD col)  // clip space: 0 <= z <= w, then the viewport
+{
+    float a[12][4], b[12][4];
+    int n = 3, i, k, p;
+    memcpy(a, c, sizeof(float) * 12);
+    for (p = 0; p < 3; ++p) {
+        int m = 0;
+        for (i = 0; i < n; ++i) {
+            const float *u = a[i], *w = a[(i + 1) % n];
+            const float du = p == 0 ? u[3] - 1e-3f : p == 1 ? u[3] - u[2] : u[2], dw = p == 0 ? w[3] - 1e-3f : p == 1 ? w[3] - w[2] : w[2];
+            if (du >= 0) memcpy(b[m++], u, 16);
+            if ((du >= 0) != (dw >= 0)) {  // the same point whichever way the edge runs
+                const float *s = du >= 0 ? u : w, *e = du >= 0 ? w : u, ds = du >= 0 ? du : dw, de = du >= 0 ? dw : du, t = ds / (ds - de);
+                for (k = 0; k < 4; ++k) b[m][k] = s[k] + t * (e[k] - s[k]);
+                ++m;
+            }
+        }
+        memcpy(a, b, sizeof(float) * 4 * m), n = m;
+        if (n < 3) return;
+    }
+    for (i = 2; i < n; ++i) {
+        const int id[3] = { 0, i - 1, i };
+        Vx v[3];
+        memset(v, 0, sizeof v);
+        for (k = 0; k < 3; ++k) {
+            const float *q = a[id[k]];
+            v[k].x = g_vp.x + (q[0] / q[3] + 1) * 0.5f * g_vp.w, v[k].y = g_vp.y + (1 - q[1] / q[3]) * 0.5f * g_vp.h, v[k].z = q[2] / q[3], v[k].c = col;
+        }
+        Tri(v);
+    }
+}
+static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { (void)d; g_rs[s & 255] = v; Hash3(50, s, v); return 0; }
+static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; if (g_failGet && !--g_failGet) return E_FAIL; *v = g_rs[s & 255]; return 0; }
+static HRESULT __stdcall DSetTs(void *d, DWORD s, DWORD t, DWORD v) { (void)d; g_ts[s & 7][t & 31] = v; Hash3(63 + (s << 8), t, v); return 0; }
+static HRESULT __stdcall DGetTs(void *d, DWORD s, DWORD t, DWORD *v) { (void)d; *v = g_ts[s & 7][t & 31]; return 0; }
+static HRESULT __stdcall DSetTex(void *d, DWORD s, void *t) { (void)d; g_tex[s & 3] = t; Hash3(61, s, (DWORD)(ULONG_PTR)t); return 0; }
+static HRESULT __stdcall DGetTex(void *d, DWORD s, void **t) { (void)d; *t = g_tex[s & 3]; return 0; }
+static HRESULT __stdcall DSetVs(void *d, DWORD v) { (void)d; g_vs = v; Hash3(76, v, 0); return 0; }
+static HRESULT __stdcall DGetVs(void *d, DWORD *v) { (void)d; *v = g_vs; return 0; }
+static HRESULT __stdcall DSetPs(void *d, DWORD v) { (void)d; g_ps = v; Hash3(88, v, 0); return 0; }
+static HRESULT __stdcall DGetPs(void *d, DWORD *v) { (void)d; *v = g_ps; return 0; }
+static HRESULT __stdcall DMakePs(void *d, const DWORD *fn, DWORD *h) { (void)d; *h = (DWORD)(ULONG_PTR)fn; return 0; }
+static HRESULT __stdcall DVsc(void *d, DWORD r, const void *v, DWORD n) { (void)d; memcpy(g_c[r], v, 16 * n); Hash3(79, r, n), Hash(v, 16 * (int)n); return 0; }
+static HRESULT __stdcall DPsc(void *d, DWORD r, const void *v, DWORD n) { (void)d; memcpy(g_pscK[r], v, 16 * n); return 0; }
+static HRESULT __stdcall DGetPsc(void *d, DWORD r, void *v, DWORD n) { (void)d; memcpy(v, g_pscK[r], 16 * n); return 0; }
+static HRESULT __stdcall DSetVp(void *d, const Viewport8 *v) { (void)d; g_vp = *v; Hash(v, sizeof *v); return 0; }
+static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; *v = g_vp; return 0; }
+static HRESULT __stdcall DSetRt(void *d, void *rt, void *ds) { (void)d; if (rt) g_rt = (Surf *)rt; g_ds = (Surf *)ds; g_vp.x = g_vp.y = 0, g_vp.w = g_rt->w, g_vp.h = g_rt->h, g_vp.minZ = 0, g_vp.maxZ = 1; Hash3(31, (DWORD)(ULONG_PTR)rt, (DWORD)(ULONG_PTR)ds); return 0; }
+static HRESULT __stdcall DGetRt(void *d, void **o) { (void)d; *o = g_rt; return 0; }
+static HRESULT __stdcall DGetDs(void *d, void **o) { (void)d; *o = g_ds; return g_ds ? 0 : E_FAIL; }
+static HRESULT __stdcall DClear(void *d, DWORD n, const void *r, DWORD f, DWORD c, float z, DWORD s)
+{
+    int i;
+    (void)d, (void)n, (void)r, (void)z;
+    ++g_clears, Hash3(36, f, c);
+    if (g_only && *g_only && g_failClear && !--g_failClear) return E_FAIL;
+    if (f & 1) for (i = 0; i < g_rt->w * g_rt->h; ++i) g_rt->px[i] = c;
+    if (f & 4) memset(g_ds->st, (int)s, (size_t)(g_ds->w * g_ds->h));
+    return 0;
+}
+static HRESULT __stdcall DSetStream(void *d, UINT n, void *b, UINT s) { (void)d, (void)n; g_vb = b, g_stride = s; Hash3(83, (DWORD)(ULONG_PTR)b, s); return 0; }
+static HRESULT __stdcall DGetStream(void *d, UINT n, void **b, UINT *s) { (void)d, (void)n; *b = g_vb, *s = g_stride; return 0; }
+static HRESULT __stdcall DSetIx(void *d, void *b, UINT s) { (void)d; g_ib = b, g_base = s; Hash3(85, (DWORD)(ULONG_PTR)b, s); return 0; }
+static HRESULT __stdcall DGetIx(void *d, void **b, UINT *s) { (void)d; *b = g_ib, *s = g_base; return 0; }
+static HRESULT __stdcall DDip(void *d, DWORD t, UINT lo, UINT nv, UINT start, UINT count)
+{
+    const float *v = (const float *)((Buf *)g_vb)->mem;
+    const WORD *ix = (const WORD *)((Buf *)g_ib)->mem + start;
+    UINT i;
+    int k, j;
+    (void)d, (void)t, (void)lo;
+    ++g_dips, Hash3(71, nv, count), Hash(v, 16 * (int)nv), Hash(ix, 6 * (int)count);
+    if (g_noDraw) return 0;
+    for (i = 0; i < count; ++i) {
+        float c[3][4];
+        for (k = 0; k < 3; ++k) {
+            const float *q = v + 4 * ix[3 * i + k];
+            for (j = 0; j < 4; ++j) c[k][j] = q[0] * g_c[5 + j][0] + q[1] * g_c[5 + j][1] + q[2] * g_c[5 + j][2] + q[3] * g_c[5 + j][3];
+        }
+        ClipTri((const float(*)[4])c, 0xFFFFFFFFu);
+    }
+    return 0;
+}
+static void Fvf(const BYTE *p, DWORD fvf, Vx *v)
+{
+    memset(v, 0, sizeof *v);
+    memcpy(v, p, 20);
+    if (fvf == 0x144) memcpy(&v->u, p + 20, 8);
+    if (fvf == 0x444) memcpy(v->t, p + 20, 32), v->u = v->t[0][0], v->v = v->t[0][1];
+}
+static HRESULT __stdcall DDp(void *d, DWORD t, UINT s, UINT n)
+{
+    UINT i;
+    Vx v[3];
+    (void)d, (void)t;
+    Hash3(70, s, n);
+    if (g_noDraw) return 0;
+    for (i = 0; i < n; ++i) {
+        int k;
+        for (k = 0; k < 3; ++k) Fvf(((Buf *)g_vb)->mem + g_stride * (s + 3 * i + k), g_vs, &v[k]);
+        Tri(v);
+    }
+    return 0;
+}
+static HRESULT __stdcall DUp(void *d, DWORD t, UINT n, const void *p, UINT stride)
+{
+    Vx v[4], q[3];
+    int k;
+    (void)d;
+    if (t != 5 || n != 2) Trap(172);
+    ++g_ups, Hash3(72, stride, g_vs), Hash(p, 4 * (int)stride);
+    if (g_only && *g_only && g_failUp && !--g_failUp) return E_FAIL;
+    if (g_noDraw) return 0;
+    for (k = 0; k < 4; ++k) Fvf((const BYTE *)p + stride * k, g_vs, &v[k]);
+    q[0] = v[0], q[1] = v[1], q[2] = v[2], Tri(q);
+    q[0] = v[2], q[1] = v[1], q[2] = v[3], Tri(q);
+    return 0;
+}
+static void SurfMake(Surf *s, int w, int h, int depth)
+{
+    s->vt = g_vtS, s->w = w, s->h = h, s->depth = depth;
+    if (depth) s->z = (float *)calloc((size_t)(w * h), 4), s->st = (BYTE *)calloc((size_t)(w * h), 1);
+    else s->px = (DWORD *)calloc((size_t)(w * h), 4);
+}
+static HRESULT __stdcall DMakeTex(void *d, UINT w, UINT h, UINT l, DWORD u, DWORD f, DWORD pool, void **o)
+{
+    Tex *t = &g_pool[g_poolN++ & 15];
+    (void)d, (void)l, (void)u, (void)f, (void)pool;
+    t->vt = g_vtT, SurfMake(&t->s, (int)w, (int)h, 0);
+    *o = t;
+    return 0;
+}
+static HRESULT __stdcall DNoRt(void *d, UINT w, UINT h, DWORD f, DWORD m, BOOL l, void **o) { (void)d, (void)w, (void)h, (void)f, (void)m, (void)l; *o = NULL; return E_FAIL; }  // (the pixel check's own target: not here)
+static HRESULT __stdcall DNoSf(void *d, UINT w, UINT h, DWORD f, void **o) { (void)d, (void)w, (void)h, (void)f; *o = NULL; return E_FAIL; }
+static HRESULT __stdcall TDesc(void *t, UINT l, FxSurfDesc8 *o) { (void)l; memset(o, 0, sizeof *o); o->fmt = 21, o->w = (UINT)((Tex *)t)->s.w, o->h = (UINT)((Tex *)t)->s.h; return 0; }
+static HRESULT __stdcall TSurf(void *t, UINT l, void **o) { (void)l; *o = &((Tex *)t)->s; return 0; }
+static HRESULT __stdcall BLock(void *b, UINT o, UINT n, BYTE **p, DWORD f) { (void)n, (void)f; ++g_locks; *p = ((Buf *)b)->mem + o; return 0; }
+static HRESULT __stdcall BUnlock(void *b) { (void)b; return 0; }
+static HRESULT __cdecl MakeBuf(void *d, UINT n, DWORD a, DWORD b, DWORD c, void **o, int e)
+{
+    Buf *u = (Buf *)calloc(1, sizeof *u);
+    (void)d, (void)a, (void)b, (void)c, (void)e;
+    u->vt = g_vtB, u->mem = (BYTE *)calloc(1, n), *o = u;
+    return 0;
+}
+static float *__stdcall Turn(float *o, const float *m) { float t[16]; int i; for (i = 0; i < 16; ++i) t[i] = m[(i & 3) * 4 + i / 4]; memcpy(o, t, 64); return o; }  // D3DXMatrixTranspose (it asks Windows for the processor first)
+static void DevMake(void)
+{
+    int i;
+    for (i = 0; i < 100; ++i) {
+        BYTE *t = g_thunk[i];
+        const DWORD rel = (DWORD)(ULONG_PTR)Trap - (DWORD)(ULONG_PTR)(t + 10);
+        t[0] = 0x68, memcpy(t + 1, &i, 4), t[5] = 0xE8, memcpy(t + 6, &rel, 4), g_vt[i] = t;
+        if (i < 32) g_vtS[i] = g_vtT[i] = g_vtB[i] = t;
+    }
+    VirtualProtect(g_thunk, sizeof g_thunk, PAGE_EXECUTE_READWRITE, (DWORD *)&i);
+    g_vtS[1] = g_vtS[2] = g_vtT[1] = g_vtT[2] = g_vtB[1] = g_vtB[2] = g_vt[1] = g_vt[2] = URef;
+    g_vtT[14] = TDesc, g_vtT[15] = TSurf, g_vtB[11] = BLock, g_vtB[12] = BUnlock;
+    g_vt[20] = DMakeTex, g_vt[25] = DNoRt, g_vt[27] = DNoSf, g_vt[31] = DSetRt, g_vt[32] = DGetRt, g_vt[33] = DGetDs, g_vt[36] = DClear, g_vt[40] = DSetVp, g_vt[41] = DGetVp, g_vt[50] = DSetRs, g_vt[51] = DGetRs;
+    g_vt[60] = DGetTex, g_vt[61] = DSetTex, g_vt[62] = DGetTs, g_vt[63] = DSetTs, g_vt[70] = DDp, g_vt[71] = DDip, g_vt[72] = DUp, g_vt[76] = DSetVs, g_vt[77] = DGetVs;
+    g_vt[79] = DVsc, g_vt[83] = DSetStream, g_vt[84] = DGetStream, g_vt[85] = DSetIx, g_vt[86] = DGetIx, g_vt[87] = DMakePs, g_vt[88] = DSetPs, g_vt[89] = DGetPs, g_vt[91] = DPsc, g_vt[92] = DGetPsc;
+    g_dev.vt = g_vt;
+    SurfMake(&g_back, W, H, 0), SurfMake(&g_depth, W, H, 1);
+    g_mask.vt = g_vtT, SurfMake(&g_mask.s, W, H, 0);
+}
+
+// ---------------------------------------------------------------- the world: a floor, a wall, a camera, lamps, figures
+static __declspec(align(16)) BYTE g_camera[0x290], g_mod[10][0x100], g_mesh[70000];
+static __declspec(align(16)) float g_bind[96][16], g_mats[10][96][16];
+static int g_bones, g_figs;
+static DWORD g_sky[WMAX * HMAX];
+static float g_skyZ[WMAX * HMAX];
+static void Box(BYTE **at, BYTE *rec0, int bone, float cx, float cy, float cz, float hx, float hy, float hz)  // a closed box as one record of a shadow file
+{
+    static const BYTE q[6][4] = { { 0, 2, 3, 1 }, { 4, 5, 7, 6 }, { 0, 1, 5, 4 }, { 2, 6, 7, 3 }, { 0, 4, 6, 2 }, { 1, 3, 7, 5 } };
+    BYTE *r = *at, tri[12][4];
+    int i, j, k, ne = 0;
+    memset(r, 0, 0x200);
+    D(r + 8) = 0x38, D(r + 0x10) = 0x100, D(r + 0x18) = 0x40, D(r + 0x1C) = 12, D(r + 0x20) = 0x78, D(r + 0x24) = 8;
+    ((WORD *)(r + 0x38))[0] = 1, ((WORD *)(r + 0x38))[1] = (WORD)bone;
+    for (i = 0; i < 8; ++i) {
+        float *v = F(r + 0x78 + 16 * i);
+        v[0] = cx + (i & 1 ? hx : -hx), v[1] = cy + (i & 2 ? hy : -hy), v[2] = cz + (i & 4 ? hz : -hz);
+    }
+    for (i = 0; i < 6; ++i) {
+        const BYTE a[2][3] = { { q[i][0], q[i][1], q[i][2] }, { q[i][0], q[i][2], q[i][3] } };
+        for (j = 0; j < 2; ++j) for (k = 0; k < 4; ++k) tri[2 * i + j][k] = k < 3 ? a[j][k] : 0;
+    }
+    memcpy(r + 0x40, tri, sizeof tri);
+    for (i = 0; i < 12; ++i)
+        for (k = 0; k < 3; ++k) {
+            const BYTE a = tri[i][k], b = tri[i][(k + 1) % 3];
+            int m, n;
+            for (m = i + 1; m < 12; ++m)
+                for (n = 0; n < 3; ++n)
+                    if (tri[m][n] == b && tri[m][(n + 1) % 3] == a) r[0x100 + 4 * ne] = a, r[0x101 + 4 * ne] = b, r[0x102 + 4 * ne] = (BYTE)i, r[0x103 + 4 * ne] = (BYTE)m, ++ne;
+        }
+    D(r + 0x14) = (DWORD)ne;
+    (void)rec0;
+    *at += 0x200;
+}
+static void Mesh(const char *pose)  // a man of nine boxes, or the game's own shadow file in one of its poses
+{
+    int i;
+    BYTE *at = g_mesh + 0x40;
+    FILE *h = pose ? fopen(pose, "rb") : NULL;
+    memset(g_mesh, 0, sizeof g_mesh);
+    if (h) {
+        unsigned n[2];
+        fread(n, 4, 2, h), fread(g_bind, 64, n[0], h), fread(g_mesh, 1, n[1], h), fclose(h);
+        g_bones = (int)n[0];
+        return;
+    }
+    g_bones = 9;
+    for (i = 0; i < 96; ++i) memset(g_bind[i], 0, 64), g_bind[i][0] = g_bind[i][5] = g_bind[i][10] = g_bind[i][15] = 1;
+    D(g_mesh) = 0x0FC07000, D(g_mesh + 0xC) = 9, D(g_mesh + 0x10) = 0x1C, D(g_mesh + 0x14) = 9, D(g_mesh + 0x18) = 0x4000;
+    for (i = 0; i < 9; ++i) memcpy(g_mesh + 0x4000 + 64 * i, g_bind[i], 64);
+    for (i = 0; i < 9; ++i) D(g_mesh + 0x1C + 4 * i) = 0x40 + 0x200 * i;
+    Box(&at, 0, 0, 0, -205, 0, 26, 45, 14), Box(&at, 0, 1, 0, -285, 0, 13, 16, 13), Box(&at, 0, 2, -14, -125, 0, 10, 40, 10), Box(&at, 0, 3, 14, -125, 0, 10, 40, 10);
+    Box(&at, 0, 4, -14, -45, 0, 9, 45, 9), Box(&at, 0, 5, 14, -45, 0, 9, 45, 9), Box(&at, 0, 6, -36, -210, 0, 7, 36, 7), Box(&at, 0, 7, 36, -210, 0, 7, 36, 7), Box(&at, 0, 8, 0, -8, 12, 24, 8, 20);
+}
+static void Place(int i, float x, float z)
+{
+    BYTE *m = g_mod[i];
+    int b;
+    F(m + 0x10)[0] = x, F(m + 0x10)[1] = -170, F(m + 0x10)[2] = z;
+    for (b = 0; b < g_bones; ++b) memcpy(g_mats[i][b], g_bind[b], 64), g_mats[i][b][12] += x, g_mats[i][b][14] += z;
+}
+static void Model(int i, float x, float z)
+{
+    BYTE *m = g_mod[i];
+    memset(m, 0, 0x100);
+    D(m + 0xB4) = 1, D(m + 0xC0) = D(m + 0xD8) = (DWORD)(ULONG_PTR)g_mats[i], D(m + 0xD4) = (DWORD)(ULONG_PTR)g_mesh;
+    Place(i, x, z);
+}
+static void LampAt(int i, float x, float y, float z, float r)  // a shadow light of the room
+{
+    BYTE *s = (BYTE *)(ULONG_PTR)(0x12E5A80 + 0xC0 * i);
+    memset(s, 0, 0xC0);
+    F(s)[0] = F(s)[1] = F(s)[2] = 1, F(s + 0x20)[0] = x, F(s + 0x20)[1] = y, F(s + 0x20)[2] = z, F(s + 0x20)[3] = 1;
+    D(s + 0x30) = 3, F(s + 0x38)[0] = r, D(s + 0xB4) = 0x80000000u | i, s[0xB8] = 1, s[0xBA] = 1;
+}
+static void LampOff(int i) { memset((void *)(ULONG_PTR)(0x12E5A80 + 0xC0 * i), 0, 0xC0); }
+static void Camera(float ex, float ey, float ez, float yaw, float pitch)
+{
+    float *w = F(g_camera);
+    const float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch);
+    ((void(__cdecl *)(void *))0x41D150)(g_camera);
+    F(g_camera + 0x40)[0] = 0.9f, F(g_camera + 0x48)[0] = (float)W / (float)H;
+    w[0] = cy, w[1] = 0, w[2] = -sy, w[3] = 0;                   // right
+    w[4] = -sy * sp, w[5] = cp, w[6] = -cy * sp, w[7] = 0;       // down
+    w[8] = sy * cp, w[9] = sp, w[10] = cy * cp, w[11] = 0;       // forward
+    w[12] = ex, w[13] = ey, w[14] = ez, w[15] = 1;
+    D(g_camera + 0x280) |= 1;
+    D(0xF2A848) = (DWORD)(ULONG_PTR)g_camera;
+}
+static void WorldTri(const float m[16], const float *a, const float *b, const float *c, DWORD col)
+{
+    const float *p[3];
+    float q[3][4];
+    int k, j;
+    p[0] = a, p[1] = b, p[2] = c;
+    for (k = 0; k < 3; ++k) for (j = 0; j < 4; ++j) q[k][j] = p[k][0] * m[j] + p[k][1] * m[4 + j] + p[k][2] * m[8 + j] + m[12 + j];
+    ClipTri((const float(*)[4])q, col);
+}
+static void Scene(void)  // the picture before the shadows, kept (colour and depth)
+{
+    static const float f[4][3] = { { -1500, 0, -200 }, { 1500, 0, -200 }, { -1500, 0, 900 }, { 1500, 0, 900 } }, w[4][3] = { { -1500, 0, 900 }, { 1500, 0, 900 }, { -1500, -1500, 900 }, { 1500, -1500, 900 } };
+    float m[16];
+    int i, r, t, k;
+    D(0xF2A844) = 0x12E5A80;
+    ((int(__cdecl *)(void *))0x424A30)(g_mod[0] + 0xD4);  // (the game's own matrix of the volumes, for the scene too)
+    memcpy(m, (void *)0xF29040, 64);
+    memset(g_rs, 0, sizeof g_rs);
+    g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[22] = 1, g_rs[168] = 7, g_ps = 0, g_vs = 0x44, g_tex[0] = NULL, g_ts[0][1] = g_ts[0][4] = 2, g_ts[0][2] = g_ts[0][5] = 0;
+    DSetRt(NULL, &g_back, &g_depth);
+    for (i = 0; i < W * H; ++i) g_back.px[i] = 0, g_depth.z[i] = 0;
+    WorldTri(m, f[0], f[1], f[2], 0xFFA89C88), WorldTri(m, f[2], f[1], f[3], 0xFFA89C88);
+    WorldTri(m, w[0], w[1], w[2], 0xFF8C8478), WorldTri(m, w[2], w[1], w[3], 0xFF8C8478);
+    for (i = 0; i < g_figs; ++i)
+        for (r = 0; r < (int)D(g_mesh + 0xC); ++r) {
+            const BYTE *rec = g_mesh + D(g_mesh + D(g_mesh + 0x10) + 4 * r), *tr = rec + D(rec + 0x18);
+            const WORD *map = (const WORD *)(rec + D(rec + 8));
+            static float v[256][3];
+            for (k = 0; k < (int)D(rec + 0x24); ++k) {
+                const float *p = F(rec + D(rec + 0x20) + 16 * k), *b = g_mats[i][map[1 + *(const short *)(p + 3) / 4]];
+                for (t = 0; t < 3; ++t) v[k][t] = p[0] * b[t] + p[1] * b[4 + t] + p[2] * b[8 + t] + b[12 + t];
+            }
+            for (t = 0; t < (int)D(rec + 0x1C); ++t, tr += 4) if (!tr[3]) {
+                const float *a = v[tr[0]], *b = v[tr[1]], *c = v[tr[2]];
+                const float nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+                const int sh = 60 + (int)(30 * (nx - 2 * nz - ny) / (2.5f * sqrtf(nx * nx + ny * ny + nz * nz) + 1e-9f));
+                WorldTri(m, a, b, c, 0xFF000000 | (DWORD)sh * 0x010101);
+            }
+        }
+    memcpy(g_sky, g_back.px, 4 * (size_t)(W * H)), memcpy(g_skyZ, g_depth.z, 4 * (size_t)(W * H));
+    memset(g_rs, 0, sizeof g_rs);
+    g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[22] = 1, g_rs[168] = 15, g_rs[171] = 1, g_rs[27] = 0, g_rs[19] = 5, g_rs[20] = 6, g_rs[59] = g_rs[58] = 0xFF, g_rs[60] = 0x11223344;
+}
+static int g_figDraw = 1, g_oddVp, g_living;  // g_living: the floating menu's living picture: drawn as in play, the picture's end sees the pause
+static void Picture(void)  // one picture of the game: the room (kept), the shadows of the figures, the composite, the end of the picture
+{
+    int i;
+    ++g_fxFrame;
+    g_rt = &g_back, g_ds = &g_depth;
+    if (!g_noDraw) memcpy(g_back.px, g_sky, 4 * (size_t)(W * H)), memcpy(g_depth.z, g_skyZ, 4 * (size_t)(W * H));
+    memset(g_depth.st, 0, (size_t)(W * H));
+    g_vp.x = g_vp.y = 0, g_vp.w = W, g_vp.h = H, g_vp.minZ = 0, g_vp.maxZ = 1;
+    if (g_oddVp) g_vp.y = 20, g_vp.h = H - 40;
+    g_dips = g_clears = g_ups = g_volDraws = g_locks = 0, g_hash = 2166136261u;
+    if (g_figDraw) {
+        for (i = 0; i < g_figs; ++i) ((void(__cdecl *)(void *))0x55C860)(g_mod[i]);
+        ((void(__cdecl *)(void))0x560070)();
+    }
+    if (g_living) D(0xFD5C20) = 2;
+    ShFrameEnd();
+    if (g_living) D(0xFD5C20) = 0;
+}
+static void Run(float fps, int n) { while (n--) g_now += (LONGLONG)(10000000.0 / fps + 0.5), Picture(); }
+static void Settle(void) { D(0xFD5A94) ^= 1, Picture(), D(0xFD5A94) ^= 1, Picture(), Picture(); }  // another room and back: nothing runs
+static int Lum(int i) { return (int)(g_back.px[i] >> 8 & 255); }
+static BYTE g_a[WMAX * HMAX], g_b[WMAX * HMAX], g_was[WMAX * HMAX];
+static void Keep(BYTE *o) { int i; for (i = 0; i < W * H; ++i) o[i] = (BYTE)Lum(i); }
+static int Step(void) { int i, m = 0; for (i = 0; i < W * H; ++i) { const int d = abs(Lum(i) - g_was[i]); m = d > m ? d : m; } Keep(g_was); return m; }  // the largest change since the last picture
+static int g_onlyA, g_onlyB, g_both, g_clear;  // places in the picture: under the one shadow, the other, both, none
+static float g_deepA, g_deepB, g_deepAB;
+static float At(int i) { return (float)((int)(g_sky[i] >> 8 & 255) - Lum(i)); }
+static int Hollow(const BYTE *p, int x, int y, int dark, int n)  // alike for n pixels around
+{
+    int i, j;
+    for (j = -n; j <= n; ++j) for (i = -n; i <= n; ++i) {
+        const int k = (y + j) * W + x + i;
+        if (g_skyZ[k] != 0 && ((int)(g_sky[k] >> 8 & 255) - p[k] >= 20) != dark) return 0;
+        if ((g_sky[k] >> 8 & 255) != (g_sky[y * W + x] >> 8 & 255)) return 0;
+    }
+    return 1;
+}
+#define LX 260.0f
+#define LY -640.0f
+static void Figure0(int side) { LampAt(1, side ? LX - 2 : LX + 2, LY, 520, 1000); }  // which of the two lamps is the nearer one (the figure stands still)
+static void Two(void)  // two lamps left and right behind the figure
+{
+    int i;
+    for (i = 0; i < 32; ++i) LampOff(i), D(0x12E74B0 + 4 * i) = 0x80000000u | i;
+    LampAt(0, -LX, LY, 520, 1000);
+    g_figs = 1, Model(0, 0, 300), Figure0(0), Camera(0, -560, -190, 0, 0.72f), Scene(), Settle();
+    Keep(g_a), Figure0(1), Settle(), Keep(g_b), Figure0(0), Settle(), Step();
+    g_onlyA = g_onlyB = g_both = g_clear = -1;
+    for (i = 0; i < W * H; ++i) {
+        const int x = i % W, y = i / W;
+        int a, b;
+        if (x < 5 || y < 5 || x >= W - 5 || y >= H - 5) continue;
+        a = Hollow(g_a, x, y, 1, 4) ? 1 : Hollow(g_a, x, y, 0, 4) ? 0 : 2, b = Hollow(g_b, x, y, 1, 4) ? 1 : Hollow(g_b, x, y, 0, 4) ? 0 : 2;
+        if (a == 1 && b == 0) g_onlyA = i;
+        if (a == 0 && b == 1) g_onlyB = i;
+        if (Hollow(g_a, x, y, 1, 1) && Hollow(g_b, x, y, 1, 1)) g_both = i;
+        if (a == 0 && b == 0) g_clear = i;
+    }
+}
+static void Edge(int soft, int dark) { g_shEdge = soft, g_shDark = dark; }
+
+// ---------------------------------------------------------------- the checks that need nothing of S1
+static void TestJump(void)
+{
+    static const float kFps[4] = { 30, 60, 120, 180 };
+    int soft, r, n;
+    for (soft = 0; soft < 2; ++soft) {
+        float seen[4][5][3];
+        Edge(soft, soft ? 85 : 100), Two();
+        CK(g_onlyA >= 0 && g_onlyB >= 0 && g_both >= 0 && g_clear >= 0, "places under one, the other, both, none (%d %d %d %d)", g_onlyA, g_onlyB, g_both, g_clear);
+        if (g_onlyA < 0 || g_onlyB < 0 || g_both < 0 || g_clear < 0) return;
+        g_deepA = At(g_onlyA), g_deepAB = At(g_both), Figure0(1), Settle(), g_deepB = At(g_onlyB), g_deepAB = At(g_both) < g_deepAB ? At(g_both) : g_deepAB, Figure0(0), Settle(), Step();
+        CK(g_deepA > 25 && g_deepB > 25 && g_deepAB > 15, "the shadows are dark (%.0f %.0f %.0f)", g_deepA, g_deepB, g_deepAB);
+        for (r = 0; r < 4; ++r) {
+            const int pics = (int)(kFps[r] * 0.4f + 0.5f), tenth = (int)(kFps[r] / 10 + 0.5f);
+            int worst = 0, bothLeast = 999, volMost = 0, i;
+            Figure0(0), Settle(), Step();
+            CK(g_dips == 6, "at rest one volume (%d draws)", g_dips);
+            Figure0(1);
+            for (n = 0; n <= pics; ++n) {
+                Run(kFps[r], 1), i = Step(), worst = i > worst ? i : worst;
+                bothLeast = (int)At(g_both) < bothLeast ? (int)At(g_both) : bothLeast, volMost = g_dips > volMost ? g_dips : volMost;
+                if (n % tenth == 0) seen[r][n / tenth][0] = At(g_onlyA), seen[r][n / tenth][1] = At(g_onlyB), seen[r][n / tenth][2] = At(g_both);
+                if (n < pics) CK(g_dips == 12, "%.0f a second, picture %d of the change: two volumes (%d draws)", kFps[r], n, g_dips);
+            }
+            printf("  %s, %3.0f pictures a second: the largest step of one picture %d of %.0f; old %.0f %.0f %.0f %.0f %.0f, new %.0f %.0f %.0f %.0f %.0f at 0 .. 400 ms\n", soft ? "Soft " : "Stock", kFps[r], worst,
+                   g_deepA, seen[r][0][0], seen[r][1][0], seen[r][2][0], seen[r][3][0], seen[r][4][0], seen[r][0][1], seen[r][1][1], seen[r][2][1], seen[r][3][1], seen[r][4][1]);
+            CK(worst <= (int)(1.5f / 0.4f / kFps[r] * (g_deepA > g_deepB ? g_deepA : g_deepB) * 1.15f) + 3, "%s, %.0f a second: the shadow jumps: %d of %.0f in one picture", soft ? "Soft" : "Stock", kFps[r], worst, g_deepA);
+            CK(bothLeast >= (int)g_deepAB - 2, "the part under both stays dark (%d of %.0f)", bothLeast, g_deepAB);
+            CK(g_dips == 6 && At(g_onlyA) == 0 && At(g_onlyB) == g_deepB && At(g_clear) == 0, "after 0.4 s: the new shadow alone, one volume (%d draws, %.0f, %.0f)", g_dips, At(g_onlyA), At(g_onlyB));
+            for (n = 0; r && n < 5; ++n)
+                CK(fabsf(seen[r][n][0] - seen[0][n][0]) <= 1.5f && fabsf(seen[r][n][1] - seen[0][n][1]) <= 1.5f, "the same at %.0f as at 30, %d ms (%.0f %.0f, %.0f %.0f)", kFps[r], n * 100, seen[r][n][0], seen[0][n][0], seen[r][n][1], seen[0][n][1]);
+        }
+        CK(fabsf(seen[1][2][0] - g_deepA / 2) <= g_deepA * 0.06f && fabsf(seen[1][2][1] - g_deepB / 2) <= g_deepB * 0.06f, "half way: half as dark each (%.0f of %.0f, %.0f of %.0f)", seen[1][2][0], g_deepA, seen[1][2][1], g_deepB);
+    }
+}
+#ifdef SHADOWS_FADE_SIM_H
+// ---------------------------------------------------------------- the rules, one by one
+static int Same(const BYTE *a) { int i; for (i = 0; i < W * H; ++i) if (Lum(i) != a[i]) return 0; return 1; }
+static void Third(int on) { if (on) LampAt(2, 0, LY, 540, 1000); else LampOff(2); }
+static BYTE g_c3[WMAX * HMAX];
+static void Rests(void)  // the three pictures at rest: g_a, g_b, g_c3
+{
+    Third(0), Figure0(0), Settle(), Keep(g_a), Figure0(1), Settle(), Keep(g_b), Third(1), Settle(), Keep(g_c3), Third(0), Figure0(0), Settle(), Step();
+}
+static void TestRest(void)  // the hook changes nothing at rest: not a pixel, not a call to the device
+{
+    unsigned h[2][4];
+    static BYTE pic[4][WMAX * HMAX];
+    BYTE ours[6];
+    int k, n, same = 1;
+    Edge(1, 85), Two(), g_figs = 2, Model(1, 150, 420), Scene(), Settle();
+    memcpy(ours, (void *)0x424E80, 6);
+    CK(ours[0] == 0xE9, "the hook is in");
+    for (k = 0; k < 2; ++k) {
+        if (k) memcpy((void *)0x424E80, kShfSite.stock, 6);
+        Run(60, 4), D(0xF3D994) = 0;
+        for (n = 0; n < 4; ++n) { Run(60, 1), h[k][n] = g_hash; if (!k) Keep(pic[n]); else same &= Same(pic[n]); }
+        CK(g_dips == 12, "two figures, a volume each (%d)", g_dips);
+    }
+    memcpy((void *)0x424E80, ours, 6);
+    CK(same, "at rest the picture is the game's, bit for bit");
+    CK(!memcmp(h[0], h[1], sizeof h[0]), "and so is every call to the device (%08X %08X)", h[0][3], h[1][3]);
+}
+static void TestExact(void)  // the ends of a change are the pictures at rest, and the device and the game's memory are as they were
+{
+    static DWORD rs[256], ts[8][32];
+    static BYTE work[95 * 64], work2[95 * 64], jump[WMAX * HMAX];
+    BYTE ours[6];
+    int soft, odd, i, off, others;
+    for (soft = 0; soft < 2; ++soft)
+        for (odd = 0; odd < 3; ++odd) {  // one figure; ... with one matrix for all her parts and a viewport of its own; three figures
+            void *tx, *vb;
+            DWORD vs, ps, defl;
+            Edge(soft, soft ? 85 : 100), Two(), g_figs = odd == 2 ? 3 : 1, Model(1, 220, 480), Model(2, -220, 500), g_oddVp = odd == 1, Scene();
+            if (odd == 2) LampAt(3, 340, -560, 600, 1000), LampAt(4, -340, -560, 600, 1000);  // the two others have lamps of their own
+            if (odd == 1) D(g_mod[0] + 0xD4 + 8) = 1, memcpy(F(0x1300000), g_mats[0][0], 64), D(g_mod[0] + 0xD8) = 0x1300000;
+            Rests();
+            memcpy(rs, g_rs, sizeof rs), memcpy(ts, g_ts, sizeof ts), tx = g_tex[0], vb = g_vb, vs = g_vs, ps = g_ps, memcpy(work, (void *)0xF29080, sizeof work);
+            // the game's own next picture (the jump), then the same moment again with the hook
+            memcpy(ours, (void *)0x424E80, 6), memcpy((void *)0x424E80, kShfSite.stock, 6), Figure0(1), Run(60, 1), Keep(jump), defl = D(0xF2A850), memcpy(work2, (void *)0xF29080, sizeof work2);
+            memcpy((void *)0x424E80, ours, 6), memcpy((void *)0xF29080, work, sizeof work), --g_shfTick, Run(60, 1);
+            for (i = off = others = 0; i < W * H; ++i) {
+                const int q = abs(Lum(i) - g_a[i]), v = abs(Lum(i) - jump[i]);
+                off = q > off ? q : off, others += q && v;
+            }
+            printf("  first picture of a change (%s%s): the largest difference to the old one %d, at places that are neither the old nor the game's next one %d\n", soft ? "Soft" : "Stock", odd == 1 ? ", one matrix, odd viewport" : odd ? ", three figures" : "", off, others);
+            CK(!off && !others && g_dips == (odd == 2 ? 24 : 12), "the first picture of a change is still the old one (%d %d: %d, %d; %d draws)", soft, odd, off, others, g_dips);
+            CK(!memcmp(rs, g_rs, sizeof rs) && !memcmp(ts, g_ts, sizeof ts) && tx == g_tex[0] && vb == g_vb && vs == g_vs && ps == g_ps && g_rt == &g_back && g_ds == &g_depth, "the device is as the game leaves it (%d %d)", soft, odd);
+            CK(D(0xF2A850) == defl && *F(0xF2A86C) == 2000 && !memcmp((void *)0xF29080, work2, sizeof work), "and the game's shadow memory (%d %d)", soft, odd);
+            CK(D(g_mod[0] + 0xD8) == (odd == 1 ? 0x1300000 : (DWORD)(ULONG_PTR)g_mats[0]), "her matrices are her own again");
+            Run(60, 24);
+            CK(Same(g_b) && g_dips == (odd == 2 ? 18 : 6), "the last one is the new one (%d %d, %d draws)", soft, odd, g_dips);
+            g_oddVp = 0;
+        }
+}
+static void Bound(const char *what, int step, float fps) { const int most = (int)(1.5f / 0.4f / fps * 62 * 1.15f) + 3; CK(step <= most, "%s: a jump of %d in one picture (at most %d)", what, step, most); }
+static void TestMeanwhile(void)
+{
+    int i, most;
+    Edge(1, 85), Two(), Rests();
+    // back again in the middle
+    Figure0(1), Run(60, 9), Step(), Figure0(0);
+    for (i = most = 0; i < 9; ++i) { int d; Run(60, 1), d = Step(), most = d > most ? d : most; }
+    Bound("back to the old light", most, 60);
+    CK(Same(g_a) && g_dips == 6, "it is back after the time it had run (%d draws)", g_dips);
+    // to and fro in every picture: never a jump, it ends when the pick rests
+    for (i = most = 0; i < 40; ++i) { int d; Figure0(i & 1), Run(60, 1), d = Step(), most = d > most ? d : most; }
+    Bound("to and fro in every picture", most, 60);
+    Figure0(0), Run(60, 26); CK(Same(g_a) && g_dips == 6, "and it comes to rest");
+    // a third light in the middle: the running change ends, then the next begins
+    Step(), Figure0(1), Run(60, 8), Step(), Third(1);
+    for (i = most = 0; i < 16; ++i) { int d; Run(60, 1), d = Step(), most = d > most ? d : most; CK(g_dips == 12, "never more than two volumes (%d)", g_dips); }
+    Bound("a third light", most, 60);
+    CK(At(g_onlyA) <= 1 && At(g_onlyB) >= 45, "0.4 s after the first change: the second shadow (%.0f %.0f)", At(g_onlyA), At(g_onlyB));
+    for (i = most = 0; i < 25; ++i) { int d; Run(60, 1), d = Step(), most = d > most ? d : most; }
+    Bound("the third light's own change", most, 60);
+    CK(Same(g_c3) && g_dips == 6, "0.4 s later: the third shadow alone");
+    // one that came and went while the first change ran is never seen
+    Third(0), Figure0(0), Settle(), Figure0(1), Run(60, 5), Third(1), Run(60, 5), Third(0), Run(60, 15); CK(Same(g_b) && g_dips == 6, "a light that came and went meanwhile is not shown");
+    // a light goes out, a light comes on
+    Step(), LampOff(0), LampOff(1);
+    for (i = most = 0; i < 25; ++i) { int d; Run(60, 1), d = Step(), most = d > most ? d : most; }
+    Bound("the last light goes out", most, 60);
+    CK(g_dips == 0 && At(g_onlyA) == 0 && At(g_onlyB) == 0, "no light: no shadow (%d draws)", g_dips);
+    Two(), LampOff(0), LampOff(1), Settle(), Step(), LampAt(0, -LX, LY, 520, 1000), Run(60, 1); CK(g_dips == 6 && At(g_onlyA) == 0, "a light comes on: from nothing (%d draws)", g_dips);
+    for (i = most = 0; i < 25; ++i) { int d; Run(60, 1), d = Step(), most = d > most ? d : most; }
+    Bound("a light comes on", most, 60);
+    CK(Same(g_a), "to its whole shadow");
+    // a slot used again for another lamp counts as another light; one that swings does not
+    Two(), Rests(), LampAt(0, LX - 4, LY, 520, 1000), Run(60, 1); CK(g_dips == 12, "the same slot, a lamp elsewhere: a change");
+    Two(), Rests(), LampAt(0, -LX + 40, LY, 520, 1000), Run(60, 1); CK(g_dips == 6, "a lamp that moves a little: none");
+}
+static void TestCuts(void)
+{
+    static BYTE held[WMAX * HMAX];
+    int i;
+    Edge(1, 85), Two(), Rests();
+    // another room, a cutscene, back to play: at once
+    Figure0(1), Run(60, 9), D(0xFD5A94) = 7, Run(60, 1); CK(Same(g_b) && g_dips == 6, "another room: at once, one volume"); D(0xFD5A94) = 1;
+    Rests(), Figure0(1), Run(60, 9), D(0xFD5C20) = 1, Run(60, 1); CK(Same(g_b) && g_dips == 6, "a cutscene begins: at once");
+    Figure0(0), Run(60, 9); CK(g_dips == 12, "inside a cutscene a light changes softly too");
+    D(0xFD5C20) = 0, Run(60, 1); CK(Same(g_a) && g_dips == 6, "it ends: at once");
+    // a cut of the camera, a camera that walks or turns along
+    Rests(), Figure0(1), Run(60, 9), Camera(-500, -560, -100, 0.9f, 0.6f), Run(60, 1); CK(g_dips == 6, "the camera cuts: at once (%d)", g_dips);
+    Two(), Rests(), Figure0(1), Run(60, 3);
+    for (i = 1; i < 8; ++i) { Camera(4.0f * i, -560, -190.0f + 12 * i, 0.12f * i, 0.72f), Run(30, 1); CK(g_dips == 12, "a camera that moves along: the change runs on (%d)", i); }
+    // she is put somewhere else; her model is another one; she was not drawn for some pictures
+    Two(), Rests(), Figure0(1), Run(60, 9), Place(0, 100, 720), Run(60, 1); CK(g_dips == 6, "put somewhere else: at once");
+    Two(), Rests(), Figure0(1), Run(60, 9), Place(0, 0, 306), Run(60, 1); CK(g_dips == 12, "a step is no such jump");
+    Two(), Rests(), Figure0(1), Run(60, 9), memcpy(g_mesh + 0x8000, g_mesh, 0x8000), D(g_mod[0] + 0xD4) = (DWORD)(ULONG_PTR)g_mesh + 0x8000, Run(60, 1); CK(Same(g_b) && g_dips == 6, "another model: at once");
+    Two(), Rests(), Figure0(1), Run(60, 9), g_figDraw = 0, Run(60, 3), g_figDraw = 1, Run(60, 1); CK(Same(g_b) && g_dips == 6, "a loaded game, or not drawn for a while: at once");
+    // a pause: the clock stands
+    Two(), Rests(), Figure0(1), Run(60, 12), Keep(held), D(0xFD5C20) = 2, g_figDraw = 0, Run(60, 90), g_figDraw = 1, D(0xFD5C20) = 0, Run(60, 1);
+    CK(Same(held) && g_dips == 12, "after a pause the change goes on where it was");
+    Run(60, 12); CK(g_dips == 12, "with the time it had left"); Run(60, 1); CK(Same(g_b) && g_dips == 6, "and ends");
+    Two(), Rests(), Run(60, 1), D(0xFD5C20) = 2, g_figDraw = 0, Run(60, 30), g_figDraw = 1, D(0xFD5C20) = 0, Run(60, 1); CK(Same(g_a) && g_dips == 6, "a pause at rest: nothing");
+    // the floating menu's living picture: the figures are drawn all the time, the change stands
+    Two(), Rests(), Figure0(1), Run(60, 11), g_living = 1, Run(60, 1), Keep(held);
+    for (i = 0; i < 40; ++i) { Run(60, 1); CK(Same(held) && g_dips == 12, "the menu's living picture: the change stands (%d)", i); }
+    g_living = 0, Run(60, 1); CK(Same(held) && g_dips == 12, "the menu closes: it goes on from there");
+    Run(60, 13); CK(Same(g_b) && g_dips == 6, "and ends");
+    // a hitch of a second counts as a tenth
+    Two(), Rests(), Figure0(1), Run(60, 1), Run(1, 1); CK(g_dips == 12 && At(g_onlyA) > 35, "a hitch does not swallow the change (%.0f)", At(g_onlyA));
+}
+static void TestLeft(void)  // the volume code leans on the matrices the figure before left behind: a figure's late volume gets the ones it would have had
+{
+    Edge(0, 100), Two(), g_figs = 2, Model(0, 220, 480), LampAt(3, 340, -560, 600, 1000), Model(1, 0, 300), Scene(), Figure0(0), Settle(), Run(60, 2), Keep(g_a);
+    Figure0(1), Run(60, 1);
+    CK(Same(g_a) && g_dips == 18, "the second figure's first picture of a change: the old one, bit for bit (%d draws)", g_dips);
+}
+static void TestMany(void)
+{
+    int i;
+    Edge(0, 100), Two(), g_figs = 10;
+    for (i = 0; i < 10; ++i) Model(i, 0, 300);
+    Settle(); CK(g_dips == 60, "ten figures at rest (%d)", g_dips);
+    Figure0(1), Run(60, 1); CK(g_dips == SHF_BOTH * 12 + (10 - SHF_BOTH) * 6, "eight change softly at a time, the others at once (%d)", g_dips);
+    Run(60, 25); CK(g_dips == 60, "and all are at rest (%d)", g_dips);
+    // two figures at different times: each has its own clock, the one at rest is not touched
+    Two(), g_figs = 2, Model(1, 0, 300), Settle(), Figure0(1), Run(60, 1), Place(1, 0, 301), Run(60, 24); CK(g_dips == 12, "two at the same time end together (%d)", g_dips);
+}
+static void TestRules(void)  // ShfStep alone
+{
+    static ShfTab t;
+    static ShfFig f;
+    ShfLight room, lan, none;
+    const float at[3] = { 0, 0, 0 };
+    float w, prev = -1;
+    int ev, i;
+    memset(&room, 0, sizeof room), room.src = &room, room.r.i[SHF_LTYPE] = 3, lan = room, lan.src = &lan, lan.own = 1, memset(&none, 0, sizeof none);
+    ShfStep(&f, &t, &t, at, 1, &room, 0, .4f, 0, &w, &ev);
+    CK(ShfStep(&f, &t, &t, at, 2, &lan, .016f, .4f, 0, &w, &ev) == SHF_AS_IS && ev == SHF_EV_SNAP, "a room light and the lantern: at once (it fades by itself)");
+    CK(ShfStep(&f, &t, &t, at, 3, &none, .016f, .4f, 0, &w, &ev) == SHF_TWO && ev == SHF_EV_START && w == 0, "out of the lantern's reach: softly");
+    CK(ShfStep(&f, &t, &t, at, 4, &room, .016f, 0, 0, &w, &ev) == SHF_AS_IS, "LightFade=0: at once");
+    for (i = 0; i <= 50; ++i) { const unsigned a = ShfAlpha(50, i / 50.0f, 1), b = ShfAlpha(50, i / 50.0f, 0); CK((float)a >= prev && a <= 50 && b <= 50 && b >= a, "the share %d of 50: %u %u", i, a, b); prev = (float)a; }
+    CK(ShfAlpha(50, 1, 0) == 50 && ShfAlpha(50, 1, 1) == 50 && !ShfAlpha(50, 0, 0), "the ends are exact");
+    for (i = 0; i < 100; ++i) ShfFind(&t, (void *)(ULONG_PTR)(i + 1))->who = (void *)(ULONG_PTR)(i + 1), ShfFind(&t, (void *)(ULONG_PTR)(i + 1))->tick = (unsigned)i;
+    for (i = 100 - SHF_FIGS; i < 100; ++i) CK(ShfFind(&t, (void *)(ULONG_PTR)(i + 1))->tick == (unsigned)i, "the table keeps the last %d figures", SHF_FIGS);
+}
+static void TestFault(void)
+{
+    static DWORD rs[256];
+    Edge(1, 85), Two(), Rests(), memcpy(rs, g_rs, sizeof rs);
+    g_shfMs = 0, Figure0(1), Run(60, 1); CK(Same(g_b) && g_dips == 6, "LightFade=0: the game's jump"); g_shfMs = SHF_MS_DEF;
+    Rests(), Figure0(1), Run(60, 3), g_failGet = 20, Run(60, 1); g_failGet = 0;
+    CK(g_shfOff && !memcmp(rs, g_rs, sizeof rs) && g_rt == &g_back && D(g_mod[0] + 0xD8) == (DWORD)(ULONG_PTR)g_mats[0], "the device refuses: off for the session, everything put back");
+    Run(60, 1); CK(Same(g_b) && g_dips == 6, "and the game's own shadows from the next picture on");
+    g_shfOff = 0, g_only = &g_shfIn;
+    {
+        int k, i, left;
+        for (k = 0; k < 3; ++k) {  // the stencil cannot be emptied (before the volumes, at the end), a quad is refused
+            Rests(), Figure0(1), Run(60, 3);
+            CK(!g_shfOff, "(on again)");
+            g_failClear = k < 2 ? k + 1 : 0, g_failUp = k == 2 ? 2 : 0, Run(60, 1);
+            CK(!g_failClear && !g_failUp && g_shfOff && !memcmp(rs, g_rs, sizeof rs) && g_rt == &g_back, "%s: off for the session, everything put back", k == 2 ? "a refused quad" : k ? "the last clear is refused" : "the first clear is refused");
+            for (i = left = 0; i < g_ds->w * g_ds->h; ++i) left += g_ds->st[i] != 0;
+            CK(k != 2 || !left, "a refused quad: no mark is left in the stencil (%d)", left);
+            g_failClear = g_failUp = 0, g_shfOff = 0;
+        }
+    }
+    g_only = NULL;
+}
+static void TestS1(void) { TestRest(), TestExact(), TestMeanwhile(), TestCuts(), TestLeft(), TestMany(), TestRules(), TestFault(); }
+static double Pics(int n)  // ms a picture, the software device taking the calls and drawing nothing
+{
+    LARGE_INTEGER a, b, f;
+    int i;
+    RealQpf(&f), RealQpc(&a);
+    for (i = 0; i < n; ++i) Picture();
+    RealQpc(&b);
+    return (double)(b.QuadPart - a.QuadPart) * 1000.0 / (double)f.QuadPart / n;
+}
+static void Cost(const char *pose)
+{
+    int figs, i;
+    Mesh(pose), Edge(0, 100), Two();
+    for (figs = 1; figs <= 5; figs += 4) {
+        double rest, two;
+        int d0, d1, l0;
+        Two(), g_figs = figs;
+        for (i = 0; i < figs; ++i) Model(i, 0, 300);
+        Settle(), g_noDraw = 1, g_shfMs = SHF_MS_DEF, rest = Pics(3000), d0 = g_dips, l0 = g_locks;
+        Figure0(1), Picture(), two = 1e9;  // (the test's clock stands: the change stays at its first picture)
+        two = Pics(3000), d1 = g_dips;
+        printf("cost: %d figure(s): at rest %d draws, %d locks, %.4f ms; all changing %d draws, %d locks, %d quads, %.4f ms: %.4f ms more a figure\n", figs, d0, l0, rest, d1, g_locks, g_ups, two, (two - rest) / figs);
+        g_noDraw = 0;
+    }
+    g_noDraw = 1;
+    {
+        LARGE_INTEGER a, b, f;
+        RealQpf(&f), RealQpc(&a);
+        for (i = 0; i < 20000; ++i) D(0xF2A850) = 0x12E5A80, ((void(__cdecl *)(void *))0x424E80)(g_mod[0] + 0xD4);
+        RealQpc(&b);
+        printf("cost: one volume %.4f ms (with the hook's look-up)\n", (double)(b.QuadPart - a.QuadPart) * 1000.0 / (double)f.QuadPart / i);
+    }
+}
+#else
+static void TestS1(void) {}
+static void Cost(const char *pose) { (void)pose; printf("no S1 in this tree\n"); }
+#endif
+static void Strip(const char *file, const char *pose)  // a file of raw pictures: before the change, then every 80 ms
+{
+    int i;
+    FILE *h;
+    Mesh(pose), Edge(1, 85), Two();
+    if ((h = fopen(file, "wb")) == NULL) return;
+    for (i = 0; i < 7; ++i) {
+        if (i == 1) Figure0(1);
+        if (i < 2) Run(60, 1); else Run(60, 5);
+        fwrite(g_back.px, 4, (size_t)(W * H), h);
+    }
+    fclose(h);
+}
+static int LoadExe(void)
+{
+    static BYTE b[8 << 20];
+    FILE *h = fopen("sh4.exe", "rb");
+    size_t n;
+    unsigned pe, i;
+    if (!h) return 0;
+    n = fread(b, 1, sizeof b, h), fclose(h);
+    pe = *(unsigned *)(b + 0x3C);
+    for (i = 0; n && i < *(unsigned short *)(b + pe + 6); ++i) {
+        const unsigned *s = (const unsigned *)(b + pe + 24 + *(unsigned short *)(b + pe + 20) + 40 * i + 8);
+        if (s[1] < 0x1000000) memcpy((void *)(ULONG_PTR)(0x400000 + s[1]), b + s[3], s[2] < s[0] || !s[0] ? s[2] : s[0]);
+    }
+    return n > 0;
+}
+static LONG WINAPI Crash(EXCEPTION_POINTERS *e)
+{
+    const DWORD *sp = (const DWORD *)(ULONG_PTR)e->ContextRecord->Esp;
+    int i;
+    printf("FAILED: a fault %08lX at %08lX, eax %08lX ecx %08lX, address %08lX; stack:", e->ExceptionRecord->ExceptionCode, e->ContextRecord->Eip, e->ContextRecord->Eax, e->ContextRecord->Ecx, (DWORD)e->ExceptionRecord->ExceptionInformation[1]);
+    for (i = 0; i < 200; ++i) if ((sp[i] >= 0x401000 && sp[i] < 0x5B7000)) printf(" %08lX", sp[i]);
+    printf("\n");
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static void Jmp(DWORD at, const void *to) { const DWORD rel = (DWORD)(ULONG_PTR)to - (at + 5); *(BYTE *)(ULONG_PTR)at = 0xE9, memcpy((BYTE *)(ULONG_PTR)at + 1, &rel, 4); }
+
+int main(int argc, char **argv)
+{
+    if (argc < 2 || strcmp(argv[1], "child")) {
+        int tries, i;
+        for (tries = 0; tries < 20; ++tries) {
+            char exe[MAX_PATH], cmd[3 * MAX_PATH];
+            STARTUPINFOA si = { sizeof si };
+            PROCESS_INFORMATION pi;
+            DWORD rc = 1;
+            GetModuleFileNameA(NULL, exe, sizeof exe);
+            sprintf_s(cmd, sizeof cmd, "\"%s\" child", exe);
+            for (i = 1; i < argc; ++i) strcat_s(cmd, sizeof cmd, " \""), strcat_s(cmd, sizeof cmd, argv[i]), strcat_s(cmd, sizeof cmd, "\"");
+            if (!CreateProcessA(exe, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) return printf("cannot start myself\n"), 1;
+            if (!VirtualAllocEx(pi.hProcess, (void *)0x400000, 0x1000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)) {
+                TerminateProcess(pi.hProcess, 9); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); continue;
+            }
+            ResumeThread(pi.hThread);
+            WaitForSingleObject(pi.hProcess, 300000);
+            GetExitCodeProcess(pi.hProcess, &rc);
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            if (rc != 0 && rc != 1) printf("shadows_fade_test: the child ended with %08lX\n", rc);
+            return (int)rc;
+        }
+        return printf("the block at 0x400000 is not free\n"), 1;
+    }
+    setvbuf(stdout, NULL, _IONBF, 0);
+    SetUnhandledExceptionFilter(Crash);
+    if (argc > 2 && !strcmp(argv[2], "strip")) W = WMAX, H = HMAX;
+    if (!LoadExe()) return printf("the stock exe is not there\n"), 1;
+    {
+        static const BYTE place[] = { 0x8B, 0x48, 0x10, 0x89, 0x0F, 0x8B, 0x48, 0x14, 0x89, 0x4F, 0x04, 0x8B, 0x48, 0x18, 0x89, 0x4F, 0x08, 0xC7, 0x47, 0x0C, 0, 0, 0x80, 0x3F, 0xC3 };
+        memcpy((void *)0x55C090, place, sizeof place);
+        Jmp(0x4174F0, MakeBuf), Jmp(0x417410, MakeBuf), Jmp(0x58300A, Turn);
+        ((void(__cdecl *)(void))0x402400)();
+    }
+    strcpy_s(g_iniPath, sizeof g_iniPath, "X:\\none\\SH4Refined.ini");
+    DevMake(), Mesh(NULL);
+    D(0x6E7D94) = (DWORD)(ULONG_PTR)&g_dev, D(0x6E7D98) = (DWORD)(ULONG_PTR)&g_back, D(0x6E7D9C) = (DWORD)(ULONG_PTR)&g_depth, D(0x12E7C40) = (DWORD)(ULONG_PTR)&g_mask;
+    D(0x5D524C) = W, D(0x5D5250) = H, *F(0xF2A86C) = 2000, D(0xF2A868) = 1;
+    D(0xFD5A90) = 5, D(0xFD5A94) = 1, ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = 1, D(0x699C30) = 0;
+    ShadowsInstall();
+    CK(g_shOn, "the shadows' hooks are in");
+    if (argc > 3 && !strcmp(argv[2], "strip")) return Strip(argv[3], argc > 4 ? argv[4] : NULL), 0;
+    if (argc > 3 && !strcmp(argv[2], "cost")) return Cost(argv[3]), 0;
+    TestJump();
+    TestS1();
+    printf("shadows_fade_test: %d checks, %d failed\n", g_n, g_bad);
+    return g_bad != 0;
+}

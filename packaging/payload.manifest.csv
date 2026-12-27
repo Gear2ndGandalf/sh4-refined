@@ -1,9 +1,9 @@
-# version=3.91.2
-# SH4 Refined package manifest (assemble3912.py, layout 2). path = where the file goes in the game folder; the file sits in
+# version=3.91.3
+# SH4 Refined package manifest (assemble3913.py, layout 2). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,3775AA82CF1282040DE0E490621385FE,4358656,core
+winmm.dll,32410A55E3109230D1C41D080DB4E1FF,4407296,core
 SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core

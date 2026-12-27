@@ -99,6 +99,7 @@ static int DrkPicture(void);    // v3.91 GLOW: dark.inc (included later)
 static float DrkPitch(void);
 static float DrkGlow(int own);
 static float DrkFog(void);
+static int DrkSkyDone(void);     // v3.91.3 SKY
 static DWORD g_fogGridNext = 0x433C70;   // the tail jump's own target (checked)
 static int g_fogGridOn;                  // 0 not tried, 1 in place, -1 refused (byte check or write)
 static int g_fogGridFault;               // a fault in FogGridC: it only jumps on from now (the game's grid)
@@ -897,7 +898,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
             const float z = DofDepthAt(FogEndLayer(i, &b8), p22, p32);
             if (b8 && z > 0.0f && z < 1.0f) ok = SUCCEEDED(DofQuadZ(dev, w, h, z, (DWORD)b8 << 24 | FogSrcRgb(far_, i, b8), -1e9f, 1e9f));
         }
-        if (dim && (c & 0xFFFFFFu) && ok) {
+        if (dim && (c & 0xFFFFFFu) && ok && !g_fogEnd.sunk) {  // v3.91.3 SKY: (dimmed before the room was drawn: not twice, and the dust in the air stays)
             DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
             ok = SUCCEEDED(DofQuadZ(dev, w, h, FOG_Z_SKY, dim << 24, -1e9f, 1e9f));
         }
@@ -977,6 +978,7 @@ static void FogEndFrame(DWORD room, float k, int voidOk)
         return;
     }
     g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = k, g_fogEnd.dark = g_fogDrkK;
+    g_fogEnd.sunk = DrkSkyDone();  // v3.91.3 SKY
 }
 static void FogFrame(void *dev)
 {

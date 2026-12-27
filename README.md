@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,14 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.91.2** repairs the fog, See Through Walls, the Lantern and the floating menu after the play of v3.91.1.
+**v3.91.3** lets you see yourself in Pitch Black, cleans up the dark sky and leaves a faint trace of the walls that See Through Walls opens.
 
-- Low Mist lies on every floor of the world and no longer follows you. Stairs stay clear.
-- Every fog hides the edge of the world outside the Water Prison and in the Building World.
-- See Through Walls takes whole objects. No more blocky pieces.
-- The Lantern reaches farther (about 4 or 7 metres) and burns in cutscenes too.
-- The floating menu opens over the game's text.
-- Not yet tested in game. The last tested version is v3.90.0.
+- With the Lantern on you are no longer a black figure from behind: its light comes back softly from floor and walls.
+- With the Darkness on, far buildings no longer stand out against a black sky, and nothing grey shows where a wall is gone.
+- A wall that hides you fades as a whole and stays very faint, so you see that it is there.
+- When the light on you or a monster changes, the old shadow fades out while the new one fades in. It used to jump.
+- Experimental, off by default: the Lantern can have a light of its own that walls and figures stop (see the changelog).
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

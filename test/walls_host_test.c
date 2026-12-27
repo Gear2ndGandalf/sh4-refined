@@ -110,6 +110,10 @@ static DWORD IniGet(const char *s, const char *k, const char *d, char *o, DWORD 
 static BOOL IniPut(const char *s, const char *k, const char *v, const char *p) { (void)p; T(!strcmp(s, "Camera") && !strcmp(k, "SeeThrough"), "%s %s", s, k); strcpy(g_ini, v); return 1; }
 #undef GetPrivateProfileStringA
 #undef WritePrivateProfileStringA
+static int g_faintIni = 25;  // v3.91.3 WALL: [Camera] SeeThroughFaint
+static UINT IniInt(const char *s, const char *k, int d, const char *p) { (void)p, (void)d; T(!strcmp(s, "Camera") && !strcmp(k, "SeeThroughFaint") && d == 25, "%s %s", s, k); return (UINT)g_faintIni; }
+#undef GetPrivateProfileIntA
+#define GetPrivateProfileIntA IniInt
 #define GetPrivateProfileStringA IniGet
 #define WritePrivateProfileStringA IniPut
 static __int64 g_clock = 1000000;
@@ -125,6 +129,20 @@ static int DrkRoomStands(void) { return g_stands; }
 static DWORD g_tick = 9000;
 #define GetTickCount() g_tick
 #include "../src/walls.inc"
+// /DSTW_NOLAYER: against v3.91.2's sources, which have no faint layer: the argument "faint" runs, and must fail there
+#ifdef STW_NOLAYER
+enum { STL_NC = 96 };
+static void StlLate(void) {}
+static void StlFree(void) {}
+#define BIG
+static volatile LONG g_stlFaint = 25;
+static LONG g_stlSeen;
+static int g_stlOn, g_stlOff, g_stlBad;
+static struct { int saved; } g_stlKeep;
+static struct { int n; } g_stl;
+#else
+#define BIG , &big
+#endif
 // /DSTW_BASE: the same scenes against v3.91.1's walls.inc (its folder holds a copy of this file): only the gates run, they must fail there
 #ifdef STW_BASE
 #define FORGET() SeeForget(&g_stwCut)
@@ -149,6 +167,16 @@ static UINT g_vbSize;
 static int g_failDraw, g_lost, g_texN, g_texFail, g_draws, g_vbRef = 1, g_oldTexRef = 1, g_strideNow = 32;
 static struct Tex { void **vt; int ref; DWORD px[64]; } g_tex[16], g_oldTex;
 static struct { void **vt; } g_vb, g_ds;
+// v3.91.3 WALL: a second target with its own depth buffer, the vertex shader's constants, stage and stream 1
+static struct Lay { void **vt; int ref; } g_layTex, g_laySurf, g_layDs, g_main;
+static void *g_layVt[20], *g_rtNow = &g_main, *g_dsNow = &g_ds, *g_curTex1, *g_curVb1;
+static float (*g_layCol)[3], *g_layZ, *g_layA, *g_al, (*g_mainCol)[3], *g_mainZ;  // g_al: the bound target's alpha (NULL: it has none)
+static BYTE *g_laySt, *g_mainSt;
+static float g_vsc[96][4];
+static int g_late, g_failN, g_calls9, g_layFail, g_layMade, g_clears;  // g_late: the layer is being drawn; g_failN: the n-th call from now fails
+static DWORD g_gamePs = 5;
+static Viewport8 g_vpNow;
+#define FAILN(setter) { if (g_failN && (!(setter) || (g_late && g_stlKeep.saved)) && !--g_failN) return E_FAIL; ++g_calls9; }
 static void *g_curTex = &g_oldTex, *g_curVb = &g_vb;
 static void *g_devVt[100], *g_texVt[20], *g_vbVt[13], *g_dsVt[12];
 static struct { void **vt; } g_devObj;
@@ -156,30 +184,69 @@ static HRESULT __stdcall DCoop(void *d) { (void)d; return g_lost ? 0x88760868 : 
 static HRESULT __stdcall DCaps(void *d, DWORD *c) { (void)d; memset(c, 0, 212); c[41] = g_planes; return 0; }
 static HRESULT __stdcall DCreateTex(void *d, UINT w, UINT h, UINT l, DWORD u, DWORD f, DWORD p, void **o)
 {
-    (void)d, (void)u;
+    (void)d;
+    if (u == 1) {
+        if (g_layFail == 1) return E_FAIL;
+        T(w == (UINT)W && h == (UINT)H && l == 1 && f == 21 && !p && !g_layTex.ref, "the layer's picture (%u x %u, %d there)", w, h, g_layTex.ref);
+        g_layTex.vt = g_layVt, g_layTex.ref = 1, *o = &g_layTex, ++g_layMade;
+        return 0;
+    }
     if (g_texFail) return E_FAIL;
     T(w == 8 && h == 8 && l == 1 && f == 21 && p == 1 && g_texN < 16, "the pattern texture");
     g_tex[g_texN].vt = g_texVt, g_tex[g_texN].ref = 1, *o = &g_tex[g_texN++];
     return 0;
 }
-static HRESULT __stdcall DGetDs(void *d, void **o) { (void)d; *o = &g_ds; return 0; }
-static HRESULT __stdcall DsDesc(void *d, FxSurfDesc8 *o) { (void)d; memset(o, 0, sizeof *o); o->fmt = g_dsFmt; return 0; }
+static ULONG __stdcall LayAdd(void *o) { return ++((struct Lay *)o)->ref; }
+static ULONG __stdcall LayRel(void *o) { T(((struct Lay *)o)->ref > 0, "a reference too many"); return --((struct Lay *)o)->ref; }
+static HRESULT __stdcall LaySurf(void *o, UINT l, void **s) { (void)o; if (g_layFail == 2) return E_FAIL; T(!l, "level"); g_laySurf.vt = g_layVt, ++g_laySurf.ref, *s = &g_laySurf; return 0; }
+static HRESULT __stdcall DMakeDs(void *d, UINT w, UINT h, DWORD f, DWORD ms, void **o)
+{
+    (void)d;
+    if (g_layFail == 3) return E_FAIL;
+    T(w == (UINT)W && h == (UINT)H && f == g_dsFmt && !ms && !g_layDs.ref, "its depth buffer"), g_layDs.vt = g_layVt, g_layDs.ref = 1, *o = &g_layDs;
+    return 0;
+}
+static HRESULT __stdcall DSetRt(void *d, void *rt, void *ds)
+{
+    (void)d;
+    FAILN(1)
+    T((rt == &g_main && ds == &g_ds) || (rt == &g_laySurf && ds == &g_layDs && g_laySurf.ref && g_layDs.ref && g_curTex != &g_layTex), "a target with its own depth buffer, and not read at the same time");
+    if (g_rtNow == &g_main) g_mainCol = g_col, g_mainZ = g_z, g_mainSt = g_st;
+    if (rt == &g_main) g_col = g_mainCol, g_z = g_mainZ, g_st = g_mainSt, g_al = NULL; else g_col = g_layCol, g_z = g_layZ, g_st = g_laySt, g_al = g_layA;
+    g_rtNow = rt, g_dsNow = ds, g_vpNow.x = g_vpNow.y = 0, g_vpNow.w = W, g_vpNow.h = H, g_vpNow.minZ = 0, g_vpNow.maxZ = 1;
+    return 0;
+}
+static HRESULT __stdcall DGetRt(void *d, void **o) { (void)d; FAILN(0) *o = g_rtNow, ++((struct Lay *)g_rtNow)->ref; return 0; }
+static HRESULT __stdcall DClear(void *d, DWORD n9, const void *r, DWORD what, DWORD c, float z, DWORD st)
+{
+    int i;
+    (void)d, (void)r, (void)st;
+    FAILN(1)
+    T(!n9 && what == 3 && !c && !z && g_rtNow == &g_laySurf, "only our own picture is cleared"), ++g_clears;
+    for (i = 0; i < W * H; ++i) g_col[i][0] = g_col[i][1] = g_col[i][2] = g_al[i] = g_z[i] = 0;
+    return 0;
+}
+static HRESULT __stdcall DSetVp(void *d, const Viewport8 *v) { (void)d; FAILN(1) g_vpNow = *v; return 0; }
+static HRESULT __stdcall DSetC(void *d, DWORD at, const void *v, DWORD c) { (void)d; FAILN(1) memcpy(g_vsc[at], v, 16 * c); return 0; }
+static HRESULT __stdcall DGetC(void *d, DWORD at, void *v, DWORD c) { (void)d; FAILN(0) memcpy(v, g_vsc[at], 16 * c); return 0; }
+static HRESULT __stdcall DGetDs(void *d, void **o) { (void)d; FAILN(0) *o = g_dsNow; if (g_dsNow == &g_layDs) ++g_layDs.ref; return 0; }
+static HRESULT __stdcall DsDesc(void *d, FxSurfDesc8 *o) { memset(o, 0, sizeof *o); o->fmt = d == &g_ds ? g_dsFmt : 22, o->w = W, o->h = H; return 0; }
 static ULONG __stdcall NoRel(void *d) { (void)d; return 1; }
-static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; v->x = v->y = 0, v->w = W, v->h = H, v->minZ = 0, v->maxZ = 1; return 0; }
+static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; FAILN(0) if (g_vpNow.w != (DWORD)W && g_rtNow == &g_main && !g_late) g_vpNow.w = W, g_vpNow.h = H, g_vpNow.maxZ = 1; *v = g_vpNow; return 0; }
 static HRESULT __stdcall DSetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); memcpy(g_clip[i], p, 16); return 0; }
 static HRESULT __stdcall DGetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); if (g_clipBlind) return E_FAIL; memcpy(p, g_clip[i], 16); return 0; }
-static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { (void)d; g_rs[s & 255] = v; return 0; }
-static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; *v = g_rs[s & 255]; return 0; }
-static HRESULT __stdcall DGetTex(void *d, DWORD s, void **o) { (void)d, (void)s; *o = g_curTex; if (g_curTex) ++((struct Tex *)g_curTex)->ref; return 0; }
-static HRESULT __stdcall DSetTex(void *d, DWORD s, void *t) { (void)d, (void)s; g_curTex = t; return 0; }
-static HRESULT __stdcall DGetTss(void *d, DWORD s, DWORD t, DWORD *v) { (void)d; *v = g_tss[s][t]; return 0; }
-static HRESULT __stdcall DSetTss(void *d, DWORD s, DWORD t, DWORD v) { (void)d; g_tss[s][t] = v; return 0; }
-static HRESULT __stdcall DSetVs(void *d, DWORD v) { (void)d; g_vs = v; return 0; }
-static HRESULT __stdcall DGetVs(void *d, DWORD *v) { (void)d; *v = g_vs; return 0; }
+static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { ++g_calls9; (void)d; g_rs[s & 255] = v; return 0; }
+static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; FAILN(0) *v = g_rs[s & 255]; return 0; }
+static HRESULT __stdcall DGetTex(void *d, DWORD s, void **o) { (void)d; FAILN(0) if (s) { *o = g_curTex1; return 0; } *o = g_curTex; if (g_curTex) ++((struct Tex *)g_curTex)->ref; return 0; }
+static HRESULT __stdcall DSetTex(void *d, DWORD s, void *t) { (void)d; FAILN(1) if (s) g_curTex1 = t; else g_curTex = t; return 0; }
+static HRESULT __stdcall DGetTss(void *d, DWORD s, DWORD t, DWORD *v) { (void)d; FAILN(0) *v = g_tss[s][t]; return 0; }
+static HRESULT __stdcall DSetTss(void *d, DWORD s, DWORD t, DWORD v) { ++g_calls9; (void)d; g_tss[s][t] = v; return 0; }
+static HRESULT __stdcall DSetVs(void *d, DWORD v) { (void)d; FAILN(1) g_vs = v; return 0; }
+static HRESULT __stdcall DGetVs(void *d, DWORD *v) { (void)d; FAILN(0) *v = g_vs; return 0; }
 static HRESULT __stdcall DSetPs(void *d, DWORD v) { (void)d; g_ps = v; return 0; }
-static HRESULT __stdcall DGetPs(void *d, DWORD *v) { (void)d; *v = g_ps; return 0; }
-static HRESULT __stdcall DSetStream(void *d, UINT i, void *b, UINT s) { (void)d, (void)i; g_curVb = b, g_strideNow = s; return 0; }
-static HRESULT __stdcall DGetStream(void *d, UINT i, void **b, UINT *s) { (void)d, (void)i; *b = g_curVb, *s = g_strideNow; if (g_curVb) ++g_vbRef; return 0; }
+static HRESULT __stdcall DGetPs(void *d, DWORD *v) { (void)d; FAILN(0) *v = g_ps; return 0; }
+static HRESULT __stdcall DSetStream(void *d, UINT i, void *b, UINT s) { (void)d; FAILN(!i) if (i) g_curVb1 = b; else g_curVb = b, g_strideNow = s; return 0; }
+static HRESULT __stdcall DGetStream(void *d, UINT i, void **b, UINT *s) { (void)d; FAILN(0) if (i) { *b = g_curVb1, *s = 0; return 0; } *b = g_curVb, *s = g_strideNow; if (g_curVb) ++g_vbRef; return 0; }
 static ULONG __stdcall TexRel(void *t) { return --((struct Tex *)t)->ref; }
 static ULONG __stdcall VbRel(void *t) { (void)t; return --g_vbRef; }
 static HRESULT __stdcall TexLock(void *t, UINT l, void *o, const RECT *r, DWORD f) { struct { int pitch; void *bits; } *lr = o; (void)l, (void)r, (void)f; lr->pitch = 32, lr->bits = ((struct Tex *)t)->px; return 0; }
@@ -200,11 +267,12 @@ static HRESULT __stdcall IbLock(void *b, UINT at, UINT size, BYTE **o, DWORD f) 
 static HRESULT __stdcall IbUnlock(void *b) { --((struct Ib *)b)->locks; return 0; }
 static HRESULT __stdcall VbLock(void *b, UINT at, UINT size, BYTE **o, DWORD f) { (void)b; T(!at && size <= g_vbSize && f == 0x10, "the vertices are only read"); ++g_vbLocks, *o = g_vbData; return 0; }
 static HRESULT __stdcall VbUnlock(void *b) { (void)b, --g_vbLocks; return 0; }
-static HRESULT __stdcall DSetIdx(void *d, void *b, UINT base) { (void)d; g_curIb = b, g_base = base; return 0; }
-static HRESULT __stdcall DGetIdx(void *d, void **b, UINT *base) { (void)d; *b = g_curIb, *base = g_base; if (g_curIb) ++((struct Ib *)g_curIb)->ref; return 0; }
+static HRESULT __stdcall DSetIdx(void *d, void *b, UINT base) { (void)d; FAILN(b == &g_partIb) g_curIb = b, g_base = base; return 0; }
+static HRESULT __stdcall DGetIdx(void *d, void **b, UINT *base) { (void)d; FAILN(0) *b = g_curIb, *base = g_base; if (g_curIb) ++((struct Ib *)g_curIb)->ref; return 0; }
 static int Cmp(DWORD f, float a, float b) { switch (f) { case 1: return 0; case 2: return a < b; case 3: return a == b; case 4: return a <= b; case 5: return a > b; case 6: return a != b; case 7: return a >= b; } return 1; }
 typedef struct { float c[4], rgba[4], u, v, rhw; } V;  // clip space (or screen, rhw set)
-static void StOp(BYTE *s, DWORD op) { const BYTE m = (BYTE)g_rs[59]; BYTE v = *s; if (op == 2) v = 0; else if (op == 3) v = (BYTE)g_rs[57]; *s = (BYTE)((*s & ~m) | (v & m)); }
+static void StOp(BYTE *s, DWORD op) { const BYTE m = (BYTE)g_rs[59]; BYTE v = *s; if (op == 2) v = 0; else if (op == 3) v = (BYTE)g_rs[57]; else if (op == 6) v = (BYTE)~v; *s = (BYTE)((*s & ~m) | (v & m)); }
+static int g_badTexel;
 static void Tri(const V *a, const V *b, const V *c, int pre)
 {
     const V *v[3] = { a, b, c };
@@ -245,6 +313,14 @@ static void Tri(const V *a, const V *b, const V *c, int pre)
                 if (skip) continue;
             }
             al = rgba[3];
+            if (pre && g_curTex == &g_layTex) {  // v3.91.3 WALL: our own picture, a texel a pixel
+                const int tx = (int)floorf(u * W + 1e-2f), ty = (int)floorf(vv * H + 1e-2f), ta = ty * W + tx;
+                if (tx != px || ty != py) ++g_badTexel;
+                if (g_tss[0][1] == 2 && g_tss[0][2] == 2) for (k = 0; k < 3; ++k) rgba[k] = g_layCol[ta][k];
+                if (g_tss[0][4] == 2 && g_tss[0][5] == 2) al = g_layA[ta];
+            }
+            if (g_tss[0][4] == 2 && g_tss[0][5] == 3) al = (g_rs[60] >> 24) / 255.0f;
+            if (g_tss[1][1] != 1 && g_tss[1][4] == 4 && g_tss[1][5] == 1 && g_tss[1][6] == 3) al *= (g_rs[60] >> 24) / 255.0f;
             if (pre && g_curTex && g_tss[0][4] == 7) al += (((struct Tex *)g_curTex)->px[((int)floorf(vv * 8 + 1e-3f) & 7) * 8 + ((int)floorf(u * 8 + 1e-3f) & 7)] >> 24) / 255.0f;
             if (al > 1) al = 1;
             if (g_rs[15] && !Cmp(g_rs[25], floorf(al * 255 + 0.5f), (float)g_rs[24])) continue;
@@ -252,7 +328,8 @@ static void Tri(const V *a, const V *b, const V *c, int pre)
             if (g_rs[7] && !Cmp(g_rs[23], zz, g_z[at])) { if (g_rs[52]) StOp(&g_st[at], g_rs[54]); continue; }
             if (g_rs[52]) StOp(&g_st[at], g_rs[55]);
             if (g_rs[7] && g_rs[14]) g_z[at] = zz;
-            if (g_rs[168]) for (k = 0; k < 3; ++k) g_col[at][k] = g_rs[27] ? g_col[at][k] * (1 - al) + rgba[k] * al : rgba[k];
+            if (g_rs[168] & 7) for (k = 0; k < 3; ++k) g_col[at][k] = g_rs[27] ? g_col[at][k] * (g_rs[20] == 2 ? 1 : 1 - al) + rgba[k] * al : rgba[k];
+            if (g_rs[168] & 8 && g_al) g_al[at] = al;
         }
 }
 static int g_raise;  // the device faults in the n-th draw of ours from now
@@ -263,6 +340,7 @@ static HRESULT __stdcall DDrawUp(void *d, DWORD type, UINT cnt, const void *data
     (void)d;
     ++g_draws, g_curVb = NULL, g_strideNow = 0;  // (Direct3D 8 leaves stream 0 empty)
     if (g_raise && !--g_raise) RaiseException(0xE0000391, 0, 0, NULL);
+    FAILN(1)
     if (g_failDraw || g_lost) return E_FAIL;
     T(type == 4 && stride == sizeof(SpVtx) && g_vs == 0x144 && g_ps == 0, "our draws are screen triangles");
     for (i = 0; i < cnt * 3; i += 3) {
@@ -280,7 +358,7 @@ static HRESULT __stdcall DDrawUp(void *d, DWORD type, UINT cnt, const void *data
 
 // ---------------------------------------------------------------- the scene
 enum { MAXP = 90 };
-typedef struct { float p[4][3], rgb[3], alpha; int tile, obj; } Quad;  // obj: the object it belongs to (0: one of its own)
+typedef struct { float p[4][3], rgb[3], alpha; int tile, obj; } Quad;  // alpha 2: a texture with holes; obj: the object it belongs to (0: one of its own)
 static struct { Quad q[8]; int n, lit, li, off, draws, mesh; } g_partQ[MAXP];
 static int g_partCount;
 static BYTE *g_data;
@@ -299,7 +377,7 @@ static void DrawQuad(const Quad *q)  // a grid with a shade a cell: a surface on
                 for (k = 0; k < 3; ++k) p[k] = (q->p[0][k] * (1 - a) + q->p[1][k] * a) * (1 - b) + (q->p[3][k] * (1 - a) + q->p[2][k] * a) * b;
                 StwXf(g_mat, p, v[c].c);
                 for (k = 0; k < 3; ++k) v[c].rgba[k] = q->rgb[k] * sh;
-                v[c].rgba[3] = q->alpha, v[c].u = v[c].v = 0, v[c].rhw = 1;
+                v[c].rgba[3] = q->alpha <= 1 ? q->alpha : (i * 3 + j) % 4 ? 1.0f : 0.0f, v[c].u = v[c].v = 0, v[c].rhw = 1;
             }
             for (k = 0; k < 2; ++k) {  // the near plane (w 10)
                 const V *t[3] = { &v[0], &v[1 + k], &v[2 + k] };
@@ -323,23 +401,41 @@ static int g_calls[2], g_badRegs, g_badStates, g_badTri, g_dips, g_refuse, g_las
 static DWORD g_seenEbx, g_seenEdi, g_seenEsi, g_seenArg;
 static int g_cur;
 static UINT g_nv, g_prims;
+static DWORD g_partRs[4096][5];  // v3.91.3 WALL: some states of the game that differ from part to part, as they were at its draw
+static int g_lateBad, g_real;
+static const int kVary[5] = { 22, 28, 34, 24, 15 };
+static HRESULT RealDip(DWORD type, UINT nv, UINT at, UINT prims);
+static void LateState(void)  // the part drawn late is known by its constants, and it has the game's states
+{
+    int k;
+    g_cur = (int)g_vsc[20][0], memcpy(g_mat, g_vsc[24], 64);
+    if (g_vs != 77 || g_ps || g_curTex != &g_oldTex || g_curVb != &g_vb || g_strideNow != 24 || g_rs[7] != 1 || (g_rs[168] != 8 && g_rs[23] != 7) || (g_rtNow == &g_main && g_rs[14])) ++g_lateBad;
+    for (k = 0; k < (g_rtNow == &g_main && g_rs[168] ? 3 : 4) && g_rs[168] != 8; ++k) if (g_rs[kVary[k]] != g_partRs[g_cur][k]) ++g_lateBad;
+    if (g_vsc[95][3] != 7 + g_cur) ++g_lateBad;
+}
 static void Take_(int q, int half, int *cover, int *order, int *n2) { if (!cover[q]) order[(*n2)++] = q; cover[q] |= half; }
 // The part at hand from the indices that are set: both triangles of a face come in one draw and the way round the game has them, or it is counted as bad
 static HRESULT __stdcall DDip(void *d, DWORD type, UINT low, UINT nv, UINT at, UINT prims)
 {
     const struct Ib *const b = g_curIb;
     int cover[8] = { 0 }, order[8], n2 = 0;
+    const WORD *px;
+    UINT size;
     UINT i;
     (void)d;
+    FAILN(1)
+    if (g_late) LateState();
+    if (g_real) return RealDip(type, nv, at, prims);
     if (g_refuse && !--g_refuse) return g_lastWhole = 0, E_FAIL;
     g_lastWhole = type == 5 && !at && prims == g_prims && b == &g_partIb;
     ++g_dips, ++g_partQ[g_cur].draws;
     if (g_raise && !--g_raise) RaiseException(0xE0000391, 0, 0, NULL);
-    if (g_vs != 77 || g_ps != 5 || g_curTex != &g_oldTex || g_curVb != &g_vb || !g_rs[168] || g_rs[23] != 7 || g_rs[15] != 0 || g_base || low || nv != g_nv) ++g_badStates;  // all but the stencil is the game's
-    T(b && b->ref > 0 && (type == 5 ? at + prims + 2 : at + 3 * prims) * 2 <= b->size, "indices %u .. of %u", at, b ? b->size / 2 : 0);
+    if (g_late) ; else if (g_vs != 77 || g_ps != g_gamePs || g_curTex != &g_oldTex || g_curVb != &g_vb || !g_rs[168] || g_rs[23] != 7 || (g_rs[15] != 0 && g_partQ[g_cur].q[0].alpha <= 1) || g_base || low || nv != g_nv) ++g_badStates;  // all but the stencil is the game's
+    px = b == &g_partIb ? (const WORD *)(g_data + g_partQ[g_cur].mesh + 0x100) : b ? b->px : NULL, size = b == &g_partIb && *(const UINT *)(g_data + g_partQ[g_cur].mesh + 0x20) ? 2 * *(const UINT *)(g_data + g_partQ[g_cur].mesh + 0x20) : b ? b->size : 0;
+    T(b && b->ref > 0 && (type == 5 ? at + prims + 2 : at + 3 * prims) * 2 <= size, "indices %u .. of %u", at, size / 2);
     if (!b) return E_FAIL;
     for (i = 0; i < prims; ++i) {
-        const WORD *const w = b->px + at + (type == 5 ? i : 3 * i);
+        const WORD *const w = px + at + (type == 5 ? i : 3 * i);
         int x = w[0], y = w[1], z = w[2];
         if (x == y || y == z || x == z) { g_badTri += type != 5; continue; }
         if (type == 5 && i & 1) { const int t = x; x = y, y = t; }
@@ -356,11 +452,14 @@ static HRESULT __stdcall DDip(void *d, DWORD type, UINT low, UINT nv, UINT at, U
     for (i = 0; i < (UINT)n2; ++i) if (cover[order[i]] == 3) DrawQuad(&g_partQ[g_cur].q[order[i]]); else ++g_badTri;
     return 0;
 }
+static void PartConst(void) { int k; g_vsc[20][0] = (float)g_cur, g_vsc[95][3] = 7.0f + g_cur, memcpy(g_vsc[24], g_mat, 64); for (k = 0; k < 5; ++k) g_partRs[g_cur][k] = g_rs[kVary[k]]; }
+static int RealBegin(const BYTE *part);
 static void __cdecl PartBegin(int lit)
 {
     const BYTE *part = (const BYTE *)(ULONG_PTR)g_seenEbx, *r;
     int i;
     ++g_calls[lit];
+    if (g_real) { RealBegin(part); PartConst(); return; }
     if (g_seenEsi != 0x12345678 || (lit && g_seenArg != 0x77777777) || (!lit && g_seenEdi != g_seenEbx)) ++g_badRegs;
     for (i = 0; i < g_partCount && PartAt(i) != part; ++i) {}
     T(i < g_partCount, "a known part");
@@ -368,6 +467,7 @@ static void __cdecl PartBegin(int lit)
     g_nv = *(const UINT *)(r + 0x24), g_prims = max(*(const int *)(r + 0x20), 2) - 2;
     g_partIb.px = (WORD *)(r + 0x100), g_partIb.size = 2 * (g_prims + 2), g_vbData = (BYTE *)(r + 0x200), g_vbSize = 24 * g_nv;
     g_curVb = &g_vb, g_strideNow = 24, g_curIb = &g_partIb, g_base = 0;
+    PartConst();
 }
 static void __cdecl PartEnd(DWORD part, DWORD esi_) { if (part != g_seenEbx || esi_ != 0x12345678) ++g_badRegs; }
 // the two drawers of a part up to their draw (0x4246A2, 0x4247E6: the game's six bytes, or ours), and what comes behind it
@@ -696,6 +796,7 @@ static void Her(void)  // a body of boxes; g_her marks its pixels
     }
 }
 static DWORD g_rs0[256], g_tss0[8][32];
+static int g_faint;  // v3.91.3 WALL: the late call comes, the parts have states of their own
 static double Tall(void) { return g_pe == 1 ? 318 : 330; }
 static void Clear(void)
 {
@@ -707,20 +808,22 @@ static void Clear(void)
 }
 static void Pictures(void)  // as the game draws one: cleared, the lists, the props, her
 {
-    int i, bits = 0;
+    int i, bits = 0, refs[3], taken;
     Clear();
     g_calls[0] = g_calls[1] = g_badRegs = g_badStates = g_badTri = g_dips = 0;
     for (i = 0; i < g_partCount; ++i) {
         g_rs[14] = g_partQ[i].li != 1, g_rs[27] = g_partQ[i].li == 1, g_partQ[i].draws = 0;
         memcpy(g_rs0, g_rs, sizeof g_rs), memcpy(g_tss0, g_tss, sizeof g_tss);
-        g_curTex = &g_oldTex, g_oldTex.ref = 1, g_vbRef = 1, g_partIb.ref = 1;
+        if (g_faint) g_rs[22] = 1 + i % 3, g_rs[34] = 0x10203 * i, g_rs[15] = g_partQ[i].q[0].alpha > 1, g_rs[25] = 7, g_rs[24] = 128, g_rs[19] = 5, g_rs[20] = 6, memcpy(g_rs0, g_rs, sizeof g_rs);
+        refs[0] = g_faint ? g_oldTex.ref : 1, refs[1] = g_faint ? g_vbRef : 1, refs[2] = g_faint ? g_partIb.ref : 1, taken = g_stl.n;
+        g_curTex = &g_oldTex, g_oldTex.ref = refs[0], g_vbRef = refs[1], g_partIb.ref = refs[2];
         DrawMap(PartAt(i), g_partQ[i].lit);
         T(!memcmp(g_rs0, g_rs, sizeof g_rs) && !memcmp(g_tss0, g_tss, sizeof g_tss), "part %d: every state is back", i);
-        T(g_curTex == &g_oldTex && g_curVb == &g_vb && g_strideNow == 24 && g_oldTex.ref == 1 && g_vbRef == 1 && g_vs == 77 && g_ps == 5, "part %d: texture, stream, shaders, references", i);
-        T(g_curIb == &g_partIb && !g_base && g_partIb.ref == 1 && !g_partIb.locks && !g_vbLocks, "part %d: the game's indices are back", i);
+        T(g_curTex == &g_oldTex && g_curVb == &g_vb && g_strideNow == 24 && g_oldTex.ref - g_stl.n == refs[0] - taken && g_vbRef - g_stl.n == refs[1] - taken && g_vs == 77 && g_ps == g_gamePs, "part %d: texture, stream, shaders, references", i);
+        T(g_curIb == &g_partIb && !g_base && g_partIb.ref >= min(refs[2], 1) && g_partIb.ref <= refs[2] + max(g_stl.n - taken, 0) && !g_partIb.locks && !g_vbLocks, "part %d: the game's indices are back", i);
         T(g_retA == (g_partQ[i].lit ? 0xAAAA0001u : 0xAAAA0000u) && !g_espDiff, "part %d: what the function leaves (%lX, stack %ld)", i, g_retA, g_espDiff);
     }
-    g_rs[14] = 1, g_rs[27] = 0;
+    g_rs[14] = 1, g_rs[27] = 0, g_rs[15] = 0;
     Her();
     for (i = 0; i < W * H; ++i) bits |= g_st[i];
     T(!bits, "the stencil is as the game left it");
@@ -741,9 +844,9 @@ static int LevelOf(int i, int k)  // how far face k of part i is gone, from the 
 {
     float lo[3], hi[3];
     const StwPart *const q = StwPartOf(PartAt(i));
-    int g, l, j;
+    int g, l, j, big = 0;
     if (!g_stwF.act) return 0;
-    if (!q) return StwEff(StwThingLevel(PartAt(i), lo, hi));
+    if (!q) return StwEff(StwThingLevel(PartAt(i), lo, hi BIG));
     g = g_stwWorld.of[q->first + 2 * k], l = StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, g));
     for (j = 0; j < q->runs && l && l < 255; ++j) { const int m = StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[j].group)); if (m >> 4 == l >> 4 && m != 255) return m; }
     return l;
@@ -1041,6 +1144,9 @@ static void Fine(void)
 }
 #endif
 
+#ifndef STW_BASE
+#include "walls_faint_cases.h"  // v3.91.3 WALL
+#endif
 static LONG WINAPI Boom(EXCEPTION_POINTERS *e)
 {
     printf("CRASH %08lX at %p (data %08lX), ebx %08lX esp %08lX, last log: %s\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress,
@@ -1091,6 +1197,9 @@ int main(int argc, char **argv)
     g_devVt[60] = DGetTex, g_devVt[61] = DSetTex, g_devVt[62] = DGetTss, g_devVt[63] = DSetTss, g_devVt[72] = DDrawUp, g_devVt[76] = DSetVs, g_devVt[77] = DGetVs;
     g_devVt[83] = DSetStream, g_devVt[84] = DGetStream, g_devVt[88] = DSetPs, g_devVt[89] = DGetPs;
     g_texVt[2] = TexRel, g_texVt[16] = TexLock, g_texVt[17] = TexUnlock, g_vbVt[2] = VbRel, g_vbVt[11] = VbLock, g_vbVt[12] = VbUnlock, s_ibVt[2] = IbRel, s_ibVt[11] = IbLock, s_ibVt[12] = IbUnlock, g_partIb.vt = s_ibVt, g_partIb.ref = 1,
+    g_devVt[26] = DMakeDs, g_devVt[31] = DSetRt, g_devVt[32] = DGetRt, g_devVt[36] = DClear, g_devVt[40] = DSetVp, g_devVt[79] = DSetC, g_devVt[80] = DGetC;
+    g_layVt[1] = LayAdd, g_layVt[2] = LayRel, g_layVt[8] = DsDesc, g_layVt[15] = LaySurf, g_main.vt = g_layVt, g_main.ref = 1;
+    g_layCol = malloc(PIX * 12), g_layZ = malloc(PIX * 4), g_layA = malloc(PIX * 4), g_laySt = calloc(PIX, 1);
     g_devVt[24] = DMakeIb, g_devVt[71] = DDip, g_devVt[85] = DSetIdx, g_devVt[86] = DGetIdx, g_dsVt[2] = NoRel, g_dsVt[8] = DsDesc;
     g_devObj.vt = g_devVt, g_dev = &g_devObj, g_oldTex.vt = g_texVt, g_vb.vt = g_vbVt, g_ds.vt = g_dsVt;
     // her place and bones, the room
@@ -1119,6 +1228,14 @@ int main(int argc, char **argv)
         printf("stills written, %d failed\n", bad);
         return bad != 0;
     }
+#ifndef STW_BASE
+    if (argc > 1 && !strcmp(argv[1], "faint")) {
+        Faint();
+        printf("walls_host_test, the faint layer alone: %d checks, %d failed: %s\n", n, bad, bad ? "FAILED" : "PASSED");
+        return bad != 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "faintpics")) return FaintPics(argv[2]);
+#endif
     if (argc > 1 && !strcmp(argv[1], "gates")) {
         Gates();
         printf("walls_host_test, the gates alone: %d checks, %d failed: %s\n", n, bad, bad ? "FAILED" : "PASSED");
@@ -1239,6 +1356,9 @@ int main(int argc, char **argv)
         g_ibFail = 1, g_stwWorld.sig ^= 1, g_all[0] = 0, Settle(), T(g_partQ[P_BACK].draws == 1 && !g_stwFault && g_stwF.act && strstr(g_all, "could not be sorted"), "no list: whole");
         g_ibFail = 0, g_stwWorld.sig ^= 1, Settle();
     }
+    // ---- v3.91.3 WALL: the faint layer (above, the late call never came: v3.91.2's way, which stays as the way out)
+    T(!g_stlOn && !g_layMade, "without the late call there is no layer");
+    Faint();
     // ---- sight tests
     Scene(0), Look2(eyeOut, at), Settle();
     {

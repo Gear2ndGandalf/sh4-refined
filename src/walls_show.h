@@ -18,6 +18,7 @@ enum { SHOW_THINGS = 96, SHOW_THING0 = GRP_MOST, SHOW_IDS = GRP_MOST + SHOW_THIN
 #define SHOW_LITTLE 0.05f   // ... until it is less than this
 #define SHOW_STAND 15       // so many of the 55 lines to her body must what she stands on hide before it goes (the eye is under the floor)
 #define SHOW_BEFORE 60.0f   // so much nearer than she is, to count there
+#define SHOW_BIG 300.0f     // v3.91.3 WALL: a thing so large both ways (its second longest side) is as large as a wall: it stays, very faint
 #define SHOW_RAYS 450       // lines asked for the place round her in one picture ...
 #define SHOW_FIRST 2400     // ... and in the first one (all points but in the largest rooms)
 typedef struct { unsigned short id; int body, want, votes, quiet; float share, off; } ShowOne;
@@ -180,6 +181,18 @@ static int ShowLevel(const Show *c, const Group *g, int id)  // 0 there .. 255 g
 {
     const int own = c->level[id], up = id < SHOW_THING0 && g[id].parent ? c->level[g[id].parent] : 0;
     return own > up ? own : up;
+}
+// v3.91.3 WALL: what goes leaves a faint layer: a wall with all that hangs on it, a floor, a ceiling, a thing as large as a wall. What is small goes completely
+static int ShowBigBox(const float *lo, const float *hi)
+{
+    const float x = hi[0] - lo[0], y = hi[1] - lo[1], z = hi[2] - lo[2], a = x > y ? x : y, b = x > y ? y : x;
+    return (z >= a ? a : z > b ? z : b) >= SHOW_BIG;
+}
+static int ShowIsBig(const Group *g) { return g->kind == GRP_WALL || g->kind == GRP_FLOOR || ShowBigBox(g->lo, g->hi); }
+static int ShowBig(const Show *c, const Group *g, int id)  // how far the large one is gone that this group is, or hangs on: 0 .. 255
+{
+    const int up = g[id].parent;
+    return ShowIsBig(&g[id]) ? ShowLevel(c, g, id) : up && ShowIsBig(&g[up]) ? c->level[up] : 0;
 }
 // a thing with a matrix of its own (a door): hangs it on a wall that goes? how far that one is gone
 static int ShowHung(const Show *c, const Group *g, const float *lo, const float *hi)

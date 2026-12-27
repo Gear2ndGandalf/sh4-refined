@@ -39,7 +39,7 @@ static const Site kDrbS[] = {
 #define DRB_SITES ((int)(sizeof kDrbS / sizeof kDrbS[0]))
 #define DRB_OWN 8  // our places in the draw module (DrbRoomLights)
 static int g_drbIn, g_drbFault;
-static struct { int on, amb, n, dim; float f, shine, glow, a[3], c[8][3]; } g_drb;  // the figure that is being drawn
+static struct { int on, amb, n, dim; float f, shine, glow, a[3], c[8][3], fill[3]; } g_drb;  // the figure that is being drawn
 
 static void DrbTint(int k, const float *rgb, float w);
 static void DrbTake(void)  // our lights out of the draw module, the ambient back
@@ -120,11 +120,12 @@ static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
     glow = DrbSelfLit(&g_drkNow, DsI(*(const BYTE *const *)(model + 0xB4) + 12), self, w.shine);
     if (glow == 1.0f && DrbNothing(&g_drkNow, &w)) return;
     g_drb.f = w.f, g_drb.shine = w.shine, g_drb.glow = glow, g_drb.on = 1;
+    memcpy(g_drb.fill, w.fill, 12);  // v3.91.3 FILL
     if (g_drkNow.pitch > 0.0f) DrbRoomLights(model, DsSat(g_drkNow.pitch));
     for (i = 0; i < w.n; ++i) DrbAdd(&w.l[i]);
     if (!s_said && self) {
         s_said = 1;
-        LogV("darkness: figures too: the player's light x %.2f, highlights x %.2f, %d light(s) of her own added", w.f, w.shine, g_drb.n);
+        LogV("darkness: figures too: the player's light x %.2f, highlights x %.2f, %d light(s) of her own added, %.3f thrown back by the room", w.f, w.shine, g_drb.n, DsMax3(w.fill[0], w.fill[1], w.fill[2]));
     }
 }
 static void __cdecl DrbBefore(const BYTE *model)
@@ -163,7 +164,7 @@ static void __cdecl DrbDir(float *dst, int i)  // 4296F0: was `call 426AE0`: thr
     if (!g_drb.on) return;
     for (k = 0; k < 12; ++k) if ((k & 3) != 3) dst[k] *= g_drb.f;
     if (!g_drb.amb) g_drb.amb = 1, memcpy(g_drb.a, a, 12);  // (both part lists of a figure come by here, its ambient is filled once)
-    for (k = 0; k < 3; ++k) a[k] = g_drb.a[k] * g_drb.f;
+    DrbAmbient(g_drb.a, g_drb.f, g_drb.fill, a);  // v3.91.3 FILL (was a x f)
     *(float *)0xF63718 *= g_drb.shine;
 }
 static void __cdecl DrbPart(BYTE *part)  // 429553: was `call 4287F0`

@@ -53,6 +53,15 @@ static int DdFind(unsigned ret)  // by the return address
     return -1;
 }
 
+// v3.91.3 SKY: what drifts in the air, all through the picture, in front of things and of the sky alike. In Pitch Black our fogs are black layers over it:
+// one on the sky takes nearly all of it, on a house near by hardly any, and so the house stands out from a black sky by the dust's light alone (8 levels
+// of 255 against 0: test\fogedge_test.c TestDust). Under a fog of ours only a quarter of its light is left: at most 2 levels between the two.
+// JOIN: Low .. Ultra the same, as far as the sky is dark there (sky: DrkFog, 1 as the game's .. 0 black): the dust's whole light stood before Ultra's sky
+#define DD_AIR_FOG 0.25f
+static float DdAir(unsigned call, float fog, float sky)  // fog: how much of our fog is there, 0 .. 1 (0: Fog Off: nothing taken)
+{
+    return call == 0x437ED9 || call == 0x43CD6F ? 1.0f - (1.0f - DD_AIR_FOG) * DsSat(fog) * (1.0f - DsSat(sky)) : 1.0f;
+}
 // the blend (the flush's first argument, the low byte): 1 = the colour is light on the picture (0x44 / 0x64 laid over it, 0x48 added to it).
 // 0x42 takes light away (the first coat of a blood pool, shadows): black stays black, so it keeps its colour. Any other: left alone
 static int DdScales(unsigned blend) { blend &= 0xFF; return blend == 0x44 || blend == 0x64 || blend == 0x48; }

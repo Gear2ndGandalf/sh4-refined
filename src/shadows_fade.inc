@@ -1,0 +1,327 @@
+// ================================================================ queued S1: a figure's shadow changes its light softly
+// Included by shadows.inc before its composite hook. The rules: shadows_fade_sim.h; the test: test\shadows_fade_test.c (the game's own shadow
+// code over a software device). [Shadows] LightFade: the change's length in ms, 400; 0 = the game's jump.
+//
+// The site (byte-checked, on its own: a refusal leaves the rest of the shadows as they are):
+//   0x424E80 the head of the volume's builder (cdecl, the model's shadow record = model + D4; its only caller is ModelDrawShadow 0x55C860, just
+//   after the light was picked: by the game, or by lantern.inc at 0x55C9DF, whose byte check covers the call 0x55C9E5, so the call stays).
+// At rest: a look-up, then the game's own code; nothing is drawn, set or cleared by us. While a figure's light changes:
+//   at 0x424E80  its volume is not drawn into the common stencil; its matrices as they are now, the two lights and the viewport are kept (the game's
+//                matrix step still runs: the next figure's volume leans on what it leaves behind, 0xF29080);
+//   at 0x55FE43  (ShDrawHook, the game's mask 0x12E7C40 is made and holds every other figure) for each kept figure: stencil cleared, the old
+//                volume, what it covers marked 0x80, the new volume on top; then quads into the mask with BLENDOP MAX: only the old = 1 - w,
+//                both volumes = whole, only the new = w. So the part both shadows share stays dark, and no other shadow is darkened twice.
+// Then Edge, Darkness, the preview's copy and the lantern's strength work on the mask as always. No texture, buffer or target of our own.
+// The stencil is left empty (the game leaves its counts there after the composite in play; nothing reads them: dof.inc's header).
+#include "shadows_fade_sim.h"
+
+typedef HRESULT(STDMETHODCALLTYPE *ShfClear_t)(void *, DWORD, const void *, DWORD, DWORD, float, DWORD);
+typedef HRESULT(STDMETHODCALLTYPE *ShfGetIx_t)(void *, void **, UINT *);
+typedef HRESULT(STDMETHODCALLTYPE *ShfSetIx_t)(void *, void *, UINT);
+enum { SHFV_CLEAR = 36, SHFV_SETIX = 85, SHFV_GETIX = 86 };
+#define SHF_WORK   0xF29080   // the volume code's own matrices (95)
+#define SHF_LIGHT  0xF2A844   // the light of this volume
+#define SHF_DEFL   0xF2A850   // the light picked
+#define SHF_CAM    0xF2A848
+#define SHF_LEN    0xF2A86C
+#define SHF_NOVOL  0xFD5C74   // the game builds no volumes now
+#define SHF_ROOML  0x12E5A80  // the room's shadow lights: 32 of C0
+static const Site kShfSite = { 0x424E80, { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08, 0x56, 0x8B, 0x30, 0x81, 0x3E, 0x00, 0x70, 0xC0, 0x0F, 0x75, 0x26, 0x8B, 0x0D, 0x50, 0xA8, 0xF2, 0x00 }, 23 };
+static const Site kShfUse[] = {
+    { 0x424A30, { 0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0xD4, 0x00, 0x00, 0x00, 0x53, 0x8B, 0x5D, 0x08 }, 16 },  // the matrix step
+    { 0x41D1D0, { 0x56, 0x8B, 0x74, 0x24, 0x08, 0x8B, 0xC6, 0xE8 }, 8 },                                                  // the camera's view
+    { 0x4249D0, { 0x8B, 0x44, 0x24, 0x04, 0xA3, 0x6C, 0xA8, 0xF2, 0x00, 0xC3 }, 10 } };                                    // the length
+static const DWORD g_shfOn1 = 0x424E86;
+typedef struct {
+    BYTE *shadow;             // the model's shadow record: +0 mesh, +4 matrices, +8 one matrix only
+    float w;
+    ShfLight a, b;
+    Viewport8 vp;
+    __declspec(align(16)) float bone[SHF_BONES][16], work[SHF_BONES][16];  // the figure's matrices, and the work buffer as it found it
+} ShfKept;
+static __declspec(align(16)) ShfKept g_shfK[SHF_BOTH];
+static __declspec(align(16)) float g_shfWork[SHF_BONES][16];
+static ShfTab g_shfTab;
+static int g_shfMs = SHF_MS_DEF, g_shfOn, g_shfOff, g_shfN, g_shfIn;  // g_shfOff: off for the session (a fault); g_shfIn: our own volumes run
+static unsigned g_shfTick = 1;
+static LONG g_shfFrame = -1;
+static LARGE_INTEGER g_shfQ;
+static float g_shfDt;
+static int g_shfCut, g_shfViewOk, g_shfHeld;  // g_shfHeld: a pause since the last picture
+static float g_shfView[16];
+static DWORD g_shfRoom = 0xFFFFFFFFu;
+static int g_shfPhase = -1;
+static struct { unsigned starts, snaps, full, two; float ms, msMax; } g_shfSt;  // this room's
+static struct { int saved; FxSaved sv; void *rt, *ds, *ib; UINT base; DWORD rs[8]; BYTE *shadow; void *mtx; } g_shfCtx;
+static const DWORD kShfRs[8] = { 53 /*STENCILFAIL*/, 54 /*STENCILZFAIL*/, 55 /*STENCILPASS*/, 56 /*STENCILFUNC*/, 57 /*STENCILREF*/, 58 /*STENCILMASK*/,
+                                 59 /*STENCILWRITEMASK*/, 60 /*TEXTUREFACTOR*/ };
+
+static void ShfRoomSay(void)
+{
+    static volatile LONG s_q;
+    if (g_shfSt.starts + g_shfSt.snaps && LogQuota(&s_q, 200))
+        LogV("shadows: room %X:%02X: %u light change(s) of a figure faded over %d ms, %u at once%s; %u picture(s) with two volumes, ours %.3f ms on average, "
+             "%.3f at most", g_shfRoom >> 16, g_shfRoom & 0xFFFF, g_shfSt.starts, g_shfMs, g_shfSt.snaps, g_shfSt.full ? " (some: too many at a time)" : "",
+             g_shfSt.two, g_shfSt.two ? g_shfSt.ms / (float)g_shfSt.two : 0.0f, g_shfSt.msMax);
+    memset(&g_shfSt, 0, sizeof g_shfSt);
+}
+static void ShfDie(const char *what)
+{
+    if (!g_shfOff) LogAnomaly("shadows", "%s: the shadows change their light at once for this session (the game's way)", what);
+    g_shfOff = 1, g_shfN = 0;
+}
+static void ShfPicture(void)  // the first figure of a picture: the clock, the room, the camera
+{
+    const DWORD room = (DWORD)*(volatile int *)0xFD5A90 << 16 | ((DWORD)*(volatile int *)0xFD5A94 & 0xFFFF);
+    const int phase = *(volatile int *)0xFD5C20;
+    LARGE_INTEGER now;
+    float v[16];
+    if (g_shfFrame == g_fxFrame) return;
+    g_shfFrame = g_fxFrame, g_shfN = 0, g_shfCut = 0;
+    if (!g_shQf.QuadPart) QueryPerformanceFrequency(&g_shQf);
+    QueryPerformanceCounter(&now);
+    g_shfDt = g_shfQ.QuadPart && g_shQf.QuadPart ? (float)((double)(now.QuadPart - g_shfQ.QuadPart) / (double)g_shQf.QuadPart) : 0.0f;
+    g_shfQ = now;
+    if (!(g_shfDt >= 0.0f) || g_shfHeld || MfStands()) g_shfDt = 0.0f;
+    g_shfHeld = 0;
+    if (g_shfDt > SHF_DT_MAX) g_shfDt = SHF_DT_MAX;
+    if (room != g_shfRoom) ShfRoomSay(), g_shfRoom = room, g_shfCut = 1;
+    if (phase != 2 && phase != g_shfPhase) g_shfPhase = phase, g_shfCut = 1;
+    if (*(void *volatile *)SHF_CAM) {
+        ((void(__cdecl *)(void *, void *))0x41D1D0)(*(void *volatile *)SHF_CAM, v);
+        if (!g_shfViewOk || ShfIsCut(g_shfView, v)) g_shfCut = 1;
+        memcpy(g_shfView, v, sizeof v), g_shfViewOk = 1;
+    }
+}
+static void ShfTake(ShfLight *l)  // the light the game (or the lantern) has just handed over
+{
+    const BYTE *const p = *(const BYTE *volatile *)SHF_DEFL;
+    memset(l, 0, sizeof *l);
+    if (!p) return;
+    l->src = p, l->own = (DWORD)(ULONG_PTR)p - SHF_ROOML >= 32u * 0xC0u, l->len = *(volatile float *)SHF_LEN;
+    memcpy(l->r.b, p, sizeof l->r.b);
+}
+static int ShfFigure(BYTE *shadow)  // 1 = kept for the composite; 0 = the game's own volume
+{
+    const BYTE *const mesh = *(const BYTE *const *)shadow;
+    void *const dev = *(void *volatile *)0x6E7D94;
+    const int single = *(const int *)(shadow + 8), bones = *(const int *)(mesh + 0x14);
+    const float *const at = (const float *)0x12E73A0;  // the figure's place, as the game has just handed it to its lights
+    ShfLight now;
+    ShfKept *k;
+    ShfFig *f;
+    float w;
+    int two, ev;
+    if (*(const DWORD *)mesh != 0x0FC07000 || *(volatile int *)SHF_NOVOL) return 0;
+    ShfPicture();
+    ShfTake(&now);
+    f = ShfFind(&g_shfTab, shadow);
+    two = ShfStep(f, shadow, mesh, at, g_shfTick, &now, f->tick == g_shfTick ? 0.0f : g_shfDt, (float)g_shfMs / 1000.0f, g_shfCut, &w, &ev);
+    if (ev == SHF_EV_SNAP) ++g_shfSt.snaps;
+    if (two != SHF_TWO) return 0;
+    if (g_shfN >= SHF_BOTH || !dev || bones < 1 || bones > SHF_BONES || !*(void *const *)(shadow + 4)) {
+        f->run = 0, ++g_shfSt.snaps, g_shfSt.full |= g_shfN >= SHF_BOTH;
+        return 0;
+    }
+    k = &g_shfK[g_shfN];
+    if (FAILED(((Viewport_t)VT(dev, FXV_GETVP))(dev, &k->vp))) return f->run = 0;
+    if (ev == SHF_EV_START || ev == SHF_EV_NEXT) ++g_shfSt.starts;
+    k->shadow = shadow, k->w = w, k->a = f->a, k->b = f->b;
+    memcpy(k->bone, *(void *const *)(shadow + 4), single ? 64u : 64u * (unsigned)bones);
+    memcpy(k->work, (const void *)SHF_WORK, sizeof k->work);
+    if (now.src) {  // the game's matrix step, for the figures behind it
+        *(const void *volatile *)SHF_LIGHT = now.src;
+        ((int(__cdecl *)(void *))0x424A30)(shadow);
+    }
+    ++g_shfN;
+    return 1;
+}
+static int __cdecl ShfVolume(BYTE *shadow)
+{
+    int r = 0;
+    if (g_shfOff || g_shfIn || !g_shfMs) return 0;
+    __try {
+        r = ShfFigure(shadow);
+    } __except (LhFaultSeen(GetExceptionInformation(), "a shadow's light change")) {
+        ShfDie("a fault while a figure's shadow light was compared");
+        r = 0;
+    }
+    return r;
+}
+static __declspec(naked) void hkShfVolume(void)  // 0x424E80: was `push ebp; mov ebp, esp; mov eax, [ebp+8]`
+{
+    __asm {
+        push dword ptr [esp + 4]
+        call ShfVolume
+        add esp, 4
+        test eax, eax
+        jnz kept
+        push ebp
+        mov ebp, esp
+        mov eax, [ebp + 8]
+        jmp dword ptr [g_shfOn1]
+    kept:
+        ret
+    }
+}
+
+// ---------------------------------------------------------------- the two volumes into the mask
+static void ShfRs(void *dev, DWORD s, DWORD v) { ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, s, v); }
+static void ShfDraw(void *dev, const ShfKept *k, const ShfLight *l)  // one volume, by the game's own code
+{
+    ((Viewport_t)VT(dev, FXV_SETVP))(dev, (Viewport8 *)&k->vp);
+    memcpy((void *)SHF_WORK, k->work, sizeof k->work);
+    *(const void *volatile *)SHF_DEFL = l->r.b;
+    *(volatile float *)SHF_LEN = l->len;
+    ((void(__cdecl *)(void *))0x424E80)(k->shadow);
+}
+static int ShfQuad(void *dev, const Viewport8 *full, DWORD func, DWORD ref, DWORD read, DWORD pass, DWORD cwe, DWORD c)
+{
+    typedef struct { float x, y, z, rhw; DWORD c; } V;
+    const float x1 = (float)full->w, y1 = (float)full->h;
+    const V v[4] = { { 0, 0, 0, 1, c }, { x1, 0, 0, 1, c }, { 0, y1, 0, 1, c }, { x1, y1, 0, 1, c } };
+    ((Viewport_t)VT(dev, FXV_SETVP))(dev, (Viewport8 *)full);
+    FxBase(dev);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2, 0 /*DIFFUSE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5, 0);
+    ShfRs(dev, 27 /*ALPHABLENDENABLE*/, 1), ShfRs(dev, 19 /*SRCBLEND*/, 2 /*ONE*/), ShfRs(dev, 20 /*DESTBLEND*/, 2), ShfRs(dev, 171 /*BLENDOP*/, 5 /*MAX*/);
+    ShfRs(dev, 168 /*COLORWRITEENABLE*/, cwe);
+    ShfRs(dev, 52 /*STENCILENABLE*/, 1), ShfRs(dev, 53, 1 /*KEEP*/), ShfRs(dev, 54, 1), ShfRs(dev, 55, pass), ShfRs(dev, 56, func), ShfRs(dev, 57, ref);
+    ShfRs(dev, 58, read), ShfRs(dev, 59, 0xFF);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x44 /*XYZRHW DIFFUSE*/);
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+    return SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2, v, sizeof(V)));
+}
+static void ShfBack(void *dev)  // everything as the composite had it
+{
+    int i;
+    if (g_shfCtx.shadow) *(void **)(g_shfCtx.shadow + 4) = g_shfCtx.mtx, g_shfCtx.shadow = NULL;
+    if (g_shfCtx.saved) {
+        if (g_shfCtx.rt) ((ShSetRT_t)VT(dev, SHV_SETRT))(dev, g_shfCtx.rt, g_shfCtx.ds);
+        ((ShfSetIx_t)VT(dev, SHFV_SETIX))(dev, g_shfCtx.ib, g_shfCtx.base);
+        for (i = 0; i < 8; ++i) ShfRs(dev, kShfRs[i], g_shfCtx.rs[i]);
+        FxRestore(dev, &g_shfCtx.sv);
+        ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_shfCtx.sv.vp);
+        g_shfCtx.saved = 0;
+    }
+    if (g_shfCtx.rt) ((Release_t)VT(g_shfCtx.rt, VT_RELEASE))(g_shfCtx.rt);
+    if (g_shfCtx.ds) ((Release_t)VT(g_shfCtx.ds, VT_RELEASE))(g_shfCtx.ds);
+    if (g_shfCtx.ib) ((Release_t)VT(g_shfCtx.ib, VT_RELEASE))(g_shfCtx.ib);
+    g_shfCtx.rt = g_shfCtx.ds = g_shfCtx.ib = NULL;
+}
+static int ShfMaskBody(void *dev, void *mask, DWORD tf, const Viewport8 *full, int soft)
+{
+    void *surf = NULL;
+    int i, n, bad = 0, ok;
+    if (!FxSave(dev, &g_shfCtx.sv, 0)) return 0;
+    for (i = 0; i < 8; ++i)
+        if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kShfRs[i], &g_shfCtx.rs[i]))) bad = 1;
+    if (FAILED(((ShfGetIx_t)VT(dev, SHFV_GETIX))(dev, &g_shfCtx.ib, &g_shfCtx.base))) g_shfCtx.ib = NULL, bad = 1;
+    if (FAILED(((GetSurf_t)VT(dev, VT_GETRT))(dev, &g_shfCtx.rt)) || !g_shfCtx.rt) g_shfCtx.rt = NULL, bad = 1;
+    if (FAILED(((GetSurf_t)VT(dev, SHV_GETDS))(dev, &g_shfCtx.ds)) || !g_shfCtx.ds) g_shfCtx.ds = NULL, bad = 1;
+    if (FAILED(((ShTexSurf_t)VT(mask, 15))(mask, 0, &surf)) || !surf) surf = NULL, bad = 1;
+    g_shfCtx.saved = 1;
+    for (i = 0; i < 4; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);  // (the mask is drawn into)
+    ok = !bad && SUCCEEDED(((ShSetRT_t)VT(dev, SHV_SETRT))(dev, surf, g_shfCtx.ds));
+    for (n = 0; ok && n < g_shfN; ++n) {
+        const ShfKept *const k = &g_shfK[n];
+        const DWORD c = tf & 0xFFFFFFu, ka = ShfAlpha(tf >> 24, 1.0f - k->w, soft) << 24, kb = ShfAlpha(tf >> 24, k->w, soft) << 24;
+        ((Viewport_t)VT(dev, FXV_SETVP))(dev, (Viewport8 *)full);
+        if (FAILED(((ShfClear_t)VT(dev, SHFV_CLEAR))(dev, 0, NULL, 4 /*STENCIL*/, 0, 0.0f, 0))) {  // v3.91.3: old counts would make a wrong shadow
+            ok = 0;
+            break;
+        }
+        g_shfCtx.shadow = k->shadow, g_shfCtx.mtx = *(void **)(k->shadow + 4), *(void **)(k->shadow + 4) = (void *)k->bone;
+        if (k->a.src) {
+            ShfDraw(dev, k, &k->a);
+            ok &= ShfQuad(dev, full, 6 /*NOTEQUAL*/, 0x80, 0x7F, 3 /*REPLACE*/, 0, 0);
+        }
+        if (k->b.src) ShfDraw(dev, k, &k->b);
+        *(void **)(k->shadow + 4) = g_shfCtx.mtx, g_shfCtx.shadow = NULL;
+        // now: 0x80 + n under the old one, n elsewhere; n = the new one's count, 0 outside it, below 64 either way (the game's windings count down)
+        if (k->a.src) ok &= ShfQuad(dev, full, 3 /*EQUAL*/, 0x80, 0xFF, 2 /*ZERO*/, ka ? 0xF : 0, ka | c);  // only the old one (and done with)
+        if (k->a.src && k->b.src) ok &= ShfQuad(dev, full, 3, 0x80, 0xC0, 1, 0xF, tf) & ShfQuad(dev, full, 3, 0x40, 0xC0, 1, 0xF, tf);  // both: whole
+        if (k->b.src && kb) ok &= ShfQuad(dev, full, 6 /*NOTEQUAL*/, 0, 0xFF, 1, 0xF, kb | c);  // the new one (MAX: nothing more under both)
+    }
+    if (ok || n) {  // (n: also after a refused quad: no mark stays behind)
+        ((Viewport_t)VT(dev, FXV_SETVP))(dev, (Viewport8 *)full);
+        if (FAILED(((ShfClear_t)VT(dev, SHFV_CLEAR))(dev, 0, NULL, 4, 0, 0.0f, 0))) ok = 0;
+    }
+    if (surf) ((Release_t)VT(surf, VT_RELEASE))(surf);
+    return ok;
+}
+static void ShfMask(void *dev, DWORD type, UINT start, UINT count)  // 0x55FE43, before anything reads the mask
+{
+    void *mask = NULL;
+    const void *const defl = *(const void *volatile *)SHF_DEFL, *const light = *(const void *volatile *)SHF_LIGHT;
+    const float len = *(volatile float *)SHF_LEN;
+    LARGE_INTEGER t0;
+    FxSurfDesc8 d;
+    DWORD tf = 0;
+    int ok = 0;
+    if (!g_shfN) return;
+    if (!g_shfOff && ShCallOk(type, start, count) && SUCCEEDED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 60 /*TEXTUREFACTOR*/, &tf))) {
+        if (!(tf >> 24)) {  // no darkness here: nothing to see
+            g_shfN = 0;
+            return;
+        }
+        QueryPerformanceCounter(&t0);
+        BgPush(BGC_SHADOW);
+        memcpy(g_shfWork, (const void *)SHF_WORK, sizeof g_shfWork);
+        g_shfIn = 1;
+        __try {
+            if (SUCCEEDED(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &mask)) && mask && mask == *(void *volatile *)0x12E7C40 &&
+                SUCCEEDED(((ShTexDesc_t)VT(mask, 14))(mask, 0, &d))) {
+                Viewport8 full;
+                full.x = full.y = 0, full.w = d.w, full.h = d.h, full.minZ = 0.0f, full.maxZ = 1.0f;
+                ok = ShfMaskBody(dev, mask, tf, &full, ShEdgeGet() == SH_SOFT && !g_shFailed);
+            }
+        } __except (LhFaultSeen(GetExceptionInformation(), "a shadow's light change, the mask")) {
+            ok = 0;
+        }
+        __try {
+            ShfBack(dev);
+            if (mask) ((Release_t)VT(mask, VT_RELEASE))(mask);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ok = 0;
+        }
+        g_shfIn = 0;
+        memcpy((void *)SHF_WORK, g_shfWork, sizeof g_shfWork);
+        *(const void *volatile *)SHF_DEFL = defl, *(const void *volatile *)SHF_LIGHT = light, *(volatile float *)SHF_LEN = len;
+        BgPop();
+        {
+            const float ms = ShMsSince(&t0);
+            ++g_shfSt.two, g_shfSt.ms += ms, g_shfSt.msMax = ms > g_shfSt.msMax ? ms : g_shfSt.msMax;
+        }
+    }
+    g_shfN = 0;
+    if (!ok) ShfDie("a changing shadow could not be drawn into the mask");
+}
+static void ShfFrameEnd(void)  // every picture (ShFrameEnd): one that shows the world moving counts, a paused one does not
+{
+    if (*(volatile int *)0xFD5C20 == 2) g_shfHeld = 1;
+    else ++g_shfTick;
+}
+static void ShfInstall(void)  // after the composite's hook is in
+{
+    int k;
+    g_shfMs = GetPrivateProfileIntA("Shadows", "LightFade", SHF_MS_DEF, g_iniPath);
+    if (g_shfMs < 0) g_shfMs = 0;
+    if (g_shfMs > SHF_MS_MAX) g_shfMs = SHF_MS_MAX;
+    if (!g_shfMs) {
+        Log("shadows: [Shadows] LightFade=0: a shadow jumps when its light changes (the game's way)");
+        return;
+    }
+    for (k = 0; k < (int)(sizeof kShfUse / sizeof kShfUse[0]) && SiteOk(&kShfUse[k]); ++k) {}
+    if (k < (int)(sizeof kShfUse / sizeof kShfUse[0]) || !SiteOk(&kShfSite)) {
+        LogAnomaly("shadows", "the volume code at %08lX is not the game's (another mod?): a shadow jumps when its light changes",
+                   k < (int)(sizeof kShfUse / sizeof kShfUse[0]) ? kShfUse[k].va : kShfSite.va);
+        return;
+    }
+    if (!PokeBranch(kShfSite.va, 0xE9, (const void *)hkShfVolume, 6)) {
+        LogAnomaly("shadows", "%08lX could not be written: a shadow jumps when its light changes", kShfSite.va);
+        return;
+    }
+    g_shfOn = 1;
+    Log("shadows: when a figure's shadow gets another light, the old shadow fades out and the new one in over %d ms (hook 00424E80)", g_shfMs);
+}

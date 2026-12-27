@@ -14,6 +14,9 @@
 // In Pitch Black the rooms' lamps are out: any other figure in the lantern's reach throws its shadow from the lantern too, one further away none.
 // The sites stand while Darkness is on and the lantern is lit or the step is Pitch Black; else the game's bytes. [ScreenEffects] LanternShadow=0: never.
 #include "lantern_sim.h"
+static int LpaOwed(void), LpaFigure(const BYTE *model, int hers, const float *at);  // v3.92 L6: lantern_pass.inc
+static void LpaApply(void);
+static int g_lpaOn;
 
 static volatile LONG g_lanStep;             // LAN_*
 static int g_lanShadow = 1, g_lanFlick = 100;  // hidden: LanternShadow, LanternFlicker
@@ -247,6 +250,12 @@ static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 =
 {
     float p[3];
     LanLenBack();
+    if (LpaOwed() && DrkPicture()) {  // v3.92 L6: the pass draws the lantern's shadows; this one is the lamps', and only where the game itself draws any
+        if (LanSheCasts() || !LanWho(model)) LpaFigure(model, LanWho(model), (const float *)0x12E73A0);
+        if (LanReal() && g_drkNow.pitch < 0.5f) return 0;
+        ((void(__cdecl *)(void *))0x424A20)(NULL);
+        return 1;
+    }
     if (LanSheCasts() && LanWho(model)) {
         if (!LanTurned(g_lan.on, LanReal())) return 0;
         LanFlame(p);
@@ -280,6 +289,10 @@ static const BYTE *__cdecl LanOpts(const BYTE *model)  // 55C8A3: her shadow wit
     const BYTE *const c = ((const BYTE *(__cdecl *)(void))0x5230C0)();
     if (g_lanShOff || c[0x19]) return c;
     __try {
+        if (LpaOwed() && DrkPicture() && g_lanShIn == 7 && !LanReal()) {  // v3.92 L6: on to LanTake; no composite for it
+            g_lanCfg[0x19] = 1;
+            return g_lanCfg;
+        }
         if (LanSheCasts() && LanWho(model) && !LanReal()) {
             g_lanS.forced = g_fxFrame, g_lanCfg[0x19] = 1;
             return g_lanCfg;
@@ -321,7 +334,7 @@ static void LanShade(DWORD tf, float stock, float share, LanMix *m)
 {
     m->on = 0, m->A = stock, m->col = 1.0f;
     if (g_lanShOff || !DrkPicture()) return;
-    if (LanSheCasts()) {
+    if (LanSheCasts() && !g_drkCarryOut) {  // v3.92 L6: (with the pass the mask holds the lamps' shadows only)
         const float at[3] = { g_lan.feet[0], g_lan.feet[1] - g_lan.up, g_lan.feet[2] };
         float lamp = 0.0f;
         int i;
@@ -397,12 +410,14 @@ static void LanRowSet(void)  // fxrows.inc: the Lantern row or the Darkness row 
         if (LogQuota(&g_lanQ, 10)) Log("lantern: %s%s", kLanName[v], v && g_drkLevel == DS_OFF ? " (it burns while Darkness is on)" : "");
     }
     LanShApply();
+    LpaApply();  // v3.92 L6
 }
 static void LanReadIni(int atInit)  // the start, and an edit of the ini outside the game (items.inc SpIniPoll)
 {
     int f = (int)GetPrivateProfileIntA("ScreenEffects", "LanternFlicker", 100, g_iniPath);
     g_lanFlick = f < 0 ? 0 : f > 100 ? 100 : f;
     g_lanShadow = GetPrivateProfileIntA("ScreenEffects", "LanternShadow", 1, g_iniPath) != 0;
+    g_lpaOn = GetPrivateProfileIntA("ScreenEffects", "LanternPass", 0, g_iniPath) != 0;  // v3.92 L6
     if (!atInit) FxrLanternShow();
     LanRowSet();
 }

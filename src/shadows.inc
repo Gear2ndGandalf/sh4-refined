@@ -1103,10 +1103,12 @@ static void ShLanAsk(void *dev)  // v3.91 LANT: before a composite
         g_shLan.on = 0;
     }
 }
+#include "shadows_fade.inc"  // queued S1: a figure's shadow changes its light softly (ShfMask, ShfFrameEnd, ShfInstall)
 static HRESULT ShDrawHookB(void *dev, DWORD type, UINT start, UINT count);
 static HRESULT __stdcall ShDrawHook(void *dev, DWORD type, UINT start, UINT count)  // v3.91 LANT: round the hook as it was
 {
     HRESULT hr;
+    ShfMask(dev, type, start, count);  // queued S1: before anything reads the mask
     ShLanAsk(dev);
     hr = ShDrawHookB(dev, type, start, count);
     g_shLan.on = 0;
@@ -1483,6 +1485,7 @@ static void ShFrameEnd(void)
         }
     }
     if (!g_shOn) return;
+    ShfFrameEnd();  // queued S1
     k.capture = *(volatile int *)0x12E3E2C;
     if (k.capture == 1) g_shPauseFrame = g_fxFrame;
     k.haveCopies = g_shCopies;
@@ -1626,6 +1629,7 @@ static void ShadowsInstall(void)
         "scaled with the height (down, blur and up in 2x steps); preview %s", kShEdgeName[v], g_shSoftPx,
         !g_shPrevOn ? "off ([Shadows] Preview=0)" : g_fxPrevHook ? "on (the page backdrop 0x526A53)" : "off (no page backdrop hook)");
     ShRibbonInstall();  // v3.49 SH349: after the composite's hooks (on its own: a failure here leaves them in)
+    ShfInstall();  // queued S1: on its own too
     Log("shadows: the edge and the Darkness cover every shadow the game draws: the real-time shadows of every caster in one stencil "
         "mask a composite (the player and the weapon in hand, Eileen, Cynthia, enemies, ghosts, Room 302's hauntings, the boss room's "
         "spears, event and cut-scene "

@@ -4,6 +4,26 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline. The first three points repair what the first look at v3.91.2 showed.
+
+**Darkness**
+- With Pitch Black and the Lantern on, you are no longer a black figure from behind. The Lantern's light now comes back softly from floor and walls and falls on you from all sides, and a little on others who stand in it. Torch and candles do the same. With the Lantern off you are as dark as before.
+- Far buildings, posts and other things no longer stand out as cloudy shapes against a black sky. Where a wall is gone you now see black and no longer grey.
+
+**See Through Walls**
+- A wall that hides you no longer vanishes completely. It fades as a whole and stays there, very faint, so you see that a wall is there and still see yourself and the room behind it. Small things such as crates and railings still go completely. The settings key `[Camera] SeeThroughFaint` says how much of a wall stays, in percent (25; 0 = it goes completely, as in v3.91.2).
+
+**Shadows**
+- When the light on you or a monster changes from one lamp to another, the old shadow now fades out while the new one fades in, in under half a second. It used to jump. No row in Options; the settings key is `[Shadows] LightFade` (400 = milliseconds, 0 = as in the original game).
+
+**Lantern (experimental, off by default)**
+- The Lantern can have a light of its own: walls, furniture and figures stop its light and throw hard shadows, and it no longer shines through thin walls. Switch it on in `SH4Refined.ini` with `[ScreenEffects] LanternPass=1`. It costs graphics power and has not been seen in the game yet, so it stays off unless you ask for it.
+
+**Good to know**
+- With the Lantern's own light on, doors and loose things are lit but throw no shadow, fences and leaves throw none either, and cutscenes keep the simpler light.
+
 ## v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0)
 
 New, not yet tested in game: built and tested offline. It repairs what the play of v3.91.1 showed. No setting is added or changed.

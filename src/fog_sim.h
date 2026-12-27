@@ -645,7 +645,7 @@ static const FogSkyT kFogSky[] = {
     { 8, 0x06, 3200.0f, 3200.0f }, { 8, 0x0A, 3200.0f, 3200.0f }, { 8, 0x0F, 3200.0f, 3200.0f } };
 // this frame's: w1 0 = none (a closed room, the fog Off); rgb: the sky as it is cleared, dark: the Darkness's share of a fog's colour (1:
 // none), k: how much of it is there (the fog's own coming and going)
-static struct { float w0, w1, k, dark; unsigned rgb; } g_fogEnd;
+static struct { float w0, w1, k, dark; unsigned rgb; int sunk; } g_fogEnd;  // v3.91.3 SKY: sunk: the sky has the Darkness's share already (dark_sky.inc)
 static const FogSkyT *FogSkyOf(unsigned stage, unsigned room)
 {
     int i;

@@ -21,18 +21,18 @@ static void DrcBatch(int site, unsigned blend, int space)
     const DdSite *const s = &kDdSite[site];
     static __declspec(align(16)) float s_m[16];  // (0x55BF50 stores with SSE)
     double inv[16];
-    float f[3], pitch = 0.0f, ox = 0.0f, oy = 0.0f;
+    float f[3], pitch = 0.0f, ox = 0.0f, oy = 0.0f, air = 1.0f;
     int b, place = 0;
     unsigned i, total = 0;
     if (!DdScales(blend) || !DrkPicture() || g_drkFault) return;  // (g_drkFault: the rooms are the game's again, so are these)
     if (s->group == DD_LAMP) f[0] = f[1] = f[2] = DrkGlow(0);
     else {
-        pitch = DrkPitch();
-        f[0] = f[1] = f[2] = 1.0f - pitch;
-        if (!(pitch > 0.0f)) return;
+        pitch = DrkPitch(), air = DdAir(s->call, g_fogK, DrkFog());  // v3.91.3 SKY: (the fog of the picture before: this one's comes after the dust)
+        f[0] = f[1] = f[2] = (1.0f - pitch) * air;
+        if (!(pitch > 0.0f) && air == 1.0f) return;
     }
     if (f[0] == 1.0f) return;
-    if (s->group == DD_SURFACE && (space == 0 || space == 2)) {  // (the two spaces whose vertices are places on the game's screen)
+    if (s->group == DD_SURFACE && pitch > 0.0f && (space == 0 || space == 2)) {  // (the two spaces whose vertices are places on the game's screen)
         int own = g_drkCarry.on;
         for (b = 0; b < g_drkF.n && !own; ++b) own = g_drkF.lamp[b].own;
         if (own) {  // (no light of her own: no place needed)
@@ -51,7 +51,7 @@ static void DrcBatch(int site, unsigned blend, int space)
             if (place) {
                 if (DdWorld(inv, q[0] + ox, q[1] + oy, q[2], p)) DdLight(g_drkF.lamp, g_drkF.n, &g_drkCarry, p, l);
                 else l[0] = l[1] = l[2] = 0.0f;
-                f[0] = DdFactor(pitch, l[0]), f[1] = DdFactor(pitch, l[1]), f[2] = DdFactor(pitch, l[2]);
+                f[0] = DdFactor(pitch, l[0]) * air, f[1] = DdFactor(pitch, l[1]) * air, f[2] = DdFactor(pitch, l[2]) * air;
             }
             *(DWORD *)(v + 16) = DdColour(*(const DWORD *)(v + 16), f);
         }
@@ -60,7 +60,7 @@ static void DrcBatch(int site, unsigned blend, int space)
     if (!(g_drcSaid & 1u << site)) {
         g_drcSaid |= 1u << site;
         if (LogQuota(&g_drcQ, 40)) LogV("darkness: %s (%08X, %u vertices): %s", s->what, s->call, total,
-                                        s->group == DD_LAMP ? "as the lamps' glow" : place ? "lit by the player's own light alone" : "gone with the world's light");
+                                        s->group == DD_LAMP ? "as the lamps' glow" : !(pitch > 0.0f) ? "less of it under the fog" : place ? "lit by the player's own light alone" : "gone with the world's light");
     }
 }
 static void __cdecl DrcFlush(DWORD ret, unsigned blend, int space)

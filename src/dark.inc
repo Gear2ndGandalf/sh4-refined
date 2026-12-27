@@ -43,6 +43,14 @@ static DsCarry g_drkCarry;                // v3.91 b3: the lantern in this pictu
 static const BYTE *g_drkCarrier;          // v3.91.2 LANT2: the model that carries it in a cutscene (NULL: the player's own)
 static void DrmDrop(void), DrmFrame(void *dev), DrmBind(void *dev, const BYTE *part, int lit, BYTE *frame);  // v3.91 MESH: dark_mesh.inc
 static void LanFrame(void);               // ... lantern.inc: fills it (called once a picture, only while the darkness is drawn)
+// v3.92 L6: the lantern's own light pass (lantern_pass.inc; NULL while it is off): once a picture (1: it lights this one), a part, let go (1: of all)
+static int g_drkCarryOut;                 // the pass lights this picture: the rooms' shader leaves the lantern out
+static int (*g_drkLpFrame)(void *dev);
+static void (*g_drkLpPart)(void *dev, const BYTE *part, int lit, const BYTE *frame, const float w[3][4], const float *mn, const float *mx);
+static void (*g_drkLpDrop)(int all);
+// v3.91.3 SKY: the empty background, dimmed before the first part of a picture (dark_sky.inc, included later, gives it its value; NULL without that file)
+static void (*g_drkSky)(void *dev);
+static LONG g_drkSkyFrame = -1;           // the picture (g_fxFrame) it was dimmed in
 
 typedef HRESULT(STDMETHODCALLTYPE *DrkCreate_t)(void *, const DWORD *, const DWORD *, DWORD *, DWORD);
 typedef HRESULT(STDMETHODCALLTYPE *DrkDw_t)(void *, DWORD);
@@ -83,6 +91,7 @@ static void DrkDie(const char *why)
     g_drkFault = 1, g_drkF.act = 0;  // v3.91 PITCH: the other units stop with it, in this picture too
     DrkOut();
     DrmDrop();  // v3.91 MESH
+    if (g_drkLpDrop) g_drkLpDrop(1);  // v3.92 L6
     LogAnomaly("darkness", "%s: off for this session, the rooms are drawn as the game draws them", why);
 }
 static int DrkLost(void *dev) { return ((DrkCoop_t)VT(dev, DRKV_COOP))(dev) != 0; }
@@ -138,6 +147,7 @@ static void DrkBeforeReset(void)  // post.inc PpBeforeReset (0x402DF4): ours go 
     void *const dev = DEV, *const mine = g_drkDev;
     int k, n = 0;
     DrmDrop();  // v3.91 MESH: the finer floors go too, made again afterwards
+    if (g_drkLpDrop) g_drkLpDrop(0);  // v3.92 L6
     memcpy(vs, g_drkVsA, sizeof vs), memset(g_drkVsA, 0, sizeof g_drkVsA), g_drkDev = NULL;
     if (!vs[0] || !dev || mine != dev) return;
     __try {
@@ -276,6 +286,7 @@ static void DrkFrame(void)
     int gate;
     DrkSay();
     g_drkF.frame = g_fxFrame, g_drkF.act = 0;
+    g_drkCarryOut = 0;  // v3.92 L6
     g_drkF.parts = g_drkF.lit = g_drkF.ours = g_drkF.most = 0, g_drkF.ticks = 0;
     DrkEase();
     if (g_drkRefused || (DsPlain(&g_drkNow) && g_drkTo == DS_OFF)) DrmDrop();  // v3.91 MESH
@@ -301,6 +312,7 @@ static void DrkFrame(void)
     g_drkCarry.on = 0;
     LanFrame();
     DrmFrame(DEV);  // v3.91 MESH
+    if (g_drkLpFrame) g_drkCarryOut = g_drkLpFrame(DEV);  // v3.92 L6
     g_drkF.act = 1;
 }
 // v3.91 b3: for the other units (glows, fog, figures, decals). The caller has its own fault guard. All say "nothing" while the darkness is
@@ -315,6 +327,7 @@ static int DrkPicture(void)
 static float DrkPitch(void) { return DrkPicture() ? g_drkNow.pitch : 0.0f; }              // 0 .. 1: how far into Pitch Black
 static float DrkGlow(int own) { return DrkPicture() ? DsGlow(&g_drkNow, own) : 1.0f; }    // lamp glow, haze, light sprites; own: the player's
 static float DrkFog(void) { return DrkPicture() ? g_drkNow.fog : 1.0f; }                  // the fogs' colour
+static int DrkSkyDone(void) { return g_drkSkyFrame == g_fxFrame; }  // v3.91.3 SKY: this picture's background is dimmed already
 
 #include "dark_mesh.inc"  // v3.91 MESH
 
@@ -357,17 +370,19 @@ static int DrkPart(const BYTE *part, int entry, int slot, BYTE *frame)  // 1 = o
     int pick[DS_LAMPS], n, kind, vs;
     HRESULT hr;
     DsStats st;
+    static const DsCarry s_none;
+    const DsCarry *const carry = g_drkCarryOut ? &s_none : &g_drkCarry;  // v3.92 L6
     if (!dev || dev != g_drkDev || !mtx || idx < 0 || idx > 0x7FFF) return 0;
     st = DrkPartStats(part);
     if (box) DsBox((const float *)(part + box), (const float *)(part + box + 16), world, mn, mx);
     if (box && DsOutside(g_drkRoom.home, mn, mx)) st.flat = DS_SHINES;  // the street in the window
-    kind = DsKind(&g_drkNow, &g_drkCarry, box ? mn : NULL, box ? mx : NULL), vs = kind * DRK_VS + slot;  // v3.91 PITCH
+    kind = DsKind(&g_drkNow, carry, box ? mn : NULL, box ? mx : NULL), vs = kind * DRK_VS + slot;  // v3.91 PITCH
     if (!g_drkVsA[vs] && !DrkMake(dev, entry, slot, kind)) {
         g_drkF.act = 0;  // (this picture goes on as the game's)
         return 0;
     }
     n = DsPick(g_drkF.lamp, g_drkF.n, box ? mn : NULL, box ? mx : NULL, kind != DS_K_PITCH && (st.flat || slot), pick);  // (a lit part has its lamps' light in it: they count)
-    DsConstsK(kind, s_c, (const float *)(mtx + 64 * idx), world, &g_drkNow, &st, g_drkF.lamp, pick, n, &g_drkCarry);
+    DsConstsK(kind, s_c, (const float *)(mtx + 64 * idx), world, &g_drkNow, &st, g_drkF.lamp, pick, n, carry);
     hr = ((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, kDsFirst[kind], s_c[kDsFirst[kind] - DS_P0], kDsRows[kind]);
     if (!FAILED(hr) && FAILED(hr = ((DrkDw_t)VT(dev, DRKV_SETVS))(dev, g_drkVsA[vs])))
         memset(g_drkVsA, 0, sizeof g_drkVsA), g_drkDev = NULL;  // v3.91 DFIX: a new device at the old one's address does not know them: made anew
@@ -377,6 +392,7 @@ static int DrkPart(const BYTE *part, int entry, int slot, BYTE *frame)  // 1 = o
         return 0;
     }
     DrmBind(dev, part, slot, frame);  // v3.91 MESH: the finer copy of a part with big triangles
+    if (g_drkLpPart) g_drkLpPart(dev, part, slot, frame, (const float(*)[4])s_c[2], box ? mn : NULL, box ? mx : NULL);  // v3.92 L6
     if (n > g_drkF.most) g_drkF.most = n;
     ++g_drkF.ours;
     return 1;
@@ -394,6 +410,7 @@ static int DrkPartOn(const BYTE *part, int entry, int slot, BYTE *frame)
             if (timed) QueryPerformanceCounter(&a);
             r = DrkPart(part, entry, slot, frame);
             if (timed) QueryPerformanceCounter(&z), g_drkF.ticks += z.QuadPart - a.QuadPart;
+            if (r && g_drkF.parts == 1 && g_drkSky) g_drkSky(DEV);  // v3.91.3 SKY: (our shader is set, nothing of this picture is drawn yet)
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         r = 0;

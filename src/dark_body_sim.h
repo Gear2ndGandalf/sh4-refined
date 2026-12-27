@@ -9,6 +9,7 @@
 //   a placed candle                    at Low .. Ultra it gives the figure its light back (f = 1); at Pitch Black there is none to give back:
 //                                      a point light instead
 //   the carried light                  a point light at every step; 55 % on the player and what is in the hand (she stands beside the flame)
+//   v3.91.3 FILL: what floor and walls throw back of the player's own lights: a little ambient light in their colour (DrbFillOf, DrbAmbient)
 #ifndef DARK_BODY_SIM_H
 #define DARK_BODY_SIM_H
 #include "dark_sim.h"
@@ -16,6 +17,8 @@
 #define DRB_MID 80.0f        // from a figure's place (its feet; y points down) to its middle
 #define DRB_SELF 0.62f       // the carried light on who carries it (v3.91.2: the lantern's strength fell with its longer reach (kLanGain); her own body stays as bright as in v3.91.1; was .55)
 #define DRB_NEAR 0.35f       // a point light is full to this share of its reach: the game's a / d + b is then nearest to (1 - d^2 / r^2)^2
+#define DRB_FILL 0.60f       // v3.91.3 FILL: this share of the own light on who carries it comes back from the room, on all sides alike
+#define DRB_FILL_OTHER 0.5f  // ... and so much of that on another figure in the same light
 #define DRB_CANDLES 3        // at most so many candles light one figure (the game takes four point lights: one is left for the lantern)
 typedef struct { float p[3], rgb[3], n, r; } DrbLight;       // place, colour x strength, full to, gone at
 
@@ -71,7 +74,29 @@ static float DrbCarryPool(const DsCarry *c, const float *p)  // (1 - d^2 / r^2)^
     d = DrbDist(c->p, p) / c->r, q = 1.0f - d * d;
     return q > 0.0f ? q * q : 0.0f;
 }
-typedef struct { float f, shine; int n; DrbLight l[1 + DRB_CANDLES]; } DrbFigure;
+typedef struct { float f, shine; int n; DrbLight l[1 + DRB_CANDLES]; float fill[3]; } DrbFigure;  // v3.91.3 FILL: + fill
+// v3.91.3 FILL: the light that comes back from the room at p. The lantern at every step (lit: it lights this figure), candle and Torch as far as Pitch
+// Black goes (before it they give the figure its own light back, f). The brightest of each colour counts, so two flames are not twice as bright
+static void DrbFillOf(const DsLook *l, const DsLamp *lamp, int n, const DsCarry *c, int lit, const float *p, int self, float *fill)
+{
+    const float share = DRB_FILL * DRB_SELF * (self ? 1.0f : DRB_FILL_OTHER), pitch = DsSat(l->pitch), q = lit ? DrbCarryPool(c, p) : 0.0f;
+    int i, k;
+    for (k = 0; k < 3; ++k) fill[k] = q > 0.0f ? share * q * c->rgb[k] : 0.0f;
+    for (i = 0; pitch > 0.0f && i < n; ++i) {
+        const float s = lamp[i].own && lamp[i].s > 0.0f ? share * pitch * DsPool(&lamp[i], p) / lamp[i].s : 0.0f;
+        for (k = 0; s > 0.0f && k < 3; ++k) if (s * lamp[i].rgb[k] > fill[k]) fill[k] = s * lamp[i].rgb[k];
+    }
+}
+// v3.91.3 FILL: a figure's ambient light: the game's x f, and at least the fill: what is there already is not added to. The fill does not ask how much light
+// the game gives in this room: it is the player's own light that comes back, and she has to be seen in every room
+static void DrbAmbient(const float *game, float f, const float *fill, float *out)
+{
+    int k;
+    for (k = 0; k < 3; ++k) {
+        out[k] = game[k] * f;
+        if (fill[k] > out[k]) out[k] = fill[k];
+    }
+}
 // all for one figure. own candles: lamp[first .. first + count - 1]; self: the player's own model or what is in the hand
 static void DrbFigureOf(const DsLook *l, const DsLamp *lamp, int n, int first, int count, const DsCarry *c, const float *feet, int self, DrbFigure *o)
 {
@@ -83,6 +108,7 @@ static void DrbFigureOf(const DsLook *l, const DsLamp *lamp, int n, int first, i
     o->f = DrbFactor(l, lamp, n, p);
     k = DrbCarryPool(c, p) * (self ? DRB_SELF : 1.0f);
     if (DrbAim(c->p, c->r, c->rgb, k, p, &o->l[0])) o->n = 1, lit = k * DsMax3(c->rgb[0], c->rgb[1], c->rgb[2]);
+    DrbFillOf(l, lamp, n, c, o->n, p, self, o->fill);  // v3.91.3 FILL
     for (i = first; pitch > 0.0f && i < first + count && i < n; ++i) {
         const float q = DsPool(&lamp[i], p);
         if (!lamp[i].own || !(q > 0.0f)) continue;

@@ -575,23 +575,37 @@ static void StwThingSeen(const BYTE *part)  // a part that is about to be drawn:
         for (j = 0; j < 4; ++j) in->in[4 * k + j] = (float)inv[4 * j + k];
     }
 }
-static int StwThingLevel(const BYTE *part, float *lo, float *hi)  // how far this thing is gone: 0 there .. 255; its box in the world
+static int StwObjectBig(int root)  // v3.91.3 WALL: all parts of this object together are as large as a wall
+{
+    float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
+    int i, k, some = 0;
+    for (i = 0; i < g_stwWorld.w.ni; ++i) {
+        const SeeInst *const in = &g_stwWorld.w.inst[i];
+        if (in->id != SHOW_THING0 + root) continue;
+        for (k = 0, some = 1; k < 3; ++k) lo[k] = in->lo[k] < lo[k] ? in->lo[k] : lo[k], hi[k] = in->hi[k] > hi[k] ? in->hi[k] : hi[k];
+    }
+    return some && ShowBigBox(lo, hi);
+}
+static int StwThingLevel(const BYTE *part, float *lo, float *hi, int *big)  // how far this thing is gone: 0 there .. 255; its box in the world; v3.91.3 WALL: *big: how far the large one is gone that it is, or hangs on
 {
     const int at = *(const int *)(part + 0x14);
     float w[16];
     int i, level = 0;
+    *big = 0;
     if (!at || !StwToWorld(STW_MAT, w)) return 0;
     StwWorldBox((const float *)(part + at), w, lo, hi);
     if (StwHers(lo, hi)) return 0;
     for (i = 0; i < STW_MESHES; ++i)
         if (g_stwWorld.mesh[i].part == part) {
             if (g_stwWorld.root[i] >= 0) level = g_stwShow.level[SHOW_THING0 + g_stwWorld.root[i]];
+            if (level && StwObjectBig(g_stwWorld.root[i])) *big = level;
             break;
         }
     // a door, a picture on a wall that goes: with it (nothing small: an item before the wall stays)
-    if (level < 255 && (hi[1] - lo[1] > 120.0f || hi[0] - lo[0] > 120.0f || hi[2] - lo[2] > 120.0f)) {
+    if (*big < 255 && (hi[1] - lo[1] > 120.0f || hi[0] - lo[0] > 120.0f || hi[2] - lo[2] > 120.0f)) {
         const int hung = ShowHung(&g_stwShow, g_stwWorld.grp, lo, hi);
         if (hung > level) level = hung;
+        if (hung > *big) *big = hung;
     }
     return level;
 }

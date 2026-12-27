@@ -650,11 +650,13 @@ static void DofFreeOld(const char *why)  // our targets of an older device: rele
     }
 }
 // 0x402E0D, chained: the device reset 0x402CD0 is about to release its own DEFAULT objects and Reset
+static void StlFree(void);  // v3.91.3 WALL: walls_layer.inc
 static void *g_dofSurfDev;  // v3.61 V361-002: declared here (DofSurfaces' cache, below) so the reset can forget it
 static void __cdecl DofBeforeReset(void)
 {
     MfDeviceReset();  // v3.87 M2: the floating menu's living picture gives the game's list pointer back (menulive.inc)
     g_dofSurfDev = NULL;  // v3.61 V361-002: a Reset may keep the device pointer but change the back-buffer / depth-stencil formats: check them again
+    StlFree();        // v3.91.3 WALL: the faint layer's targets are DEFAULT, too (guarded there)
     InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: a capture taken before a reset is never filled (its mesh buffers may be gone)
     __try {
         if (g_dofDev == DEV) DofFreeAll("device reset");
@@ -2759,6 +2761,7 @@ static void FogFrame(void *dev);
 static void FogGridVisit(void);  // v3.84 FIX1 F8: fog.inc (the light grid's arm cleared at every pass of this hook)
 static void FogFail(const char *why);
 static void FogCrvOff(void);  // fix round 2 (Codex p2 P2-1): fog.inc (the exported curve "no fog" at every pass, before any early return)
+static void StlLate(void);  // v3.91.3 WALL: walls_layer.inc (included later)
 static void BmMarkFrame(void *dev);  // v3.62 HB362: bodymask.inc (included later): the bodies' stencil marks for the enemy bars
 static int g_bmFaults;               // v3.62 HB362: bodymask.inc (the same)
 static void __cdecl DofFrameC(void)
@@ -2787,6 +2790,7 @@ static void __cdecl DofFrameC(void)
         DofFail("a fault inside the frame", E_FAIL);
     }
     PvvEnd();  // v3.86 PV2
+    StlLate();  // v3.91.3 WALL: walls that hide her, as one faint layer (its own fault guard); behind the fog and the blur, before the marks
     BgPop();
     InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: the captures of this frame are used up (an in-between picture: stale)
     BgPush(BGC_ITEMS);  // v3.60 FQ360: Item Shine's see-through marks, here before the light grid (items.inc SpMarkFrame)

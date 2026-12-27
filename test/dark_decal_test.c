@@ -61,6 +61,7 @@ static DWORD IniGet(const char *s, const char *k, const char *d, char *o, DWORD 
 #define GetPrivateProfileStringA IniGet
 #include "../src/dark.inc"
 static void LanFrame(void) {}
+static float g_fogK;  // v3.91.3 SKY: fog.inc's
 #include "../src/dark_decal.inc"
 
 static BYTE *Load(const char *f, unsigned *len)
@@ -279,6 +280,28 @@ int main(int argc, char **argv)
     g_drkCarry.on = 1, g_drkCarry.r = 450, g_drkCarry.p[0] = 0, g_drkCarry.p[1] = -80, g_drkCarry.p[2] = 700, g_drkCarry.rgb[0] = 1.0f, g_drkCarry.rgb[1] = .7f, g_drkCarry.rgb[2] = .4f;
     g_draws = 0, Pool(0x42), Pool(0x44), Pool(0x48), Lit(1, NULL, 0, &g_drkCarry);
     T((g_draw[1].v[0].c & 0xFFFFFF) != 0 && (g_draw[1].v[0].c & 0xFFFFFF) != (g_ref[1].v[0].c & 0xFFFFFF), "the lantern lights it a little: %08lX", g_draw[1].v[0].c);
+    // v3.91.3 SKY: dust and the Water Prison's rain in the lantern's light: all of it with Fog Off, a quarter under a fog of ours; blood keeps its own
+    {
+        static const DWORD kAir[2] = { 0x437ED9, 0x43CD6F };
+        float at[3], h[4], w[3];  // the pool's first corner on the PS2's screen, as a batch holds it
+        int m;
+        Corner(0, w);
+        for (m = 0; m < 4; ++m) h[m] = w[0] * g_view[m] + w[1] * g_view[4 + m] + w[2] * g_view[8 + m] + g_view[12 + m];
+        for (m = 0; m < 3; ++m) at[m] = h[m] / h[3];
+        at[0] -= (float)(0x800 - ((int(__cdecl *)(void))0x55A0C0)() / 2), at[1] -= (float)(0x800 - ((int(__cdecl *)(void))0x55A0D0)() / 2);
+        for (i = 0; i < 2; ++i) {
+            DWORD all, q, h, ref;
+            int j;
+#define AIR(site, k) (g_fogK = (k), Batch(0x40606060), memcpy((void *)0x12F6DE0, at, 12), DrcFlush((site) + 5, 0x44, 2), M(0x12F6DF0))
+            all = AIR(kAir[i], 0), h = AIR(kAir[i], .5f), q = AIR(kAir[i], 1), ref = AIR(0x43043A, 1), g_fogK = 0;
+            T(all == ref && (all & 0xFFFFFF), "%06lX: with Fog Off as the blood there: %08lX, %08lX", kAir[i], all, ref);
+            for (j = 0; j < 24; j += 8) {
+                const int a = (int)(all >> j & 255), b = (int)(q >> j & 255), c = (int)(h >> j & 255);
+                T(abs(4 * b - a) <= 4 && abs(8 * c - 5 * a) <= 8, "%06lX under a fog: %d of %d, half way %d", kAir[i], b, a, c);
+            }
+            T(q >> 24 == 0x80, "how much it covers stays");
+        }
+    }
     // a torch in her hand, far away: black
     {
         BYTE *s = (BYTE *)0x12E4280;
@@ -313,6 +336,23 @@ int main(int argc, char **argv)
         }
         T(base || half > 4, "it eases (%d pictures between)", half);
         T(Same(), "Off again: the game's colours");
+    }
+
+    // JOIN: dust under a fog of ours at Low .. Ultra: less, the darker the sky is there; Fog Off and blood: the game's
+    for (i = 1; i < DS_PITCH && !base; ++i) {
+        char w[2] = { (char)('0' + i), 0 };
+        static const DWORD kAir[2] = { 0x437ED9, 0x43CD6F };
+        int j, k;
+        Settle(w), Picture();
+        for (j = 0; j < 2; ++j) for (k = 0; k < 3; ++k) {
+            const float fog = .5f * (float)k, want = 200 * (1 - .75f * fog * (1 - kDsLook[i].fog));
+            DWORD c;
+            g_fogK = fog, Batch(0x40646464), DrcFlush(kAir[j] + 5, 0x44, 2), c = M(0x12F6DF0);
+            T(c >> 24 == 0x80 && fabsf((float)(c & 255) - want) <= 1 && (k || c == 0x80C8C8C8), "step %u, %06lX, fog %.1f: %08lX, wanted %.0f", i, kAir[j], fog, c, want);
+            Batch(0x40646464), DrcFlush(0x43043A + 5, 0x44, 2);
+            T(M(0x12F6DF0) == 0x80C8C8C8, "step %u: blood stays the game's: %08lX", i, M(0x12F6DF0));
+        }
+        g_fogK = 0;
     }
 
     // 6. the lamps outside the window: every step; a blend or a space we do not know: left alone

@@ -33,14 +33,14 @@ int main(void)
     for (s = 0; s < 6; ++s) {
         DsCarry c = { 1, { 300, -90, 0 }, 450, { .8f, .6f, .5f } };
         DsLook l = kDsLook[DS_LOW + s % 5];
-        float was[3] = { 0 };
+        float was[4] = { 0 };
         if (s == 5) l = DsMix(&kDsLook[DS_ULTRA], &kDsLook[DS_PITCH], .5f);
         for (i = 0; i <= 700; ++i) {
-            float now[3] = { 0 };
+            float now[4] = { 0 };
             p[0] = -1000 + 3.0f * i, p[2] = 20;
-            DrbFigureOf(&l, lamp, 4, 2, 2, &c, p, 0, &w), now[0] = w.f, now[1] = w.shine;
+            DrbFigureOf(&l, lamp, 4, 2, 2, &c, p, 0, &w), now[0] = w.f, now[1] = w.shine, now[3] = w.fill[0];  // v3.91.3 FILL: + fill
             for (k = 0; k < w.n; ++k) { const float at[3] = { p[0], p[1] - DRB_MID, p[2] }; now[2] += w.l[k].rgb[0] * DrbGameFade(&w.l[k], DrbDist(w.l[k].p, at)); }
-            for (k = 0; i && k < 3; ++k) T(fabsf(now[k] - was[k]) < .04f, "look %d, place %f, value %d: %f after %f", s, p[0], k, now[k], was[k]);
+            for (k = 0; i && k < 4; ++k) T(fabsf(now[k] - was[k]) < .04f, "look %d, place %f, value %d: %f after %f", s, p[0], k, now[k], was[k]);
             memcpy(was, now, sizeof was);
         }
     }
@@ -62,6 +62,39 @@ int main(void)
         c.r = 0, DrbFigureOf(&kDsLook[DS_PITCH], lamp, 0, 0, 0, &c, p, 0, &w), T(!w.n, "no reach");
         c.r = 700, c.p[1] = nan_, DrbFigureOf(&kDsLook[DS_PITCH], lamp, 0, 0, 0, &c, p, 0, &w), T(!w.n && w.shine == 0, "no place");
         c.p[1] = 0, c.rgb[1] = nan_, DrbFigureOf(&kDsLook[DS_PITCH], lamp, 0, 0, 0, &c, p, 0, &w), T(!w.n, "no colour");
+    }
+    // v3.91.3 FILL: what the room throws back: a share of the light on her, in its colour, at every step; half on others, fading with the distance; none without light
+    {
+        DsCarry c = { 1, { 0, -DRB_MID, 0 }, 1300, { .8f, .6f, .5f } };
+        const float game[3] = { .3f, .28f, .35f }, dim[3] = { 0, .02f, .04f };
+        float o[3], z[3], last = 9;
+        p[0] = p[1] = p[2] = 0;
+        for (s = DS_LOW; s <= DS_PITCH; ++s) {
+            DrbFigureOf(&kDsLook[s], lamp, 0, 0, 0, &c, p, 1, &w), DrbFigureOf(&kDsLook[s], lamp, 0, 0, 0, &c, p, 0, &v);
+            for (k = 0; k < 3; ++k) T(fabsf(w.fill[k] - DRB_FILL * DRB_SELF * c.rgb[k]) < 1e-5f && fabsf(v.fill[k] - DRB_FILL_OTHER * w.fill[k]) < 1e-5f, "step %d: %f, others %f", s, w.fill[k], v.fill[k]);
+        }
+        for (i = 0; i <= 20; ++i) {
+            p[0] = 80.0f * i, DrbFigureOf(&kDsLook[DS_PITCH], lamp, 0, 0, 0, &c, p, 0, &v);
+            T(v.fill[0] <= last && (v.fill[0] > 0) == (p[0] < 1300), "at %f: %f after %f", p[0], v.fill[0], last), last = v.fill[0];
+        }
+        p[0] = 0, c.on = 0, DrbFigureOf(&kDsLook[DS_PITCH], lamp, 0, 0, 0, &c, p, 1, &v), T(!v.fill[0] && !v.fill[1] && !v.fill[2], "no light, no fill"), c.on = 1;
+        c.rgb[1] = (float)sqrt(-1.0 * (rand() >= 0)), DrbFigureOf(&kDsLook[DS_PITCH], lamp, 0, 0, 0, &c, p, 1, &v), T(v.fill[0] == 0 && v.fill[1] == 0, "a colour that is none"), c.rgb[1] = .6f;
+        // a Torch or candle at hand: at Pitch Black only (before it f gives the light back); two of them, and the lantern with them, are no brighter than the brightest
+        for (k = 0; k < 2; ++k) lamp[k] = L(20, -DRB_MID, 0, 400, 1, 1), memcpy(lamp[k].rgb, kDsCandleRgb, 12);
+        DrbFigureOf(&kDsLook[DS_PITCH], lamp, 1, 0, 0, &none, p, 1, &v), T(fabsf(v.fill[0] - DRB_FILL * DRB_SELF * kDsCandleRgb[0]) < 1e-5f, "the Torch: %f", v.fill[0]);
+        f = v.fill[0], DrbFigureOf(&kDsLook[DS_PITCH], lamp, 2, 0, 2, &none, p, 1, &v), T(v.fill[0] == f, "two flames: %f, one %f", v.fill[0], f);
+        DrbFigureOf(&kDsLook[DS_PITCH], lamp, 2, 0, 2, &c, p, 1, &v), T(fabsf(v.fill[0] - w.fill[0]) < 1e-5f, "with the lantern: %f", v.fill[0]);
+        DrbFigureOf(&kDsLook[DS_ULTRA], lamp, 2, 0, 2, &none, p, 1, &v), T(!v.fill[0] && v.f == 1, "Ultra: f does it");
+        lamp[0].own = 0, DrbFigureOf(&kDsLook[DS_PITCH], lamp, 1, 0, 0, &none, p, 1, &v), T(!v.fill[0], "a lamp of the room: none");
+        // the ambient: without fill the game's x f to the bit; a lower step never darker than a higher one; at Pitch Black the fill itself, however dark the room is
+        memset(z, 0, sizeof z);
+        for (s = DS_LOW; s <= DS_PITCH; ++s) { DrbAmbient(game, kDsLook[s].b, z, o); for (k = 0; k < 3; ++k) T(o[k] == game[k] * kDsLook[s].b, "no fill: %f", o[k]); }
+        for (i = 0; i < 3; ++i) {
+            const float *const g = i == 2 ? z : i ? dim : game;
+            float up[3] = { 0 };
+            for (s = DS_PITCH; s >= DS_LOW; --s) for (DrbAmbient(g, kDsLook[s].b, w.fill, o), k = 0; k < 3; ++k) T(o[k] >= up[k] && o[k] >= w.fill[k], "room %d, step %d, colour %d: %f after %f", i, s, k, o[k], up[k]), up[k] = o[k];
+            DrbAmbient(g, 0, w.fill, o), T(!memcmp(o, w.fill, 12), "room %d: %f %f %f", i, o[0], o[1], o[2]);
+        }
     }
     // self-lit parts: people as their highlights, objects as the world's lamps, whatever light is near
     for (s = DS_OFF; s <= DS_PITCH; ++s) {

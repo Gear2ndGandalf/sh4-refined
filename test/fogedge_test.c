@@ -11,15 +11,26 @@
 #ifndef FD_W
 #define FD_W 160
 #endif
+#ifndef FD_SLICE
 #define FD_SLICE "out/fogedge_slice.h"
+#endif
 #define main fogdraw_main
 #include "fogdraw_test.c"
 #undef main
+#if !defined(SKY_B2)  // (v3.91.2, to see the dust's test fail)
+#define DSK_SUNK
+#include "../src/dark_sim.h"
+#include "../src/dark_decal_sim.h"
+#endif
+#ifndef DD_AIR_FOG
+#define DD_AIR_FOG 1.0f
+#endif
 #ifndef FOG_END_N  // (v3.91.1, to see the test fail)
 #define BEFORE 1
 #endif
 static float g_ew[H][W];
 static int g_own[H][W][3];
+static int g_dust, g_dkZero;  // v3.91.3 SKY: levels of the game's drifting dust lying on every pixel; the sky was dimmed before the room
 typedef struct { const char *name; unsigned stage, room; int clear; float fog[4]; float wall; } PlaceT;  // wall: what b0's probe gave for the sky
 #define NPL 4  // the last: a room in a black void (w0 = w1)
 static const PlaceT kPlace[NPL] = {
@@ -88,7 +99,7 @@ static void Pic(unsigned stage, unsigned room, unsigned clear, float wall, int t
     memset(&cf, 0, sizeof cf), cf.yh = 0.4f, cf.gs = 1, cf.ty = &tt, cf.gain = lk.noise ? lut.gain : 1.0f;
     for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
         g_z[y][x] = g_ew[y][x] > 0 ? p22 + p32 / g_ew[y][x] : 0;
-        for (k = 0; k < 3; ++k) g_fb[y][x][k] = own ? g_own[y][x][k] : 0;
+        for (k = 0; k < 3; ++k) g_fb[y][x][k] = (own ? g_own[y][x][k] : 0) + g_dust;
     }
     holeW = FogHoleW(wall, 1, pw);
     g_fogDrkK = dark;
@@ -96,7 +107,10 @@ static void Pic(unsigned stage, unsigned room, unsigned clear, float wall, int t
     {
         const FogSkyT *const s = FogSkyOf(stage, room);
         memset(&g_fogEnd, 0, sizeof g_fogEnd);
-        if (s) g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = 1, g_fogEnd.dark = dark, g_fogEnd.rgb = own ? clear : 0, holeW = FOG_HOLE_ALL;
+        if (s) g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = 1, g_fogEnd.dark = dark, g_fogEnd.rgb = own || g_dkZero ? clear : 0, holeW = FOG_HOLE_ALL;
+#ifdef DSK_SUNK
+        g_fogEnd.sunk = g_dkZero;
+#endif
 #ifdef EDGE_A  // (to compare: only the sky takes every slice, the game's own fog alone under ours)
         g_fogEnd.w0 = g_fogEnd.w1, g_fogEnd.k = 0;
 #endif
@@ -119,6 +133,59 @@ static int Edge(int glow, float farW, float *at)
     for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) if (g_ew[y][x] > (glow ? 1000.0f : farW))
         for (k = 0; k < 3; ++k) { const int d = g_fb[y][x][k] - g_fs[y][x][k], e = glow || d > 0 ? d : -d; if (e > m) m = e, *at = g_ew[y][x]; }
     return m;
+}
+// v3.91.3 SKY: the game's drifting dust (AmbientFxDraw 0x437D40) lies on the picture before the fog: 8 levels on a black house and on the black sky beside it.
+// The shipped FogDraw over it, every kind, density and place, at each step of the Darkness: how far do house and sky end apart by the dust (with it less without
+// it)? Pitch Black: x DUST_LEFT first, what dark_decal_sim.h leaves of it under a fog. v3.91.2: the "sky sinks" quad wiped it off the sky alone
+#define DUST 8
+#ifdef DSK_SUNK
+#define DUST_LEFT DD_AIR_FOG
+#else
+#define DUST_LEFT 1.0f
+#endif
+static void DustPic(int pl, int ty, int den, float dk, int cam, int dust, float p22, float p32)
+{
+    static const float kPitch[5] = { -0.25f, 0.0f, 0.12f, 0.30f, 0.50f };
+    g_dust = dust, g_dkZero = 1;
+    Pic(kPlace[pl].stage, kPlace[pl].room, kPlace[pl].clear * 0x10101u, kPlace[pl].wall, ty, den, 0, FOGX_NONE, dk, 850, 0.6f, kPitch[cam], 437, 0, p22, p32);
+    g_dust = g_dkZero = 0;
+}
+static void TestDust(float p22, float p32)
+{
+    static const float kPitch[5] = { -0.25f, 0.0f, 0.12f, 0.30f, 0.50f }, kDk[5] = { 0, .06f, .20f, .42f, .70f };
+    static float z[H][W];
+    static int pic[4][H][W];
+    int pl, ty, den, cam, s, i, x, worst[5], sky, brt, bare;
+    unsigned same = 2166136261u;
+    for (pl = 0; pl < NPL; ++pl) for (ty = FTY_MIST; ty <= FTY_CUSTOM; ++ty) {
+        memset(worst, 0, sizeof worst), sky = brt = bare = 0;
+        for (den = 0; den < FOGW_N; ++den) for (cam = 0; cam < 5; ++cam) for (s = 0; s < 5; ++s) {
+            const int d = (int)(DUST * (1 - (1 - DUST_LEFT) * (1 - kDk[s])) + .5f);  // (dark_decal_sim.h DdAir)
+            if (s ? den != 1 || cam != 1 : cam != 1 && cam != 3) continue;
+            for (i = 0; i < 4; ++i) {  // things with dust, sky with dust, things, sky
+                Scene(pl, kPitch[cam]);
+                if (i & 1) memset(g_ew, 0, sizeof g_ew);
+                DustPic(pl, ty, den, kDk[s], cam, i < 2 ? d : 0, p22, p32);
+                for (x = 0; x < W * H; ++x) pic[i][0][x] = (&g_fb[0][0][0])[3 * x];
+            }
+            Scene(pl, kPitch[cam]), memcpy(z, g_ew, sizeof z);
+            for (x = 0; x < W * H; ++x) if ((&z[0][0])[x] > 300) {
+                const int a = pic[0][0][x] - pic[2][0][x], b = pic[1][0][x] - pic[3][0][x], e = abs(a - b);
+                worst[s] = e > worst[s] ? e : worst[s];
+                if (!s) brt = max(brt, pic[0][0][x]), sky = max(sky, pic[1][0][x]), bare = max(bare, pic[3][0][x]);
+            }
+        }
+        // the Darkness off: one number over every picture, to compare with v3.91.2's (NOTES_SKY.md)
+        for (den = 0; den < FOGW_N; ++den) {
+            Scene(pl, 0), Pic(kPlace[pl].stage, kPlace[pl].room, kPlace[pl].clear * 0x10101u, kPlace[pl].wall, ty, den, 0, FOGX_NONE, 1.0f, 850, 0.6f, 0, 437, 1, p22, p32);
+            for (x = 0; x < W * H * 3; ++x) same = (same ^ (unsigned)(&g_fb[0][0][0])[x]) * 16777619u;
+        }
+        printf("%-42s %-12s dust on a thing against the sky: Pitch Black %d levels (thing at most %d, sky %d); Ultra %d, High %d, Medium %d, Low %d\n", kPlace[pl].name, kFtyName[ty], worst[0], brt, sky, worst[1], worst[2], worst[3], worst[4]);
+        CHECK(!bare, "%s, %s: in Pitch Black nothing but black where nothing is drawn: %d", kPlace[pl].name, kFtyName[ty], bare);
+        CHECK(worst[0] <= 2, "%s, %s: in Pitch Black the dust shows a thing before the sky: %d levels", kPlace[pl].name, kFtyName[ty], worst[0]);
+        CHECK(worst[1] <= 3 && worst[2] <= 4, "%s, %s: the same at Ultra and High: %d, %d levels", kPlace[pl].name, kFtyName[ty], worst[1], worst[2]);
+    }
+    printf("with the Darkness off: %08X\n", same);
 }
 static void TestEdges(float p22, float p32)
 {
@@ -245,11 +312,13 @@ int main(int argc, char **argv)
         if (!fi || fread(h, 4, 8, fi) != 8 || fread(g_ew, 4, W * H, fi) != W * H || fread(q, 3, W * H, fi) != W * H) return 2;
         fclose(fi);
         for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) for (k = 0; k < 3; ++k) g_own[y][x][k] = q[y][x][2 - k];  // (the device: b g r)
+        g_dkZero = atoi(argv[7]) < 100;  // v3.91.3 SKY: (the scene's sky is dimmed already)
         Pic((unsigned)h[0], (unsigned)h[1], (unsigned)h[2], h[3], atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), FOGX_NONE, atoi(argv[7]) / 100.0f, h[4], h[5], h[6], h[7], 1, p22, p32);
         for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) for (k = 0; k < 3; ++k) q[y][x][2 - k] = (unsigned char)(g_fb[y][x][k] < 0 ? 0 : g_fb[y][x][k] > 255 ? 255 : g_fb[y][x][k]);
         fi = fopen(argv[3], "wb"), fwrite(q, 3, W * H, fi), fclose(fi);
         return g_fail != 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "dust")) { TestDust(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.91.3 SKY: build_fogdust_test.cmd
 #ifndef BEFORE
     TestRooms();
     TestMistEnd(p22, p32);

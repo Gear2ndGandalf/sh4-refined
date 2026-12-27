@@ -219,6 +219,9 @@ static BYTE *Lamp(int i, float x, float y, float z, float c, float range)
 }
 static void Candle(int on, float x, float y, float z) { BYTE *e = (BYTE *)0x10A28E0; *(int *)e = on ? 2 : 0, *(float *)(e + 16) = x, *(float *)(e + 20) = y, *(float *)(e + 24) = z, M(0x10A1EB4) = on ? 1 : 0; }
 static double Mean(int ch) { double s = 0; int k, i, c = 0; for (k = 0; k < g_draws; ++k) if (g_draw[k].mode >= 2) for (i = 0; i < g_draw[k].nv; ++i, ++c) s += g_out[g_draw[k].at + i][ch]; return c ? s / c : 0; }
+// v3.91.3 FILL: the light from the lantern itself without what comes from all sides alike: every part less its darkest vertex. And the darkest places: the side away
+// from it (the mean of the darkest vertex of each part)
+static double Aimed(int back) { double s = 0; int k, i, c = 0; for (k = 0; k < g_draws; ++k) if (g_draw[k].mode >= 2) { const float (*const o)[4] = (const float (*)[4])g_out + g_draw[k].at; float m = 9; for (i = 0; i < g_draw[k].nv; ++i) if (o[i][0] < m) m = o[i][0]; if (back) s += m, ++c; else for (i = 0; i < g_draw[k].nv; ++i, ++c) s += o[i][0] - m; } return c ? s / c : 0; }
 static double Most(void) { double s = 0; int k, i, c; for (k = 0; k < g_draws; ++k) for (i = 0; i < g_draw[k].nv; ++i) for (c = 0; c < 3; ++c) if (g_out[g_draw[k].at + i][c] > s) s = g_out[g_draw[k].at + i][c]; return s; }
 // every vertex: this picture = the game's x f (self-lit parts x shine)
 static void Scaled(float f, float shine, int line, const char *what)
@@ -259,7 +262,7 @@ int main(void)
 {
     unsigned len, i;
     int k, have[6] = { 0 };
-    double a, b, c;
+    double a, b, c, d, e;
     BYTE *exe = Load("sh4.exe", &len), before[4][6];
     DWORD fileSum;
     if ((ULONG_PTR)g_arena > 0x400000 || (ULONG_PTR)g_arena + sizeof g_arena < 0x13E0000) { printf("FAIL: the block for the game lies at %p\n", (void *)g_arena); return 1; }
@@ -354,17 +357,29 @@ int main(void)
     // 5. the carried light: added at every step, 55 % on who carries it and on the weapon in the hand, never in the table
     M(0x10A0F20 + 0x1B0) = 0;
     g_lantern.on = 1, g_lantern.p[0] = 60, g_lantern.p[1] = -95, g_lantern.p[2] = 120, g_lantern.r = 700, g_lantern.rgb[0] = .8f, g_lantern.rgb[1] = .6f, g_lantern.rgb[2] = .5f;
-    STEP(DS_PITCH), Frame(&g_fig), a = Mean(0);
+    STEP(DS_PITCH), Frame(&g_fig), a = Mean(0), d = Aimed(0), e = Aimed(1);
     T(a > .1 && fabs(Mean(1) / a - .75) < .01 && Slots() == 3, "Pitch Black: the lantern lights a monster: %f", a);
-    M(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)&g_fig, Frame(&g_fig), T(fabs(Mean(0) / a - DRB_SELF) < .005, "... her own body %f of that", Mean(0) / a);
-    Place(&g_weapon, 0, 0, 0), *(void **)(g_weapon.m + 0x50) = &g_fig, Frame(&g_weapon), T(fabs(Mean(0) / a - DRB_SELF) < .005, "... and what hangs on it %f", Mean(0) / a);
+    M(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)&g_fig, Frame(&g_fig), T(fabs(Aimed(0) / d - DRB_SELF) < .005, "... her own body %f of that", Aimed(0) / d);
+    // v3.91.3 FILL: seen from behind nobody who carries the lantern is black; the figure beside her a little less bright there; her lit side stays the brighter one
+    b = Aimed(1), T(b > .05 && b < .6 * Mean(0) + .4 * Most(), "the side away from the lantern: %f (all of her %f, the brightest %f)", b, Mean(0), Most());
+    T(e > .02 && e < .75 * b, "... of another figure in the same light: %f of %f", e, b);
+    T(MF(0xF4E6D0)[0] == .30f && MF(0xF4E6D0)[1] == .28f && MF(0xF4E6D0)[2] == .35f, "the ambient is the game's again"), Ref(), Frame(&g_fig), T(Same(), "... and the next picture the same");
+    g_lantern.rgb[0] *= .5f, g_lantern.rgb[1] *= .5f, g_lantern.rgb[2] *= .5f, Frame(&g_fig), T(fabs(Aimed(1) / b - .5) < .02, "half the flame, half of it: %f", Aimed(1) / b), g_lantern.rgb[0] *= 2, g_lantern.rgb[1] *= 2, g_lantern.rgb[2] *= 2;
+    g_lantern.on = 0, Frame(&g_fig), T(Most() == 0, "the lantern out: black: %f", Most()), g_lantern.on = 1;
+    g_lantern.p[2] = 2000, Frame(&g_fig), T(Most() == 0, "far from the light: black: %f", Most()), g_lantern.p[2] = 120;
+    STEP(DS_OFF), Frame(&g_fig), Ref();
+    for (k = DS_ULTRA; k >= DS_LOW; --k) { STEP(k), Frame(&g_fig), T(Aimed(1) >= b - 1e-6, "step %d is not darker there than Pitch Black: %f, %f", k, Aimed(1), b); }
+    STEP(DS_PITCH), MF(0x13D6224)[0] = MF(0x13D6224)[1] = MF(0x13D6224)[2] = .05f, Frame(&g_fig), c = Aimed(1), i = (unsigned)g_outN, memcpy(g_tmp, g_out, sizeof g_out);
+    MF(0x13D6224)[0] = MF(0x13D6224)[1] = MF(0x13D6224)[2] = .30f, Frame(&g_fig), T(c > .05 && Aimed(1) == c && i == (unsigned)g_outN && !memcmp(g_tmp, g_out, 16 * (size_t)i), "the same in a dim room (ambient .05) as in a bright one (.30): %f, %f", c, Aimed(1));
+    MF(0x13D6224)[1] = .28f, MF(0x13D6224)[2] = .35f, Frame(&g_fig);
+    Place(&g_weapon, 0, 0, 0), *(void **)(g_weapon.m + 0x50) = &g_fig, Frame(&g_weapon), T(fabs(Aimed(0) / d - DRB_SELF) < .005 && fabs(Aimed(1) - b) < 1e-3, "... and what hangs on it %f", Aimed(0) / d);
     g_drkCarrier = g_fig.m, M(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)&g_weapon, Frame(&g_fig);  // v3.91.2 LANT2: a cutscene: the scene's figure carries it
-    T(fabs(Mean(0) / a - DRB_SELF) < .005, "a cutscene: who carries it there %f", Mean(0) / a);
+    T(fabs(Aimed(0) / d - DRB_SELF) < .005 && fabs(Aimed(1) - b) < 1e-3, "a cutscene: who carries it there %f", Aimed(0) / d);
     g_drkCarrier = NULL, Frame(&g_fig); T(fabs(Mean(0) / a - 1) < .005, "... play again: another figure is another figure %f", Mean(0) / a);
     M(0x10A0F20 + 0x1B0) = 0;
     for (i = 0; i < 32; ++i) T(!((BYTE *)0x12E4280)[0xC0 * i + 0xB8], "nothing in the game's table");
     STEP(DS_HIGH), Frame(&g_fig), b = Mean(0), g_lantern.on = 0, Frame(&g_fig), c = Mean(0);
-    T(fabs(b - c - a) < .02 * a, "High: the same light on top: %f + %f = %f", c, a, b);
+    T(b - c < 1.01 * a && b - c > .7 * a && b > a, "High: the same light on top, what comes back from the room only as far as it is missing: %f + %f = %f", c, a, b);
     SCALED(.14f, .14f, "High without it again");
     g_lantern.on = 1, g_lantern.p[0] = 900, Frame(&g_fig), SCALED(.14f, .14f, "out of its reach: as without it"), g_lantern.p[0] = 60;
     for (i = 0; i < 12; ++i) Lamp((int)i, 200.0f + 10 * i, -250, 100, .1f, 900);  // a full draw module
@@ -440,6 +455,12 @@ int main(void)
             T(g_c[1][0] == 1, "c1 is white again");
         }
         g_lantern.on = 1, M(0x12E4170) = (DWORD)(ULONG_PTR)g_bank, Place(&g_fig, 0, 0, 0), STEP(DS_OFF), Frame(&g_fig), Ref(), STEP(DS_HIGH);
+    }
+    // v3.91.3 FILL: a fault while her ambient light is ours: it is put back
+    {
+        static __declspec(align(16)) float dir[12];
+        MF(0xF4E6D0)[0] = MF(0xF4E6D0)[1] = MF(0xF4E6D0)[2] = .30f, ++g_fxFrame, DrbBefore(g_fig.m), DrbDir(dir, 0);
+        T(g_drb.on && MF(0xF4E6D0)[0] != .30f, "(ours: %f)", MF(0xF4E6D0)[0]), DrbDie("in the test"), T(MF(0xF4E6D0)[0] == .30f && MF(0xF4E6D0)[2] == .30f && !g_drb.on, "a fault: the ambient is back"), g_drbFault = 0;
     }
     // 8. a fault of ours: said once, the game's drawing from then on
     M(0x10A0F20 + 0x1B0) = 1, *(DWORD *)(g_fig.m + 0x50) = 0x44, k = g_anoms;

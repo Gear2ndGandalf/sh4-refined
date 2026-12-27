@@ -15,14 +15,18 @@
 // A picture: the first part drawn works out which groups go (StwFrame). Then for each part, when the game is about to draw it (its textures, buffers,
 // shader and states are set, also the Darkness's own):
 //   * none of its groups goes: the game's own draw, untouched. All of them are gone: no draw;
-//   * else its triangles are drawn from an index list of ours, sorted by group: those that stay; and those that are on their way in a fine pattern
-//     (marked in stencil bit 0x80 first, taken away behind it). The game's indices and every state go back.
+//   * else its triangles are drawn from an index list of ours, sorted by group: those that stay. The game's indices and every state go back.
+// v3.91.3 WALL: what is on its way, and walls and things as large as a wall that are "gone", are drawn late as one faint layer: walls_layer.inc.
+// Without it (SeeThroughFaint=0, a device that refuses) what is on its way is drawn in a fine pattern (marked in stencil bit 0x80 first, taken away
+// behind it) and then goes completely, as in v3.91.2. Spirit Vision and Memo Sketch: at once and completely, always.
 // Any doubt (no list, a part that is not what we read, a refusal, a fault) = the game's own draw of the whole part.
 #include "walls_sim.h"
 #include "walls_see.h"
 #include "walls_group.h"
 #include "walls_show.h"
 static int DrkRoomStands(void);  // dark.inc
+static void StlFrame(void *dev, int act, int look), StlFree(void);  // v3.91.3 WALL: walls_layer.inc
+static int g_stlOn;
 
 static volatile LONG g_stwMode = STW_WIDE;  // the row
 static LONG g_stwSnapMode = STW_WIDE;       // as Options opened
@@ -81,6 +85,7 @@ static const struct { DWORD va; BYTE b[5]; } kStwOuter[2] = { { 0x42490E, { 0xE8
 typedef HRESULT(STDMETHODCALLTYPE *StwDip_t)(void *, DWORD, UINT, UINT, UINT, UINT);
 enum { STWV_DIP = 71, STWV_MAKEIB = 24, STWV_SETIDX = 85, STWV_GETIDX = 86, STWB_LOCK = 11, STWB_UNLOCK = 12 };
 static HRESULT __stdcall StwDip(const BYTE *part, void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims);
+static void (*g_stwFaded)(const BYTE *part, int room);  // v3.92 L6: lantern_pass.inc (NULL while it is off): this part, or groups of it, are on their way
 // The game's call with the part before its arguments. StwDip takes them all off the stack, as the device's function does; it keeps ebx, esi, edi, ebp,
 // and nothing else lives across that call in the game's code.
 static __declspec(naked) void hkStwPlain(void)  // 4246A2: edi = the part
@@ -152,6 +157,7 @@ static void StwApply(void)
         else LogAnomaly("see through walls", "%08lX is no longer ours: left as it is", kStwSite[k].va);
     g_stwIn = g_stwReady = 0, g_stwF.act = g_stwF.view = 0, g_stwF.fromOk = 0;
     StwWorldDrop();
+    StlFree();  // v3.91.3 WALL
     LogV("see through walls: the game's own bytes are back at 004246A2 / 004247E6");
 }
 
@@ -199,6 +205,7 @@ static void StwFrame(void *dev, const BYTE *cam, const float *m)  // m: world ->
     SeeView *const v = &g_stwF.v;
     int k;
     g_stwF.frame = g_fxFrame, g_stwF.act = g_stwF.view = g_stwF.fromOk = 0;
+    StlFrame(dev, 0, 0);  // v3.91.3 WALL
     memcpy(g_stwF.m, m, sizeof g_stwF.m), memcpy(g_stwF.feet, feet, sizeof g_stwF.feet);
     if (fresh) g_stwF.cuts = 0;
     if (!StwShown(eye) || !_finite(feet[0] + feet[1] + feet[2])) return;  // a cut-scene, a fixed view, first person, Room 302, a peephole
@@ -245,6 +252,7 @@ static void StwFrame(void *dev, const BYTE *cam, const float *m)  // m: world ->
     if (!SeeAimAt(v, kStwWide[g_stwMode])) return;  // too near, or she is not before the eye
     g_stwF.look = StwLook();
     g_stwF.act = ShowStep(&g_stwWorld.w, v, &g_stwShow, g_stwWorld.grp, g_stwWorld.ng, g_stwMode == STW_WIDE, dt);
+    StlFrame(dev, g_stwF.act, g_stwF.look);  // v3.91.3 WALL
 }
 
 // ---------------------------------------------------------------- the device
@@ -328,6 +336,7 @@ static int StwDevReady(void *dev)  // 1 = this device can do it
         g_stwDev = dev, g_stwDevOk = 1;
         StwTexFree();
         StwSplitsFree();
+        StlFree();  // v3.91.3 WALL
     }
     if (!g_stwDevOk) return 0;
     // (each picture that needs it: a Reset may change the format)
@@ -361,9 +370,21 @@ static int StwDevReady(void *dev)  // 1 = this device can do it
     return 1;
 }
 
+#include "walls_layer.inc"  // v3.91.3 WALL
+
 // ---------------------------------------------------------------- one part
-static struct { StwPart *room; int level; float lo[3], hi[3]; } g_stwPart;  // the part at hand: the room's (its groups say what goes), or a thing: how far it is gone, its box
+static struct { StwPart *room; int level, big; float lo[3], hi[3]; } g_stwPart;  // the part at hand: the room's (its groups say what goes), or a thing: how far it is gone, its box
 static int StwEff(int level) { return g_stwF.look ? level >= 128 ? 255 : 0 : level; }  // (Spirit Vision, Memo Sketch: at once)
+static int StwPartLevel(const BYTE *part)  // the part at hand -> g_stwPart; how far it (or the first of its groups that goes) is gone
+{
+    int k;
+    g_stwPart.level = g_stwPart.big = 0, g_stwPart.room = StwPartOf(part);
+    if (g_stwPart.room) {
+        const StwPart *const q = g_stwPart.room;
+        for (k = 0; k < q->runs && !g_stwPart.level; ++k) g_stwPart.level = StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[k].group));
+    } else g_stwPart.level = StwEff(StwThingLevel(part, g_stwPart.lo, g_stwPart.hi, &g_stwPart.big)), g_stwPart.big = StwEff(g_stwPart.big);
+    return g_stwPart.level;
+}
 static int StwWants2(const BYTE *part)
 {
     void *const dev = DEV;
@@ -377,20 +398,16 @@ static int StwWants2(const BYTE *part)
     if (!g_stwF.view) return 0;
     StwThingSeen(part);
     if (!g_stwF.act) return 0;
-    g_stwPart.level = 0, g_stwPart.room = StwPartOf(part);
-    if (g_stwPart.room) {
-        const StwPart *const q = g_stwPart.room;
-        for (k = 0; k < q->runs && !g_stwPart.level; ++k) g_stwPart.level = StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[k].group));
-    } else g_stwPart.level = StwEff(StwThingLevel(part, g_stwPart.lo, g_stwPart.hi));
-    if (!g_stwPart.level) return 0;
+    if (!StwPartLevel(part)) return 0;
     if (++g_stwF.cuts > g_stwRoomCut) g_stwRoomCut = g_stwF.cuts;
     return 1;
 }
 static int StwWants(const BYTE *part)  // 1 = something of this part goes, 0 = the game's own draw
 {
-    if (g_stwBusy || g_stwFault || g_dofHfGameHeld) return 0;  // (g_dofHfGameHeld: dof.inc draws the lists again for the walls' depth: whole)
+    if (g_stwBusy || g_stwFault) return 0;
+    if (g_dofHfGameHeld && (!g_stlOn || !g_stwIn || !g_stwF.act || g_stwF.frame != g_fxFrame)) return 0;  // (dof.inc draws the lists again for the walls' depth: whole ...
     __try {
-        return StwWants2(part);
+        return g_dofHfGameHeld ? StwPartLevel(part) != 0 : StwWants2(part);  // ... v3.91.3 WALL: but what goes in this picture gets no depth there either)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int s_n;
         g_stwF.act = g_stwF.view = g_stwReady = 0;
@@ -449,9 +466,14 @@ static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT p
     StwPart *const q = g_stwPart.room;
     const StwRun *run;
     const StwSplit *s;
-    int i, k, all = 1, n;
+    int i, k, all = 1, n, faint = 0;
     memset(&g_stwKeep, 0, sizeof g_stwKeep);
     if (!q) {  // a thing: all of it
+        if (g_stlOn) {  // v3.91.3 WALL
+            const int a = StlStays(g_stwPart.level, g_stwPart.big);
+            if (a && !g_dofHfGameHeld && StlTake(dev, type, low, nv)) StlPiece(at, prims, a);
+            return 1;
+        }
         if (g_stwPart.level >= 255) return 1;
         if (!StwVeil(dev, g_stwPart.lo, g_stwPart.hi, g_stwPart.level)) return 0;
         if (SUCCEEDED(dip(dev, type, low, nv, at, prims))) return 1;
@@ -461,14 +483,15 @@ static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT p
     for (i = 0; i < q->runs; ++i) {
         const int l = g_stwWorld.now_[i] = (BYTE)StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[i].group));
         if (l < 255) all = 0;
+        else if (g_stlOn && !g_dofHfGameHeld && ShowBig(&g_stwShow, g_stwWorld.grp, q->run[i].group)) faint = 1;
     }
-    if (all) return 1;
-    if (type != 5 || low || at) return 0;
-    if (!(s = StwSplitOf(dev, q, nv, prims + 2))) return 0;
+    if (all && !faint) return 1;
+    if (type != 5 || low || at) return all;
+    if (!(s = StwSplitOf(dev, q, nv, prims + 2))) return all;
     run = s->run, n = q->runs;
-    if (FAILED(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &g_stwKeep.ib, &g_stwKeep.base))) return 0;
+    if (FAILED(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &g_stwKeep.ib, &g_stwKeep.base))) return all;
     g_stwKeep.ib_ = 1;
-    if (FAILED(((DofSetIdx_t)VT(dev, STWV_SETIDX))(dev, s->ib, 0))) return 0;
+    if (FAILED(((DofSetIdx_t)VT(dev, STWV_SETIDX))(dev, s->ib, 0))) return all;
     for (i = 0; i < n; i = k) {  // what stays; neighbours in one draw
         int c = 0;
         for (k = i; k < n && !g_stwWorld.now_[k]; ++k) c += run[k].n;
@@ -477,6 +500,12 @@ static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT p
             return 0;
         }
         if (k == i) ++k;
+    }
+    if (g_stlOn) {  // v3.91.3 WALL: the rest late, as one faint layer; what cannot be written down is gone
+        if (!g_dofHfGameHeld && StlTake(dev, 4, 0, nv))
+            for (i = 0; i < n; ++i)
+                if (g_stwWorld.now_[i]) StlPiece(3u * (UINT)run[i].at, (UINT)run[i].n, StlStays(g_stwWorld.now_[i], ShowBig(&g_stwShow, g_stwWorld.grp, run[i].group)));
+        return 1;
     }
     for (i = 0; i < n; ++i) {  // what is on its way: all groups that are equally far (sixteen steps) together
         const int l = g_stwWorld.now_[i];
@@ -508,6 +537,7 @@ static HRESULT __stdcall StwDip(const BYTE *part, void *dev, DWORD type, UINT lo
 {
     int done = 0;
     if (StwWants(part)) {
+        if (g_stwFaded && !g_dofHfGameHeld) g_stwFaded(part, g_stwPart.room != NULL);  // v3.92 L6
         g_stwBusy = 1;
         __try {
             __try {
@@ -552,11 +582,13 @@ static const float *StwSightFrom(const float *eye, int *both)
 static void StwReadIni(int atInit)  // camera.inc CamReadIni
 {
     char b[32];
-    int known, v, missing = 0;
+    int known, v, k, missing = 0;
     if (atInit) {
         char was[8];
         missing = !g_iniFallback && !GetPrivateProfileStringA("Camera", "SeeThrough", "", was, sizeof was, g_iniPath);
         IniStr("Camera", "SeeThrough", b, sizeof b);
+        k = GetPrivateProfileIntA("Camera", "SeeThroughFaint", 25, g_iniPath);  // v3.91.3 WALL (hidden): percent of a wall that stay, 0 = it goes completely
+        g_stlFaint = g_iniFallback ? 25 : k < 0 ? 0 : k > 60 ? 60 : k;
     } else if (g_iniFallback) return;
     else GetPrivateProfileStringA("Camera", "SeeThrough", kStwName[g_stwMode], b, sizeof b, g_iniPath);
     v = StwModeOfText(b, &known);
