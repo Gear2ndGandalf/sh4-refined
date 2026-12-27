@@ -86,6 +86,13 @@ static void Tri(const BYTE *v0, const BYTE *v1, const BYTE *v2, int tex4)
                 if (g_cop[k] == 4) sh *= Smp(g_noiseTC, tu, tv);
             }
         }
+        if (g_rs[171] == 5 || g_rs[171] == 3) {  // v3.93.1 MIST: MAX; REVSUBTRACT with SRCALPHA, ONE
+            for (k = 0; k < 3; ++k) {
+                const int v = (int)(CH(k0, 8 * k) * (g_rs[171] == 5 ? 1.0 : al) + 0.5), was = g_fb[y][x][k];
+                g_fb[y][x][k] = g_rs[171] == 5 ? max(was, v) : max(was - v, 0);
+            }
+            continue;
+        }
         for (k = 0; k < 3; ++k) g_fb[y][x][k] = (int)(g_fb[y][x][k] * (1 - al) + (CH(k0, 8 * k) * s + CH(k1, 8 * k) * u + CH(k2, 8 * k) * v) * sh * al + 0.5);
     }
 }
@@ -146,8 +153,10 @@ static DWORD g_mStage = 3, g_mRoom = 1, g_mColl;
 static int g_mRoomN = 100, g_mPhase;
 static LARGE_INTEGER g_dofQf;
 static LONGLONG g_clock;
+static DWORD g_mModel, g_mModel2;  // v3.93.1 MIST: the room's model and its extra one
 static void *Mem(DWORD a)
 {
+    if (a == 0xFD6C5C || a == 0xFD6C70) return a == 0xFD6C5C ? (void *)&g_mModel : (void *)&g_mModel2;
     return a == 0xF4E720 ? (void *)g_mV : a == 0xF4E760 ? (void *)g_mP : a == 0x10A0F60 ? (void *)g_mFeet : a == 0xFD5A90 ? (void *)&g_mStage : a == 0xFD5A94 ? (void *)&g_mRoom :
            a == 0x12F6D70 ? (void *)&g_mColl : a == 0xFD6C80 ? (void *)&g_mRoomN : (void *)&g_mPhase;
 }
@@ -541,15 +550,17 @@ static int StFrame(int ty, int den, float x, float z, float dt, int shaded, floa
 // the world height (up from the lower floor) where the mist on the left wall at depth z has thinned to half: from the picture
 static float StTop(float z)
 {
-    float h, most = 0, a = 0, was = 0, air = 0;
+    float h, most = 0, a = 0, was = 0, air = 0, v[5] = { 0 };
+    int n;
     int pass;
     for (pass = 0; pass < 2; ++pass)
-        for (h = 4; h < 1700; h += 4) {
+        for (h = 4, n = 0; h < 1700; h += 4) {
             const float p[3] = { -899.0f, -h, z }, w = StView(p, 2), x = (0.5f + 0.5f * StView(p, 0) / w * g_mP[0]) * W, y = (0.5f + 0.5f * StView(p, 1) / w / ST_TAN) * H;
             if (!(w > 1) || x < 1 || x >= W - 1 || y < 1 || y >= H - 1 || fabsf(g_stW[(int)y][(int)x] - w) > 0.04f * w) continue;
-            was = a, a = (float)g_fb[(int)y][(int)x][0];
+            // v3.93.1 MIST: a mean over 20 units (a row of the picture is about 16): one level more or less moved the height by a whole row, 144 or 160
+            v[n++ % 5] = (float)g_fb[(int)y][(int)x][0], was = a, a = n < 5 ? (float)g_fb[(int)y][(int)x][0] : (v[0] + v[1] + v[2] + v[3] + v[4]) / 5;
             if (!pass) most = a > most && h < 60 ? a : most, air = h < 700 ? a : air;  // (air: the distance fog alone, over the layer)
-            else if (h > 8 && was >= 0.5f * (most + air) && a < 0.5f * (most + air)) return h;
+            else if (h > 8 && was >= 0.5f * (most + air) && a < 0.5f * (most + air)) return h - 8;
         }
     return -1;
 }

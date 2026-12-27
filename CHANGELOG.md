@@ -4,6 +4,32 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.93.1 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline. Repairs after the first play of v3.93.0.
+
+**Lantern (Darkness at Pitch Black)**
+- You are no longer a black shape beside your own lantern: its shadow falls on the room, not on the people in it.
+- The lantern is held further out, about an arm's length to the side and in front. Your shadow is much narrower and more of the room is lit.
+- In cutscenes people and doors are lit where they really stand; so far they stayed black.
+- In cutscenes the light reaches further when the camera looks at somebody far from the one who carries it, as in the first meeting with Cynthia. In a few shots the carrier stands too far away; those stay dark.
+- The experimental light of its own (`[ScreenEffects] LanternPass=1`) works with dgVoodoo2 now. So far it switched itself off after a second, and it costs much less time.
+
+**Low Mist**
+- Mist on a roof or an upper floor can be seen from below, as a band over its edge.
+- Mist no longer hangs in the empty sky or lies on machines, and it covers the whole floor around cars and other things. More than half of the rooms have a better map of where mist lies.
+- The line where the water ends, outside the Water Prison, no longer shows with Low Mist and the other fogs.
+
+**See Through Walls**
+- The very faint trace of a wall that hides you (since v3.91.3) never appeared with dgVoodoo2: the wall went completely. It appears now. If you like it better without, set `[Camera] SeeThroughFaint=0`.
+- With the Stock renderer, room parts could be drawn wrong after a wall had faded. Repaired.
+
+**Lens Strength** reads Low, Medium, High (it was Low, Normal, High). A saved "Normal" is read as Medium and looks the same; presets and packs with the old word keep working.
+
+**Good to know**
+- The floor close to the lantern is up to 3 percent brighter than before.
+- Seen very steeply from below, the end of a mist band can look slightly wavy.
+
 ## v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 New, not yet tested in game: built and tested offline.

@@ -24,6 +24,7 @@ int main(void)
     int i, k;
     CK(LENS_N == 5 && !strcmp(kLensName[LENS_RAIN], "Rain") && !strcmp(kLensName[LENS_CRACKS], "Cracks"), "the row's order");
     CK(kLensStrength[0] == 0.6f && kLensStrength[1] == 1.0f && kLensStrength[2] == 1.4f, "the three strengths");
+    CK(!strcmp(kLensStrName[0], "Low") && !strcmp(kLensStrName[1], "Medium") && !strcmp(kLensStrName[2], "High"), "their words");  // v3.93.1 NAMES
     CK(LensStrFromNoise("Low") == LENSS_LOW && LensStrFromNoise("normal") == LENSS_NORMAL && LensStrFromNoise("High") == LENSS_HIGH &&
        LensStrFromNoise("very high") == LENSS_HIGH && LensStrFromNoise("Ultra") == LENSS_HIGH && LensStrFromNoise("") == LENSS_NORMAL &&
        LensStrFromNoise("nonsense") == LENSS_NORMAL && LensStrFromNoise(NULL) == LENSS_NORMAL, "the strength of the old Rain");

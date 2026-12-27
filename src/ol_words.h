@@ -864,8 +864,8 @@
 #define OLW_GRAIN_LENS_STRENGTH_D                    "How strong the Lens Effect is."  /* Effects > Film Grain / Lens Strength */
 #define OLW_GRAIN_LENS_STRENGTH_V_LOW                "Low"  /* Effects > Film Grain / Lens Strength */
 #define OLW_GRAIN_LENS_STRENGTH_VD_LOW               "Low: a fainter Lens Effect."  /* Effects > Film Grain / Lens Strength / Low */
-#define OLW_GRAIN_LENS_STRENGTH_V_NORMAL             "Normal"  /* Effects > Film Grain / Lens Strength */
-#define OLW_GRAIN_LENS_STRENGTH_VD_NORMAL            "Normal: the Lens Effect as made."  /* Effects > Film Grain / Lens Strength / Normal */
+#define OLW_GRAIN_LENS_STRENGTH_V_MEDIUM             "Medium"  /* Effects > Film Grain / Lens Strength */
+#define OLW_GRAIN_LENS_STRENGTH_VD_MEDIUM            "Medium: the Lens Effect as made."  /* Effects > Film Grain / Lens Strength / Medium */
 #define OLW_GRAIN_LENS_STRENGTH_V_HIGH               "High"  /* Effects > Film Grain / Lens Strength */
 #define OLW_GRAIN_LENS_STRENGTH_VD_HIGH              "High: a stronger Lens Effect."  /* Effects > Film Grain / Lens Strength / High */
 #define OLW_SHADOWS_SHADOWS_L                        "Shadows"  /* Effects > Shadows / Shadows */
@@ -2622,8 +2622,8 @@
     X('D', OLW_GRAIN_LENS_STRENGTH_D, "OLW_GRAIN_LENS_STRENGTH_D") \
     X('V', OLW_GRAIN_LENS_STRENGTH_V_LOW, "OLW_GRAIN_LENS_STRENGTH_V_LOW") \
     X('D', OLW_GRAIN_LENS_STRENGTH_VD_LOW, "OLW_GRAIN_LENS_STRENGTH_VD_LOW") \
-    X('V', OLW_GRAIN_LENS_STRENGTH_V_NORMAL, "OLW_GRAIN_LENS_STRENGTH_V_NORMAL") \
-    X('D', OLW_GRAIN_LENS_STRENGTH_VD_NORMAL, "OLW_GRAIN_LENS_STRENGTH_VD_NORMAL") \
+    X('V', OLW_GRAIN_LENS_STRENGTH_V_MEDIUM, "OLW_GRAIN_LENS_STRENGTH_V_MEDIUM") \
+    X('D', OLW_GRAIN_LENS_STRENGTH_VD_MEDIUM, "OLW_GRAIN_LENS_STRENGTH_VD_MEDIUM") \
     X('V', OLW_GRAIN_LENS_STRENGTH_V_HIGH, "OLW_GRAIN_LENS_STRENGTH_V_HIGH") \
     X('D', OLW_GRAIN_LENS_STRENGTH_VD_HIGH, "OLW_GRAIN_LENS_STRENGTH_VD_HIGH") \
     X('L', OLW_SHADOWS_SHADOWS_L, "OLW_SHADOWS_SHADOWS_L") \
@@ -4130,7 +4130,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_BREATH, OLW_GRAIN_LENS_EFFECT_VD_BREATH) \
     X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_CRACKS, OLW_GRAIN_LENS_EFFECT_VD_CRACKS) \
     X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_LOW, OLW_GRAIN_LENS_STRENGTH_VD_LOW) \
-    X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_NORMAL, OLW_GRAIN_LENS_STRENGTH_VD_NORMAL) \
+    X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_MEDIUM, OLW_GRAIN_LENS_STRENGTH_VD_MEDIUM) \
     X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_HIGH, OLW_GRAIN_LENS_STRENGTH_VD_HIGH) \
     X("shadows", "Shadows", OLW_SHADOWS_SHADOWS_D, OLW_SHADOWS_SHADOWS_V_OFF, OLW_SHADOWS_SHADOWS_VD_OFF) \
     X("shadows", "Shadows", OLW_SHADOWS_SHADOWS_D, OLW_SHADOWS_SHADOWS_V_ON, OLW_SHADOWS_SHADOWS_VD_ON) \

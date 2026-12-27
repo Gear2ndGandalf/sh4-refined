@@ -203,6 +203,8 @@ static HRESULT STDMETHODCALLTYPE DvCreatePs(Dev *d, const DWORD *code, DWORD *h)
 static HRESULT STDMETHODCALLTYPE DvSetPsc(Dev *d, DWORD i, const void *p, DWORD n) { ++d->calls; memcpy(d->s.psc[i], p, 16 * n); return S_OK; }
 static HRESULT STDMETHODCALLTYPE DvGetPsc(Dev *d, DWORD i, void *p, DWORD n) { if (d->failGetPsc) return E_FAIL; memcpy(p, d->s.psc[i], 16 * n); return S_OK; }
 __declspec(dllimport) UINT WINAPI timeBeginPeriod(UINT);
+static HRESULT STDMETHODCALLTYPE DvSetIx(Dev *d, void *b, UINT n) { (void)d, (void)b, (void)n; return S_OK; }
+static HRESULT STDMETHODCALLTYPE DvGetIx(Dev *d, void **b, UINT *n) { (void)d; *b = NULL, *n = 0; return S_OK; }
 static HRESULT STDMETHODCALLTYPE DvNone(void) { printf("an unexpected device call\n"); ExitProcess(3); }
 
 static Dev g_devs[64];
@@ -216,6 +218,7 @@ static Dev *NewDev(void)
     g_devVt[3] = (void *)DvTcl, g_devVt[20] = (void *)DvCreateTex, g_devVt[40] = (void *)DvSetVp, g_devVt[41] = (void *)DvGetVp;
     g_devVt[50] = (void *)DvSetRs, g_devVt[51] = (void *)DvGetRs, g_devVt[60] = (void *)DvGetTex, g_devVt[61] = (void *)DvSetTex;
     g_devVt[62] = (void *)DvGetTss, g_devVt[63] = (void *)DvSetTss, g_devVt[72] = (void *)DvDrawUp, g_devVt[76] = (void *)DvSetVs;
+    g_devVt[85] = (void *)DvSetIx, g_devVt[86] = (void *)DvGetIx;  // v3.93.1 PASS: FxRestore names the indices again
     g_devVt[77] = (void *)DvGetVs, g_devVt[83] = (void *)DvSetStream, g_devVt[84] = (void *)DvGetStream, g_devVt[87] = (void *)DvCreatePs;
     g_devVt[88] = (void *)DvSetPs, g_devVt[89] = (void *)DvGetPs, g_devVt[91] = (void *)DvSetPsc, g_devVt[92] = (void *)DvGetPsc;
     g_texVt[1] = (void *)TxAddRef, g_texVt[2] = (void *)TxRelease, g_texVt[16] = (void *)TxLock, g_texVt[17] = (void *)TxUnlock;

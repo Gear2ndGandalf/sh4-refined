@@ -19,6 +19,10 @@ typedef HRESULT(STDMETHODCALLTYPE *LpaDipUp_t)(void *, DWORD, UINT, UINT, UINT, 
 typedef HRESULT(STDMETHODCALLTYPE *LpaDesc_t)(void *, UINT, FxSurfDesc8 *);
 typedef HRESULT(STDMETHODCALLTYPE *LpaTexLock_t)(void *, UINT, void *, const RECT *, DWORD);
 typedef HRESULT(STDMETHODCALLTYPE *LpaTexUnlock_t)(void *, UINT);
+typedef HRESULT(STDMETHODCALLTYPE *LpaMakeBuf_t)(void *, UINT, DWORD, DWORD, DWORD, void **);
+typedef HRESULT(STDMETHODCALLTYPE *LpaBufLock_t)(void *, UINT, UINT, BYTE **, DWORD);
+typedef HRESULT(STDMETHODCALLTYPE *LpaBufUnlock_t)(void *);
+enum { LPAV_MAKEVB = 23, LPAV_MAKEIB = 24, LPAV_BUFLOCK = 11, LPAV_BUFUNLOCK = 12 };
 enum { LPAV_CLEAR = 36, LPAV_DIP = 71, LPAV_DIPUP = 73, LPAV_DELETEPS = 90 };
 #define LPA_PARTS 384
 #define LPA_FIGS 24
@@ -72,7 +76,7 @@ static struct {
 } g_lpa = { NULL, { NULL, NULL }, 0, 0, 0, 0, 0, -1, -9 };
 static LpaPart g_lpaPart[LPA_PARTS];
 static __declspec(align(16)) LpaFig g_lpaFig[LPA_FIGS];
-static struct { void *dev, *map; DWORD vs, vsVol, ps; float *v; unsigned short *ix; } g_lpaRes;
+static struct { void *dev, *map; DWORD vs, vsVol, ps; float *v; unsigned short *ix; void *vb, *ib; int noBuf; } g_lpaRes;  // vb, ib: v3.93.1 PASS: the volume's, dynamic; noBuf: this device gives none
 static struct { int pictures, parts, draws, tris, sides, facets, figs, pieces; double ms, msMax; } g_lpaSt;  // this room's
 
 static const DWORD kLpaPs[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
@@ -234,18 +238,41 @@ static void LpaListDrop(void)
     }
     g_lpa.n = g_lpa.figs = g_lpa.camera = g_lpa.left = 0;
 }
+static void LpaBufDrop(void)  // v3.93.1 PASS: they are DEFAULT: a Reset fails while one of them lives (guarded: forgotten if their device is gone already)
+{
+    void *const b[2] = { g_lpaRes.vb, g_lpaRes.ib };
+    int i;
+    g_lpaRes.vb = g_lpaRes.ib = NULL;
+    __try {
+        for (i = 0; i < 2; ++i) if (b[i]) ((Release_t)VT(b[i], VT_RELEASE))(b[i]);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: a buffer of an older Direct3D device was gone already: forgotten");
+    }
+}
 static void LpaDevDrop(void *dev)  // before a Reset, and when the pass goes out: nothing of ours stays with the device
 {
     const DWORD vs[2] = { g_lpaRes.vs, g_lpaRes.vsVol }, ps = g_lpaRes.ps;
     void *const map = g_lpaRes.map;
     const int same = dev && g_lpaRes.dev == dev;
     LpaListDrop();
+    LpaBufDrop(), g_lpaRes.noBuf = 0;
     g_lpaRes.dev = g_lpaRes.map = NULL, g_lpaRes.vs = g_lpaRes.vsVol = g_lpaRes.ps = 0;
     if (!same) return;  // (a new device: the old one took them along)
     if (map) ((Release_t)VT(map, VT_RELEASE))(map);
     if (vs[0]) ((SpSetDW_t)VT(dev, DRKV_DELETEVS))(dev, vs[0]);
     if (vs[1]) ((SpSetDW_t)VT(dev, DRKV_DELETEVS))(dev, vs[1]);
     if (ps) ((SpSetDW_t)VT(dev, LPAV_DELETEPS))(dev, ps);
+}
+// v3.93.1 PASS: what was refused, for the log: the call, the device's answer, the numbers that matter. The first refusal of a picture is kept
+static struct { const char *call; HRESULT hr; char about[112]; } g_lpaNo;
+static volatile LONG g_lpaMenuQ;
+static int LpaNo(HRESULT hr, const char *call, const char *f, ...)  // always 0
+{
+    va_list a;
+    if (g_lpaNo.call) return 0;
+    va_start(a, f), _vsnprintf_s(g_lpaNo.about, sizeof g_lpaNo.about, _TRUNCATE, f, a), va_end(a);
+    g_lpaNo.hr = hr, g_lpaNo.call = call;
+    return 0;
 }
 static void LpaDie(const char *what)
 {
@@ -255,8 +282,15 @@ static void LpaDie(const char *what)
 }
 static void LpaFail(const char *what)  // refused, but nothing broken: the old way for a second; the third time for good
 {
+    const int refused = g_lpaNo.call != NULL;
+    char s[256];
     g_drkCarryOut = 0, g_lpa.skip = 30;
+    if (refused) _snprintf_s(s, sizeof s, _TRUNCATE, "%s: %s: %08lX (%s)", what, g_lpaNo.call, g_lpaNo.hr, g_lpaNo.about), what = s, g_lpaNo.call = NULL;  // v3.93.1 PASS
     if (DEV && DrkLost(DEV)) return;  // (it comes back)
+    if (refused && MfLive()) {  // v3.93.1 PASS: the floating menu draws its living picture: no reason to give play up
+        if (LogQuota(&g_lpaMenuQ, 10)) Log("lantern: light pass: %s, in the menu's living picture: not counted, lit the old way for a second", what);
+        return;
+    }
     if (++g_lpaBad >= LPA_BADMAX) LpaDie(what);
     else if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: %s (%d of %d): lit the old way for a second", what, g_lpaBad, LPA_BADMAX);
 }
@@ -265,28 +299,30 @@ static int LpaMake(void *dev)
     struct { int pitch; BYTE *bits; } lr;
     FxSurfDesc8 z;
     void *ds = NULL;
+    HRESULT hr;
     int x, y;
     if (g_lpaRes.dev == dev && g_lpaRes.map) return 1;
     LpaDevDrop(NULL);
     if (!g_lpaRes.v && !(g_lpaRes.v = (float *)malloc(12 * LP_VB))) return LpaDie("no memory for the volumes"), 0;
     if (!g_lpaRes.ix && !(g_lpaRes.ix = (unsigned short *)malloc(2 * LP_IB))) return LpaDie("no memory for the volumes"), 0;
     memset(&z, 0, sizeof z);
-    if (FAILED(((GetSurf_t)VT(dev, DOFVT_GETDS))(dev, &ds)) || !ds) return LpaFail("the depth buffer could not be asked"), 0;
+    if (FAILED(hr = ((GetSurf_t)VT(dev, DOFVT_GETDS))(dev, &ds)) || !ds) return LpaNo(hr, "GetDepthStencilSurface", "surface %p", ds), LpaFail("the depth buffer could not be asked"), 0;
     if (FAILED(((FxGetDesc_t)VT(ds, 8))(ds, &z))) z.fmt = 0;
     ((Release_t)VT(ds, VT_RELEASE))(ds);
     if (DofStencil8(z.fmt) != 1) return LpaDie("the depth buffer has no 8 stencil bits"), 0;
     g_lpaRes.dev = dev;
-    if (FAILED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, LP_MAP, LP_MAP, 1, 0, 21, 1 /*MANAGED*/, &g_lpaRes.map)) || !g_lpaRes.map) {
+    if (FAILED(hr = ((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, LP_MAP, LP_MAP, 1, 0, 21, 1 /*MANAGED*/, &g_lpaRes.map)) || !g_lpaRes.map) {
+        LpaNo(hr, "CreateTexture", "%d x %d, A8R8G8B8, managed", LP_MAP, LP_MAP);
         g_lpaRes.map = NULL;
         goto no;
     }
-    if (FAILED(((SpLock_t)VT(g_lpaRes.map, 16))(g_lpaRes.map, 0, &lr, NULL, 0))) goto no;
+    if (FAILED(hr = ((SpLock_t)VT(g_lpaRes.map, 16))(g_lpaRes.map, 0, &lr, NULL, 0))) { LpaNo(hr, "LockRect", "the light's picture"); goto no; }
     for (y = 0; y < LP_MAP; ++y)
         for (x = 0; x < LP_MAP; ++x) ((DWORD *)(lr.bits + y * lr.pitch))[x] = LpMapTexel(x, y);
     ((SpUnlock_t)VT(g_lpaRes.map, 17))(g_lpaRes.map, 0);
-    if (FAILED(((DrkCreate_t)VT(dev, DRKV_CREATEVS))(dev, kLpaDecl, kLpaVs, &g_lpaRes.vs, 0))) { g_lpaRes.vs = 0; goto no; }
-    if (FAILED(((DrkCreate_t)VT(dev, DRKV_CREATEVS))(dev, kLpaDeclVol, kLpaVsVol, &g_lpaRes.vsVol, 0))) { g_lpaRes.vsVol = 0; goto no; }
-    if (FAILED(((FxCreatePs_t)VT(dev, FXV_CREATEPS))(dev, kLpaPs, &g_lpaRes.ps))) { g_lpaRes.ps = 0; goto no; }
+    if (FAILED(hr = ((DrkCreate_t)VT(dev, DRKV_CREATEVS))(dev, kLpaDecl, kLpaVs, &g_lpaRes.vs, 0))) { g_lpaRes.vs = 0, LpaNo(hr, "CreateVertexShader", "the light"); goto no; }
+    if (FAILED(hr = ((DrkCreate_t)VT(dev, DRKV_CREATEVS))(dev, kLpaDeclVol, kLpaVsVol, &g_lpaRes.vsVol, 0))) { g_lpaRes.vsVol = 0, LpaNo(hr, "CreateVertexShader", "the volume"); goto no; }
+    if (FAILED(hr = ((FxCreatePs_t)VT(dev, FXV_CREATEPS))(dev, kLpaPs, &g_lpaRes.ps))) { g_lpaRes.ps = 0, LpaNo(hr, "CreatePixelShader", "the light"); goto no; }
     return 1;
 no:
     LpaDevDrop(dev);
@@ -309,7 +345,7 @@ static int LpaFrame(void *dev)
 {
     const int phase = *(volatile int *)0xFD5C20;
     LpaListDrop();
-    g_lpa.frame = g_fxFrame;
+    g_lpa.frame = g_fxFrame, g_lpaNo.call = NULL;
     if (g_lpaOff || !g_lpaIn) return 0;
     if (g_lpa.job && !LpaSameRoom()) LpaRoomDrop();
     LpaRoomStart();
@@ -335,6 +371,7 @@ static void LpaPartSeen(void *dev, const BYTE *part, int lit, const BYTE *frame,
 {
     const BYTE *const mtx = *(const BYTE *const *)0xED882C;
     LpaPart *q;
+    HRESULT hr;
     int i, k, bad = 0;
     if (g_lpaOff || !g_lpaIn || g_dofHfGameHeld || g_lpa.frame != g_fxFrame || g_lpa.passed == g_fxFrame) return;  // (after the pass: other units draw the rooms again)
     for (k = 0; k < 2 && g_lpa.wait >= 0; ++k)
@@ -349,17 +386,17 @@ static void LpaPartSeen(void *dev, const BYTE *part, int lit, const BYTE *frame,
     memset(q, 0, sizeof *q);
     q->part = part, q->nv = *(const int *)(frame - (lit ? 0x1C : 0x10)), q->ni = *(const int *)(frame - (lit ? 0x18 : 0x0C));
     memcpy(q->w, w, sizeof q->w);
-    if (FAILED(((FxPsc_t)VT(dev, FXV_GETVSC))(dev, 0, q->c, 11))) bad = 1;
-    for (i = 0; i < LPA_NRS; ++i) if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kLpaPartRs[i], &q->rs[i]))) bad = 1;
-    for (i = 0; i < LPA_NTSS; ++i) if (FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kLpaPartTss[i], &q->tss[i]))) bad = 1;
+    if (FAILED(hr = ((FxPsc_t)VT(dev, FXV_GETVSC))(dev, 0, q->c, 11))) bad = 1, LpaNo(hr, "GetVertexShaderConstant", "c0 .. c10 of a part");
+    for (i = 0; i < LPA_NRS; ++i) if (FAILED(hr = ((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kLpaPartRs[i], &q->rs[i]))) bad = 1, LpaNo(hr, "GetRenderState", "state %lu of a part", kLpaPartRs[i]);
+    for (i = 0; i < LPA_NTSS; ++i) if (FAILED(hr = ((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kLpaPartTss[i], &q->tss[i]))) bad = 1, LpaNo(hr, "GetTextureStageState", "stage 0, state %lu of a part", kLpaPartTss[i]);
     if (!g_lpa.camera && !*(const DWORD *)0xED8400 && !*(const int *)0xF28E20) {  // drawn in the room's own space: its matrix is the camera
-        if (FAILED(((Viewport_t)VT(dev, FXV_GETVP))(dev, &g_lpa.vp))) bad = 1;
+        if (FAILED(hr = ((Viewport_t)VT(dev, FXV_GETVP))(dev, &g_lpa.vp))) bad = 1, LpaNo(hr, "GetViewport", "the room's");
         memcpy(g_lpa.cam, q->c[7], sizeof g_lpa.cam), g_lpa.camera = !bad;
     }
     if (q->tss[0] != 4 /*MODULATE*/ || (q->rs[1] && q->rs[2] != 5 /*SRCALPHA*/ && q->rs[2] != 2 /*ONE*/)) return;  // (its baked light is not used, or it takes light away: nothing to add)
-    if (FAILED(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &q->tex))) q->tex = NULL, bad = 1;
-    if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &q->vb, &q->stride))) q->vb = NULL, bad = 1;
-    if (FAILED(((DofGetIdx_t)VT(dev, DOFVT_GETIDX))(dev, &q->ib, &q->base))) q->ib = NULL, bad = 1;
+    if (FAILED(hr = ((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &q->tex))) q->tex = NULL, bad = 1, LpaNo(hr, "GetTexture", "stage 0 of a part");
+    if (FAILED(hr = ((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &q->vb, &q->stride))) q->vb = NULL, bad = 1, LpaNo(hr, "GetStreamSource", "stream 0 of a part");
+    if (FAILED(hr = ((DofGetIdx_t)VT(dev, DOFVT_GETIDX))(dev, &q->ib, &q->base))) q->ib = NULL, bad = 1, LpaNo(hr, "GetIndices", "a part's");
     ++g_lpa.n;  // (what it holds is given back with the list)
     if (bad || !q->tex || !q->vb || !q->ib) q->ni = 0, g_lpa.left += bad;
 }
@@ -387,10 +424,13 @@ static int LpaFigure(const BYTE *model, int hers, const float *at)  // lantern.i
 }
 
 // ---------------------------------------------------------------- the pass
-static const DWORD kLpaRs[] = { 24, 25, 34 /*FOGCOLOR*/, 47 /*ZBIAS*/, 53, 54, 55, 56, 57, 58, 59, 60 /*TEXTUREFACTOR*/, 152 /*CLIPPLANEENABLE*/ };
+// v3.93.1 PASS: 47 ZBIAS is set but never asked: under GOG's d3d8 the device is a Direct3D 9 one, which has no such state. dgVoodoo2 refuses the question
+// (8876086C, D3DERR_INVALIDCALL: the pass never ran there), Windows' own d3d9 says yes and gives BAADCAFE, which, set back, was a depth bias of -15660. The game
+// never sets it: it is 0 (the device's default) before and after us
+static const DWORD kLpaRs[] = { 24, 25, 34 /*FOGCOLOR*/, 53, 54, 55, 56, 57, 58, 59, 60 /*TEXTUREFACTOR*/, 152 /*CLIPPLANEENABLE*/ };
 enum { LPA_NSAVE = sizeof kLpaRs / sizeof kLpaRs[0] };
 static struct {
-    int saved, game;
+    int saved, game, pieces;              // pieces: of the volume, so far in this picture
     FxSaved sv;
     DofHfDev hf;
     DWORD rs[LPA_NSAVE];
@@ -402,14 +442,46 @@ static struct {
     Viewport8 vpWhole;
     __declspec(align(16)) float work[LPA_BONES][16];
 } g_lpaKeep;
-static void LpaRs(void *dev, DWORD s, DWORD v) { ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, s, v); }
+static void LpaRs(void *dev, DWORD s, DWORD v) { const HRESULT hr = ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, s, v); if (FAILED(hr)) LpaNo(hr, "SetRenderState", "state %lu = %lu", s, v); }
+static void LpaTex(void *dev, DWORD n, void *t) { const HRESULT hr = ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, n, t); if (FAILED(hr)) LpaNo(hr, "SetTexture", "stage %lu, %p", n, t); }
+// v3.93.1 PASS: a draw from memory (..UP) leaves stream 0 and the indices empty. GOG's ori_d3d8.dll does not know that: it still names the old ones and leaves
+// out a Set.. of the same; the next draw is then refused under dgVoodoo2 (8876086C; measured, staging\v3931in\NOTES_PASS.md). Both emptied by name first
+static void LpaLoose(void *dev) { ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, NULL, 0), ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, NULL, 0); }
+static int LpaWhich(void *dev, const char *who)  // v3.93.1 PASS: FxSave / DofHfDevSave gave up: their questions once more, for the name of the one that is refused
+{
+    float c[DOF_HF_VSC][4];
+    Viewport8 vp;
+    HRESULT hr;
+    DWORD v;
+    UINT n;
+    int i;
+    for (i = 0; i < FX_NRS + 2; ++i) {
+        const DWORD s = i < FX_NRS ? kFxRs[i] : kDofHfRs[i - FX_NRS];
+        if (FAILED(hr = ((SpGetRS_t)VT(dev, SPV_GETRS))(dev, s, &v))) return LpaNo(hr, "GetRenderState", "state %lu, %s", s, who);
+    }
+    for (i = 0; i < FX_NTSS; ++i) if (FAILED(hr = ((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, kFxTss[i][0], kFxTss[i][1], &v))) return LpaNo(hr, "GetTextureStageState", "stage %d, state %d, %s", kFxTss[i][0], kFxTss[i][1], who);
+    for (i = 0; i < 7; ++i) {  // four pictures, two streams, the indices
+        void *o = NULL;
+        hr = i < 4 ? ((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, (DWORD)i, &o) : i < 6 ? ((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, (UINT)i - 4, &o, &n) : ((DofGetIdx_t)VT(dev, DOFVT_GETIDX))(dev, &o, &n);
+        if (FAILED(hr)) return LpaNo(hr, i < 4 ? "GetTexture" : i < 6 ? "GetStreamSource" : "GetIndices", "number %d, %s", i < 4 ? i : i < 6 ? i - 4 : 0, who);
+        if (o) ((Release_t)VT(o, VT_RELEASE))(o);
+    }
+    if (FAILED(hr = ((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &v))) return LpaNo(hr, "GetVertexShader", "%s", who);
+    if (FAILED(hr = ((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &v))) return LpaNo(hr, "GetPixelShader", "%s", who);
+    if (FAILED(hr = ((FxPsc_t)VT(dev, FXV_GETVSC))(dev, 0, c, DOF_HF_VSC))) return LpaNo(hr, "GetVertexShaderConstant", "c0, %d of them, %s", DOF_HF_VSC, who);
+    if (FAILED(hr = ((FxPsc_t)VT(dev, FXV_GETPSC))(dev, 0, c, 2))) return LpaNo(hr, "GetPixelShaderConstant", "c0, 2 of them, %s", who);
+    if (FAILED(hr = ((Viewport_t)VT(dev, FXV_GETVP))(dev, &vp))) return LpaNo(hr, "GetViewport", "%s", who);
+    return LpaNo(E_FAIL, who, "refused once, not when asked again");
+}
 static int LpaSave(void *dev)
 {
+    HRESULT hr;
     int i, bad = 0;
     memset(&g_lpaKeep.rs, 0, sizeof g_lpaKeep.rs);
-    for (i = 0; i < LPA_NSAVE; ++i) if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kLpaRs[i], &g_lpaKeep.rs[i]))) bad = 1;
-    if (bad || !DofHfDevSave(dev, &g_lpaKeep.hf)) return 0;
-    if (!FxSave(dev, &g_lpaKeep.sv, 2)) return DofHfDevRestore(dev, &g_lpaKeep.hf), 0;
+    for (i = 0; i < LPA_NSAVE; ++i) if (FAILED(hr = ((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kLpaRs[i], &g_lpaKeep.rs[i]))) bad = 1, LpaNo(hr, "GetRenderState", "state %lu", kLpaRs[i]);
+    if (bad) return 0;
+    if (!DofHfDevSave(dev, &g_lpaKeep.hf)) return LpaWhich(dev, "DofHfDevSave");
+    if (!FxSave(dev, &g_lpaKeep.sv, 2)) return LpaWhich(dev, "FxSave"), DofHfDevRestore(dev, &g_lpaKeep.hf), 0;
     g_lpaKeep.defl = *(const void *volatile *)0xF2A850, g_lpaKeep.light = *(const void *volatile *)0xF2A844, g_lpaKeep.len = *(volatile float *)0xF2A86C;
     g_lpaKeep.cam = *(volatile DWORD *)0xF2A868, g_lpaKeep.off = *(volatile DWORD *)0xF2A870;
     memcpy(g_lpaKeep.work, (const void *)0xF29080, sizeof g_lpaKeep.work);
@@ -428,13 +500,16 @@ static void LpaBack(void *dev)  // every way out: all as it was
     *(const void *volatile *)0xF2A850 = g_lpaKeep.defl, *(const void *volatile *)0xF2A844 = g_lpaKeep.light, *(volatile float *)0xF2A86C = g_lpaKeep.len;
     *(volatile DWORD *)0xF2A868 = g_lpaKeep.cam, *(volatile DWORD *)0xF2A870 = g_lpaKeep.off;
     for (i = 0; i < LPA_NSAVE; ++i) LpaRs(dev, kLpaRs[i], g_lpaKeep.rs[i]);
+    LpaRs(dev, 47, 0);
+    LpaLoose(dev);                // (a fault between the volume and the light)
     g_lpaKeep.sv.vpSet = 1;       // (the figures' volumes had the room's)
     FxRestore(dev, &g_lpaKeep.sv);
     DofHfDevRestore(dev, &g_lpaKeep.hf);
 }
 static int LpaClear(void *dev)  // the whole target's stencil (FxSave has set the whole viewport)
 {
-    return SUCCEEDED(((LpaClear_t)VT(dev, LPAV_CLEAR))(dev, 0, NULL, 4 /*STENCIL*/, 0, 0.0f, 0));
+    const HRESULT hr = ((LpaClear_t)VT(dev, LPAV_CLEAR))(dev, 0, NULL, 4 /*STENCIL*/, 0, 0.0f, 0);
+    return SUCCEEDED(hr) ? 1 : LpaNo(hr, "Clear", "the stencil, %lu x %lu", g_lpaKeep.vpWhole.w, g_lpaKeep.vpWhole.h);
 }
 static void LpaFigures(void *dev, const float p[3])
 {
@@ -455,12 +530,50 @@ static void LpaFigures(void *dev, const float p[3])
     }
     g_shfIn = 0;  // v3.91.3 JOIN (a fault on the way: LpaBack)
 }
+// v3.93.1 PASS: the volume lies in two dynamic buffers, uploaded once for both ways round. dgVoodoo2's Direct3D 11 needs 2 to 5 ms for the same two draws from
+// memory (measured; 0.1 so). Only a picture's first piece: a second Lock with DISCARD in one picture would cost the frame interpolation its in-between
+// pictures (interp.c BAD_DISCARD), and a second piece needs more than 60000 corners (the most seen in 60 rooms: 20000). 0 = drawn from memory, as before
+static int LpaUpload(void *dev, const LpOut *o)
+{
+    const char *what = "made";
+    const UINT size[2] = { 12u * (UINT)o->nv, 2u * (UINT)o->ni };
+    HRESULT hr;
+    BYTE *b;
+    int k;
+    if (g_lpaRes.noBuf) return 0;
+    if (!g_lpaRes.vb && (FAILED(hr = ((LpaMakeBuf_t)VT(dev, LPAV_MAKEVB))(dev, 12 * LP_VB, 0x208 /*DYNAMIC | WRITEONLY*/, 0, 0 /*DEFAULT*/, &g_lpaRes.vb)) || !g_lpaRes.vb)) { g_lpaRes.vb = NULL; goto no; }
+    if (!g_lpaRes.ib && (FAILED(hr = ((LpaMakeBuf_t)VT(dev, LPAV_MAKEIB))(dev, 2 * LP_IB, 0x208, 101 /*INDEX16*/, 0, &g_lpaRes.ib)) || !g_lpaRes.ib)) { g_lpaRes.ib = NULL; goto no; }
+    what = "locked";
+    for (k = 0; k < 2; ++k) {
+        void *const buf = k ? g_lpaRes.ib : g_lpaRes.vb;
+        b = NULL;
+        if (FAILED(hr = ((LpaBufLock_t)VT(buf, LPAV_BUFLOCK))(buf, 0, size[k], &b, 0x2000 /*DISCARD*/))) goto no;
+        if (b) memcpy(b, k ? (const void *)o->ix : (const void *)o->v, size[k]);
+        ((LpaBufUnlock_t)VT(buf, LPAV_BUFUNLOCK))(buf);
+        if (!b) { hr = E_FAIL; goto no; }
+    }
+    return 1;
+no:
+    LpaBufDrop();
+    if (DrkLost(dev)) return 0;  // (it comes back)
+    g_lpaRes.noBuf = 1;
+    if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: the volume's buffers could not be %s (%08lX): drawn from memory instead (slower with dgVoodoo2)", what, hr);
+    return 0;
+}
 static int LpaFlush(void *ctx, LpOut *o)  // a piece of the room's volume: what lies behind the picture's surface is counted, one way round up, the other down
 {
+    const int own = !g_lpaKeep.pieces++ && LpaUpload(ctx, o);
+    HRESULT hr;
     int k;
+    if (own && (FAILED(hr = ((SpSetStream_t)VT(ctx, SPV_SETSTREAM))(ctx, 0, g_lpaRes.vb, 12)) || FAILED(hr = ((DofSetIdx_t)VT(ctx, DOFVT_SETIDX))(ctx, g_lpaRes.ib, 0))))
+        return LpaNo(hr, "SetStreamSource / SetIndices", "the volume's buffers");
     for (k = 0; k < 2; ++k) {
         LpaRs(ctx, 22, k ? 3 : 2), LpaRs(ctx, 54 /*STENCILZFAIL*/, k ? 8 /*DECR*/ : 7 /*INCR*/);
-        if (FAILED(((LpaDipUp_t)VT(ctx, LPAV_DIPUP))(ctx, 4, 0, (UINT)o->nv, (UINT)o->ni / 3, o->ix, 101 /*INDEX16*/, o->v, 12))) return 0;
+        if (own) {
+            if (FAILED(hr = ((LpaDip_t)VT(ctx, LPAV_DIP))(ctx, 4, 0, (UINT)o->nv, 0, (UINT)o->ni / 3)))
+                return LpaNo(hr, "DrawIndexedPrimitive", "the room's volume: %d corners, %d triangles, way %d", o->nv, o->ni / 3, k);
+        } else if (FAILED(hr = ((LpaDipUp_t)VT(ctx, LPAV_DIPUP))(ctx, 4, 0, (UINT)o->nv, (UINT)o->ni / 3, o->ix, 101 /*INDEX16*/, o->v, 12)))
+            return LpaNo(hr, "DrawIndexedPrimitiveUP", "the room's volume: %d corners, %d triangles, way %d", o->nv, o->ni / 3, k);
         ++g_lpaSt.draws;
     }
     return 1;
@@ -469,20 +582,22 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3])  // one part 
 {
     const LpaDip_t dip = (LpaDip_t)VT(dev, LPAV_DIP);
     float c[11][4], l[4][4];
+    HRESULT hr;
     int i, k;
     if (!q->ni || q->faded == 2) return 1;
     memcpy(c, q->c, sizeof c);
     for (i = 0; i < 4; ++i) c[9][i] += LPA_NEARER * c[10][i];
     LpLightRows(q->w, p, g_drkCarry.r, l), l[3][0] = l[3][1] = l[3][2] = 1.0f, l[3][3] = 0.5f;
-    if (FAILED(((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, 0, c, 11)) || FAILED(((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, LPA_C, l, 4))) return 0;
+    if (FAILED(hr = ((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, 0, c, 11)) || FAILED(hr = ((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, LPA_C, l, 4))) return LpaNo(hr, "SetVertexShaderConstant", "a part's");
     for (i = 0; i < LPA_NRS; ++i) LpaRs(dev, kLpaPartRs[i], q->rs[i]);
     LpaRs(dev, 55 /*STENCILPASS*/, q->rs[1] ? 1 : 7);
     LpaRs(dev, 27, 1), LpaRs(dev, 19, q->rs[1] ? q->rs[2] : 2 /*ONE*/);
-    for (i = 1; i < LPA_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, kLpaPartTss[i], q->tss[i]);
-    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, q->tex);
-    if (FAILED(((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, q->vb, q->stride))) return 0;
+    for (i = 1; i < LPA_NTSS; ++i) if (FAILED(hr = ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, kLpaPartTss[i], q->tss[i]))) return LpaNo(hr, "SetTextureStageState", "stage 0, state %lu = %lu", kLpaPartTss[i], q->tss[i]);
+    LpaTex(dev, 0, q->tex);
+    if (FAILED(hr = ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, q->vb, q->stride))) return LpaNo(hr, "SetStreamSource", "a part's corners, %u bytes each", q->stride);
     if (!q->faded) {
-        if (FAILED(((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, q->ib, q->base)) || FAILED(dip(dev, 5, 0, (UINT)q->nv, 0, (UINT)q->ni - 2))) return 0;
+        if (FAILED(hr = ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, q->ib, q->base))) return LpaNo(hr, "SetIndices", "a part's, base %u", q->base);
+        if (FAILED(hr = dip(dev, 5, 0, (UINT)q->nv, 0, (UINT)q->ni - 2))) return LpaNo(hr, "DrawIndexedPrimitive", "a part's strip: %d corners, %d indices", q->nv, q->ni);
         ++g_lpaSt.draws;
         return 1;
     }
@@ -490,12 +605,12 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3])  // one part 
         StwPart *const r = StwPartOf(q->part);
         const StwSplit *const s = r ? StwSplitOf(dev, r, (UINT)q->nv, (UINT)q->ni) : NULL;
         if (!s) return 1;
-        if (FAILED(((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, s->ib, 0))) return 0;
+        if (FAILED(hr = ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, s->ib, 0))) return LpaNo(hr, "SetIndices", "a part in groups");
         for (i = 0; i < r->runs; i = k > i ? k : i + 1) {
             int n = 0;
             for (k = i; k < r->runs && !StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, s->run[k].group)); ++k) n += s->run[k].n;
             if (!n) continue;
-            if (FAILED(dip(dev, 4, 0, (UINT)q->nv, 3u * (UINT)s->run[i].at, (UINT)n))) return 0;
+            if (FAILED(hr = dip(dev, 4, 0, (UINT)q->nv, 3u * (UINT)s->run[i].at, (UINT)n))) return LpaNo(hr, "DrawIndexedPrimitive", "a part in groups: %d corners, %d triangles from %d", q->nv, n, s->run[i].at);
             ++g_lpaSt.draws;
         }
     }
@@ -507,35 +622,43 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     float p[3], eye[3], plane[20], c[5][4], pc[2][4];
     LpOut o;
     LpCount n;
+    HRESULT hr;
     int i;
     LanFlame(p);
     if (LanFree(NULL, g_drkCarry.p, p) < 1.0f) memcpy(p, g_drkCarry.p, 12);  // (moved out of her arm, but through a wall)
     if (!LpCamera(g_lpa.cam, eye, plane)) return 1;
     if (!LpaClear(dev)) return 0;
-    ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_lpa.vp);
+    if (FAILED(hr = ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_lpa.vp))) return LpaNo(hr, "SetViewport", "%lu x %lu", g_lpa.vp.w, g_lpa.vp.h);
     LpaRs(dev, 152, 0);
     LpaFigures(dev, p);
     FxBase(dev);
     LpaRs(dev, 7 /*ZENABLE*/, 1), LpaRs(dev, 23 /*ZFUNC*/, 7 /*GREATEREQUAL*/), LpaRs(dev, 47, 0), LpaRs(dev, 168 /*COLORWRITEENABLE*/, 0);
     LpaRs(dev, 52 /*STENCILENABLE*/, 1), LpaRs(dev, 53, 1 /*KEEP*/), LpaRs(dev, 55, 1), LpaRs(dev, 56, 8 /*ALWAYS*/), LpaRs(dev, 57, 0), LpaRs(dev, 58, 0xFF), LpaRs(dev, 59, 0xFF);
     LpAway(g_lpa.cam, eye, c), memcpy(c[4], white, 16);
-    if (FAILED(((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, LPA_C, c, 5)) || FAILED(((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vsVol))) return 0;
-    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
-    for (i = 0; i < 4; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);
+    if (FAILED(hr = ((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, LPA_C, c, 5))) return LpaNo(hr, "SetVertexShaderConstant", "c%d, 5 of them", LPA_C);
+    if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vsVol))) return LpaNo(hr, "SetVertexShader", "the volume's, %lX", g_lpaRes.vsVol);
+    if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0))) return LpaNo(hr, "SetPixelShader", "none");
+    for (i = 0; i < 4; ++i) LpaTex(dev, (DWORD)i, NULL);
     o.v = g_lpaRes.v, o.ix = g_lpaRes.ix, o.away = LpFarOf(g_lpa.cam, p);
-    if (!LpVolume(&g_lpa.job->w, &g_lpa.job->k, p, g_drkCarry.r, plane, 5, &o, LpaFlush, dev, &n)) return 0;
+    g_lpaKeep.pieces = 0;
+    i = LpVolume(&g_lpa.job->w, &g_lpa.job->k, p, g_drkCarry.r, plane, 5, &o, LpaFlush, dev, &n);
+    LpaLoose(dev);
+    if (!i)  // (0 comes from LpaFlush, which has named its call already; else these words)
+        return LpaNo(0, "LpVolume (no call of the device)", "%d flat pieces, %d triangles, %d sides, piece %d", n.facets, n.tris, n.sides, n.pieces);
     g_lpaSt.tris += 2 * n.tris + 2 * n.sides, g_lpaSt.sides += n.sides, g_lpaSt.facets += n.facets, g_lpaSt.pieces += n.pieces;
     // the light
     FxBase(dev);
     LpaRs(dev, 7, 1), LpaRs(dev, 23, 7), LpaRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/), LpaRs(dev, 34, 0);
     LpaRs(dev, 52, 1), LpaRs(dev, 53, 1), LpaRs(dev, 54, 1), LpaRs(dev, 55, 1), LpaRs(dev, 56, 3 /*EQUAL*/), LpaRs(dev, 59, 0xFF);
-    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, g_lpaRes.map), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 2, g_lpaRes.map);
+    LpaTex(dev, 1, g_lpaRes.map), LpaTex(dev, 2, g_lpaRes.map);
     for (i = 0; i < 3; ++i) pc[0][i] = g_drkCarry.rgb[i] < 1.0f ? g_drkCarry.rgb[i] : 1.0f;
     pc[0][3] = 1.0f, memcpy(pc[1], white, 16);
-    if (FAILED(((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, pc, 2)) || FAILED(((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vs)) || FAILED(((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_lpaRes.ps))) return 0;
+    if (FAILED(hr = ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, pc, 2))) return LpaNo(hr, "SetPixelShaderConstant", "c0, 2 of them");
+    if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vs))) return LpaNo(hr, "SetVertexShader", "the light's, %lX", g_lpaRes.vs);
+    if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_lpaRes.ps))) return LpaNo(hr, "SetPixelShader", "the light's, %lX", g_lpaRes.ps);
     // the last part first, and an opaque one marks its pixels: where two lie in the same place only the one that is seen gets the light, once
     for (i = g_lpa.n - 1; i >= 0; --i) if (!LpaLight(dev, &g_lpaPart[i], p)) return 0;
-    return 1;
+    return !g_lpaNo.call;  // (a state or a picture that was refused on the way)
 }
 static void LpaPass(void)
 {
@@ -548,7 +671,8 @@ static void LpaPass(void)
     QueryPerformanceCounter(&a);
     __try {
         __try {
-            if (g_lpa.camera && g_lpa.n) {
+            if (g_lpaNo.call) r = 0;  // v3.93.1 PASS: a part of this picture could not be asked for: it would stand in the dark
+            else if (g_lpa.camera && g_lpa.n) {
                 if (!LpaSave(dev)) r = 0;
                 else {
                     r = LpaDraw(dev);
@@ -561,7 +685,7 @@ static void LpaPass(void)
             LpaListDrop();
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        LpaFail("a fault while the light was drawn");
+        g_lpaNo.call = NULL, LpaFail("a fault while the light was drawn");
         return;
     }
     if (!r) { LpaFail("the device refused a call"); return; }

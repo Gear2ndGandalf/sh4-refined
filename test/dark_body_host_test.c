@@ -61,6 +61,10 @@ static DWORD IniGet(const char *s, const char *k, const char *d, char *o, DWORD 
 #include "../src/dark.inc"
 #include "../src/dark_body.inc"
 static DsCarry g_lantern;
+static int g_marks, g_marksOff;  // v3.93.1 BODY: lantern.inc's part: here only counted
+static int LanWho(const BYTE *m) { (void)m; return 0; }
+static void LanMark(int spared) { g_marks += spared; }
+static void LanMarkEnd(void) { ++g_marksOff; }
 static void LanFrame(void) { g_drkCarry = g_lantern; }
 
 // ---- the device
@@ -390,6 +394,32 @@ int main(void)
     Lamp(12, 420, -200, 300, .7f, 900), M(0x10A5090) = 0x10A5040, M(0x10A5094) = 12, Frame(&g_fig);  // the Torch is farther than they are
     T(Mean(0) > .01 && fabs(Mean(1) / Mean(0) - .8) < .01, "... but her Torch, the farthest of thirteen: %f", Mean(0));
     M(0x10A5090) = 0, Lamp(12, 0, 0, 0, 0, 0), g_lantern.on = 1;
+    // v3.93.1 BODY: a cutscene: its models stay at 0 0 0 and the tracks move the bones: a person and a door are lit where they are to be seen
+    {
+        static BYTE task[0x410];
+        static void *arena;
+        BYTE *const was = g_data, *const d = Load("data\\sb02.bin", &len);
+        const DsCarry keep = g_lantern;
+        for (i = 0; i < 12; ++i) Lamp((int)i, 0, 0, 0, 0, 0);
+        for (i = 3; i < 16; ++i) M(0xF3DA20 + 0xA0 * i) = 0;
+        *(void **)(task + 0x400) = &arena, arena = g_fig.m, M(0x1077460) = (DWORD)(ULONG_PTR)task, M(0x10774A8) = 1;
+        STEP(DS_PITCH), Place(&g_fig, 0, 0, 0), Frame(&g_fig), a = Mean(0);
+        g_lantern.p[0] += 3000, g_lantern.p[1] -= 400, g_lantern.p[2] -= 5000;
+        Place(&g_fig, 3000, -400, -5000), Frame(&g_fig), T(fabs(Mean(0) / a - 1) < .01, "play, far from 0 0 0: the same light %f of %f", Mean(0), a);
+        memset(g_fig.m + 0x40, 0, 12), M(0xFD5C20) = 1, Frame(&g_fig);
+        T(fabs(Mean(0) / a - 1) < .1, "a cutscene's person: %f, in play %f", Mean(0), a);
+        T(d != NULL, "sb02.bin");
+        for (k = 9; d && k < 11; ++k) {
+            g_data = d + M(d + 4 + 4 * k), M(g_data + DsI(g_data + 0x60) + 12) = 0;  // (no view cull)
+            Place(&g_fig, 0, 0, 0), g_lantern.p[0] = -200, g_lantern.p[1] = 60, g_lantern.p[2] = 260, M(0xFD5C20) = 0, Frame(&g_fig), b = Mean(0);
+            Place(&g_fig, -560, -423, -4904), memset(g_fig.m + 0x40, 0, 12), g_lantern.p[0] -= 560, g_lantern.p[1] -= 423, g_lantern.p[2] -= 4904, M(0xFD5C20) = 1, Frame(&g_fig);
+            printf("  a door of scene 3: %d parts, %f; the same door in play at 0 0 0: %f\n", g_draws, Mean(0), b);
+            T(g_draws && Mean(0) > .05, "a cutscene's door in the lantern's light: %f", Mean(0));
+        }
+        T(g_marks > 0 && g_marksOff > 0, "people are handed on to be marked (%d, %d)", g_marks, g_marksOff);
+        M(0xFD5C20) = 0, M(0x10774A8) = 0, M(0x1077460) = 0, g_data = was, g_lantern = keep, Place(&g_fig, 0, 0, 0), STEP(DS_HIGH), Frame(&g_fig), a = .8 * .4;
+        STEP(DS_PITCH), Frame(&g_fig), a = Mean(0);
+    }
     // 6. the game's four kinds of figures without the room's lights (flags), each as dark as the room and still lit by the lantern
     for (i = 0; i < 12; ++i) Lamp((int)i, 0, 0, 0, 0, 0);
     for (i = 3; i < 16; ++i) M(0xF3DA20 + 0xA0 * i) = 0;  // (and the one without an owner)

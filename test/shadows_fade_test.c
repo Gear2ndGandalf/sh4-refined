@@ -99,22 +99,25 @@ static void Pixel(int x, int y, float z, const Vx *v, const float b[3])
     for (k = 0; k < 4; ++k) dif[k] = (float)(v[0].c >> (k == 3 ? 24 : 16 - 8 * k) & 255) / 255.0f;
     if (g_ps) {  // the soft edge's three
         const DWORD *fn = (const DWORD *)(ULONG_PTR)g_ps;
-        float m = 0;
+        float m = 0, mb = 0;  // v3.93.1 BODY: mb: the blue
         int t;
         for (t = 0; t < 4; ++t) {
             Texel(&((Tex *)g_tex[t])->s, b[0] * v[0].t[t][0] + b[1] * v[1].t[t][0] + b[2] * v[2].t[t][0], b[0] * v[0].t[t][1] + b[1] * v[1].t[t][1] + b[2] * v[2].t[t][1], tex);
-            m += tex[3] / 4;
+            m += tex[3] / 4, mb += tex[2] / 4;
         }
         if (fn == kPsShNorm) m = m * g_pscK[1][3] * 32 > 1 ? 1 : m * g_pscK[1][3] * 32;
         if (fn == kPsShComp) { for (k = 0; k < 3; ++k) src[k] = g_pscK[2][k]; src[3] = g_pscK[1][3] * (m + m * (1 - m)); }
-        else src[0] = src[1] = src[2] = src[3] = m;
+        else src[0] = src[1] = src[2] = fn == kPsShNorm ? (mb * g_pscK[1][2] * 32 > 1 ? 1 : mb * g_pscK[1][2] * 32) : mb, src[3] = m;
+#ifdef LAN_MARK
+        if (fn == kShFigPs) src[0] = src[1] = src[2] = src[3] = ShFigT(m, mb);
+#endif
     } else {
         if (g_tex[0]) Texel(&((Tex *)g_tex[0])->s, b[0] * v[0].u + b[1] * v[1].u + b[2] * v[2].u, b[0] * v[0].v + b[1] * v[1].v + b[2] * v[2].v, tex);
         for (k = 0; k < 4; ++k) {
             const DWORD *s = g_ts[0] + (k == 3 ? 3 : 0);
             const float a = Arg(s[2], k, dif, tex), c = s[1] == 2 ? 1 : Arg(s[3], k, dif, tex);
-            if (s[1] != 2 && s[1] != 4) Trap(300 + s[1]);
-            src[k] = a * c;
+            if (s[1] != 2 && (s[1] < 4 || s[1] > 6)) Trap(300 + s[1]);
+            src[k] = a * c * (s[1] == 6 ? 4 : s[1] == 5 ? 2 : 1), src[k] = src[k] > 1 ? 1 : src[k];
         }
     }
     p = g_rt->px[at];
@@ -304,6 +307,8 @@ static HRESULT __stdcall DMakeTex(void *d, UINT w, UINT h, UINT l, DWORD u, DWOR
 static HRESULT __stdcall DNoRt(void *d, UINT w, UINT h, DWORD f, DWORD m, BOOL l, void **o) { (void)d, (void)w, (void)h, (void)f, (void)m, (void)l; *o = NULL; return E_FAIL; }  // (the pixel check's own target: not here)
 static HRESULT __stdcall DNoSf(void *d, UINT w, UINT h, DWORD f, void **o) { (void)d, (void)w, (void)h, (void)f; *o = NULL; return E_FAIL; }
 static HRESULT __stdcall TDesc(void *t, UINT l, FxSurfDesc8 *o) { (void)l; memset(o, 0, sizeof *o); o->fmt = 21, o->w = (UINT)((Tex *)t)->s.w, o->h = (UINT)((Tex *)t)->s.h; return 0; }
+static int g_dsFmt = 75;
+static HRESULT __stdcall SDesc(void *s, FxSurfDesc8 *o) { memset(o, 0, sizeof *o); o->fmt = ((Surf *)s)->depth ? (DWORD)g_dsFmt : 21u, o->w = (UINT)((Surf *)s)->w, o->h = (UINT)((Surf *)s)->h; return 0; }
 static HRESULT __stdcall TSurf(void *t, UINT l, void **o) { (void)l; *o = &((Tex *)t)->s; return 0; }
 static HRESULT __stdcall BLock(void *b, UINT o, UINT n, BYTE **p, DWORD f) { (void)n, (void)f; ++g_locks; *p = ((Buf *)b)->mem + o; return 0; }
 static HRESULT __stdcall BUnlock(void *b) { (void)b; return 0; }
@@ -326,7 +331,7 @@ static void DevMake(void)
     }
     VirtualProtect(g_thunk, sizeof g_thunk, PAGE_EXECUTE_READWRITE, (DWORD *)&i);
     g_vtS[1] = g_vtS[2] = g_vtT[1] = g_vtT[2] = g_vtB[1] = g_vtB[2] = g_vt[1] = g_vt[2] = URef;
-    g_vtT[14] = TDesc, g_vtT[15] = TSurf, g_vtB[11] = BLock, g_vtB[12] = BUnlock;
+    g_vtS[8] = SDesc, g_vtT[14] = TDesc, g_vtT[15] = TSurf, g_vtB[11] = BLock, g_vtB[12] = BUnlock;
     g_vt[20] = DMakeTex, g_vt[25] = DNoRt, g_vt[27] = DNoSf, g_vt[31] = DSetRt, g_vt[32] = DGetRt, g_vt[33] = DGetDs, g_vt[36] = DClear, g_vt[40] = DSetVp, g_vt[41] = DGetVp, g_vt[50] = DSetRs, g_vt[51] = DGetRs;
     g_vt[60] = DGetTex, g_vt[61] = DSetTex, g_vt[62] = DGetTs, g_vt[63] = DSetTs, g_vt[70] = DDp, g_vt[71] = DDip, g_vt[72] = DUp, g_vt[76] = DSetVs, g_vt[77] = DGetVs;
     g_vt[79] = DVsc, g_vt[83] = DSetStream, g_vt[84] = DGetStream, g_vt[85] = DSetIx, g_vt[86] = DGetIx, g_vt[87] = DMakePs, g_vt[88] = DSetPs, g_vt[89] = DGetPs, g_vt[91] = DPsc, g_vt[92] = DGetPsc;
@@ -434,21 +439,12 @@ static void WorldTri(const float m[16], const float *a, const float *b, const fl
     for (k = 0; k < 3; ++k) for (j = 0; j < 4; ++j) q[k][j] = p[k][0] * m[j] + p[k][1] * m[4 + j] + p[k][2] * m[8 + j] + m[12 + j];
     ClipTri((const float(*)[4])q, col);
 }
-static void Scene(void)  // the picture before the shadows, kept (colour and depth)
+static float g_sceneM[16];
+static int g_hide;  // figures that throw a shadow and are not drawn
+static void FigTris(int i)
 {
-    static const float f[4][3] = { { -1500, 0, -200 }, { 1500, 0, -200 }, { -1500, 0, 900 }, { 1500, 0, 900 } }, w[4][3] = { { -1500, 0, 900 }, { 1500, 0, 900 }, { -1500, -1500, 900 }, { 1500, -1500, 900 } };
-    float m[16];
-    int i, r, t, k;
-    D(0xF2A844) = 0x12E5A80;
-    ((int(__cdecl *)(void *))0x424A30)(g_mod[0] + 0xD4);  // (the game's own matrix of the volumes, for the scene too)
-    memcpy(m, (void *)0xF29040, 64);
-    memset(g_rs, 0, sizeof g_rs);
-    g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[22] = 1, g_rs[168] = 7, g_ps = 0, g_vs = 0x44, g_tex[0] = NULL, g_ts[0][1] = g_ts[0][4] = 2, g_ts[0][2] = g_ts[0][5] = 0;
-    DSetRt(NULL, &g_back, &g_depth);
-    for (i = 0; i < W * H; ++i) g_back.px[i] = 0, g_depth.z[i] = 0;
-    WorldTri(m, f[0], f[1], f[2], 0xFFA89C88), WorldTri(m, f[2], f[1], f[3], 0xFFA89C88);
-    WorldTri(m, w[0], w[1], w[2], 0xFF8C8478), WorldTri(m, w[2], w[1], w[3], 0xFF8C8478);
-    for (i = 0; i < g_figs; ++i)
+    const float *const m = g_sceneM;
+    int r, t, k;
         for (r = 0; r < (int)D(g_mesh + 0xC); ++r) {
             const BYTE *rec = g_mesh + D(g_mesh + D(g_mesh + 0x10) + 4 * r), *tr = rec + D(rec + 0x18);
             const WORD *map = (const WORD *)(rec + D(rec + 8));
@@ -464,9 +460,47 @@ static void Scene(void)  // the picture before the shadows, kept (colour and dep
                 WorldTri(m, a, b, c, 0xFF000000 | (DWORD)sh * 0x010101);
             }
         }
+}
+static void Scene(void)  // the picture before the shadows, kept (colour and depth)
+{
+    static const float f[4][3] = { { -1500, 0, -200 }, { 1500, 0, -200 }, { -1500, 0, 900 }, { 1500, 0, 900 } }, w[4][3] = { { -1500, 0, 900 }, { 1500, 0, 900 }, { -1500, -1500, 900 }, { 1500, -1500, 900 } };
+    float m[16];
+    int i;
+    D(0xF2A844) = 0x12E5A80;
+    ((int(__cdecl *)(void *))0x424A30)(g_mod[0] + 0xD4);  // (the game's own matrix of the volumes, for the scene too)
+    memcpy(m, (void *)0xF29040, 64);
+    memset(g_rs, 0, sizeof g_rs);
+    g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[22] = 1, g_rs[168] = 7, g_ps = 0, g_vs = 0x44, g_tex[0] = NULL, g_ts[0][1] = g_ts[0][4] = 2, g_ts[0][2] = g_ts[0][5] = 0;
+    DSetRt(NULL, &g_back, &g_depth);
+    for (i = 0; i < W * H; ++i) g_back.px[i] = 0, g_depth.z[i] = 0;
+    WorldTri(m, f[0], f[1], f[2], 0xFFA89C88), WorldTri(m, f[2], f[1], f[3], 0xFFA89C88);
+    WorldTri(m, w[0], w[1], w[2], 0xFF8C8478), WorldTri(m, w[2], w[1], w[3], 0xFF8C8478);
+    memcpy(g_sceneM, m, 64);
+    for (i = 0; i < g_figs; ++i) if (!(g_hide >> i & 1)) FigTris(i);
     memcpy(g_sky, g_back.px, 4 * (size_t)(W * H)), memcpy(g_skyZ, g_depth.z, 4 * (size_t)(W * H));
     memset(g_rs, 0, sizeof g_rs);
     g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[22] = 1, g_rs[168] = 15, g_rs[171] = 1, g_rs[27] = 0, g_rs[19] = 5, g_rs[20] = 6, g_rs[59] = g_rs[58] = 0xFF, g_rs[60] = 0x11223344;
+}
+// v3.93.1 BODY: the figures drawn (once more, on the same pixels) between the two calls the mod has round the game's draw of a figure
+static int g_dark;
+static __declspec(align(16)) BYTE g_file[2][0x80];
+static void Figures(void)
+{
+    DWORD rs[256];
+    int i;
+    g_drkF.frame = g_fxFrame, g_drkF.act = 1;
+    memcpy(rs, g_rs, sizeof rs);
+    for (i = 0; i < g_figs; ++i) {
+        const DWORD tex = (DWORD)(ULONG_PTR)g_tex[0], t1 = g_ts[0][1], t2 = g_ts[0][2], t4 = g_ts[0][4], t5 = g_ts[0][5];
+        g_rs[168] = 7, g_rs[27] = 0, g_rs[22] = 1, g_rs[7] = 1, g_rs[23] = 7;
+        DrbBefore(g_mod[i]);
+        g_tex[0] = NULL, g_ts[0][1] = g_ts[0][4] = 2, g_ts[0][2] = g_ts[0][5] = 0, g_ps = 0;
+        if (!(g_hide >> i & 1)) FigTris(i);
+        g_tex[0] = (void *)(ULONG_PTR)tex, g_ts[0][1] = t1, g_ts[0][2] = t2, g_ts[0][4] = t4, g_ts[0][5] = t5;
+        DrbAfter();
+        g_rs[168] = rs[168], g_rs[27] = rs[27], g_rs[22] = rs[22], g_rs[7] = rs[7], g_rs[23] = rs[23];
+    }
+    CK(!memcmp(rs, g_rs, sizeof rs), "behind the figures every state is as it was");
 }
 static int g_figDraw = 1, g_oddVp, g_living;  // g_living: the floating menu's living picture: drawn as in play, the picture's end sees the pause
 static void Picture(void)  // one picture of the game: the room (kept), the shadows of the figures, the composite, the end of the picture
@@ -480,6 +514,7 @@ static void Picture(void)  // one picture of the game: the room (kept), the shad
     if (g_oddVp) g_vp.y = 20, g_vp.h = H - 40;
     g_dips = g_clears = g_ups = g_volDraws = g_locks = 0, g_hash = 2166136261u;
     if (g_figDraw) {
+        if (g_dark) Figures();  // v3.93.1 BODY
         for (i = 0; i < g_figs; ++i) ((void(__cdecl *)(void *))0x55C860)(g_mod[i]);
         ((void(__cdecl *)(void))0x560070)();
     }
@@ -681,6 +716,12 @@ static void TestCuts(void)
     Two(), Rests(), Figure0(1), Run(60, 9), Place(0, 0, 306), Run(60, 1); CK(g_dips == 12, "a step is no such jump");
     Two(), Rests(), Figure0(1), Run(60, 9), memcpy(g_mesh + 0x8000, g_mesh, 0x8000), D(g_mod[0] + 0xD4) = (DWORD)(ULONG_PTR)g_mesh + 0x8000, Run(60, 1); CK(Same(g_b) && g_dips == 6, "another model: at once");
     Two(), Rests(), Figure0(1), Run(60, 9), g_figDraw = 0, Run(60, 3), g_figDraw = 1, Run(60, 1); CK(Same(g_b) && g_dips == 6, "a loaded game, or not drawn for a while: at once");
+    // v3.93.1 CHAIN: the lantern's light pass takes over, or gives the lantern back after a refusal: no lamp has changed, the picture is lit another way
+    for (i = 0; i < 2; ++i) {
+        g_drkCarryOut = i, Two(), Rests(), Run(60, 2), Figure0(1), g_drkCarryOut = !i, Run(60, 1); CK(Same(g_b) && g_dips == 6, "the lantern's light pass goes %s: her shadow changes at once (%d)", i ? "off" : "on", g_dips);
+        Two(), Rests(), Figure0(1), Run(60, 9); CK(g_dips == 12, "while it stays %s a lamp changes softly as ever (%d)", i ? "off" : "on", g_dips);
+    }
+    g_drkCarryOut = 0, Two(), Rests();
     // a pause: the clock stands
     Two(), Rests(), Figure0(1), Run(60, 12), Keep(held), D(0xFD5C20) = 2, g_figDraw = 0, Run(60, 90), g_figDraw = 1, D(0xFD5C20) = 0, Run(60, 1);
     CK(Same(held) && g_dips == 12, "after a pause the change goes on where it was");
@@ -829,6 +870,120 @@ static LONG WINAPI Crash(EXCEPTION_POINTERS *e)
 }
 static void Jmp(DWORD at, const void *to) { const DWORD rel = (DWORD)(ULONG_PTR)to - (at + 5); *(BYTE *)(ULONG_PTR)at = 0xE9, memcpy((BYTE *)(ULONG_PTR)at + 1, &rel, 4); }
 
+// v3.93.1 BODY: the lantern's shadow and the people in it. Over the game's own volumes and composite
+static BYTE g_isFig[WMAX * HMAX];
+static float NearFig(int x, int y, int n)  // the distance to a figure's pixel, n + 1: none so near
+{
+    int i, j, b = (n + 1) * (n + 1);
+    for (j = -n; j <= n; ++j) for (i = -n; i <= n; ++i)
+        if (x + i >= 0 && y + j >= 0 && x + i < W && y + j < H && g_isFig[(y + j) * W + x + i] && i * i + j * j < b) b = i * i + j * j;
+    return sqrtf((float)b);
+}
+static void DarkSet(int level, float lx, float ly, float lz, int real)
+{
+    int i;
+    for (i = 0; i < 2; ++i) *(int *)(g_file[i] + 12) = i ? 1 : 55, D(g_mod[i] + 0xB4) = (DWORD)(ULONG_PTR)g_file[i];
+    g_dark = 1, g_drkIn = 3, g_drkLevel = g_drkTo = level, g_drkT = 1, g_drkNow = kDsLook[level], g_drkF.n = 0;
+    memset(&g_drkCarry, 0, sizeof g_drkCarry);
+    g_drkCarry.on = 1, g_drkCarry.p[0] = lx, g_drkCarry.p[1] = ly, g_drkCarry.p[2] = lz, g_drkCarry.r = 1300, g_drkCarry.rgb[0] = g_drkCarry.rgb[1] = g_drkCarry.rgb[2] = .8f;
+    memset(&g_lan, 0, sizeof g_lan), g_lan.on = 1, g_lan.have = 1, g_lan.up = 149, g_lan.feet[2] = 300;
+    memset(&g_lanIn, 0, sizeof g_lanIn), g_lanStep = LAN_LONG, D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+    ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = (BYTE)real;
+    LanShApply();
+    CK(g_lanShIn == 7 && LanReal() == real, "the lantern's shadow sites are in (%d), the game's own shadows: %d", g_lanShIn, LanReal());
+}
+static void FigPixels(void)  // where a figure is to be seen
+{
+    static DWORD with[WMAX * HMAX];
+    int i;
+    Scene(), memcpy(with, g_sky, sizeof with);
+    i = g_hide, g_hide = 255, Scene(), g_hide = i;
+    for (i = 0; i < W * H; ++i) g_isFig[i] = with[i] != g_sky[i];
+}
+static void TestFigures(const char *out)
+{
+    static BYTE ideal[WMAX * HMAX], pic[WMAX * HMAX], old[WMAX * HMAX];
+    static float dist[WMAX * HMAX];
+    int soft, i, k;
+#ifdef LAN_MARK
+    { int at; const char *why; CK(PsLint(kShFigPs, 64, &at, &why) == PSL_OK, "the clean edge: proven forms only (%s at %d)", why, at); }
+#endif
+    for (i = 0; i < 32; ++i) LampOff(i);
+    for (soft = 0; soft < 2; ++soft) {
+        int figs = 0, dark = 0, darkOld = 0, shade = 0, far_ = 0, out_ = 0, rim = 0, rimOld = 0, rimN = 0, R;
+        double sum = 0, sumOld = 0;
+        Edge(soft, 85), g_figs = 1, g_hide = 0, Model(0, 0, 300), Camera(-150, -300, -190, .43f, 0.25f);
+        DarkSet(DS_PITCH, 80, -149, 380, 1);
+        FigPixels(), g_hide = 1, Scene(), Picture(), Picture(), Keep(ideal);   // her shadow without her in the picture
+        g_hide = 0, Scene(), Picture(), Picture(), Keep(pic);
+        CK(!g_shFailed, "the soft edge works");
+        for (i = 0; i < W * H; ++i) if (g_depth.st[i]) break;
+        CK(i == W * H, "behind the composite the stencil is empty");
+        g_dsFmt = 77, Picture(), Keep(old), g_dsFmt = 75;  // no stencil: the picture as it was before (v3.93)
+        R = soft ? (int)(24.0f * H / 720 + 6) : 4;
+        for (i = 0; i < W * H; ++i) {
+            const int was = (int)(g_sky[i] >> 8 & 255);
+            if (g_isFig[i]) { ++figs, dark += pic[i] != was, darkOld += was - old[i] > was / 2; continue; }
+            if (g_skyZ[i] == 0) continue;
+            shade += was - pic[i] > was / 2;
+            dist[i] = NearFig(i % W, i / W, R);
+            if (dist[i] > R) {
+                const int x = i % W, y = i / W;
+                ++out_;
+                if (soft || x < 3 || y < 3 || x > W - 4 || y > H - 4) far_ += soft && pic[i] != old[i];
+                else far_ += pic[i] != old[i] && old[i - 3 * W - 3] == old[i] && old[i + 3 * W + 3] == old[i] && old[i - 3] == old[i] && old[i + 3] == old[i];  // (Stock: its 2 pixels of edge apart)
+            }
+            else {
+                const int a = abs(pic[i] - ideal[i]), b = abs(old[i] - ideal[i]);
+                sum += a, sumOld += b, ++rimN, rim = a > rim ? a : rim, rimOld = b > rimOld ? b : rimOld;
+            }
+        }
+        printf("  %s: %d pixels of the figure, %d darkened (as it was: %d black); floor in shadow %d; within %d px of her %.1f off on average, %d at most (as it was %.1f, %d)\n",
+               soft ? "Soft " : "Stock", figs, dark, darkOld, shade, R, sum / rimN, rim, sumOld / rimN, rimOld);
+        CK(figs > 300 && shade > 300, "she and her shadow are in the picture (%d, %d)", figs, shade);
+        CK(dark == 0, "%s: not a pixel of her is darkened (%d of %d)", soft ? "Soft" : "Stock", dark, figs);
+        CK(out_ > 1000 && far_ == 0, "%s: the shadow in the room is the same to the bit (%d of %d)", soft ? "Soft" : "Stock", far_, out_);
+        CK(sum / rimN < (soft ? 3.0 : 12.0), "no rim of light or dark round her: %.1f of 255 on average (as it was %.1f)", sum / rimN, sumOld / rimN);
+        if (out) {
+            char nm[300];
+            FILE *h;
+            for (k = 0; k < 3; ++k) {
+                const BYTE *const p = k == 0 ? old : k == 1 ? pic : ideal;
+                sprintf_s(nm, sizeof nm, "%s_%s_%d.pgm", out, soft ? "soft" : "stock", k), h = fopen(nm, "wb");
+                if (h) fprintf(h, "P5 %d %d 255\n", W, H), fwrite(p, 1, (size_t)(W * H), h), fclose(h);
+            }
+        }
+        // below Pitch Black where the game draws shadows too: one mask for both, as it was
+        DarkSet(DS_HIGH, 80, -149, 380, 1), Picture(), Picture(), Keep(pic), k = g_dips;
+        g_dsFmt = 77, Picture(), Keep(old), g_dsFmt = 75;
+        CK(Same(old) && k == g_dips && !memcmp(pic, old, (size_t)(W * H)), "High, the game's shadows on: as it was, to the bit");
+        // ... where it draws none, the shadow is the lantern's alone
+        DarkSet(DS_HIGH, 80, -149, 380, 0), Picture(), Picture();
+        for (i = dark = shade = 0; i < W * H; ++i) if (g_isFig[i]) dark += Lum(i) != (int)(g_sky[i] >> 8 & 255); else shade += (int)(g_sky[i] >> 8 & 255) - Lum(i) > 20;
+        CK(dark == 0 && shade > 300, "High, Realtime Shadow off: she is spared (%d), the floor is not (%d)", dark, shade);
+        // on the way into Pitch Black: a part
+        DarkSet(DS_PITCH, 80, -149, 380, 1), g_drkNow.pitch = .5f, Picture(), Picture(), Keep(pic);
+        for (i = dark = k = 0; i < W * H; ++i) if (g_isFig[i]) { const int was = (int)(g_sky[i] >> 8 & 255); dark += was - pic[i] > was / 5, k += was - pic[i] > was * 7 / 10; }
+        CK(dark > 100 && !k, "half way to Pitch Black her own side is half as dark (%d darkened, %d black)", dark, k);
+        // a door in front of her takes the marks away; behind her it does not
+        g_figs = 2, Model(1, -40, 200), DarkSet(DS_PITCH, 80, -149, 380, 1), D(g_mod[1] + 0xD4) = 0;
+        Scene(), Picture(), Picture(), Keep(pic);
+        g_dsFmt = 77, Picture(), Keep(old), g_dsFmt = 75;
+        for (i = k = far_ = 0; i < W * H; ++i) {
+            const int was = (int)(g_sky[i] >> 8 & 255);
+            if (was != old[i] && was - old[i] > was / 2 && pic[i] == old[i] && pic[i] != was) ++k;
+            if (pic[i] > was) ++far_;
+        }
+        CK(k > 200 && !far_, "a thing in front of her still takes the shadow (%d pixels)", k);
+        g_figs = 1;
+    }
+    // Darkness off: nothing of ours
+    Edge(1, 85), D(0x10A0F20 + 0x1B0) = 0, g_drkCarry.on = 0, g_lanStep = 0, g_drkLevel = g_drkTo = DS_OFF, g_drkIn = 0, LanShApply(), ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = 1;
+    CK(!g_lanShIn, "Darkness off: the shadow code is the game's again");
+    g_dark = 0, Two(), Run(60, 4), D(0xF3D994) = 0, Picture(), k = (int)g_hash, g_dark = 1, D(0xF3D994) = 0, Picture();
+    CK((int)g_hash == k, "Darkness off: not a call to the device more or other (%08X %08X)", k, g_hash);
+    g_dark = 0;
+}
 int main(int argc, char **argv)
 {
     if (argc < 2 || strcmp(argv[1], "child")) {
@@ -856,7 +1011,7 @@ int main(int argc, char **argv)
     }
     setvbuf(stdout, NULL, _IONBF, 0);
     SetUnhandledExceptionFilter(Crash);
-    if (argc > 2 && !strcmp(argv[2], "strip")) W = WMAX, H = HMAX;
+    if (argc > 2 && (!strcmp(argv[2], "strip") || !strcmp(argv[2], "figures"))) W = WMAX, H = HMAX;
     if (!LoadExe()) return printf("the stock exe is not there\n"), 1;
     {
         static const BYTE place[] = { 0x8B, 0x48, 0x10, 0x89, 0x0F, 0x8B, 0x48, 0x14, 0x89, 0x4F, 0x04, 0x8B, 0x48, 0x18, 0x89, 0x4F, 0x08, 0xC7, 0x47, 0x0C, 0, 0, 0x80, 0x3F, 0xC3 };
@@ -872,9 +1027,11 @@ int main(int argc, char **argv)
     ShadowsInstall();
     CK(g_shOn, "the shadows' hooks are in");
     if (argc > 3 && !strcmp(argv[2], "strip")) return Strip(argv[3], argc > 4 ? argv[4] : NULL), 0;
+    if (argc > 3 && !strcmp(argv[2], "figures")) { if (argc > 4) Mesh(argv[4]); TestFigures(argv[3]); return g_bad != 0; }  // v3.93.1 BODY: figures <out> [pose]: pictures
     if (argc > 3 && !strcmp(argv[2], "cost")) return Cost(argv[3]), 0;
     TestJump();
     TestS1();
+    TestFigures(NULL);  // v3.93.1 BODY
     printf("shadows_fade_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;
 }

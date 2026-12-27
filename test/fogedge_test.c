@@ -30,7 +30,7 @@
 #endif
 static float g_ew[H][W];
 static int g_own[H][W][3];
-static int g_dust, g_dkZero;  // v3.91.3 SKY: levels of the game's drifting dust lying on every pixel; the sky was dimmed before the room
+static int g_dust, g_air, g_dkZero;  // v3.91.3 SKY: levels of the game's drifting dust lying on every pixel; the sky was dimmed before the room
 typedef struct { const char *name; unsigned stage, room; int clear; float fog[4]; float wall; } PlaceT;  // wall: what b0's probe gave for the sky
 #define NPL 4  // the last: a room in a black void (w0 = w1)
 static const PlaceT kPlace[NPL] = {
@@ -65,6 +65,7 @@ static void Scene(int pl, float pitch)
     }
 }
 // one picture into g_fb. own: the things' and the sky's own colours, 0: all black
+static int g_gnd;  // v3.93.1 MIST: Custom's Ground Fog row
 static void Pic(unsigned stage, unsigned room, unsigned clear, float wall, int ty, int den, int tint, int spec, float dark, float pw, float tanY, float pitch, float eyeH, int own, float p22, float p32)
 {
     static FogTyBaseT b;
@@ -82,7 +83,7 @@ static void Pic(unsigned stage, unsigned room, unsigned clear, float wall, int t
     float V[16], P[16], feet[3], holeW;
     int x, y, k, i, quads, lq;
     if (!made++) FogNoiseFill(FOG_NOISE_SEED, nb, work), FogTyBase(work, &b);
-    if (ty == FTY_CUSTOM) { const FogWeightT wt = FogWeightPick(den); FogLookCustom(&wt, 0, 0xC0C0C0, 0, 0, 0, &lk); }
+    if (ty == FTY_CUSTOM) { const FogWeightT wt = FogWeightPick(den); FogLookCustom(&wt, 0, 0xC0C0C0, g_gnd, 0, 0, &lk); }
     else FogLookType(ty, den, tint, stage, spec, 0.25f, 1.0f, &lk);
     Cam(pw, tanY, (float)W / H, pitch, eyeH, V, P, feet);
     FogCurveMakeW(&lk.weight, pw, 1, sinf(pitch), FogVisionK(spec, den), &c);
@@ -110,6 +111,9 @@ static void Pic(unsigned stage, unsigned room, unsigned clear, float wall, int t
         if (s) g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = 1, g_fogEnd.dark = dark, g_fogEnd.rgb = own || g_dkZero ? clear : 0, holeW = FOG_HOLE_ALL;
 #ifdef DSK_SUNK
         g_fogEnd.sunk = g_dkZero;
+#endif
+#ifdef FOG_END_AIR
+        if (s && s->w0 < s->w1) g_fogEnd.air = (float)g_air;  // v3.93.1 MIST
 #endif
 #ifdef EDGE_A  // (to compare: only the sky takes every slice, the game's own fog alone under ours)
         g_fogEnd.w0 = g_fogEnd.w1, g_fogEnd.k = 0;
@@ -297,6 +301,84 @@ static void TestMistEnd(float p22, float p32)
     memset(&g_fogEnd, 0, sizeof g_fogEnd), g_mColl = 0;
 }
 #endif
+#ifndef BEFORE
+// v3.93.1 MIST: a roof 639 over her, seen from the side, the eye from 150 to 900 over her feet: its mist stands as one band over its edge at every height, whole along
+// it, and the band changes by little from one eye height to the next (v3.93.0: gone from 350 under the roof on)
+static void TestBelow(float p22, float p32)
+{
+    static int peak[W];
+    float was = -1, least = 1e9f, step = 0, gap = 1;
+    int h, x, y, k;
+    g_stC.n = 0, CmQuad(&g_stC, -480, 1600, 480, 2850, -639, -639);  // (4:1F: she stands on a stair, the roof is the only floor)
+    g_mColl = (DWORD)(size_t)CmFile(&g_stC), g_stSkip = 0, g_mStage = 5, g_mRoom = 3, g_mRoomN = 0;
+    for (h = 150; h <= 900; h += 25) {
+        const float e[3] = { -1100, -(float)h, -430 }, a[3] = { 0, -639, 1600 };
+        float all = 0, sum = 0, lo = 1e9f, hi = 0;
+        int n = 0;
+        StCam(e, a), memset(peak, -1, sizeof peak);
+        for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+            const float s = (2 * (x + 0.5f) / W - 1) * ST_TAN * W / H, c = (2 * (y + 0.5f) / H - 1) * ST_TAN;
+            static const float b[6] = { -480, -639, 1600, 480, 0, 2850 };
+            float d[3], t0 = 1, t1 = 1e9f, w = 1e9f;
+            for (k = 0; k < 3; ++k) d[k] = s * g_stR[0][k] + c * g_stR[1][k] + g_stR[2][k];
+            for (k = 0; k < 3; ++k) { const float q = fabsf(d[k]) < 1e-6f ? 1e-6f : d[k], u = (b[k] - e[k]) / q, v = (b[3 + k] - e[k]) / q; t0 = max(t0, min(u, v)), t1 = min(t1, max(u, v)); }
+            if (d[1] > 0 && fabsf(e[0] - e[1] / d[1] * d[0]) < 700 && e[2] - e[1] / d[1] * d[2] < 1400) w = -e[1] / d[1];
+            if (t0 < t1 && t0 < w) w = t0;
+            g_stCol[y][x] = 0, g_stW[y][x] = w;
+        }
+        memset(&g_fogEnd, 0, sizeof g_fogEnd), g_fogEnd.w0 = 2500, g_fogEnd.w1 = 5000, g_fogEnd.k = g_fogEnd.dark = 1;
+        CHECK(StFrame(FTY_LOW, 0, 0, 300, 0.02f, 0, p22, p32), "drawn");
+        g_mRoomN = 100;
+        for (x = 0; x < W; ++x) {  // the columns with the roof's front edge in them
+            const float s = (2 * (x + 0.5f) / W - 1) * ST_TAN * W / H, dx = s * g_stR[0][0] + g_stR[2][0], dz = s * g_stR[0][2] + g_stR[2][2], at = e[0] + (1600 - e[2]) / dz * dx;
+            int m = 0;
+            if (at < -300 || at > 400) continue;
+            for (y = 0; y < H; ++y) if (g_stW[y][x] > 1e8f) m = max(m, g_fb[y][x][0]), all += (float)(g_fb[y][x][0] - g_fb[0][x][0]) / (float)H;
+            m -= g_fb[0][x][0], peak[x] = m, sum += m, ++n, lo = min(lo, m), hi = max(hi, m);
+        }
+        CHECK(n > 10, "the edge is in the picture (%d columns)", n);
+        sum /= n, all /= n, least = min(least, all), step = was >= 0 ? max(step, fabsf(all - was)) : step, was = all, gap = min(gap, hi > 0 ? lo / hi : 0);  // all: the band's light down a column, a mean over its height
+        if (getenv("SAY")) printf("  eye %d: all %.2f, brightest %.0f (%.0f .. %.0f)\n", h, all, sum, lo, hi);
+        CHECK(sum >= 40 && all >= 1.5f, "the eye %d over her feet: the roof's mist is gone (%.0f levels over the sky, %.2f in all)", h, sum, all);
+        CHECK(hi > 0 && lo >= 0.3f * hi, "the eye %d over her feet: the band is in pieces (%.0f .. %.0f)", h, lo, hi);
+    }
+    printf("a roof's mist from below, the eye 150 .. 900 over her feet: at least %.2f, the largest step between two heights %.2f, the thinnest place %.0f %% of the thickest\n", least, step, 100 * gap);
+    CHECK(step <= 3, "the band jumps as the camera rises: %.2f", step);  // (v3.93.0: 11.4)
+    memset(&g_fogEnd, 0, sizeof g_fogEnd), g_mColl = 0;
+}
+// v3.93.1 MIST: the end of the water with the game's motes in the air (before a bright sky they darken it, in the Darkness and before a black sky they light it):
+// each far thing against the same pixel with nothing but the sky there, every kind, weight, tint, vision and step of the Darkness: 2 levels at most
+static void TestWater(float p22, float p32)
+{
+    static const float kPitch[3] = { -0.15f, 0.05f, 0.25f }, kDk[5] = { 1, .70f, .42f, .20f, .06f };
+    static const int kAir[5] = { -9, -6, 3, 5, 7 }, kTint[5] = { 0, FTT_WORLD, 1 + FOGC_WHITE, 1 + FOGC_BLACK, 8 };
+    static float z[H][W];
+    static int own[H][W][3];
+    int pl, ty, den, s, cam, x, v;
+    for (pl = 0; pl < 3; ++pl) for (ty = FTY_MIST; ty <= FTY_CUSTOM; ++ty) {
+        int worst = 0;
+        for (den = 0; den < FOGW_N; ++den) for (s = 0; s < 5; ++s) for (v = 0; v < 5; ++v) {
+            const int spec = v == 4 && !s ? 1 + den % 4 : FOGX_NONE;  // (a third of them, every pair in turn)
+            float at;
+            int e;
+            if ((den + s + v + ty) % 5) continue;  // (every pair of them in turn)
+            cam = (den + 2 * s) % 3, g_gnd = ty == FTY_CUSTOM ? (den + v) % FOG_GR_N : 0;
+            Scene(pl, kPitch[cam]);
+            for (x = 0; x < W * H * 3; ++x) (&g_own[0][0][0])[x] = (&g_ew[0][0])[x / 3] > 0 ? (&g_own[0][0][0])[x] : (int)(kPlace[pl].clear * kDk[s] + .5f);  // (dark_sky.inc: the sky is dimmed before the room)
+            memcpy(z, g_ew, sizeof z), memcpy(own, g_own, sizeof own), memset(g_ew, 0, sizeof g_ew);
+            for (x = 0; x < W * H * 3; ++x) (&g_own[0][0][0])[x] = (int)(kPlace[pl].clear * kDk[s] + .5f);
+            g_dkZero = s > 0, g_dust = pl == 2 ? 5 : kAir[s], g_air = 1;
+            Pic(kPlace[pl].stage, kPlace[pl].room, kPlace[pl].clear * 0x10101u, kPlace[pl].wall, ty, den, kTint[v], spec, kDk[s], 850, 0.6f, kPitch[cam], 437, 1, p22, p32);
+            memcpy(g_fs, g_fb, sizeof g_fs), memcpy(g_ew, z, sizeof z), memcpy(g_own, own, sizeof own);
+            Pic(kPlace[pl].stage, kPlace[pl].room, kPlace[pl].clear * 0x10101u, kPlace[pl].wall, ty, den, kTint[v], spec, kDk[s], 850, 0.6f, kPitch[cam], 437, 1, p22, p32);
+            g_dkZero = g_dust = g_air = g_gnd = 0;
+            e = Edge(0, pl == 2 ? 5000.0f : 9000.0f, &at), worst = max(worst, e);
+            CHECK(e <= 2, "%s, %s %s, tint %d, Darkness %.2f: with the motes in the air the far end (view depth %.0f) stands %d levels from the sky", kPlace[pl].name, kFtyName[ty], kFogWName[den], kTint[v], kDk[s], at, e);
+        }
+        printf("%-42s %-12s motes in the air: the end of the world against the sky: %d levels\n", kPlace[pl].name, kFtyName[ty], worst);
+    }
+}
+#endif
 int main(int argc, char **argv)
 {
     static float work[FOG_NOISE_N * FOG_NOISE_N];
@@ -320,6 +402,7 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "dust")) { TestDust(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.91.3 SKY: build_fogdust_test.cmd
 #ifndef BEFORE
+    if (argc == 2 && !strcmp(argv[1], "mist")) { TestBelow(p22, p32); if (!getenv("SAY")) TestWater(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.93.1 MIST: build_fogmist_test.cmd
     TestRooms();
     TestMistEnd(p22, p32);
     if (argc == 2) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // (x: these two alone)

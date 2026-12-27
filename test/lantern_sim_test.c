@@ -49,7 +49,7 @@ static void Flicker(void)
         LanOut o;
         const int cnt = kRate[r] * 1000;  // a thousand seconds
         float lo = 9, hi = 0, worst = 0, rlo = 9999, rhi = 0, far_ = 0;
-        const float mid[3] = { 100 - 42, -20 - LAN_UP * 280, 330 };
+        const float mid[3] = { 100 - 80, -20 - LAN_UP * 280, 370 };
         memset(&s, 0, sizeof s);
         in.dt = 1.0f / kRate[r];
         for (i = -2 * kRate[r]; i < cnt; ++i) {
@@ -115,12 +115,12 @@ static void Place(void)
         for (i = 0; i < 100; ++i) LanStep(&s, &in, Free, NULL, &o);
         for (i = 0; i < 3; ++i) d[i] = o.p[i] - in.feet[i];
         side = d[0] * cosf(in.yaw) - d[2] * sinf(in.yaw), ahead = d[0] * sinf(in.yaw) + d[2] * cosf(in.yaw), up = -d[1];
-        T(fabsf(side + 34 + kBody[b][1] / 3) < .1f && fabsf(ahead - 30) < .1f && fabsf(up - .485f * kBody[b][0]) < .1f, "body %d yaw %f: %f to the side, %f ahead, %f up", b, in.yaw, side, ahead, up);
+        T(fabsf(side + 72 + kBody[b][1] / 3) < .1f && fabsf(ahead - 70) < .1f && fabsf(up - .485f * kBody[b][0]) < .1f, "body %d yaw %f: %f to the side, %f ahead, %f up", b, in.yaw, side, ahead, up);
         T(o.r == 1300 && fabsf(o.rgb[1] - kLanGain[LAN_LONG] * kLanRgb[1]) < 1e-6f, "no flicker: %f %f", o.r, o.rgb[1]);
         in.yaw += 3.1f;  // she turns round: the flame goes round her, never through her
         for (i = 0; i < 60; ++i) { LanStep(&s, &in, Free, NULL, &o); T(hypotf(o.p[0] - in.feet[0], o.p[2] - in.feet[2]) > 50, "it goes round her: %f", hypotf(o.p[0] - in.feet[0], o.p[2] - in.feet[2])); }
         in.feet[0] += 5000, LanStep(&s, &in, Free, NULL, &o);
-        T(fabsf(o.p[0] - in.feet[0]) < 80, "a jump: with her at once");
+        T(fabsf(o.p[0] - in.feet[0]) < 110, "a jump: with her at once");
         g_free = .5f, i = 0;
         for (i = 0; i < 60; ++i) { LanStep(&s, &in, Free, NULL, &o); T(s.k <= .601f, "never into the wall: %f", s.k); }
         T(fabsf(s.k - .5f) < .01f && fabsf(o.p[1] - in.feet[1] + up) < .1f, "pulled back to 80 %% of the free way: %f", s.k);
@@ -161,7 +161,7 @@ static void Reach(void)
         for (d = 0; d < 100; ++d) LanStep(&st, &in, Free, NULL, &o);
         k = o.rgb[0] / kLanRgb[0];
         T(o.r == (s == LAN_SHORT ? 750 : 1300), "reach %f", o.r);
-        for (d = 0; d <= 188; d += 4) T(k * Pool(o.r, (float)d) <= Pool(kWas[s], (float)d) + 1e-4f, "%s at %d: brighter than it was: %f, %f", kLanName[s], d, k * Pool(o.r, (float)d), Pool(kWas[s], (float)d));
+        for (d = 0; d <= 188; d += 4) T(k * Pool(o.r, (float)d) <= Pool(kWas[s], (float)d) * 1.035f + 1e-4f, "%s at %d: brighter than it was: %f, %f", kLanName[s], d, k * Pool(o.r, (float)d), Pool(kWas[s], (float)d));
         T(k * Pool(o.r, 136) > .85f * Pool(kWas[s], 136), "the ground at her feet stays bright");
         T(k * Pool(o.r, kWas[s]) > .25f, "%s: lit where it ended: %f", kLanName[s], k * Pool(o.r, kWas[s]));
         T(k * Pool(o.r, .8f * o.r) > .095f, "%s: at four fifths of the new reach: %f", kLanName[s], k * Pool(o.r, .8f * o.r));
@@ -169,6 +169,28 @@ static void Reach(void)
         printf("  %-5s", kLanName[s]);
         for (d = 0; d <= 7; ++d) printf(" | %d m %.2f -> %.2f", d, Pool(kWas[s], d * kM), k * Pool(o.r, d * kM));
         puts("");
+    }
+}
+// v3.93.1 BODY: further out, and the floor round her not darker: the mean over a disc of a metre round her feet, by the rule of the rooms; what she shades not counted
+static void Floor(void)
+{
+    static const float kGain[LAN_N] = { 0, .775f, .898f };
+    int s, x, z;
+    for (s = LAN_SHORT; s <= LAN_LONG; ++s) {
+        double was = 0, now = 0;
+        LanSt st;
+        LanIn in = Her(280, 24);
+        LanOut o;
+        memset(&st, 0, sizeof st), in.step = s, in.flicker = 0;
+        for (x = 0; x < 100; ++x) LanStep(&st, &in, Free, NULL, &o);
+        for (x = -188; x <= 188; x += 8) for (z = -188; z <= 188; z += 8) if (x * x + z * z <= 188 * 188) {
+            const float a[3] = { -42, -135.8f, 30 }, d = sqrtf((x - a[0]) * (x - a[0]) + a[1] * a[1] + (z - a[2]) * (z - a[2]));
+            const float b[3] = { o.p[0] - in.feet[0], o.p[1] - in.feet[1], o.p[2] - in.feet[2] }, e = sqrtf((x - b[0]) * (x - b[0]) + b[1] * b[1] + (z - b[2]) * (z - b[2]));
+            was += kGain[s] * Pool(kLanReach[s], d), now += o.rgb[0] / kLanRgb[0] * Pool(o.r, e);
+        }
+        T(now >= was * .999 && now <= was * 1.02, "%s: the floor within a metre of her: %.3f of what it was", kLanName[s], now / was);
+        T(hypotf(o.p[0] - in.feet[0], o.p[2] - in.feet[2]) > 100, "%s: an arm's length out", kLanName[s]);
+        printf("  %s: the floor within a metre: %.3f x\n", kLanName[s], now / was);
     }
 }
 static void Bones(float (*b)[16], float x, float hipUp, float z, float yaw, float w)  // a figure that stands on y = 0, or lies (hipUp small)
@@ -198,12 +220,12 @@ static void Shots(void)
         LanStep(&s, &in, Free, NULL, &o), in.cut = 0;
         d[0] = o.p[0] - x, d[1] = o.p[1], d[2] = o.p[2] - 40;
         side = d[0] * cosf(yaw) - d[2] * sinf(yaw), ahead = d[0] * sinf(yaw) + d[2] * cosf(yaw);
-        T(o.on && s.on == 1 && fabsf(side + 46) < .1f && fabsf(ahead - 30) < .1f && fabsf(d[1] + 142) < .1f, "shot %d: at the left hip in its first picture: %f %f %f", y, side, ahead, d[1]);
+        T(o.on && s.on == 1 && fabsf(side + 84) < .1f && fabsf(ahead - 70) < .1f && fabsf(d[1] + 142) < .1f, "shot %d: at the left hip in its first picture: %f %f %f", y, side, ahead, d[1]);
     }
     Bones(b, 100, 172, 0, 0, 36), LanSceneBody(b[0], &in), LanStep(&s, &in, Free, NULL, &o);
-    T(fabsf(o.p[0] - 54) < .1f, "set elsewhere without a word of the camera: with it at once: %f", o.p[0]);
+    T(fabsf(o.p[0] - 16) < .1f, "set elsewhere without a word of the camera: with it at once: %f", o.p[0]);
     b[2][12] += 3, b[5][12] += 3, LanSceneBody(b[0], &in), LanStep(&s, &in, Free, NULL, &o);
-    T(o.p[0] > 54 && o.p[0] < 57.1f, "a step: after it, as in play: %f", o.p[0]);
+    T(o.p[0] > 16 && o.p[0] < 19.1f, "a step: after it, as in play: %f", o.p[0]);
     Bones(b, 0, 16, 0, 1, 36); T(LanSceneBody(b[0], &in), "it lies"); in.cut = 1, LanStep(&s, &in, Free, NULL, &o), in.cut = 0;
     T(o.p[1] < -20 && o.p[1] > -60, "over the floor: %f", o.p[1]);
     b[5][12] = b[2][12], b[5][14] = b[2][14], b[5][13] = b[2][13] - 36, in.yaw = 1.5f; T(LanSceneBody(b[0], &in) && in.yaw == 1.5f, "on its side: it looks where it looked");
@@ -214,7 +236,7 @@ static void Shots(void)
     in.live = 0; for (i = 0; i < 40; ++i) LanStep(&s, &in, Free, NULL, &o);
     T(!o.on, "still out in a pause");
     Bones(b, 0, 172, 0, 0, 36), in.live = 1, in.body = LanSceneBody(b[0], &in), in.cut = 1, LanStep(&s, &in, Free, NULL, &o), in.cut = 0;
-    T(o.on && s.on == 1 && fabsf(o.p[0] + 46) < .1f, "a cut to it: there at once, at full");
+    T(o.on && s.on == 1 && fabsf(o.p[0] + 84) < .1f, "a cut to it: there at once, at full");
     in.step = LAN_OFF, in.cut = 1, LanStep(&s, &in, Free, NULL, &o); T(s.on < 1, "the row Off: a cut does not light it");
     {
         const float a[6] = { 0, 0, 0, 0, 0, 1 }, m[6] = { 10, 0, 5, .02f, 0, .9998f }, f[6] = { 60, 0, 0, 0, 0, 1 }, t[6] = { 0, 0, 0, .5f, 0, .866f }, q[6] = { sqrtf(-1.0f), 0, 0, 0, 0, 1 };
@@ -249,7 +271,7 @@ static void Clear(void)  // her arm swings past the flame, a leg lifts: the shad
     for (i = 0; i < 400; ++i) {
         const float a = 1.2f * sinf(i * .1f), g = .8f * sinf(i * .1f + 1);
         LanCap c[3] = { { { -34, -245, 0 }, { -34 - 6, -245 + 90 * cosf(a), 90 * sinf(a) }, 22 }, { { -18, -186, 0 }, { -18, -186 + 78 * cosf(g), 78 * sinf(g) }, 30 }, { { 0, -200, 0 }, { 0, -260, 0 }, 40 } };
-        const float mid[3] = { 0, -200, 0 }, was[3] = { -46, -141, 30 };
+        const float mid[3] = { 0, -200, 0 }, was[3] = { -84, -141, 70 };
         float p[3];
         memcpy(p, was, 12);
         LanClear(p, c, 3, mid);
@@ -294,7 +316,7 @@ static void Dark(void)
 }
 int main(void)
 {
-    Flicker(), Pause(), Place(), Reach(), Scene(), Shots(), Clear(), Dark();
+    Flicker(), Pause(), Place(), Reach(), Floor(), Scene(), Shots(), Clear(), Dark();
     printf("lantern_sim_test: %d checks, %d failed\n", n, bad);
     return bad != 0;
 }

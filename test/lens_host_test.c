@@ -88,6 +88,8 @@ static HRESULT __stdcall DSetPs(void *d, DWORD v) { (void)d; S.ps = v; return 0;
 static HRESULT __stdcall DGetPs(void *d, DWORD *v) { (void)d; *v = S.ps; return 0; }
 static HRESULT __stdcall DSetSt(void *d, UINT n, Obj *b, UINT s) { (void)d, (void)n; S.vb = b, S.stride = s; return 0; }
 static HRESULT __stdcall DGetSt(void *d, UINT n, Obj **b, UINT *s) { (void)d, (void)n; if ((*b = S.vb) != NULL) ++S.vb->ref; *s = S.stride; return 0; }
+static HRESULT __stdcall DSetIx(void *d, void *b, UINT s) { (void)d, (void)b, (void)s; return 0; }
+static HRESULT __stdcall DGetIx(void *d, void **b, UINT *s) { (void)d; *b = NULL, *s = 0; return 0; }
 static HRESULT __stdcall DUp(void *d, DWORD t, UINT n, const void *v, UINT stride)
 {
     const UINT nv = t == 4 ? 3 * n : n + 2;
@@ -108,6 +110,7 @@ static void Device(void)
     g_ovt[1] = ORef, g_ovt[2] = ORel, g_ovt[8] = ODesc, g_ovt[15] = OLevel, g_ovt[16] = OLock, g_ovt[17] = OUnlock;
     g_dvt[16] = DGetBb, g_dvt[20] = DMakeTex, g_dvt[28] = DCopy, g_dvt[32] = DGetRt, g_dvt[40] = DSetVp, g_dvt[41] = DGetVp, g_dvt[50] = DSetRs, g_dvt[51] = DGetRs;
     g_dvt[60] = DGetTex, g_dvt[61] = DSetTex, g_dvt[62] = DGetTs, g_dvt[63] = DSetTs, g_dvt[72] = DUp, g_dvt[76] = DSetVs, g_dvt[77] = DGetVs;
+    g_dvt[85] = DSetIx, g_dvt[86] = DGetIx;  // v3.93.1 PASS: FxRestore names the indices again
     g_dvt[83] = DSetSt, g_dvt[84] = DGetSt, g_dvt[88] = DSetPs, g_dvt[89] = DGetPs;
     D(0x6E7D94) = (DWORD)(ULONG_PTR)&g_devObj, D(0x13DC3A0) = (DWORD)(ULONG_PTR)&g_copyTex;
     D(0x5D524C) = 1280, D(0x5D5250) = 720;
@@ -137,13 +140,19 @@ static void TestIni(void)
         CK(GOT("Fine", "Off", kLensStrName[s]) && FxrGet(FXR_LENS) == LENS_OFF, "only once: Off stays Off at the next start");
     }
     Start("rain", "High", "Frost", NULL, 0);
-    CK(GOT("Fine", "Frost", "Normal") && FxrGet(FXR_LENS) == LENS_FROST, "both keys: Lens Effect's wins: %s %s %s", Ini("NoiseType"), Ini("LensEffect"), Ini("LensStrength"));
+    CK(GOT("Fine", "Frost", "Medium") && FxrGet(FXR_LENS) == LENS_FROST, "both keys: Lens Effect's wins: %s %s %s", Ini("NoiseType"), Ini("LensEffect"), Ini("LensStrength"));
     Start("Rain", "High", "Off", "Low", 0);
     CK(GOT("Fine", "Off", "Low") && FxrGet(FXR_LENS) == LENS_OFF, "both keys, Off: stays Off");
     Start("Rain", "High", NULL, "Low", 0);
     CK(GOT("Fine", "Rain", "Low") && FxrGet(FXR_LENSSTR) == LENSS_LOW, "a strength that stands there wins");
     Start("Film", "Low", NULL, NULL, 0);
-    CK(GOT("Film", "Off", "Normal") && FxrGet(FXR_LENS) == LENS_OFF && FxrGet(FXR_LENSSTR) == LENSS_NORMAL, "any other old ini: Off, Normal");
+    CK(GOT("Film", "Off", "Medium") && FxrGet(FXR_LENS) == LENS_OFF && FxrGet(FXR_LENSSTR) == LENSS_NORMAL, "any other old ini: Off, Medium");
+    Start("Film", "Low", "Frost", "normal", 0);  // v3.93.1 NAMES
+    CK(GOT("Film", "Frost", "Medium") && FxrGet(FXR_LENSSTR) == LENSS_NORMAL, "Normal is read as Medium and written back: %s", Ini("LensStrength"));
+    Start("Rain", "High", NULL, "NORMAL", 0);
+    CK(GOT("Fine", "Rain", "Medium") && FxrGet(FXR_LENSSTR) == LENSS_NORMAL, "old Rain beside Normal: %s", Ini("LensStrength"));
+    Start("Film", "Low", "Frost", "Normal", 1);
+    CK(!strcmp(Ini("LensStrength"), "Normal") && FxrGet(FXR_LENSSTR) == LENSS_NORMAL, "an ini that cannot be written: read all the same");
     Start("Rain", "Very High", NULL, NULL, 1);
     CK(FxrGet(FXR_LENS) == LENS_RAIN && FxrGet(FXR_LENSSTR) == LENSS_HIGH && !strcmp(Ini("NoiseType"), "Rain"), "an ini that cannot be written: rain all the same");
     for (i = 0; i < 3; ++i) {  // review 393-3: the game ended between the writes: the next start finishes it
@@ -182,6 +191,11 @@ static void TestPacks(void)
     Pack("[ScreenEffects]\r\nNoiseType=Film\r\n");
     CK(!PsLensOld(&g_pf, 0) && g_pf.n == 1, "another grain: left alone");
     CK(PsLensOld(&g_pf, 1) && !strcmp(Val(&g_pf, "LensEffect"), "Off") && !strcmp(Val(&g_pf, "NoiseType"), "Film"), "an old undo record takes the pack's rain away");
+    Pack("[ScreenEffects]\r\nLensStrength=Normal\r\n");  // v3.93.1 NAMES: a preset, a pack or a saved look of v3.93.0
+    PsLensOld(&g_pf, 0);
+    CK(g_pf.n == 1 && !strcmp(Val(&g_pf, "LensStrength"), "Medium"), "a pack's Normal is Medium: %s", Val(&g_pf, "LensStrength"));
+    Pack("[ScreenEffects]\r\nNoiseType=Rain\r\nNoiseStrength=Normal\r\n");
+    CK(PsLensOld(&g_pf, 0) && !strcmp(Val(&g_pf, "LensStrength"), "Medium") && !strcmp(Val(&g_pf, "NoiseStrength"), "Normal"), "old Rain at Normal: %s", Val(&g_pf, "LensStrength"));
     Pack("[ScreenEffects]\r\nLensEffect=Breath\r\nLensStrength=High\r\n");
     CK(!PsLensOld(&g_pf, 1) && g_pf.n == 2, "today's keys");
 }

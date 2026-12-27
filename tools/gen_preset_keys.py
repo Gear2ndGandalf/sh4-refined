@@ -67,6 +67,7 @@ PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a 
 # (v3.79 renamed Ammo Saver Normal -> Off and Grab Escape Stock -> Normal; v3.80 Toggle Vision reads the old On / 1 as Spirit Vision)
 KEEP_WORDS = {('gameplay', 'ammosaver'): ['Normal'], ('gameplay', 'grabbreaker'): ['Stock'], ('gameplay', 'spiritkey'): ['On', '1'],
               ('screeneffects', 'noisetype'): ['Rain'],  # v3.93 LENS: Rain is a Lens Effect now; fogpreset_sim.h PsLensOld translates it
+              ('screeneffects', 'lensstrength'): ['Normal'],  # v3.93.1 NAMES: it is Medium now; PsLensOld translates it
               ('gameplay', 'cursemeter'): ['Companion', 'On']}  # v3.86 U6: Curse Meter is Off / Always / With Curse; both old names read as Always
 # v3.89 FB: keys no row stores any more, with the words they had: a preset, a pack or an undo record of an older version still brings them
 # (preset_sim.h PsFogOld turns the fog's two into today's keys, so neither is ever written); + the hidden FogCeiling those two can ask for

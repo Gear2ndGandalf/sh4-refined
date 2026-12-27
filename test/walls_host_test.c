@@ -236,7 +236,8 @@ static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; FAILN(0) if (g
 static HRESULT __stdcall DSetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); memcpy(g_clip[i], p, 16); return 0; }
 static HRESULT __stdcall DGetClip(void *d, DWORD i, float *p) { (void)d; T(i < 6, "plane"); if (g_clipBlind) return E_FAIL; memcpy(p, g_clip[i], 16); return 0; }
 static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { ++g_calls9; (void)d; g_rs[s & 255] = v; return 0; }
-static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; FAILN(0) *v = g_rs[s & 255]; return 0; }
+static int g_chain47 = 1;  // v3.93.1 PASS: GetRenderState(47 ZBIAS): 1 refused (dgVoodoo2), 2 answered with BAADCAFE (Windows' own d3d9), measured
+static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; FAILN(0) if (s == 47 && g_chain47) { *v = 0xBAADCAFE; return g_chain47 == 1 ? (HRESULT)0x8876086C : 0; } *v = g_rs[s & 255]; return 0; }
 static HRESULT __stdcall DGetTex(void *d, DWORD s, void **o) { (void)d; FAILN(0) if (s) { *o = g_curTex1; return 0; } *o = g_curTex; if (g_curTex) ++((struct Tex *)g_curTex)->ref; return 0; }
 static HRESULT __stdcall DSetTex(void *d, DWORD s, void *t) { (void)d; FAILN(1) if (s) g_curTex1 = t; else g_curTex = t; return 0; }
 static HRESULT __stdcall DGetTss(void *d, DWORD s, DWORD t, DWORD *v) { (void)d; FAILN(0) *v = g_tss[s][t]; return 0; }

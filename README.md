@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.93.1 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.93.0** puts something on the glass in front of you: the new row Lens Effect (Options > Effects > Film Grain), off by default.
+**v3.93.1** repairs what the first play of v3.93.0 showed.
 
-- **Frost** creeps in from the edges of the screen and draws back while you run.
-- **Breath** fogs a corner of the glass and dries again, faster when you are hurt or running.
-- **Cracks** grow in from the edges as your health drops and draw back when you heal.
-- **Rain** has moved here from Grain Type, so it goes with any film grain now. If you had Rain, you keep it.
-- Lens Strength sets how strong it is: Low, Normal or High.
+- **Lantern:** you are no longer a black shape in Pitch Black, and the lantern is held further out, so your shadow is much narrower. People and doors in cutscenes are lit too.
+- **Low Mist** can be seen from below, lies on real floors only (not in the sky, not on machines) and all around cars. The line where the water ends no longer shows.
+- **See Through Walls:** the very faint trace of a wall that hides you now appears with dgVoodoo2 as well.
+- **Lens Strength** reads Low, Medium, High.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

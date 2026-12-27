@@ -1,5 +1,7 @@
 // v3.91 STAIRS: src\fogfloor_sim.h: which floor the fog lies on, from drawn rooms (coll_make.h), and over a whole walk
+#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
+#include <stdlib.h>
 #include "../src/fogfloor_sim.h"
 #include "coll_make.h"
 static int g_n, g_fail;
@@ -62,11 +64,56 @@ static void TestMap(void)
     Room(), CmQuad(&C, -900, -900, 0, 900, -800, -800), CmQuad(&C, 0, -900, 900, 900, 0, 0), CmWall(&C, 0, -900, 0, 900, -1600, 0);
     CHECK(Map() && K(-800, -120, 0) > 0.9f && K(-800, 130, 0) == 0, "a wall between (%g, %g)", K(-800, -120, 0), K(-800, 130, 0));
 }
+// v3.93.1 MIST: the mist lies where a floor is DRAWN: the user's 5:01, one thing after the other. (A tree without FfvBuild: the collision file alone: red)
+static ModelMake M;
+static int Seen(void)
+{
+#ifdef FFV_ENT
+    static FfvGrid V;
+    CmFile(&C);
+    if (!FflBuild(&R, C.f, C.size)) return 0;
+    F.vis = &V, FfvBuild(&V, &R, M.f, NULL), FfdBuild(&F, &R, C.f, C.size), F.vis = NULL;
+#else
+    Map();
+#endif
+    return F.ok;
+}
+static void TestSeen(void)
+{
+    int out;
+    for (out = 0; out < 2; ++out) {
+        F.out = out;
+        // a yard, drawn from wall to wall; the collision floor leaves out a parked car and the strip behind it; a car's roof, drawn, 260 over the yard
+        Room(), M.n = 0, MmQuad(&M, -900, -900, 900, 900, 0, 0), MmQuad(&M, 300, -500, 700, 300, -260, -260);
+        CmQuad(&C, -900, -900, 280, 900, 0, 0), CmQuad(&C, 280, 320, 900, 900, 0, 0), CmQuad(&C, 280, -900, 900, -520, 0, 0);
+        CHECK(Seen() && F.n == 1 && K(0, 860, -100) > 0.95f && K(0, 500, -100) > 0.95f, "beside and under the car lies mist as on the rest (%g, %g)", K(0, 860, -100), K(0, 500, -100));
+        // the lid of an invisible cage high over it: nothing is drawn there: none in the air
+        CmQuad(&C, -900, -900, 100, 900, -808, -808);
+        CHECK(Seen() && F.n == 1 && Lay(-808) < 0, "no mist in the air (%d layers)", F.n);
+        // ... and the same floor, drawn: a roof: it has its own
+        MmQuad(&M, -900, -900, 100, 900, -808, -808);
+        CHECK(Seen() && F.n == 2 && K(-808, -400, 0) > 0.95f, "a real roof keeps its mist (%d layers)", F.n);
+        // machines 308 high along the wall, flat tops drawn: nothing leads up there: none on them, some under them
+        Room(), M.n = 0, MmQuad(&M, -900, -900, 900, 900, 0, 0), MmQuad(&M, 380, -880, 880, 760, -308, -308);
+        CmQuad(&C, -900, -900, 360, 900, 0, 0), CmQuad(&C, 380, -880, 880, 760, -308, -308);
+        CHECK(Seen() && F.n == 1 && Lay(-308) < 0, "no mist on the machines (%d layers)", F.n);
+        // a gallery as high, with a stair that leads to it: a floor
+        Room(), M.n = 0, MmQuad(&M, -900, -900, 900, 900, 0, 0), MmQuad(&M, -900, 900, 900, 2600, -512, -512);
+        CmQuad(&C, -900, -900, 900, 900, 0, 0), Stair(-150, 150, 100, 0, 16, 32, 50), CmQuad(&C, -900, 900, 900, 2600, -512, -512);
+        CHECK(Seen() && F.n == 2 && K(-512, 0, 1700) > 0.95f, "a gallery with a stair keeps its mist (%d layers)", F.n);
+        // a model that says nothing of this place (an outdoor street far away): the collision file alone, as before
+        Room(), M.n = 0, MmQuad(&M, 9000, 9000, 9900, 9900, 0, 0), CmQuad(&C, -900, -900, 900, 900, 0, 0);
+        CHECK(Seen() && F.n == 1 && K(0, 0, 0) == 1, "nothing of it drawn: as v3.93.0");
+    }
+    F.out = 0;
+}
 int main(void)
 {
     const float dt = 1.0f / 60.0f;
     const FflZone *z;
     int i, hz;
+    TestSeen();  // v3.93.1 MIST
+    if (getenv("SEEN")) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
     // one level floor: her feet to the bit, whatever they are near it
     Room(), CmQuad(&C, -500, -500, 500, 500, 0.0095f, 0.0095f);
     CHECK(Build() && R.nZone == 1 && R.zone[0].n == 1 && R.zone[0].even, "one level floor");

@@ -2141,6 +2141,7 @@ static void DofHfDevRestore(void *dev, DofHfDev *s)
     if (!s->held) return;
     s->held = 0;  // (once, even if a step below faults)
     ((FxPsc_t)VT(dev, FXV_SETVSC))(dev, 0, s->vsc, DOF_HF_VSC);
+    ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, NULL, 0);  // v3.93.1 PASS: by name first (the reason: screenfx.inc FxRestore)
     ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, s->ib, s->base);
     ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 1, s->vb1, s->st1);
     for (i = 0; i < 2; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kDofHfRs[i], s->rs[i]);

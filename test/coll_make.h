@@ -13,6 +13,20 @@ static void CmWall(CollMake *c, float x0, float z0, float x1, float z1, float y0
     const float v[4][3] = { { x0, y0, z0 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z0 } };
     if (c->n < 512) c->s[c->n] = 0, memcpy(c->q[c->n++], v, sizeof v);
 }
+// v3.93.1 MIST: the room's model (0xFC030001, dark_sim.h DsScan has the form): one part a quad, each a strip of two triangles
+typedef struct { unsigned char f[256 + 64 * 336]; int n; } ModelMake;
+static void MmQuad(ModelMake *m, float x0, float z0, float x1, float z1, float y0, float y1)  // y0 at z0, y1 at z1
+{
+    const float v[4][3] = { { x0, y0, z0 }, { x1, y0, z0 }, { x0, y1, z1 }, { x1, y1, z1 } };
+    unsigned char *p = m->f + 256 + 336 * m->n, *r = p + 32;
+    int k;
+    if (!m->n) memset(m->f, 0, sizeof m->f), *(unsigned *)m->f = 0xFC030001u, ((int *)m->f)[1] = 3, ((int *)m->f)[2] = 64, ((int *)(m->f + 64))[1] = 192;
+    if (m->n >= 64) return;
+    if (m->n) *(int *)(p - 336) = 336;
+    ((int *)(m->f + 64))[0] = ++m->n, ((int *)p)[2] = 32;
+    *(int *)(r + 0x20) = 4, *(int *)(r + 0x24) = 4, *(int *)(r + 0x68) = 24, *(int *)(r + 0x74) = 0x80, *(int *)(r + 0x78) = 0x68;
+    for (k = 0; k < 4; ++k) ((unsigned short *)(r + 0x80))[k] = (unsigned short)k, memcpy(r + 0x90 + 24 * k, v[k], 12);
+}
 static void CmSoil(CollMake *c) { c->s[c->n - 1] = 2; }
 static const unsigned char *CmFile(CollMake *c)
 {

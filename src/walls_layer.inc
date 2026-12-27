@@ -23,9 +23,11 @@ enum { STLV_MAKEDS = 26, STLV_SETRT = 31, STLV_GETRT = 32, STLV_GETDS = 33, STLV
 #define STL_NC 96
 #define STL_BLEND 0x40u  // the second mark
 // what one part's draw needs. The game sets no pixel shader and only stage 0 for a map part
+// v3.93.1 PASS: 47 ZBIAS is not asked any more (the reason: lantern_pass.inc kLpaRs): dgVoodoo2 refused the question, so the layer was never drawn there;
+// Windows' own d3d9 answered BAADCAFE, which, put back, spoiled the room's draws. It is 0 in the layer and 0 afterwards
 static const DWORD kStlRs[] = { 9 /*SHADEMODE*/, 15 /*ALPHATESTENABLE*/, 19 /*SRCBLEND*/, 20 /*DESTBLEND*/, 22 /*CULLMODE*/, 23 /*ZFUNC*/, 24 /*ALPHAREF*/, 25 /*ALPHAFUNC*/,
-                                27 /*ALPHABLENDENABLE*/, 28 /*FOGENABLE*/, 34 /*FOGCOLOR*/, 35 /*FOGTABLEMODE*/, 47 /*ZBIAS*/, 60 /*TEXTUREFACTOR*/, 128 /*WRAP0*/, 152 /*CLIPPLANEENABLE*/ };
-enum { STLR_TEST = 1, STLR_SRC, STLR_DST, STLR_ZF = 5, STLR_REF, STLR_FUNC, STLR_BLEND, STLR_TF = 13, STL_NR = sizeof kStlRs / sizeof kStlRs[0] };
+                                27 /*ALPHABLENDENABLE*/, 28 /*FOGENABLE*/, 34 /*FOGCOLOR*/, 35 /*FOGTABLEMODE*/, 60 /*TEXTUREFACTOR*/, 128 /*WRAP0*/, 152 /*CLIPPLANEENABLE*/ };
+enum { STLR_TEST = 1, STLR_SRC, STLR_DST, STLR_ZF = 5, STLR_REF, STLR_FUNC, STLR_BLEND, STLR_TF = 12, STL_NR = sizeof kStlRs / sizeof kStlRs[0] };
 static const DWORD kStlTs[] = { 1 /*COLOROP*/, 2, 3, 4 /*ALPHAOP*/, 5 /*ALPHAARG1*/, 6, 11 /*TEXCOORDINDEX*/, 13 /*ADDRESSU*/, 14, 16 /*MAGFILTER*/, 17, 18 /*MIPFILTER*/, 24 /*TRANSFORM*/ };
 enum { STL_NT = sizeof kStlTs / sizeof kStlTs[0] };
 // ... and what else we touch
@@ -58,6 +60,11 @@ static struct {
 } g_stlKeep;
 static volatile LONG g_stlQ;
 
+// v3.93.1 PASS: which call was refused, for the log line; the first one of a picture is kept
+static struct { const char *call; HRESULT hr; DWORD n; } g_stlNo;
+static HRESULT g_stlHr;
+static int StlNo(HRESULT hr, const char *call, DWORD n) { if (!g_stlNo.call) g_stlNo.hr = hr, g_stlNo.n = n, g_stlNo.call = call; return 0; }  // always 0
+#define STL_OK(what, call, n) (SUCCEEDED(g_stlHr = (what)) ? 1 : StlNo(g_stlHr, call, (DWORD)(n)))
 static void StlRelease(void **o) { void *const p = *o; *o = NULL; if (p) ((Release_t)VT(p, VT_RELEASE))(p); }
 static void StlPartFree(StlPart *q) { StlRelease(&q->tex), StlRelease(&q->vb), StlRelease(&q->vb1), StlRelease(&q->ib); }
 static void StlDrop(void)  // the list (guarded as StwTexFree: forgotten if its device is gone already)
@@ -83,9 +90,11 @@ static void StlFree(void)  // everything on the device: a reset, another device,
 static void StlFail(const char *what)
 {
     void *const dev = DEV;
+    char no[96] = "";
+    if (g_stlNo.call) _snprintf_s(no, sizeof no, _TRUNCATE, ": %s %lu: %08lX", g_stlNo.call, g_stlNo.n, g_stlNo.hr), g_stlNo.call = NULL;
     if (!dev || ((HRESULT(STDMETHODCALLTYPE *)(void *))VT(dev, 3 /*TestCooperativeLevel*/))(dev) != 0) return;  // a lost device: it comes back
     if (++g_stlBad >= 3) g_stlOff = 1;
-    if (LogQuota(&g_stlQ, 10)) Log("see through walls: the faint layer: %s (%d of 3)%s", what, g_stlBad, g_stlOff ? ": walls go completely for this session" : ": the wall is gone completely in this picture");
+    if (LogQuota(&g_stlQ, 10)) Log("see through walls: the faint layer: %s%s (%d of 3)%s", what, no, g_stlBad, g_stlOff ? ": walls go completely for this session" : ": the wall is gone completely in this picture");
 }
 static int StlMake(void *dev)  // our picture and its depth, as large as the game's target. 0 = no layer
 {
@@ -93,17 +102,17 @@ static int StlMake(void *dev)  // our picture and its depth, as large as the gam
     void *rt = NULL, *ds = NULL;
     int ok;
     memset(&d, 0, sizeof d), memset(&z, 0, sizeof z);
-    ok = SUCCEEDED(((GetSurf_t)VT(dev, STLV_GETRT))(dev, &rt)) && rt && SUCCEEDED(((GetSurf_t)VT(dev, STLV_GETDS))(dev, &ds)) && ds &&
-         SUCCEEDED(((FxGetDesc_t)VT(rt, 8))(rt, &d)) && SUCCEEDED(((FxGetDesc_t)VT(ds, 8))(ds, &z)) && d.w >= 16 && d.h >= 16;
+    ok = STL_OK(((GetSurf_t)VT(dev, STLV_GETRT))(dev, &rt), "GetRenderTarget", 0) && rt && STL_OK(((GetSurf_t)VT(dev, STLV_GETDS))(dev, &ds), "GetDepthStencilSurface", 0) && ds &&
+         STL_OK(((FxGetDesc_t)VT(rt, 8))(rt, &d), "GetDesc", 0) && STL_OK(((FxGetDesc_t)VT(ds, 8))(ds, &z), "GetDesc", 1) && d.w >= 16 && d.h >= 16;
     if (rt) ((Release_t)VT(rt, VT_RELEASE))(rt);
     if (ds) ((Release_t)VT(ds, VT_RELEASE))(ds);
     if (!ok) { StlFail("the game's target could not be read"); return 0; }
     if (!g_stlPart && !(g_stlPart = (StlPart *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, STL_PARTS * sizeof *g_stlPart))) return 0;
     if (g_stlRt.tex && g_stlRt.dev == dev && g_stlRt.w == d.w && g_stlRt.h == d.h && g_stlRt.zf == z.fmt) return 1;
     StlFree();
-    if (FAILED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, d.w, d.h, 1, 1 /*RENDERTARGET*/, 21 /*A8R8G8B8*/, 0 /*DEFAULT*/, &g_stlRt.tex)) || !g_stlRt.tex) g_stlRt.tex = NULL, ok = 0;
-    if (ok && (FAILED(((StlLevel_t)VT(g_stlRt.tex, STLV_SURF))(g_stlRt.tex, 0, &g_stlRt.surf)) || !g_stlRt.surf)) g_stlRt.surf = NULL, ok = 0;
-    if (ok && (FAILED(((StlMakeDs_t)VT(dev, STLV_MAKEDS))(dev, d.w, d.h, z.fmt, 0, &g_stlRt.ds)) || !g_stlRt.ds)) g_stlRt.ds = NULL, ok = 0;
+    if (!STL_OK(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, d.w, d.h, 1, 1 /*RENDERTARGET*/, 21 /*A8R8G8B8*/, 0 /*DEFAULT*/, &g_stlRt.tex), "CreateTexture", d.w) || !g_stlRt.tex) g_stlRt.tex = NULL, ok = 0;
+    if (ok && (!STL_OK(((StlLevel_t)VT(g_stlRt.tex, STLV_SURF))(g_stlRt.tex, 0, &g_stlRt.surf), "GetSurfaceLevel", 0) || !g_stlRt.surf)) g_stlRt.surf = NULL, ok = 0;
+    if (ok && (!STL_OK(((StlMakeDs_t)VT(dev, STLV_MAKEDS))(dev, d.w, d.h, z.fmt, 0, &g_stlRt.ds), "CreateDepthStencilSurface, format", z.fmt) || !g_stlRt.ds)) g_stlRt.ds = NULL, ok = 0;
     if (!ok) { StlFree(), StlFail("its picture or its depth buffer could not be made"); return 0; }
     g_stlRt.dev = dev, g_stlRt.w = d.w, g_stlRt.h = d.h, g_stlRt.zf = z.fmt;
     LogV("see through walls: the faint layer's targets made: %ux%u (%.1f MB)", d.w, d.h, (double)d.w * d.h * 8.0 / 1048576.0);
@@ -113,6 +122,7 @@ static int StlMake(void *dev)  // our picture and its depth, as large as the gam
 static void StlFrame(void *dev, int act, int look)
 {
     const LONG since = g_fxFrame - g_stlSeen;
+    g_stlNo.call = NULL;
     if (g_stl.n || g_stl.bad) StlDrop();  // (the late call of that picture never came, or the room is drawn for another view: that view's walls do not lie over this one)
     g_stlOn = act && !look && g_stlFaint > 0 && !g_stlOff && since > 0 && since <= 2 && StlMake(dev);  // (our call stands and has not been here yet in this picture)
 }
@@ -135,20 +145,20 @@ static int StlTake(void *dev, DWORD type, UINT low, UINT nv)
     q = &g_stlPart[g_stl.n];
     memset(q, 0, sizeof *q);
     q->type = type, q->low = low, q->nv = nv, q->run = g_stl.runs;
-    for (i = 0; i < STL_NR; ++i) if (FAILED(STW_GETRS(dev, kStlRs[i], &q->rs[i]))) return StlNone(1);
-    for (i = 0; i < STL_NT; ++i) if (FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kStlTs[i], &q->ts[i]))) return StlNone(1);
-    if (FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 1, 1, &op1)) || FAILED(((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &ps)) || FAILED(((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &q->vs)) ||
-        FAILED(((StlConst_t)VT(dev, STLV_GETC))(dev, 0, q->c, STL_NC))) return StlNone(1);
+    for (i = 0; i < STL_NR; ++i) if (!STL_OK(STW_GETRS(dev, kStlRs[i], &q->rs[i]), "GetRenderState", kStlRs[i])) return StlNone(1);
+    for (i = 0; i < STL_NT; ++i) if (!STL_OK(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kStlTs[i], &q->ts[i]), "GetTextureStageState", kStlTs[i])) return StlNone(1);
+    if (!STL_OK(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 1, 1, &op1), "GetTextureStageState, stage 1,", 1) || !STL_OK(((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &ps), "GetPixelShader", 0) ||
+        !STL_OK(((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &q->vs), "GetVertexShader", 0) || !STL_OK(((StlConst_t)VT(dev, STLV_GETC))(dev, 0, q->c, STL_NC), "GetVertexShaderConstant", 0)) return StlNone(1);
     if (ps || op1 != 1 /*DISABLE*/) return 0;                                       // (not a map part as we know it)
     if (q->rs[STLR_BLEND] && (q->rs[STLR_SRC] != 5 /*SRCALPHA*/ || (q->rs[STLR_DST] != 6 /*INVSRCALPHA*/ && q->rs[STLR_DST] != 2 /*ONE*/))) return 0;  // (the game's map has only these two, sb24's additive part included: another one goes at once)
     if (!g_stl.n) {
-        if (FAILED(((Viewport_t)VT(dev, VT_GETVP))(dev, &g_stl.vp)) || FAILED(((GetSurf_t)VT(dev, STLV_GETDS))(dev, &zs)) || !zs) return StlNone(1);
+        if (!STL_OK(((Viewport_t)VT(dev, VT_GETVP))(dev, &g_stl.vp), "GetViewport", 0) || !STL_OK(((GetSurf_t)VT(dev, STLV_GETDS))(dev, &zs), "GetDepthStencilSurface", 0) || !zs) return StlNone(1);
         ((Release_t)VT(zs, VT_RELEASE))(zs), g_stl.zs = zs;                          // (compared only)
     }
-    if (FAILED(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &q->tex))) q->tex = NULL, bad = 1;
-    if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &q->vb, &q->stride)) || !q->vb) q->vb = NULL, bad = 1;
+    if (!STL_OK(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &q->tex), "GetTexture", 0)) q->tex = NULL, bad = 1;
+    if (!STL_OK(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &q->vb, &q->stride), "GetStreamSource", 0) || !q->vb) q->vb = NULL, bad = 1;
     if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 1, &q->vb1, &q->st1))) q->vb1 = NULL, q->st1 = 0;
-    if (FAILED(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &q->ib, &q->base)) || !q->ib) q->ib = NULL, bad = 1;
+    if (!STL_OK(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &q->ib, &q->base), "GetIndices", 0) || !q->ib) q->ib = NULL, bad = 1;
     if (bad) { StlPartFree(q); return StlNone(1); }
     ++g_stl.n;
     return 1;
@@ -176,19 +186,19 @@ static int StlSave(void *dev)  // 0 = a query failed: nothing is touched
 {
     int i, bad = 0;
     memset(&g_stlKeep, 0, sizeof g_stlKeep);
-    for (i = 0; i < STL_NR; ++i) bad |= FAILED(STW_GETRS(dev, kStlRs[i], &g_stlKeep.rs[i]));
-    for (i = 0; i < STL_NR2; ++i) bad |= FAILED(STW_GETRS(dev, kStlRs2[i], &g_stlKeep.rs2[i]));
-    for (i = 0; i < STL_NT; ++i) bad |= FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kStlTs[i], &g_stlKeep.ts[i]));
-    for (i = 0; i < STL_NT2; ++i) bad |= FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, kStlTs2[i][0], kStlTs2[i][1], &g_stlKeep.ts2[i]));
-    bad |= FAILED(((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &g_stlKeep.vs)) || FAILED(((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &g_stlKeep.ps));
-    bad |= FAILED(((StlConst_t)VT(dev, STLV_GETC))(dev, 0, g_stlKeep.c, STL_NC)) || FAILED(((Viewport_t)VT(dev, VT_GETVP))(dev, &g_stlKeep.vp));
+    for (i = 0; i < STL_NR; ++i) bad |= !STL_OK(STW_GETRS(dev, kStlRs[i], &g_stlKeep.rs[i]), "GetRenderState", kStlRs[i]);
+    for (i = 0; i < STL_NR2; ++i) bad |= !STL_OK(STW_GETRS(dev, kStlRs2[i], &g_stlKeep.rs2[i]), "GetRenderState", kStlRs2[i]);
+    for (i = 0; i < STL_NT; ++i) bad |= !STL_OK(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kStlTs[i], &g_stlKeep.ts[i]), "GetTextureStageState", kStlTs[i]);
+    for (i = 0; i < STL_NT2; ++i) bad |= !STL_OK(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, kStlTs2[i][0], kStlTs2[i][1], &g_stlKeep.ts2[i]), "GetTextureStageState, 32 x stage +", 32 * kStlTs2[i][0] + kStlTs2[i][1]);
+    bad |= !STL_OK(((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &g_stlKeep.vs), "GetVertexShader", 0) || !STL_OK(((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &g_stlKeep.ps), "GetPixelShader", 0);
+    bad |= !STL_OK(((StlConst_t)VT(dev, STLV_GETC))(dev, 0, g_stlKeep.c, STL_NC), "GetVertexShaderConstant", 0) || !STL_OK(((Viewport_t)VT(dev, VT_GETVP))(dev, &g_stlKeep.vp), "GetViewport", 0);
     for (i = 0; i < 2 && !bad; ++i) {
-        if (FAILED(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, (DWORD)i, &g_stlKeep.tex[i]))) g_stlKeep.tex[i] = NULL, bad = 1;
-        if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, (UINT)i, &g_stlKeep.vb[i], &g_stlKeep.st[i]))) g_stlKeep.vb[i] = NULL, bad = 1;
+        if (!STL_OK(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, (DWORD)i, &g_stlKeep.tex[i]), "GetTexture", i)) g_stlKeep.tex[i] = NULL, bad = 1;
+        if (!STL_OK(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, (UINT)i, &g_stlKeep.vb[i], &g_stlKeep.st[i]), "GetStreamSource", i)) g_stlKeep.vb[i] = NULL, bad = 1;
     }
-    if (!bad && FAILED(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &g_stlKeep.ib, &g_stlKeep.base))) g_stlKeep.ib = NULL, bad = 1;
-    if (!bad && (FAILED(((GetSurf_t)VT(dev, STLV_GETRT))(dev, &g_stlKeep.rt)) || !g_stlKeep.rt)) g_stlKeep.rt = NULL, bad = 1;
-    if (!bad && (FAILED(((GetSurf_t)VT(dev, STLV_GETDS))(dev, &g_stlKeep.ds)) || !g_stlKeep.ds)) g_stlKeep.ds = NULL, bad = 1;
+    if (!bad && !STL_OK(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &g_stlKeep.ib, &g_stlKeep.base), "GetIndices", 0)) g_stlKeep.ib = NULL, bad = 1;
+    if (!bad && (!STL_OK(((GetSurf_t)VT(dev, STLV_GETRT))(dev, &g_stlKeep.rt), "GetRenderTarget", 0) || !g_stlKeep.rt)) g_stlKeep.rt = NULL, bad = 1;
+    if (!bad && (!STL_OK(((GetSurf_t)VT(dev, STLV_GETDS))(dev, &g_stlKeep.ds), "GetDepthStencilSurface", 0) || !g_stlKeep.ds)) g_stlKeep.ds = NULL, bad = 1;
     if (bad) { StlLet(); return 0; }
     return g_stlKeep.saved = 1;
 }
@@ -212,9 +222,9 @@ static int StlQuad(void *dev, int over, DWORD zero, int a)  // over the room's v
     StlTs(dev, 0, 1, 2 /*SELECTARG1*/), StlTs(dev, 0, 2, over ? 2 /*TEXTURE*/ : 0 /*DIFFUSE*/), StlTs(dev, 0, 4, 2), StlTs(dev, 0, 5, over && !a ? 2 : 3 /*TFACTOR*/);
     StlTs(dev, 0, 11, 0), StlTs(dev, 0, 13, 3 /*CLAMP*/), StlTs(dev, 0, 14, 3), StlTs(dev, 0, 16, 1 /*POINT*/), StlTs(dev, 0, 17, 1), StlTs(dev, 0, 18, 0), StlTs(dev, 0, 24, 0);
     StlTs(dev, 1, 1, 1 /*DISABLE*/), StlTs(dev, 1, 4, 1);
-    if (FAILED(((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0)) || FAILED(((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144))) return 0;  // XYZRHW | DIFFUSE | TEX1
+    if (!STL_OK(((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0), "SetPixelShader", 0) || !STL_OK(((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144), "SetVertexShader", 0x144)) return 0;  // XYZRHW | DIFFUSE | TEX1
     if (FAILED(((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, over ? g_stlRt.tex : NULL)) && over) return 0;  // (never with another texture over the picture)
-    return SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4, 2, v, sizeof(SpVtx)));
+    return STL_OK(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4, 2, v, sizeof(SpVtx)), "DrawPrimitiveUP", over);
 }
 static void StlBack(void *dev)  // every way out: all as it was
 {
@@ -241,6 +251,7 @@ static void StlBack(void *dev)  // every way out: all as it was
     for (i = 0; i < STL_NT2; ++i) StlTs(dev, kStlTs2[i][0], kStlTs2[i][1], g_stlKeep.ts2[i]);
     for (i = 0; i < STL_NR; ++i) STW_SETRS(dev, kStlRs[i], g_stlKeep.rs[i]);
     for (i = 0; i < STL_NR2; ++i) STW_SETRS(dev, kStlRs2[i], g_stlKeep.rs2[i]);
+    STW_SETRS(dev, 47, 0);
     StlLet();
 }
 enum { STLW_PICTURE, STLW_ALPHA, STLW_MARK, STLW_DIRECT };  // into our picture; its alpha alone; the marks; a blended piece on the game's target
@@ -249,9 +260,9 @@ static int StlPlay(void *dev, const StlPart *q, int what, int one)  // one: ever
     const int blend = q->rs[STLR_BLEND] != 0;
     int i, k;
     if (!q->runs) return 1;
-    if (FAILED(((StlConst_t)VT(dev, STLV_SETC))(dev, 0, (void *)q->c, STL_NC)) || FAILED(((SpSetDW_t)VT(dev, SPV_SETVS))(dev, q->vs)) ||
-        FAILED(((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, q->vb, q->stride)) ||
-        FAILED(((DofSetIdx_t)VT(dev, STWV_SETIDX))(dev, q->ib, q->base)) || FAILED(((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, q->tex))) return 0;
+    if (!STL_OK(((StlConst_t)VT(dev, STLV_SETC))(dev, 0, (void *)q->c, STL_NC), "SetVertexShaderConstant", 0) || !STL_OK(((SpSetDW_t)VT(dev, SPV_SETVS))(dev, q->vs), "SetVertexShader", q->vs) ||
+        !STL_OK(((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, q->vb, q->stride), "SetStreamSource, stride", q->stride) ||
+        !STL_OK(((DofSetIdx_t)VT(dev, STWV_SETIDX))(dev, q->ib, q->base), "SetIndices, base", q->base) || !STL_OK(((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, q->tex), "SetTexture", 0)) return 0;
     ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 1, q->vb1, q->st1);  // (a part without lights has none)
     for (i = 0; i < STL_NR; ++i) STW_SETRS(dev, kStlRs[i], q->rs[i]);
     for (i = 0; i < STL_NT; ++i) StlTs(dev, 0, kStlTs[i], q->ts[i]);
@@ -277,7 +288,7 @@ static int StlPlay(void *dev, const StlPart *q, int what, int one)  // one: ever
             if (q->rs[STLR_TEST]) STW_SETRS(dev, 24, (q->rs[STLR_REF] & 255) * (DWORD)r->a / 255);
             else STW_SETRS(dev, 24, 0), STW_SETRS(dev, 25, 5 /*GREATER*/);
         }
-        k = SUCCEEDED(((StwDip_t)VT(dev, STWV_DIP))(dev, q->type, q->low, q->nv, r->at, r->prims));
+        k = STL_OK(((StwDip_t)VT(dev, STWV_DIP))(dev, q->type, q->low, q->nv, r->at, r->prims), "DrawIndexedPrimitive, primitives", r->prims);
     }
     if (what == STLW_DIRECT) StlTs(dev, 1, 1, 1), StlTs(dev, 1, 4, 1);
     return k;
@@ -297,18 +308,18 @@ static int StlDraw(void *dev)  // 0 = the device refused something
         else ++solid, far_ = g_stlPart[i].rs[STLR_ZF] == 4 || g_stlPart[i].rs[STLR_ZF] == 2;  // (the game's depth runs backwards: 0 is far)
     }
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
-    STW_SETRS(dev, 29, 0), STW_SETRS(dev, 137, 0), STW_SETRS(dev, 171, 1 /*ADD*/), STW_SETRS(dev, 52, 0);
+    STW_SETRS(dev, 29, 0), STW_SETRS(dev, 137, 0), STW_SETRS(dev, 171, 1 /*ADD*/), STW_SETRS(dev, 52, 0), STW_SETRS(dev, 47, 0);
     StlTs(dev, 1, 1, 1 /*DISABLE*/), StlTs(dev, 1, 4, 1), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, NULL);
     if (solid) {
-        if (FAILED(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlRt.surf, g_stlRt.ds)) || FAILED(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp)) ||
-            FAILED(((StlClear_t)VT(dev, STLV_CLEAR))(dev, 0, NULL, 3 /*TARGET | ZBUFFER*/, 0, far_ ? 1.0f : 0.0f, 0))) return 0;
+        if (!STL_OK(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlRt.surf, g_stlRt.ds), "SetRenderTarget, ours", 0) || !STL_OK(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp), "SetViewport", 0) ||
+            !STL_OK(((StlClear_t)VT(dev, STLV_CLEAR))(dev, 0, NULL, 3 /*TARGET | ZBUFFER*/, 0, far_ ? 1.0f : 0.0f, 0), "Clear", 3)) return 0;
         for (i = 0; i < g_stl.n; ++i) if (!g_stlPart[i].rs[STLR_BLEND] && !StlPlay(dev, &g_stlPart[i], STLW_PICTURE, one)) return 0;
         for (i = 0; i < g_stl.n; ++i) if (!one && !g_stlPart[i].rs[STLR_BLEND] && g_stlPart[i].rs[STLR_TEST] && !StlPlay(dev, &g_stlPart[i], STLW_ALPHA, one)) return 0;
         for (i = 0; i < g_stl.n; ++i) if (g_stlPart[i].rs[STLR_BLEND] && !StlPlay(dev, &g_stlPart[i], STLW_PICTURE, one)) return 0;
         ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
-        if (FAILED(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlKeep.rt, g_stlKeep.ds))) return 0;
+        if (!STL_OK(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlKeep.rt, g_stlKeep.ds), "SetRenderTarget, the game's", 0)) return 0;
     }
-    if (FAILED(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp))) return 0;
+    if (!STL_OK(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp), "SetViewport", 0)) return 0;
     g_stlKeep.mark = 1;
     if (!StlQuad(dev, 0, STW_BIT | STL_BLEND, 0)) return 0;  // (whatever the shadows left in our bits)
     if (solid) {

@@ -95,12 +95,29 @@ static Obj *New(int kind, UINT size, UINT w, UINT h)
 }
 static HRESULT __stdcall DCoop(void *d) { (void)d; return g_lost ? 0x88760868 : 0; }
 static HRESULT __stdcall DMakeTex(void *d, UINT w, UINT h, UINT l, DWORD u, DWORD f, DWORD pool, void **o) { (void)d, (void)l, (void)u, (void)pool; if (g_failMake || f != 21) return E_FAIL; *o = New(1, 4 * w * h, w, h); return 0; }
-static HRESULT __stdcall DMakeBuf(void *d, UINT n, DWORD a, DWORD b, DWORD c, void **o) { (void)d, (void)a, (void)b, (void)c; *o = New(2, n, 0, 0); return 0; }
+// v3.93.1 PASS: the volume's own two buffers: kind 3 (DEFAULT, dynamic); g_failBuf: this many makings are refused; g_vols: draws from them
+static int g_lpaBufTest, g_failBuf, g_failLock, g_locks, g_vols, g_ownMade;
+static HRESULT __stdcall DMakeBuf(void *d, UINT n, DWORD a, DWORD b, DWORD c, void **o)
+{
+    (void)d, (void)b;
+    if (!c && a == 0x208) { if (g_failBuf) return --g_failBuf, 0x8876086C; ++g_ownMade, *o = New(3, n, 0, 0); return 0; }
+    *o = New(2, n, 0, 0);
+    return 0;
+}
 static HRESULT __stdcall ODesc(Obj *t, UINT l, FxSurfDesc8 *o) { (void)l; memset(o, 0, sizeof *o); o->fmt = 21, o->w = t->w, o->h = t->h; return 0; }
 static HRESULT __stdcall OLock(Obj *t, UINT l, void *o, const RECT *r, DWORD f) { struct { int pitch; void *bits; } *q = o; (void)l, (void)r, (void)f; q->pitch = (int)(4 * t->w), q->bits = t->mem; return 0; }
 static HRESULT __stdcall OUnlock(Obj *t, UINT l) { (void)t, (void)l; return 0; }
 static HRESULT __stdcall DsDesc(Obj *t, FxSurfDesc8 *o) { (void)t; memset(o, 0, sizeof *o); o->fmt = 75 /*D24S8*/; return 0; }
-static HRESULT __stdcall BLock(Obj *b, UINT o, UINT n, BYTE **p, DWORD f) { (void)n, (void)f; *p = b->mem + o; return 0; }
+static HRESULT __stdcall BLock(Obj *b, UINT o, UINT n, BYTE **p, DWORD f)
+{
+    if (b->kind == 3) {
+        ++g_locks, CK(f == 0x2000 && !o && n && n <= b->size, "one upload, what was there is thrown away (%lX, %u, %u)", f, o, n);
+        if (g_failLock && !--g_failLock) return 0x8876086C;
+        memset(b->mem, 0xCC, n);
+    }
+    *p = b->mem + o;
+    return 0;
+}
 static HRESULT __stdcall BUnlock(Obj *b) { (void)b; return 0; }
 static HRESULT __stdcall DGetDs(void *d, void **o) { (void)d; *o = &g_dsObj, ++g_dsObj.ref; return 0; }
 static HRESULT __stdcall DGetRt(void *d, void **o) { (void)d; *o = &g_rtObj, ++g_rtObj.ref; return 0; }  // v3.91.3 SKY: the back buffer is the target
@@ -118,7 +135,23 @@ static HRESULT __stdcall DClear(void *d, DWORD n, const void *r, DWORD f, DWORD 
 static HRESULT __stdcall DSetVp(void *d, const Viewport8 *v) { (void)d; S.vp = *v; Hash(40, v->w, v->h); return 0; }
 static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; *v = S.vp; return 0; }
 static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { (void)d; S.rs[s & 255] = v; Hash(50, s, v); return 0; }
-static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; if (g_failGet && !--g_failGet) return E_FAIL; *v = S.rs[s & 255]; return 0; }
+// v3.93.1 PASS: what the user's own chain (GOG's d3d8.dll > ori_d3d8.dll > a d3d9.dll) does, measured with a program of its own over copies of those files
+// (staging\v3931in\NOTES_PASS.md). 1: dgVoodoo2, Direct3D 11 and 12 alike: a state that Direct3D 9 does not have cannot be asked for (setting it is taken).
+// 2: Windows' own d3d9.dll: the answer to some of them is yes and BAADCAFE. 0: takes and knows everything (as this device was before)
+static int g_chain = 1, g_asked47;
+static struct { Obj *vb[2], *ib; UINT stride[2], base; } g_named;  // ori_d3d8.dll's own memory: a Set.. of the same buffer never reaches the device
+static int NoRs(DWORD s)
+{
+    static const BYTE dg[] = { 0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 17, 18, 21, 30, 31, 32, 33, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49, 50, 51, 138, 144, 149, 150, 164, 177, 196, 197 };
+    static const BYTE yes[] = { 0, 42, 47, 50, 138, 149, 150, 177 };  // (Windows' d3d9: these with BAADCAFE; 40 is answered)
+    int i;
+    for (i = 0; g_chain == 2 && i < (int)sizeof yes; ++i) if (s == yes[i]) return 2;
+    if (s >= 61 && s <= 127) return g_chain == 2 && (s <= 63 || s >= 96) ? 2 : 1;
+    if (s >= 210) return g_chain;
+    for (i = 0; i < (int)sizeof dg; ++i) if (s == dg[i]) return !(g_chain == 2 && s == 40);
+    return 0;
+}
+static HRESULT __stdcall DGetRs(void *d, DWORD s, DWORD *v) { (void)d; if (g_chain && NoRs(s)) { g_asked47 += s == 47; if (NoRs(s) == 1) return (HRESULT)0x8876086C; *v = 0xBAADCAFE; return 0; } if (g_failGet && !--g_failGet) return E_FAIL; *v = S.rs[s & 255]; return 0; }
 static HRESULT __stdcall DSetTs(void *d, DWORD s, DWORD t, DWORD v) { (void)d; S.ts[s & 7][t & 31] = v; Hash(63 + (s << 8), t, v); return 0; }
 static HRESULT __stdcall DGetTs(void *d, DWORD s, DWORD t, DWORD *v) { (void)d; *v = S.ts[s & 7][t & 31]; return 0; }
 static HRESULT __stdcall DSetTex(void *d, DWORD s, Obj *t) { (void)d; S.tex[s & 3] = t; Hash(61, s, (DWORD)Id(t)); return 0; }
@@ -143,10 +176,10 @@ static HRESULT __stdcall DVsc(void *d, DWORD r, const void *v, DWORD n) { (void)
 static HRESULT __stdcall DGetVsc(void *d, DWORD r, void *v, DWORD n) { (void)d; memcpy(v, S.c[r], 16 * n); return 0; }
 static HRESULT __stdcall DPsc(void *d, DWORD r, const void *v, DWORD n) { (void)d; memcpy(S.psc[r], v, 16 * n); Hash(91, r, n), HashMem(v, 16 * n); return 0; }
 static HRESULT __stdcall DGetPsc(void *d, DWORD r, void *v, DWORD n) { (void)d; memcpy(v, S.psc[r], 16 * n); return 0; }
-static HRESULT __stdcall DSetStream(void *d, UINT n, Obj *b, UINT s) { (void)d; S.vb[n & 1] = b, S.stride[n & 1] = s; Hash(83 + (n << 8), (DWORD)Id(b), s); return 0; }
-static HRESULT __stdcall DGetStream(void *d, UINT n, Obj **b, UINT *s) { (void)d; if ((*b = S.vb[n & 1]) != NULL) ++(*b)->ref; *s = S.stride[n & 1]; return 0; }
-static HRESULT __stdcall DSetIx(void *d, Obj *b, UINT s) { (void)d; S.ib = b, S.base = s; Hash(85, (DWORD)Id(b), s); return 0; }
-static HRESULT __stdcall DGetIx(void *d, Obj **b, UINT *s) { (void)d; if ((*b = S.ib) != NULL) ++(*b)->ref; *s = S.base; return 0; }
+static HRESULT __stdcall DSetStream(void *d, UINT n, Obj *b, UINT s) { (void)d; if (g_chain && g_named.vb[n & 1] == b && g_named.stride[n & 1] == s) return 0; g_named.vb[n & 1] = b, g_named.stride[n & 1] = s; S.vb[n & 1] = b, S.stride[n & 1] = s; Hash(83 + (n << 8), (DWORD)Id(b), s); return 0; }
+static HRESULT __stdcall DGetStream(void *d, UINT n, Obj **b, UINT *s) { (void)d; *b = g_chain ? g_named.vb[n & 1] : S.vb[n & 1], *s = g_chain ? g_named.stride[n & 1] : S.stride[n & 1]; if (*b) ++(*b)->ref; return 0; }
+static HRESULT __stdcall DSetIx(void *d, Obj *b, UINT s) { (void)d; if (g_chain && g_named.ib == b && g_named.base == s) return 0; g_named.ib = b, g_named.base = s; S.ib = b, S.base = s; Hash(85, (DWORD)Id(b), s); return 0; }
+static HRESULT __stdcall DGetIx(void *d, Obj **b, UINT *s) { (void)d; *b = g_chain ? g_named.ib : S.ib, *s = g_chain ? g_named.base : S.base; if (*b) ++(*b)->ref; return 0; }
 
 typedef struct { float x, y, z, iw, a[15]; } Vx;  // a: colour 4, t0 2, t1 2, t2 2, fog, place 3, spare
 #define NA 14
@@ -330,7 +363,8 @@ static HRESULT __stdcall DDip(void *d, DWORD t, UINT lo, UINT nv, UINT start, UI
 {
     (void)d;
     ++g_dips, Hash(71 + (t << 8), nv, count), Hash(lo, start, 0);
-    if (!S.vb[0] || !S.ib) { CK(0, "a draw without buffers"); return E_FAIL; }
+    if (S.vb[0] && S.vb[0]->kind == 3) ++g_vols, --g_dips, g_volTris += (int)count, CK(t == 4 && !lo && !start && S.stride[0] == 12 && S.ib && S.ib->kind == 3 && !S.base, "the volume's draw from its own buffers");
+    if (!S.vb[0] || !S.ib) { CK(0, "a draw without buffers (%p %p; named %p %p)", (void *)S.vb[0], (void *)S.ib, (void *)g_named.vb[0], (void *)g_named.ib); return (HRESULT)0x8876086C; }
     CK(S.vb[0]->ref > 0 && S.ib->ref > 0 && nv * S.stride[0] <= S.vb[0]->size && 2 * (start + (t == 5 ? count + 2 : 3 * count)) <= S.ib->size, "buffers that are there");
     return Draw(t, nv, (const WORD *)S.ib->mem + start, count, S.vb[0]->mem, S.stride[0]);
 }
@@ -340,7 +374,7 @@ static HRESULT __stdcall DUp(void *d, DWORD t, UINT lo, UINT nv, UINT count, con
     (void)d;
     ++g_ups, g_volTris += (int)count, Hash(73 + (t << 8), nv, count);
     CK(t == 4 && !lo && fmt == 101 && stride == 12, "the volume's draw");
-    hr = Draw(t, nv, (const WORD *)ix, count, (const BYTE *)v, stride);
+    hr = g_lpaBufTest ? 0 : Draw(t, nv, (const WORD *)ix, count, (const BYTE *)v, stride);
     S.vb[0] = NULL, S.stride[0] = 0, S.ib = NULL;  // (Direct3D 8 leaves both empty behind it)
     return hr;
 }
@@ -625,7 +659,7 @@ int main(int argc, char **argv)
     if (!(g_room = RoomFile("bd01"))) return printf("the game's bd01.bin is not there\n"), 1;
     D(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room;
     for (i = 0; i < 32; ++i) D(0x12E74B0 + 4 * i) = 0x80000000u | i;
-    Stand(-2542, 20, 1639, 4.29f);
+    Stand(-2521, 20, 1691, 4.29f);
     Jmp(0x4232B0 + 20, BindIn);
     MfRowsInit(), DrkInstall(), LanInstall();
     if (argc > 2 && !strcmp(argv[2], "why")) { Rows(DS_HIGH, LAN_LONG), Picture(); printf("in %d refused %d fault %d act %d gate %d play %d level %d site %d room %d lamps %d dead %d/%d\n", g_drkIn, g_drkRefused, g_drkFault, g_drkF.act, DrkGateNow(), FxGameplay(), (int)g_drkLevel, StwSiteStock(0), g_drkRoom.have, g_drkF.n, g_drkFails, g_drkVs); return 0; }

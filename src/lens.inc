@@ -1,5 +1,5 @@
 // ================================================================ v3.93 LENS: the Lens Effect, the host
-// [ScreenEffects] LensEffect (Off, Rain, Frost, Breath, Cracks) and LensStrength (Low, Normal, High): the rows are fxrows.inc's (Effects >
+// [ScreenEffects] LensEffect (Off, Rain, Frost, Breath, Cracks) and LensStrength (Low, Medium, High): the rows are fxrows.inc's (Effects >
 // Film Grain, the floating menu's Picture page), the contract and every pure part lens_sim.h's. One effect at a time, on the glass in front
 // of the picture, together with any film grain and without the game's Film Grain switch.
 //   LensFrame   (screenfx.inc FxSceneFrame, after the grain and the clean grabs, before bloom and the filter): steps and draws. The clean
@@ -56,7 +56,7 @@ static int LensRecopy(void *dev)
     return RnCopy(dev, &tex);
 }
 
-// ---- Rain (rain.inc), the first row: as strong at Normal as the Grain Type Rain was at the game's usual grain (48 of 255)
+// ---- Rain (rain.inc), the first row: as strong at Medium as the Grain Type Rain was at the game's usual grain (48 of 255)
 #define LENS_RAIN_LEVEL (48.0f / 255.0f)
 static int LensRainReady(void *dev) { return FxTexture(dev, FXX_DROP) && FxTexture(dev, FXX_TRAIL) && FxTexture(dev, FXX_STREAK); }
 static void LensRainReset(int preview) { g_rnInit[preview ? 1 : 0] = 0; }

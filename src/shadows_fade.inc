@@ -32,6 +32,8 @@ static const Site kShfUse[] = {
     { 0x41D1D0, { 0x56, 0x8B, 0x74, 0x24, 0x08, 0x8B, 0xC6, 0xE8 }, 8 },                                                  // the camera's view
     { 0x4249D0, { 0x8B, 0x44, 0x24, 0x04, 0xA3, 0x6C, 0xA8, 0xF2, 0x00, 0xC3 }, 10 } };                                    // the length
 static const DWORD g_shfOn1 = 0x424E86;
+static int g_drkCarryOut;     // dark.inc: v3.93.1 CHAIN: the lantern's own light pass lights this picture
+static int LanMarks(void);  // lantern.inc: figures are marked in the stencil
 typedef struct {
     BYTE *shadow;             // the model's shadow record: +0 mesh, +4 matrices, +8 one matrix only
     float w;
@@ -42,6 +44,7 @@ typedef struct {
 static __declspec(align(16)) ShfKept g_shfK[SHF_BOTH];
 static __declspec(align(16)) float g_shfWork[SHF_BONES][16];
 static ShfTab g_shfTab;
+static int g_shfCarry;  // v3.93.1 CHAIN: g_drkCarryOut in the picture before
 static int g_shfMs = SHF_MS_DEF, g_shfOn, g_shfOff, g_shfN, g_shfIn;  // g_shfOff: off for the session (a fault); g_shfIn: our own volumes run
 static unsigned g_shfTick = 1;
 static LONG g_shfFrame = -1;
@@ -87,6 +90,9 @@ static void ShfPicture(void)  // the first figure of a picture: the clock, the r
     if (g_shfDt > SHF_DT_MAX) g_shfDt = SHF_DT_MAX;
     if (room != g_shfRoom) ShfRoomSay(), g_shfRoom = room, g_shfCut = 1;
     if (phase != 2 && phase != g_shfPhase) g_shfPhase = phase, g_shfCut = 1;
+    // v3.93.1 CHAIN: the light pass took the lantern over (or gave it back after a refusal): no lamp has changed. The lantern's shadow of the old way, fading
+    // out over a figure that is no longer marked, made her a third darker for a second (measured on the user's chain)
+    if (g_drkCarryOut != g_shfCarry) g_shfCarry = g_drkCarryOut, g_shfCut = 1;
     if (*(void *volatile *)SHF_CAM) {
         ((void(__cdecl *)(void *, void *))0x41D1D0)(*(void *volatile *)SHF_CAM, v);
         if (!g_shfViewOk || ShfIsCut(g_shfView, v)) g_shfCut = 1;
@@ -119,6 +125,7 @@ static int ShfFigure(BYTE *shadow)  // 1 = kept for the composite; 0 = the game'
     two = ShfStep(f, shadow, mesh, at, g_shfTick, &now, f->tick == g_shfTick ? 0.0f : g_shfDt, (float)g_shfMs / 1000.0f, g_shfCut, &w, &ev);
     if (ev == SHF_EV_SNAP) ++g_shfSt.snaps;
     if (two != SHF_TWO) return 0;
+    if (LanMarks()) return f->run = 0;  // v3.93.1 BODY: its counting would wipe out the marks; the lights that change then change where the lantern's reach ends
     if (g_shfN >= SHF_BOTH || !dev || bones < 1 || bones > SHF_BONES || !*(void *const *)(shadow + 4)) {
         f->run = 0, ++g_shfSt.snaps, g_shfSt.full |= g_shfN >= SHF_BOTH;
         return 0;

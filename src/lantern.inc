@@ -92,15 +92,18 @@ static const float *LanBones(const BYTE *m, int *n)  // her bones' matrices (16 
     *n = *(const int *)(sk + 0x14);
     return *n >= 22 && *n <= 128 ? mats : NULL;
 }
+static const char *g_lanWhy = "";              // v3.93.1 BODY: why nobody carries it
 static const BYTE *LanFigure(void)  // v3.91.2 LANT2
 {
     const int n = *(volatile int *)0x10774A8;
     const BYTE *r = NULL;
     int i;
-    if (*(volatile int *)0x10774B4 != 3 || n > 16) return NULL;  // (3: it runs)
+    g_lanWhy = "the player's figure is not in this scene";
+    if (*(volatile int *)0x10774B4 != 3 || n > 16) return g_lanWhy = "it does not run yet", NULL;  // (3: it runs)
     for (i = 0; i < n; ++i) {
         const BYTE *const t = *(const BYTE *const *)(ULONG_PTR)(0x1077460u + 4u * (unsigned)i), *const *const top = t ? *(const BYTE *const *const *)(t + 0x400) : NULL, *const m = top ? *top : NULL;
         const int id = m ? *(const int *)(m + 0xF0) : 0;
+        if ((id == 0x12C || id == 0x13D) && *(const WORD *)(m + 0xE4) & 4) g_lanWhy = "the player's figure is there but not drawn";
         if ((id == 0x12C || (id == 0x13D && !r)) && !(*(const WORD *)(m + 0xE4) & 4)) r = m;  // (4: not drawn)
     }
     return r;
@@ -119,9 +122,21 @@ static void LanLookScene(LanIn *in)  // v3.91.2 LANT2: where the scene's figure 
     if (g_lanPoseOk < 0 && !(g_lanPoseOk = SiteOk(&kLanPose))) Log("lantern: 00418440 is not the game's code: in cutscenes it follows one picture late");
     if (b && g_lanPoseOk) ((void(__cdecl *)(const void *, float *))0x418440)(*(const void *const *)(g_lanFig + 0xE0), g_lanPose[0]), b = g_lanPose[0];
     in->eye = 0, in->body = b && LanSceneBody(b, in);
-    if (!in->body) g_lanFig = NULL;
+    if (!in->body && g_lanFig) g_lanFig = NULL, g_lanWhy = "the bones of the player's figure cannot be read";
+    in->looks = 1;  // v3.93.1 BODY
+    for (n = 0; n < 3; ++n) in->look[n] = c[12 + n] + LAN_SHOT_AHEAD * c[8 + n];
     if (g_lanFig != s_fig || id != s_id || LanNewShot(s_cam, cam)) in->cut = 1;
-    if (id != s_id && LogQuota(&g_lanSceneQ, 40)) LogV("lantern: cutscene %X: %s", id, in->body ? "at the hip of the figure that plays the player" : "nobody to carry it (yet)");
+    {   // v3.93.1 BODY: also when he comes or goes later, and why there is none
+        static const char *s_why;
+        const char *const why = in->body ? NULL : g_lanWhy;
+        if ((id != s_id || why != s_why) && LogQuota(&g_lanSceneQ, 80)) {
+            const float x = in->look[0] - in->feet[0], y = in->look[1] - in->feet[1], z = in->look[2] - in->feet[2];
+            if (why) LogV("lantern: cutscene %X, step %d: nobody carries it: %s", id, *(volatile int *)0x10774B4, why);
+            else LogV("lantern: cutscene %X: at the hip of the figure that plays the player (%X) at %.0f %.0f %.0f, %.0f from what the camera looks at", id, *(const int *)(g_lanFig + 0xF0),
+                      in->feet[0], in->feet[1], in->feet[2], sqrtf(x * x + y * y + z * z));
+        }
+        s_why = why;
+    }
     s_fig = g_lanFig, s_id = id, memcpy(s_cam, cam, sizeof cam);
 }
 static void LanLook(LanIn *in)  // where she is and how she is built, now
@@ -223,6 +238,7 @@ static void LanHand(const float p[3], float len)  // the light and the length to
     memset(g_lanLight, 0, sizeof g_lanLight);
     memcpy(g_lanLight, one, 16), memcpy(g_lanLight + 0x20, p, 12), *(float *)(g_lanLight + 0x2C) = 1.0f;
     *(int *)(g_lanLight + 0x30) = 3, *(float *)(g_lanLight + 0x34) = 100.0f, *(float *)(g_lanLight + 0x38) = g_drkCarry.r;
+    if (len > LAN_SHADOW_MAX) len = LAN_SHADOW_MAX;  // v3.93.1 BODY
     if (!g_lanLenOwn) g_lanLen = *(const float *)0xF2A86C, g_lanLenOwn = 1;
     ((void(__cdecl *)(void *))0x424A20)(g_lanLight);
     ((void(__cdecl *)(float))0x4249D0)(len);
@@ -246,12 +262,68 @@ static void LanFlame(float p[3])  // the lantern's place, clear of her limbs as 
     LanClear(p, c, q, b + 16 * 8 + 12);
 }
 static void LanShDie(const char *what);
+// v3.93.1 BODY: people are marked in the stencil as they are drawn (dark_body.inc's calls round each figure), the composite leaves them out or takes only
+// the lamps' part from them. A thing drawn in front of a marked figure takes the mark away again. Nothing is marked in a picture that has no
+// lantern shadow, in the light pass (it clears the stencil), or without an eight-bit stencil: there all is as it was.
+static struct { LONG frame; int ok, n, open, said; DWORD was[7]; } g_lanM = { -1 };  // ok: this picture spares; n: marks made since the last composite
+static int LanMarks(void) { return g_lanM.n; }
+static int LanSpares(void)
+{
+    void *const dev = DEV;
+    void *ds = NULL;
+    FxSurfDesc8 z;
+    DWORD on = 1;
+    int i;
+    if (!dev || g_drkCarryOut || g_lanShOff || g_lanShIn != 7 || !LanDrawn() || !LanSparing(LanSheCasts(), LanReal(), g_drkNow.pitch)) return 0;
+    if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 52 /*STENCILENABLE*/, &on)) || on) return 0;  // (somebody else's)
+    memset(&z, 0, sizeof z);
+    if (FAILED(((GetSurf_t)VT(dev, DOFVT_GETDS))(dev, &ds)) || !ds) return 0;
+    if (FAILED(((FxGetDesc_t)VT(ds, 8))(ds, &z))) z.fmt = 0;
+    ((Release_t)VT(ds, VT_RELEASE))(ds);
+    if (DofStencil8(z.fmt) != 1) {
+        if (!g_lanM.said++) Log("lantern: the depth-stencil is %s: figures cannot be left out of the lantern's shadow", DofFmtName(z.fmt));
+        return 0;
+    }
+    for (i = 0; i < 7; ++i) if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kShSten[i], &g_lanM.was[i]))) return 0;
+    return 1;
+}
+static void LanMark(int spared)  // before a figure or a thing is drawn
+{
+    void *const dev = DEV;
+    int i;
+    if (*(volatile int *)0xFD5C74) return;  // (behind the picture's shadows: no more volumes)
+    if (g_lanM.frame != g_fxFrame) g_lanM.frame = g_fxFrame, g_lanM.ok = LanSpares();
+    if (!g_lanM.ok || (!spared && !g_lanM.n)) return;
+    g_lanM.open = 1, g_lanM.n += spared;
+    for (i = 0; i < 7; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kShSten[i], i < 2 ? 1 /*KEEP*/ : i == 2 ? 3 /*REPLACE*/ : i == 3 ? 8 /*ALWAYS*/ : i == 4 ? spared ? LAN_MARK : 0 : 0xFFFFFFFFu);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52 /*STENCILENABLE*/, 1);
+}
+static void LanMarkEnd(void)  // behind it
+{
+    void *const dev = DEV;
+    int i;
+    if (!g_lanM.open) return;
+    g_lanM.open = 0;
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52, 0);
+    for (i = 0; i < 7; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kShSten[i], g_lanM.was[i]);
+}
+static void LanMarksOut(void *dev)  // behind the composite, or at the end of a picture that had none
+{
+    int i;
+    if (!g_lanM.n) return;
+    g_lanM.n = 0;
+    __try {
+        for (i = 0; dev && i < 7; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kShSten[i], g_lanM.was[i]);
+        if (dev) ((ShfClear_t)VT(dev, SHFV_CLEAR))(dev, 0, NULL, 4 /*STENCIL*/, 0, 0.0f, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
 static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 = the game's own choice
 {
     float p[3];
     LanLenBack();
     if (LpaOwed() && DrkPicture()) {  // v3.92 L6: the pass draws the lantern's shadows; this one is the lamps', and only where the game itself draws any
-        if (LanSheCasts() || !LanWho(model)) LpaFigure(model, LanWho(model), (const float *)0x12E73A0);
+        if (LanSheCasts() || !LanWho(model)) LpaFigure(model, LanWho(model), DrbPlace(model));  // v3.93.1 BODY: (was 12E73A0)
         if (LanReal() && g_drkNow.pitch < 0.5f) return 0;
         ((void(__cdecl *)(void *))0x424A20)(NULL);
         return 1;
@@ -263,7 +335,7 @@ static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 =
         return 1;
     }
     if (DrkPicture() && g_drkNow.pitch >= 0.5f) {  // the rooms' lamps are out
-        const float *const q = (const float *)0x12E73A0;  // the figure's place, as the game has just handed it to its lights
+        const float *const q = DrbPlace(model);  // the figure's place, as the game has just handed it to its lights (v3.93.1 BODY: in a cutscene its bones')
         const float x = q[0] - g_drkCarry.p[0], y = q[1] - g_drkCarry.p[1], z = q[2] - g_drkCarry.p[2], d = sqrtf(x * x + y * y + z * z);
         if (LanDrawn() && !LanWho(model) && d < g_drkCarry.r) LanHand(g_drkCarry.p, 1.2f * g_drkCarry.r);
         else ((void(__cdecl *)(void *))0x424A20)(NULL);
@@ -306,6 +378,11 @@ static const BYTE *__cdecl LanOptsAll(void)  // 55F666: the composite
 {
     const BYTE *const c = ((const BYTE *(__cdecl *)(void))0x5230C0)();
     LanLenBack();
+    if (g_lanM.n) {  // v3.93.1 BODY: the game's mask is made where the count is not 0: without our mark
+        void *const dev = DEV;
+        if (g_lanShOff || !(c[0x19] || g_lanS.forced == g_fxFrame || LanReal())) LanMarksOut(dev);  // (no composite)
+        else if (dev) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 58 /*STENCILMASK*/, LAN_MARK_COUNT);
+    }
     if (g_lanShOff || c[0x19] || g_lanS.forced != g_fxFrame) return c;
     g_lanCfg[0x19] = 1;
     return g_lanCfg;
@@ -332,7 +409,7 @@ static __declspec(naked) void hkLanOpts(void)  // was `call 5230C0`; ebx = the m
 // shadows.inc: how this composite is drawn. stock: the inside it would have (Shadow Darkness counted), share: Shadow Darkness 0 .. 1
 static void LanShade(DWORD tf, float stock, float share, LanMix *m)
 {
-    m->on = 0, m->A = stock, m->col = 1.0f;
+    m->on = 0, m->A = stock, m->col = 1.0f, m->spare = 0, m->fig = 0.0f;
     if (g_lanShOff || !DrkPicture()) return;
     if (LanSheCasts() && !g_drkCarryOut) {  // v3.92 L6: (with the pass the mask holds the lamps' shadows only)
         const float at[3] = { g_lan.feet[0], g_lan.feet[1] - g_lan.up, g_lan.feet[2] };
@@ -346,6 +423,7 @@ static void LanShade(DWORD tf, float stock, float share, LanMix *m)
         m->on = 1, m->A = LanInside(g_lan.on, LanReal(), stock, share, LanDeep(g_drkNow.b, g_drkNow.pitch, lamp));
         m->col = 1.0f + (DrkFog() - 1.0f) * LanSmooth(g_lan.on);  // (a stage's shadow colour is its fog's: it would shine in the dark)
     }
+    if (g_lanM.n && !g_drkCarryOut) m->on = m->spare = 1, m->fig = LanOnFigures(m->A, LanReal(), g_drkNow.pitch);  // v3.93.1 BODY
     if (g_drkNow.pitch > 0.0f && tf & 0xFFFFFFu) m->on = 1, m->col = m->col < 1.0f - g_drkNow.pitch ? m->col : 1.0f - g_drkNow.pitch;
 }
 

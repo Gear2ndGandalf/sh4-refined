@@ -10,6 +10,7 @@
 #define FOG_FLD_K 0.05f          // ... the layer's soft top rises by this share of the way: a far house front gets no line across
 #define FOG_FLD_S 0.10f          // the samples' distance, a share of the depth (more and more past FOG_FLD_S1: never over 40 on a ray)
 #define FOG_FLD_S1 40000.0f
+#define FOG_FLD_B 0.30f
 static float FogFieldY(const FogGroundT *g, const FfdLayer *l) { return fabsf(l->y - g->floorY) <= g->tol && !l->ground ? g->floorY : l->y; }  // (her own floor: where v3.91 has it)
 // a layer of the map's floors for g, after FogGroundPlace, before FogGroundFloor puts the kind's own layer in. even: one level floor and nothing else there
 static void FogGroundField(FogGroundT *g, const FflField *f, int even)
@@ -38,6 +39,45 @@ static int FogFieldUp(const FogGroundT *g)
         if (g->fld->L[i].lo - g->fl.H < g->c) return 1;
     return 0;
 }
+// v3.93.1 MIST: the grid's rows between y0 and yt (over the horizon). A roof's mist seen from below is a thin band, thinner than the rows' distance: it broke up
+// into flecks. So the rows gather where such bands are on the screen (the corners of each layer's box); n rows, spread by 1 - v^(1 / e) without a band
+#define FOG_FLD_ROWS 2.0f        // the bands' share of the rows: this : 1
+static int FogFieldRows(const FogGroundT *g, float y0, float yt, int n, float e, float *yf)
+{
+    const float q = g->dx[0][0] * g->dx[0][0] + g->dx[0][1] * g->dx[0][1] + g->dx[0][2] * g->dx[0][2];
+    float lo[FFD_LAYERS], len[FFD_LAYERS], a[FFD_LAYERS], sum = 0.0f, was = 0.0f, yw = y0;
+    int i, k, m = 0, r = 1;
+    if (!g->fld || !(q > 0.0f) || !(yt > y0) || n < 4) return 0;
+    for (i = 0; i < g->fld->n; ++i) {
+        const FfdLayer *const l = &g->fld->L[i];
+        const float over = g->c - (l->y - g->fl.H);
+        float p0 = 1e9f, p1 = -1e9f;
+        if (l->ground || !(over > 0.0f) || !(l->bx[0] < l->bx[2])) continue;
+        for (k = 0; k < 8; ++k) {
+            const float X = l->bx[k & 1 ? 2 : 0] - g->ex[0], Z = l->bx[k & 2 ? 3 : 1] - g->ex[1], Y = (k & 4 ? l->y : l->y - g->fl.H) - g->c;
+            const float z = (g->dx[0][2] * X + g->d[2] * Y + g->dx[1][2] * Z) / q, y = (g->dx[0][1] * X + g->d[1] * Y + g->dx[1][1] * Z) / q;
+            const float s = z > 20.0f ? 0.5f - 0.5f * g->p5 * y / z : -1.0f;  // (overhead or behind: up to the picture's top)
+            p0 = s < p0 ? s : p0, p1 = s > p1 ? s : p1;
+        }
+        p0 -= 0.01f, p1 += 0.01f, p0 = p0 > y0 ? p0 : y0, p1 = p1 < yt ? p1 : yt;
+        if (!(p1 > p0)) continue;
+        lo[m] = p0, len[m] = p1 - p0, a[m] = FogEaseT(over / 60.0f) * FogEaseT(len[m] / 0.04f), sum += a[m], ++m;
+    }
+    if (!(sum > 0.0f)) return 0;
+    sum = FOG_FLD_ROWS / (sum > 1.0f ? sum : 1.0f), yf[0] = y0;
+    for (k = 1; k <= 256 && r < n; ++k) {
+        const float y = y0 + (yt - y0) * (float)k / 256.0f, v = (yt - y) / (yt - y0);
+        float c = 1.0f - powf(v > 0.0f ? v : 0.0f, 1.0f / e), all = 1.0f;
+        for (i = 0; i < m; ++i) {
+            const float t = (y - lo[i]) / len[i];
+            c += a[i] * sum * (t < 0.0f ? 0.0f : t < 1.0f ? t : 1.0f), all += a[i] * sum;
+        }
+        for (; r < n && c * (float)n >= (float)r * all; ++r) yf[r] = yw + (y - yw) * (c > was ? ((float)r * all / (float)n - was) / (c - was) : 1.0f);
+        was = c, yw = y;
+    }
+    for (; r < n; ++r) yf[r] = yt;
+    return 1;
+}
 static __forceinline float FogFieldTot(const FogGroundT *g, float xr, float yr, float w)  // hidden of the floor at view depth w on the ray
 {
     const float x = w * xr - g->f[0], y = w * yr - g->f[1], z = w - g->f[2], t = sqrtf(x * x + y * y + z * z) / (g->s * g->fl.reachM * FOG_METRE);
@@ -57,6 +97,9 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
     const float mx = xr * g->dx[0][0] + yr * g->dx[0][1] + g->dx[0][2], mz = xr * g->dx[1][0] + yr * g->dx[1][1] + g->dx[1][2], m = r->m, s = g->s;
     const float per = sqrtf(mx * mx + mz * mz), lim = g->iwc > 0.0f ? 1.0f / g->iwc : FOG_FLD_FAR * s, H = g->fl.H, cell = per > 1e-6f ? f->cell / per : 1e9f;
     const float kw = FogFieldFar(f) ? FOG_FLD_K / s : 0.0f, w0 = FOG_FLD_W * s;
+    // v3.93.1 MIST: from below a roof's edge runs at a slant over the picture, the steeper the nearer it is: there its band is made higher and softer, up to about
+    // the way from one of the grid's columns to the next: thinner it would break up into flecks
+    const float kb = m < -1e-6f ? FOG_FLD_B * FogEaseT((-m - 0.10f) / 0.35f) * (-m < 0.4f ? -m : 0.4f) : 0.0f;
     struct { const FfdLayer *l; float h0, a, b, tot, sh; int low; } A[FFD_LAYERS];
     float W[FOG_FLD_N + 1], top = 0.0f;
     int i, j, n = 0, na = 0, whole = 1, own = 0;
@@ -76,6 +119,7 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             if (h0 <= 0.0f && !(m < -1e-6f)) continue;
             a = h0 <= 0.0f ? h0 / m : hT <= H ? 0.0f : m + kw > 1e-6f && kw > 0.0f ? (hT - H + kw * w0) / (m + kw) : 1e9f;
             b = m < -1e-6f ? (H - h0) / -m : 1e9f;
+            if (h0 <= 0.0f) b = (H - h0) / (-m - kb);  // (v3.93.1 MIST)
             if (-m < kw + 1e-6f && kw > 0.0f) b = 1e9f;  // (flatter than its top: it comes back into it far off)
             else if (b > w0 && kw > 0.0f) b = (H - h0 - kw * w0) / (-m - kw);
             if (a == 0.0f && b < 0.0f) continue;
@@ -91,6 +135,17 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             }
         if (b > lim) b = lim, cross = 0;
         if (!(a < b)) continue;
+        if (l->ends && l->bx[0] < l->bx[2]) {  // v3.93.1 MIST: a ray that misses the box of this floor meets nothing of it: no walk along it (what touches it is walked as before)
+            float a0 = a, b0 = b;
+            for (c = 0; c < 2; ++c) {
+                const float o = l->bx[c] - 1.5f * f->cell, e = g->ex[c] - o, v = c ? mz : mx, L = l->bx[c + 2] + 1.5f * f->cell - o;
+                if (fabsf(v) > 1e-6f) {
+                    const float p = -e / v, q = (L - e) / v;
+                    a0 = a0 > (p < q ? p : q) ? a0 : p < q ? p : q, b0 = b0 < (p < q ? q : p) ? b0 : p < q ? q : p;
+                } else if (e < 0.0f || e > L) b0 = -1.0f;
+            }
+            if (!(a0 < b0)) continue;
+        }
         a = a > 1.0f ? a : 1.0f;
         for (w = a, c = 0; c < 48; ++c) {  // how much lies on the way; the ground: where the ray meets it
             float gy = l->y, k = FfdAt(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz, l->ground ? &gy : NULL), h = l->ground ? gy - g->c - m * w : h0 - m * w;
@@ -119,7 +174,9 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
         A[na].tot = FogFieldTot(g, xr, yr, hit < 1e8f ? hit : cross || !(m > 1e-6f) ? 1e7f : (l->ground ? hT : h0) / m) * (1.0f - FogEaseT((a / s - 7500.0f) / (FOG_FLD_FAR - 7500.0f)));
         A[na].sh = m < -1e-6f ? FogEaseT((H - (h0 > 0.0f ? h0 : 0.0f)) / (-m * FOG_LOW_OUT * s)) : 1.0f;
         if (kw > 0.0f && m < -1e-6f && b > w0) A[na].sh = 1.0f;
-        if (h0 <= 0.0f && !l->ground) A[na].sh *= (1.0f - FogEaseT((-h0 - 100.0f) / 250.0f)) * (1.0f - FogEaseT(4.0f * FfdAt(f, l, g->ex[0] + h0 / m * mx, g->ex[1] + h0 / m * mz, NULL)));  // (from below: only past the floor's edge, and not much of it: a roof against the sky)
+        // from below: only past the floor's edge (v3.93.1 MIST: from however far below: the gate house's roof lost its band against the sky with the eye
+        // 350 under it; a storey nothing is drawn for keeps that)
+        if (h0 <= 0.0f && !l->ground) A[na].sh *= (l->unseen ? 1.0f - FogEaseT((-h0 - 100.0f) / 250.0f) : 1.0f) * (1.0f - FogEaseT(4.0f * FfdAt(f, l, g->ex[0] + h0 / m * mx, g->ex[1] + h0 / m * mz, NULL)));
         if (hit < r->wf && hit < 1e8f && (FfdSolid(f, l, g->ex[0] + hit * mx, g->ex[1] + hit * mz) || FfdAt(f, l, g->ex[0] + hit * mx, g->ex[1] + hit * mz, NULL) >= 0.5f)) r->wf = hit;
         whole &= all && !l->ground && (kw == 0.0f || b <= w0) && (cross || (m <= 1e-6f && g->in)), own |= y == g->floorY, ++na;
     }
@@ -140,6 +197,7 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             if (!(k > 0.0f)) continue;
             h = (A[j].l->ground ? y - g->c : A[j].h0) - m * w, h = h > 0.0f ? h : 0.0f;
             if (w > w0) fl.H += kw * (w - w0);
+            if (A[j].h0 <= 0.0f && !A[j].l->ground) fl.H += kb * w;
             a = FogFloorHide(&fl, FogFloorNearS(g, A[j].tot, w, r->S), h) * A[j].sh * k;
             if (a > v) v = a;
         }

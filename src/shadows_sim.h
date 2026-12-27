@@ -553,6 +553,24 @@ static const PsTok kShCompPs[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_T
     I_MUL, D_R(1), S_R(1), S_C(1),                 // x K
     I_ADD, D_R(0), S_R(1), S_C(2),                 // + (c, 0)
     PS_END };
+// v3.93.1 BODY: figures that the lantern's shadow spares are holes in the mask: the blurred coverage N of a place beside one lacks the share F of
+// its surroundings that is figure, which would be a rim of light in the shadow (and with the figure left in, a rim of dark in the light). So
+// T = N / (1 - F), as N (1 + F) (1 + F^2) (1 + F^4) (1 + F^8). N in the alpha, F in the blue; c0 = (0, 0, 1, 0). Proven forms only
+static const PsTok kShFigPs[] = { PS_VER, PS_TEX(0),
+    I_DP3, D_R(1), S_T(0), S_C(0),                 // r1 = F
+    I_MAD, D_R(0), S_T(0), S_R(1), S_T(0),         // r0 = N (1 + F)
+    I_MUL, D_R(1), S_R(1), S_R(1),
+    I_MAD, D_R(0), S_R(0), S_R(1), S_R(0),         // x (1 + F^2)
+    I_MUL, D_R(1), S_R(1), S_R(1),
+    I_MAD, D_R(0), S_R(0), S_R(1), S_R(0),         // x (1 + F^4)
+    I_MUL, D_R(1), S_R(1), S_R(1),
+    I_MAD, D_R(0) | D_SAT, S_R(0), S_R(1), S_R(0),  // x (1 + F^8)
+    PS_END };
+static float ShFigT(float n, float f)  // what it makes of them
+{
+    float r = n * (1.0f + f) * (1.0f + f * f) * (1.0f + f * f * f * f) * (1.0f + f * f * f * f * f * f * f * f);
+    return r > 1.0f ? 1.0f : r;
+}
 // the composite as the shader computes it on a coverage t (0..1) with K: alpha (the same as ShCompKDark x ShCore)
 static float ShCompShaderA(float t, float k)
 {

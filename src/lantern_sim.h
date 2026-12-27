@@ -10,14 +10,17 @@
 enum { LAN_OFF, LAN_SHORT, LAN_LONG, LAN_N };  // [ScreenEffects] Lantern
 static const char *const kLanName[LAN_N] = { "Off", "Short", "Long" };
 static const float kLanReach[LAN_N] = { 0.0f, 750.0f, 1300.0f };  // v3.91.2 LANT2: 4 and 7 metres, decided by the user (was 450, 700)
-static const float kLanGain[LAN_N] = { 0.0f, 0.775f, 0.898f };    // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
+static const float kLanGain[LAN_N] = { 0.0f, 0.801f, 0.908f };    // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
+                                                                  // v3.93.1 BODY: + 3.4 %, + 1.1 % (.775, .898): the flame is further out, the floor round her stays as bright
 static const float kLanRgb[3] = { 0.92f, 0.69f, 0.54f };          // near the game's burning Torch (.89 .67 .54)
 #define LAN_FADE_S 0.5f     // on, off, into a cutscene and out of it
 #define LAN_EASE_S 0.12f    // the place follows her with this time constant
 #define LAN_BODY_S 0.25f    // ... and her measured build with this one
 #define LAN_DT_MAX 0.1f     // one picture never counts for more
 #define LAN_UP 0.485f       // of the height of her head bone (Eileen 280, Henry 292 standing): 136, 142
-#define LAN_AHEAD 30.0f
+#define LAN_AHEAD 70.0f       // v3.93.1 BODY (was 30), and ...
+#define LAN_SIDE 72.0f        // ... to the side (was 34), + a third of her hips: 80 Eileen, 84 Henry. So near her hip as it was, her own body kept the light from
+                              // half the room and her shadow began as wide as a wall; chosen from pictures (NOTES_BODY.md), a wall still pulls it back
 #define LAN_HEAD_DEF 285.0f
 #define LAN_HIPS_DEF 30.0f
 #define LAN_SWAY 3.0f       // the flame's place moves by this much, slowly
@@ -57,12 +60,15 @@ typedef struct {
     float head, hips;             // the head bone above the feet, the distance of the hip bones (0: not known)
     float side;                   // which way her free hand is: +1 or -1 along (cos yaw, 0, -sin yaw)
     float flicker;                // 0 .. 1
+    int looks;                    // v3.93.1 BODY: a cutscene: what its camera looks at is known ...
+    float look[3];                // ... here
 } LanIn;
 typedef struct {
     int have, eye, there;         // there: somebody carries it (in a pause: did when it began)
     float on, reach;              // the fade (linear), the reach on its way
     double clock;                 // the seconds played
     float feet[3], yaw, side, up, ahead, head, hips, k;  // k: how far the flame is out (a wall pulls it back)
+    float more;                   // v3.93.1 BODY: the reach x this in a cutscene (0: not set yet)
 } LanSt;
 typedef struct { int on; float p[3], r, rgb[3]; } LanOut;
 static float LanTo(float v, float to, float dt, float tau) { return to + (v - to) * expf(-dt / tau); }
@@ -70,6 +76,17 @@ static float LanArc(float a) { return a - 6.2831853f * floorf((a + 3.1415927f) /
 // v3.91.2 LANT2: a cutscene ---------------------------------------------------
 #define LAN_SCENE_HEAD 292.0f  // the height its place is reckoned with there (Henry's; the tracks carry his joints for both bodies)
 #define LAN_SCENE_DROP 30.0f   // so far below the hip bones is the lantern in play, for both bodies
+// v3.93.1 BODY: a scene is staged for the lamps of the game: a shot may look at somebody ten steps from the player's figure, which stands behind the camera
+// (scene 2: Cynthia at 880, he 460 behind it). There the light reaches further, so that what the shot looks at lies within LAN_SHOT_AT of the reach
+#define LAN_SHOT_AHEAD 300.0f  // so far before the camera is what it looks at
+#define LAN_SHOT_AT 0.36f
+#define LAN_SHOT_MAX 2.0f      // at most so much further
+#define LAN_SHADOW_MAX 2000.0f // the length the game itself gives a shadow
+static float LanShot(float reach, const float *flame, const float *look)
+{
+    const float x = look[0] - flame[0], y = look[1] - flame[1], z = look[2] - flame[2], k = sqrtf(x * x + y * y + z * z) / (LAN_SHOT_AT * (reach > 1.0f ? reach : 1.0f));
+    return k > 1.0f ? k < LAN_SHOT_MAX ? k : LAN_SHOT_MAX : 1.0f;  // (not a number: 1)
+}
 #define LAN_FLOOR 20.0f        // never lower than this over the lowest bone (a figure that lies)
 // a new shot? where the camera stands (3) and looks (3), the picture before and now
 static int LanNewShot(const float *was, const float *now)
@@ -127,7 +144,7 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
         float side, up, ahead;
         s->head = snap ? head : LanTo(s->head, head, dt, LAN_BODY_S), s->hips = snap ? hips : LanTo(s->hips, hips, dt, LAN_BODY_S);
         if (in->eye) side = 30.0f, up = -60.0f, ahead = 60.0f;                                       // from the eye
-        else side = 34.0f + s->hips / 3.0f, up = LAN_UP * s->head, ahead = LAN_AHEAD;                // beside the hip: 42 Eileen, 46 Henry
+        else side = LAN_SIDE + s->hips / 3.0f, up = LAN_UP * s->head, ahead = LAN_AHEAD;             // v3.93.1 BODY: ahead of the hip, an arm's length out
         if (in->side < 0.0f) side = -side;
         s->yaw = snap ? in->yaw : s->yaw + LanArc(in->yaw - s->yaw) * (1.0f - expf(-dt / LAN_EASE_S));
         s->side = snap ? side : LanTo(s->side, side, dt, LAN_EASE_S), s->up = snap ? up : LanTo(s->up, up, dt, LAN_EASE_S);
@@ -154,7 +171,12 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
     o->p[2] = s->feet[2] + s->k * (-s->side * sy + s->ahead * cy);
     f = LanSat(in->flicker);
     for (i = 0; i < 3; ++i) o->p[i] += f * s->k * LAN_SWAY * (2.0f * LanNoise(s->clock * 0.8, 10u + (unsigned)i) - 1.0f);
-    o->r = s->reach * LanBreath(s->clock, f);
+    if (in->live || !(s->more >= 1.0f)) {  // v3.93.1 BODY
+        const float m = in->scene && in->looks && LanFin(in->look) ? LanShot(s->reach, o->p, in->look) : 1.0f;
+        s->more = in->cut || !(s->more >= 1.0f) ? m : LanTo(s->more, m, dt, LAN_BODY_S);
+        if (!in->scene && s->more < 1.001f) s->more = 1.0f;
+    }
+    o->r = s->reach * s->more * LanBreath(s->clock, f);
     w = LanSmooth(s->on) * LanFlicker(s->clock, f) * LanStrength(s->reach);  // v3.91.2 LANT2: + the strength
     for (i = 0; i < 3; ++i) o->rgb[i] = kLanRgb[i] * w;
     o->on = 1;
@@ -192,7 +214,19 @@ static float LanDeep(float b, float pitch, float lamp)
     const float s = 0.75f - 0.25f * LanSat((b - 0.32f) / 0.68f) - 0.30f * LanSat(lamp) * (1.0f - LanSat(pitch));
     return s + (0.95f - s) * LanSat(pitch);
 }
-typedef struct { int on; float A, col; } LanMix;  // on 0: the game's own; A the inside, col: the share of the stage's shadow colour that is kept
+typedef struct { int on; float A, col; int spare; float fig; } LanMix;  // on 0: the game's own; A the inside, col: the share of the stage's shadow colour that is kept
+// v3.93.1 BODY: spare: figures are marked in the stencil, fig: the inside on them. The lantern's shadow takes away the lantern's light, and what a
+// figure has on the side away from it is not the lantern's: it is what the room throws back (dark_body_sim.h DrbFillOf)
+// The marks. 0x80 on a figure's pixels; the game counts its volumes up and down over it (always far fewer than 64), so the top two bits say
+// figure (01, 10) or not (00, 11), and the lower seven whether a shadow is there
+#define LAN_MARK 0x80u
+#define LAN_MARK_TOP 0xC0u
+#define LAN_MARK_COUNT 0x7Fu
+static int LanMarked(unsigned st) { st &= LAN_MARK_TOP; return st == 0x40u || st == 0x80u; }
+// which pictures: the figures' own lamps out (Pitch Black), or no shadows but the lantern's. Below Pitch Black, where the game draws shadows
+// too, there is one mask for both: as it was. casts: she throws hers from the lantern
+static int LanSparing(int casts, int real, float pitch) { return casts ? pitch > 0.0f || !real : real && pitch >= 0.5f; }
+static float LanOnFigures(float A, int real, float pitch) { return real ? A * (1.0f - LanSat(pitch)) : 0.0f; }
 // One mask holds all shadows of the picture, so there is one strength. While the lantern comes, the game's shadow fades out, her shadow changes to
 // the lantern at the half (nothing to be seen then) and fades in. stock: the inside without the lantern; real 0: the game draws none here
 // share: Shadow Darkness (0 .. 1; its normal 85 % is LanDeep as it stands)

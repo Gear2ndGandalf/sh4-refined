@@ -279,9 +279,11 @@ static void Faint(void)
     for (i = p = 0; i < 12; ++i) FFrame(), p += g_stlOn + Same();
     T(!p, "(10) off: v3.91.2's picture (%d)", p), g_stlOff = 0;
     // (11) three refusals in a row: off, said; its targets cannot be made: the same; a lost device is not counted
-    g_stlBad = 0, FSettle();
+    g_all[0] = 0, g_stlQ = 0, g_stlBad = 0, FSettle();
     for (i = 0; i < 3; ++i) g_faint = 1, g_ps = 0, Pictures(), g_late = 1, g_failN = 50, StlLate(), g_late = g_failN = 0, ++g_fxFrame;
-    T(g_stlOff && strstr(g_all, "for this session"), "(11) refused three times: off"), g_stlOff = g_stlBad = 0, memcpy(g_mat, MF(0xED8510), 64);
+    T(g_stlOff && strstr(g_all, "for this session"), "(11) refused three times: off"), T(strstr(g_all, "the device refused a step of it: ") && strstr(g_all, ": 80004005 ("), "(11) and the log names the call");
+    g_chain47 = 2, g_rs[47] = 0, g_stlOff = g_stlBad = 0, FSettle(), T(g_stlOn && !g_stlBad && !g_rs[47], "(11) Windows' own d3d9: no BAADCAFE is put back (%lX)", g_rs[47]), g_chain47 = 1, g_stlBad = 3;
+     g_stlOff = g_stlBad = 0, memcpy(g_mat, MF(0xED8510), 64);
     for (k = 1; k <= 3; ++k) {
         g_stlBad = g_stlOff = 0, StlFree(), g_layFail = k, FSettle();
         T(g_stlOff && !g_stlOn && !LayRefs() && g_stwF.act && !g_stwFault, "(11) step %d of its targets refused: none, nothing held", k);

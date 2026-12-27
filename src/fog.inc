@@ -552,10 +552,27 @@ static int DrkRoomStands(void);  // dark.inc
 static FflRoom g_fogFlr;
 static FflState g_fogFlrSt;
 static FflField g_fogFfd;                // v3.91.2 MISTW: where in the room the mist lies (once a room)
+static FfvGrid g_fogFfv;                 // v3.93.1 MIST: what of the room is drawn, over the same map (read once a room, with the floors)
 static FflField g_fogFfdV;               // v3.91.2 JOIN: ... and in front of the void (FflField.out; ok only in the rooms of kFogSky in a void; under the open sky one map serves both)
 static int FogFloorEven(void) { return g_fogFlr.ok && g_fogFlrSt.zone >= 0 && g_fogFlr.zone[g_fogFlrSt.zone].even; }
 static LONG g_fogFlrFrame = -1;          // the g_fxFrame of the last step
 static int g_fogFlrOff, g_fogFlrBad;     // reading the collision faulted for the third time (v3.91.1): her feet, calmly, for the session
+// v3.93.1 MIST: the room's drawn floors, from its model and its extra one (0xFD6C50's two records, as dark.inc DrkModel). A fault: the collision file alone
+static void FogFloorSeen(void)
+{
+    static volatile LONG s_q;
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    __try {
+        FfvBuild(&g_fogFfv, &g_fogFlr, *(const unsigned char *const *)0xFD6C5C, *(const unsigned char *const *)0xFD6C70);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_fogFfv.ok = 0;
+    }
+    QueryPerformanceCounter(&b);
+    if (LogQuota(&s_q, 60))
+        LogV("fog: the room's drawn floors: %s, %d level triangle(s), %d place(s), %.1f ms", g_fogFfv.ok > 0 ? "read" : "not known (the collision file alone)", g_fogFfv.tris,
+             g_fogFfv.n, g_dofQf.QuadPart ? 1e3 * (double)(b.QuadPart - a.QuadPart) / (double)g_dofQf.QuadPart : 0.0);
+}
 static void FogFloorStep(const float feet[3])
 {
     static DWORD s_room, s_coll, s_sig[12];
@@ -591,8 +608,8 @@ static void FogFloorStep(const float feet[3])
         if (sig[0]) {
             __try {
                 const FogSkyT *const sky = FogSkyOf(room >> 16, room & 0xFFFF);  // v3.91.2 JOIN
-                g_fogFfd.out = sky && sky->w0 < sky->w1;
-                if (FflBuild(&g_fogFlr, (const unsigned char *)(size_t)coll, 0)) FfdBuild(&g_fogFfd, &g_fogFlr, (const unsigned char *)(size_t)coll, 0);  // v3.91.2 MISTW: + the map
+                g_fogFfd.out = sky && sky->w0 < sky->w1, g_fogFfd.vis = g_fogFfdV.vis = &g_fogFfv, g_fogFfv.ok = 0;
+                if (FflBuild(&g_fogFlr, (const unsigned char *)(size_t)coll, 0)) FogFloorSeen(), FfdBuild(&g_fogFfd, &g_fogFlr, (const unsigned char *)(size_t)coll, 0);  // v3.91.2 MISTW: + the map
                 if (g_fogFfd.ok && sky && !g_fogFfd.out) g_fogFfdV.out = 2, FfdBuild(&g_fogFfdV, &g_fogFlr, (const unsigned char *)(size_t)coll, 0);  // v3.91.2 JOIN
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 g_fogFlr.ok = g_fogFfd.ok = g_fogFfdV.ok = 0, g_fogFlrOff = ++g_fogFlrBad >= 3;
@@ -656,6 +673,17 @@ static FogGroundT *FogWaveFrame(FogGroundT *gr, FogGroundT *g, const FogLookT *l
     return gr;
 }
 // a slice's stencil test (fog_sim.h FogSliceTest; v3.84.1 CORE: only FOGT_NONE / FOGT_HOLES are ever asked: no player code)
+static void FogDrawStates(void *dev)  // (v3.93.1 MIST: out of FogDraw, which sets them twice)
+{
+    DofFlatStates(dev);                           // FxBase (no stencil, no fog, no alpha test), stage 0 = the diffuse colour
+    DofRs(dev, 168 /*COLORWRITEENABLE*/, 7);      // RGB (the back buffer's alpha untouched)
+    DofRs(dev, 7 /*ZENABLE*/, 1);
+    DofRs(dev, 14 /*ZWRITEENABLE*/, 0);
+    DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);      // SH4's depth runs backwards: the quad passes where the scene lies beyond it
+    DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
+    DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
+    DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+}
 static void FogSliceStencil(void *dev, int t)
 {
     DofRs(dev, 52 /*STENCILENABLE*/, t != FOGT_NONE);
@@ -879,14 +907,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
             return 1;
         }
     }
-    DofFlatStates(dev);                           // FxBase (no stencil, no fog, no alpha test), stage 0 = the diffuse colour
-    DofRs(dev, 168 /*COLORWRITEENABLE*/, 7);      // RGB (the back buffer's alpha untouched)
-    DofRs(dev, 7 /*ZENABLE*/, 1);
-    DofRs(dev, 14 /*ZWRITEENABLE*/, 0);
-    DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);      // SH4's depth runs backwards: the quad passes where the scene lies beyond it
-    DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
-    DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
-    DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+    FogDrawStates(dev);
     if (end && holes) {  // v3.91.2 EDGE: under the fog: what lies far off goes over to the sky's colour; in the Darkness the sky sinks as the fogs do
         const unsigned c = g_fogEnd.rgb;
         const float dk = g_fogEnd.dark;
@@ -901,6 +922,23 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
         if (dim && (c & 0xFFFFFFu) && ok && !g_fogEnd.sunk) {  // v3.91.3 SKY: (dimmed before the room was drawn: not twice, and the dust in the air stays)
             DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
             ok = SUCCEEDED(DofQuadZ(dev, w, h, FOG_Z_SKY, dim << 24, -1e9f, 1e9f));
+        }
+        if (g_fogEnd.air > 0.0f && g_fogEnd.w0 < g_fogEnd.w1 && ok) {  // v3.93.1 MIST: the same sky everywhere (fog_sim.h g_fogEnd)
+            const float a = g_fogEnd.air * g_fogEnd.k;
+            const DWORD n = (DWORD)((float)FOG_END_AIR * (2.0f - dk) * a + 0.5f);  // (in the Darkness the motes keep more of their light than the sky)
+            const DWORD least = (DWORD)((float)(far_ >> 16 & 255u) * a) << 16 | (DWORD)((float)(far_ >> 8 & 255u) * a) << 8 | (DWORD)((float)(far_ & 255u) * a);  // (alpha 0: a device without MAX draws nothing)
+            DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
+            DofRs(dev, 171 /*BLENDOP*/, 3 /*REVSUBTRACT*/), DofRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/);
+            if (n) ok = SUCCEEDED(DofQuadZ(dev, w, h, FOG_Z_SKY, n << 24 | 0xFFFFFFu, -1e9f, 1e9f));
+            DofRs(dev, 171 /*BLENDOP*/, 5 /*MAX*/), DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+            if (least && ok) ok = SUCCEEDED(DofQuadZ(dev, w, h, FOG_Z_SKY, least, -1e9f, 1e9f));
+            DofRs(dev, 171 /*BLENDOP*/, 1 /*ADD*/);
+        }
+        if (g_fogEnd.k > 0.999f && g_fogEnd.w0 < g_fogEnd.w1 && ok) {  // v3.93.1 MIST: what lies past the end is the sky from here on: Low Mist is shared out
+            unsigned char b8;                                        // otherwise over the sky (FogVoidShare), and the water's end showed by up to 11 levels
+            const float z = DofDepthAt(FogEndLayer(FOG_END_N - 1, &b8), p22, p32);
+            if (z > 0.0f && z < 1.0f) ok = DofHfMarkQuad(dev, w, h, z, 8 /*ALWAYS*/, DOF_HF_M1, 3 /*REPLACE*/, 1 /*KEEP*/);
+            FogDrawStates(dev);
         }
         DofRs(dev, 52 /*STENCILENABLE*/, 0);
     }
@@ -967,8 +1005,11 @@ again:
 // the room's fog and by cut-scenes; `Clear` in the present): it IS the sky, black in the Building World, 200 grey outside the Water Prison
 // voidOk: the entry's probe has answered, the room is no open air and its walls have their depth (else a wall without depth would pass for
 // the void and take all of the fog): the rooms in a void (w0 = w1) wait for it and are b0's until then
+static int McFlag(int n);  // menucheat.inc: a story flag
 static void FogEndFrame(DWORD room, float k, int voidOk)
 {
+    static DWORD s_room;
+    static float s_air;  // v3.93.1 MIST
     const FogSkyT *const s = k > 0.0f ? FogSkyOf(room >> 16, room & 0xFFFF) : NULL;
     memset(&g_fogEnd, 0, sizeof g_fogEnd);
     if (!s || (!(s->w0 < s->w1) && !voidOk)) return;
@@ -979,6 +1020,11 @@ static void FogEndFrame(DWORD room, float k, int voidOk)
     }
     g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = k, g_fogEnd.dark = g_fogDrkK;
     g_fogEnd.sunk = DrkSkyDone();  // v3.91.3 SKY
+    // v3.93.1 MIST: only while the walls have their depth (else they would count as sky), and before a black sky only once the motes are there (the Building
+    // World's second visit, flag 0x46A). It comes within a third of a second after the room's first probe
+    if (room != s_room) s_room = room, s_air = 0.0f;
+    if (s->w0 < s->w1 && g_dofHfWhy == DOFHF_FILL && g_dofHfParts > 0 && (g_fogEnd.rgb || (room >> 16 == 5 && McFlag(0x46A))))
+        s_air = s_air < 0.95f ? s_air + 0.05f : 1.0f, g_fogEnd.air = s_air;
 }
 static void FogFrame(void *dev)
 {

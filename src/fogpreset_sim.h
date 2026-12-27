@@ -45,6 +45,7 @@ static int PsLensOld(PsFile *pf, int rainNow)
 {
     const int t = PsFogAt(pf, "NoiseType"), n = PsFogAt(pf, "NoiseStrength"), e = PsFogAt(pf, "LensEffect"), s = PsFogAt(pf, "LensStrength");
     const int rain = t >= 0 && !PsICmp(pf->e[t].value, "Rain");
+    if (s >= 0 && !PsICmp(pf->e[s].value, LENS_STR_WAS)) PsFogPut(pf, s, "LensStrength", kLensStrName[LENSS_NORMAL]);  // v3.93.1 NAMES (not counted: no Rain)
     if (t < 0 || (!rain && (e >= 0 || !rainNow))) return 0;
     if (rain) {
         if (e < 0 && n >= 0 && s < 0) PsFogPut(pf, -1, "LensStrength", kLensStrName[LensStrFromNoise(pf->e[n].value)]);

@@ -107,15 +107,56 @@ static void DrbAdd(const DrbLight *l)
     memcpy(s_p, l->p, 12), s_p[3] = 1.0f, memcpy(s_c, l->rgb, 12), s_c[3] = 1.0f;
     ((void(__cdecl *)(int, const float *, const float *, float, float))0x426BE0)(DRB_OWN + g_drb.n++, s_p, s_c, l->n, l->r);
 }
+// v3.93.1 BODY: where a figure stands. In play the game hands the place over (its model's own). In a cutscene the tracks move the bones and the model
+// itself stays at 0 0 0, so its people and doors were lit as if they stood there: out of the lantern's reach. There: its bones.
+// The scene's models: the list 1077460, how many 10774A8 (as LanFigure in lantern.inc reads it)
+static int DrbInScene(const BYTE *model)
+{
+    const int n = *(volatile int *)0x10774A8;
+    int i;
+    if (n < 1 || n > 16) return 0;
+    for (i = 0; i < n; ++i) {
+        const BYTE *const t = *(const BYTE *const *)(ULONG_PTR)(0x1077460u + 4u * (unsigned)i), *const *const top = t ? *(const BYTE *const *const *)(t + 0x400) : NULL;
+        if (top && *top == model) return 1;
+    }
+    return 0;
+}
+static const float *DrbPlace(const BYTE *model)
+{
+    static float s_at[3];
+    const float *const at = (const float *)0x12E73A0, *m;
+    const BYTE *file;
+    int n, box, i, k;
+    if (*(volatile int *)0xFD5C20 != 1 || !model || !DrbInScene(model)) return at;
+    file = *(const BYTE *const *)(model + 0xB4), m = *(const float *const *)(model + 0xC0);
+    if (!file || !m || (n = DsI(file + 12)) < 1 || n > 128) return at;
+    if (n >= 22) {  // people: the hips, over the lowest of the joints
+        static const int kLow[] = { 2, 3, 4, 5, 6, 7, 8, 11 };
+        const float *const l = m + 16 * 5 + 12, *const r = m + 16 * 2 + 12;
+        s_at[0] = .5f * (l[0] + r[0]), s_at[2] = .5f * (l[2] + r[2]), s_at[1] = -1.0e6f;
+        for (i = 0; i < (int)(sizeof kLow / sizeof kLow[0]); ++i) if (m[16 * kLow[i] + 13] > s_at[1]) s_at[1] = m[16 * kLow[i] + 13];
+    } else {  // a door hangs on its hinge: the middle of the model's box counts
+        float q[3] = { 0, 0, 0 };
+        box = DsI(file + 0x60);
+        for (i = 0; box > 0 && i < 8; ++i) for (k = 0; k < 3; ++k) q[k] += .125f * ((const float *)(file + box))[4 * i + k];
+        for (k = 0; k < 3; ++k) s_at[k] = m[12 + k] + q[0] * m[k] + q[1] * m[4 + k] + q[2] * m[8 + k];
+        s_at[1] += DRB_MID;  // (the rules look so far above the place)
+    }
+    return DrbSane(s_at) ? s_at : at;
+}
+static int LanWho(const BYTE *m);                          // lantern.inc: she, or what she holds
+static void LanMark(int spared), LanMarkEnd(void);         // ... the lantern's shadow spares people
 static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
 {
     static int s_said;
     DrbFigure w;
-    const float *const at = (const float *)0x12E73A0;
+    const float *at;
     float glow;
     int i, self;
-    if (g_drkIn != 3 || g_gvGlow || g_thMode || g_fxDipOvr || !DrkPicture() || !DrbSane(at)) return;
+    if (g_drkIn != 3 || g_gvGlow || g_thMode || g_fxDipOvr || !DrkPicture()) return;
     self = DrbIsPlayer(model);
+    LanMark(self || DsI(*(const BYTE *const *)(model + 0xB4) + 12) > DRB_OBJ_BONES || LanWho(model));  // v3.93.1 BODY
+    if (!DrbSane(at = DrbPlace(model))) return;  // v3.93.1 BODY: (was 12E73A0)
     DrbFigureOf(&g_drkNow, g_drkF.lamp, g_drkF.n, g_drkF.lamps + g_drkF.own, g_drkF.candles, &g_drkCarry, at, self, &w);
     glow = DrbSelfLit(&g_drkNow, DsI(*(const BYTE *const *)(model + 0xB4) + 12), self, w.shine);
     if (glow == 1.0f && DrbNothing(&g_drkNow, &w)) return;
@@ -130,6 +171,7 @@ static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
 }
 static void __cdecl DrbBefore(const BYTE *model)
 {
+    LanMarkEnd();  // v3.93.1 BODY: (as the next line)
     if (g_drb.on) {  // the last draw never came back to 55C7C9: only our own lights are still there, the game has filled in all the rest anew
         g_drb.on = g_drb.amb = g_drb.dim = 0;
         while (g_drb.n > 0) ((void(__cdecl *)(int))0x426010)(DRB_OWN + --g_drb.n);
@@ -143,6 +185,7 @@ static void __cdecl DrbBefore(const BYTE *model)
 }
 static void __cdecl DrbAfter(void)  // 55C7C9: was `call 429F70`
 {
+    LanMarkEnd();  // v3.93.1 BODY
     if (g_drb.on) DrbTake();
     ((void(__cdecl *)(void))0x429F70)();
 }

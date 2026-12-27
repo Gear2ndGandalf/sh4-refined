@@ -645,7 +645,12 @@ static const FogSkyT kFogSky[] = {
     { 8, 0x06, 3200.0f, 3200.0f }, { 8, 0x0A, 3200.0f, 3200.0f }, { 8, 0x0F, 3200.0f, 3200.0f } };
 // this frame's: w1 0 = none (a closed room, the fog Off); rgb: the sky as it is cleared, dark: the Darkness's share of a fog's colour (1:
 // none), k: how much of it is there (the fog's own coming and going)
-static struct { float w0, w1, k, dark; unsigned rgb; int sunk; } g_fogEnd;  // v3.91.3 SKY: sunk: the sky has the Darkness's share already (dark_sky.inc)
+static struct { float w0, w1, k, dark; unsigned rgb; int sunk; float air; } g_fogEnd;  // v3.91.3 SKY: sunk: the sky has the Darkness's share already (dark_sky.inc)
+// v3.93.1 MIST: air: 0 .. 1, the game's drifting motes and its veil (0x437D40) are taken off the sky. They are drawn before our fog, over near, far and sky alike;
+// what goes over to the sky's colour far off loses them, the sky kept them, and so the water of 4:1F ended in a line, 4 to 9 levels from a mottled sky. So a few
+// levels are taken off the sky (no more: a lamp's glow and sparks lie there too, and stay) and its own colour is the least there: what differs from it by less
+// than that is the sky's colour again, bright or black, by day and in the Darkness
+#define FOG_END_AIR 6
 static const FogSkyT *FogSkyOf(unsigned stage, unsigned room)
 {
     int i;
@@ -1870,7 +1875,8 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
                          FogSheetT *s)
 {
     const float h0 = (g->floorY - g->c) * g->up, mIn = h0 > g->fl.H ? (h0 - g->fl.H) / (p->nh > 0.0f ? FOG_MIST_W1 : c->wFar + c->wOff) : 0.0f;  // v3.90 FOG: + Low Mist
-    const int more = g->fld && (g->fld->n > 1 || FogFieldFar(g->fld));  // v3.91.2 MISTW: other floors, a far house front: a little over the horizon too
+    const int more = g->fld && (g->fld->n > 1 || FogFieldFar(g->fld) || (g->fld->n && FogFieldY(g, &g->fld->L[0]) != g->floorY));  // (v3.93.1 MIST: + one floor alone that is not hers)
+     // v3.91.2 MISTW: other floors, a far house front: a little over the horizon too
     const float mTop = more ? mIn < -FOG_FLD_K ? mIn : -FOG_FLD_K : mIn;
     float hx = g->f[2] > 1.0f ? 0.5f + 0.5f * g->p0 * g->f[0] / g->f[2] : 0.5f, yt = y1;
     int i, r, q, up = g->wv.on ? FOG_SH_UP : lit ? 5 : 1, world = 0;
@@ -1895,13 +1901,15 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
         yt = b.m > a.m ? y0 + (y1 - y0) * (0.0f - a.m) / (b.m - a.m) : y0, yt = yt < y0 ? y0 : yt > y1 ? y1 : yt;
         nu = yt <= y0 + 1e-4f ? 0 : yt >= y1 - 1e-4f ? FOG_SH_R - 1 : 15;
         dm = b.m > a.m ? (h0 > 6.0f * g->s ? h0 : 6.0f * g->s) / (FOG_LOW_ROW * g->s) * (y1 - y0) / (b.m - a.m) : 1.0f;
-        for (r = 0; r < nu; ++r) s->yf[s->nr++] = r ? yt - (yt - y0) * powf(1.0f - (float)r / (float)nu, 1.5f) : y0;
+        if (more && FogFieldRows(g, y0, yt, nu, 1.5f, s->yf)) s->nr = nu;  // v3.93.1 MIST
+        else for (r = 0; r < nu; ++r) s->yf[s->nr++] = r ? yt - (yt - y0) * powf(1.0f - (float)r / (float)nu, 1.5f) : y0;
         for (q = FOG_SH_R - s->nr, r = 0; r < q; ++r) s->yf[s->nr++] = r == q - 1 ? y1 : yt + dm * (powf(1.0f + (y1 - yt) / dm, (float)r / (float)(q - 1)) - 1.0f);  // (even in the logarithm of the floor's distance)
         goto rows;
     }
     if (g->wv.on && yt >= y1 - 1e-4f) up = FOG_SH_ALL - 1;  // v3.89 FA2
     if (more && FogFieldUp(g)) up = yt >= y1 - 1e-4f ? FOG_SH_R - 1 : FOG_SH_ALL + 2;  // v3.91.2 MISTW: a floor over the eye
-    if (yt > y0 + 1e-4f)
+    if (yt > y0 + 1e-4f && more && FogFieldRows(g, y0, yt, up, 1.0f, s->yf)) s->nr = up;  // v3.93.1 MIST
+    else if (yt > y0 + 1e-4f)
         for (r = 0; r < up; ++r) s->yf[s->nr++] = y0 + (yt - y0) * (float)r / (float)up;
     if (yt >= y1 - 1e-4f) s->yf[s->nr++] = y1;
     else

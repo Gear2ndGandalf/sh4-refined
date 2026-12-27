@@ -14,7 +14,7 @@ typedef struct {
     float secs;      // running play time in seconds of this state
     float hurt;      // 0 = full health .. 1 = near death (smoothed by the host, about 0.5 s)
     float run;       // 0 = standing or walking .. 1 = running (smoothed by the host, about 0.5 s)
-    float strength;  // 0.6 Low, 1.0 Normal, 1.4 High
+    float strength;  // 0.6 Low, 1.0 Medium, 1.4 High
     int   filter;    // FXF_* now shown (0 = none)
     int   preview;   // 1 = the Options page's demo: own state, the host drives hurt / run / dt as a slow demo
     float w, h, unit;// screen size in px; unit = px per 720-line px
@@ -28,9 +28,10 @@ typedef struct {     // one per effect, a static const table row in the effect's
 } LensFx;
 
 // ---- the rows' words
-enum { LENSS_LOW, LENSS_NORMAL, LENSS_HIGH, LENSS_N };  // [ScreenEffects] LensStrength
+enum { LENSS_LOW, LENSS_NORMAL, LENSS_HIGH, LENSS_N };  // [ScreenEffects] LensStrength (LENSS_NORMAL is the step shown as Medium)
 static const char *const kLensName[LENS_N] = { "Off", "Rain", "Frost", "Breath", "Cracks" };
-static const char *const kLensStrName[LENSS_N] = { "Low", "Normal", "High" };
+static const char *const kLensStrName[LENSS_N] = { "Low", "Medium", "High" };
+#define LENS_STR_WAS "Normal"   // v3.93.1 NAMES: v3.93.0's word for Medium: read in an ini, a preset or a pack, never written
 static const float kLensStrength[LENSS_N] = { 0.6f, 1.0f, 1.4f };
 #define LENS_DT_MAX 0.1f
 

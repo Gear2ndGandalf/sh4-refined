@@ -92,6 +92,9 @@ static int g_shRtFails;                 // render targets that could not be made
 typedef struct { void *tex, *surf; int w, h; DWORD fmt; } ShRt;
 static ShRt g_shChain[SHB_N];               // v3.41 SH341: [SHB_L1 .. SHB_L4] the levels, [SHB_X] the blur's second target
 static ShRt g_shClean, g_shMaskRt;          // the preview: the frame without the shadow, the mask (or the card's)
+static ShRt g_shFig;                        // v3.93.1 BODY: the blurred coverage, the figures' share of it made good
+static DWORD g_shPsFig;
+static int g_shFigBad;                      // ... cannot be made (said once): the figures are spared without it
 static ShRt g_shPause;                      // v3.41 SH341: the Screen Effects page's pause picture (a GPU copy, no read back)
 static LONG g_shPauseSeq = -1;              // the pause picture's g_fxPausePicSeq (screenfx.inc) when it was copied
 static int g_shPauseFails, g_shWasPaused, g_shKeptLogged;
@@ -360,6 +363,7 @@ static void ShFreeAll(const char *why)
     ShRtFree(&g_shClean, "the paused scene", 0);
     ShRtFree(&g_shMaskRt, "the mask copy", 0);
     ShRtFree(&g_shPause, "the pause picture", 0);  // v3.41 SH341
+    ShRtFree(&g_shFig, "the shadow beside figures", 0);  // v3.93.1 BODY
     g_shPauseSeq = -1;
     g_shCopies = g_shCardOn = 0;
     g_shCapFrame = -2;
@@ -416,6 +420,7 @@ static void ShDevCheck(void *dev)
     memset(&g_shClean, 0, sizeof g_shClean);
     memset(&g_shMaskRt, 0, sizeof g_shMaskRt);
     memset(&g_shPause, 0, sizeof g_shPause);  // v3.41 SH341
+    memset(&g_shFig, 0, sizeof g_shFig), g_shPsFig = 0, g_shFigBad = 0;  // v3.93.1 BODY
     g_shPauseSeq = -1;
     g_shVram = 0;
     g_shPsDown = g_shPsComp = g_shPsNorm = 0;
@@ -591,6 +596,8 @@ static int ShChainReady(void *dev, const ShPlan *pl)  // v3.41 SH341: the plan's
 // v3.41 SH341: the plan's draws up to the composite, from src (the mask, or our mask copy; darkness alpha a): the
 // composite's source texture, NULL on a failure (*fail its kind). The caller has saved every state (FxSave, its render
 // target and depth) and puts them back.
+static LanMix g_shLan;
+static int g_shFigIn;  // v3.93.1 BODY: the mask holds the figures' share (blue)
 static void *ShRunChain(void *dev, void *src, const ShPlan *pl, float a, void *gameDs, int *fail)
 {
     void *cur = src;
@@ -606,7 +613,7 @@ static void *ShRunChain(void *dev, void *src, const ShPlan *pl, float a, void *g
         ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
         ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, s->kind == SHS_NORM ? g_shPsNorm : g_shPsDown);
         ShPsc(dev, 0, 0.5f, 0.5f, 0.5f, 0.5f);
-        if (s->kind == SHS_NORM) ShPsc(dev, 1, 0.0f, 0.0f, 0.0f, ShNormC(a));
+        if (s->kind == SHS_NORM) ShPsc(dev, 1, 0.0f, 0.0f, g_shFigIn ? 1.0f / SH_NORM_GAIN : 0.0f, ShNormC(a));  // v3.93.1 BODY: + the blue as it is
         ShTex4(dev, s->src == SHB_MASK ? src : g_shChain[s->src].tex);
         if (FAILED(ShQuad4(dev, -0.5f, -0.5f, (float)s->dw, (float)s->dh, -1e9f, 1e9f, s->du, s->dv))) {
             *fail = SHF_DRAW;
@@ -616,13 +623,69 @@ static void *ShRunChain(void *dev, void *src, const ShPlan *pl, float a, void *g
     }
     return cur;
 }
+// v3.93.1 BODY: the figures the lantern's shadow spares ------------------------
+static const DWORD kShSten[7] = { 53 /*STENCILFAIL*/, 54 /*STENCILZFAIL*/, 55 /*STENCILPASS*/, 56 /*STENCILFUNC*/, 57 /*STENCILREF*/, 58 /*STENCILMASK*/, 59 /*STENCILWRITEMASK*/ };
+static void ShOnTop(void *dev, DWORD top)  // draw only where the stencil's top two bits are these
+{
+    static const DWORD v[7] = { 1 /*KEEP*/, 1, 1, 3 /*EQUAL*/, 0, LAN_MARK_TOP, 0xFFFFFFFFu };
+    int i;
+    for (i = 0; i < 7; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kShSten[i], i == 4 ? top : v[i]);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52 /*STENCILENABLE*/, 1);
+}
+static int ShFigMask(void *dev, void *mask, void *gameDs, int w, int h)  // into the game's mask: the figures' pixels hold no shadow, and the blue says where they are
+{
+    typedef struct { float x, y, z, rhw; DWORD c; } V;
+    const float x1 = (float)w, y1 = (float)h;
+    void *surf = NULL;
+    int k, ok;
+    if (!gameDs || FAILED(((ShTexSurf_t)VT(mask, 15))(mask, 0, &surf)) || !surf) return 0;
+    for (k = 0; k < 4; ++k) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)k, NULL);  // (the mask is drawn into)
+    ok = SUCCEEDED(((ShSetRT_t)VT(dev, SHV_SETRT))(dev, surf, gameDs));
+    for (k = 0; ok && k < 3; ++k) {
+        const DWORD c = k ? 0x000000FFu : 0;
+        const V v[4] = { { 0, 0, 0, 1, c }, { x1, 0, 0, 1, c }, { 0, y1, 0, 1, c }, { x1, y1, 0, 1, c } };
+        Viewport8 vp;
+        vp.x = vp.y = 0, vp.w = (DWORD)w, vp.h = (DWORD)h, vp.minZ = 0.0f, vp.maxZ = 1.0f;
+        ((Viewport_t)VT(dev, FXV_SETVP))(dev, &vp);
+        FxBase(dev);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2, 0 /*DIFFUSE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5, 0);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 168 /*COLORWRITEENABLE*/, k ? 4 | 8 /*blue, alpha*/ : 4);  // (first the blue 0 everywhere: it held the stage's colour)
+        if (k) ShOnTop(dev, k == 1 ? 0x40u : 0x80u);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x44 /*XYZRHW DIFFUSE*/), ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+        ok = SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2, v, sizeof(V)));
+    }
+    ((Release_t)VT(surf, VT_RELEASE))(surf);
+    return ok;
+}
+static int ShFigReady(void *dev, const ShPlan *pl)  // its shader and target; 0: the figures are spared without the clean edge
+{
+    if (g_shFigBad) return 0;
+    if ((!g_shPsFig && (FAILED(((FxCreatePs_t)VT(dev, FXV_CREATEPS))(dev, kShFigPs, &g_shPsFig)) || !g_shPsFig)) || !ShRtMake(dev, &g_shFig, pl->w[1], pl->h[1], 21 /*A8R8G8B8*/, "the shadow beside figures")) {
+        g_shPsFig = 0, g_shFigBad = 1;
+        Log("shadows: the clean edge beside figures could not be made: the lantern's soft shadow keeps a faint rim round them");
+        return 0;
+    }
+    return 1;
+}
+static void *ShFigMend(void *dev, void *low, const ShPlan *pl, void *gameDs)  // the blurred coverage as if the figures were not there; as it came if that fails
+{
+    if (!ShTarget(dev, &g_shFig, gameDs)) return low;
+    FxBase(dev);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 168 /*COLORWRITEENABLE*/, 0xF);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444), ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_shPsFig);
+    ShPsc(dev, 0, 0.0f, 0.0f, 1.0f, 0.0f);
+    ShTex4(dev, low);
+    return SUCCEEDED(ShQuad4(dev, -0.5f, -0.5f, (float)pl->w[1], (float)pl->h[1], -1e9f, 1e9f, 0.0f, 0.0f)) ? g_shFig.tex : low;
+}
 // the soft composite over the current target (the back buffer): [cx0, cx1) of it; cwe = the colour write mask to use
 // v3.43 SH343: pct (the Darkness) instead of d: c1.a = ShCompC1, the one formula of the in-play and the preview draw;
 // got != NULL: c1 is read back from the device after the upload, before the draw (-1 = the query failed), the value
 // the draw uses
-static LanMix g_shLan;  // v3.91 LANT: how the lantern has this composite drawn (on 0: not at all; set by ShDrawHook, off again behind it)
+// g_shLan, v3.91 LANT: how the lantern has this composite drawn (on 0: not at all; set by ShDrawHook, off again behind it)
 static void LanShade(DWORD tf, float stock, float share, LanMix *m);  // lantern.inc
 static int LanForced(void);                                           // ... her shadow is drawn with Realtime Shadow Off
+static void LanMarksOut(void *dev);                                   // ... v3.93.1 BODY: no figure is marked any more
 static int ShCompose(void *dev, const ShPlan *pl, void *low, DWORD tf, float w, float h, float cx0, float cx1, DWORD cwe, int pct, float *got)
 {
     const ShStep *s = &pl->step[pl->nsteps - 1];  // v3.41 SH341: the composite (the tent from the half size)
@@ -648,6 +711,17 @@ static int ShCompose(void *dev, const ShPlan *pl, void *low, DWORD tf, float w, 
         *got = SUCCEEDED(((FxPsc_t)VT(dev, FXV_GETPSC))(dev, 1, v, 1)) ? v[3] : -1.0f;
     }
     ShTex4(dev, low);
+    if (g_shLan.on && g_shLan.spare) {  // v3.93.1 BODY: beside the figures, then on them
+        const float a = (float)ShTfAlpha(tf) / 255.0f, in = ShCore(ShNormT(a, ShNormC(a)));
+        int k, ok = s->kind == SHS_COMP;
+        for (k = 0; ok && k < (g_shLan.fig > 0.0f ? 4 : 2); ++k) {
+            if (k == 2) ShPsc(dev, 1, 0.0f, 0.0f, 0.0f, in > g_shLan.fig ? g_shLan.fig / in : 1.0f);
+            ShOnTop(dev, k == 0 ? 0u : k == 1 ? 0xC0u : k == 2 ? 0x40u : 0x80u);
+            ok = SUCCEEDED(ShQuad4(dev, SH_COMP_X0, SH_COMP_X0, w, h, cx0, cx1, s->du, s->dv));
+        }
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52 /*STENCILENABLE*/, 0);
+        return ok;
+    }
     return s->kind == SHS_COMP && SUCCEEDED(ShQuad4(dev, SH_COMP_X0, SH_COMP_X0, w, h, cx0, cx1, s->du, s->dv));
 }
 // the stock look (the game's two quads, its states) of a mask texture over [cx0, cx1) of the current target
@@ -942,7 +1016,18 @@ static int ShStockLan(void *dev, DWORD type, UINT start, UINT count, DWORD tf, H
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60 /*TEXTUREFACTOR*/, (DWORD)s8 << 24 | c << 16 | c << 8 | c);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2, 3 /*TFACTOR*/), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5, 3);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4, (DWORD)op);
-    *hr = ((ShDP_t)VT(dev, SHV_DP))(dev, type, start, count);
+    if (g_shLan.spare) {  // v3.93.1 BODY: beside the figures, then on them
+        for (k = 0; k < (g_shLan.fig > 0.0f ? 4 : 2); ++k) {
+            if (k == 2) {
+                const unsigned f8 = LanCopies(ShTfAlpha(tf), g_shLan.fig, &op);
+                ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60, (DWORD)f8 << 24 | c << 16 | c << 8 | c), ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4, (DWORD)op);
+            }
+            ShOnTop(dev, k == 0 ? 0u : k == 1 ? 0xC0u : k == 2 ? 0x40u : 0x80u);
+            *hr = ((ShDP_t)VT(dev, SHV_DP))(dev, type, start, 2);  // (its first copy twice: the second lies 2 pixels off and would draw a line round her)
+            *hr = ((ShDP_t)VT(dev, SHV_DP))(dev, type, start, 2);
+        }
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52 /*STENCILENABLE*/, 0);
+    } else *hr = ((ShDP_t)VT(dev, SHV_DP))(dev, type, start, count);
     for (k = 1; k < 4; ++k) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, kTss[k], was[k]);
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60 /*TEXTUREFACTOR*/, tf);
     return 1;
@@ -1053,7 +1138,10 @@ static int ShDrawBody(void *dev, DWORD type, UINT start, UINT count, int edge, i
     if (FAILED(((GetSurf_t)VT(dev, VT_GETRT))(dev, &g_shCtx.rt)) || !g_shCtx.rt) g_shCtx.rt = NULL;
     if (FAILED(((GetSurf_t)VT(dev, SHV_GETDS))(dev, &g_shCtx.ds))) g_shCtx.ds = NULL;
     ok = g_shCtx.rt != NULL;
+    g_shFigIn = ok && g_shLan.on && g_shLan.spare && !(g_shLan.fig > 0.0f) && ShFigReady(dev, pl) && ShFigMask(dev, mask, g_shCtx.ds, w, h);  // v3.93.1 BODY
     low = ok ? ShRunChain(dev, mask, pl, (float)ShTfAlpha(tf) / 255.0f, g_shCtx.ds, &fail) : NULL;
+    if (low && g_shFigIn) low = ShFigMend(dev, low, pl, g_shCtx.ds);
+    g_shFigIn = 0;
     if (g_shCtx.rt && !ShTargetBack(dev, g_shCtx.rt, g_shCtx.ds, &g_shCtx.sv.vp)) ok = 0, fail = SHF_TARGET;
     {   // v3.42 SM342: at the Darkness (v3.43 SH343: one read of it; c1 read back at a new value and every SH_C1_EVERY-th)
         const int pct = (int)g_shDark, due = !g_shLan.on && ShC1Due(ShC1Key(ShTfAlpha(tf), pct), g_shC1Key[1], ++g_shC1N);  // v3.91 LANT: not the row's own value then
@@ -1095,7 +1183,7 @@ static void ShStockTick(void *dev, int edge)
 static void ShLanAsk(void *dev)  // v3.91 LANT: before a composite
 {
     DWORD tf = 0;
-    g_shLan.on = 0;
+    g_shLan.on = g_shLan.spare = 0;
     __try {
         if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 60 /*TEXTUREFACTOR*/, &tf)) || !ShTfAlpha(tf)) return;
         LanShade(tf, ShStockAlpha((float)ShTfAlpha(tf) / 255.0f) * ShDarkNow(), ShDarkNow(), &g_shLan);
@@ -1111,7 +1199,8 @@ static HRESULT __stdcall ShDrawHook(void *dev, DWORD type, UINT start, UINT coun
     ShfMask(dev, type, start, count);  // queued S1: before anything reads the mask
     ShLanAsk(dev);
     hr = ShDrawHookB(dev, type, start, count);
-    g_shLan.on = 0;
+    g_shLan.on = g_shLan.spare = 0;
+    LanMarksOut(dev);  // v3.93.1 BODY
     return hr;
 }
 static HRESULT ShDrawHookB(void *dev, DWORD type, UINT start, UINT count)
@@ -1467,6 +1556,7 @@ static void ShFrameEnd(void)
 {
     ShKeepIn k;
     int why, shown;
+    LanMarksOut(DEV);  // v3.93.1 BODY: (a picture without a composite)
     {   // v3.58 GX358: the stock Realtime Shadow switch (Effects > Shadows > Shadows): said at the start and when it changes
         static int s_was = -1;
         static volatile LONG s_q;

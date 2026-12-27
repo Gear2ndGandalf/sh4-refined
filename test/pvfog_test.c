@@ -97,6 +97,8 @@ static HRESULT STDMETHODCALLTYPE DGetVS(void *d, DWORD *v) { *v = ((Dev *)d)->vs
 static HRESULT STDMETHODCALLTYPE DSetPS(void *d, DWORD v) { ((Dev *)d)->ps = v; return 0; }
 static HRESULT STDMETHODCALLTYPE DGetPS(void *d, DWORD *v) { *v = ((Dev *)d)->ps; return 0; }
 static HRESULT STDMETHODCALLTYPE DSetStream(void *d, UINT i, void *b, UINT s) { (void)i; ((Dev *)d)->vb = b, ((Dev *)d)->stride = s; return 0; }
+static HRESULT __stdcall DSetIx(void *d, void *b, UINT n) { (void)d, (void)b, (void)n; return 0; }
+static HRESULT __stdcall DGetIx(void *d, void **b, UINT *n) { (void)d; *b = NULL, *n = 0; return 0; }
 static HRESULT STDMETHODCALLTYPE DGetStream(void *d, UINT i, void **b, UINT *s) { (void)i; *b = ((Dev *)d)->vb, *s = ((Dev *)d)->stride; return 0; }
 static HRESULT STDMETHODCALLTYPE DVp(void *d, Viewport8 *v) { memcpy(((Dev *)d)->vp, v, sizeof *v); return 0; }
 static HRESULT STDMETHODCALLTYPE DGetVp(void *d, Viewport8 *v) { memcpy(v, ((Dev *)d)->vp, sizeof *v); return 0; }
@@ -184,6 +186,7 @@ static void Tables(void)
     g_tvt[2] = (void *)TRelease, g_tvt[16] = (void *)TLock, g_tvt[17] = (void *)TUnlock;
     g_dvt[20] = (void *)DCreateTex, g_dvt[40] = (void *)DVp, g_dvt[41] = (void *)DGetVp, g_dvt[50] = (void *)DSetRS, g_dvt[51] = (void *)DGetRS;
     g_dvt[60] = (void *)DGetTex, g_dvt[61] = (void *)DSetTex, g_dvt[62] = (void *)DGetTSS, g_dvt[63] = (void *)DSetTSS, g_dvt[72] = (void *)DDrawUP;
+    g_dvt[85] = (void *)DSetIx, g_dvt[86] = (void *)DGetIx;  // v3.93.1 PASS: FxRestore names the indices again
     g_dvt[76] = (void *)DSetVS, g_dvt[77] = (void *)DGetVS, g_dvt[83] = (void *)DSetStream, g_dvt[84] = (void *)DGetStream, g_dvt[88] = (void *)DSetPS;
     g_dvt[89] = (void *)DGetPS, g_dvt[91] = (void *)DPsc, g_dvt[92] = (void *)DPsc;
 }

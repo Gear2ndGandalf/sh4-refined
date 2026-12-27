@@ -1251,9 +1251,19 @@ static void FxBase(void *dev)
 static void FxRestore(void *dev, FxSaved *s)
 {
     int i;
+    void *ib = NULL;
+    UINT base = 0;
     if (s->vpSet) ((Viewport_t)VT(dev, FXV_SETVP))(dev, &s->vp);
     if (s->npsc) ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, s->psc, (DWORD)s->npsc);
     for (i = 0; i < 4; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, s->tex[i]);
+    // v3.93.1 PASS: a DrawIndexedPrimitiveUP (ours, or the game's own while we draw a body) empties stream 0 and the indices in Direct3D 9, but ori_d3d8.dll
+    // keeps the old names and leaves a Set of the same buffer out, here and in the game: its next draw was refused (dgVoodoo2) or drew nothing (Windows' d3d9)
+    ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, NULL, 0);
+    if (SUCCEEDED(((HRESULT(STDMETHODCALLTYPE *)(void *, void **, UINT *))VT(dev, 86 /*GetIndices*/))(dev, &ib, &base))) {  // AddRef'd
+        ((HRESULT(STDMETHODCALLTYPE *)(void *, void *, UINT))VT(dev, 85 /*SetIndices*/))(dev, NULL, 0);
+        ((HRESULT(STDMETHODCALLTYPE *)(void *, void *, UINT))VT(dev, 85))(dev, ib, base);
+        if (ib) ((Release_t)VT(ib, VT_RELEASE))(ib);
+    }
     ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, s->vb, s->stride);  // FX-010: also an empty stream 0 is put back
     FxRelease(s);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, s->vs);

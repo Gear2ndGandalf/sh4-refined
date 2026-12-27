@@ -48,6 +48,7 @@ static int FxrParse(int r, const char *s)  // the value by its ini word (case-in
     if (!s) return -1;
     for (i = 0; i < kFxrCount[r]; ++i)
         if (!_stricmp(s, kFxrWords[r][i])) return i;
+    if (r == FXR_LENSSTR && !_stricmp(s, LENS_STR_WAS)) return LENSS_NORMAL;  // v3.93.1 NAMES
     return -1;
 }
 static void FxrMirror(void)  // v3.84 PAGE: the globals the fog's draw code reads
@@ -110,6 +111,8 @@ static void FxrReadIni(void)
             if (b[0]) Log("fxrows: [ScreenEffects] %s=%s is not a value: %s", kFxrKey[r], b, kFxrWords[r][kFxrDef[r]]);
             v = kFxrDef[r];
         }
+        if (r == FXR_LENSSTR && !g_iniFallback && !_stricmp(b, LENS_STR_WAS))  // v3.93.1 NAMES: the ini says today's word from now on
+            WritePrivateProfileStringA("ScreenEffects", kFxrKey[r], kFxrWords[r][v], g_iniPath);
         if (r == FXR_LENS && g_lensOldKind >= 0) v = g_lensOldKind;  // v3.93 LENS
         if (r == FXR_LENSSTR && g_lensOldStr >= 0) v = g_lensOldStr;
         g_fxr[r] = v;
@@ -168,7 +171,7 @@ static void FxrIdsMake(void)  // v3.91 PITCH: the rows' general lines are not po
         { OLW_FOG_IN_CUTSCENES_V_OFF, OLW_FOG_IN_CUTSCENES_V_ON },
         { OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_V_LONG },
         { OLW_GRAIN_LENS_EFFECT_V_OFF, OLW_GRAIN_LENS_EFFECT_V_RAIN, OLW_GRAIN_LENS_EFFECT_V_FROST, OLW_GRAIN_LENS_EFFECT_V_BREATH, OLW_GRAIN_LENS_EFFECT_V_CRACKS },  // v3.93 LENS
-        { OLW_GRAIN_LENS_STRENGTH_V_LOW, OLW_GRAIN_LENS_STRENGTH_V_NORMAL, OLW_GRAIN_LENS_STRENGTH_V_HIGH } };  // v3.91 LANT
+        { OLW_GRAIN_LENS_STRENGTH_V_LOW, OLW_GRAIN_LENS_STRENGTH_V_MEDIUM, OLW_GRAIN_LENS_STRENGTH_V_HIGH } };  // v3.91 LANT
     static const char *const kL[FXR_N][FXR_DARK_N] = {
         { OLW_SETUP_DARKNESS_VD_OFF, OLW_SETUP_DARKNESS_VD_LOW, OLW_SETUP_DARKNESS_VD_MEDIUM, OLW_SETUP_DARKNESS_VD_HIGH, OLW_SETUP_DARKNESS_VD_ULTRA, OLW_SETUP_DARKNESS_VD_PITCH_BLACK },  // v3.91 DROW
         { OLW_FOG_COMPLEX_FOG_VD_OFF, OLW_FOG_COMPLEX_FOG_VD_ON },
@@ -177,7 +180,7 @@ static void FxrIdsMake(void)  // v3.91 PITCH: the rows' general lines are not po
         { OLW_FOG_IN_CUTSCENES_VD_OFF, OLW_FOG_IN_CUTSCENES_VD_ON },
         { OLW_SETUP_LANTERN_VD_OFF, OLW_SETUP_LANTERN_VD_SHORT, OLW_SETUP_LANTERN_VD_LONG },
         { OLW_GRAIN_LENS_EFFECT_VD_OFF, OLW_GRAIN_LENS_EFFECT_VD_RAIN, OLW_GRAIN_LENS_EFFECT_VD_FROST, OLW_GRAIN_LENS_EFFECT_VD_BREATH, OLW_GRAIN_LENS_EFFECT_VD_CRACKS },  // v3.93 LENS
-        { OLW_GRAIN_LENS_STRENGTH_VD_LOW, OLW_GRAIN_LENS_STRENGTH_VD_NORMAL, OLW_GRAIN_LENS_STRENGTH_VD_HIGH } };  // v3.91 LANT
+        { OLW_GRAIN_LENS_STRENGTH_VD_LOW, OLW_GRAIN_LENS_STRENGTH_VD_MEDIUM, OLW_GRAIN_LENS_STRENGTH_VD_HIGH } };  // v3.91 LANT
     int r, v;
     if (g_fxrIdsMade) return;
     for (r = 0; r < FXR_N; ++r) {

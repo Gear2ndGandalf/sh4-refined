@@ -165,6 +165,122 @@ static void JoinS1(void)
     Rows(DS_PITCH, LAN_LONG), Setup(DS_PITCH), g_lan.on = 1, g_lan.reach = kLanReach[LAN_LONG], g_lan.have = 0;
     g_lpa.skip = 0, g_lpaBad = 0; for (i = 0; i < 80; ++i) Picture();
 }
+// v3.93.1 PASS: what a refusal says in the log, and what it counts for
+#ifdef L6_OLD  // (this file over a tree from before it, to see what it finds there)
+#define OWN_BUFS 0
+static LONG g_lpaMenuQ;
+static int LpaNo(HRESULT hr, const char *c, const char *f, ...) { (void)hr, (void)c, (void)f; return 0; }
+#else
+#define OWN_BUFS ((g_lpaRes.vb != NULL) + (g_lpaRes.ib != NULL))
+#endif
+static char g_said[40000];
+static int g_armRs, g_armSave;
+static HRESULT __stdcall DGetRsNo(void *d, DWORD s, DWORD *v) { if (s == 53 && g_armRs && !--g_armRs) return (HRESULT)0x8876086C; return DGetRs(d, s, v); }
+static HRESULT __stdcall DGetVscNo(void *d, DWORD r, void *v, DWORD n) { if (n == DOF_HF_VSC && g_armSave && g_armSave--) return (HRESULT)0x8876086C; return DGetVsc(d, r, v, n); }
+static const char *Said(void)  // the log since the last call
+{
+    size_t n;
+    fflush(g_log), rewind(g_log), n = fread(g_said, 1, sizeof g_said - 1, g_log), g_said[n] = 0;
+    fclose(g_log), g_log = fopen("out\\lph\\pass.log", "w+");
+    return g_said;
+}
+static void Fresh(void) { g_lpa.skip = 0, g_lpaBad = 0, g_lpaQ = 0, g_lpaMenuQ = 0, Picture(), Picture(), Said(); }
+static void Refused(const char *call, const char *hr, const char *more)
+{
+    const char *t = Said();
+    CK(strstr(t, call) && strstr(t, hr) && strstr(t, more), "the log names the refused call: %s %s %s; it says: %s", call, hr, more, t);
+}
+static void Refusals(void)
+{
+    static MlLens was;
+    int i;
+    g_log = fopen("out\\lph\\pass.log", "w+");
+    if (!g_log) { CK(0, "a log"); return; }
+    Fresh(), g_armFail = 13, g_edge = Arm, Picture(), g_edge = NULL, g_failDraw = 0, Refused("DrawIndexedPrimitive: 80004005", "the room's volume", "corners"), CK(g_lpaBad == 1, "in play it counts");
+    Fresh(), g_armFail = 15, g_edge = Arm, Picture(), g_edge = NULL, g_failDraw = 0, Refused("DrawIndexedPrimitive:", "80004005", "a part's strip");
+    Fresh(), g_armClear = 1, g_edge = Arm, Picture(), g_edge = NULL, g_failClear = 0, Refused("Clear", "80004005", "160 x 90");
+    g_vt[51] = DGetRsNo, Fresh(), g_armRs = 1, Picture(), Refused("GetRenderState", "8876086C", "state 53"), g_vt[51] = DGetRs, g_armRs = 0;
+    g_vt[80] = DGetVscNo, Fresh(), g_armSave = 2, Picture(), Refused("GetVertexShaderConstant", "8876086C", "DofHfDevSave"), g_vt[80] = DGetVsc, g_armSave = 0;
+    // while the floating menu draws its living picture: said, not counted, and the pass comes back
+    Fresh(), was = g_mfL;
+    for (i = 0; i < 5; ++i) {
+        g_lpa.skip = 0, Picture(), Picture();
+        g_mfL.state = ML_IN, g_mfL.bPhase.open = 1, g_mfL.bPhase.old = ML_PAUSE, CK(MfLive(), "the living picture");
+        g_armFail = 14, g_edge = Arm, Picture(), g_edge = NULL, g_failDraw = 0;
+        CK(g_lpa.skip == 30, "refused in the menu: the old way for a second (%d)", g_lpa.skip), g_mfL = was;
+    }
+    CK(!g_lpaBad && !g_lpaOff, "five refusals while the menu is open do not end the pass (%d, %d)", g_lpaBad, g_lpaOff), Refused("DrawIndexedPrimitive", "80004005", "not counted");
+    // the volume that gives up without a call
+    LpaNo(0, "LpVolume (no call of the device)", "%d flat pieces", 7), Said(), LpaFail("a test"), Refused("LpVolume (no call of the device)", "00000000", "7 flat pieces");
+    fclose(g_log), g_log = NULL, g_lpa.skip = 0, g_lpaBad = 0, g_lpaQ = 0, Picture(), Picture(), CK(Same(Col(g_off), Col(g_col)), "after the refusals: the picture of before");
+}
+static void Named(void);
+static HRESULT __stdcall DMakeBufNo(void *d, UINT n, DWORD a, DWORD b, DWORD c, void **o) { (void)d, (void)n, (void)a, (void)b, (void)c, (void)o; return (HRESULT)0x8876086C; }
+static void OwnBufs(void)  // the volume lies in two buffers of our own; without them all is as before
+{
+#ifndef L6_OLD
+    LpOut o;
+    static float v[9] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+    static unsigned short ix[3] = { 0, 1, 2 };
+    int k, n;
+    CK(OWN_BUFS == 2, "both are there");
+    n = g_ownMade, g_locks = g_vols = g_ups = 0; for (k = 0; k < 10; ++k) Picture();
+    CK(g_ownMade == n && g_locks == 20 && g_vols == 20 && !g_ups, "ten pictures: none made, one upload each, two draws (%d, %d, %d)", g_ownMade - n, g_locks, g_vols);
+    g_log = fopen("out\\lph\\pass.log", "w+");
+    for (k = 0; k < 4 && g_log; ++k) {  // the vertices, the indices cannot be made; the same cannot be locked
+        LpaDevDrop(DEV), g_lpaQ = 0, Said(), g_lpaBad = 0;
+        if (!k) g_failBuf = 1; else if (k == 1) g_vt[24] = NULL, g_vt[24] = DMakeBufNo; else g_failLock = k - 1;
+        g_vols = g_ups = 0, Picture(), Picture(), Picture();
+        g_vt[24] = DMakeBuf, g_failBuf = g_failLock = 0;
+        CK(g_drkCarryOut && !g_vols && g_ups >= 4 && !g_lpaBad && !g_lpa.skip && !OWN_BUFS && g_lpaRes.noBuf, "way %d refused: drawn from memory, nothing counted, nothing held (%d, %d, %d)", k, g_vols, g_ups, g_lpaBad);
+        CK(Same(Col(g_off), Col(g_col)), "way %d refused: the same picture", k);
+        { const char *t = Said(), *a = strstr(t, "drawn from memory instead"); CK(a && !strstr(a + 1, "drawn from memory instead") && strstr(t, "8876086C"), "way %d refused: one line: %s", k, t); }
+    }
+    if (g_log) fclose(g_log), g_log = NULL;
+    LpaReset(0), Picture(), Picture(), Wait(), CK(OWN_BUFS == 2 && !g_lpaRes.noBuf && Same(Col(g_off), Col(g_col)), "after a reset it is tried again");
+    // a second piece of the same picture: from memory (one DISCARD a picture)
+    memset(&o, 0, sizeof o), o.v = (void *)v, o.ix = ix, o.nv = o.ni = 3, g_locks = g_ups = g_vols = 0, g_lpaKeep.pieces = 1;
+    { const State was = S; g_lpaBufTest = 1, LpaFlush(DEV, &o), g_lpaBufTest = 0, S = was, Named(); }
+    CK(!g_locks && !g_vols && g_ups == 2, "a second piece goes from memory (%d, %d, %d)", g_locks, g_vols, g_ups), g_lpaNo.call = NULL;
+    // another device: the old one's are given back, too
+    {
+        Obj *const map = g_lpaRes.map;  // (not given back there: it went with its device)
+        k = Refs(), n = OWN_BUFS, LpaDevDrop((void *)&k), CK(n == 2 && !OWN_BUFS && Refs() == k - n, "another device: none of them stays alive (%d, %d)", Refs(), k);
+        if (map) ORel(map);
+    }
+    Picture(), Picture(), Wait(), g_lpaQ = 0;
+#endif
+}
+static void Restored(void)  // a draw from memory empties stream 0 and the indices, ori_d3d8.dll keeps the names: what our two restores leave behind it
+{
+    const State was = S;
+    int chain, way;
+    Obj *vb = New(2, 2400, 0, 0), *ib = New(2, 600, 0, 0);
+    for (chain = 1; chain < 3; ++chain) for (way = 0; way < 2; ++way) {
+        FxSaved sv;
+        DofHfDev hf;
+        g_chain = chain, DSetStream(NULL, 0, vb, 24), DSetIx(NULL, ib, 3);
+        CK(FxSave(DEV, &sv, 0) && (!way || DofHfDevSave(DEV, &hf)), "asked");
+        S.vb[0] = NULL, S.stride[0] = 0, S.ib = NULL;  // (as DUp)
+        FxRestore(DEV, &sv); if (way) S.ib = NULL, DofHfDevRestore(DEV, &hf);
+        DSetStream(NULL, 0, vb, 24), DSetIx(NULL, ib, 3);  // the game names the same ones again: left out
+        CK(S.vb[0] == vb && S.stride[0] == 24 && S.ib == ib && S.base == 3, "chain %d, way %d: the game's next draw has its buffers (%p %p)", chain, way, (void *)S.vb[0], (void *)S.ib);
+        CK(vb->ref == 1 && ib->ref == 1, "and no reference is left (%d %d)", vb->ref, ib->ref);
+    }
+    g_chain = 1, S = was, Named(), vb->ref = ib->ref = 0;
+}
+static void Named(void) { memcpy(g_named.vb, S.vb, sizeof S.vb), memcpy(g_named.stride, S.stride, sizeof S.stride), g_named.ib = S.ib, g_named.base = S.base; }
+static void Chains(void)  // the same picture on every chain, and nothing foreign left on the device
+{
+    static const char *const kName[] = { "a device that knows everything", "dgVoodoo2", "Windows' own d3d9" };
+    int k;
+    for (k = 0; k < 3; ++k) {
+        g_chain = k, Named(), g_lpa.skip = 0, g_lpaBad = 0;
+        Picture(), Picture(), CK(g_drkCarryOut && !g_lpaBad && Same(Col(g_off), Col(g_col)), "%s: the pass's picture (%d, %d)", kName[k], g_drkCarryOut, g_lpaBad), Check(kName[k]), CK(!S.rs[47], "%s: no depth bias (%lX)", kName[k], S.rs[47]);
+    }
+    g_chain = 1, Named(), Picture();
+    CK(!g_asked47, "the state that Direct3D 9 does not have is never asked for (%d)", g_asked47);
+}
 static void Cases(void)
 {
     unsigned h0;
@@ -188,9 +304,9 @@ static void Cases(void)
     CK(g_lpaIn && LpaOurs() && !g_lpaOff, "on: the call at 4EF760 is ours");
     refs = Refs(), Wait();
     CK(g_lpa.job && g_lpa.job->ok && g_drkCarryOut, "the room is ready and the pass lights it (%d)", g_lpa.job ? g_lpa.job->ok : -1);
-    g_comps = g_passes = g_ups = g_dips = g_volTris = 0, memset(&g_lpaSt, 0, sizeof g_lpaSt), Picture();
-    CK(g_comps == 1 && g_passes == 3 && g_ups == 2, "the composite and the game's three steps run once, the volume is drawn both ways round (%d %d %d)", g_comps, g_passes, g_ups);
-    printf("   Pitch Black, Long: %d draws with buffers (%d without the pass), %d volume draws, %d volume triangles, %d draws of the pass's own, CPU with this device %.1f ms; light %.0f (old way %.0f)\n", g_dips, d0, g_ups, g_volTris, g_lpaSt.draws, g_lpaSt.ms, Sum(), old);
+    g_comps = g_passes = g_ups = g_vols = g_dips = g_volTris = 0, memset(&g_lpaSt, 0, sizeof g_lpaSt), Picture();
+    CK(g_comps == 1 && g_passes == 3 && g_vols == 2 && !g_ups, "the composite and the game's three steps run once, the volume is drawn both ways round, not from memory (%d %d %d %d)", g_comps, g_passes, g_vols, g_ups);
+    printf("   Pitch Black, Long: %d draws with buffers (%d without the pass), %d volume draws, %d volume triangles, %d draws of the pass's own, CPU with this device %.1f ms; light %.0f (old way %.0f)\n", g_dips, d0, g_vols + g_ups, g_volTris, g_lpaSt.draws, g_lpaSt.ms, Sum(), old);
     Check("Pitch Black");
     g_say = 1, Truth(), g_say = 0;
     { const int f = g_figs; g_figs = 0, g_figDraw = 0, Picture(), Truth(), g_figs = f, g_figDraw = 1, Picture(), Truth(); }
@@ -204,6 +320,7 @@ static void Cases(void)
     SetKey("LanternPass", "1"), LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "on again: the same picture");
     // (after the comparison of the calls: the game has two sets of buffers for the volumes in turn, and these pictures shift the turn)
     JoinS1(), Picture(), CK(Same(Col(g_off), Col(g_col)), "without S1 again: the same picture");
+    Chains(), Refusals(), OwnBufs(), Restored();  // v3.93.1 PASS
     // the rooms' own pass leaves the lantern out: before the pass the picture is that of Lantern Off
     { static float dark[W * H][3]; memcpy(dark, g_dark, sizeof dark), g_figDraw = 0, FxrSet(FXR_LANT, 0, 1), g_lan.on = 0; for (i = 0; i < 3; ++i) Picture(); CK(Same(Col(dark), Col(g_col)), "before the pass: the room without a lantern"); g_figDraw = 1; }
     CK(!g_lpaIn && SiteOk(&kLpaSite), "Lantern Off: the site is the game's again");
@@ -236,14 +353,14 @@ static void Cases(void)
         Picture(), CK(Same(Col(g_old), Col(g_col)), "a fault: the old picture after it");
     }
     g_lpa.skip = 0, g_lpaBad = 0, Picture(), Picture(), g_armGet = 5, g_edge = Arm, Picture(), g_edge = NULL, g_failGet = 0, g_mid = 1, Check("a refused question");
-    CK(Refs() == refs + (g_lpaRes.map != NULL), "nothing kept from the game's things (%d, %d)", Refs(), refs);
+    CK(Refs() == refs + (g_lpaRes.map != NULL) + OWN_BUFS, "nothing kept from the game's things (%d, %d)", Refs(), refs);
     // three times: for good
     g_lpaBad = 2, g_lpa.skip = 0, Picture(), Picture(), g_armFail = 14, g_edge = Arm, Picture(), g_edge = NULL, g_failDraw = 0;
     CK(g_lpaOff, "the third refusal: off for the session"), Picture(), CK(Same(Col(g_old), Col(g_col)), "the old picture");
     LanReadIni(0), CK(!g_lpaIn && SiteOk(&kLpaSite), "and the site is given back at the next change");
     g_lpaOff = g_lpaBad = 0, LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "(on again for the test)");
     // a lost device and its reset
-    PpBeforeReset(); CK(!g_lpaRes.map && !g_lpaRes.vs && !g_lpaRes.ps && Refs() <= refs, "before a reset nothing of ours is left (%d, %d)", Refs(), refs);
+    PpBeforeReset(); CK(!g_lpaRes.map && !g_lpaRes.vs && !g_lpaRes.ps && !OWN_BUFS && Refs() <= refs, "before a reset nothing of ours is left (%d, %d)", Refs(), refs);
     g_lost = 1, Picture(), g_lost = 0, g_drkFails = 0; for (i = 0; i < 80; ++i) Picture();
     CK(g_drkCarryOut && !g_lpaOff && Same(Col(g_off), Col(g_col)), "after it: the pass again (%d)", g_drkCarryOut);
     PpBeforeReset(), g_failMake = 1; for (i = 0; i < 3; ++i) Picture(); g_failMake = 0;
@@ -290,7 +407,7 @@ static void Cases(void)
     SetKey("LanternPass", "1"), LanReadIni(0), Wait();
     // other rooms, and a camera that does not see so far
     {
-        static const struct { const char *room; float x, y, z, yaw, far_; } kAt[] = { { "bd04", -1193, 0, 492, 1.51f, 40000 }, { "hs01", -138, -3, -495, 1.78f, 40000 }, { "ie04", -7, -4, 1558, 6.03f, 40000 }, { "fr02", 2130, 152, -1310, .8f, 40000 }, { "bd04", -1193, 0, 492, 1.51f, 9000 } };
+        static const struct { const char *room; float x, y, z, yaw, far_; } kAt[] = { { "bd04", -1193, 0, 492, 1.51f, 40000 }, { "hs01", -138, -3, -495, 1.78f, 40000 }, { "ie04", 40, -4, 1529, 6.03f, 40000 }, { "fr02", 2130, 152, -1310, .8f, 40000 }, { "bd04", -1193, 0, 492, 1.51f, 9000 } };
         BYTE *const was = g_room;
         for (i = 0; i < 5; ++i) {
             BYTE *r = RoomFile(kAt[i].room);
@@ -299,7 +416,7 @@ static void Cases(void)
             Picture(), Picture(), Wait(), printf("   %s, far plane %.0f\n", kAt[i].room, g_far), Truth(), Check(kAt[i].room);
             CK(g_drkCarryOut && g_t.lit > 100 && g_t.dark > 100 && g_t.wrongDark <= g_t.lit / 25 && g_t.wrongLit <= g_t.dark / 25 && g_t.amount <= g_t.lit / 25, "%s: lit where a ray gets through", kAt[i].room);
         }
-        g_room = was, D(0xFD6C5C) = (DWORD)(ULONG_PTR)was, D(0xFD5A94) = 1, g_far = 40000, Stand(-2542, 20, 1639, 4.29f), g_lan.have = 0, Picture(), Picture(), Wait();
+        g_room = was, D(0xFD6C5C) = (DWORD)(ULONG_PTR)was, D(0xFD5A94) = 1, g_far = 40000, Stand(-2521, 20, 1691, 4.29f), g_lan.have = 0, Picture(), Picture(), Wait();
     }
     CK(Same(Col(g_off), Col(g_col)), "back in the first room"), Picture();
     SetKey("LanternPass", "0"), LanReadIni(0);
