@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 292
+#define PK_N 294
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -237,6 +237,8 @@ static const PkKey kPkKeys[PK_N] = {
     { "ScreenEffects", "Grading", PKV_ENUM, PK_NEXT_START, "|Off|PS2|Otherworld|Apartment|Bleach|", 0, 0 },
     { "ScreenEffects", "Lantern", PKV_ENUM, PK_NEXT_START, "|Off|Short|Long|", 0, 0 },
     { "ScreenEffects", "Lens", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "ScreenEffects", "LensEffect", PKV_ENUM, PK_NEXT_START, "|Off|Rain|Frost|Breath|Cracks|", 0, 0 },
+    { "ScreenEffects", "LensStrength", PKV_ENUM, PK_NEXT_START, "|Low|Normal|High|", 0, 0 },
     { "ScreenEffects", "NoiseColour", PKV_ENUM, PK_NEXT_START, "|Stock|Mono|Full Colour|Red|Green|Blue|Amber|Sepia|", 0, 0 },
     { "ScreenEffects", "NoiseStrength", PKV_ENUM, PK_NEXT_START, "|Low|Normal|High|Very High|", 0, 0 },
     { "ScreenEffects", "NoiseType", PKV_ENUM, PK_NEXT_START, "|Stock|Fine|Coarse|Film|VHS|Scan Roll|Rain|", 0, 0 },

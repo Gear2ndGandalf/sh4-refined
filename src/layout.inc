@@ -397,6 +397,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_FOGWISP: *a = FxrIn2; break;   // v3.84 PAGE: Effects > Environment > Fog > Wisps, Ground Fog, In Cutscenes (fxrows.inc)
     case OLS_FOGGROUND: *a = FxrIn3; break;
     case OLS_FOGCUT: *a = FxrIn4; break;
+    case OLS_LENSFX: *a = FxrIn6; break;    // v3.93 LENS: Effects > Film Grain > Lens Effect, Lens Strength (fxrows.inc)
+    case OLS_LENSSTR: *a = FxrIn7; break;
     case OLS_LANTERN: *a = FxrIn5; break;   // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc)
     case OLS_MOUSECAM: *a = CmIn0; break;   // v3.84 MC: Controls > Camera > Steering > Mouse Camera / Sensitivity (camera.inc)
     case OLS_MOUSESENS: *a = CmIn1; break;
@@ -446,6 +448,8 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_FOGWISP: FxrFillRow(FXR_WISPS, r, label); return 1;  // v3.84 PAGE (fxrows.inc)
     case OLS_FOGGROUND: FxrFillRow(FXR_GROUND, r, label); return 1;
     case OLS_FOGCUT: FxrFillRow(FXR_CUT, r, label); return 1;
+    case OLS_LENSFX: FxrFillRow(FXR_LENS, r, label); return 1;  // v3.93 LENS
+    case OLS_LENSSTR: FxrFillRow(FXR_LENSSTR, r, label); return 1;
     case OLS_LANTERN: FxrFillRow(FXR_LANT, r, label); return 1;  // v3.91 LANT
     case OLS_MOUSECAM: CmFillRow(0, r, label); return 1;   // v3.84 MC (camera.inc)
     case OLS_MOUSESENS: CmFillRow(1, r, label); return 1;
@@ -487,6 +491,8 @@ static int OlSrcChanged(int s)
     case OLS_FOGWISP: return FxrRowChanged(FXR_WISPS);  // v3.84 PAGE
     case OLS_FOGGROUND: return FxrRowChanged(FXR_GROUND);
     case OLS_FOGCUT: return FxrRowChanged(FXR_CUT);
+    case OLS_LENSFX: return FxrRowChanged(FXR_LENS);  // v3.93 LENS
+    case OLS_LENSSTR: return FxrRowChanged(FXR_LENSSTR);
     case OLS_LANTERN: return FxrRowChanged(FXR_LANT);  // v3.91 LANT
     case OLS_MOUSECAM: return CmRowChanged(0);   // v3.84 MC
     case OLS_MOUSESENS: return CmRowChanged(1);

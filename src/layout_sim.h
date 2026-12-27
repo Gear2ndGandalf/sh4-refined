@@ -226,6 +226,7 @@ enum {
     OLS_RZ_GHOSTSAPPEAR,  // v3.70 P4: Enemy Types > Story Ghosts > Ghosts Appear ([Randomizer] StoryGhosts; no origin page: OlSrcNew)
     // (v3.69 P4, the two above: Randomizer > Item Types / Items > Supply Weights > Weapon Limits (one setting, two rows; no origin page)
     OLS_SEETHRU,  // v3.89 W: Controls > Camera > Steering > See Through Walls ([Camera] SeeThrough; walls.inc StwFillRow; no origin page: OlSrcNew)
+    OLS_LENSFX, OLS_LENSSTR,  // v3.93 LENS: Effects > Film Grain > Lens Effect, Lens Strength (fxrows.inc FxrFillRow; no origin page: OlSrcNew)
     OLS_LANTERN,  // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc FxrFillRow; no origin page: OlSrcNew)
     OLS_CUSTOM, OLS_LOGDETAIL,
     OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
@@ -457,7 +458,9 @@ static const OlRowDef kOlDof[] = {  // v3.58 PV358: Effects > Depth of Field (th
 static const OlRowDef kOlGrain[] = {
     OLR_M(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_FILM_GRAIN_D, "grain", "Film Grain"),  // v3.55 OL56 (R5): the stock Noise Effect switch
     OLR(OLK_VALUE, OLS_NSTR, 0, OLW_GRAIN_STRENGTH_L, 0, "grain", "Strength"), OLV(OLS_NTYPE, "grain", "Grain Type"),
-    OLV(OLS_NCOL, "grain", "Grain Colour"), OL_BACK(OLW_BACK_EFFECTS), OL_END };
+    OLV(OLS_NCOL, "grain", "Grain Colour"),
+    OLV(OLS_LENSFX, "grain", "Lens Effect"), OLV(OLS_LENSSTR, "grain", "Lens Strength"),  // v3.93 LENS
+    OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlShadows[] = {
     OLR_M(OLK_VALUE, OLS_SHADOW_SW, 0, 0, OLW_SHADOWS_SHADOWS_D, "shadows", "Shadows"),  // v3.55 OL56 (R5): the stock Realtime Shadow switch
     OLV(OLS_SHEDGE, "shadows", "Edge"), OLV(OLS_SHDARK, "shadows", "Darkness"), OL_BACK(OLW_BACK_EFFECTS), OL_END };

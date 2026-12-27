@@ -655,6 +655,7 @@ static void *g_dofSurfDev;  // v3.61 V361-002: declared here (DofSurfaces' cache
 static void __cdecl DofBeforeReset(void)
 {
     MfDeviceReset();  // v3.87 M2: the floating menu's living picture gives the game's list pointer back (menulive.inc)
+    LensBeforeReset();  // v3.93 LENS: the glass starts empty again (lens.inc)
     g_dofSurfDev = NULL;  // v3.61 V361-002: a Reset may keep the device pointer but change the back-buffer / depth-stencil formats: check them again
     StlFree();        // v3.91.3 WALL: the faint layer's targets are DEFAULT, too (guarded there)
     InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: a capture taken before a reset is never filled (its mesh buffers may be gone)

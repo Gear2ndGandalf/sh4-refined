@@ -4,6 +4,28 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline.
+
+**Lens Effect (new row in Options > Effects > Film Grain, and in the floating menu)**
+- Something on the glass in front of you. Pick one: Off, Rain, Frost, Breath or Cracks. It goes together with any film grain, or with none.
+- **Frost:** ice crystals creep in from the edges of the screen, in about 20 seconds. When you run they draw back in a few seconds. They grow differently in every room.
+- **Breath:** your breath fogs the lower left corner of the glass and dries again, with fine drops that stay a little longer. Calm it comes every three to four seconds, hurt or running every two.
+- **Cracks:** nothing while you are healthy. The more health you lose, the further dark veins and fine cracks grow in from the edges, beating with your heart. When you heal they draw back slowly.
+- **Lens Strength** (the row below): Low, Normal or High.
+- The middle of the screen stays free. Night Vision, Night Mono and Memo Sketch show the glass in their own way, in Thermal Vision breath and veins are warm, and Spirit Vision shows none of it.
+- The preview on the page shows the effect you picked.
+
+**Rain has moved**
+- Rain was a Grain Type; now it is a Lens Effect, so you can have it with any grain. If you had Rain, you keep it: your setting is read once as Lens Effect Rain with Fine grain, and Noise Strength gives its strength. Presets and packs with Rain keep working.
+
+**Good to know**
+- A Lens Effect does not need the game's own Film Grain switch. If you had Rain as the Grain Type but Film Grain Off, you saw no rain so far; now you see it (set Lens Effect to Off if you do not want it).
+- Rain no longer takes the Grain Colour.
+- New settings keys: `[ScreenEffects] LensEffect` (Off, Rain, Frost, Breath, Cracks) and `[ScreenEffects] LensStrength` (Low, Normal, High). Lens Effect is Off by default.
+- There is no public v3.92.
+
 ## v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0)
 
 New, not yet tested in game: built and tested offline. The first three points repair what the first look at v3.91.2 showed.

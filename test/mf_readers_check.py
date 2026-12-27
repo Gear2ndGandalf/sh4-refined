@@ -99,6 +99,7 @@ perfhud.inc PerfDrawC 1 pause frame end; photo state 1 only
 pickup.inc PkTick 1 pause tick
 post.inc PeFrameEnd 3 window v3.88 G: the pause check's log line only: the living picture counts as live frames there (wanted)
 post.inc PpSceneGate 4 window the look as in play; the 4th read is unit M1's edit 9 (the menu's own overlay, behind MfOpen)
+lens.inc LensGate 1 asks v3.93 LENS: the lens lies on the living picture too; LensRun asks MfStands: its clock stands
 post.inc PpLensFrame 1 asks MfStands: the room's lens seconds in the log
 pvlive.inc PvvPauseTick 1 asks v3.87 M2B: frame end, the true phase; MfOpen: a frame kept for the pause the menu came from goes
 pvlive.inc PvvBeginC 2 asks v3.87 M2B: only a capture or F7 frame, never a living one; MfOpen: the menu's own photo keeps nothing

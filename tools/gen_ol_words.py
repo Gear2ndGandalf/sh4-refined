@@ -230,6 +230,8 @@ EXTRA += EXTRA380E4
 EXTRA391DARK = [('OLW_DARK_NOPOST', 'D', 'PostEffects=0 in SH4Refined.ini.'),
                 ('OLW_DARK_FIRST', 'D', 'Turn Darkness on first.')]  # v3.91 LANT: the Lantern row's  # v3.91 DROW: the Darkness row's grey reason
 EXTRA += EXTRA391DARK
+EXTRA393LENS = [('OLW_LENS_FIRST', 'D', 'Needs Lens Effect on.')]  # v3.93 LENS: Lens Strength's grey reason
+EXTRA += EXTRA393LENS
 # v3.80 G2: Enemy Drops' Chance grey reason when the picked rarity holds no item (the rows Common / Uncommon / Rare are gone)
 EXTRA380G2 = [('OLW_DROPS_CHANCE_GREY', 'D', 'No item has this rarity.')]
 EXTRA += EXTRA380G2

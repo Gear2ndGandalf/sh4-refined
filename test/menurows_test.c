@@ -135,7 +135,7 @@ static void TestPages(void)
     for (p = 0; p < MFP_N; ++p) { int k; MfPageBuild(p); for (k = 0; k < MfRowCount(p); ++k) CK(!strstr(MfRowAt(p, k)->label, "Options"), "%s: a row that only leads away", MfRowAt(p, k)->label); }
     CK(MfRowAt(MFP_HENRY, 999)->kind == MF_HEAD && MfRowCount(99) == 0 && MfRowCount(-1) == 0, "outside");
 }
-// ---- 1b. v3.91 TABS: which row stands on which tab, in which order ([x] = a heading). v3.91: 170 rows (LANT: + Lantern; 124, the 29 from Options, 13 cheats, HUD Look and the two cursors), each exactly once
+// ---- 1b. v3.91 TABS: which row stands on which tab, in which order ([x] = a heading). v3.93: 172 rows (LENS: + Lens Effect, Lens Strength; LANT: + Lantern; 124, the 29 from Options, 13 cheats, HUD Look and the two cursors), each exactly once
 static const char *const kWhere[MFP_N] = {
     "Damage Taken|Damage Dealt|Game Speed|Health|Heal Now|Full Health|Regeneration|Walk Speed|Player Size|Invisible Body|Safe Room 302|No Clip|Ghost Teleport",
     "Pistol Magazine|Revolver Load|Rapid Fire|Hold to Fire|One-Hit Kill|Attack Speed|Quick Charge|Life Steal|Dark Pact|Grab Escape|Ammo Saver|Unbreakable|[Powers]|Death Presence|Echo Doubles|Echo Count|After Shock",
@@ -143,7 +143,7 @@ static const char *const kWhere[MFP_N] = {
     "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
     "Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|New Seed",  // v3.91 ROWS
     "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
-    "Brightness|Contrast|Filter|Filter Strength|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour",  // v3.91 ROWS
+    "Brightness|Contrast|Filter|Filter Strength|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength",  // v3.91 ROWS
     "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
     "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
     "Music Volume|SFX Volume|Voice Volume|Sound Output|Night Mode|Stereo Width|Room Reverb|[Subtitles]|Subtitles|Subtitle Size|Subtitle Colour|Subtitle Edge|Subtitle Box",  // v3.91 ROWS
@@ -170,7 +170,7 @@ static void TestWhere(void)
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 170, "%d rows", rows);
+    CK(rows == 172, "%d rows", rows);
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen

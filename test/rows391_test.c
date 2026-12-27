@@ -30,6 +30,8 @@ static const MfRow *Row(int page, const char *label)
     CK(0, "no row %s on tab %d", label, page);
     return NULL;
 }
+static void LensR(void) { FxrIn6(NULL, 5); }
+static void LensStrR(void) { FxrIn7(NULL, 3); }
 static void CopiesR(void) { GpInCopies(NULL, 4); }
 static void ReviveR(void) { GpInRevive(NULL, 3); }
 static void ObR(void) { ObRowIn(NULL, 2); }
@@ -42,7 +44,7 @@ static void OutfitR(void) { RzlInOutfit(NULL, 2); }
 static void RerollR(void) { RzInPerVisit(NULL, 3); }
 static void ZoomR(void) { CamRefreshRows(); CamPauseStep(CAMR_WALL, 1, 1); }
 static void MarginR(void) { CamRefreshRows(); CamPauseStep(CAMR_MARGIN, 1, 1); }
-static void TypeR(void) { FxIn1(NULL, 7); }
+static void TypeR(void) { FxIn1(NULL, 6); }
 static void ColourR(void) { FxIn2(NULL, 8); }
 static void PlaceR(void) { HbxRowIn(HBX_PLACE); }
 static void WidthR(void) { SndWidthIn(NULL, 11); }
@@ -242,8 +244,10 @@ static int Run(void)
         { MFP_RANDOM, "Reroll", "Randomizer", "Reroll", RerollR, 3, kRerollW, kRerollI },
         { MFP_CAMERA, "Wall Zoom", "Camera", "WallZoom", ZoomR, 2, NULL, k01 },
         { MFP_CAMERA, "Wall Margin", "Camera", "WallMargin", MarginR, 21, NULL, NULL },
-        { MFP_PICTURE, "Grain Type", "ScreenEffects", "NoiseType", TypeR, 7, kFxName[FX_NTYPE], kFxName[FX_NTYPE] },
+        { MFP_PICTURE, "Grain Type", "ScreenEffects", "NoiseType", TypeR, 6, kFxName[FX_NTYPE], kFxName[FX_NTYPE] },
         { MFP_PICTURE, "Grain Colour", "ScreenEffects", "NoiseColour", ColourR, 8, kFxName[FX_NCOLOUR], kFxName[FX_NCOLOUR] },
+        { MFP_PICTURE, "Lens Effect", "ScreenEffects", "LensEffect", LensR, 5, kLensName, kLensName },  // v3.93 LENS
+        { MFP_PICTURE, "Lens Strength", "ScreenEffects", "LensStrength", LensStrR, 3, kLensStrName, kLensStrName },
         { MFP_HUD, "Bar Place", "Gameplay", "HealthBarPlacement", PlaceR, 2, kPlaceW, kPlaceW },
         { MFP_SOUND, "Stereo Width", "Sound", "Width", WidthR, 11, NULL, NULL },
         { MFP_SOUND, "Room Reverb", "Sound", "Reverb", RevR, 2, NULL, kOff },
@@ -263,6 +267,7 @@ static int Run(void)
     for (i = 0; i < (int)(sizeof c / sizeof c[0]); ++i) {
         const MfRow *first;  // what the Options row itself needs before it takes a step
         if (!strcmp(c[i].label, "Seen in Visions") && (first = Row(MFP_ENEMIES, "Obscure Victims")) != NULL) first->set(first->arg, 1, 1);
+        if (!strcmp(c[i].label, "Lens Strength") && (first = Row(MFP_PICTURE, "Lens Effect")) != NULL) first->set(first->arg, 1, 1);  // v3.93 LENS
         if (!strcmp(c[i].label, "Bar Place") && (first = Row(MFP_HUD, "Health Bars")) != NULL) first->set(first->arg, 1, 1);
         Walk391(&c[i]);
     }

@@ -12,7 +12,9 @@
 #define FXR_GROUND 3
 #define FXR_CUT 4
 #define FXR_LANT 5      // v3.91 LANT: Lantern (lantern.inc)
-#define FXR_N 6
+#define FXR_LENS 6      // v3.93 LENS: Effects > Film Grain > Lens Effect, Lens Strength (lens.inc)
+#define FXR_LENSSTR 7
+#define FXR_N 8
 #include "dark_sim.h"      // v3.91 DROW: the row's words are the true Darkness' steps (DS_*)
 #define FXR_DARK_N DS_N    // v3.91 DROW: [ScreenEffects] DarkLevel (the key Darkness of v3.90 and earlier is read once)
 static int DrkIniLevel(int *old);   // v3.91 DROW: dark.inc: the step the ini holds (without DarkLevel: the old row's)
@@ -20,18 +22,21 @@ static void DrkRowSet(int v);       // ... the row changed: the drawing follows
 static const char *DrkRowWhy(void);  // ... why the row is grey (NULL: it is not)
 #include "lantern_sim.h"   // v3.91 LANT: the Lantern row's words (LAN_*)
 static void LanRowSet(void);        // v3.91 LANT: lantern.inc: the Lantern or the Darkness row changed
+#include "lens_sim.h"      // v3.93 LENS: the rows' words (LENS_*, LENSS_*)
+static void LensRowSet(void);       // v3.93 LENS: lens.inc: one of the two rows changed
+static int g_fxOn;                  // screenfx.inc (the same; tentative)
 enum { FXR_STYLE_SIMPLE, FXR_STYLE_COMPLEX, FXR_STYLE_N };                       // [ScreenEffects] FogStyle
 static const char *const kFxrStyleName[FXR_STYLE_N] = { "Simple", "Complex" };
 enum { FXR_LH_OFF, FXR_LH_LOW, FXR_LH_HIGH, FXR_LH_N };                          // [ScreenEffects] FogWisps, FogGround: Off / Low / High
 enum { FXR_OO_OFF, FXR_OO_ON, FXR_OO_N };                                       // [ScreenEffects] FogCutscenes: Off / On
 static const char *const kFxrLhName[FXR_LH_N] = { "Off", "Low", "High" };
 static const char *const kFxrOoName[FXR_OO_N] = { "Off", "On" };
-static const char *const *const kFxrWords[FXR_N] = { kDsName, kFxrStyleName, kFxrLhName, kFxrLhName, kFxrOoName, kLanName };
-static const int kFxrCount[FXR_N] = { FXR_DARK_N, FXR_STYLE_N, FXR_LH_N, FXR_LH_N, FXR_OO_N, LAN_N };
-static const int kFxrDef[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF };  // Wisps and Ground Fog default Low (the user, 2026-12-20); the rest Off
-static const char *const kFxrKey[FXR_N] = { "DarkLevel", "FogStyle", "FogWisps", "FogGround", "FogCutscenes", "Lantern" };
+static const char *const *const kFxrWords[FXR_N] = { kDsName, kFxrStyleName, kFxrLhName, kFxrLhName, kFxrOoName, kLanName, kLensName, kLensStrName };
+static const int kFxrCount[FXR_N] = { FXR_DARK_N, FXR_STYLE_N, FXR_LH_N, FXR_LH_N, FXR_OO_N, LAN_N, LENS_N, LENSS_N };
+static const int kFxrDef[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF, LENS_OFF, LENSS_NORMAL };  // Wisps and Ground Fog default Low (the user, 2026-12-20); the rest Off
+static const char *const kFxrKey[FXR_N] = { "DarkLevel", "FogStyle", "FogWisps", "FogGround", "FogCutscenes", "Lantern", "LensEffect", "LensStrength" };
 static volatile LONG g_fogWisps = FXR_LH_LOW, g_fogGround = FXR_LH_LOW, g_fogCutscenes = FXR_OO_OFF;  // v3.84 PAGE: for the fog's draw units (Off 0, Low 1, High 2; Cutscenes Off 0, On 1)
-static volatile LONG g_fxr[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF };
+static volatile LONG g_fxr[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF, LENS_OFF, LENSS_NORMAL };
 static int Ol4Add(const char *s);  // layout.inc: the layout's text pool
 static LONG g_fxrSnap[FXR_N];
 static int g_fxrRead;
@@ -65,9 +70,36 @@ static int FxrDarkRead(void)
     if (old && v) Log("fxrows: the Darkness row of v3.90 and earlier becomes the new Darkness at %s; [ScreenEffects] Darkness stays in the ini", kDsName[v]);
     return v;
 }
+// v3.93 LENS: Rain was a Grain Type up to v3.91.3. An ini that still says NoiseType=Rain is read once as NoiseType=Fine and LensEffect=Rain,
+// LensStrength from its NoiseStrength; keys of the new rows that stand there already win. Called before either key is read (screenfx.inc,
+// FxrReadIni). *kind / *str: what this start uses, also when the ini cannot be written; -1 = the ini's own
+static int g_lensOldKind = -1, g_lensOldStr = -1;
+static void LensOldIni(void)
+{
+    char t[32], e[32], s[32], n[32];
+    if (g_iniFallback) return;
+    GetPrivateProfileStringA("ScreenEffects", "NoiseType", "", t, sizeof t, g_iniPath);
+    if (_stricmp(t, "Rain")) return;
+    GetPrivateProfileStringA("ScreenEffects", "LensEffect", "", e, sizeof e, g_iniPath);
+    GetPrivateProfileStringA("ScreenEffects", "LensStrength", "", s, sizeof s, g_iniPath);
+    GetPrivateProfileStringA("ScreenEffects", "NoiseStrength", "", n, sizeof n, g_iniPath);
+    if (!e[0]) {
+        g_lensOldKind = LENS_RAIN;
+        if (!s[0]) {  // (the strength first, NoiseType last: a start that is cut off in between is finished by the next one; review 393-3)
+            g_lensOldStr = LensStrFromNoise(n);
+            WritePrivateProfileStringA("ScreenEffects", "LensStrength", kLensStrName[g_lensOldStr], g_iniPath);
+        }
+        WritePrivateProfileStringA("ScreenEffects", "LensEffect", kLensName[LENS_RAIN], g_iniPath);
+    }
+    if (!WritePrivateProfileStringA("ScreenEffects", "NoiseType", "Fine", g_iniPath))
+        Log("lens: the settings of the old Grain Type Rain could not be written to SH4Refined.ini (error %lu): tried again at the next start", GetLastError());
+    Log("lens: [ScreenEffects] NoiseType=Rain is now Fine%s%s", e[0] ? "; LensEffect was there already: " : " and LensEffect=Rain, LensStrength=",
+        e[0] ? e : g_lensOldStr >= 0 ? kLensStrName[g_lensOldStr] : s);
+}
 static void FxrReadIni(void)
 {
     int r;
+    LensOldIni();  // v3.93 LENS
     for (r = 0; r < FXR_N; ++r) {
         char b[32];
         int v;
@@ -78,6 +110,8 @@ static void FxrReadIni(void)
             if (b[0]) Log("fxrows: [ScreenEffects] %s=%s is not a value: %s", kFxrKey[r], b, kFxrWords[r][kFxrDef[r]]);
             v = kFxrDef[r];
         }
+        if (r == FXR_LENS && g_lensOldKind >= 0) v = g_lensOldKind;  // v3.93 LENS
+        if (r == FXR_LENSSTR && g_lensOldStr >= 0) v = g_lensOldStr;
         g_fxr[r] = v;
     }
     g_fxrRead = 1;
@@ -121,6 +155,7 @@ static void FxrSet(int r, int v, int save)
     }
     if (r == FXR_DARK) DrkRowSet(v);  // v3.91 DROW: live
     if (r == FXR_LANT || r == FXR_DARK) LanRowSet();  // v3.91 LANT: live
+    if (r == FXR_LENS || r == FXR_LENSSTR) LensRowSet();  // v3.93 LENS
     LogV("fxrows: %s %s", kFxrKey[r], kFxrWords[r][v]);
 }
 static void FxrIdsMake(void)  // v3.91 PITCH: the rows' general lines are not pooled any more (nothing read them: a value line always shows; the pool is short)
@@ -131,14 +166,18 @@ static void FxrIdsMake(void)  // v3.91 PITCH: the rows' general lines are not po
         { OLW_FOG_WISPS_V_OFF, OLW_FOG_WISPS_V_LOW, OLW_FOG_WISPS_V_HIGH },
         { OLW_FOG_GROUND_FOG_V_OFF, OLW_FOG_GROUND_FOG_V_LOW, OLW_FOG_GROUND_FOG_V_HIGH },
         { OLW_FOG_IN_CUTSCENES_V_OFF, OLW_FOG_IN_CUTSCENES_V_ON },
-        { OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_V_LONG } };  // v3.91 LANT
+        { OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_V_LONG },
+        { OLW_GRAIN_LENS_EFFECT_V_OFF, OLW_GRAIN_LENS_EFFECT_V_RAIN, OLW_GRAIN_LENS_EFFECT_V_FROST, OLW_GRAIN_LENS_EFFECT_V_BREATH, OLW_GRAIN_LENS_EFFECT_V_CRACKS },  // v3.93 LENS
+        { OLW_GRAIN_LENS_STRENGTH_V_LOW, OLW_GRAIN_LENS_STRENGTH_V_NORMAL, OLW_GRAIN_LENS_STRENGTH_V_HIGH } };  // v3.91 LANT
     static const char *const kL[FXR_N][FXR_DARK_N] = {
         { OLW_SETUP_DARKNESS_VD_OFF, OLW_SETUP_DARKNESS_VD_LOW, OLW_SETUP_DARKNESS_VD_MEDIUM, OLW_SETUP_DARKNESS_VD_HIGH, OLW_SETUP_DARKNESS_VD_ULTRA, OLW_SETUP_DARKNESS_VD_PITCH_BLACK },  // v3.91 DROW
         { OLW_FOG_COMPLEX_FOG_VD_OFF, OLW_FOG_COMPLEX_FOG_VD_ON },
         { OLW_FOG_WISPS_VD_OFF, OLW_FOG_WISPS_VD_LOW, OLW_FOG_WISPS_VD_HIGH },
         { OLW_FOG_GROUND_FOG_VD_OFF, OLW_FOG_GROUND_FOG_VD_LOW, OLW_FOG_GROUND_FOG_VD_HIGH },
         { OLW_FOG_IN_CUTSCENES_VD_OFF, OLW_FOG_IN_CUTSCENES_VD_ON },
-        { OLW_SETUP_LANTERN_VD_OFF, OLW_SETUP_LANTERN_VD_SHORT, OLW_SETUP_LANTERN_VD_LONG } };  // v3.91 LANT
+        { OLW_SETUP_LANTERN_VD_OFF, OLW_SETUP_LANTERN_VD_SHORT, OLW_SETUP_LANTERN_VD_LONG },
+        { OLW_GRAIN_LENS_EFFECT_VD_OFF, OLW_GRAIN_LENS_EFFECT_VD_RAIN, OLW_GRAIN_LENS_EFFECT_VD_FROST, OLW_GRAIN_LENS_EFFECT_VD_BREATH, OLW_GRAIN_LENS_EFFECT_VD_CRACKS },  // v3.93 LENS
+        { OLW_GRAIN_LENS_STRENGTH_VD_LOW, OLW_GRAIN_LENS_STRENGTH_VD_NORMAL, OLW_GRAIN_LENS_STRENGTH_VD_HIGH } };  // v3.91 LANT
     int r, v;
     if (g_fxrIdsMade) return;
     for (r = 0; r < FXR_N; ++r) {
@@ -158,6 +197,8 @@ static const char *FxrFogWhy(int r)
 {
     if (r == FXR_DARK) return DrkRowWhy();  // v3.91 DROW: PostEffects=0, or off for this session
     if (r == FXR_LANT) return DrkRowWhy() ? DrkRowWhy() : FxrDark() == DS_OFF ? OLW_DARK_FIRST : NULL;  // v3.91 LANT
+    if (r == FXR_LENS || r == FXR_LENSSTR)  // v3.93 LENS
+        return !g_fxOn ? OLW_OFF_SESSION : r == FXR_LENSSTR && FxrGet(FXR_LENS) == LENS_OFF ? OLW_LENS_FIRST : NULL;
     if (r == FXR_CUT) return FogOffNow() ? OLW_DOF_FOG_GREY : NULL;
     return FogCustomNow() ? NULL : OLW_DOF_FOG_CUSTOM;
 }
@@ -177,6 +218,8 @@ static int FxrRowDesc(int r)
         return Ol4Add(!strcmp(FxrFogWhy(r), OLW_OFF_SESSION) ? OLW_OFF_SESSION : OLW_DARK_NOPOST);
     if (r == FXR_LANT && FxrFogWhy(r))  // v3.91 LANT
         return Ol4Add(!strcmp(FxrFogWhy(r), OLW_DARK_FIRST) ? OLW_DARK_FIRST : !strcmp(FxrFogWhy(r), OLW_OFF_SESSION) ? OLW_OFF_SESSION : OLW_DARK_NOPOST);
+    if ((r == FXR_LENS || r == FXR_LENSSTR) && FxrFogWhy(r))  // v3.93 LENS
+        return Ol4Add(!strcmp(FxrFogWhy(r), OLW_LENS_FIRST) ? OLW_LENS_FIRST : OLW_OFF_SESSION);
     if (FxrFogWhy(r)) return r == FXR_CUT ? FogGreyLine() : FogCustomLine();
     if (r == FXR_STYLE || r == FXR_WISPS || r == FXR_GROUND) { const int n = PvvLine(0); if (n) return n; }  // v3.86 merge
     return (int)g_fxrLine[r][FxrGet(r)];
@@ -185,12 +228,12 @@ static int FxrRowDesc(int r)
     static int __cdecl FxrIn##n(BYTE *c, int k) { (void)c; (void)k; return FxrRowIn(n); } \
     static int __cdecl FxrGet##n(void) { return FxrGet(n); } \
     static int __cdecl FxrDesc##n(void) { return FxrRowDesc(n); }
-FXR_ROWFN(0) FXR_ROWFN(1) FXR_ROWFN(2) FXR_ROWFN(3) FXR_ROWFN(4) FXR_ROWFN(5)
+FXR_ROWFN(0) FXR_ROWFN(1) FXR_ROWFN(2) FXR_ROWFN(3) FXR_ROWFN(4) FXR_ROWFN(5) FXR_ROWFN(6) FXR_ROWFN(7)
 // layout.inc OlSrcNew: row r (FXR_DARK / FXR_STYLE) into the page's record r7, label = its text id
 static void FxrFillRow(int r, DWORD *r7, int label)
 {
-    static const void *const kIn[FXR_N] = { FxrIn0, FxrIn1, FxrIn2, FxrIn3, FxrIn4, FxrIn5 }, *const kGet[FXR_N] = { FxrGet0, FxrGet1, FxrGet2, FxrGet3, FxrGet4, FxrGet5 },
-                             *const kDesc[FXR_N] = { FxrDesc0, FxrDesc1, FxrDesc2, FxrDesc3, FxrDesc4, FxrDesc5 };
+    static const void *const kIn[FXR_N] = { FxrIn0, FxrIn1, FxrIn2, FxrIn3, FxrIn4, FxrIn5, FxrIn6, FxrIn7 }, *const kGet[FXR_N] = { FxrGet0, FxrGet1, FxrGet2, FxrGet3, FxrGet4, FxrGet5, FxrGet6, FxrGet7 },
+                             *const kDesc[FXR_N] = { FxrDesc0, FxrDesc1, FxrDesc2, FxrDesc3, FxrDesc4, FxrDesc5, FxrDesc6, FxrDesc7 };
     FxrIdsMake();
     FillRow(r7, kIn[r], kGet[r], g_fxrIds[r], kFxrCount[r], label, kDesc[r]);
 }
@@ -204,5 +247,6 @@ static int FxrRowOfFn(DWORD fn)
 {
     return fn == (DWORD)(ULONG_PTR)FxrIn0 ? FXR_DARK : fn == (DWORD)(ULONG_PTR)FxrIn1 ? 1 :  // v3.91 DROW
             fn == (DWORD)(ULONG_PTR)FxrIn2 ? 2 : fn == (DWORD)(ULONG_PTR)FxrIn3 ? 3 : fn == (DWORD)(ULONG_PTR)FxrIn4 ? 4 :
-            fn == (DWORD)(ULONG_PTR)FxrIn5 ? FXR_LANT : -1;  // v3.91 LANT
+            fn == (DWORD)(ULONG_PTR)FxrIn5 ? FXR_LANT :  // v3.91 LANT
+            fn == (DWORD)(ULONG_PTR)FxrIn6 ? FXR_LENS : fn == (DWORD)(ULONG_PTR)FxrIn7 ? FXR_LENSSTR : -1;  // v3.93 LENS
 }

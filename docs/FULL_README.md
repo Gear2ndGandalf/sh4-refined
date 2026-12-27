@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.91.3). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.93.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.91.3 dll except for its time stamps.
+>   v3.93.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0).** You are no longer black from behind in Pitch Black with the Lantern on, far things no longer stand out against the black sky, a wall that hides you stays there very faint, shadows change softly from one lamp to the next, and the Lantern can have a light of its own that walls stop (experimental, off by default: [ScreenEffects] LanternPass); see "Details for v3.91.3" below. v3.91.2: Low Mist lies on the floors of the world, our fogs hide its edge, See Through Walls takes whole objects, the Lantern reaches farther and burns in cutscenes, the floating menu opens over game text; see "Details for v3.91.2" below. v3.91.1: Repairs to See Through Walls, the Lantern and the fog; see "Details for v3.91.1" below. v3.91.0: a true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0).** A Lens Effect, something on the glass in front of you: Rain (it was a Grain Type before), Frost that creeps in and draws back while you run, Breath that fogs a corner, or Cracks that grow as your health drops (Options > Effects > Film Grain, off by default); see "Details for v3.93.0" below. v3.91.3: You are no longer black from behind in Pitch Black with the Lantern on, far things no longer stand out against the black sky, a wall that hides you stays there very faint, shadows change softly from one lamp to the next, and the Lantern can have a light of its own that walls stop (experimental, off by default: [ScreenEffects] LanternPass); see "Details for v3.91.3" below. v3.91.2: Low Mist lies on the floors of the world, our fogs hide its edge, See Through Walls takes whole objects, the Lantern reaches farther and burns in cutscenes, the floating menu opens over game text; see "Details for v3.91.2" below. v3.91.1: Repairs to See Through Walls, the Lantern and the fog; see "Details for v3.91.1" below. v3.91.0: a true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -60,6 +60,7 @@ Runs the game in a real window and keeps it running when you switch away:
     | Row | Grey while | Reason shown |
     |---|---|---|
     | Strength, Grain Type, Grain Colour (Effects > Film Grain) | Film Grain is Off | Needs Film Grain on. |
+    | Lens Strength (Effects > Film Grain) | Lens Effect is Off | Needs Lens Effect on. |
     | Strength (Effects > Depth of Field) | Depth of Field is Off | Needs Depth of Field on. |
     | Echo Count (Gameplay > Powers) | Echo Doubles is Off | Needs Echo Doubles on. |
     | Stereo Width (Sound) | Sound Mode is Mono | Needs a Sound Mode other than Mono. |
@@ -1062,8 +1063,8 @@ Runs the game in a real window and keeps it running when you switch away:
 - **Screen Effects** (v3.15.0, revised in v3.16.0): in Options > Option 3, Left / Right on Noise Effect still
   switch the game's noise Off / On; Enter fades to a Screen Effects page (Subtitle Style opens the same way, like
   Button Config): Noise Strength (Low, Normal = the game's, High, Very High: the game's own grain and dust), Noise Type
-  (Stock, Fine, Coarse, Film, VHS, Scan Roll, Rain: v3.26.0 rain on glass, drops that refract the scene and catch the
-  light, some sliding down at random angles in jerks and leaving thin water trails that break into beads), Noise Colour (Stock, Mono, Full Colour, Red, Green, Blue, Amber,
+  (Stock, Fine, Coarse, Film, VHS, Scan Roll; the Rain of v3.26.0, rain on glass, drops that refract the scene and catch the
+  light, some sliding down at random angles in jerks and leaving thin water trails that break into beads, is a Lens Effect since v3.93.0), Noise Colour (Stock, Mono, Full Colour, Red, Green, Blue, Amber,
   Sepia: combines with every type) and Filter; the grain and the filter preview live on that page, over your own
   `SH4Refined\custom\preview\preview.dds` picture if there is one (the first pause in gameplay saves one automatically; nothing is shipped).
   Filters: None, CRT, Vivid, Sepia, Old Film (animated: sparse dust and scratches, burnt edges, a slow soft brightness drift; v3.23.0: the picture no longer
@@ -1643,7 +1644,30 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
-## Details for v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0)
+## Details for v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline.
+
+**Lens Effect (new row in Options > Effects > Film Grain, and in the floating menu)**
+- Something on the glass in front of you. Pick one: Off, Rain, Frost, Breath or Cracks. It goes together with any film grain, or with none.
+- **Frost:** ice crystals creep in from the edges of the screen, in about 20 seconds. When you run they draw back in a few seconds. They grow differently in every room.
+- **Breath:** your breath fogs the lower left corner of the glass and dries again, with fine drops that stay a little longer. Calm it comes every three to four seconds, hurt or running every two.
+- **Cracks:** nothing while you are healthy. The more health you lose, the further dark veins and fine cracks grow in from the edges, beating with your heart. When you heal they draw back slowly.
+- **Lens Strength** (the row below): Low, Normal or High.
+- The middle of the screen stays free. Night Vision, Night Mono and Memo Sketch show the glass in their own way, in Thermal Vision breath and veins are warm, and Spirit Vision shows none of it.
+- The preview on the page shows the effect you picked.
+
+**Rain has moved**
+- Rain was a Grain Type; now it is a Lens Effect, so you can have it with any grain. If you had Rain, you keep it: your setting is read once as Lens Effect Rain with Fine grain, and Noise Strength gives its strength. Presets and packs with Rain keep working.
+
+**Good to know**
+- A Lens Effect does not need the game's own Film Grain switch. If you had Rain as the Grain Type but Film Grain Off, you saw no rain so far; now you see it (set Lens Effect to Off if you do not want it).
+- Rain no longer takes the Grain Colour.
+- New settings keys: `[ScreenEffects] LensEffect` (Off, Rain, Frost, Breath, Cracks) and `[ScreenEffects] LensStrength` (Low, Normal, High). Lens Effect is Off by default.
+- There is no public v3.92.
+
+
+## Details for v3.91.3 (released 2026-12-27; not yet tested in game)
 
 Built and tested offline (unit tests with the game's own shadow code, real rooms), not yet tested in game. Three new settings keys, no new row in Options. The first three points repair what the first look at v3.91.2 showed.
 
@@ -2108,8 +2132,10 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Shadow Darkness | How dark shadows are. | 25 %, 40 %, 55 %, 70 %, **85 %**, 100 % | at once | `[Shadows] Darkness` |
 | *Film grain* | | | | |
 | Noise Strength | How much grain. Normal is the game's. | Low, **Normal**, High, Ultra | at once | `[ScreenEffects] NoiseStrength` |
-| Grain Type | The grain's look. Stock is the game's. | **Stock**, Fine, Coarse, Film, VHS, Scan Roll, Rain | at once | `[ScreenEffects] NoiseType` |
+| Grain Type | The grain's look. Stock is the game's. | **Stock**, Fine, Coarse, Film, VHS, Scan Roll | at once | `[ScreenEffects] NoiseType` |
 | Grain Colour | The grain's colour. Stock: each type's own. | **Stock**, Mono, Full Colour, Red, Green, Blue, Amber, Sepia | at once | `[ScreenEffects] NoiseColour` |
+| Lens Effect | Something on the glass in front of you. | **Off**, Rain, Frost, Breath, Cracks | at once | `[ScreenEffects] LensEffect` |
+| Lens Strength | How strong the Lens Effect is. | Low, **Normal**, High | at once | `[ScreenEffects] LensStrength` |
 
 - The notch of **Brightness** and **Contrast** is your setting in the game's Options; on the notch the game's own value is used again. Under Thermal Vision, Spirit Vision and the night visions the game's own values are used.
 - **Darkness** is described in "Details for v3.91.0".
@@ -2284,6 +2310,7 @@ No copy is made for other items, Health and Heal Now, although they are in your 
 | Game Cam Distance | the shoulder camera is on | Only for the game's cameras. |
 | Wall Margin | Wall Zoom is Off | Needs Wall Zoom on. |
 | Lantern | Darkness is Off | Turn Darkness on first. |
+| Lens Strength | Lens Effect is Off | Needs Lens Effect on. |
 | Hit Each Other | a boss fight | Not in a boss fight |
 | Defeat All | Stand Still is on, or no enemy is there | Not while they stand still / Nobody here to defeat |
 | Seen in Visions | Obscure Victims is Off | Needs Obscure Victims on. |
@@ -4639,8 +4666,10 @@ v3.86.0: Environment and Fog show the picture plain, without your filter, Bloom,
 |---|---|---|---|
 | Film Grain | Off (ini `0`), **On** (ini `1`) | cfg+0x14 | Option 3 > Noise Effect (stock On / Off) |
 | Strength | Low, **Normal**, High, Ultra (ini `Very High`; v3.57: Very High) | [ScreenEffects] NoiseStrength | Screen Effects > Noise Strength |
-| Grain Type | **Stock**, Fine, Coarse, Film, VHS, Scan Roll, Rain | [ScreenEffects] NoiseType | Screen Effects > Noise Type |
+| Grain Type | **Stock**, Fine, Coarse, Film, VHS, Scan Roll | [ScreenEffects] NoiseType | Screen Effects > Noise Type |
 | Grain Colour | **Stock**, Mono, Full Colour, Red, Green, Blue, Amber, Sepia | [ScreenEffects] NoiseColour | Screen Effects > Noise Colour |
+| Lens Effect | **Off**, Rain, Frost, Breath, Cracks | [ScreenEffects] LensEffect | new (Rain: Screen Effects > Noise Type) |
+| Lens Strength | Low, **Normal**, High | [ScreenEffects] LensStrength | new |
 | Back | | | "Back to Effects." |
 
 #### Effects > Shadows
@@ -6018,8 +6047,10 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Subtitles] Edge` | Shadow | Options: Interface > Subtitles > Edge. v3.13.0: Shadow (the game's), None, Outline or Outline+Shadow. |
 | `[Subtitles] Box` | None | Options: Interface > Subtitles > Box. v3.13.0: None (the game's), Translucent or Solid dark box behind the subtitle. |
 | `[ScreenEffects] NoiseStrength` | Normal | Options: Effects > Film Grain > Strength. v3.15.0: the game's grain / dust: Low (x0.5), Normal (the game's), High (x1.5) or Very High (x2; the screen shows Ultra, v3.58.0; Ultra typed by hand reads as Very High). was Option 3 > Noise Effect (Enter). |
-| `[ScreenEffects] NoiseType` | Stock | Options: Effects > Film Grain > Grain Type. v3.18.0: Stock (the game's), Fine, Coarse, Film (grain and dust), VHS (line noise), Scan Roll (a band rolling over the screen now and then) or Rain (drops on the lens). v3.16.0's Colour reads as Fine + Noise Colour Full Colour. |
+| `[ScreenEffects] NoiseType` | Stock | Options: Effects > Film Grain > Grain Type. v3.18.0: Stock (the game's), Fine, Coarse, Film (grain and dust), VHS (line noise) or Scan Roll (a band rolling over the screen now and then). Rain (drops on the lens), a Grain Type up to v3.91.3, is a Lens Effect now: an ini, a preset or a pack that says Rain is read once as Fine with `LensEffect=Rain`, its strength from NoiseStrength. v3.16.0's Colour reads as Fine + Noise Colour Full Colour. |
 | `[ScreenEffects] NoiseColour` | Stock | Options: Effects > Film Grain > Grain Colour. v3.18.0: Stock (each type's own), Mono, Full Colour, Red, Green, Blue, Amber or Sepia. |
+| `[ScreenEffects] LensEffect` | Off | Options: Effects > Film Grain > Lens Effect. v3.93.0: something on the glass in front of the picture, with any film grain or none: Off, Rain (drops), Frost (ice creeps in from the edges and draws back while you run), Breath (it fogs a corner, faster when hurt or running) or Cracks (dark veins that grow as your health drops). Never in Spirit Vision; Rain also not under Memo Sketch. |
+| `[ScreenEffects] LensStrength` | Normal | Options: Effects > Film Grain > Lens Strength. v3.93.0: Low, Normal or High. |
 | `[ScreenEffects] PreviewImage` | preview.dds | v3.18.0: your own picture behind the Screen Effects page (DDS DXT1/3/5 or 32-bit); v3.66.0: a bare name is looked up in `SH4Refined\custom\preview\` (then the old `SH4Refined\preview\`, then the game folder), a path with a folder is relative to the game folder. v3.58.0: a `PreviewImage` that names the stock picture `SH4Refined_preview_stock.dds` is never written by F7 or the first-pause capture (logged once). |
 | `[ScreenEffects] PreviewCapture` | 1 | v3.18.0: 1 = the first gameplay pause saves that clean picture as PreviewImage when the file does not exist; 0 = off. |
 | `[ScreenEffects] Filter` | None | Options: Effects > Filter. None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal (shown as Thermal Vision since v3.59.0), Spirit Vision (v3.17.0; `Ghost Vision` still reads as it), Vignette, and (v3.80.0) Red Remains, Infrared Film (shown as Infrared Vision since v3.81.0; the ini word stays), Otherworld Rust (shown as Rust) and Memo Sketch: 14 words, shown in kinds (None; Vivid, Vignette, Sepia, Red Remains, Infrared Film; CRT, Old Film, Rust, Memo Sketch; the four special visions). v3.18.0: Noir removed (reads as Night Vision Mono); v3.15.0's High Contrast / Otherworld read as None. |
@@ -6260,6 +6291,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.93.0 (2026-12-27; new, not yet tested in game; the last tested version is v3.90.0): a Lens Effect, something on the glass in front of you: Rain (it was a Grain Type before), Frost that creeps in and draws back while you run, Breath that fogs a corner, or Cracks that grow as your health drops (Options > Effects > Film Grain, off by default).
 - v3.91.3 (2026-12-27; new, not yet tested in game; the last tested version is v3.90.0): you are no longer black from behind in Pitch Black with the Lantern on, far things no longer stand out against the black sky, a wall that hides you stays there very faint, shadows change softly from one lamp to the next, and the Lantern can have a light of its own that walls stop (experimental, off by default: [ScreenEffects] LanternPass).
 - v3.91.2 (2026-12-26; first played 2026-12-26): repairs after the play of v3.91.1 (`staging/v3912in/NOTES_*.md`). Low Mist, Rolling Fog, Rust Haze and Ground Fog ask a map of the room's floors where mist lies (`src/fogfloor_sim.h`, `src/fogfield_sim.h`) instead of one level plane under the player; in rooms under open sky, or open to nothing, our fogs also cover the clear colour and close at the far end (`kFogSky` in `src/fog_sim.h`); See Through Walls sorts the triangles of a room into whole objects (`src/walls_group.h`, `src/walls_show.h`) and hooks the two draw calls 0x4246A2 / 0x4247E6 instead of 0x42490E / 0x424915; the Lantern reaches 750 / 1300 units and burns in cutscenes; the floating menu opens over the game's text boxes.
 - v3.91.1 (2026-12-26; first played 2026-12-26): repairs after the first play of v3.91.0 (`staging/v3911in/NOTES_3911.md`). See Through Walls asks our copy of the room's triangles what hides her (`src/walls_see.h`, `src/walls_world.inc`) instead of cutting along one endless plane; the Lantern, the Darkness and the ground fog wait while a room is read in; the fog sets its own SHADEMODE (the submachine gun's flash leaves flat shading); a sample for Bar Place.

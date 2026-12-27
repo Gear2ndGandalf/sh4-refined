@@ -1,16 +1,14 @@
 // ================================================================ v3.26.0 Noise Type Rain on glass: the draw
 // staging/v326_sv_rain/PLAN.md section 3 (Codex plan review, findings SVR-001..203). The simulation is rain_sim.h
-// (fixed 1/120 s steps); this file advances it on the frame's real time and draws it, from FxNoiseLayer (type 6) inside
-// the game's noise draw (0x432FBE). Two states: the gameplay rain and the Screen Effects page preview (SVR-201).
-// Per frame, all inside FxNoiseLayer's FxSave / FxRestore:
+// (fixed 1/120 s steps); this file steps and draws it. v3.93 LENS: Rain is a Lens Effect (lens.inc), no Grain Type any more, and
+// Grain Colour does not tint it. Two states: the gameplay rain and the Screen Effects page preview (SVR-201).
+// Per frame, all inside lens.inc LensRun's FxSave / FxRestore:
 //   1. a checked copy of the back buffer into the game's frame-copy texture [0x13DC3A0] (SVR-001: 0x4036E0 ignores
 //      the CopyRects result, so Refined copies itself and draws the refraction only after SUCCEEDED);
 //   2. refraction: drops, beads, micro-drops and trail segments sample that copy (drops: inverted, minified 2.4 x, the
 //      wide-angle look of a drop on a window; trails: shifted 3 px across), shaped by the alpha of an atlas on stage 1;
 //      SRCALPHA / INVSRCALPHA, no pixel shader;
-//   3. the 2x-modulate layer (FxOverlayStates, the Noise Colour shader when one is set): dark rims, glints, caustics,
-//      the trails' light lines; with a Noise Colour the per-quad strengths go in 8 buckets (the shader's strength is a
-//      constant);
+//   3. the 2x-modulate layer (FxOverlayStates): dark rims, glints, caustics, the trails' light lines;
 //   4. the v3.18.0 falling streaks, fewer and fainter.
 // Every quad goes through RnPush*, which draws the array when it is full and continues (SVR-003: nothing dropped).
 #include "rain_sim.h"
@@ -29,11 +27,9 @@ static SpVtx g_rnV1[RN_VMAX];
 static int g_rnN2, g_rnN1, g_rnDraws;
 static RnState g_rn[2];          // 0 gameplay, 1 the Screen Effects page preview
 static int g_rnInit[2];
-static LONG g_rnFrame[2] = { -100, -100 };
-static LONGLONG g_rnLast[2];     // the clock (FxClock ticks) at this state's last frame
 static FxStreak g_rnStreak[2][3];  // INSP326-008: the falling streaks per state, on the state's own rain clock
+static int g_lnsCopies;           // v3.93 LENS: copies taken in this draw (lens.inc)
 static float g_rnUnit, g_rnTw, g_rnTh;  // px per 720-line px; the frame-copy surface size
-static float g_rnGlintRgb[3];           // the glint colour (white, or the Noise Colour's mask)
 
 static void RnFlush2(void *dev)
 {
@@ -89,9 +85,8 @@ static DWORD RnGreyA(float a, float grey) { return (DWORD)(FxSat(a) * 255.0f + 0
 
 // ---- what is drawn: one walker over the state, called once per pass. mode 0 refraction (drops, beads, mist; stage 1
 // = the drop atlas), 1 refraction trails (stage 1 = the trail texture), 2 modulate drops, 3 modulate trails, 4 additive
-// glints (FXX_GLOW, ONE / ONE). bucket < 0:
-// every quad; 0..7: only the quads of that strength bucket (Noise Colour), drawn at the bucket's strength.
-static void RnWalk(void *dev, const RnState *s, int mode, float kd, int bucket)
+// glints (FXX_GLOW, ONE / ONE).
+static void RnWalk(void *dev, const RnState *s, int mode, float kd)
 {
     const float U = g_rnUnit;
     float x[4], y[4], u[4], v[4], fu[4], fv[4];
@@ -136,8 +131,7 @@ static void RnWalk(void *dev, const RnState *s, int mode, float kd, int bucket)
                     RnPush2(dev, x, y, fu, fv, u, v, RnGreyA((0.55f + 0.45f * kd) * fade, RN_REFR_DIFF));
                 } else if (mode == 4) {  // an additive glint upper-left (lights the drop in a dark room)
                     const float gx = X - 0.34f * R, gy = Y - 0.40f * Ry, gr = 0.30f * R + 0.6f * U, gk = RN_GLINT * (0.5f + 0.5f * kd) * fade;
-                    const DWORD gc = (DWORD)(FxSat(gk * g_rnGlintRgb[0]) * 255.0f + 0.5f) << 16 | (DWORD)(FxSat(gk * g_rnGlintRgb[1]) * 255.0f + 0.5f) << 8 |
-                                     (DWORD)(FxSat(gk * g_rnGlintRgb[2]) * 255.0f + 0.5f) | 0xFF000000u;
+                    const DWORD gc = (DWORD)(FxSat(gk) * 255.0f + 0.5f) * 0x010101u | 0xFF000000u;
                     if (i >= RN_DROPS + RN_BEADS) continue;  // not the micro-drops
                     x[0] = x[2] = gx - gr, x[1] = x[3] = gx + gr;
                     y[0] = y[1] = gy - gr, y[2] = y[3] = gy + gr;
@@ -145,10 +139,6 @@ static void RnWalk(void *dev, const RnState *s, int mode, float kd, int bucket)
                     RnPush1(dev, x, y, u, v, gc);
                 } else {
                     const float a = kd * fade;
-                    if (bucket >= 0) {
-                        k = (int)(FxSat(a) * 8.0f);
-                        if ((k > 7 ? 7 : k) != bucket) continue;
-                    }
                     RnPush1(dev, x, y, u, v, FxAlpha(a));
                 }
             }
@@ -180,10 +170,6 @@ static void RnWalk(void *dev, const RnState *s, int mode, float kd, int bucket)
             RnPush2(dev, x, y, fu, fv, u, v, RnGreyA(RN_TRAIL_REFR * f * (0.6f + 0.4f * kd), 1.0f));
         } else {
             const float a = kd * 0.8f * f;
-            if (bucket >= 0) {
-                k = (int)(FxSat(a) * 8.0f);
-                if ((k > 7 ? 7 : k) != bucket) continue;
-            }
             RnPush1(dev, x, y, u, v, FxAlpha(a));
         }
     }
@@ -209,7 +195,7 @@ static int RnCopy(void *dev, void **texOut)
             else if (db.ms != 0) why = "the back buffer is multisampled";
             else if (db.fmt != ds.fmt || db.w > ds.w || db.h > ds.h || ds.w < 16 || ds.h < 16) why = "format / size mismatch";
             else if (FAILED(((FxCopyRects_t)VT(dev, 28))(dev, bb, NULL, 0, surf, NULL))) why = "CopyRects failed";
-            else ok = 1, g_rnTw = (float)ds.w, g_rnTh = (float)ds.h;
+            else ok = 1, ++g_lnsCopies, g_rnTw = (float)ds.w, g_rnTh = (float)ds.h;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             ok = 0;
             why = "an exception";
@@ -224,91 +210,86 @@ static int RnCopy(void *dev, void **texOut)
         *texOut = tex;
         if (s_logged != 1) {
             s_logged = 1;
-            Log("screen effects: Rain: refracting drops (frame copy %.0fx%.0f)", g_rnTw, g_rnTh);
+            Log("lens: the glass bends the picture (frame copy %.0fx%.0f)", g_rnTw, g_rnTh);
         }
     } else if (s_logged != 2) {
         s_logged = 2;
-        Log("screen effects: Rain: no frame copy (%s): drops without refraction (logged once per change)", why);
+        Log("lens: no frame copy (%s): the glass does not bend the picture (logged once per change)", why);
     }
     return ok;
 }
-static void FxRainDraw(void *dev, float s0, float w, float h, DWORD tick, int preview)
+// v3.93 LENS: the step and the draw apart (lens.inc owns the clock: dt = 0 while the game is paused); s0 = the strength (the grain's
+// level / 255 of the Grain Type it was)
+static void FxRainStep(int p, float dt, float w, float h, float s0)
 {
-    const int p = preview ? 1 : 0;
-    const LONGLONG clk = FxClock();
-    const float kd = FxSat(s0 * FXN_RAIN_GAIN), aw = h > 1.0f ? 720.0f * w / h : 1280.0f;
-    const int cont = g_fxFrame == g_rnFrame[p] + 1;  // SVR-106 / 201: real time between consecutive frames of this state
-    RnState *s = &g_rn[p];
-    void *frame = NULL, *drop = FxTexture(dev, FXX_DROP), *trail = FxTexture(dev, FXX_TRAIL), *streak = FxTexture(dev, FXX_STREAK);
-    const LONGLONG dticks = cont ? clk - g_rnLast[p] : 0;
-    int b, i, steps;
-    static int s_stallLogged;
-    g_rnLast[p] = clk;
-    g_rnFrame[p] = g_fxFrame;
-    if (!drop || !trail || !streak) return;
+    const float aw = h > 1.0f ? 720.0f * w / h : 1280.0f;
     if (!g_rnInit[p]) {
-        RnInit(s, aw);
+        RnInit(&g_rn[p], aw);
+        memset(g_rnStreak[p], 0, sizeof g_rnStreak[p]);
         g_rnInit[p] = 1;
     }
-    if (dticks > g_fxQf.QuadPart / 2 && !s_stallLogged++)
-        Log("screen effects: Rain: a %.2f s frame: the rain kept only 0.5 s of it (logged once)", (double)dticks / (double)g_fxQf.QuadPart);
-    steps = RnAdvance(s, dticks, g_fxQf.QuadPart, aw, kd);
-    (void)steps;
+    RnAdvance(&g_rn[p], (long long)(dt * 1e6f + 0.5f), 1000000, aw, FxSat(s0 * FXN_RAIN_GAIN));
+}
+// the states of a refraction draw (RnPush2; no pixel shader): stage 0 = the frame copy x the vertex colour, stage 1 = the shape's alpha
+static void RnRefrStates(void *dev, void *frame, void *shape)
+{
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x244);  // FVF XYZRHW | DIFFUSE | TEX2
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+    FxSampler(dev, frame, 0, 0);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 4 /*MODULATE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 3 /*COLORARG2*/, 0 /*DIFFUSE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 2 /*COLORARG1*/, 1 /*CURRENT*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 4 /*ALPHAOP*/, 4 /*MODULATE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 6 /*ALPHAARG2*/, 1 /*CURRENT*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 11 /*TEXCOORDINDEX*/, 1);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 13 /*ADDRESSU*/, 3 /*CLAMP*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 14 /*ADDRESSV*/, 3);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 16 /*MAGFILTER*/, 2 /*LINEAR*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 17 /*MINFILTER*/, 2);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 2, 1 /*COLOROP*/, 1 /*DISABLE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 2, 4 /*ALPHAOP*/, 1 /*DISABLE*/);
+    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, shape);
+}
+static void FxRainDraw(void *dev, int p, float s0, float w, float h)
+{
+    const float kd = FxSat(s0 * FXN_RAIN_GAIN);
+    const DWORD tick = FxTick();
+    RnState *s = &g_rn[p];
+    void *frame = NULL, *drop = FxTexture(dev, FXX_DROP), *trail = FxTexture(dev, FXX_TRAIL), *streak = FxTexture(dev, FXX_STREAK);
+    int i;
+    if (!drop || !trail || !streak || !g_rnInit[p]) return;
     g_rnUnit = h / 720.0f;
-    g_rnDraws = 0;
     // 1. + 2. the refraction (no pixel shader: the fixed-function stages below)
     if (RnCopy(dev, &frame)) {
-        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
-        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x244);  // FVF XYZRHW | DIFFUSE | TEX2
-        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
-        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
-        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
-        FxSampler(dev, frame, 0, 0);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 4 /*MODULATE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 3 /*COLORARG2*/, 0 /*DIFFUSE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 2 /*COLORARG1*/, 1 /*CURRENT*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 4 /*ALPHAOP*/, 4 /*MODULATE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 6 /*ALPHAARG2*/, 1 /*CURRENT*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 11 /*TEXCOORDINDEX*/, 1);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 13 /*ADDRESSU*/, 3 /*CLAMP*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 14 /*ADDRESSV*/, 3);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 16 /*MAGFILTER*/, 2 /*LINEAR*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 17 /*MINFILTER*/, 2);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 2, 1 /*COLOROP*/, 1 /*DISABLE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 2, 4 /*ALPHAOP*/, 1 /*DISABLE*/);
-        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, drop);
-        RnWalk(dev, s, 0, kd, -1);
+        RnRefrStates(dev, frame, drop);
+        RnWalk(dev, s, 0, kd);
         RnFlush2(dev);
         ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, trail);
-        RnWalk(dev, s, 1, kd, -1);
+        RnWalk(dev, s, 1, kd);
         RnFlush2(dev);
         ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, NULL);
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 11 /*TEXCOORDINDEX*/, 1);  // (FxBase's value; FxRestore puts the game's back)
     }
     // 3. the modulate layer: rims, glints, caustics, the trails' light lines (FxOverlayStates disables stage 1 again)
     FxOverlayStates(dev);
-    if (g_fxNCol) ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_NCOL]);
-    for (b = g_fxNCol ? 0 : -1; b < (g_fxNCol ? 8 : 0); ++b) {  // Noise Colour: one strength per draw (8 buckets)
-        if (b >= 0) FxNColS(dev, ((float)b + 0.5f) / 8.0f);
-        FxSampler(dev, drop, 0, 0);
-        RnWalk(dev, s, 2, kd, b);
-        RnFlush1(dev);
-        FxSampler(dev, trail, 0, 0);
-        RnWalk(dev, s, 3, kd, b);
-        RnFlush1(dev);
-    }
+    FxSampler(dev, drop, 0, 0);
+    RnWalk(dev, s, 2, kd);
+    RnFlush1(dev);
+    FxSampler(dev, trail, 0, 0);
+    RnWalk(dev, s, 3, kd);
+    RnFlush1(dev);
     // 3b. additive glints (ONE / ONE, no shader, the soft round glow texture): a drop catches light even in a dark room
     {
         void *glow = FxTexture(dev, FXX_GLOW);
-        const int col = (int)g_fx[FX_NCOLOUR];
-        const float *m = kFxNColMask[col >= 0 && col < 8 ? col : 1];
         if (glow) {
-            for (i = 0; i < 3; ++i) g_rnGlintRgb[i] = col > 0 ? m[i] : 1.0f;
             ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
             ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 2 /*ONE*/);
             ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 2 /*ONE*/);
@@ -316,10 +297,9 @@ static void FxRainDraw(void *dev, float s0, float w, float h, DWORD tick, int pr
             ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
             ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 3 /*COLORARG2*/, 0 /*DIFFUSE*/);
             FxSampler(dev, glow, 0, 0);
-            RnWalk(dev, s, 4, kd, -1);
+            RnWalk(dev, s, 4, kd);
             RnFlush1(dev);
             FxOverlayStates(dev);  // back to the 2x-modulate states for the streaks
-            if (g_fxNCol) ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_NCOL]);
         }
     }
     // 4. the v3.18.0 falling streaks: 3, half strength (rain passing in front of the lens)
@@ -338,7 +318,6 @@ static void FxRainDraw(void *dev, float s0, float w, float h, DWORD tick, int pr
         if (ph < 0.0f || ph > 1.0f) continue;
         {
             const float y = -st->len + ph * (h + st->len);
-            FxNColS(dev, ks);
             FxRect(dev, FxAlpha(ks), st->x - 1.0f * g_rnUnit, y, st->x + 1.0f * g_rnUnit, y + st->len, 0, 0, 1, 1);
         }
     }

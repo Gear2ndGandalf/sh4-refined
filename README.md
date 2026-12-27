@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.91.3** lets you see yourself in Pitch Black, cleans up the dark sky and leaves a faint trace of the walls that See Through Walls opens.
+**v3.93.0** puts something on the glass in front of you: the new row Lens Effect (Options > Effects > Film Grain), off by default.
 
-- With the Lantern on you are no longer a black figure from behind: its light comes back softly from floor and walls.
-- With the Darkness on, far buildings no longer stand out against a black sky, and nothing grey shows where a wall is gone.
-- A wall that hides you fades as a whole and stays very faint, so you see that it is there.
-- When the light on you or a monster changes, the old shadow fades out while the new one fades in. It used to jump.
-- Experimental, off by default: the Lantern can have a light of its own that walls and figures stop (see the changelog).
+- **Frost** creeps in from the edges of the screen and draws back while you run.
+- **Breath** fogs a corner of the glass and dries again, faster when you are hurt or running.
+- **Cracks** grow in from the edges as your health drops and draw back when you heal.
+- **Rain** has moved here from Grain Type, so it goes with any film grain now. If you had Rain, you keep it.
+- Lens Strength sets how strong it is: Low, Normal or High.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

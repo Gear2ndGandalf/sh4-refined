@@ -6,6 +6,7 @@
 #include "preset_sim.h"
 #include "fogtype_sim.h"
 #include "dark_sim.h"  // v3.91 DROW
+#include "lens_sim.h"  // v3.93 LENS
 static int PsFogAt(const PsFile *pf, const char *key)  // the entry of [ScreenEffects] key; -1: none
 {
     int i;
@@ -35,6 +36,21 @@ static int PsDarkOld(PsFile *pf, int had)
     for (i = 0; i < pf->n; ++i)
         if (PsICmp(kPkKeys[pf->e[i].pk].sect, "ScreenEffects") || PsICmp(kPkKeys[pf->e[i].pk].key, "Darkness")) pf->e[n++] = pf->e[i];
     pf->n = n;
+    return 1;
+}
+// v3.93 LENS: NoiseType=Rain (a Grain Type up to v3.91.3) in a preset, a pack or an undo record -> NoiseType=Fine, LensEffect=Rain and, when the
+// file sets a NoiseStrength, LensStrength from it (lens_sim.h). A file that has LensEffect too keeps that one. rainNow: an undo record is read
+// and the player's Lens Effect is Rain now: a record with another NoiseType then takes the pack's old rain away again. 1 = translated
+static int PsLensOld(PsFile *pf, int rainNow)
+{
+    const int t = PsFogAt(pf, "NoiseType"), n = PsFogAt(pf, "NoiseStrength"), e = PsFogAt(pf, "LensEffect"), s = PsFogAt(pf, "LensStrength");
+    const int rain = t >= 0 && !PsICmp(pf->e[t].value, "Rain");
+    if (t < 0 || (!rain && (e >= 0 || !rainNow))) return 0;
+    if (rain) {
+        if (e < 0 && n >= 0 && s < 0) PsFogPut(pf, -1, "LensStrength", kLensStrName[LensStrFromNoise(pf->e[n].value)]);
+        PsFogPut(pf, t, "NoiseType", "Fine");
+    }
+    if (e < 0) PsFogPut(pf, -1, "LensEffect", kLensName[rain ? LENS_RAIN : LENS_OFF]);
     return 1;
 }
 // cplx: the player's Fog Style now (used when the file has none). 1 = something was translated

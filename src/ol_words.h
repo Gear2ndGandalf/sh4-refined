@@ -834,8 +834,6 @@
 #define OLW_GRAIN_GRAIN_TYPE_VD_VHS                  "VHS: a tape's line noise."  /* Effects > Film Grain / Grain Type / VHS */
 #define OLW_GRAIN_GRAIN_TYPE_V_SCAN_ROLL             "Scan Roll"  /* Effects > Film Grain / Grain Type */
 #define OLW_GRAIN_GRAIN_TYPE_VD_SCAN_ROLL            "Scan Roll: a band rolls over now and then."  /* Effects > Film Grain / Grain Type / Scan Roll */
-#define OLW_GRAIN_GRAIN_TYPE_V_RAIN                  "Rain"  /* Effects > Film Grain / Grain Type */
-#define OLW_GRAIN_GRAIN_TYPE_VD_RAIN                 "Rain: drops on the lens."  /* Effects > Film Grain / Grain Type / Rain */
 #define OLW_GRAIN_GRAIN_COLOUR_L                     "Grain Colour"  /* Effects > Film Grain / Grain Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_D                     "The grain's colour. Stock: each type's own."  /* Effects > Film Grain / Grain Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_V_STOCK               "Stock"  /* Effects > Film Grain / Grain Colour */
@@ -850,6 +848,26 @@
 #define OLW_GRAIN_GRAIN_COLOUR_V_AMBER               "Amber"  /* Effects > Film Grain / Grain Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_V_SEPIA               "Sepia"  /* Effects > Film Grain / Grain Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA              "Sepia: brown grain."  /* Effects > Film Grain / Grain Colour / Sepia */
+#define OLW_GRAIN_LENS_EFFECT_L                      "Lens Effect"  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_D                      "Something on the glass in front of you."  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_V_OFF                  "Off"  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_VD_OFF                 "Off: a clear lens."  /* Effects > Film Grain / Lens Effect / Off */
+#define OLW_GRAIN_LENS_EFFECT_V_RAIN                 "Rain"  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_VD_RAIN                "Rain: drops on the lens."  /* Effects > Film Grain / Lens Effect / Rain */
+#define OLW_GRAIN_LENS_EFFECT_V_FROST                "Frost"  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_VD_FROST               "Frost: ice creeps in. Running melts it."  /* Effects > Film Grain / Lens Effect / Frost */
+#define OLW_GRAIN_LENS_EFFECT_V_BREATH               "Breath"  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_VD_BREATH              "Breath: it fogs the lens, faster when hurt."  /* Effects > Film Grain / Lens Effect / Breath */
+#define OLW_GRAIN_LENS_EFFECT_V_CRACKS               "Cracks"  /* Effects > Film Grain / Lens Effect */
+#define OLW_GRAIN_LENS_EFFECT_VD_CRACKS              "Cracks: dark veins as your health drops."  /* Effects > Film Grain / Lens Effect / Cracks */
+#define OLW_GRAIN_LENS_STRENGTH_L                    "Lens Strength"  /* Effects > Film Grain / Lens Strength */
+#define OLW_GRAIN_LENS_STRENGTH_D                    "How strong the Lens Effect is."  /* Effects > Film Grain / Lens Strength */
+#define OLW_GRAIN_LENS_STRENGTH_V_LOW                "Low"  /* Effects > Film Grain / Lens Strength */
+#define OLW_GRAIN_LENS_STRENGTH_VD_LOW               "Low: a fainter Lens Effect."  /* Effects > Film Grain / Lens Strength / Low */
+#define OLW_GRAIN_LENS_STRENGTH_V_NORMAL             "Normal"  /* Effects > Film Grain / Lens Strength */
+#define OLW_GRAIN_LENS_STRENGTH_VD_NORMAL            "Normal: the Lens Effect as made."  /* Effects > Film Grain / Lens Strength / Normal */
+#define OLW_GRAIN_LENS_STRENGTH_V_HIGH               "High"  /* Effects > Film Grain / Lens Strength */
+#define OLW_GRAIN_LENS_STRENGTH_VD_HIGH              "High: a stronger Lens Effect."  /* Effects > Film Grain / Lens Strength / High */
 #define OLW_SHADOWS_SHADOWS_L                        "Shadows"  /* Effects > Shadows / Shadows */
 #define OLW_SHADOWS_SHADOWS_D                        "Real-time shadows on or off."  /* Effects > Shadows / Shadows */
 #define OLW_SHADOWS_SHADOWS_V_OFF                    "Off"  /* Effects > Shadows / Shadows */
@@ -1728,6 +1746,7 @@
 #define OLW_DOF_FOG_CUSTOM                           "Only with Custom."  /* R1 */
 #define OLW_DARK_NOPOST                              "PostEffects=0 in SH4Refined.ini."  /* R1 */
 #define OLW_DARK_FIRST                               "Turn Darkness on first."  /* R1 */
+#define OLW_LENS_FIRST                               "Needs Lens Effect on."  /* R1 */
 #define OLW_DROPS_CHANCE_GREY                        "No item has this rarity."  /* R1 */
 #define OLW_FS_LOCKED_ULTRA                          "Ultra: locked for this special filter."  /* R1 */
 #define OLW_T_HEALTH_BARS                            "Health Bars"  /* R1 */
@@ -2573,8 +2592,6 @@
     X('D', OLW_GRAIN_GRAIN_TYPE_VD_VHS, "OLW_GRAIN_GRAIN_TYPE_VD_VHS") \
     X('V', OLW_GRAIN_GRAIN_TYPE_V_SCAN_ROLL, "OLW_GRAIN_GRAIN_TYPE_V_SCAN_ROLL") \
     X('D', OLW_GRAIN_GRAIN_TYPE_VD_SCAN_ROLL, "OLW_GRAIN_GRAIN_TYPE_VD_SCAN_ROLL") \
-    X('V', OLW_GRAIN_GRAIN_TYPE_V_RAIN, "OLW_GRAIN_GRAIN_TYPE_V_RAIN") \
-    X('D', OLW_GRAIN_GRAIN_TYPE_VD_RAIN, "OLW_GRAIN_GRAIN_TYPE_VD_RAIN") \
     X('L', OLW_GRAIN_GRAIN_COLOUR_L, "OLW_GRAIN_GRAIN_COLOUR_L") \
     X('D', OLW_GRAIN_GRAIN_COLOUR_D, "OLW_GRAIN_GRAIN_COLOUR_D") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_STOCK, "OLW_GRAIN_GRAIN_COLOUR_V_STOCK") \
@@ -2589,6 +2606,26 @@
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_AMBER, "OLW_GRAIN_GRAIN_COLOUR_V_AMBER") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_SEPIA, "OLW_GRAIN_GRAIN_COLOUR_V_SEPIA") \
     X('D', OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA, "OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA") \
+    X('L', OLW_GRAIN_LENS_EFFECT_L, "OLW_GRAIN_LENS_EFFECT_L") \
+    X('D', OLW_GRAIN_LENS_EFFECT_D, "OLW_GRAIN_LENS_EFFECT_D") \
+    X('V', OLW_GRAIN_LENS_EFFECT_V_OFF, "OLW_GRAIN_LENS_EFFECT_V_OFF") \
+    X('D', OLW_GRAIN_LENS_EFFECT_VD_OFF, "OLW_GRAIN_LENS_EFFECT_VD_OFF") \
+    X('V', OLW_GRAIN_LENS_EFFECT_V_RAIN, "OLW_GRAIN_LENS_EFFECT_V_RAIN") \
+    X('D', OLW_GRAIN_LENS_EFFECT_VD_RAIN, "OLW_GRAIN_LENS_EFFECT_VD_RAIN") \
+    X('V', OLW_GRAIN_LENS_EFFECT_V_FROST, "OLW_GRAIN_LENS_EFFECT_V_FROST") \
+    X('D', OLW_GRAIN_LENS_EFFECT_VD_FROST, "OLW_GRAIN_LENS_EFFECT_VD_FROST") \
+    X('V', OLW_GRAIN_LENS_EFFECT_V_BREATH, "OLW_GRAIN_LENS_EFFECT_V_BREATH") \
+    X('D', OLW_GRAIN_LENS_EFFECT_VD_BREATH, "OLW_GRAIN_LENS_EFFECT_VD_BREATH") \
+    X('V', OLW_GRAIN_LENS_EFFECT_V_CRACKS, "OLW_GRAIN_LENS_EFFECT_V_CRACKS") \
+    X('D', OLW_GRAIN_LENS_EFFECT_VD_CRACKS, "OLW_GRAIN_LENS_EFFECT_VD_CRACKS") \
+    X('L', OLW_GRAIN_LENS_STRENGTH_L, "OLW_GRAIN_LENS_STRENGTH_L") \
+    X('D', OLW_GRAIN_LENS_STRENGTH_D, "OLW_GRAIN_LENS_STRENGTH_D") \
+    X('V', OLW_GRAIN_LENS_STRENGTH_V_LOW, "OLW_GRAIN_LENS_STRENGTH_V_LOW") \
+    X('D', OLW_GRAIN_LENS_STRENGTH_VD_LOW, "OLW_GRAIN_LENS_STRENGTH_VD_LOW") \
+    X('V', OLW_GRAIN_LENS_STRENGTH_V_NORMAL, "OLW_GRAIN_LENS_STRENGTH_V_NORMAL") \
+    X('D', OLW_GRAIN_LENS_STRENGTH_VD_NORMAL, "OLW_GRAIN_LENS_STRENGTH_VD_NORMAL") \
+    X('V', OLW_GRAIN_LENS_STRENGTH_V_HIGH, "OLW_GRAIN_LENS_STRENGTH_V_HIGH") \
+    X('D', OLW_GRAIN_LENS_STRENGTH_VD_HIGH, "OLW_GRAIN_LENS_STRENGTH_VD_HIGH") \
     X('L', OLW_SHADOWS_SHADOWS_L, "OLW_SHADOWS_SHADOWS_L") \
     X('D', OLW_SHADOWS_SHADOWS_D, "OLW_SHADOWS_SHADOWS_D") \
     X('V', OLW_SHADOWS_SHADOWS_V_OFF, "OLW_SHADOWS_SHADOWS_V_OFF") \
@@ -3467,6 +3504,7 @@
     X('D', OLW_DOF_FOG_CUSTOM, "OLW_DOF_FOG_CUSTOM") \
     X('D', OLW_DARK_NOPOST, "OLW_DARK_NOPOST") \
     X('D', OLW_DARK_FIRST, "OLW_DARK_FIRST") \
+    X('D', OLW_LENS_FIRST, "OLW_LENS_FIRST") \
     X('D', OLW_DROPS_CHANCE_GREY, "OLW_DROPS_CHANCE_GREY") \
     X('D', OLW_FS_LOCKED_ULTRA, "OLW_FS_LOCKED_ULTRA") \
     X('T', OLW_T_HEALTH_BARS, "OLW_T_HEALTH_BARS") \
@@ -3706,6 +3744,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("grain", "Strength", 'v', "") \
     X("grain", "Grain Type", 'v', "") \
     X("grain", "Grain Colour", 'v', "") \
+    X("grain", "Lens Effect", 'v', "") \
+    X("grain", "Lens Strength", 'v', "") \
     X("shadows", "Shadows", 'v', "") \
     X("shadows", "Edge", 'v', "") \
     X("shadows", "Darkness", 'v', "") \
@@ -4080,11 +4120,18 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("grain", "Grain Type", OLW_GRAIN_GRAIN_TYPE_D, OLW_GRAIN_GRAIN_TYPE_V_FILM, OLW_GRAIN_GRAIN_TYPE_VD_FILM) \
     X("grain", "Grain Type", OLW_GRAIN_GRAIN_TYPE_D, OLW_GRAIN_GRAIN_TYPE_V_VHS, OLW_GRAIN_GRAIN_TYPE_VD_VHS) \
     X("grain", "Grain Type", OLW_GRAIN_GRAIN_TYPE_D, OLW_GRAIN_GRAIN_TYPE_V_SCAN_ROLL, OLW_GRAIN_GRAIN_TYPE_VD_SCAN_ROLL) \
-    X("grain", "Grain Type", OLW_GRAIN_GRAIN_TYPE_D, OLW_GRAIN_GRAIN_TYPE_V_RAIN, OLW_GRAIN_GRAIN_TYPE_VD_RAIN) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_STOCK, OLW_GRAIN_GRAIN_COLOUR_VD_STOCK) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_MONO, OLW_GRAIN_GRAIN_COLOUR_VD_MONO) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_SEPIA, OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA) \
+    X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_OFF, OLW_GRAIN_LENS_EFFECT_VD_OFF) \
+    X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_RAIN, OLW_GRAIN_LENS_EFFECT_VD_RAIN) \
+    X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_FROST, OLW_GRAIN_LENS_EFFECT_VD_FROST) \
+    X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_BREATH, OLW_GRAIN_LENS_EFFECT_VD_BREATH) \
+    X("grain", "Lens Effect", OLW_GRAIN_LENS_EFFECT_D, OLW_GRAIN_LENS_EFFECT_V_CRACKS, OLW_GRAIN_LENS_EFFECT_VD_CRACKS) \
+    X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_LOW, OLW_GRAIN_LENS_STRENGTH_VD_LOW) \
+    X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_NORMAL, OLW_GRAIN_LENS_STRENGTH_VD_NORMAL) \
+    X("grain", "Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, OLW_GRAIN_LENS_STRENGTH_V_HIGH, OLW_GRAIN_LENS_STRENGTH_VD_HIGH) \
     X("shadows", "Shadows", OLW_SHADOWS_SHADOWS_D, OLW_SHADOWS_SHADOWS_V_OFF, OLW_SHADOWS_SHADOWS_VD_OFF) \
     X("shadows", "Shadows", OLW_SHADOWS_SHADOWS_D, OLW_SHADOWS_SHADOWS_V_ON, OLW_SHADOWS_SHADOWS_VD_ON) \
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_STOCK, OLW_SHADOWS_EDGE_VD_STOCK) \

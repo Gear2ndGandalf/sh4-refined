@@ -300,7 +300,6 @@
 #define FXN_ROLL_S         1.5f    // seconds for one roll over the screen
 #define FXN_ROLL_GAP0      4.0f    // seconds between rolls: 4 .. 10
 #define FXN_ROLL_GAP1      10.0f
-#define FXN_RAIN_GRAIN     0.6f    // Rain: a faint Fine grain under the drops
 #define FXN_RAIN_GAIN      4.0f    // drops / streaks strength (x level / 255)
 #define FXN_RAIN_DROPS     24
 #define FXN_RAIN_STREAKS   5
@@ -776,8 +775,7 @@ static float FxW(void) { return (float)*(volatile int *)0x5D524C; }
 static float FxH(void) { return (float)*(volatile int *)0x5D5250; }
 
 // ---------------------------------------------------------------- Noise Strength / Noise Type
-static int FxNoiseLayer(int level, int preview);  // v3.26.0: preview 1 = the Screen Effects page (its own rain state)
-static void FxRainDraw(void *dev, float s0, float w, float h, DWORD tick, int preview);
+static int FxNoiseLayer(int level);  // v3.93 LENS: no preview state any more (Rain is a Lens Effect)
 static int GvNoiseOff(void);
 static LONG g_fxNoiseFrame = -1;
 static int FxCutOff(void);
@@ -811,7 +809,7 @@ static int __cdecl NoiseDraw(int type, int level)
         g_fxNoisePendLevel = l, g_fxNoisePendFrame = g_fxFrame;  // v3.69 DF369: drawn by FxNoiseLate (FxSceneFrame)
         return 0;
     }
-    if (type == 1 && g_fxOn && (g_fx[FX_NTYPE] > 0 || g_fx[FX_NCOLOUR] > 0) && !FxCutOff() && FxNoiseLayer(l, 0))
+    if (type == 1 && g_fxOn && (g_fx[FX_NTYPE] > 0 || g_fx[FX_NCOLOUR] > 0) && !FxCutOff() && FxNoiseLayer(l))
         return 0;  // E5 / v3.18.0 N1; v3.22.0 G5 (review V322-001): Cut-scenes Off -> the game's grain in cut-scenes
     return ((int(__cdecl *)(int, int))0x567040)(type, l);
 }
@@ -1837,9 +1835,9 @@ static void FxScanRoll(void *dev, float s0, float w, float h, DWORD tick)
     }
 }
 // E5: a Noise Type layer instead of the game's grain grid (0x432FBE). 1 = drawn; 0 = the stock call draws (nothing
-// of ours could be drawn: logged once). v3.18.0: types 1 Fine, 2 Coarse, 3 Film, 4 VHS, 5 Scan Roll, 6 Rain; Stock (0)
+// of ours could be drawn: logged once). v3.18.0: types 1 Fine, 2 Coarse, 3 Film, 4 VHS, 5 Scan Roll (v3.93 LENS: 6 Rain is lens.inc's); Stock (0)
 // comes here only with a Noise Colour (Refined's replica of the game's grid in that colour); N1 colour shader.
-static int FxNoiseLayer(int level, int preview)
+static int FxNoiseLayer(int level)
 {
     const int nt = (int)g_fx[FX_NTYPE], col = (int)g_fx[FX_NCOLOUR];
     const float s0 = (float)level / 255.0f;
@@ -1847,13 +1845,13 @@ static int FxNoiseLayer(int level, int preview)
     FxSaved sv;
     DWORD tick;
     float w, h;
-    if (nt < 0 || nt > 6 || (nt == 0 && col <= 0) || level <= 0 || !dev) return 0;
+    if (nt < 0 || nt > 5 || (nt == 0 && col <= 0) || level <= 0 || !dev) return 0;
     if (!FxOnBackBuffer(dev)) return 0;
     FxDeviceCheck(dev);
     noise = FxTexture(dev, nt == 4 ? FXX_VHS : col == 2 ? FXX_CNOISE : FXX_NOISE);
     if (nt == 3) atlas = FxTexture(dev, FXX_ATLAS);
     if (!noise || (nt == 3 && !atlas) || (nt == 4 && !FxTexture(dev, FXX_NOISE)) ||
-        (nt == 5 && (!FxTexture(dev, FXX_ROLL))) || (nt == 6 && (!FxTexture(dev, FXX_DROP) || !FxTexture(dev, FXX_STREAK) || !FxTexture(dev, FXX_TRAIL)))) {
+        (nt == 5 && (!FxTexture(dev, FXX_ROLL)))) {
         static int s_logged;
         if (!s_logged++) Log("screen effects: a Noise Type texture is missing: the game's own grain is drawn (logged once)");
         return 0;
@@ -1900,10 +1898,6 @@ static int FxNoiseLayer(int level, int preview)
     case 5:                                                                                           // Scan Roll
         FxGrain(dev, noise, s0 * FXN_FINE_GAIN, FXN_FINE_PX, tick, 0x505u);
         FxScanRoll(dev, s0, w, h, tick);
-        break;
-    case 6:                                                                                           // Rain
-        FxGrain(dev, noise, s0 * FXN_FINE_GAIN * FXN_RAIN_GRAIN, FXN_FINE_PX, tick, 0x606u);
-        FxRainDraw(dev, s0, w, h, tick, preview);  // v3.26.0: rain on glass (rain.inc)
         break;
     }
     g_fxNCol = 0;
@@ -1954,6 +1948,9 @@ static void FxUnpauseNote(void)
 }
 static void TpClockTick(void);  // v3.62 TS362 (Issue 4): the footprints' play clock (below, with the footprints)
 static void SkSceneDraw(void);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key's flash, over the filtered scene)
+static void LensFrame(void);    // v3.93 LENS: lens.inc: the Lens Effect, under the filter
+static void LensOver(int p);    // ... its warm parts over Thermal Vision (-1: the scene, 1: the preview)
+static void LensPreview(int f); // ... on the Effects pages
 static void FxNoiseLate(void)  // v3.69 DF369: the grain deferred by NoiseDraw, before Item Shine's neighbours' filter pass
 {
     if (g_fxNoisePendFrame != g_fxFrame) {
@@ -1962,7 +1959,7 @@ static void FxNoiseLate(void)  // v3.69 DF369: the grain deferred by NoiseDraw, 
     }
     g_fxNoisePendFrame = -1;
     __try {
-        if (!FxNoiseLayer(g_fxNoisePendLevel, 0)) ((int(__cdecl *)(int, int))0x567040)(1, g_fxNoisePendLevel);  // (as NoiseDraw's fallback)
+        if (!FxNoiseLayer(g_fxNoisePendLevel)) ((int(__cdecl *)(int, int))0x567040)(1, g_fxNoisePendLevel);  // (as NoiseDraw's fallback)
         if (!g_fxNoiseLateN++) Log("screen effects: the Noise Type layer is drawn after Echo, the fog, the trail and the shine (v3.69; [ScreenEffects] NoiseLate=0 = v3.68's order)");
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_fxNoiseLateKey = 0;
@@ -1979,6 +1976,7 @@ static void FxSceneFrame(void)
     if (g_fx[FX_FILTER] <= 0) {  // no filter: only the clean grabs (PreviewKey; a pause preview is not needed)
         if (capture) g_fxCopyLook = -1, FxCaptureClean(), PvCapture();  // v3.56 PV356: + the look layers (preview.inc)
         else FxPreviewKeyFrame();
+        LensFrame();  // v3.93 LENS: after the clean grabs
         PpScene(capture);  // v3.43 PP343
         if (!capture) SkSceneDraw();  // v3.62 SK362: the key's flash (never into the overlay copy)
         return;
@@ -1998,19 +1996,22 @@ static void FxSceneFrame(void)
         const int on = FxSceneGate();
         FxCaptureClean();
         PvCapture();  // v3.56 PV356: the pause's look layers for the Effects page (the clean frame is drawn back; preview.inc)
+        LensFrame();  // v3.93 LENS: the copy keeps it, the clean grabs above do not have it
         PpScene(1);  // v3.43 PP343: the copy keeps them too
         if (on && FxPass(1)) {  // review V322-007: only a drawn filter marks the copy (else 0x55AC29's fallback runs and
             InterlockedExchange(&g_fxCapScene, g_fxFrame);  // the copy stays clean: the v3.18 overlay rules filter it)
             g_fxCopyLook = (int)g_fx[FX_FILTER];
+            LensOver(-1);  // v3.93 LENS
         } else {
             g_fxCopyLook = -1;
         }
         return;
     }
     FxPreviewKeyFrame();  // v3.22.0 (item 3a): a PreviewKey press grabs this frame, still clean (before the filter)
+    LensFrame();  // v3.93 LENS
     PpScene(0);  // v3.43 PP343
     FxUnpauseNote();  // v3.61 TS361 (QA 9)
-    if (FxSceneGate()) FxPass(1);
+    if (FxSceneGate() && FxPass(1)) LensOver(-1);  // v3.93 LENS: + LensOver
     SkSceneDraw();  // v3.62 SK362: the Spirit Vision key's flash, after the filter and its bodies (before Item Shine and the HUD)
 }
 
@@ -2029,7 +2030,8 @@ typedef HRESULT(STDMETHODCALLTYPE *FxRtSurf_t)(void *, UINT, UINT, DWORD, DWORD,
 typedef HRESULT(STDMETHODCALLTYPE *FxCopyRects_t)(void *, void *, const RECT *, UINT, void *, const POINT *);
 typedef HRESULT(STDMETHODCALLTYPE *FxSurfLock_t)(void *, FxLockRect8 *, const RECT *, DWORD);
 typedef HRESULT(STDMETHODCALLTYPE *FxSurfUnlock_t)(void *);
-#include "rain.inc"  // v3.26.0: Noise Type Rain on glass (needs the typedefs above; called from FxNoiseLayer)
+#include "rain.inc"  // v3.26.0: Rain on glass (needs the typedefs above; v3.93 LENS: called from lens.inc)
+#include "lens.inc"  // v3.93 LENS: the Lens Effect (Rain, Frost, Breath, Cracks)
 static char g_fxPrevPath[MAX_PATH];
 static int g_fxPrevCapture, g_fxPrevHook, g_fxPrevFailed, g_fxPrevCaptured;
 static void *g_fxPrevTex, *g_fxPrevDev;
@@ -2569,9 +2571,10 @@ static void __cdecl FxBackdropFilter(void)
         if (!PvPageEnv()) DofFxPreview();  // v3.86 PV: not on the Environment pages  // v3.44 DF344: the depth of field first (in play it runs before every other effect too)
         PpPreview();  // v3.43 PP343: bloom / grading / lens (the lens at full strength) before the noise and the filter
     }
-    if (FxPageShown() ? !PvPageEnv() : PvLeaveFilter() > 0) FxPreviewNoise();  // v3.86 PV: no grain on the Environment pages
+    if (FxPageShown() ? !PvPageEnv() : PvLeaveFilter() > 0) FxPreviewNoise(), LensPreview(FxPageShown() ? PvPageFilter() : PvLeaveFilter());  // v3.86 PV: no grain on the Environment pages  // v3.93 LENS
     if (FxPageShown() ? PvPageFilter() != 0 : PvLeaveFilter() > 0) FxPass(0);  // v3.86 PV: there only a special filter the row changes
     if (!g_fxFading) PvPageDraw(0);  // v3.56 PV356 (issue 2, improvement 19): Thermal's heat / Spirit Vision's ghosts and fires over it (preview.inc)  // v3.72 PVF: once opaque
+    LensOver(1);  // v3.93 LENS
     if (FxPageShown()) FxPanels();  // v3.22.0 (item 16)  // v3.77 LVF377: not on the page being left
     if (!s_logged++) Log("screen effects: the Screen Effects preview filter runs under the page text (0x526A53, %s)",
                          g_fxPrevDrew ? "preview picture" : "the stock hallway");
@@ -2842,7 +2845,7 @@ static void FxPreviewNoise(void)
     int l = 48 * kHalves[s >= 0 && s < 4 ? s : 1] / 2;
     if (*(volatile BYTE *)0x1091AE4 == 0 || g_fx[FX_FILTER] == FXF_GHOST || g_fxNoiseFrame == g_fxFrame) return;
     if (l > 255) l = 255;
-    if ((g_fx[FX_NTYPE] > 0 || g_fx[FX_NCOLOUR] > 0) && FxNoiseLayer(l, 1)) return;
+    if ((g_fx[FX_NTYPE] > 0 || g_fx[FX_NCOLOUR] > 0) && FxNoiseLayer(l)) return;
     __try {
         if (((int(__cdecl *)(int))0x5736D0)((int)0xF000F1DF))  // the grain file is resident (0x567040 does not check)
             ((int(__cdecl *)(int, int))0x567040)(1, l);
@@ -6696,6 +6699,7 @@ static void ScreenFxInstall(void)
     const int n = (int)(sizeof kVa / sizeof kVa[0]);
     int i, k, v, legacyColour = 0;
     char buf[32];
+    LensOldIni();  // v3.93 LENS: NoiseType=Rain of v3.91 and earlier becomes LensEffect=Rain (fxrows.inc; before the loop reads the key)
     for (k = 0; k < FX_N; ++k) {  // [ScreenEffects] (unknown text = the game's look)
         IniStr("ScreenEffects", kFxIniKey[k], buf, sizeof buf);
         for (v = kFxCount[k] - 1; v >= 0 && _stricmp(buf, kFxName[k][v]); --v) {}
@@ -6704,6 +6708,7 @@ static void ScreenFxInstall(void)
             if (!g_iniFallback) WritePrivateProfileStringA("ScreenEffects", "Filter", kFxName[FX_FILTER][FXF_NVMONO], g_iniPath);
             Log("screen effects: [ScreenEffects] Filter=Noir (removed) is now Night Vision Mono");
         }
+        if (v < 0 && k == FX_NTYPE && !_stricmp(buf, "Rain")) v = 1;  // v3.93 LENS: Fine (only when the ini could not be written)
         if (v < 0 && k == FX_NTYPE && !_stricmp(buf, "Colour")) {  // v3.18.0: Colour is a Noise Colour now
             v = 1;  // Fine
             legacyColour = 1;

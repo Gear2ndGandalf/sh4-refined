@@ -231,6 +231,8 @@
 [ScreenEffects] Grading
 [ScreenEffects] Lantern
 [ScreenEffects] Lens
+[ScreenEffects] LensEffect
+[ScreenEffects] LensStrength
 [ScreenEffects] NoiseColour
 [ScreenEffects] NoiseStrength
 [ScreenEffects] NoiseType
