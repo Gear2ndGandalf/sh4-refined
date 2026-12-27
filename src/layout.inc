@@ -44,7 +44,8 @@ typedef char OlIdsFit[LP_MAX <= 50 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1]
 // v3.81.1: + MSG_V64 + 0 .. 111 (that block was never used: 256 -> 368). v3.81.0 handed out more than 256 texts (the units
 // outside this file pool their words too) and every text past the end showed text 0 (the Monitor row's grey line).
 // v3.91 LANT: + MSG_V91 + 0 .. 31 (368 -> 400: the lantern's seven texts left 3 free)
-#define OL4_N 400
+// v3.94.0 MENU: MSG_V91 + 0 .. 63 (400 -> 432: Eileen's Body left 4 free)
+#define OL4_N 432
 #define OL4_LOW 192  // MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63: one run of ids
 #define OL4_MID 256  // MSG_V65 + 256 .. 319
 #define OL4_TOP 368  // MSG_V64 + 0 .. 111; from here MSG_V91
@@ -367,6 +368,11 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_HB_BACK: *a = HyIn3; break;
     case OLS_HB_DOWN: *a = HyIn4; break;
     case OLS_HB_NEAR: *a = HyIn5; break;
+    case OLS_EB_BODY: *a = EyIn0; break;  // v3.94.0 MENU: Room 302 > Eileen's Body (ebody_rows.inc, the Room 302 origin page)
+    case OLS_EB_HEAD: *a = EyIn1; break;
+    case OLS_EB_EYE: *a = EyIn2; break;
+    case OLS_EB_AHEAD: *a = EyIn3; break;
+    case OLS_EB_FEEL: *a = EyIn4; break;
     case OLS_CUTSIDES: *a = WsSidesIn; break;  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc, the Presentation origin page)
     // v3.63.3 HW3633: OLS_HUDW (HUD Width, hudbox.inc HwIn) removed: the row is hidden
     // v3.65 RZ365A: the Randomizer round's rows (W-R's One Weapon Mode and action inputs, W-E's two cheats)

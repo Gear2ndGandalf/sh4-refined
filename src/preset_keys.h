@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 294
+#define PK_N 299
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -204,6 +204,11 @@ static const PkKey kPkKeys[PK_N] = {
     { "RandomizerItems", "Torch", PKV_WEIGHT, PK_LIVE, 0, 0, 0 },
     { "RandomizerItems", "WineBottle", PKV_WEIGHT, PK_LIVE, 0, 0, 0 },
     { "RandomizerItems", "Wood3", PKV_WEIGHT, PK_LIVE, 0, 0, 0 },
+    { "Room302", "EileenBody", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "Room302", "EileenCameraAhead", PKV_ENUM, PK_NEXT_START, "|0|5|10|15|20|30|40|", 0, 0 },
+    { "Room302", "EileenEyeHeight", PKV_ENUM, PK_NEXT_START, "|Game|282|292|302|312|322|332|342|352|360|", 0, 0 },
+    { "Room302", "EileenFeel", PKV_ENUM, PK_NEXT_START, "|0|0.25|0.5|0.75|1|1.25|1.5|1.75|2|", 0, 0 },
+    { "Room302", "EileenHideHead", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Room302", "HenryBody", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Room302", "HenryBodyBack", PKV_ENUM, PK_NEXT_START, "|0|5|10|15|20|30|40|", 0, 0 },
     { "Room302", "HenryBodyDown", PKV_ENUM, PK_NEXT_START, "|-10|-5|0|5|10|20|", 0, 0 },

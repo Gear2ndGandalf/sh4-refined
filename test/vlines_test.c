@@ -13,7 +13,7 @@
 #include "../src/ol_words.h"
 #include "../src/vlines_sim.h"
 
-#define VL_ROWS 150  // as src\vlines.inc  // v3.80 L0: 120 -> 140  // v3.62 HY362: 100 -> 120
+#define VL_ROWS 170  // as src\vlines.inc  // v3.94.0 MENU: 150 -> 170  // v3.80 L0: 120 -> 140  // v3.62 HY362: 100 -> 120
 #define VL_VMAX 16
 
 static int g_fail, g_n;

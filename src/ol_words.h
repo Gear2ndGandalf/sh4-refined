@@ -295,6 +295,8 @@
 #define OLW_ROOM302_WALK_SPEED_V_1_2                 "1.2"  /* Controls > Room 302 / Walk Speed */
 #define OLW_ROOM302_HENRY_S_BODY_L                   "Henry's Body"  /* Controls > Room 302 / Henry's Body */
 #define OLW_ROOM302_HENRY_S_BODY_D                   "Henry's own body when you look down."  /* Controls > Room 302 / Henry's Body */
+#define OLW_ROOM302_EILEEN_S_BODY_L                  "Eileen's Body"  /* Controls > Room 302 / Eileen's Body */
+#define OLW_ROOM302_EILEEN_S_BODY_D                  "Eileen's own body when you look down."  /* Controls > Room 302 / Eileen's Body */
 #define OLW_HENRYBODY_SHOW_BODY_L                    "Show Body"  /* Room 302 > Henry's Body / Show Body */
 #define OLW_HENRYBODY_SHOW_BODY_D                    "Henry's body when you look down."  /* Room 302 > Henry's Body / Show Body */
 #define OLW_HENRYBODY_SHOW_BODY_V_OFF                "Off"  /* Room 302 > Henry's Body / Show Body */
@@ -342,6 +344,51 @@
 #define OLW_HENRYBODY_NEAR_CLIP_V_12                 "12"  /* Room 302 > Henry's Body / Near Clip */
 #define OLW_HENRYBODY_NEAR_CLIP_V_20                 "20"  /* Room 302 > Henry's Body / Near Clip */
 #define OLW_HENRYBODY_NEAR_CLIP_V_30                 "30"  /* Room 302 > Henry's Body / Near Clip */
+#define OLW_EILEENBODY_SHOW_BODY_L                   "Show Body"  /* Room 302 > Eileen's Body / Show Body */
+#define OLW_EILEENBODY_SHOW_BODY_D                   "Her body in first person."  /* Room 302 > Eileen's Body / Show Body */
+#define OLW_EILEENBODY_SHOW_BODY_V_OFF               "Off"  /* Room 302 > Eileen's Body / Show Body */
+#define OLW_EILEENBODY_SHOW_BODY_VD_OFF              "Off: no body, as in the game."  /* Room 302 > Eileen's Body / Show Body / Off */
+#define OLW_EILEENBODY_SHOW_BODY_V_ON                "On"  /* Room 302 > Eileen's Body / Show Body */
+#define OLW_EILEENBODY_SHOW_BODY_VD_ON               "On: you see her body walk beneath you."  /* Room 302 > Eileen's Body / Show Body / On */
+#define OLW_EILEENBODY_HIDE_HEAD_L                   "Hide Head"  /* Room 302 > Eileen's Body / Hide Head */
+#define OLW_EILEENBODY_HIDE_HEAD_D                   "Keeps her head and hair out of view."  /* Room 302 > Eileen's Body / Hide Head */
+#define OLW_EILEENBODY_HIDE_HEAD_V_OFF               "Off"  /* Room 302 > Eileen's Body / Hide Head */
+#define OLW_EILEENBODY_HIDE_HEAD_VD_OFF              "Off: her head is drawn too."  /* Room 302 > Eileen's Body / Hide Head / Off */
+#define OLW_EILEENBODY_HIDE_HEAD_V_ON                "On"  /* Room 302 > Eileen's Body / Hide Head */
+#define OLW_EILEENBODY_HIDE_HEAD_VD_ON               "On: her head is not drawn."  /* Room 302 > Eileen's Body / Hide Head / On */
+#define OLW_EILEENBODY_EYE_HEIGHT_L                  "Eye Height"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_D                  "Camera height. Her eyes are at 322."  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_GAME             "Game"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_VD_GAME            "Game: the game's own 300."  /* Room 302 > Eileen's Body / Eye Height / Game */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_282              "282"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_292              "292"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_302              "302"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_312              "312"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_322              "322"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_332              "332"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_342              "342"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_352              "352"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_EYE_HEIGHT_V_360              "360"  /* Room 302 > Eileen's Body / Eye Height */
+#define OLW_EILEENBODY_CAMERA_AHEAD_L                "Camera Ahead"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_D                "Moves the view ahead. A wall stops it."  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_0              "0"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_5              "5"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_10             "10"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_15             "15"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_20             "20"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_30             "30"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_AHEAD_V_40             "40"  /* Room 302 > Eileen's Body / Camera Ahead */
+#define OLW_EILEENBODY_CAMERA_FEEL_L                 "Camera Feel"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_D                 "Weight from her steps and turns. 0 is stock."  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_0               "0"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_0_25            "0.25"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_0_5             "0.5"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_0_75            "0.75"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_1               "1"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_1_25            "1.25"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_1_5             "1.5"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_1_75            "1.75"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_CAMERA_FEEL_V_2               "2"  /* Room 302 > Eileen's Body / Camera Feel */
 #define OLW_INTERFACE_LANGUAGE_L                     "Language"  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_D                     "Language of the game's text."  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_V_ENGLISH             "English"  /* Interface / Language */
@@ -519,7 +566,7 @@
 #define OLW_SOUND_SFX_VOLUME_L                       "SFX Volume"  /* Sound / SFX Volume */
 #define OLW_SOUND_SFX_VOLUME_D                       "Sound effects volume."  /* Sound / SFX Volume */
 #define OLW_SOUND_VOICE_VOLUME_L                     "Voice Volume"  /* Sound / Voice Volume */
-#define OLW_SOUND_VOICE_VOLUME_D                     "Henry's and Eileen's voices in play, not cut-scenes."  /* Sound / Voice Volume */
+#define OLW_SOUND_VOICE_VOLUME_D                     "Voices, talks and radio in play. Not cut-scenes."  /* Sound / Voice Volume */
 #define OLW_SOUND_VOICE_VOLUME_VD_100                "100 %: voices as the game plays them."  /* Sound / Voice Volume / 100 % */
 #define OLW_SOUND_ROOM_REVERB_L                      "Room Reverb"  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_D                      "The game's own room echo, off in the PC port."  /* Sound / Room Reverb */
@@ -1630,6 +1677,8 @@
 #define OLW_R302_NA                                  "Not available. See SH4Refined.log."  /* R1 */
 #define OLW_HB_NEEDS_PE                              "Needs Playable Eileen 1.26 or later."  /* R1 */
 #define OLW_HB_HANDOVER                              "Off in Playable Eileen's ini: [Room302] HandOver."  /* R1 */
+#define OLW_EB_OLD_PE                                "Needs a newer Playable Eileen."  /* R1 */
+#define OLW_EB_PE_DOES                               "Playable Eileen does this itself."  /* R1 */
 #define OLW_CAM_PE                                   "Playable Eileen's camera menu has it."  /* R1 */
 #define OLW_CAM_V_PE                                 "Eileen"  /* R1 */
 #define OLW_CAM_V_NA                                 "Unavailable"  /* R1 */
@@ -1660,6 +1709,7 @@
 #define OLW_BACK_CAMERA                              "Back to Camera."  /* R4 */
 #define OLW_T_HENRYBODY                              "Henry's Body"  /* R4 */
 #define OLW_BACK_ROOM_302                            "Back to Room 302."  /* R4 */
+#define OLW_T_EILEENBODY                             "Eileen's Body"  /* R4 */
 #define OLW_MENUS_L                                  "Menus"  /* R4 */
 #define OLW_MENUS_D                                  "The pause list, the menu font and the start-up."  /* R4 */
 #define OLW_GRAIN_SWITCH_D                           "Grain on or off. Settings: Effects > Film Grain."  /* R4 */
@@ -2053,6 +2103,8 @@
     X('V', OLW_ROOM302_WALK_SPEED_V_1_2, "OLW_ROOM302_WALK_SPEED_V_1_2") \
     X('L', OLW_ROOM302_HENRY_S_BODY_L, "OLW_ROOM302_HENRY_S_BODY_L") \
     X('D', OLW_ROOM302_HENRY_S_BODY_D, "OLW_ROOM302_HENRY_S_BODY_D") \
+    X('L', OLW_ROOM302_EILEEN_S_BODY_L, "OLW_ROOM302_EILEEN_S_BODY_L") \
+    X('D', OLW_ROOM302_EILEEN_S_BODY_D, "OLW_ROOM302_EILEEN_S_BODY_D") \
     X('L', OLW_HENRYBODY_SHOW_BODY_L, "OLW_HENRYBODY_SHOW_BODY_L") \
     X('D', OLW_HENRYBODY_SHOW_BODY_D, "OLW_HENRYBODY_SHOW_BODY_D") \
     X('V', OLW_HENRYBODY_SHOW_BODY_V_OFF, "OLW_HENRYBODY_SHOW_BODY_V_OFF") \
@@ -2100,6 +2152,51 @@
     X('V', OLW_HENRYBODY_NEAR_CLIP_V_12, "OLW_HENRYBODY_NEAR_CLIP_V_12") \
     X('V', OLW_HENRYBODY_NEAR_CLIP_V_20, "OLW_HENRYBODY_NEAR_CLIP_V_20") \
     X('V', OLW_HENRYBODY_NEAR_CLIP_V_30, "OLW_HENRYBODY_NEAR_CLIP_V_30") \
+    X('L', OLW_EILEENBODY_SHOW_BODY_L, "OLW_EILEENBODY_SHOW_BODY_L") \
+    X('D', OLW_EILEENBODY_SHOW_BODY_D, "OLW_EILEENBODY_SHOW_BODY_D") \
+    X('V', OLW_EILEENBODY_SHOW_BODY_V_OFF, "OLW_EILEENBODY_SHOW_BODY_V_OFF") \
+    X('D', OLW_EILEENBODY_SHOW_BODY_VD_OFF, "OLW_EILEENBODY_SHOW_BODY_VD_OFF") \
+    X('V', OLW_EILEENBODY_SHOW_BODY_V_ON, "OLW_EILEENBODY_SHOW_BODY_V_ON") \
+    X('D', OLW_EILEENBODY_SHOW_BODY_VD_ON, "OLW_EILEENBODY_SHOW_BODY_VD_ON") \
+    X('L', OLW_EILEENBODY_HIDE_HEAD_L, "OLW_EILEENBODY_HIDE_HEAD_L") \
+    X('D', OLW_EILEENBODY_HIDE_HEAD_D, "OLW_EILEENBODY_HIDE_HEAD_D") \
+    X('V', OLW_EILEENBODY_HIDE_HEAD_V_OFF, "OLW_EILEENBODY_HIDE_HEAD_V_OFF") \
+    X('D', OLW_EILEENBODY_HIDE_HEAD_VD_OFF, "OLW_EILEENBODY_HIDE_HEAD_VD_OFF") \
+    X('V', OLW_EILEENBODY_HIDE_HEAD_V_ON, "OLW_EILEENBODY_HIDE_HEAD_V_ON") \
+    X('D', OLW_EILEENBODY_HIDE_HEAD_VD_ON, "OLW_EILEENBODY_HIDE_HEAD_VD_ON") \
+    X('L', OLW_EILEENBODY_EYE_HEIGHT_L, "OLW_EILEENBODY_EYE_HEIGHT_L") \
+    X('D', OLW_EILEENBODY_EYE_HEIGHT_D, "OLW_EILEENBODY_EYE_HEIGHT_D") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_GAME, "OLW_EILEENBODY_EYE_HEIGHT_V_GAME") \
+    X('D', OLW_EILEENBODY_EYE_HEIGHT_VD_GAME, "OLW_EILEENBODY_EYE_HEIGHT_VD_GAME") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_282, "OLW_EILEENBODY_EYE_HEIGHT_V_282") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_292, "OLW_EILEENBODY_EYE_HEIGHT_V_292") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_302, "OLW_EILEENBODY_EYE_HEIGHT_V_302") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_312, "OLW_EILEENBODY_EYE_HEIGHT_V_312") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_322, "OLW_EILEENBODY_EYE_HEIGHT_V_322") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_332, "OLW_EILEENBODY_EYE_HEIGHT_V_332") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_342, "OLW_EILEENBODY_EYE_HEIGHT_V_342") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_352, "OLW_EILEENBODY_EYE_HEIGHT_V_352") \
+    X('V', OLW_EILEENBODY_EYE_HEIGHT_V_360, "OLW_EILEENBODY_EYE_HEIGHT_V_360") \
+    X('L', OLW_EILEENBODY_CAMERA_AHEAD_L, "OLW_EILEENBODY_CAMERA_AHEAD_L") \
+    X('D', OLW_EILEENBODY_CAMERA_AHEAD_D, "OLW_EILEENBODY_CAMERA_AHEAD_D") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_0, "OLW_EILEENBODY_CAMERA_AHEAD_V_0") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_5, "OLW_EILEENBODY_CAMERA_AHEAD_V_5") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_10, "OLW_EILEENBODY_CAMERA_AHEAD_V_10") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_15, "OLW_EILEENBODY_CAMERA_AHEAD_V_15") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_20, "OLW_EILEENBODY_CAMERA_AHEAD_V_20") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_30, "OLW_EILEENBODY_CAMERA_AHEAD_V_30") \
+    X('V', OLW_EILEENBODY_CAMERA_AHEAD_V_40, "OLW_EILEENBODY_CAMERA_AHEAD_V_40") \
+    X('L', OLW_EILEENBODY_CAMERA_FEEL_L, "OLW_EILEENBODY_CAMERA_FEEL_L") \
+    X('D', OLW_EILEENBODY_CAMERA_FEEL_D, "OLW_EILEENBODY_CAMERA_FEEL_D") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_0, "OLW_EILEENBODY_CAMERA_FEEL_V_0") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_0_25, "OLW_EILEENBODY_CAMERA_FEEL_V_0_25") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_0_5, "OLW_EILEENBODY_CAMERA_FEEL_V_0_5") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_0_75, "OLW_EILEENBODY_CAMERA_FEEL_V_0_75") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_1, "OLW_EILEENBODY_CAMERA_FEEL_V_1") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_1_25, "OLW_EILEENBODY_CAMERA_FEEL_V_1_25") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_1_5, "OLW_EILEENBODY_CAMERA_FEEL_V_1_5") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_1_75, "OLW_EILEENBODY_CAMERA_FEEL_V_1_75") \
+    X('V', OLW_EILEENBODY_CAMERA_FEEL_V_2, "OLW_EILEENBODY_CAMERA_FEEL_V_2") \
     X('L', OLW_INTERFACE_LANGUAGE_L, "OLW_INTERFACE_LANGUAGE_L") \
     X('D', OLW_INTERFACE_LANGUAGE_D, "OLW_INTERFACE_LANGUAGE_D") \
     X('V', OLW_INTERFACE_LANGUAGE_V_ENGLISH, "OLW_INTERFACE_LANGUAGE_V_ENGLISH") \
@@ -3388,6 +3485,8 @@
     X('D', OLW_R302_NA, "OLW_R302_NA") \
     X('D', OLW_HB_NEEDS_PE, "OLW_HB_NEEDS_PE") \
     X('D', OLW_HB_HANDOVER, "OLW_HB_HANDOVER") \
+    X('D', OLW_EB_OLD_PE, "OLW_EB_OLD_PE") \
+    X('D', OLW_EB_PE_DOES, "OLW_EB_PE_DOES") \
     X('D', OLW_CAM_PE, "OLW_CAM_PE") \
     X('V', OLW_CAM_V_PE, "OLW_CAM_V_PE") \
     X('V', OLW_CAM_V_NA, "OLW_CAM_V_NA") \
@@ -3418,6 +3517,7 @@
     X('D', OLW_BACK_CAMERA, "OLW_BACK_CAMERA") \
     X('T', OLW_T_HENRYBODY, "OLW_T_HENRYBODY") \
     X('D', OLW_BACK_ROOM_302, "OLW_BACK_ROOM_302") \
+    X('T', OLW_T_EILEENBODY, "OLW_T_EILEENBODY") \
     X('L', OLW_MENUS_L, "OLW_MENUS_L") \
     X('D', OLW_MENUS_D, "OLW_MENUS_D") \
     X('D', OLW_GRAIN_SWITCH_D, "OLW_GRAIN_SWITCH_D") \
@@ -3577,6 +3677,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("steering", "Camera > Steering", "camera") \
     X("room302", "Controls > Room 302", "controls") \
     X("henrybody", "Room 302 > Henry's Body", "room302") \
+    X("eileenbody", "Room 302 > Eileen's Body", "room302") \
     X("interface", "Interface", "") \
     X("subtitles", "Interface > Subtitles", "interface") \
     X("pause", "Interface > Pause Menu", "interface") \
@@ -3603,7 +3704,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("healthbars", "HUD > Health Bars", "hud") \
     X("hud", "Interface > HUD", "interface") \
     X("hudcolours", "HUD > Colours", "hud") \
-    X("free25", "Unused", "gameplay") \
     X("free26", "Unused", "gameplay") \
     X("free29", "Unused", "gameplay") \
     X("free30", "Unused", "gameplay") \
@@ -3676,12 +3776,18 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("room302", "Turn or Strafe", 'v', "") \
     X("room302", "Walk Speed", 'v', "") \
     X("room302", "Henry's Body", 'f', "henrybody") \
+    X("room302", "Eileen's Body", 'f', "eileenbody") \
     X("henrybody", "Show Body", 'v', "") \
     X("henrybody", "Hide Head", 'v', "") \
     X("henrybody", "Eye Height", 'v', "") \
     X("henrybody", "Camera Ahead", 'v', "") \
     X("henrybody", "Body Down", 'v', "") \
     X("henrybody", "Near Clip", 'v', "") \
+    X("eileenbody", "Show Body", 'v', "") \
+    X("eileenbody", "Hide Head", 'v', "") \
+    X("eileenbody", "Eye Height", 'v', "") \
+    X("eileenbody", "Camera Ahead", 'v', "") \
+    X("eileenbody", "Camera Feel", 'v', "") \
     X("interface", "Language", 'v', "") \
     X("interface", "Health Gauge", 'v', "") \
     X("interface", "Item Icons", 'v', "") \
@@ -3944,6 +4050,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("henrybody", "Hide Head", OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_HIDE_HEAD_V_ON, OLW_HENRYBODY_HIDE_HEAD_VD_ON) \
     X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_D, OLW_HENRYBODY_EYE_HEIGHT_V_GAME, OLW_HENRYBODY_EYE_HEIGHT_VD_GAME) \
     X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_D, OLW_HENRYBODY_NEAR_CLIP_V_GAME, OLW_HENRYBODY_NEAR_CLIP_VD_GAME) \
+    X("eileenbody", "Show Body", OLW_EILEENBODY_SHOW_BODY_D, OLW_EILEENBODY_SHOW_BODY_V_OFF, OLW_EILEENBODY_SHOW_BODY_VD_OFF) \
+    X("eileenbody", "Show Body", OLW_EILEENBODY_SHOW_BODY_D, OLW_EILEENBODY_SHOW_BODY_V_ON, OLW_EILEENBODY_SHOW_BODY_VD_ON) \
+    X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_OFF, OLW_EILEENBODY_HIDE_HEAD_VD_OFF) \
+    X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_ON, OLW_EILEENBODY_HIDE_HEAD_VD_ON) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_D, OLW_EILEENBODY_EYE_HEIGHT_V_GAME, OLW_EILEENBODY_EYE_HEIGHT_VD_GAME) \
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS, OLW_INTERFACE_HEALTH_GAUGE_VD_ALWAYS) \
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_AUTO_HIDE, OLW_INTERFACE_HEALTH_GAUGE_VD_AUTO_HIDE) \
     X("interface", "Item Icons", OLW_INTERFACE_ITEM_ICONS_D, OLW_INTERFACE_ITEM_ICONS_V_ALWAYS, OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS) \
@@ -4383,6 +4494,16 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_12, 0) \
     X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_20, 0) \
     X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_30, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_GAME, OLW_EILEENBODY_EYE_HEIGHT_VD_GAME) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_282, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_292, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_302, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_312, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_322, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_332, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_342, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_352, 0) \
+    X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_V_360, 0) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_WHITE, OLW_SUBTITLES_COLOUR_VD_WHITE) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_YELLOW, 0) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_CYAN, 0) \

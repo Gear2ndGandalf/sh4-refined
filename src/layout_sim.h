@@ -46,7 +46,8 @@ enum {
     LP_HEALTHBARS,   // 22 HUD > Health Bars (slot 1; HUD is slot 0)  // v3.86 U6: was Interface > Health Bars  // v3.83 HB: was LP_FREE22 (unused; was Item Types > Supplies)
     LP_RARITY,       // 23 Chances > Item Rarity (was Items > Supply Weights)
     LP_FOG,          // 24 Effects > Environment > Fog (slot 0; Environment is slot 2)  // v3.84 PAGE: was LP_FREE24 (unused)
-    LP_FREE25, LP_FREE26,
+    LP_EBODY,        // 25 Room 302 > Eileen's Body (slot 1; Room 302 is slot 0)  // v3.94.0 MENU: was LP_FREE25 (unused)
+    LP_FREE26,
     LP_HUD,          // 27 Interface > HUD (slot 0; Interface is slot 2)  // v3.86 U6: was LP_FREE27 (unused)
     LP_HUDCOL,       // 28 HUD > Colours (slot 1; HUD is slot 0)          // v3.86 U6: was LP_FREE28 (unused)
     LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
@@ -213,6 +214,7 @@ enum {
     OLS_CUTSIDES,  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc WsSidesIn, on the Presentation origin page)  // v3.62 MERGE: right after OLS_CUTVIEW (WS362's note), then SK362's and HY362's sources
     OLS_SPKEY, OLS_SPDUR, OLS_SPCOOL,  // v3.62 SK362: Gameplay > Powers > Spirit Key / Duration / Cooldown (spiritkey.inc, the Special origin page)
     OLS_HB_BODY, OLS_HB_HEAD, OLS_HB_EYE, OLS_HB_BACK, OLS_HB_DOWN, OLS_HB_NEAR,  // v3.62 HY362: Henry's Body (hbody.inc HyIn0 .. 5, on OP_R302)
+    OLS_EB_BODY, OLS_EB_HEAD, OLS_EB_EYE, OLS_EB_AHEAD, OLS_EB_FEEL,  // v3.94.0 MENU: Eileen's Body (ebody_rows.inc EyIn0 .. 4)
     // v3.63.3 HW3633: OLS_HUDW (v3.63 HW363, the last source) removed: HUD Width is hidden, every source must be placed once
     // v3.65 RZ365A: One Weapon Mode on Item Types and on Supply Weights (one setting, two rows: W-R's RzInOneWpn), the action
     // rows (W-R's RzInRollNow; v3.77.1: the two Roll Weights rows are gone), Combat > Unbreakable (W-E's UbIn) and Items > Discard Broken
@@ -357,11 +359,17 @@ static const OlRowDef kOlR302[] = {
     OLV_M(OLS_LEFTRIGHT, "room302", "Turn or Strafe"),  // the stock First Person Movement record (cfg+0x17)  // v3.57 OLP1
     OLV(OLS_R3_WALK, "room302", "Walk Speed"),
     OLF(LP_HBODY, OLW_ROOM302_HENRY_S_BODY_L, OLW_ROOM302_HENRY_S_BODY_D, "room302", "Henry's Body"),  // v3.62 HY362
+    OLF(LP_EBODY, OLW_ROOM302_EILEEN_S_BODY_L, OLW_ROOM302_EILEEN_S_BODY_D, "room302", "Eileen's Body"),  // v3.94.0 MENU
     OL_BACK(OLW_BACK_CONTROLS), OL_END };
 static const OlRowDef kOlHBody[] = {  // v3.62 HY362: Room 302 > Henry's Body (hbody.inc's records on the Room 302 origin page)
     OLV(OLS_HB_BODY, "henrybody", "Show Body" /* v3.64 OL364: OA1-7 (was First Person Body) */), OLV(OLS_HB_HEAD, "henrybody", "Hide Head"),
     OLV(OLS_HB_EYE, "henrybody", "Eye Height"), OLV(OLS_HB_BACK, "henrybody", "Camera Ahead"),
     OLV(OLS_HB_DOWN, "henrybody", "Body Down"), OLV(OLS_HB_NEAR, "henrybody", "Near Clip"),
+    OL_BACK(OLW_BACK_ROOM_302), OL_END };
+static const OlRowDef kOlEBody[] = {  // v3.94.0 MENU: Room 302 > Eileen's Body (ebody_rows.inc's records on the Room 302 page)
+    OLV(OLS_EB_BODY, "eileenbody", "Show Body"), OLV(OLS_EB_HEAD, "eileenbody", "Hide Head"),
+    OLV(OLS_EB_EYE, "eileenbody", "Eye Height"), OLV(OLS_EB_AHEAD, "eileenbody", "Camera Ahead"),
+    OLV(OLS_EB_FEEL, "eileenbody", "Camera Feel"),
     OL_BACK(OLW_BACK_ROOM_302), OL_END };
 static const OlRowDef kOlInterface[] = {
     OLV(OLS_LANG, "interface", "Language"),
@@ -616,7 +624,7 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_HUD, OLW_T_HEALTH_BARS, "healthbars", kOlHealthBars },  // v3.83 HB: id 22 (was the unused shell free22)  // v3.86 U6: under HUD (was Interface)
     { LP_CHANCES, OLW_T_ITEM_RARITY, "rarity", kOlRarity },
     { LP_FXSETUP, OLW_T_FOG, "fog", kOlFog },  // v3.84 PAGE: id 24 (was the unused shell free24)
-    { LP_GAMEPLAY, OLW_T_UNUSED, "free25", kOlUnused },
+    { LP_R302, OLW_T_EILEENBODY, "eileenbody", kOlEBody },  // v3.94.0 MENU: id 25 (was the unused shell free25)
     { LP_GAMEPLAY, OLW_T_UNUSED, "free26", kOlUnused },
     { LP_INTERFACE, OLW_T_HUD, "hud", kOlHud },          // v3.86 U6: id 27 (was the unused shell free27)
     { LP_HUD, OLW_T_COLOURS, "hudcolours", kOlHudCol },  // v3.86 U6: id 28 (was the unused shell free28)
@@ -651,13 +659,13 @@ static const OlPageDef kOlPage[LP_MAX] = {
 static int OlDynOpened(int lp) { return lp == LP_YC_PACK; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
 static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 ||
-                                         (lp >= LP_FREE25 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
+                                         (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
 static const int kOlBuildOrder[OL_PAGES] = {
     // v3.80 L0: children before their parents: Item Rarity (23) before Chances (45), Setup (20) before Effects (4); the 15 unused ids anywhere
     LP_FINETUNE, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_RARITY /* v3.80 */, LP_CHANCES /* v3.78 CH378 / CH378b */,
-    LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_FREE25, LP_FREE26, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_EBODY /* v3.94.0 MENU: before Room 302 */, LP_FREE26, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,
     LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,

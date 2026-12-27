@@ -195,6 +195,11 @@
 [RandomizerItems] Torch
 [RandomizerItems] WineBottle
 [RandomizerItems] Wood3
+[Room302] EileenBody
+[Room302] EileenCameraAhead
+[Room302] EileenEyeHeight
+[Room302] EileenFeel
+[Room302] EileenHideHead
 [Room302] HenryBody
 [Room302] HenryBodyBack
 [Room302] HenryBodyDown

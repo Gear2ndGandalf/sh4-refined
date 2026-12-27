@@ -1979,6 +1979,18 @@ V362HY = V333_END + """10:00:00.200 henry's body: host waiting for Playable Eile
 10:05:00.001 henry's body: visit 240 s (left): built 2, shown 6000 tick(s), hidden 300, walking 2000, head folds 6100, drawn-camera shifts 12, eye moved ahead by up to 31.5
 10:05:01.000 ANOMALY: room 302: henry's body: camPush faulted: the body is off for the session
 """
+# v3.94.0: Eileen's first-person body through a Playable Eileen that gives bit 8 (texts as ebody.inc / hbody.inc write them)
+V394EB = V333_END + """10:00:01.000 eileen's body: host Playable Eileen's sites (they call SH4 Refined) (first game tick): SH4R_Room302 offers 15 (bit 8 = Eileen's body), SH4R_Room302Eileen 'R3EB' v1 size 72; Playable Eileen v1.42: decided 1, yield 15, SH4PE_Room302Eileen there; Show Body 1, Hide Head 1, Eye Height 322, Camera Ahead 0, Camera Feel 1
+10:00:01.001 eileen's body: settings: 3 value(s) taken from SH4PlayableEileen.ini [Room302], once (her file is not changed): EileenBody 1
+10:01:00.000 eileen's body: built (through Playable Eileen's sites; bank 12340000 serial 3, body 12350000, 38 bones, draw task 0A000000 entry 0B000000, channel 0C000000)
+10:01:00.040 eileen's body: shown
+10:01:30.000 eileen's body: hidden: a scene camera (peephole, door viewer, event shot)
+10:01:30.100 eileen's body: shown
+10:03:00.000 eileen's body: Playable Eileen's release(1)
+10:03:00.001 eileen's body: released (release(1): the switch On in Room 302): draw task freed, channel freed, body freed
+10:03:00.002 eileen's body: visit 120 s (left): built 1, shown 3500 tick(s), hidden 90, walking 800, head folds 3600, drawn-camera shifts 4; the drawn camera was a push of ours 3490 tick(s), none of ours 100; near-plane changes 2
+10:03:01.000 ANOMALY: room 302: eileen's body: camPush faulted: the body is off for the session
+"""
 # v3.62 HY362: no Playable Eileen: Refined's own sites, the stage list's request, a wait
 V362HN = V333_END + """10:00:00.200 henry's body: SH4 Refined's own sites in (at start; no Playable Eileen): 004F34A6 stage list, 0052E098 Room 302 tick, 0052D530 destroy, 0055C794 bone build, 004FFBB3 camera, 00500A29 eye + the bob / eye operands 00500A4D / 00500A53 / 00500A65 / 00500A6B
 10:00:00.201 henry's body: host SH4 Refined's own sites (no Playable Eileen) (at start): SH4R_Room302 offers 7 (bit 4 = Henry's body), SH4R_Room302Body 'R3HB' v1 size 52; Playable Eileen not loaded; [Room302] HenryBody 1, HenryHideHead 1, HenryEyeHeight 332, HenryBodyBack 0, HenryBodyDown 0, HenryNearClip 12
@@ -4605,6 +4617,17 @@ def main():
           h['ends'] == {'release(1): the switch On in Room 302': 1, "Room 302's player destroy": 1} and "henry's body: host Playable Eileen's sites (v1.26+ calls SH4 Refined) (first game tick) [10:00:01]; offer 7;"
           in r and 'PE v1.26 yield v2 decided 1 yield 7 (bit 4 set)' in r and 'built 2 (through Playable Eileen' in r and
           'PE releases: release(1) 1' in r and '1 ANOMALY line(s)' in r, 'v3.62 HY362: the PE-hosted lines read and summed (%r)' % (h,))
+    s, r = run(V394EB)  # v3.94.0
+    e = s.eb
+    check(e['host'][1] == "Playable Eileen's sites (they call SH4 Refined)" and e['host'][2:4] == ('first game tick', '15') and e['host'][4] == '1.42' and
+          e['built'] == 1 and e['bones'] == 38 and e['shown'] == 2 and e['quick'] == 1 and e['anom'] == 1 and
+          e['vt'] == [120, 1, 3500, 90, 800, 3600, 3490, 100] and s.hy['host'] is None and s.hy['built'] == 0 and
+          'decided 1 yield 15 (bit 8 set), its struct there; Show Body 1' in r and 'drawn camera ours 3490, not ours 100' in r and
+          'FLICKER: 1 hide(s)' in r and "henry's body" not in r, "v3.94.0: Eileen's body lines read and summed, Henry's untouched (%r)" % (e,))
+    s, r = run(V394EB.replace('yield 15', 'yield 7'))
+    check('yield 7 (bit 8 clear)' in r, 'v3.94.0: a Playable Eileen that keeps her says so')
+    s, r = run(V362HY)
+    check(s.eb['lines'] == 0 and "eileen's body" not in r, "v3.94.0: a log without her lines has no Eileen's body line")
     s, r = run(V362HN)
     h = s.hy
     check(h['native'] and h['host'][1] == "SH4 Refined's own sites (no Playable Eileen)" and h['stage'] == 1 and len(h['waits']) == 1 and

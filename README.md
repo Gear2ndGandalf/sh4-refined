@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.93.1 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.94.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.93.1** repairs what the first play of v3.93.0 showed.
+**v3.94.0** makes Voice Volume cover more and prepares Eileen's own body in Room 302.
 
-- **Lantern:** you are no longer a black shape in Pitch Black, and the lantern is held further out, so your shadow is much narrower. People and doors in cutscenes are lit too.
-- **Low Mist** can be seen from below, lies on real floors only (not in the sky, not on machines) and all around cars. The line where the water ends no longer shows.
-- **See Through Walls:** the very faint trace of a wall that hides you now appears with dgVoodoo2 as well.
-- **Lens Strength** reads Low, Medium, High.
+- **Voice Volume** also lowers the talks in the rooms, Eileen's lines on the way, the clean radio pieces, the cassette and the whispers in the walls. Full cutscenes and films mix speech and music in one track and stay as they are.
+- **Eileen's body in Room 302:** look down and you see her, with a page of its own in the Options. It needs a coming version of Playable Eileen; with today's versions nothing changes.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

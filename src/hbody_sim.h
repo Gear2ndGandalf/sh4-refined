@@ -15,6 +15,7 @@
 #define HY_TABLE_MAGIC 0x42483352u  // 'R3HB' in memory
 #define HY_TABLE_VERSION 1u
 #define R3_HBODY 4u                 // SH4R_Room302's offer bit (and SH4PE_Room302Yield's yield bit): Henry's body is Refined's
+#define R3_EBODY 8u                 // v3.94.0 CORE: ... Eileen's body too (SH4R_Room302Eileen, ebody.inc)
 typedef void(__cdecl *HyStageListFn)(int stage);
 typedef void(__cdecl *HyVoidFn)(void);
 typedef void(__cdecl *HyBuildMatsFn)(unsigned char *obj, float *mats);
@@ -291,7 +292,7 @@ typedef struct {
     float rc[3], dc[3];   // the render camera's eye 0x12E3E30 [12..14], the drawn camera's 0xFD5AC0 [12..14]
     float px, pz;         // P+0x40, P+0x48
 } HyHideIn;
-static int HyHideWhy(const HyHideIn *in)
+static int HyHideWhyFar(const HyHideIn *in, float dist)  // v3.94.0 CORE: + dist (hers reaches further ahead)
 {
     float ex, ez;
     if (in->cutscene) return HYH_CUTSCENE;
@@ -300,9 +301,10 @@ static int HyHideWhy(const HyHideIn *in)
     if (!(fabsf(in->rc[0] - in->dc[0]) <= 1.0f && fabsf(in->rc[1] - in->dc[1]) <= 1.0f && fabsf(in->rc[2] - in->dc[2]) <= 1.0f))
         return HYH_SCENECAM;  // (a NaN counts as another camera)
     ex = in->dc[0] - in->px, ez = in->dc[2] - in->pz;
-    if (!(ex * ex + ez * ez <= 64.0f * 64.0f)) return HYH_AWAY;
+    if (!(ex * ex + ez * ez <= dist * dist)) return HYH_AWAY;
     return HYH_SHOW;
 }
+static int HyHideWhy(const HyHideIn *in) { return HyHideWhyFar(in, 64.0f); }
 
 // ---------------------------------------------------------------- v3.63 HB363: the cameras camPush handed on
 // The frame (0x4EF980, list 0x62BC78): 0x4EF7C0 first copies the pushed camera 0xFD5B00 to the drawn camera 0xFD5AC0;
@@ -368,12 +370,13 @@ static int HyNearRestore(HyNear *n, float cur, float *to)
 // Events that end a built body, and what each may touch: the draw task only while it is still ours, the channel and the
 // model only while the bank they came from is still the one in play; release(3) (Room 302 left without its destroy: the
 // room teardown already freed the draw task, the world's player init owns the object) touches nothing.
-enum { HYE_DESTROY, HYE_RELEASE1, HYE_RELEASE2, HYE_RELEASE3, HYE_LOST, HYE_BANK, HYE_ROW_OFF, HYE_STAGE, HYE_FAULT, HYE_JOSEPH, HYE_N };
+enum { HYE_DESTROY, HYE_RELEASE1, HYE_RELEASE2, HYE_RELEASE3, HYE_LOST, HYE_BANK, HYE_ROW_OFF, HYE_STAGE, HYE_FAULT, HYE_JOSEPH, HYE_OTHER, HYE_N };
 static const char *const kHyEndName[HYE_N] = { "Room 302's player destroy", "release(1): the switch On in Room 302",
                                                "release(2): another bank of his in Room 302",
                                                "release(3): Room 302 left without its destroy", "lost (draw task, channel or body changed)",
                                                "the bank changed", "the row turned Off", "not Room 302 any more", "a fault",
-                                               "the opening nightmare: the player is Joseph" };
+                                               "the opening nightmare: the player is Joseph",
+                                               "the other one is played now" };  // v3.94.0 CORE
 #define HYF_TASK 1u   // free the draw task (0x52B020)
 #define HYF_CHAN 2u   // free the animation channel (0x55B220)
 #define HYF_BODY 4u   // free the model's binding (0x55C2D0)

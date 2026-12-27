@@ -660,6 +660,14 @@ HY_VISIT = re.compile(r"^henry's body: visit (\d+) s \(([^)]*)\): built (\d+), s
                       r"none of ours (\d+); near-plane changes (\d+))?")  # v3.63 HB363: the camera ages and near-plane calls (optional: v3.62 logs)
 HY_QUICK = 0.25  # v3.63 HB363: a hide shown again within this many seconds is a flicker (v3.62's newest-push test while he walked)
 HY_SET = re.compile(r"^henry's body: \[Room302\] (Henry\w+) (\S+) -> (\S+) \(([^)]*)\)$")
+# v3.94.0: Eileen's first-person body (ebody.inc), drawn through Playable Eileen's sites when it gives bit 8
+EB_HOST = re.compile(r"^eileen's body: host (.+?) \((at start|asked again|[^)]*)\): SH4R_Room302 offers (\d+) .*?; Playable Eileen v(\S+): decided (\d+), yield (\d+), "
+                     r"SH4PE_Room302Eileen ([^;]+); Show Body (\d)")
+EB_BUILT = re.compile(r"^eileen's body: built \(.*?(\d+) bones")
+EB_END = re.compile(r"^eileen's body: released \((.+?)\): draw task")
+EB_SHOW = re.compile(r"^eileen's body: (shown|hidden: (.*))$")
+EB_VISIT = re.compile(r"^eileen's body: visit (\d+) s \([^)]*\): built (\d+), shown (\d+) tick\(s\), hidden (\d+), walking (\d+), head folds (\d+), .*?"
+                      r"a push of ours (\d+) tick\(s\), none of ours (\d+)")
 
 # v3.56 FR356: the rate guard (rateguard.inc) and the final room's per-tick sites (true60_final.inc)
 FRG_ON = re.compile(r'^rate guard: (on|off|not used) \(')
@@ -1820,6 +1828,8 @@ class Session:
         self.r3_anom = 0          # v3.50 R302: its ANOMALY lines
         self.r3_pehead = None     # v3.61 R3361: (ts, FirstPersonBody, HideHead) Playable Eileen's switches as last read
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
+        self.eb = {'lines': 0, 'host': None, 'built': 0, 'bones': 0, 'ends': {}, 'shown': 0, 'hidden': {}, 'hideT': None, 'quick': 0,  # v3.94.0
+                   'visits': 0, 'vt': [0] * 8, 'anom': 0}
         self.hy = {'host': None, 'pe': None, 'native': None, 'built': 0, 'how': None, 'bones': None, 'ends': {}, 'rel': {},
                    'shown': 0, 'hidden': {}, 'waits': [], 'stage': 0, 'arena': 0, 'visits': 0, 'vt': [0] * 7, 'push': 0.0,
                    'sets': [], 'anom': 0,  # v3.62 HY362: Henry's body
@@ -6870,6 +6880,69 @@ class Session:
             return True
         return False
 
+    def parse_eb(self, ts, msg):
+        """v3.94.0: Eileen's first-person body. Every line of hers is consumed; the ones counted here make eb_line."""
+        e = self.eb
+        e['lines'] += 1
+        m = EB_HOST.match(msg)
+        if m:
+            e['host'] = (ts,) + m.groups()
+            return True
+        m = EB_BUILT.match(msg)
+        if m:
+            e['built'] += 1
+            e['bones'] = int(m.group(1))
+            return True
+        m = EB_END.match(msg)
+        if m:
+            e['ends'][m.group(1)] = e['ends'].get(m.group(1), 0) + 1
+            return True
+        m = EB_SHOW.match(msg)
+        if m:
+            if m.group(2):
+                e['hidden'][m.group(2)] = e['hidden'].get(m.group(2), 0) + 1
+                e['hideT'] = self.t1
+            else:
+                e['shown'] += 1
+                if e['hideT'] is not None and self.t1 is not None and self.t1 - e['hideT'] < HY_QUICK:
+                    e['quick'] += 1
+                e['hideT'] = None
+            return True
+        m = EB_VISIT.match(msg)
+        if m:
+            e['visits'] += 1
+            for i in range(8):
+                e['vt'][i] += int(m.group(i + 1))
+        return True
+
+    def eb_line(self):
+        """v3.94.0: the Eileen's body summary line (None without any of its lines)."""
+        e = self.eb
+        if not (e['lines'] or e['anom']):
+            return None
+        line = "  eileen's body: "
+        if e['host']:
+            ts, host, when, offer, pe, dec, y, st, row = e['host']
+            line += 'host %s (%s) [%s]; offer %s; Playable Eileen v%s decided %s yield %s (bit 8 %s), its struct %s; Show Body %s' % (
+                host, when, ts, offer, pe, dec, y, 'set' if int(y) & 8 else 'clear', st, row)
+        else:
+            line += '(no host line)'
+        if e['built']:
+            line += '; built %d (%d bones)' % (e['built'], e['bones'])
+        if e['ends']:
+            line += '; ends: ' + ', '.join('%s %d' % kv for kv in sorted(e['ends'].items()))
+        if e['shown'] or e['hidden']:
+            line += '; shown %d time(s), hidden: %s' % (e['shown'], ', '.join('%s %d' % kv for kv in sorted(e['hidden'].items())) or 'never')
+        if e['visits']:
+            v = e['vt']
+            line += '; %d visit line(s), %d s: built %d, shown %d tick(s), hidden %d, walking %d, head folds %d; drawn camera ours %d, not ours %d' % (
+                (e['visits'],) + tuple(v))
+        if e['quick']:
+            line += '; FLICKER: %d hide(s) shown again within %.2f s' % (e['quick'], HY_QUICK)
+        if e['anom']:
+            line += '; %d ANOMALY line(s)' % e['anom']
+        return line
+
     def hy_line(self):
         """v3.62 HY362: the Henry's body summary line (None without any of its lines)."""
         h = self.hy
@@ -7014,6 +7087,8 @@ class Session:
             self.add_group(self.anomalies, norm(body), ts, body)
             if body.startswith('room 302: '):  # v3.50 R302
                 self.r3_anom += 1
+                if body.startswith("room 302: eileen's body: "):  # v3.94.0
+                    self.eb['anom'] += 1
                 if body.startswith("room 302: henry's body: "):  # v3.62 HY362
                     self.hy['anom'] += 1
             if body.startswith('regeneration: '):  # v3.47 RG347
@@ -8169,6 +8244,8 @@ class Session:
                 return
         if msg.startswith("henry's body: ") and self.parse_hy(ts, msg):  # v3.62 HY362
             return
+        if msg.startswith("eileen's body: ") and self.parse_eb(ts, msg):  # v3.94.0
+            return
         if msg.startswith(('room 302', 'settings: [Room302] ')):  # v3.50 R302
             if self.parse_r302(ts, msg):
                 return
@@ -8860,6 +8937,9 @@ class Session:
         if line:
             say(line)
         line = self.hy_line()  # v3.62 HY362: Henry's first-person body
+        if line:
+            say(line)
+        line = self.eb_line()  # v3.94.0: Eileen's first-person body
         if line:
             say(line)
         line = self.frg_line()  # v3.56 FR356: the rate guard and the final room's sites

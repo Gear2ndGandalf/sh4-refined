@@ -23,6 +23,7 @@
 
 #include "r302_sim.h"
 #include "hbody_sim.h"  // v3.62 HY362: R3_HBODY (the offer bit), Henry's body (hbody.inc)
+#include "ebody_rows_sim.h"  // v3.94.0 MENU: EY_UI_N for the Room 302 page's table
 
 #define MSG_R3 (MSG_V50 + 32)  // V50 + 32 .. 63 (BRIEF_COMMON: w6's)
 enum { R3M_ROW, R3M_ROWD, R3M_ROWD_PE, R3M_TITLE, R3M_L0, R3M_D0 = R3M_L0 + R3K_N, R3M_DPE = R3M_D0 + R3K_N, R3M_DNA,
@@ -32,7 +33,7 @@ typedef char R3TextsFit[R3M_N <= 32 && MSG_R3 + 32 <= MSG_V51 ? 1 : -1];  // v3.
 enum { R3G_LOOK, R3G_WALK, R3G_N };
 
 // ---------------------------------------------------------------- state
-R3Export SH4R_Room302 = { R3X_MAGIC, R3X_VERSION, sizeof(R3Export), R302F_ALL | R3_HBODY, 0,  // v3.62 HY362: + R3_HBODY (fixed, read by Playable Eileen 1.26+ at its Init)
+R3Export SH4R_Room302 = { R3X_MAGIC, R3X_VERSION, sizeof(R3Export), R302F_ALL | R3_HBODY | R3_EBODY, 0,  // v3.62 HY362: + R3_HBODY (fixed, read by Playable Eileen 1.26+ at its Init)  // v3.94.0 CORE: + R3_EBODY
                             0, 0, 0.0f, 0.0f, 0.0f, 50.0f, 25.0f, 0.0f, 1.0f };
 static volatile LONG g_r3Own[R3G_N] = { R3_OWN_NONE, R3_OWN_NONE };
 static int g_r3Decided;                     // R3Decide ran with a final answer (no group waiting)
@@ -52,7 +53,7 @@ static DWORD g_r3PeVer;
 static char g_r3PeIni[MAX_PATH];
 static BYTE g_txtR3[R3M_N][64];
 static DWORD g_r3Ids[R3K_N][R3_WALK_N];
-static DWORD g_rowsR302[(R3K_N + HYK_N + 1) * 7 + 1];  // v3.62 HY362: + Henry's Body's six records (the origin page; 11 rows)
+static DWORD g_rowsR302[(R3K_N + HYK_N + EY_UI_N + 1) * 7 + 1];  // v3.62 HY362: + Henry's Body's six records; v3.94.0 MENU: + Eileen's five
 static int g_r3Row = -1;                    // Option 4's Room 302 row (-1 = not there)
 static int g_r3Said[R3K_N];                 // an ini value off the rows was logged
 static volatile LONG g_r3VisitLogs, g_r3RebuildLogs, g_r3FaultLogs;
@@ -140,6 +141,14 @@ static const char *R3PeText(char *b, size_t n)
 }
 
 #include "hbody.inc"  // v3.62 HY362: Henry's first-person body (after the probe's state; R3Install / R3Tick / the rows call it)
+#include "ebody_env.h"  // v3.94.0 CORE: Eileen's first-person body, through Playable Eileen's sites (the parts: ebody_env.h)
+#include "ebody_rows_sim.h"
+#include "ebody_rows.inc"
+#include "ebody_cam_sim.h"
+#include "ebody_cam.inc"
+#include "ebody_walk_sim.h"
+#include "ebody_walk.inc"
+#include "ebody.inc"
 
 // ---------------------------------------------------------------- the values
 static void R3Apply(void)  // after a value or owner change (game thread / the menu)
@@ -434,7 +443,8 @@ static float *R3HeadFold(BYTE *m, const char *who)
         if (!in.isPlayer || !in.skelNull || !in.fileOk) return NULL;
         if (HyRedrawFolds()) {  // v3.62 HY362: Henry's body of ours with Hide Head on (with or without Playable Eileen)
             in.peLoaded = in.peBody = in.peHide = 1;
-            who = who && !strcmp(who, "Thermal Vision's heat body") ? "Thermal Vision's heat body (Henry's, Refined's Hide Head)" : who;
+            who = who && !strcmp(who, "Thermal Vision's heat body") ? (g_hy.who == HY_WHO_EILEEN ? "Thermal Vision's heat body (Eileen's, Refined's Hide Head)"  // v3.94.0 CORE
+                                                                                          : "Thermal Vision's heat body (Henry's, Refined's Hide Head)") : who;
         } else if (!in.peLoaded) {
             return NULL;
         } else if (HyYield2()) {  // v3.62 HY362: Playable Eileen 1.26+ says it (SH4PE_Room302Yield v2 headHidden), no ini mirror
@@ -445,7 +455,10 @@ static float *R3HeadFold(BYTE *m, const char *who)
         }
         if (!R3FoldWanted(&in)) return NULL;
         mats = *(float **)(m + 0xC0);
-        if (!mats || !(n = R3FoldHead(mats, g_r3FoldMats, in.bones))) return NULL;
+        if (!mats) return NULL;
+        n = HyRedrawFolds() && g_hy.who == HY_WHO_EILEEN ? EbRedrawFold(mats, g_r3FoldMats, in.bones)  // v3.94.0 CORE: her neck closed as in her own draw
+                                                         : R3FoldHead(mats, g_r3FoldMats, in.bones);
+        if (!n) return NULL;
         if (!g_r3FoldSaid) {  // once a visit (R3Tick clears it), 40 a session
             g_r3FoldSaid = 1;
             if (LogQuota(&g_r3FoldLogs, 40))
@@ -554,7 +567,7 @@ static int R3PresRow(DWORD *t, int n, const DWORD *stockRows)
     static const void *const kIn[R3K_N] = { R3In0, R3In1, R3In2, R3In3 };
     static const void *const kGet[R3K_N] = { R3Get0, R3Get1, R3Get2, R3Get3 };
     static const void *const kDesc[R3K_N] = { R3Desc0, R3Desc1, R3Desc2, R3Desc3 };
-    int k;
+    int k, ey;
     g_r3Row = -1;
     if (memcmp((const void *)0x654D88, kBc, sizeof kBc)) {
         Log("room 302: Option 2's Button Config record is not the stock one: no Room 302 page ([Room302] in the ini still applies)");
@@ -563,10 +576,11 @@ static int R3PresRow(DWORD *t, int n, const DWORD *stockRows)
     for (k = 0; k < R3K_N; ++k)
         FillRow(g_rowsR302 + 7 * k, kIn[k], kGet[k], g_r3Ids[k], kR3Count[k], MSG_R3 + R3M_L0 + k, kDesc[k]);
     HyPresRows(g_rowsR302, R3K_N);  // v3.62 HY362: Henry's Body's records (rows R3K_N .. + 5; the layout moves them to its page)
-    GpBackRow(g_rowsR302, R3K_N + HYK_N, stockRows);  // v3.62 HY362: Back after them (was R3K_N)
-    g_rowsR302[7 * (R3K_N + HYK_N) + 6] = (DWORD)(ULONG_PTR)R3DescBack;  // v3.53 OL1: its own parent's Back line
+    ey = EyPresRows(g_rowsR302, R3K_N + HYK_N);  // v3.94.0 MENU: Eileen's Body's records (none without Playable Eileen)
+    GpBackRow(g_rowsR302, ey, stockRows);  // v3.62 HY362: Back after them (was R3K_N)
+    g_rowsR302[7 * ey + 6] = (DWORD)(ULONG_PTR)R3DescBack;  // v3.53 OL1: its own parent's Back line
     g_opTable[OP_R302] = g_rowsR302;
-    g_opCount[OP_R302] = R3K_N + HYK_N + 1;  // v3.62 HY362
+    g_opCount[OP_R302] = ey + 1;  // v3.62 HY362; v3.94.0 MENU
     g_opTitle[OP_R302] = MSG_R3 + R3M_TITLE;
     g_opParent[OP_R302] = 3;
     g_r3Row = n;
@@ -591,6 +605,7 @@ static int R3SubmenuRow(int row) { return g_r3Row >= 0 && row == g_r3Row; }  // 
 static int R3RowGrey(int page, int row)  // RowLabelC / RowValueC: a row of the page whose group is not Refined's  // v3.54 OL34: by the row's origin page and row
 {
     if (page == OP_R302 && row >= R3K_N && row < R3K_N + HYK_N) return HyRowGrey(row - R3K_N);  // v3.62 HY362
+    if (page == OP_R302 && row >= R3K_N + HYK_N && row < R3K_N + HYK_N + g_eyRowN) return EyRowGrey(row - R3K_N - HYK_N);  // v3.94.0 MENU
     return page == OP_R302 && row >= 0 && row < R3K_N && !R3RowLive(row);
 }
 // snapshot / changed / discard (ResetPages, PadChanged, RowChangedDraw, DiscardOwn)
@@ -600,10 +615,12 @@ static void R3Snapshot(void)
     if (!g_iniFallback) R3ReadIni(0);  // an ini edit since: the rows show it
     for (k = 0; k < R3K_N; ++k) g_r3Snap[k] = g_r3Idx[k];
     HySnapshot();  // v3.62 HY362
+    EySnapshot();  // v3.94.0 MENU
 }
 static int R3RowChanged(int row)
 {
     if (row >= R3K_N && row < R3K_N + HYK_N) return HyRowChanged(row - R3K_N);  // v3.62 HY362
+    if (row >= R3K_N + HYK_N && row < R3K_N + HYK_N + g_eyRowN) return EyRowChanged(row - R3K_N - HYK_N);  // v3.94.0 MENU
     return g_snapOn && row >= 0 && row < R3K_N && g_r3Idx[row] != g_r3Snap[row];
 }
 static int R3Changed(void)
@@ -611,7 +628,7 @@ static int R3Changed(void)
     int k;
     for (k = 0; k < R3K_N; ++k)
         if (R3RowChanged(k)) return 1;
-    return HyChanged();  // v3.62 HY362 (was 0)
+    return HyChanged() || EyChanged();  // v3.62 HY362 (was 0); v3.94.0 MENU
 }
 static void R3Discard(void)
 {
@@ -620,4 +637,5 @@ static void R3Discard(void)
     for (k = 0; k < R3K_N; ++k)
         if (g_r3Idx[k] != g_r3Snap[k]) R3Set(k, g_r3Snap[k], "discarded");
     HyDiscard();  // v3.62 HY362
+    EyDiscard();  // v3.94.0 MENU
 }

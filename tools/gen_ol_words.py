@@ -99,6 +99,8 @@ EXTRA = [
     ('OLW_R302_NA', 'D', 'Not available. See SH4Refined.log.'),  # v3.57 OLP1
     ('OLW_HB_NEEDS_PE', 'D', 'Needs Playable Eileen 1.26 or later.'),  # v3.62 HY362: an older Playable Eileen holds the sites
     ('OLW_HB_HANDOVER', 'D', "Off in Playable Eileen's ini: [Room302] HandOver."),  # v3.62 HY362: v1.26+ with HandOver=0
+    ('OLW_EB_OLD_PE', 'D', 'Needs a newer Playable Eileen.'),  # v3.94.0 MENU: Eileen's Body grey
+    ('OLW_EB_PE_DOES', 'D', 'Playable Eileen does this itself.'),  # v3.94.0 MENU
     ('OLW_CAM_PE', 'D', "Playable Eileen's camera menu has it."),
     ('OLW_CAM_V_PE', 'V', 'Eileen'), ('OLW_CAM_V_NA', 'V', 'Unavailable'),
     ('OLW_REGEN_PE_LEGACY', 'D', 'Playable Eileen heals after %d seconds unhurt.'),  # v3.57 OLP1 (gameplay.inc GpSnapshot uses it now)
@@ -132,6 +134,7 @@ EXTRA34 = [
     ('OLW_BACK_CONTROLS', 'D', 'Back to Controls.'), ('OLW_BACK_EFFECTS', 'D', 'Back to Effects.'),
     ('OLW_BACK_CAMERA', 'D', 'Back to Camera.'),
     ('OLW_T_HENRYBODY', 'T', "Henry's Body"), ('OLW_BACK_ROOM_302', 'D', 'Back to Room 302.'),  # v3.62 HY362
+    ('OLW_T_EILEENBODY', 'T', "Eileen's Body"),  # v3.94.0 MENU
     ('OLW_MENUS_L', 'L', 'Menus'), ('OLW_MENUS_D', 'D', 'The pause list, the menu font and the start-up.'),
     ('OLW_GRAIN_SWITCH_D', 'D', 'Grain on or off. Settings: Effects > Film Grain.'),
     ('OLW_SHADOWS_SWITCH_D', 'D', 'Real-time shadows. Settings: Effects > Shadows.'),

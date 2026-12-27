@@ -31,6 +31,7 @@
 // 1 unit. Proof and checklist: staging\v363_feedback\w3_henry\PLAN.md.
 
 #include "hbody_sim.h"
+#include "ebody_env.h"  // v3.94.0 CORE: Eileen's body, who is who (her parts: ebody.inc)
 static int Ol4Add(const char *s);  // layout.inc: the layout's text pool (the Options words go through it)
 
 // ---------------------------------------------------------------- game calls (cdecl; SH4Decomp names)
@@ -84,6 +85,7 @@ static int g_hyFault;                      // fail-closed: a fault turned the bo
 static HyNear g_hyNear;
 static struct {
     int built;
+    int who;                               // v3.94.0 CORE: HY_WHO_*: whose body this is (one record: both use the player's model object)
     BYTE *task, *entry, *chan;
     DWORD chanWork;
     const BYTE *mdl;                       // the body model (entry 170) it was built from
@@ -100,6 +102,9 @@ static struct {
     float *folded;                         // the matrices folded in this draw (the post-draw puts them back)
     unsigned foldedN;
     float saved[HY_FOLD_N][16];
+    float bodyYaw, fx, fz, vx, vz;         // v3.94.0 CORE: hers: the body's yaw (it trails a turn), its facing, the view's own facing
+    int yawOk;
+    float baseX, baseZ;                    // ... the player's point she was placed behind (the draw shifts by the difference)
     HyPushRing pushes;                     // v3.63 HB363: the eyes of the last cameras camPush handed on (was the newest only)
     int pushed;
 } g_hy;
@@ -112,10 +117,34 @@ static struct {                            // the visit's counts (the visit line
 } g_hyV;
 static int g_hyJoseph, g_hyJosephSaid;     // v3.88 J: this tick is the opening nightmare (hbody_sim.h HyJoseph); the log said so
 static int g_hyWaitSaid;                   // the visit logged why no body was built
-static volatile LONG g_hyLogBuild, g_hyLogShow, g_hyLogEnd, g_hyLogFault, g_hyLogVisit, g_hyLogStage, g_hyLogRel, g_hyLogJoseph;
+// v3.94.0 CORE: one core for two people. g_hyWho = whose call is running (each callback says it), g_hy.who = whose body is built,
+// g_hyVWho = whose visit is counted. Henry's quotas are his own, so her lines never use up his.
+static int g_hyWho = HY_WHO_HENRY, g_hyVWho = HY_WHO_HENRY;
+static const char *const kHyName[2] = { "henry's body", "eileen's body" };
+static volatile LONG g_hyLogBuild[2], g_hyLogShow[2], g_hyLogEnd[2], g_hyLogFault[2], g_hyLogVisit[2], g_hyLogStage, g_hyLogRel[2],
+    g_hyLogJoseph[2];  // v3.94.0 CORE: [2]: who
 
 static int HyRowOn(void) { return g_hyIdx[HYK_BODY] == 1; }
 static int HyHostActive(void) { return g_hyHost == HY_HOST_PE || (g_hyHost == HY_HOST_NATIVE && g_hyNative); }
+// v3.94.0 CORE: what differs for her (ebody.inc)
+static int EbRowOn(void);                     // Show Body
+static int EbHideHead(void);                  // Hide Head
+static float EbNearClip(void);
+static float EbHideDist(void);                // the camera further away than this is not at her eyes
+static int EbHostActive(void);
+static int g_ebFault;                         // a fault turned her body off for the session (his stays)
+static void EbBuilt(void);                    // the record is filled: her parts start afresh, a new `built` number
+static void EbEnded(void);                    // her body is gone: her parts at rest, the game's eye, built 0
+static void EbPose(void);
+static int EbOurCamera(void);                 // the drawn camera is a push of hers
+static int EbFoldDraw(float *mats, int *shifted);
+static void EbTick(void);
+static void EbInstall(void);
+static int HyOn(void) { return g_hyWho == HY_WHO_EILEEN ? EbRowOn() : HyRowOn(); }
+static int HyActive(void) { return g_hyWho == HY_WHO_EILEEN ? EbHostActive() : HyHostActive(); }
+static int HyFault(void) { return g_hyWho == HY_WHO_EILEEN ? g_ebFault : g_hyFault; }
+// her bank, like his with Playable Eileen, is the one SH4PE_Room302Yield names
+static int HyBankFromPe(int who) { return who == HY_WHO_EILEEN || g_hyHost == HY_HOST_PE; }
 
 // ---------------------------------------------------------------- the host
 static const HyPeYield2 *HyYield2(void)  // SH4PE_Room302Yield when it is version 2 (room302.inc's probe found it)
@@ -186,7 +215,7 @@ static void HyNearSet(int show)
 {
     float to;
     const float cur = ((HyFnF)0x55C050)();  // DrawCameraGetNear
-    const float want = HyVal(HYK_NEAR, g_hyIdx[HYK_NEAR]);
+    const float want = g_hy.who == HY_WHO_EILEEN ? EbNearClip() : HyVal(HYK_NEAR, g_hyIdx[HYK_NEAR]);  // v3.94.0 CORE
     if (show && want > 0.0f) {
         if (HyNearApply(&g_hyNear, cur, want, &to)) ((HyFnIF)0x55C010)(to), ++g_hyV.nearSets;  // DrawCameraSetNear (v3.63 HB363: counted)
     } else if (HyNearRestore(&g_hyNear, cur, &to)) {
@@ -209,7 +238,7 @@ static int HyBodyOurs(void) { return g_hy.mdl && *(const BYTE *const *)(HY_OBJ +
 // the bank the body was built from is still the one in play
 static int HyResident(void)
 {
-    if (g_hyHost == HY_HOST_PE) {
+    if (HyBankFromPe(g_hy.who)) {  // v3.94.0 CORE
         const HyPeYield2 *y = HyYield2();
         return y && y->henryBank == g_hy.bank && y->bankSerial == g_hy.serial;
     }
@@ -217,8 +246,15 @@ static int HyResident(void)
 }
 
 // ---------------------------------------------------------------- the end of a body (every path)
+static const char *HyEndName(int ev, int who)  // v3.94.0 CORE
+{
+    if (who == HY_WHO_EILEEN && ev == HYE_RELEASE1) return "release(1): the switch Off in Room 302";
+    if (who == HY_WHO_EILEEN && ev == HYE_RELEASE2) return "release(2): another bank of hers in Room 302";
+    return kHyEndName[ev];
+}
 static void HyEnd(int ev)
 {
+    const int who = g_hy.who;  // v3.94.0 CORE
     unsigned plan;
     int task = 0, chan = 0, body = 0, res = 0;
     if (!g_hy.built) return;
@@ -237,14 +273,17 @@ static void HyEnd(int ev)
         if (plan & HYF_NEAR) HyNearSet(0);
         else if (ev == HYE_RELEASE3 || ev == HYE_STAGE) g_hyNear.ours = 0;  // v3.62 V362-004 (Codex V362-D-002): forget our near-plane claim too, without a game call, so a later body never restores this scene's old value
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        g_hyFault = 1;
-        if (LogQuota(&g_hyLogFault, 3)) LogAnomaly("room 302", "henry's body: the release faulted (%s): the body is off for the session", kHyEndName[ev]);
+        if (who == HY_WHO_EILEEN) g_ebFault = 1;  // v3.94.0 CORE
+        else g_hyFault = 1;
+        if (LogQuota(&g_hyLogFault[who], 3))
+            LogAnomaly("room 302", "%s: the release faulted (%s): the body is off for the session", kHyName[who], HyEndName(ev, who));
     }
-    if (LogQuota(&g_hyLogEnd, 200))
-        Log("henry's body: released (%s): draw task %s, channel %s, body %s%s", kHyEndName[ev], plan & HYF_TASK ? "freed" : "left (gone or not ours)",
+    if (LogQuota(&g_hyLogEnd[who], 200))
+        Log("%s: released (%s): draw task %s, channel %s, body %s%s", kHyName[who], HyEndName(ev, who), plan & HYF_TASK ? "freed" : "left (gone or not ours)",
             plan & HYF_CHAN ? "freed" : "left", plan & HYF_BODY ? "freed" : "left",
             ev == HYE_RELEASE3 || ev == HYE_STAGE ? " (forgotten: nothing of the game's touched)" : !res ? " (its bank is gone: left as is)" : "");
     memset(&g_hy, 0, sizeof g_hy);  // (also the fold: a post-draw after this finds nothing)
+    if (who == HY_WHO_EILEEN) EbEnded();  // v3.94.0 CORE
 }
 
 // ---------------------------------------------------------------- build
@@ -253,7 +292,7 @@ static void HyWait(const char *why)
     ++g_hyV.waits;
     if (!g_hyWaitSaid) {
         g_hyWaitSaid = 1;
-        Log("henry's body: not built yet this visit: %s", why);
+        Log("%s: not built yet this visit: %s", kHyName[g_hyWho], why);
     }
 }
 static void HyPose(void);
@@ -266,20 +305,24 @@ static int HyBuild(void)
     long serial = 0;
     BYTE *mdl, *tex, *shd, *t;
     unsigned n;
-    if (g_hyHost == HY_HOST_PE) {
+    const int hers = g_hyWho == HY_WHO_EILEEN, pe = HyBankFromPe(g_hyWho);  // v3.94.0 CORE
+    if (pe) {
         if (!y || !y->henryBank) {
-            HyWait("Playable Eileen has no henry01 resident for Henry (SH4PE_Room302Yield.henryBank 0)");
+            HyWait(hers ? "Playable Eileen has no henry01 resident for her (SH4PE_Room302Yield.henryBank 0): it comes with the next Room 302 load"
+                        : "Playable Eileen has no henry01 resident for Henry (SH4PE_Room302Yield.henryBank 0)");
             return 0;
         }
         bank = y->henryBank, serial = y->bankSerial;
     }
-    if (!((HyFnII)0x573370)(1)) {  // FileQueueIsIdle(no wait): a file still being read is not read yet
+    // FileQueueIsIdle(no wait): a file still being read is not read yet. (v3.94.0 CORE: not asked for her, as Playable Eileen does not: it names
+    // her bank only once it is read, and after an outfit change she must stand again in the same tick)
+    if (!hers && !((HyFnII)0x573370)(1)) {
         HyWait("the file queue is still reading");
         return 0;
     }
     mdl = (BYTE *)HyResolve(HY_KEY_BODY), tex = (BYTE *)HyResolve(HY_KEY_TEX);
     if (!mdl || !tex || *(const DWORD *)mdl != 0xFFFF0003u) {
-        HyWait(g_hyHost == HY_HOST_PE ? "henry01's body (entry 170) not resolved" : "henry01 is not resident (it is loaded with Room 302's "
+        HyWait(pe ? "henry01's body (entry 170) not resolved" : "henry01 is not resident (it is loaded with Room 302's "
                "stage list: enter Room 302 again, or the arena was full: see the stage-list line)");
         return 0;
     }
@@ -314,11 +357,13 @@ static int HyBuild(void)
     ((HyFnIPI)0x52E3C0)(HY_P, 0);              // PlayerAnimInit: channel + idle -> P+0x3C0 / 0x3C4 / 0x1B8 / 0x3B8
     memset(&g_hy, 0, sizeof g_hy);
     g_hy.built = 1, g_hy.hidden = 1, g_hy.why = HYH_SCENECAM;
+    g_hy.who = g_hyWho;  // v3.94.0 CORE
     g_hy.task = t, g_hy.entry = *(BYTE **)(t + 0x41C);
     g_hy.chan = *(BYTE **)(HY_P + 0x3C0);
     g_hy.chanWork = g_hy.chan ? *(const DWORD *)(g_hy.chan + 0x408) : 0;
     g_hy.mdl = mdl, g_hy.bones = n, g_hy.still = 1000;
-    g_hy.bank = g_hyHost == HY_HOST_PE ? bank : (const void *)mdl, g_hy.serial = serial;
+    g_hy.bank = pe ? bank : (const void *)mdl, g_hy.serial = serial;
+    if (hers) EbBuilt();  // v3.94.0 CORE
     if (!g_hy.chan || *(const int *)(HY_P + 0x3C4) < 0 || !*(void **)(HY_P + 0x1B8)) {
         HyEnd(HYE_LOST);
         HyWait("no animation channel or idle clip");
@@ -327,9 +372,9 @@ static int HyBuild(void)
     ((HyFnIPI)0x5309F0)(0, 0);  // PlayerSetHandGroupMask: no item (open right hand, relaxed left)
     HyPose();
     ++g_hyV.builds;
-    if (LogQuota(&g_hyLogBuild, 100))
-        Log("henry's body: built (%s; bank %p serial %ld, body %p, %u bones, draw task %p entry %p, channel %p)",
-            g_hyHost == HY_HOST_PE ? "through Playable Eileen's sites" : "SH4 Refined's own sites", g_hy.bank, g_hy.serial, mdl, n,
+    if (LogQuota(&g_hyLogBuild[g_hyWho], 100))
+        Log("%s: built (%s; bank %p serial %ld, body %p, %u bones, draw task %p entry %p, channel %p)", kHyName[g_hyWho],
+            pe ? "through Playable Eileen's sites" : "SH4 Refined's own sites", g_hy.bank, g_hy.serial, mdl, n,
             t, g_hy.entry, g_hy.chan);
     return 1;
 }
@@ -391,7 +436,7 @@ static void HyWalk(float fx, float fz, float dx, float dz, float d)
     }
     *(float *)(HY_P + 0x3D0) = c / (tab1 > 0.0f && tab1 < 10.0f ? tab1 : HY_WALK_TABLE);  // read and cleared by 0x52E980
 }
-static void HyPose(void)
+static void HyHisPose(void)  // v3.94.0 CORE: (was HyPose)
 {
     const float *cam = HY_DRAWN;
     const float yaw = HyYaw(cam, *(const float *)(HY_P + 0xA4));
@@ -426,12 +471,18 @@ static void HyPose(void)
     HyWalk(fx, fz, dx, dz, d);
     ((HyFnIP)0x52E980)(HY_P);  // PlayerAnimSpeedTick: advances the clips and builds the pose
 }
+static void HyPose(void)  // v3.94.0 CORE
+{
+    if (g_hy.who == HY_WHO_EILEEN) EbPose();
+    else HyHisPose();
+}
 // show / hide (Playable Eileen's FpLate reasons, plus: the drawn camera is one camPush handed on; v3.63 HB363: one of the
 // last few, as the drawn camera is the frame before's push)
 static void HyShowHide(void)
 {
     HyHideIn in;
     int why, k, age;
+    const int hers = g_hy.who == HY_WHO_EILEEN;  // v3.94.0 CORE
     const float *rc = HY_RENDER, *dc = HY_DRAWN;
     memset(&in, 0, sizeof in);
     in.cutscene = *(volatile const int *)0xFD5C20 != 0;
@@ -439,15 +490,18 @@ static void HyShowHide(void)
     in.scripted = *(const int *)(HY_P + 0x218) != 0;
     for (k = 0; k < 3; ++k) in.rc[k] = rc[12 + k], in.dc[k] = dc[12 + k];
     in.px = *(const float *)(HY_P + 0x40), in.pz = *(const float *)(HY_P + 0x48);
-    why = HyHideWhy(&in);
+    // v3.94.0 CORE: her eye goes further ahead of her; and Playable Eileen asks no more than these reasons (hers: age for the log only)
+    why = hers ? HyHideWhyFar(&in, EbHideDist()) : HyHideWhy(&in);
     // v3.63 HB363: the drawn camera is the push of the frame before (the camera task, group 4, has already pushed this
     // frame's when the player task, group 8, gets here): any of the last HY_PUSH_N pushes is ours (hbody_sim.h HyPushAge)
-    age = g_hy.pushed ? HyPushAge(&g_hy.pushes, dc + 12, 1.0f) : -1;
+    age = hers ? (EbOurCamera() ? 0 : -1) : g_hy.pushed ? HyPushAge(&g_hy.pushes, dc + 12, 1.0f) : -1;
     ++g_hyV.camAge[age >= 0 ? age : HY_PUSH_N];
-    if (why == HYH_SHOW && age < 0) why = HYH_SCENECAM;  // a camera the game set itself (or none of ours yet)
+    if (why == HYH_SHOW && age < 0 && !hers) why = HYH_SCENECAM;  // a camera the game set itself (or none of ours yet)
     if ((why != HYH_SHOW) != g_hy.hidden || why != g_hy.why) {
         if ((why != HYH_SHOW) != g_hy.hidden) ((HyFnIPI)0x55C420)(HY_OBJ, why != HYH_SHOW);
-        if (LogQuota(&g_hyLogShow, 300)) Log("henry's body: %s%s", why == HYH_SHOW ? "" : "hidden: ", kHyHideName[why]);
+        if (LogQuota(&g_hyLogShow[g_hy.who], 300))
+            Log("%s: %s%s", kHyName[g_hy.who], why == HYH_SHOW ? "" : "hidden: ",
+                why == HYH_AWAY && g_hy.who == HY_WHO_EILEEN ? "the camera away from her" : kHyHideName[why]);
         g_hy.hidden = why != HYH_SHOW, g_hy.why = why;
     }
     if (g_hy.hidden) ++g_hyV.hiddenTicks;
@@ -458,7 +512,13 @@ static void HyShowHide(void)
 // ---------------------------------------------------------------- the core (both hosts; game thread)
 static void HyVisitLine(const char *why)
 {
-    if (g_hyV.in && (g_hyV.builds || g_hyV.waits) && LogQuota(&g_hyLogVisit, 60))
+    if (g_hyVWho == HY_WHO_EILEEN) {  // v3.94.0 CORE
+        if (g_hyV.in && (g_hyV.builds || g_hyV.waits) && LogQuota(&g_hyLogVisit[g_hyVWho], 60))
+            Log("eileen's body: visit %lu s (%s): built %lu, shown %lu tick(s), hidden %lu, walking %lu, head folds %lu, drawn-camera shifts "
+                "%lu; the drawn camera was a push of ours %lu tick(s), none of ours %lu; near-plane changes %lu",
+                (GetTickCount() - g_hyV.t0) / 1000, why, g_hyV.builds, g_hyV.shownTicks, g_hyV.hiddenTicks, g_hyV.walkTicks, g_hyV.folds,
+                g_hyV.shifts, g_hyV.camAge[0], g_hyV.camAge[HY_PUSH_N], g_hyV.nearSets);
+    } else if (g_hyV.in && (g_hyV.builds || g_hyV.waits) && LogQuota(&g_hyLogVisit[HY_WHO_HENRY], 60))
         Log("henry's body: visit %lu s (%s): built %lu, shown %lu tick(s), hidden %lu, walking %lu, head folds %lu, drawn-camera shifts "
             "%lu, eye moved ahead by up to %.1f; the drawn camera matched our newest push %lu tick(s) (the same eye while he stands), "
             "the push before %lu, older %lu, none of ours %lu; near-plane changes %lu",  // v3.63 HB363: the camera ages, the near-plane calls
@@ -473,14 +533,14 @@ static void HyVisitLine(const char *why)
 static void HyJosephLook(int inRoom302)
 {
     g_hyJoseph = inRoom302 && HyJoseph((int)HY_STAGE, HY_VARIANT, HY_FLAGS);
-    if (g_hyJoseph && !g_hyJosephSaid && HyRowOn() && HyHostActive() && !g_hyFault) {
+    if (g_hyJoseph && !g_hyJosephSaid && HyOn() && HyActive() && !HyFault()) {  // v3.94.0 CORE: one rule for both
         g_hyJosephSaid = 1;
-        if (LogQuota(&g_hyLogJoseph, 40))
-            Log("henry's body: held back: the opening nightmare (Room 302 version %d): the player is Joseph, the game's own view stays", HY_VARIANT);
+        if (LogQuota(&g_hyLogJoseph[g_hyWho], 40))
+            Log("%s: held back: the opening nightmare (Room 302 version %d): the player is Joseph, the game's own view stays", kHyName[g_hyWho], HY_VARIANT);
     } else if (!g_hyJoseph && g_hyJosephSaid) {
         g_hyJosephSaid = 0;
-        if (LogQuota(&g_hyLogJoseph, 40))
-            Log("henry's body: no longer held back: %s (stage %lu, version %d)", inRoom302 ? "the opening nightmare is over" : "Room 302 left",
+        if (LogQuota(&g_hyLogJoseph[g_hyWho], 40))
+            Log("%s: no longer held back: %s (stage %lu, version %d)", kHyName[g_hyWho], inRoom302 ? "the opening nightmare is over" : "Room 302 left",
                 HY_STAGE, HY_VARIANT);
     }
 }
@@ -489,7 +549,7 @@ static void HyCoreStageList(int stage)  // 0x4F34A6: the stage's file list was r
 {
     if (stage != 1 || HY_STAGE != 1) return;
     if (g_hy.built) HyEnd(HYE_RELEASE3);  // a Room 302 load with a body of the last visit: forget it (no destroy reached us)
-    if (g_hyHost != HY_HOST_NATIVE || !HyRowOn() || g_hyFault) return;
+    if (g_hyWho != HY_WHO_HENRY || g_hyHost != HY_HOST_NATIVE || !HyRowOn() || g_hyFault) return;  // v3.94.0 CORE: (hers is Playable Eileen's to load)
     if (((HyFnPU)0x572E00)(HY_KEY_BANK)) {  // FileCacheGetAddr (the game's lookup; native host only, no Playable Eileen)
         if (LogQuota(&g_hyLogStage, 40)) Log("henry's body: henry01 is already in the file cache at Room 302's stage list: not requested");
         return;
@@ -511,6 +571,21 @@ static void HyCoreStageList(int stage)  // 0x4F34A6: the stage's file list was r
                 (end - cur) >> 10);
     }
 }
+// v3.94.0 CORE: this one's tick has come (or her / his destroy). Playable Eileen releases the other's body before the switch; should one still
+// stand, it goes first (both hang on the same model object).
+static void HyTurn(int who)
+{
+    g_hyWho = who;
+    if (g_hy.built && g_hy.who != who) {
+        Log("%s: still built when a call for %s came: it ends first", kHyName[g_hy.who], who == HY_WHO_EILEEN ? "Eileen" : "Henry");
+        HyEnd(HYE_OTHER);
+        if (who == HY_WHO_EILEEN) HyValuesStock();  // (hers: EbEnded)
+    }
+    if (g_hyVWho != who) {
+        if (g_hyV.in) HyVisitLine("the other one is played now");
+        g_hyVWho = who;
+    }
+}
 static void HyCoreAfterUpdate(void)  // 0x52E098: every Room 302 tick, after 0x532990 (and Playable Eileen's Off work)
 {
     const int stage = (int)HY_STAGE;
@@ -521,11 +596,11 @@ static void HyCoreAfterUpdate(void)  // 0x52E098: every Room 302 tick, after 0x5
         HyTickIn in;
         int ev, act;
         memset(&in, 0, sizeof in);
-        in.stage1 = 1, in.built = g_hy.built, in.rowOn = HyRowOn(), in.hostActive = HyHostActive(), in.fault = g_hyFault;
+        in.stage1 = 1, in.built = g_hy.built, in.rowOn = HyOn(), in.hostActive = HyActive(), in.fault = HyFault();  // v3.94.0 CORE
         in.joseph = g_hyJoseph;  // v3.88 J
         if (g_hy.built) in.bankSame = HyResident(), in.live = HyTaskOurs() && HyChanOurs() && HyBodyOurs();
         act = HyTickPlan(&in, &ev);
-        HyValuesNow();
+        if (g_hyWho == HY_WHO_HENRY) HyValuesNow();  // (v3.94.0 CORE: hers at the end of her tick, ebody.inc EbPublish)
         if (act == HYA_END) {
             HyEnd(ev);
             return;
@@ -539,7 +614,7 @@ static void HyCoreAfterUpdate(void)  // 0x52E098: every Room 302 tick, after 0x5
 static void HyCoreDestroy(void)  // 0x52D530: Room 302's player task destroyed (a room exit, a load)
 {
     if (g_hy.built) HyEnd(HYE_DESTROY);
-    HyValuesStock();  // the next visit starts with the game's eye / bob until the first afterUpdate
+    if (g_hyWho == HY_WHO_HENRY) HyValuesStock();  // (v3.94.0 CORE: hers: EbCbDestroy) the next visit starts with the game's eye / bob until the first afterUpdate
     HyVisitLine("left");
 }
 // 0x55C794: right after the bone build of a ModelDraw: our body, inside our own draw (the pre-draw opened it)
@@ -548,8 +623,13 @@ static void HyCoreBuildMats(BYTE *obj, float *mats)
     int shifted = 0, n;
     if (!g_hy.built || !g_hy.inDraw || obj != HY_OBJ || !mats || HY_STAGE != 1) return;
     if (*(const BYTE *const *)(obj + 0xB4) != g_hy.mdl || mats != *(float *const *)(obj + 0xC0)) return;
-    if (g_hy.folded) HyUnfold(g_hy.folded, g_hy.foldedN, g_hy.saved), g_hy.folded = NULL;  // (a second build in one draw)
-    n = HyFoldDraw(mats, g_hy.bones, HY_DRAWN[12] - g_hy.camX, HY_DRAWN[14] - g_hy.camZ, g_hyIdx[HYK_HEAD] == 1, g_hy.saved, &shifted);
+    // (a second build in one draw. v3.94.0 WHOLE: hers: 0x418440 has just written fresh matrices over the folded ones, so the first build's head
+    // is only forgotten: put back it would be moved to the drawn camera twice. His stays as it was.)
+    if (g_hy.folded && g_hy.who != HY_WHO_EILEEN) HyUnfold(g_hy.folded, g_hy.foldedN, g_hy.saved);
+    g_hy.folded = NULL;
+    if (g_hy.who == HY_WHO_EILEEN) n = EbFoldDraw(mats, &shifted);  // v3.94.0 CORE
+    else
+        n = HyFoldDraw(mats, g_hy.bones, HY_DRAWN[12] - g_hy.camX, HY_DRAWN[14] - g_hy.camZ, g_hyIdx[HYK_HEAD] == 1, g_hy.saved, &shifted);
     if (shifted) ++g_hyV.shifts;
     if (n) g_hy.folded = mats, g_hy.foldedN = g_hy.bones, ++g_hyV.folds;
 }
@@ -570,7 +650,7 @@ static void __cdecl HyPostDraw(void *task)  // right after it: the head back (th
 static int HyCoreCamPush(const float *m, float *out)
 {
     float piv[3];
-    if (!g_hy.built || m != HY_VIEW || HY_STAGE != 1 || !HyRowOn()) return 0;
+    if (!g_hy.built || g_hy.who != HY_WHO_HENRY || m != HY_VIEW || HY_STAGE != 1 || !HyRowOn()) return 0;
     if (!HyPivot(m + 8, HyVal(HYK_BACK, g_hyIdx[HYK_BACK]), HyVal(HYK_EYE, g_hyIdx[HYK_EYE]), HyVal(HYK_DOWN, g_hyIdx[HYK_DOWN]),
                  HyStump(g_hy.mEase, g_hy.wEase), piv, NULL))
         return 0;
@@ -591,21 +671,24 @@ static void HyTick(void)
             if (g_hyJosephSaid || g_hyJoseph) HyJosephLook(0);  // v3.88 J
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        if (LogQuota(&g_hyLogFault, 3)) LogAnomaly("room 302", "henry's body: the tick faulted");
+        if (LogQuota(&g_hyLogFault[HY_WHO_HENRY], 3)) LogAnomaly("room 302", "henry's body: the tick faulted");
     }
+    EbTick();  // v3.94.0 CORE
 }
 // a fault in a callback: hide what may still be ours, forget it, the game's values (the body is off for the session)
-static void HyFaulted(const char *where)
+static void HyFaultedOf(int who, const char *where)  // v3.94.0 CORE: + who
 {
-    g_hyFault = 1;
+    if (who == HY_WHO_EILEEN) g_ebFault = 1;
+    else g_hyFault = 1;
     __try {
         if (g_hy.built && HyBodyOurs()) ((HyFnIPI)0x55C420)(HY_OBJ, 1);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     if (g_hy.built) HyEnd(HYE_FAULT);
-    HyValuesStock();
-    if (LogQuota(&g_hyLogFault, 3)) LogAnomaly("room 302", "henry's body: %s faulted: the body is off for the session", where);
+    if (who == HY_WHO_HENRY) HyValuesStock();
+    if (LogQuota(&g_hyLogFault[who], 3)) LogAnomaly("room 302", "%s: %s faulted: the body is off for the session", kHyName[who], where);
 }
+static void HyFaulted(const char *where) { HyFaultedOf(HY_WHO_HENRY, where); }
 
 // ---------------------------------------------------------------- the table's callbacks (Playable Eileen v1.26+, game thread)
 static int HyPeCalls(void)  // the PE callbacks act only while Playable Eileen is the host
@@ -616,6 +699,7 @@ static int HyPeCalls(void)  // the PE callbacks act only while Playable Eileen i
 static void __cdecl HyCbStageList(int stage)
 {
     __try {
+        g_hyWho = HY_WHO_HENRY;  // v3.94.0 CORE
         if (HyPeCalls()) HyCoreStageList(stage);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HyFaulted("stageList");
@@ -624,6 +708,7 @@ static void __cdecl HyCbStageList(int stage)
 static void __cdecl HyCbAfterUpdate(void)
 {
     __try {
+        HyTurn(HY_WHO_HENRY);  // v3.94.0 CORE
         if (HyPeCalls()) HyCoreAfterUpdate();
         else HyValuesStock();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -633,6 +718,7 @@ static void __cdecl HyCbAfterUpdate(void)
 static void __cdecl HyCbDestroy(void)
 {
     __try {
+        HyTurn(HY_WHO_HENRY);  // v3.94.0 CORE
         if (g_hy.built || HyPeCalls()) HyCoreDestroy();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HyFaulted("destroy");
@@ -641,7 +727,7 @@ static void __cdecl HyCbDestroy(void)
 static void __cdecl HyCbBuildMats(BYTE *obj, float *mats)
 {
     __try {
-        if (g_hyHost == HY_HOST_PE) HyCoreBuildMats(obj, mats);
+        if (g_hyHost == HY_HOST_PE && g_hy.who == HY_WHO_HENRY) HyCoreBuildMats(obj, mats);  // v3.94.0 CORE: + who
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HyFaulted("buildMats");
     }
@@ -658,7 +744,8 @@ static int __cdecl HyCbCamPush(const float *m, float *out)
 static void __cdecl HyCbRelease(int why)  // the body is gone before this returns (one end per body: HyEnd forgets it)
 {
     __try {
-        if (LogQuota(&g_hyLogRel, 100))
+        g_hyWho = HY_WHO_HENRY;  // v3.94.0 CORE
+        if (LogQuota(&g_hyLogRel[HY_WHO_HENRY], 100))
             Log("henry's body: Playable Eileen's release(%d)%s", why, g_hy.built ? "" : " (no body built: nothing to do)");
         if (g_hy.built) HyEnd(why == 1 ? HYE_RELEASE1 : why == 2 ? HYE_RELEASE2 : HYE_RELEASE3);
         if (why == 1) HyValuesStock();  // she is next: the game's eye until her own
@@ -955,7 +1042,11 @@ static void HyDiscard(void)
         if (g_hyIdx[k] != g_hySnap[k]) HySet(k, g_hySnap[k], "discarded");
 }
 // the head fold of Refined's own redraws (room302.inc R3HeadFold): Henry's body of ours is built and hides its head
-static int HyRedrawFolds(void) { return g_hy.built && g_hyIdx[HYK_HEAD] == 1 && HY_STAGE == 1; }
+// (v3.94.0 CORE: or hers, by her own row)
+static int HyRedrawFolds(void)
+{
+    return g_hy.built && (g_hy.who == HY_WHO_EILEEN ? EbHideHead() : g_hyIdx[HYK_HEAD] == 1) && HY_STAGE == 1;
+}
 
 // Init (DllMain thread), from R3Install (after its probe)
 static void HyInstall(void)
@@ -963,4 +1054,5 @@ static void HyInstall(void)
     HyReadIni(1);
     HyValuesStock();
     HyDecide(0, "at start");
+    EbInstall();  // v3.94.0 CORE
 }

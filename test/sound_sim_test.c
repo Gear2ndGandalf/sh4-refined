@@ -807,9 +807,51 @@ static void TestVoice(void)
     }
 }
 
+// v3.94.0 VOICE: Voice Volume for the streams that hold speech alone (voice_streams.h)
+static void TestVoiceStreams(void)
+{
+    static const int in[] = { 47, 53, 56, 64, 100, 167, 189, 191, 193, 195, 196, 198, 201, 205, 209, 211, 212, 214, 216, 248, 251, 256, 257,
+                              10110, 10111, 100079, 100081 };
+    // music, room sounds and every mixed track; 10100 = 0x2774, the stream that fades itself up; 110079 = the same entry of sb.sh4
+    static const int out[] = { -1, 0, 8, 28, 46, 57, 58, 59, 60, 61, 62, 63, 190, 194, 197, 202, 203, 204, 210, 213, 249, 250, 258, 259, 260,
+                               10047, 10078, 10096, 10100, 10109, 10112, 10216, 10219, 10222, 20042, 40070, 60029, 100029, 100077, 100078, 100080, 100082, 110034,
+                               110079, 200079, 0x7FFFFFFF, (int)0x80000000 };
+    int i, n, pct, raw, night;
+    for (i = 0; i < SND_VOICE_STREAMS_N; ++i) {
+        CHECK(kSndVoiceStreams[i].lo <= kSndVoiceStreams[i].hi, "stream group %d is upside down", i);
+        if (i) CHECK(kSndVoiceStreams[i].lo > kSndVoiceStreams[i - 1].hi, "stream group %d is not after the one before", i);
+    }
+    for (i = -10, n = 0; i < 200000; ++i) n += SndIsVoiceStream(i);
+    CHECK(n == 198, "%d speech streams, 198 were measured", n);
+    for (i = 0; i < (int)(sizeof in / sizeof in[0]); ++i) {
+        CHECK(SndIsVoiceStream(in[i]), "stream %d is speech", in[i]);
+        CHECK(SndStreamVoice(-1398, 50, in[i]) == -2000 && SndStreamVoice(-1398, 0, in[i]) == SND_VOL_MIN, "stream %d: 50 %% %d, 0 %% %d", in[i],
+              SndStreamVoice(-1398, 50, in[i]), SndStreamVoice(-1398, 0, in[i]));
+    }
+    for (i = 0; i < (int)(sizeof out / sizeof out[0]); ++i)
+        for (pct = 0; pct <= 100; pct += 10)
+            CHECK(SndStreamVoice(-1398, pct, out[i]) == -1398, "stream %d is not speech alone, but %d %% changed it", out[i], pct);
+    for (raw = -10000; raw <= 0; raw += 13)  // 100 %: the volume as it came, whatever the stream
+        CHECK(SndStreamVoice(raw, 100, 191) == raw && SndStreamVoice(raw, 100, 58) == raw, "100 %% changed %d", raw);
+    // a fade of the game's own under every Night Mode: the voice stays the same step below it, never rises, never clicks up
+    for (night = 0; night < SND_NIGHT_N; ++night)
+        for (pct = 10; pct < 100; pct += 10) {
+            int prev = 0;
+            for (raw = 0; raw > SND_ZERO_RAW; raw -= 160) {
+                const int g = SndGameAtt2D(raw), nt = night ? SndNightDb(g, night) : g, o = SndStreamVoice(nt, pct, 195);
+                CHECK(o == nt + kSndVoiceOff[pct] || o == SND_VOL_MIN, "fade at %d, night %d, %d %%: %d under %d", raw, night, pct, o, nt);
+                CHECK(o <= prev, "fade at %d, night %d, %d %%: rose from %d to %d", raw, night, pct, prev, o);
+                prev = o;
+            }
+        }
+    // the game's own 0 is silence before Voice Volume is asked, and stays it
+    CHECK(SndZeroStream(-9600, -9600, SndGameAtt2D(-9600)) == SND_VOL_MIN && SndStreamVoice(SND_VOL_MIN, 50, 195) == SND_VOL_MIN, "the game's 0");
+}
+
 int main(void)
 {
     TestVoice();  // v3.73 P1
+    TestVoiceStreams();  // v3.94.0 VOICE
     TestSd356();  // v3.56 SD356
     TestZero();       // v3.58 SD358
     TestBgSession();  // v3.58 SD358  // v3.58 SD358-001: + identities, kills, the Volume Mixer  // v3.58 SD358-002: + disk failures  // v3.58 SD358-003: + pending / confirmed entries

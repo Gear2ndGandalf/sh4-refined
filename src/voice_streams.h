@@ -1,0 +1,32 @@
+// v3.94.0 VOICE: the streams (demo\*.sh4) that hold SPEECH and nothing else: Sound > Voice Volume lowers these too.
+// A stream is told by the id the game gives its channel (SndVoiceCh +0x1C, SndMgr::SoundBankIdLookupB 0x40C990 `sample`):
+// bgm.sh4 = the entry, se.sh4 = 10000 + the entry, a world's own pack = its base + the entry (rl.sh4: 100000). The world packs'
+// moved entries (table 0x60B580) come out as the bgm.sh4 / se.sh4 entry, so one number names a sound however it was asked for.
+// How the list was made: every entry of bgm.sh4 and se.sh4 and every scene's stream was decoded and measured (level in the
+// pauses, left against right, pitch, spectrogram beside the subtitle times); nothing was taken from a name.
+// Left alone on purpose, because the same track also holds music, noise or effects:
+//   the full cut-scenes (50 with subtitles: one mixed track each, speech over music, steps or room noise) and all 14 films (the
+//   same, one track); the two radio pieces under static (60, 61); the telephone (10216, 10219: clicks and tones; 260: line noise); the voices behind the peephole (10100:
+//   room noise); the calls over the station's speakers (259: ends in feedback and a crash); four talks in the rooms
+//   (202, 204: rustling, knocks; 258: blows); the singing ghost (10109: an enemy, not speech). 249 / 250: nobody plays them.
+#ifndef VOICE_STREAMS_H
+#define VOICE_STREAMS_H
+
+typedef struct { int lo, hi; } SndIdRange;
+static const SndIdRange kSndVoiceStreams[] = {  // sorted, no overlap (test\sound_sim_test.c)
+    { 47, 56 },          // Room 302's radio: weather, news, the advert
+    { 64, 189 },         // Eileen's lines while she walks with him (calls, pain, story, possessed)
+    { 191, 193 },        // talks in the rooms: scenes 304 .. 306
+    { 195, 196 },        // scenes 308, 309
+    { 198, 201 },        // scenes 311 .. 314
+    { 205, 209 },        // scenes 300 .. 302, 323, 324
+    { 211, 212 },        // scenes 319, 320
+    { 214, 248 },        // the walking man; the diary read aloud
+    { 251, 257 },        // the whispers in the walls; the child's voice in the Apartment World
+    { 10110, 10111 },    // the cassette; the child's voice again
+    { 100079, 100079 },  // scene 83: the radio alone
+    { 100081, 100081 },  // scene 86: the radio alone
+};
+#define SND_VOICE_STREAMS_N ((int)(sizeof kSndVoiceStreams / sizeof kSndVoiceStreams[0]))
+
+#endif

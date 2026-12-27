@@ -4,6 +4,18 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.94.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Eileen's body in Room 302 (with Playable Eileen)**
+- When you play as Eileen in Room 302 and look down, SH4 Refined can now show her own body: chest, arms and legs, and her walk as you move. Her head and hair stay out of view.
+- New page Options > Controls > Room 302 > Eileen's Body: Show Body, Hide Head, Eye Height, Camera Ahead and Camera Feel. Your values from Playable Eileen are taken over once; its own file is not changed.
+- It needs a coming version of Playable Eileen that hands her body to SH4 Refined. With the versions out today nothing changes: Playable Eileen shows her as before, and the new rows are grey.
+- Henry's body is unchanged.
+
+**Voice Volume covers more**
+- Voice Volume now also lowers the talks in Room 302 and the other rooms, what Eileen says on the way, the clean radio pieces, the cassette, the diary read aloud, the whispers in the walls and the child's voice. So far it lowered only the voices of Henry and Eileen in play.
+- Full cutscenes and the films stay as they are: their speech is mixed with the music in one track, so it cannot be lowered alone. The same goes for telephone calls and the radio under static.
+
 ## v3.93.1 (new, not yet tested in game; the last tested version is v3.90.0)
 
 New, not yet tested in game: built and tested offline. Repairs after the first play of v3.93.0.

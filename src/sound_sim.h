@@ -443,6 +443,7 @@ static int SndMarkDirty(int wrote) { return !wrote; }
 // are [ebp+0x1124] / [ebp+0x1128] = slot +0x2C / +0x30). So (end, loopStart) names the entry. PlayMusic 0x40A080 stores the same
 // two fields from music[n] (the seq*.pac table at SndPack +0x10A4, 6 entries), so a slot whose pair is also a music pair is music.
 #include "voice_entries.h"
+#include "voice_streams.h"  // v3.94.0 VOICE
 #define SND_VOICE_STEP 10       // the row: 0, 10, .., 100 % (v3.74 BARS374: one stock bar segment, volbar_sim.h VB_SEGS; was 5)
 #define SND_PACK_ENTRIES 355    // sound.pac's entry count (SndPack +0x1FF8)
 #define SND_PACK_SLOTS 60       // SndPack's playing slots
@@ -565,6 +566,26 @@ static unsigned SndSlotOfBase(unsigned base, unsigned pack)
     const unsigned d = base - pack;
     if (base < pack || (d & 0x3Fu) || d / 0x40u >= SND_PACK_SLOTS) return SND_PACK_SLOTS;
     return d / 0x40u;
+}
+// v3.94.0 VOICE: the streams that hold speech alone (voice_streams.h), at the streams' one volume call (0x40B5E7, already ours).
+// The game hands DirectSound a playing stream's volume again at every update (the channel's "volume changed" byte +2 is set at
+// 0x40B2E2 / 0x40B306 / 0x40B4D4 and cleared nowhere in the exe), so a new Voice Volume is heard at once and a fade of the
+// game's own runs on below it. Integer work only (the hook holds x87 state).
+static int SndIsVoiceStream(int id)
+{
+    int i;
+    for (i = 0; i < SND_VOICE_STREAMS_N && id >= kSndVoiceStreams[i].lo; ++i)
+        if (id <= kSndVoiceStreams[i].hi) return 1;
+    return 0;
+}
+static int SndStreamVoice(int dB, int pct, int id)
+{
+    if (pct >= 100) return dB;
+#ifdef VOICE_RED
+    return dB;
+#else
+    return SndIsVoiceStream(id) ? SndVoiceDb(dB, pct) : dB;
+#endif
 }
 
 #endif
