@@ -162,15 +162,17 @@ static int EcsToe(EcsState *e, int s, float h, int walks)
 static float EcsLim(float v, float m) { return v < -m ? -m : (v > m ? m : v); }
 static void EcsFeelRest(EcsState *e) { e->roll = e->nod = e->nodV = e->lag = 0.0f; }
 // roll from the view's turn and side steps, a nod spring from starts and stops (feel > 0). Turn and travel are those of the
-// tick, as in Playable Eileen: at a higher frame rate both are smaller.
-static void EcsFeel(EcsState *e, float feel, float yawRate, float fx, float fz, float dx, float dz, float dt)
+// tick. v3.96.0 FEEL: times k60 (fps / 60, exactly 1 at 60; fps = [0x5d5248]) lean and nod are as strong at every rate, as
+// in Playable Eileen v1.44.0; the nod takes a change per tick, so k60 twice, and its limit goes along.
+static void EcsFeel(EcsState *e, float feel, float yawRate, float fx, float fz, float dx, float dz, float dt, int fps)  // v3.96.0 FEEL: fps
 {
+    const float k60 = (fps >= 10 && fps <= 240 ? (float)fps : 30.0f) / 60.0f;  // v3.96.0 FEEL: the rate of HyDt
     const float side = dx * fz + dz * -fx, fwd = dx * fx + dz * fz;
-    const float rollT = (ECS_LEAN_TURN * yawRate + ECS_LEAN_STRAFE * side) * feel;
+    const float rollT = (ECS_LEAN_TURN * yawRate + ECS_LEAN_STRAFE * side) * k60 * feel;  // v3.96.0 FEEL
     const float w0 = 6.2831853f * ECS_NOD_HZ;
     float acc;
     e->roll = EcsLim(e->roll + (1.0f - expf(-dt / ECS_ROLL_TAU)) * (rollT - e->roll), ECS_ROLL_MAX);
-    acc = EcsLim(fwd - e->vPrev, ECS_ACC_MAX);
+    acc = EcsLim((fwd - e->vPrev) * k60 * k60, ECS_ACC_MAX * k60);  // v3.96.0 FEEL
     e->vPrev = fwd;
     e->nodV += ((-w0 * w0 * e->nod - 2.0f * ECS_NOD_ZETA * w0 * e->nodV) - ECS_NOD_K * feel * acc * w0 * w0) * dt;
     e->nod = EcsLim(e->nod + e->nodV * dt, ECS_ROLL_MAX);

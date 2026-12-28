@@ -146,27 +146,79 @@ static void TestFollow(void)  // C3, C4: 0.5 s of a head 20 ahead
     EcsHeadWay(head, root, 1.0f, 0.0f, w);  // she faces +x: her right is -z
     CHECK(Near(w[0], -3, 1e-4f) && Near(w[1], -7.3f, 1e-3f) && Near(w[2], 3, 1e-4f), "her head from its place: %g %g %g", w[0], w[1], w[2]);
 }
+// v3.96.0 FEEL: the formula up to v3.95.1, kept for the bit-for-bit comparison at 60
+static void OldFeel(EcsState *e, float feel, float yawRate, float fx, float fz, float dx, float dz, float dt)
+{
+    const float side = dx * fz + dz * -fx, fwd = dx * fx + dz * fz;
+    const float rollT = (ECS_LEAN_TURN * yawRate + ECS_LEAN_STRAFE * side) * feel;
+    const float w0 = 6.2831853f * ECS_NOD_HZ;
+    float acc;
+    e->roll = EcsLim(e->roll + (1.0f - expf(-dt / ECS_ROLL_TAU)) * (rollT - e->roll), ECS_ROLL_MAX);
+    acc = EcsLim(fwd - e->vPrev, ECS_ACC_MAX);
+    e->vPrev = fwd;
+    e->nodV += ((-w0 * w0 * e->nod - 2.0f * ECS_NOD_ZETA * w0 * e->nodV) - ECS_NOD_K * feel * acc * w0 * w0) * dt;
+    e->nod = EcsLim(e->nod + e->nodV * dt, ECS_ROLL_MAX);
+    e->lag = -ECS_LAG_K * e->nod;
+    if (!HyFinite(e->roll + e->nod + e->nodV)) EcsFeelRest(e);
+}
+static void TestFeelRates(void)  // v3.96.0 FEEL: as strong at every rate as at 60 (SPEC.md and its table)
+{
+    static const int kR[6] = { 30, 60, 90, 120, 180, 240 };
+    static const float kLift[6] = { 0.195f, 0.186f, 0.184f, 0.183f, 0.182f, 0.181f };  // hard start to 300 a second
+    static const int kBad[4] = { 0, 9, 241, -60 };
+    EcsState e, o;
+    int f, i;
+    for (f = 0; f < 6; ++f) {
+        float low = 0, roll = 0;
+        memset(&e, 0, sizeof e);
+        for (i = 0; i < kR[f] * 3 / 2; ++i) {
+            EcsFeel(&e, 1.0f, 3.0f / kR[f], 0, 1, 0, 300.0f / kR[f], 1.0f / kR[f], kR[f]);
+            if (e.nod < low) low = e.nod;
+            if (e.roll > roll) roll = e.roll;
+        }
+        EQ(-low, kLift[f], 8e-4f, "the table's lift");
+        EQ(roll, 0.45f, 2e-3f, "the table's roll");
+    }
+    memset(&e, 0, sizeof e), memset(&o, 0, sizeof o);
+    for (i = 0; i < 600; ++i) {  // at 60: the same bits, through starts, stops, both limits and three strengths
+        const float yaw = 0.09f * sinf(i * 0.11f), dx = 7.0f * sinf(i * 0.053f), dz = i % 90 < 45 ? 5.3f : (i % 7 ? -0.7f : 40.0f);
+        const float fl = i < 200 ? 1.0f : i < 400 ? 0.25f : 2.0f;
+        EcsFeel(&e, fl, yaw, 0.6f, 0.8f, dx, dz, 1.0f / 60, 60);
+        OldFeel(&o, fl, yaw, 0.6f, 0.8f, dx, dz, 1.0f / 60);
+        CHECK(memcmp(&e, &o, sizeof e) == 0, "at 60 the same bits as before (%d): %.9g %.9g", i, (double)e.nod, (double)o.nod);
+    }
+    for (f = 0; f < 4; ++f) {  // a rate out of range counts as 30
+        memset(&e, 0, sizeof e), memset(&o, 0, sizeof o);
+        for (i = 0; i < 10; ++i) {
+            EcsFeel(&e, 1.0f, 0.1f, 0, 1, 4, 9, 1.0f / 30, kBad[f]);
+            EcsFeel(&o, 1.0f, 0.1f, 0, 1, 4, 9, 1.0f / 30, 30);
+        }
+        CHECK(memcmp(&e, &o, sizeof e) == 0 && e.roll != 0, "rate %d as 30", kBad[f]);
+    }
+}
 static void TestFeel(void)  // 2.9: the start of a walk (9.5 per 1/30 s) with a step aside and a turn of 3 rad a second, 0.5 s
 {
-    static const float kRoll[3] = { 1.35860f, 0.67930f, 0.22643f }, kLow[3] = { -0.46818f, -0.17641f, -0.01919f };
+    static const float kRoll[6] = { 0.67930f, 0.67930f, 0.67930f, 0.67930f, 0.67930f, 0.67930f };
+    static const float kLow[6] = { -0.18532f, -0.17641f, -0.17438f, -0.17355f, -0.17269f, -0.17226f };  // v3.96.0 FEEL
+    static const int kR[6] = { 30, 60, 90, 120, 180, 240 };
     EcsState e;
     float v[16], c[16];
     int f, i;
-    for (f = 0; f < 3; ++f) {
-        const float k = 30.0f / kFps[f];
+    for (f = 0; f < 6; ++f) {
+        const float k = 30.0f / kR[f];
         float low = 0;
         memset(&e, 0, sizeof e);
-        for (i = 0; i < kFps[f] / 2; ++i) {
-            EcsFeel(&e, 1.0f, 3.0f / kFps[f], 0, 1, 6.0f * k, 9.5f * k, 1.0f / kFps[f]);
+        for (i = 0; i < kR[f] / 2; ++i) {
+            EcsFeel(&e, 1.0f, 3.0f / kR[f], 0, 1, 6.0f * k, 9.5f * k, 1.0f / kR[f], kR[f]);
             if (e.nod < low) low = e.nod;
         }
         EQ(e.roll, kRoll[f], 1e-3f, "roll");
         EQ(low, kLow[f], 1e-3f, "the lift at the start");
         EQ(e.lag, -0.9f * e.nod, 1e-6f, "lag");
     }
-    for (i = 0; i < 60; ++i) EcsFeel(&e, 2.0f, 5.0f, 0, 1, 0, i & 1 ? 60.0f : -60.0f, 1 / 30.0f);
+    for (i = 0; i < 60; ++i) EcsFeel(&e, 2.0f, 5.0f, 0, 1, 0, i & 1 ? 60.0f : -60.0f, 1 / 30.0f, 30);
     CHECK(e.roll <= 2.0f && fabsf(e.nod) <= 2.0f, "at most 2 degrees: %g %g", e.roll, e.nod);
-    EcsFeel(&e, 1.0f, (float)sqrt(-1.0), 0, 1, 0, 0, 1 / 30.0f);
+    EcsFeel(&e, 1.0f, (float)sqrt(-1.0), 0, 1, 0, 0, 1 / 30.0f, 30);
     CHECK(e.roll == 0 && e.nod == 0 && e.lag == 0, "a turn that is no number: at rest");
     View(v, 0, 0);
     v[12] = 5, v[13] = -300, v[14] = 9;
@@ -322,7 +374,7 @@ static void TestCalls(void)
 }
 int main(void)
 {
-    TestEye(), TestWall(), TestFollow(), TestFeel(), TestToes(), TestRing(), TestFold(), TestCalls();
+    TestEye(), TestWall(), TestFollow(), TestFeel(), TestFeelRates(), TestToes(), TestRing(), TestFold(), TestCalls();
     printf("ebody_cam_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail != 0;
 }

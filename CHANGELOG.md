@@ -4,6 +4,19 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.96.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+Two repairs for high frame rates.
+
+**Camera Feel (with Playable Eileen)**
+- The lean and the nod of the camera in Eileen's first-person view in Room 302 are now as strong at every frame rate as at 60 fps. The formula is the one Playable Eileen uses since its v1.44.0.
+
+**Steps and dodges (without Playable Eileen)**
+- With Lock-On Walk Off, Henry steps again with his weapon raised at 60, 120 and 180 fps. Up to v3.95.1 a full push only turned him, because the game compares one tick's push of the stick with a value made for 30 fps.
+- A dodge goes to the side you push at every frame rate. Up to v3.95.1 a light push at 60 fps, a half push at 120 fps and even a full push at 180 fps always gave the step back.
+- A full push of the stick during a held attack acts as it does at 30 fps.
+- With Playable Eileen installed nothing changes: it has the same repair, and SH4 Refined leaves these places to it.
+
 ## v3.95.1 (new, not yet tested in game; the last tested version is v3.90.0)
 
 Repairs after the play of v3.94.0 and v3.95.0.

@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.95.1 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.96.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.95.1** repairs what the last play showed.
+**v3.96.0** repairs two things at high frame rates.
 
-- **Lantern:** it hangs before you now, so your face is lit; the room stays as bright as it was. Its own shadows have slightly soft edges when Shadow Edge is on Soft.
-- **Shadows:** your shadow no longer vanishes in places that no lamp of the room reaches.
-- **Low Mist:** no more black strips beside walls, no more mist on walls, on steps or in the air beside a platform.
-- **See Through Walls:** the living red walls in the Subway World open too.
+- **Steps and dodges (without Playable Eileen):** with Lock-On Walk off, Henry steps again with his weapon raised at 60, 120 and 180 fps, and a dodge goes to the side you push.
+- **Camera Feel (with Playable Eileen):** the lean and the nod in Eileen's first-person view in Room 302 are as strong at every frame rate as at 60 fps.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

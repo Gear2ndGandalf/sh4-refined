@@ -569,7 +569,7 @@ LW_ROOM = re.compile(r'^omni: lock-on walk: stage (-?\d+) room (-?\d+): (\d+) fr
                      r'locked on\), weapons (.+)$')
 # v3.63.2 LW363: the step part of both first-step lines (v3.63.2 adds the operand and the ground speed); v3.63.1's lines
 # without them: a scale below 1 at a high rate there is the second scale of the frame-rate table's step (Henry's jitter)
-LW_STEP = re.compile(r'(\d+) Hz, (the game.s|Playable Eileen.s) gates, step x([\d.]+)(?:, (the game.s|another.s) step operand'
+LW_STEP = re.compile(r'(\d+) Hz, (the game.s|Playable Eileen.s|SH4 Refined.s) gates, step x([\d.]+)(?:, (the game.s|another.s) step operand'
                      r'(?: [\d.]+)?: (\d+) u/s)?\)')
 LW_SET = re.compile(r'^omni: LockOnWalk (Off|On) \(was (Off|On); (.+?)\)')
 LW_REREAD = re.compile(r'^omni: \[Gameplay\] LockOnWalk read again: (Off|On)')

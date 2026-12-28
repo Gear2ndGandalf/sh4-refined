@@ -140,8 +140,9 @@ static float LtCamYaw(const float *m)
 // gate picks the step clip at 0x53CA17). Playable Eileen points both at 0.9 x 30 / rate. So an analog push below about
 // 0.9, a latch blend (control length < 1) or 60+ fps without Playable Eileen gives no step. [Gameplay] LockOnWalk On:
 // any push steps: the amount is raised to what a full push gives (the gate's own full value) for this frame.
-// rate = the game's tick rate ([0x5D5248]); stockGate = the gate operand is the game's own 0.9 (no Playable Eileen):
-// then 1.0 (the 30 Hz full push, above 0.9 at every rate); else 30 / rate (Playable Eileen's gate is 0.9 x that).
+// rate = the game's tick rate ([0x5D5248]); stockGate = the gate reads 0.9: then 1.0 (the 30 Hz full push, above 0.9 at
+// every rate); else 30 / rate (the gate is 0.9 x that: Playable Eileen's, or v3.96.0 GATES ours, stepgates.inc).
+static int LwGateIs30(float step, float clip) { return step == 0.9f || clip == 0.9f; }  // v3.96.0 GATES: what 0x534630 / 0x53CA19 read
 static float LwFull(int rate, int stockGate)
 {
     if (rate < 30 || rate > 1000) rate = 30;

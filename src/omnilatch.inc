@@ -332,6 +332,17 @@ static float LwStepSpeed(int rate, float scale)
     const float *op = LwStepOperand();
     return op ? *op * scale * (float)(rate >= 30 && rate <= 1000 ? rate : 30) : 0.0f;
 }
+// v3.96.0 GATES: a ready-stance gate reads the 30 Hz 0.9 now (the game's operand, or ours at 30 / a rate outside the tables)
+static int LwStockGate(void)
+{
+    return LwGateIs30(**(const volatile float *const volatile *)0x534630, **(const volatile float *const volatile *)0x53CA19);
+}
+static float g_stepGate[2];  // stepgates.inc
+static const char *LwGateOwner(void)  // for the first-step lines
+{
+    const DWORD op = *(volatile const DWORD *)0x534630;
+    return op == 0x5B7520 ? "the game's" : op == (DWORD)(ULONG_PTR)&g_stepGate[0] ? "SH4 Refined's" : "Playable Eileen's";
+}
 static void __cdecl LwBefore(float *in)
 {
     ++g_laStepGen;  // v3.61 CT361: a ready-stance frame (the next attack is a new one: LwaIn.fresh)
@@ -340,7 +351,7 @@ static void __cdecl LwBefore(float *in)
     __try {
         const BYTE *const p = *(const BYTE *volatile *)0xFD5BA0;
         const int rate = *(volatile const int *)0x5D5248;
-        const int stockGate = *(volatile const DWORD *)0x534630 == 0x5B7520 || *(volatile const DWORD *)0x53CA19 == 0x5B7520;
+        const int stockGate = LwStockGate();  // v3.96.0 GATES: by value (was: the game's own operand)
         const float f = in[0], full = LwFull(rate, stockGate);
         float nf;
         if (!p) return;
@@ -361,7 +372,7 @@ static void __cdecl LwBefore(float *in)
                 g_lwFirstSaid = 1;
                 Log("omni: lock-on walk: the first ready-stance step below a full push this session (weapon 0x%02X, %s, move amount "
                     "%.2f raised to %.2f at %d Hz, %s gates, step x%.2f, %s step operand %.3f: %.0f u/s)", item & 0xFF,
-                    locked ? "locked on" : "no target", f, nf, rate, stockGate ? "the game's" : "Playable Eileen's", g_lwScaleNow,
+                    locked ? "locked on" : "no target", f, nf, rate, LwGateOwner(), g_lwScaleNow,
                     op == (const float *)0x5C5BF4 ? "the game's" : "another's", op ? *op : 0.0f,
                     LwStepSpeed(rate, g_lwScaleNow));  // v3.63.2 LW363: + the operand and the ground speed
             }
@@ -493,7 +504,7 @@ static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (w
                      "attack walks again)", *(const int *)(p + 0x244) & 0xFF, x.animState, x.pushLen);
         }
         if (o.walk) {
-            const int stockGate = *(volatile const DWORD *)0x534630 == 0x5B7520 || *(volatile const DWORD *)0x53CA19 == 0x5B7520;
+            const int stockGate = LwStockGate();  // v3.96.0 GATES: by value (was: the game's own operand)
             const float f0 = in[0], h0 = in[2], s = LwStepScaleNow(rate) * o.scale;  // v3.63.2 LW363: no second 30 / rate on the table's step
             const float px = *(const float *)(p + 0x40), pz = *(const float *)(p + 0x48);
             in[0] = LwFull(rate, stockGate);
@@ -517,7 +528,7 @@ static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (w
                 "%.2f, %d Hz, %s gates, step x%.2f, %s step operand: %.0f u/s)", *(const int *)(p + 0x244) & 0xFF,
                 x.locked ? "locked on" : "no target", x.animState,
                 kLegs[o.legs >= 0 && o.legs <= 10 ? o.legs : LwaIsLower(x.animVar) ? x.animVar : 0], x.play, rate,
-                *(volatile const DWORD *)0x534630 == 0x5B7520 ? "the game's" : "Playable Eileen's", LwStepScaleNow(rate) * o.scale,
+                LwGateOwner(), LwStepScaleNow(rate) * o.scale,
                 LwStepOperand() == (const float *)0x5C5BF4 ? "the game's" : "another's",
                 LwStepSpeed(rate, LwStepScaleNow(rate) * o.scale));  // v3.63.2 LW363: + the operand and the ground speed
         }

@@ -305,12 +305,15 @@ static void RdClockInstall(void)
         "180; v3.63.3 RD3633)");
 }
 
+#include "stepgates.inc"  // v3.96.0 GATES: the ready stance's and the dodge's stick gates
+
 // ri = RateIndex (0 / 1 / 2 = 60 / 120 / 180; -1 = 30 or a rate not in the tables: the stock values). Plain stores: it also
 // runs around every gated entity update (TailWrite).
 static void T60FinalRate(int ri)
 {
     int i;
     T60StairsRate(ri);  // v3.61 FR361: the stairs site (its own install state)
+    StepGatesRate(ri);  // v3.96.0 GATES
     if (!g_t60fIn) return;
     for (i = 0; i < NT60F; ++i) {
         if (kT60Final[i].dbl) g_t60fD[i] = ri < 0 || ri > 2 ? g_t60fD30[i] : g_t60fV[ri][i];  // at 30 the stock bits themselves
@@ -324,6 +327,7 @@ static void T60FinalInstall(void)
     T60StairsInstall();  // v3.61 FR361: the stairs site (all or none on its own; the final-room sites below as before)
     T60StrRunInstall();  // v3.62 FR362: the drawn height's follow speed while running (its own site, all or none)
     RdClockInstall();  // v3.63.3 RD3633: the stream clock of Room 302's radio (its own site, all or none)
+    StepGatesInstall();  // v3.96.0 GATES (its own sites, all or none)
     for (i = 0; i < NT60F; ++i)
         if (memcmp((const void *)(ULONG_PTR)kT60Final[i].va, kT60Final[i].orig, 6)) {
             ++bad;

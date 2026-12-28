@@ -99,7 +99,7 @@ static void EcTick(float fx, float fz, float dx, float dz)
     } else {
         // the game's bob is off (EcBobMul) and with it the step sound: its phase is held, and let go when a toe comes down
         if (!g_hy.hidden) *(float *)EC_STEP_PHASE_AT = step ? ECS_STEP_PHASE : 0.0f;
-        EcsFeel(&g_ecs, s.feel, g_eb.yawRate, fx, fz, dx, dz, g_eb.dt);
+        EcsFeel(&g_ecs, s.feel, g_eb.yawRate, fx, fz, dx, dz, g_eb.dt, g_eb.fps);  // v3.96.0 FEEL: fps
     }
     EcDrawn(HY_DRAWN, p2, f2);  // the view's facing, not her body's, which trails a turn
     EcWall(&s, f2[0], f2[1]);

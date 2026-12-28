@@ -274,6 +274,18 @@ static float Frame(float push, int rate, int peGate, int stockOp, float op, int 
     const float s = nf == fwd ? 1.0f : fixed ? LwStepScale(rate, stockOp, op) : StepScale3631(rate, stockOp);
     return nf > gate ? op * s : 0.0f;
 }
+static void TestGates396(void)  // v3.96.0 GATES: the gate told by its value: the raised amount passes it, whoever wrote it
+{
+    static const int kRate[4] = { 30, 60, 120, 180 };
+    int i;
+    for (i = 0; i < 4; ++i) {
+        const float k = 30.0f / (float)kRate[i], gate[2] = { 0.9f, 0.9f * k };  // the game's; ours or Playable Eileen's
+        int g;
+        for (g = 0; g < 2; ++g)
+            CHECK(LwFull(kRate[i], LwGateIs30(gate[g], gate[g])) > gate[g], "%d Hz, gate %.3f: a raised push steps", kRate[i], gate[g]);
+        CHECK(LwGateIs30(gate[1], gate[1]) == (i == 0) && LwGateIs30(0.9f, gate[1]), "%d Hz: the gate's value", kRate[i]);
+    }
+}
 static void TestHenryJitter(void)
 {
     static const int kRate[4] = { 30, 60, 120, 180 };
@@ -648,6 +660,7 @@ int main(void)
     TestAttackLegs();
     TestAttackTick();
     TestAttackNew();  // v3.61 CT361
+    TestGates396();  // v3.96.0 GATES
     TestHenryJitter();  // v3.63.2 LW363
     printf("omnilatch_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
