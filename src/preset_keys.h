@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 303
+#define PK_N 305
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -219,6 +219,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Room302", "HenryEyeHeight", PKV_ENUM, PK_NEXT_START, "|Game|312|322|332|342|352|", 0, 0 },
     { "Room302", "HenryHideHead", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Room302", "HenryNearClip", PKV_ENUM, PK_NEXT_START, "|Game|4|8|12|20|30|", 0, 0 },
+    { "Room302", "HenryReach", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Room302", "LookDownLimit", PKV_ENUM, PK_NEXT_START, "|Game|60|65|70|75|80|85|", 0, 0 },
     { "Room302", "LookFeel", PKV_ENUM, PK_NEXT_START, "|Off|0.5|1|1.5|2|", 0, 0 },
     { "Room302", "LookUpLimit", PKV_ENUM, PK_NEXT_START, "|Game|35|45|60|70|80|85|", 0, 0 },
@@ -231,6 +232,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "ScreenEffects", "DofPlay", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "Filter", PKV_ENUM, PK_NEXT_START, "|None|Vivid|Vignette|Sepia|Red Remains|CRT|Old Film|Otherworld Rust|Memo Sketch|Night Vision|Night Vision Mono|Thermal|Spirit Vision|Infrared Film|", 0, 0 },
     { "ScreenEffects", "FilterStrength", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Ultra|", 0, 0 },
+    { "ScreenEffects", "FocusRadius", PKV_ENUM, PK_NEXT_START, "|Narrow|Normal|Wide|", 0, 0 },
     { "ScreenEffects", "Fog", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|Thick|", 0, 0 },
     { "ScreenEffects", "FogCeiling", PKV_ENUM, PK_NEXT_START, "|0|25|50|75|", 0, 0 },
     { "ScreenEffects", "FogColour", PKV_ENUM, PK_NEXT_START, "|World|Grey|White|Black|Brown|Green|Blue|Red|", 0, 0 },

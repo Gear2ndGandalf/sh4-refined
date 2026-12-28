@@ -255,6 +255,8 @@ enum {
     OLS_HUDWCUR, OLS_HUDICUR, OLS_HUDLOOK,  // v3.91 LOOK: still HUDR_*'s order
     OLS_EB_ARM, OLS_EB_ARMNEAR, OLS_EB_ARMDELAY,  // v3.98.0 ARM: her reaching hand (ebody_rows.inc EyIn5 .. 7); at the end: no other source's number moves
     OLS_EB_PAD,  // v3.98.0 MOVE: Analog Walk (EyIn8)
+    OLS_DOFRAD,  // v3.100.0 FOCUS: Effects > Depth of Field > Focus Radius (fxrows.inc FxrFillRow; no origin page: OlSrcNew)
+    OLS_HB_HAND,  // v3.100.0 HENRY: his reaching hand (hbody.inc HyIn6); at the end: no other source's number moves
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -368,6 +370,7 @@ static const OlRowDef kOlHBody[] = {  // v3.62 HY362: Room 302 > Henry's Body (h
     OLV(OLS_HB_BODY, "henrybody", "Show Body" /* v3.64 OL364: OA1-7 (was First Person Body) */), OLV(OLS_HB_HEAD, "henrybody", "Hide Head"),
     OLV(OLS_HB_EYE, "henrybody", "Eye Height"), OLV(OLS_HB_BACK, "henrybody", "Camera Ahead"),
     OLV(OLS_HB_DOWN, "henrybody", "Body Down"), OLV(OLS_HB_NEAR, "henrybody", "Near Clip"),
+    OLV(OLS_HB_HAND, "henrybody", "Henry's Hand"),  // v3.100.0 HENRY
     OL_BACK(OLW_BACK_ROOM_302), OL_END };
 static const OlRowDef kOlEBody[] = {  // v3.94.0 MENU: Room 302 > Eileen's Body (ebody_rows.inc's records on the Room 302 page)
     OLV(OLS_EB_BODY, "eileenbody", "Show Body"), OLV(OLS_EB_HEAD, "eileenbody", "Hide Head"),
@@ -468,6 +471,7 @@ static const OlRowDef kOlFog[] = {  // v3.84 PAGE: Effects > Environment > Fog (
     OL_BACK(OLW_BACK_ENVIRONMENT), OL_END };
 static const OlRowDef kOlDof[] = {  // v3.58 PV358: Effects > Depth of Field (the records keep their ini keys and lines)
     OLV(OLS_DOF, "dof", "In Play"), OLV(OLS_BLUR, "dof", "In Cutscenes"),  // v3.71 DF371: In Play / In Cutscenes (was Depth of Field + Strength)
+    OLV(OLS_DOFRAD, "dof", "Focus Radius"),  // v3.100.0 FOCUS
     // v3.83 EN: the five fog rows left for Effects > Environment ("setup")
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlGrain[] = {

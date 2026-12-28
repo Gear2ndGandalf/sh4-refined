@@ -924,6 +924,7 @@ static MfRow g_mrDef[] = {
     MOC("Bloom", OLW_EFFECTS_BLOOM_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_BLOOM)),
     MOC("Colour Grade", OLW_EFFECTS_COLOUR_GRADE_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_GRADE)),
     MOC("Depth of Field", OLW_DOF_IN_PLAY_D, MFP_PICTURE, MF_NOW, MO_DOF),
+    MOC("Focus Radius", OLW_DOF_FOCUS_RADIUS_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_FOCUS)),  // v3.100.0 FOCUS
     MOS("Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, MFP_PICTURE, MF_ONCLOSE, MO(MOG_PP, PPE_LENS)),
     MCS("No Haunting Tint", "Hauntings do not colour the picture. They still hurt.", MFP_PICTURE, MF_ONCLOSE, MFR_CHEAT, MC_NO_TINT),
     MRH("Shadows", MFP_PICTURE),

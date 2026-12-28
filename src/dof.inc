@@ -2367,6 +2367,22 @@ static void DofHfReadIni(int start)
             start ? "" : " (read again at the Options exit)");
 }
 // v3.77 DU377: hidden [ScreenEffects] DofHoleFillUnprobed (0 / 1, default 1): at the start and at every Options exit; a line
+// v3.100.0 FOCUS: why the row Focus Radius is grey (NULL: it is not). The radius rule runs in play only, so it goes with In Play
+static const char *DofRadRowWhy(void)
+{
+    if (!g_dofOn || g_dofFailed) return OLW_OFF_SESSION;
+    if (!g_dofRad) return OLW_DOF_FOCUS_INIOFF;
+    return DofPlayGet() ? NULL : OLW_DOF_FOCUS_FIRST;
+}
+// v3.100.0 FOCUS: the radii on their way to the row's preset (a key DofRadiusInner / DofRadiusOuter above 0 wins); Normal
+// and no keys: exactly 130 / 420 from the first frame. snap: a new room, the first frame, the keys read again
+static void DofRadFollow(float dt, int snap)
+{
+    float ri, ro;
+    DofRadPickRow(FxrGet(FXR_FOCUS), g_dofRadInKey, g_dofRadOutKey, &ri, &ro);
+    g_dofRadIn = DofRadStep(g_dofRadIn, ri, dt, snap);
+    g_dofRadOut = DofRadStep(g_dofRadOut, ro, dt, snap);
+}
 // only when it is off or changed (the default writes nothing: the log of a working backend stays as v3.76's)
 static void DofHfUnprobedReadIni(int start)
 {
@@ -2387,13 +2403,13 @@ static void DofRadReadIni(int start)
     const int ko = GetPrivateProfileIntA("ScreenEffects", "DofRadiusOuter", 0, g_iniPath);
     if (!start && on == g_dofRad && ki == g_dofRadInKey && ko == g_dofRadOutKey) return;
     g_dofRadInKey = ki, g_dofRadOutKey = ko;
-    DofRadPick(ki, ko, &g_dofRadIn, &g_dofRadOut);
+    DofRadPickRow(FxrGet(FXR_FOCUS), ki, ko, &g_dofRadIn, &g_dofRadOut);  // v3.100.0 FOCUS: (was DofRadPick: Normal)
     g_dofRadT = 0.0f, g_dofRadSnap = 1, g_dofCtrOk = 0;
     g_dofRad = on;
     Log("depth of field: [ScreenEffects] DofRadius=%d, DofRadiusInner=%d, DofRadiusOuter=%d: %s (sharp within %.0f of her centre, the "
         "deepest blur from %.0f%s; with the focus beyond %.0f, faded in from %.0f; not with the Shoulder camera)%s", on, ki, ko,
         on ? "the focus radius round the player (v3.74.0: on by default, a hidden key)" : "off: the depth rule alone (v3.73)", g_dofRadIn, g_dofRadOut,
-        ki <= 0 && ko <= 0 ? ": the Normal preset" : "", DOF_RAD_F1, DOF_RAD_F0, start ? "" : " (read again at the Options exit)");
+        ki <= 0 && ko <= 0 ? ": the Focus Radius row's preset" : "", DOF_RAD_F1, DOF_RAD_F0, start ? "" : " (read again at the Options exit)");
 }
 static void DofViewReread(void) { if (g_dofOn) DofHfReadIni(0), DofHfUnprobedReadIni(0), DofRadReadIni(0); }  // v3.77 DU377: + DofHoleFillUnprobed
 // DofView's line, at most once a second while it is on
@@ -2659,6 +2675,7 @@ static void DofFrame(void *dev)
     }
     if (g_dofRad) {  // v3.74 FR374: the radius rule's weight: far cameras only (the player the focus, in play, not the Shoulder camera)
         const float tgt = src == DOFF_PLAYER && phase == 0 && g_dofCtrOk && !CamOtsDriving() ? DofRadWeight(F) : 0.0f;
+        DofRadFollow(dt, g_dofRadSnap);  // v3.100.0 FOCUS: the row, live
         g_dofRadT = DofRadEase(g_dofRadT, tgt, dt, g_dofRadSnap);
         g_dofRadSnap = 0;
     }

@@ -4657,6 +4657,13 @@ def main():
           len(s.anomalies) == len(s0.anomalies), 'v3.98.0: a normal visit: every line known, no warning (%r %r)' % (s.eh, list(s.warnings)[:3]))
     s, r = run(V333_END + h + h2.replace('after 0.40 s', 'after 3.10 s'))
     check('LONGER than Arm Reach Delay can be' in r, 'v3.98.0: a wait that did not end in time is told')
+    s, r = run(V333_END + (h + h2.split('\n10:00:09')[0] + '\n').replace("eileen's hand", "henry's hand").replace('her hand', 'his hand'))  # v3.100.0 HENRY
+    check(s.eh['doors'] == {'it waits for his hand': 1, 'no wait': 1} and s.eh['go'] == {'the hand is out': 1} and s.eh['out'] == 1 and
+          "henry's and eileen's hand, her movement: hand SH4 Refined's (first game tick)" in r and len(s.warnings) == len(s0.warnings) and
+          len(s.anomalies) == len(s0.anomalies), "v3.100.0: Henry's hand: every line known (%r %r)" % (s.eh, list(s.warnings)[:3]))
+    s, r = run(V333_END + "10:00:02.000 henry's hand: Playable Eileen v1.44 keeps the four sites of the reaching hand (she gives them from v1.45 on, unless [Room302] HandOver=0): "
+               "his hand stays off this session, the game's own doors\n")
+    check(len(s.warnings) == len(s0.warnings) and len(s.anomalies) == len(s0.anomalies), "v3.100.0: Playable Eileen keeps the sites: no warning")
     for a in ("room 302: eileen's hand: the tick faulted: no reaching hand and no waiting door this session",
               "room 302: eileen's hand: Playable Eileen leaves it to SH4 Refined but a site does not hold the game's bytes: nobody's hand this session, the game's own doors",
               "room 302: eileen's movement faulted (before the move): the game's own movement for this session",

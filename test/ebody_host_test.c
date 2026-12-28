@@ -60,11 +60,31 @@ typedef int(__cdecl *Fn0)(void);
 typedef int(__cdecl *Fn1)(int);
 typedef int(__cdecl *Fn2)(int, int);
 typedef struct { DWORD va; BYTE stock[8]; int len; } Site;
+#ifdef HENRY_HAND                                             // v3.100.0 HENRY: test\henryhand_test.c includes this file: the hand's four sites are really written
+typedef struct { DWORD va; int len; BYTE b[8], stock[8]; } GpPatch;
+static int g_failSite = -1;
+static void GpBranch(GpPatch *p, DWORD va, BYTE op, const void *to, int len) { const DWORD rel = (DWORD)(ULONG_PTR)to - (va + 5); p->va = va, p->len = len, p->b[0] = op, memcpy(p->b + 1, &rel, 4), memcpy(p->stock, (void *)(ULONG_PTR)va, 5); }
+static int GpApplyAll(const GpPatch *p, int n, const char *w)
+{
+    int i;
+    if (strcmp(w, "room 302 reaching hand")) return 1;
+    for (i = 0; i < n; ++i) {
+        if (i == g_failSite) { while (i-- > 0) memcpy((void *)(ULONG_PTR)p[i].va, p[i].stock, 5); return 0; }
+        memcpy((void *)(ULONG_PTR)p[i].va, p[i].b, 5);
+    }
+    return 1;
+}
+#else
 typedef struct { DWORD va; } GpPatch;
+#endif
 static int SiteOk(const Site *s) { (void)s; return 1; }
+#ifndef HENRY_HAND
 static void GpBranch(GpPatch *p, DWORD va, BYTE op, const void *to, int len) { p->va = va; (void)op, (void)to, (void)len; }
+#endif
 static void GpData(GpPatch *p, DWORD va, const void *d, int len) { p->va = va; (void)d, (void)len; }
+#ifndef HENRY_HAND
 static int GpApplyAll(const GpPatch *p, int n, const char *w) { (void)p, (void)n, (void)w; return 1; }
+#endif
 static int StepValue(int v, int n) { (void)v, (void)n; return -1; }
 static void FillRow(DWORD *t, const void *a, const void *b, const DWORD *c, int d, int e, const void *f) { (void)t, (void)a, (void)b, (void)c, (void)d, (void)e, (void)f; }
 static void McSizeMats(void *s, float *m) { (void)s, (void)m; }
@@ -88,8 +108,13 @@ static int Ol4Add(const char *s) { (void)s; return 0; }
 
 #ifndef HB_OLD
 // ---------------------------------------------------------------- stand-ins for the other parts of her body
+#ifdef HENRY_HAND  // v3.100.0 HENRY
+#include "../src/ebody_rows_sim.h"
+#define kEy kEyDefault
+#else
 enum { EYK_BODY, EYK_HEAD, EYK_EYE, EYK_AHEAD, EYK_FEEL, EYK_FOLLOW, EYK_DOWN, EYK_NEAR, EYK_PLAYBACK, EYK_SIDESTEP, EYK_N };
 static const float kEy[EYK_N] = { 1, 1, 322, 0, 1, 0.75f, 0, 5, 1, 1 };
+#endif
 static float g_ey[EYK_N];
 static int g_eyTicks, g_boom;                                 // g_boom: this part raises a fault once
 enum { B_NONE, B_EYE, B_PUSH, B_ECTICK, B_EWTICK, B_ARM, B_FOLD, B_ANIM };
@@ -139,6 +164,16 @@ static void EwReset(void) { ++g_resets; }
 static void EwTick(float fx, float fz, float dx, float dz, float d) { Boom(B_EWTICK); Seq("EwTick"); g_ebSeen = g_eb; g_ewLast[0] = fx, g_ewLast[1] = fz, g_ewLast[2] = dx, g_ewLast[3] = dz, g_ewLast[4] = d; Tr("walk %.9g %.9g %.9g %.9g %.9g\n", fx, fz, dx, dz, d); }
 static void EwOutArm(const BYTE *mdl, float *m, unsigned n) { Boom(B_ARM); Seq("EwOutArm"); (void)mdl, (void)n; m[14 * 16 + 13] += 1; }
 #include "../src/ebody.inc"
+#endif
+#ifdef HENRY_HAND  // v3.100.0 HENRY
+#include "../src/earm_sim.h"
+static double g_clock = 100;
+static int g_r3Decided = 1, g_knows16;
+#define EA_NOW g_clock
+#include "../src/earm.inc"
+static void HandLook(void), HandPress(void), HandRequests(void), HandMats(float *m, unsigned n), HandDrawn(const float *m);
+#else
+static int EaHisOut(void) { return 0; }  // (hbody.inc HyNearSet: without the hand's file his hand is never out)
 #endif
 
 // ---------------------------------------------------------------- the stand-in game
@@ -201,6 +236,9 @@ static int __cdecl G_Mats(void *skel, float *m)               // 0x418440: 30 / 
         for (k = 0; k < 16; ++k) m[b * 16 + k] = k % 5 == 0 ? 1.0f : 0.0f;
         m[b * 16 + 12] = g_pos[0] + (float)b, m[b * 16 + 13] = g_pos[1] - 28.0f * (float)b, m[b * 16 + 14] = g_pos[2] + 0.5f * (float)b;
     }
+#ifdef HENRY_HAND
+    HandMats(m, n);
+#endif
     return 3;
 }
 static void *__cdecl G_Cached(unsigned k) { Call("Cached", "%08X", k); return g_cached ? (void *)1 : NULL; }
@@ -248,6 +286,9 @@ static void PeInit(void)                                      // its DllMain (se
     const EbTable *t = &SH4R_Room302Eileen;
     if (y && g_knows8 && g_offer8 && t->magic == 0x42453352 && t->version >= 1 && t->size >= 72 && t->stageList && t->afterUpdate && t->destroy && t->buildMats && t->camPush && t->release && t->eye) y |= 8;
 #endif
+#ifdef HENRY_HAND
+    if (g_knows16 && (y & 8)) y |= 16;
+#endif
     g_y.henryBody = y & 4 ? 1 : 0, g_y.yield = y;
     g_y.decided = 1;
 }
@@ -278,6 +319,9 @@ static void Frame(void)
     memcpy(dc, (void *)0xFD5B00, 64), memcpy((void *)0x12E3E30, dc, 64);
     if (g_scene) MF(0x12E3E30 + 48) += 100;
     HyTick();
+#ifdef HENRY_HAND
+    HandLook();
+#endif
     // the camera task
     SH4R_Room302.lookTicks++;
     v[0] = cy, v[1] = 0, v[2] = -sy, v[4] = -sy * sp, v[5] = cp, v[6] = -cy * sp, v[8] = sy * cp, v[9] = sp, v[10] = cy * cp, v[15] = 1;
@@ -298,7 +342,13 @@ static void Frame(void)
     // the player task
     MF(P0 + 0x70) = MF(P0 + 0x40), MF(P0 + 0x78) = MF(P0 + 0x48);
     MF(P0 + 0x40) += g_vx, MF(P0 + 0x48) += g_vz;
+#ifdef HENRY_HAND
+    HandPress();
+#endif
     After();
+#ifdef HENRY_HAND
+    HandRequests();
+#endif
     // the draw list
     if (g_newer) memcpy(dc, (void *)0xFD5B00, 64);
     g_drew = 0;
@@ -319,6 +369,9 @@ static void Frame(void)
         }
         g_drew = 1;
         memcpy(g_drawnHead, m + 11 * 16 + 12, 12);
+#ifdef HENRY_HAND
+        HandDrawn(m);
+#endif
         if (g_tr) for (i = 0; i < 30; ++i) Tr("m%d %.9g %.9g %.9g %.9g\n", i, m[i * 16], m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]);
         ((void(__cdecl *)(void *))post)(task);
         if (g_tr) Tr("after %.9g %.9g\n", m[11 * 16], m[11 * 16 + 12]);
@@ -650,6 +703,7 @@ static void TodaysPe(void)                                    // a Playable Eile
     Leave(); T(Clean() && !g_anom);
 }
 #endif
+#ifndef HENRY_HAND
 int main(int n, char **v)
 {
     Setup();
@@ -661,3 +715,4 @@ int main(int n, char **v)
 #endif
     return g_bad != 0;
 }
+#endif

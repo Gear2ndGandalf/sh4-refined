@@ -65,14 +65,18 @@ static const R3PeYield *g_r3Yield;
 #endif
 static int HyFinite(float v) { return v - v == 0.0f; }
 static float HyRateK(int fps) { return fps >= 10 && fps <= 240 && fps != 30 ? 30.0f / (float)fps : 1.0f; }
-static struct { int built, hidden; float fx, fz; } g_hy;
+enum { HY_WHO_HENRY, HY_WHO_EILEEN };  // v3.100.0 HENRY: whose body it is, his row, his host, his three pointers
+enum { HYK_HAND, HYK_N }; enum { HY_HOST_WAIT, HY_HOST_PE, HY_HOST_NATIVE };
+static struct { int built, hidden, who; float fx, fz; } g_hy;
+static int g_hyIdx[HYK_N], g_hyHost, g_hyNative, g_hyHandNo, g_r3Decided; static HMODULE g_r3Pe; static DWORD g_r3PeVer;
+static void (*g_hyArmTick)(void), (*g_hyArmEnd)(int go), (*g_hyArmDraw)(const BYTE *mdl, float *mats);
 typedef struct { DWORD d[4]; } EbPeState;
 enum { EB_PART_OK = 0, EB_PART_BAD = 1 };
 #define EB_PE_MAGIC 1u
 #define EB_VARIANT_MAGIC 2u
-static int g_partBad, g_mine;
+static int g_partBad;
+#define g_mine g_hy.built  // (her body stands)
 static int EbPart(const char *n, unsigned m, unsigned s, const void **out) { (void)n, (void)m, (void)s; *out = NULL; return g_partBad ? EB_PART_BAD : EB_PART_OK; }
-static int EbMine(void) { return g_mine; }
 static long g_ebSerial = 1;
 static void (*g_ebArmTick)(void), (*g_ebArmEnd)(int go), (*g_ebArmDraw)(const BYTE *mdl, float *mats);
 static float g_val[EYK_N];
@@ -152,7 +156,7 @@ static void Fresh(void)  // the game's memory, our state and the install, all ne
     g_eaHold.lastExitT = -9, g_eaPending = 0, g_eaTaken = g_eaFault = g_eaSaid = 0, g_eaModelOf = NULL, g_eaSpeed = 0, g_eaBody = 0;
     g_eaLogs = g_eaFaultLogs = 0, g_all[0] = 0, g_anom = 0, g_failSite = -1, g_partBad = 0;
     g_ebArmTick = NULL, g_ebArmEnd = NULL, g_ebArmDraw = NULL;
-    g_mine = 1, g_hy.built = 1, g_hy.hidden = 0, g_hy.fx = 1, g_hy.fz = 0, g_ebSerial = 1;
+    g_hy.built = 1, g_hy.who = HY_WHO_EILEEN, g_hyIdx[HYK_HAND] = 0, g_hyNative = g_hyHandNo = g_eaHisTried = g_eaHisSaid = 0, g_hyHost = HY_HOST_PE, g_r3Pe = (HMODULE)1, g_r3Decided = 1, g_hyArmTick = NULL, g_hyArmEnd = NULL, g_hyArmDraw = NULL, g_hy.hidden = 0, g_hy.fx = 1, g_hy.fz = 0, g_ebSerial = 1;
     memset(&g_ours, 0, sizeof g_ours), memset(&g_hers, 0, sizeof g_hers);
     g_ours.offer = 1 | 2 | 4 | 8 | 16, g_hers.version = 2, *(unsigned *)&g_hers.yield = 8 | 16, *(LONG *)&g_hers.decided = 1, g_r3Yield = &g_hers;
     g_val[EYK_ARM] = 1, g_val[EYK_ARMNEAR] = 0.35f, g_val[EYK_ARMDELAY] = 0.5f;
@@ -411,9 +415,11 @@ static void Others(void)
     int i, k;
     static float m[36 * 16];
     // Henry is played (or no body of ours): the four sites answer as the game does, at once
-    AtDoor(), g_mine = 0;
+    for (k = 0; k < 2; ++k) {  // v3.100.0 HENRY: his body stands and his row is Off; no body
+    AtDoor(), g_hy.who = HY_WHO_HENRY, g_hy.built = !k;
     T(Frame(DOOR1) == 1 && g_exitAtStart == DOOR1 && !g_eaPending && MD(0x10A1914) == 0 && Pending() == 0 && Turned(1) == 1 && Turned(0) == 0 && Turned(5) == 5);
     T(g_ediSeen == (DWORD)(ULONG_PTR)&g_turn && !g_regsBad && g_eaArm.phase == 0);
+    }
     AtDoor(), MD(0xFD5A90) = 3, T(Frame(DOOR1) == 1 && !g_eaPending);  // not in Room 302
     // who has the hand: all four sites or none; hers stay as they are when she keeps it, when she is older, when she is not there
     for (k = 0; k < 10; ++k) {

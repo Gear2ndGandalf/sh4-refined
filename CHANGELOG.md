@@ -4,6 +4,15 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.100.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Henry's Hand (Room 302)**
+- New row Henry's Hand under Room 302 > Henry's Body, off by default: in first person in Room 302, Henry reaches for doors and for the things you use, and a door opens when his hand is there.
+- With a Playable Eileen older than v1.45 installed, the row is grey.
+
+**Focus Radius (depth of field)**
+- New row Options > Effects > Depth of Field > Focus Radius (Narrow / Normal / Wide), also in the floating menu under Picture: how much stays sharp around you with the game's far cameras (not the Shoulder camera). Normal is what you had.
+
 ## v3.99.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **Lens Effects with anti-aliasing**

@@ -668,10 +668,11 @@ PRW_AGAIN = "eileen's settings: shown in SH4 Refined's menus again"
 PRW_OFF = re.compile(r"^eileen's settings: Playable Eileen's own menu shows them: (.+)$")
 PRW_BAD = re.compile(r"^eileen's settings: Playable Eileen's table is not used \((.+), row (\d+)\): her own menu shows them$")
 # v3.98.0 JOIN: her reaching hand (earm.inc, bit 16) and her movement (emove.inc, bit 32) in Room 302
-EH_OURS = re.compile(r"^eileen's hand: SH4 Refined's \((.+?)\): 004F7452, 004F745B, 004F72D0, 004FFF21$")
-EH_DOOR = re.compile(r"^eileen's hand: door (\d+) pressed: (it waits for her hand|it does not open now: the game answers at once|no wait)$")
-EH_GO = re.compile(r"^eileen's hand: (the door is handed to the game|the event may start) after ([\d.]+) s \((.+), hand (-?[\d.]+)\)$")
-EH_NOARM = "eileen's hand: this body has no right arm chain 12 to 16: no reach"
+EH_OURS = re.compile(r"^(?:eileen|henry)'s hand: SH4 Refined's \((.+?)\): 004F7452, 004F745B, 004F72D0, 004FFF21$")
+EH_DOOR = re.compile(r"^(?:eileen|henry)'s hand: door (\d+) pressed: (it waits for (?:her|his) hand|it does not open now: the game answers at once|no wait)$")
+EH_GO = re.compile(r"^(?:eileen|henry)'s hand: (the door is handed to the game|the event may start) after ([\d.]+) s \((.+), hand (-?[\d.]+)\)$")
+EH_NOARM = ("eileen's hand: this body has no right arm chain 12 to 16: no reach", "henry's hand: this body has no right arm chain 12 to 16: no reach")  # v3.100.0 HENRY: his too
+EH_KEEPS = re.compile(r"^henry's hand: Playable Eileen v(\S+) keeps the four sites of the reaching hand")
 EH_LONG = 1.75  # seconds: ArmReachDelay ends at 1.5
 EV_OURS = re.compile(r"^eileen's movement: SH4 Refined's \((.+?)\): hook in at 0052DF2C; walk speed (in the game's own factor|from SH4PlayableEileen\.ini)"
                      r"(; no analog stick \(its hook is not in\))?$")
@@ -7033,6 +7034,8 @@ class Session:
     def parse_eh(self, ts, msg):
         """v3.98.0 JOIN: her reaching hand and her movement in Room 302 (earm.inc, emove.inc). True = read here."""
         e = self.eh
+        if msg.startswith("henry's hand: "):  # v3.100.0 HENRY: his hand, the same lines
+            e['his'] = True
         m = EH_OURS.match(msg)
         if m:
             e['ours'] = (ts, m.group(1))
@@ -7047,10 +7050,10 @@ class Session:
             if e['long'] is None or float(m.group(2)) > e['long'][1]:
                 e['long'] = (ts, float(m.group(2)))
             return True
-        if msg.startswith("eileen's hand: out to "):
+        if msg.startswith(("eileen's hand: out to ", "henry's hand: out to ")):
             e['out'] += 1
             return True
-        if msg.startswith("eileen's hand: drawn at full reach: "):
+        if msg.startswith(("eileen's hand: drawn at full reach: ", "henry's hand: drawn at full reach: ")) or EH_KEEPS.match(msg):
             return True
         m = EV_OURS.match(msg)
         if m:
@@ -7060,7 +7063,7 @@ class Session:
             e['stick'] += 1
             return True
         m = EV_NOT.match(msg)
-        if m or msg == EH_NOARM:  # told in the line and kept as a warning
+        if m or msg in EH_NOARM:  # told in the line and kept as a warning
             if m:
                 e['not'] = (ts, m.group(1))
             else:
@@ -7074,7 +7077,7 @@ class Session:
         e = self.eh
         if not (e['ours'] or e['move'] or e['not'] or e['anom'] or e['doors'] or e['go'] or e['noarm']):
             return None
-        line = "  eileen's hand and movement: hand %s" % ("SH4 Refined's (%s) [%s]" % (e['ours'][1], e['ours'][0]) if e['ours'] else "not SH4 Refined's")
+        line = "  %s: hand %s" % ("henry's and eileen's hand, her movement" if e.get('his') else "eileen's hand and movement", "SH4 Refined's (%s) [%s]" % (e['ours'][1], e['ours'][0]) if e['ours'] else "not SH4 Refined's")
         if e['doors']:
             line += '; doors pressed: ' + ', '.join('%s %d' % kv for kv in sorted(e['doors'].items()))
         if e['go']:
@@ -7290,7 +7293,7 @@ class Session:
                 self.r3_anom += 1
                 if body.startswith("room 302: eileen's body: "):  # v3.94.0
                     self.eb['anom'] += 1
-                if body.startswith(("room 302: eileen's hand", "room 302: eileen's movement")):  # v3.98.0 JOIN
+                if body.startswith(("room 302: eileen's hand", "room 302: henry's hand", "room 302: eileen's movement")):  # v3.98.0 JOIN
                     self.eh['anom'].append(body[len('room 302: '):])
                 if body.startswith("room 302: henry's body: "):  # v3.62 HY362
                     self.hy['anom'] += 1
@@ -8458,7 +8461,7 @@ class Session:
         if msg.startswith("hud belt: the item box's colour mixtures are not hooked"):  # v3.98.0 JOIN: her selection colours stay hers
             self.add_group(self.warnings, norm(msg), ts, msg)
             return
-        if msg.startswith(("eileen's hand: ", "eileen's movement: ")) and self.parse_eh(ts, msg):  # v3.98.0 JOIN
+        if msg.startswith(("eileen's hand: ", "henry's hand: ", "eileen's movement: ")) and self.parse_eh(ts, msg):  # v3.98.0 JOIN
             return
         if msg.startswith("eileen's settings: ") and self.parse_prw(ts, msg):  # v3.97.0 ROWS
             return

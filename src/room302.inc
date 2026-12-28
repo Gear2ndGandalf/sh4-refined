@@ -58,7 +58,7 @@ static DWORD g_r3PeVer;
 static char g_r3PeIni[MAX_PATH];
 static BYTE g_txtR3[R3M_N][64];
 static DWORD g_r3Ids[R3K_N][R3_WALK_N];
-static DWORD g_rowsR302[(R3K_N + HYK_N + EY_UI_N + 1) * 7 + 1];  // v3.62 HY362: + Henry's Body's six records; v3.94.0 MENU: + Eileen's five
+static DWORD g_rowsR302[(R3K_N + HYK_N + EY_UI_N + 1) * 7 + 1];  // v3.62 HY362: + Henry's Body's seven records; v3.94.0 MENU: + Eileen's five
 static int g_r3Row = -1;                    // Option 4's Room 302 row (-1 = not there)
 static int g_r3Said[R3K_N];                 // an ini value off the rows was logged
 static volatile LONG g_r3VisitLogs, g_r3RebuildLogs, g_r3FaultLogs;
@@ -386,6 +386,7 @@ static void R3Install(void)
     R3ReadIni(1);
     R3Decide(0, "at start");
     HyInstall();  // v3.62 HY362: Henry's body (after the probe)
+    EaHisLook("at start");  // v3.100.0 HENRY: his reaching hand (after his body's host is known)
 }
 
 // ---------------------------------------------------------------- v3.61 R3361 (Issue 9): the head in Refined's redraws
@@ -516,6 +517,7 @@ static void R3Tick(void)
         float w;
         if (!g_r3Decided) R3Decide(1, "first game tick");
         HyTick();  // v3.62 HY362
+        EaHisLook("his row is On");  // v3.100.0 HENRY: his reaching hand
         w = 10.5f * g_moveK * R3WalkK();
         if (g_moveOn && g_r302Walk != w) g_r302Walk = w;  // (Movement Speed's own writes multiply by R3WalkK too)
         if (stage == 1) {

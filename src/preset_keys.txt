@@ -210,6 +210,7 @@
 [Room302] HenryEyeHeight
 [Room302] HenryHideHead
 [Room302] HenryNearClip
+[Room302] HenryReach
 [Room302] LookDownLimit
 [Room302] LookFeel
 [Room302] LookUpLimit
@@ -222,6 +223,7 @@
 [ScreenEffects] DofPlay
 [ScreenEffects] Filter
 [ScreenEffects] FilterStrength
+[ScreenEffects] FocusRadius
 [ScreenEffects] Fog
 [ScreenEffects] FogCeiling
 [ScreenEffects] FogColour

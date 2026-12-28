@@ -9,6 +9,10 @@
 // All four or none. While a door waits the player lock [0x10A1914] is set, only if it was 0, and given back only if we set it (her curse's fall
 // waits for that lock). With Henry played, without her body, or without the bit, all four answer as the game does.
 // Every end of her body ends a wait (ebody.inc g_ebArmEnd): the switch Off, another outfit, the room left, the row Off, a fault.
+// v3.100.0 HENRY: his hand too, by his own row ([Room302] HenryReach, Off by default): the same machine with his numbers (earm_sim.h kEaBody), on his
+// body (hbody.inc g_hyArmTick / End / Draw). The four sites have one owner a session: with Playable Eileen loaded they are ours only when she gives
+// bit 16 (then for both), else his hand stays off and its row is grey; without her they are taken once, when his row is On and his body's own sites
+// are in (EaHisLook). With his row Off nothing is patched for him, and with her sites in ours all four answer as the game does.
 
 static EaArm g_eaArm;
 static EaHold g_eaHold;
@@ -18,6 +22,10 @@ static int g_eaTaken, g_eaFault, g_eaSaid;
 static volatile DWORD g_eaPending;    // 1 while a door waits (read by EaPendingStub)
 static float g_eaSpeed;               // her smoothed ground speed, units a tick
 static long g_eaBody;                 // the body it belongs to
+static int g_eaWho = HY_WHO_EILEEN;   // v3.100.0 HENRY: whose hand it was last (the log's name after the body is gone)
+static int g_eaHisTried;              // ... the four sites were tried for him (once a session)
+static int g_eaHisSaid;               // ... why his hand cannot be was logged
+static const char *const kEaName[2] = { "henry's hand", "eileen's hand" };
 static volatile LONG g_eaLogs, g_eaFaultLogs;
 #define EA_LOCK (*(volatile DWORD *)0x10A1914)
 #define EA_EXIT (*(volatile DWORD *)0xFD5C3C)
@@ -34,9 +42,15 @@ static double EaClock(void)
 #define EA_NOW EaClock()
 #endif
 static int EaPtr(DWORD p) { return (p & 0x4FFFFFFF) != 0; }  // (the lists' own end marks)
-static int EaOn(void) { return EyVal(EYK_ARM) != 0.0f; }
-static int EaStands(void) { return g_eaTaken && !g_eaFault && EbMine() && HY_STAGE == 1; }
-static int EaMayWait(void) { return EaStands() && EaOn() && EyVal(EYK_ARMDELAY) > 0.0f && !g_hy.hidden; }  // rule 4
+// v3.100.0 HENRY: whose body is built; his row and his fixed near share and delay (her defaults), her three rows
+static int EaHis(void) { return g_hy.who == HY_WHO_HENRY; }
+static int EaOn(void) { return EaHis() ? g_hyIdx[HYK_HAND] == 1 : EyVal(EYK_ARM) != 0.0f; }
+static float EaNear(void) { return EaHis() ? 0.35f : EyVal(EYK_ARMNEAR); }
+static float EaDelay(void) { return EaHis() ? 0.5f : EyVal(EYK_ARMDELAY); }
+static long EaSerial(void) { return EaHis() ? -1 : g_ebSerial; }  // (every end of his body clears the arm: EaBodyEnd)
+static int EaHisOut(void) { return EaHis() && g_eaTaken && !g_eaFault && EaOn() && (g_eaArm.phase || g_eaArm.w > 0.001f); }  // (the draw's own rule; hbody.inc HyNearSet)
+static int EaStands(void) { return g_eaTaken && !g_eaFault && g_hy.built && HY_STAGE == 1; }
+static int EaMayWait(void) { return EaStands() && EaOn() && EaDelay() > 0.0f && !g_hy.hidden; }  // rule 4
 
 // ---------------------------------------------------------------- the ends of a wait
 static void EaHoldEnd(const char *why)
@@ -44,7 +58,7 @@ static void EaHoldEnd(const char *why)
     EaHold *const h = &g_eaHold;
     if (h->locked && EA_LOCK == 1) EA_LOCK = 0;  // rule 2
     if (LogQuota(&g_eaLogs, 200))
-        Log("eileen's hand: %s after %.2f s (%s, hand %.2f)", h->kind == EAH_DOOR ? "the door is handed to the game" : "the event may start",
+        Log("%s: %s after %.2f s (%s, hand %.2f)", kEaName[g_eaWho], h->kind == EAH_DOOR ? "the door is handed to the game" : "the event may start",
             (double)h->held, why, (double)EaEased(g_eaArm.w));
     if (h->kind == EAH_THING) h->doneObj = h->obj;
     h->kind = EAH_NONE, h->locked = 0;
@@ -56,7 +70,7 @@ static void EaBodyEnd(int go)
 {
     EaHold *const h = &g_eaHold;
     if (h->kind == EAH_DOOR && go && HY_STAGE == 1) h->go = h->exit, h->goRoom = *(const DWORD *)0xFD5A94, h->goT = EA_NOW;
-    if (h->kind) EaHoldEnd(go ? "another body" : "her body is gone");
+    if (h->kind) EaHoldEnd(go ? "another body" : g_eaWho == HY_WHO_HENRY ? "his body is gone" : "her body is gone");
     memset(&g_eaArm, 0, sizeof g_eaArm);
     g_eaModelOf = NULL, g_eaBody = 0, g_eaSpeed = 0.0f;
 }
@@ -69,7 +83,7 @@ static void EaFaulted(const char *where)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     g_eaHold.kind = EAH_NONE, g_eaPending = 0;
-    if (LogQuota(&g_eaFaultLogs, 3)) LogAnomaly("room 302", "eileen's hand: %s faulted: no reaching hand and no waiting door this session", where);
+    if (LogQuota(&g_eaFaultLogs, 3)) LogAnomaly("room 302", "%s: %s faulted: no reaching hand and no waiting door this session", kEaName[g_eaWho], where);
 }
 
 // ---------------------------------------------------------------- what the game says
@@ -168,12 +182,13 @@ static void EaTickDo(void)
     float dx, dz, d;
     int i, n, said;
     memset(&in, 0, sizeof in);
-    if (g_eaBody != g_ebSerial) g_eaBody = g_ebSerial, g_eaSpeed = 0.0f;
+    g_eaWho = EaHis() ? HY_WHO_HENRY : HY_WHO_EILEEN, in.bd = &kEaBody[g_eaWho];  // v3.100.0 HENRY
+    if (g_eaBody != EaSerial()) g_eaBody = EaSerial(), g_eaSpeed = 0.0f;
     dx = *(const float *)(HY_P + 0x40) - *(const float *)(HY_P + 0x70), dz = *(const float *)(HY_P + 0x48) - *(const float *)(HY_P + 0x78);
     d = sqrtf(dx * dx + dz * dz);
     g_eaSpeed = 0.5f * (g_eaSpeed + (HyFinite(d) && d <= 60.0f ? d : 0.0f));  // (a teleport is no step)
-    in.now = EA_NOW, in.on = EaOn(), in.nearShare = EyVal(EYK_ARMNEAR);
-    in.body = g_ebSerial, in.room = *(const DWORD *)0xFD5A94;
+    in.now = EA_NOW, in.on = EaOn(), in.nearShare = EaNear();
+    in.body = EaSerial(), in.room = *(const DWORD *)0xFD5A94;
     in.k30 = HyRateK(*(volatile const int *)0x5D5248), in.speed = g_eaSpeed;
     in.latch = *(volatile const DWORD *)0x13D7B14 == 1 || *(volatile const DWORD *)0x13D7B18 == 1;
     if (in.on) {
@@ -189,16 +204,17 @@ static void EaTickDo(void)
         if (g_eaHold.kind == EAH_THING && !in.latch) EaHoldEnd("the press was given up");
         if (!in.latch) g_eaHold.doneObj = 0;
     } else if (g_eaHold.kind == EAH_THING) {
-        EaHoldEnd("Arm Reach Off");
+        EaHoldEnd(EaHis() ? "Henry's Hand Off" : "Arm Reach Off");
     }
     said = EaTickSim(&g_eaArm, &in);
     if ((said & (EA_SAID_PRESS | EA_SAID_BUTTON)) && LogQuota(&g_eaLogs, 200))
-        Log("eileen's hand: out to %s at (%.0f, %.0f, %.0f) in room %u", said & EA_SAID_BUTTON ? "what the button started" : "the thing pressed",
+        Log("%s: out to %s at (%.0f, %.0f, %.0f) in room %u", kEaName[g_eaWho], said & EA_SAID_BUTTON ? "what the button started" : "the thing pressed",
             (double)g_eaArm.pt[0], (double)g_eaArm.pt[1], (double)g_eaArm.pt[2], in.room);
 }
 static void EaTick(void)
 {
     if (!EaStands()) return;
+    if (EaHis() && !EaOn() && !g_eaHold.kind && !g_eaArm.phase && g_eaArm.w == 0.0f) return;  // v3.100.0 HENRY: Off and at rest: not even a look
     __try {
         EaTickDo();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -216,14 +232,14 @@ static void EaDraw(const BYTE *mdl, float *mats)  // on the final matrices of a 
             g_eaModelOf = mdl, g_eaModel.ok = 0;
             if (*(const DWORD *)mdl == 0xFFFF0003u && n >= 17 && n <= 128 && po && bo && !EaModelMake(&g_eaModel, mdl + po, n, (const float *)(mdl + bo + 16 * 64)) &&
                 LogQuota(&g_eaLogs, 200))
-                Log("eileen's hand: this body has no right arm chain 12 to 16: no reach");
+                Log("%s: this body has no right arm chain 12 to 16: no reach", kEaName[g_eaWho]);
         }
         EaStand(&fx, &fz, pos);
-        if (EaSolve(&g_eaModel, mats, g_eaArm.tgt, EaEased(g_eaArm.w), fx, fz, g_eaArm.palmSet ? g_eaArm.palm : NULL, EA_PALM, &sv) &&
+        if (EaSolve(&g_eaModel, mats, g_eaArm.tgt, EaEased(g_eaArm.w), fx, fz, g_eaArm.palmSet ? g_eaArm.palm : NULL, kEaBody[EaHis() ? HY_WHO_HENRY : HY_WHO_EILEEN].palm, &sv) &&
             !g_eaArm.drawnSaid && g_eaArm.phase && g_eaArm.w > 0.95f) {
             g_eaArm.drawnSaid = 1;
             if (LogQuota(&g_eaLogs, 200))
-                Log("eileen's hand: drawn at full reach: wrist %.1f from its goal, elbow %.0f deg, hand turned %.0f deg, goal %.0f from the point",
+                Log("%s: drawn at full reach: wrist %.1f from its goal, elbow %.0f deg, hand turned %.0f deg, goal %.0f from the point", kEaName[g_eaWho],
                     (double)sv.wristErr, (double)sv.elbowDeg, (double)sv.twistDeg, (double)sv.goalGap);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -284,9 +300,9 @@ static int EaGateDo(void)  // 1 = the door waits; 0 = the stock call (with [0xFD
     }
     if (h->kind == EAH_DOOR) {
         const int may = EaMayWait();
-        if (may && !EaHoldStep(h, EaEased(g_eaArm.w), now, EyVal(EYK_ARMDELAY))) return 1;
+        if (may && !EaHoldStep(h, EaEased(g_eaArm.w), now, EaDelay())) return 1;
         req = h->exit;
-        EaHoldEnd(!may ? "her body is not shown, or no wait is set" : h->full >= EA_DWELL ? "the hand is out" : "Arm Reach Delay is over");
+        EaHoldEnd(!may ? EaHis() ? "his body is not shown, or his hand is Off" : "her body is not shown, or no wait is set" : h->full >= EA_DWELL ? "the hand is out" : EaHis() ? "the time is over" : "Arm Reach Delay is over");
         EA_EXIT = req;  // rule 7
         return 0;
     }
@@ -299,10 +315,11 @@ static int EaGateDo(void)  // 1 = the door waits; 0 = the stock call (with [0xFD
     e += 0x38 * i;
     EaDoorOf(e, &d);
     EaStand(&fx, &fz, pos);
-    EaPressDoor(&g_eaArm, &d, fx, fz, pos, HY_DRAWN + 12, now);  // the hand goes out in this frame, waiting or not
+    g_eaWho = EaHis() ? HY_WHO_HENRY : HY_WHO_EILEEN;  // v3.100.0 HENRY
+    EaPressDoor(&g_eaArm, &kEaBody[g_eaWho], &d, fx, fz, pos, HY_DRAWN + 12, now);  // the hand goes out in this frame, waiting or not
     n = EaMayWait() && EaDoorOpens(e);
     if (LogQuota(&g_eaLogs, 200))
-        Log("eileen's hand: door %02d pressed: %s", d.id, n ? "it waits for her hand" : EaMayWait() ? "it does not open now: the game answers at once" : "no wait");
+        Log("%s: door %02d pressed: %s", kEaName[g_eaWho], d.id, n ? g_eaWho == HY_WHO_HENRY ? "it waits for his hand" : "it waits for her hand" : EaMayWait() ? "it does not open now: the game answers at once" : "no wait");
     if (!n) return 0;
     EaHoldStart(h, EAH_DOOR, req, now);
     h->locked = EA_LOCK == 0;
@@ -342,8 +359,8 @@ static int EaTurnedDo(int turned)
     obj = ent ? *(const BYTE *const *)(ent + 4) : NULL, desc = EaPointOf(obj);
     if (!desc || *(const WORD *)(desc + 6) != 9) return turned;  // texts, pickups: no wait
     if (h->kind == EAH_THING && h->obj == (DWORD)(ULONG_PTR)obj) {
-        if (!EaHoldStep(h, EaEased(g_eaArm.w), EA_NOW, EyVal(EYK_ARMDELAY))) return 0;
-        EaHoldEnd(h->full >= EA_DWELL ? "the hand is out" : "Arm Reach Delay is over");
+        if (!EaHoldStep(h, EaEased(g_eaArm.w), EA_NOW, EaDelay())) return 0;
+        EaHoldEnd(h->full >= EA_DWELL ? "the hand is out" : EaHis() ? "the time is over" : "Arm Reach Delay is over");
         return turned;
     }
     if ((DWORD)(ULONG_PTR)obj == h->doneObj) return turned;  // let go for this press already
@@ -390,16 +407,34 @@ static int EaTablesOk(void)
         return 0;
     }
 }
+// v3.100.0 HENRY: the four sites, for hers and for his. when NULL: only asks, do they hold the game's bytes? (a plain compare, no complaint);
+// else the four jumps go in, all or none, and only over the game's bytes
+static int EaSites(const char *when)
+{
+    GpPatch set[4];
+    int i, stock = 1;
+    for (i = 0; i < 4; ++i) stock &= !memcmp((const void *)(ULONG_PTR)kEaSites[i].va, kEaSites[i].stock, kEaSites[i].len);
+    if (!when || !stock) return stock;
+    GpBranch(&set[0], 0x4F7452, 0xE8, EaExitStub, 5);
+    GpBranch(&set[1], 0x4F745B, 0xE8, EaGate, 5);
+    GpBranch(&set[2], 0x4F72D0, 0xE9, EaPendingStub, 5);
+    GpBranch(&set[3], 0x4FFF21, 0xE8, EaTurnedStub, 5);
+    if (!GpApplyAll(set, 4, "room 302 reaching hand")) return 0;
+    g_eaTaken = 1;
+    g_ebArmTick = EaTick, g_ebArmEnd = EaBodyEnd, g_ebArmDraw = EaDraw;
+    g_hyArmTick = EaTick, g_hyArmEnd = EaBodyEnd, g_hyArmDraw = EaDraw;
+    Log("%s: SH4 Refined's (%s): 004F7452, 004F745B, 004F72D0, 004FFF21", kEaName[g_eaWho], when);
+    return 1;
+}
 static void EaInstall(int atTick, const char *when)
 {
     const int decided = g_r3Yield && g_r3Yield->decided;
     const unsigned yield = decided ? (unsigned)g_r3Yield->yield : 0u;
     const char *why;
-    GpPatch set[4];
-    int i, stock = 1;
+    int stock;
     if (g_eaTaken) return;
     // (a plain compare, no complaint: with a Playable Eileen that keeps the hand her hooks are there, and that is right)
-    for (i = 0; i < 4; ++i) stock &= !memcmp((const void *)(ULONG_PTR)kEaSites[i].va, kEaSites[i].stock, kEaSites[i].len);
+    stock = EaSites(NULL);  // v3.100.0 HENRY
     if (!decided) {  // not asked yet: with sites that are not the game's we do not offer it, and hers goes on
         if (!stock && !atTick) InterlockedAnd((volatile LONG *)&SH4R_Room302.offer, ~(LONG)R3_EARM);
         return;
@@ -407,18 +442,27 @@ static void EaInstall(int atTick, const char *when)
     if (!(yield & R3_EARM)) return;  // hers (or a Playable Eileen that does not know the bit)
     why = !(yield & R3_EBODY) || g_r3Yield->version < 2u ? "without her body"
         : !EaTablesOk() ? "with a table that is not in the agreed form" : !stock ? "but a site does not hold the game's bytes" : NULL;
-    if (!why) {
-        GpBranch(&set[0], 0x4F7452, 0xE8, EaExitStub, 5);
-        GpBranch(&set[1], 0x4F745B, 0xE8, EaGate, 5);
-        GpBranch(&set[2], 0x4F72D0, 0xE9, EaPendingStub, 5);
-        GpBranch(&set[3], 0x4FFF21, 0xE8, EaTurnedStub, 5);
-        if (!GpApplyAll(set, 4, "room 302 reaching hand")) why = "but a site could not be written";
-    }
+    g_eaWho = HY_WHO_EILEEN;
+    if (!why && !EaSites(when)) why = "but a site could not be written";  // v3.100.0 HENRY
     if (why) {
         if (!g_eaSaid++) LogAnomaly("room 302", "eileen's hand: Playable Eileen leaves it to SH4 Refined %s: nobody's hand this session, the game's own doors", why);
-        return;
     }
-    g_eaTaken = 1;
-    g_ebArmTick = EaTick, g_ebArmEnd = EaBodyEnd, g_ebArmDraw = EaDraw;
-    Log("eileen's hand: SH4 Refined's (%s): 004F7452, 004F745B, 004F72D0, 004FFF21", when);
+}
+// v3.100.0 HENRY: his hand at the end of the start and once a game tick: may it be (his row's grey), and without Playable Eileen the sites themselves,
+// once his row is On and his body's own sites are in
+static void EaHisLook(const char *when)
+{
+    const char *why = NULL;
+    if (!g_eaTaken && !g_r3Pe && !g_eaHisTried && g_hyIdx[HYK_HAND] == 1 && g_hyHost == HY_HOST_NATIVE && g_hyNative) {
+        g_eaHisTried = 1, g_eaWho = HY_WHO_HENRY;
+        if (!EaSites(NULL)) why = "a site does not hold the game's bytes (another mod?)";
+        else if (!EaSites(when)) why = "a site could not be written";
+        if (why) LogAnomaly("room 302", "henry's hand: %s: no reaching hand this session, the game's own doors", why);
+    }
+    g_hyHandNo = g_eaFault || (!g_eaTaken && (g_eaHisTried || (g_r3Pe && g_r3Decided)));
+    if (g_hyHandNo && !g_eaTaken && !why && !g_eaHisTried && g_hyIdx[HYK_HAND] == 1 && !g_eaHisSaid) {
+        g_eaHisSaid = 1;
+        Log("henry's hand: Playable Eileen v%lu.%lu keeps the four sites of the reaching hand (she gives them from v1.45 on, unless [Room302] HandOver=0): "
+            "his hand stays off this session, the game's own doors", g_r3PeVer >> 16, g_r3PeVer & 0xFFFF);
+    }
 }

@@ -1192,7 +1192,9 @@ static const char *const kDofRadPresetName[DOFRP_N] = { "Narrow", "Normal", "Wid
 // (inner, outer) in world units from her body's centre (half her height above her feet); Normal is the estimate the live
 // shots replace: sharp about 1.8 body heights round her, the deepest blur 6 heights out (the Wall Boss room's walkway and the
 // pit wall next to her soft, the far walls and the wall by the camera fully blurred)
-static const float kDofRadPreset[DOFRP_N][2] = { { 100.0f, 300.0f }, { 130.0f, 420.0f }, { 200.0f, 700.0f } };  // v3.74 FR374b: the user, live 2026-12-05 at 300 / 1000: "a lot more narrow"
+static const float kDofRadPreset[DOFRP_N][2] = { { 150.0f, 300.0f }, { 130.0f, 420.0f }, { 250.0f, 900.0f } };  // v3.100.0 TWEAK
+// v3.100.0 TWEAK: Narrow's inner radius is above Normal's: below 130 .. 150 with a short fall-off her head blurs (4:1F, 5:1); narrow by its outer radius and fall-off
+//  // v3.74 FR374b: the user, live 2026-12-05 at 300 / 1000: "a lot more narrow"
 // the radii from the two ini values (0 or less: the Normal preset's); clamped to [DOF_RAD_MIN, DOF_RAD_MAX], outer >= inner + gap
 static void DofRadPick(int inner, int outer, float *ri, float *ro)
 {
@@ -1201,6 +1203,21 @@ static void DofRadPick(int inner, int outer, float *ri, float *ro)
     b = b > DOF_RAD_MAX ? DOF_RAD_MAX : b;
     if (b < a + DOF_RAD_GAP) b = a + DOF_RAD_GAP;
     *ri = a, *ro = b;
+}
+// v3.100.0 FOCUS: the row "Focus Radius" (DOFRP_*) with the two hidden keys: a key above 0 wins over the row's number, each by itself
+static void DofRadPickRow(int row, int inner, int outer, float *ri, float *ro)
+{
+    if (row < 0 || row >= DOFRP_N) row = DOFRP_NORMAL;
+    DofRadPick(inner > 0 ? inner : (int)kDofRadPreset[row][0], outer > 0 ? outer : (int)kDofRadPreset[row][1], ri, ro);
+}
+// v3.100.0 FOCUS: one radius one frame on, at the weight's own pace (DOF_RAD_TAU); within half a unit it lands (snap: at once)
+static float DofRadStep(float cur, float target, float dt, int snap)
+{
+    float v;
+    if (snap || !(cur >= 0.0f && cur <= DOF_RAD_MAX) || !(dt >= 0.0f)) return target;
+    if (dt > 1.0f) dt = 1.0f;
+    v = cur + (target - cur) * (1.0f - expf(-dt / DOF_RAD_TAU));
+    return fabsf(v - target) < 0.5f ? target : v;
 }
 // the weight's target for focus F: 0 up to DOF_RAD_F0, 1 from DOF_RAD_F1, a smoothstep between (NaN: 0)
 static float DofRadWeight(float F)

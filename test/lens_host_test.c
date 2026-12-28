@@ -165,6 +165,30 @@ static void TestIni(void)
     CK(FxrGet(FXR_LENS) == LENS_OFF && FxrGet(FXR_LENSSTR) == LENSS_NORMAL, "nonsense: the defaults");
     CK(kFxCount[FX_NTYPE] == 6 && !strcmp(kFxName[FX_NTYPE][5], "Scan Roll") && !kFxName[FX_NTYPE][6], "Grain Type's list ends at Scan Roll");
     Start("Stock", "Normal", "Off", "Normal", 0);
+    {   // v3.100.0 FOCUS: [ScreenEffects] FocusRadius, word -> preset; anything else is Normal
+        static const char *const kW[] = { "Narrow", "normal", "WIDE", "Huge", "", "2" };
+        static const int kV[] = { DOFRP_NARROW, DOFRP_NORMAL, DOFRP_WIDE, DOFRP_NORMAL, DOFRP_NORMAL, DOFRP_NORMAL };
+        int i;
+        for (i = 0; i < 6; ++i) {
+            SetKey("FocusRadius", kW[i]), g_fxrRead = 0, FxrReadIni();
+            CK(FxrGet(FXR_FOCUS) == kV[i], "FocusRadius=%s is preset %d (want %d)", kW[i], FxrGet(FXR_FOCUS), kV[i]);
+        }
+        g_dofOn = 1, g_dofFailed = 0, g_dofRad = 1, g_dofPlay = 2;
+        CK(!DofRadRowWhy(), "live with Depth of Field on");
+        g_dofPlay = 0;
+        CK(DofRadRowWhy() && !strcmp(DofRadRowWhy(), "Needs Depth of Field on."), "grey with In Play Off");
+        g_dofPlay = 2, g_dofRad = 0;
+        CK(DofRadRowWhy() && !strcmp(DofRadRowWhy(), "Off in the ini: DofRadius=0."), "grey with DofRadius=0");
+        g_dofRad = 1, g_dofFailed = 1;
+        CK(DofRadRowWhy() != NULL, "grey when off for the session");
+        g_dofFailed = 0;
+        g_dofRadInKey = g_dofRadOutKey = 0, g_dofRadIn = 130.0f, g_dofRadOut = 420.0f;
+        FxrSet(FXR_FOCUS, DOFRP_WIDE, 0), DofRadFollow(0.016f, 0);
+        CK(g_dofRadIn > 130.0f && g_dofRadIn < 200.0f && g_dofRadOut > 420.0f && g_dofRadOut < 700.0f, "the row moves the radii, eased: %g / %g", g_dofRadIn, g_dofRadOut);
+        FxrSet(FXR_FOCUS, DOFRP_NORMAL, 0);
+        for (i = 0; i < 300; ++i) DofRadFollow(0.016f, 0);
+        CK(g_dofRadIn == 130.0f && g_dofRadOut == 420.0f, "Normal again: exactly 130 / 420: %g / %g", g_dofRadIn, g_dofRadOut);
+    }
 }
 
 // ---- 2. a preset, a pack, an undo record

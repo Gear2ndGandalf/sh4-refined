@@ -637,9 +637,7 @@ static const FogSkyT kFogSky[] = {
     { 5, 0x13, 2500.0f, 5000.0f }, { 5, 0x14, 2500.0f, 5000.0f }, { 5, 0x15, 2500.0f, 5000.0f },
     // rooms with walls that stand in a black void (no ceiling, no far side): 1 alone. w0 = w1 = no wall, floor or stair fades: it is the longest
     // line of sight to any of them, measured from 1200 places a room (NOTES_EDGE.md), rounded up
-    { 3, 0x10, 6500.0f, 6500.0f }, { 3, 0x11, 7000.0f, 7000.0f }, { 3, 0x12, 6000.0f, 6000.0f },      // the Subway's platforms
-    { 3, 0x0C, 6000.0f, 6000.0f }, { 3, 0x0D, 34000.0f, 34000.0f }, { 3, 0x02, 12500.0f, 12500.0f }, { 3, 0x05, 10000.0f, 10000.0f },
-    { 3, 0x08, 16500.0f, 16500.0f }, { 3, 0x0A, 1300.0f, 1300.0f },
+    // v3.100.0 TWEAK: nine rows of stage 3 stood here, meant for the Subway (stage 2): a wrong number; no effect in the Forest, worse in the Subway
     { 7, 0x20, 13000.0f, 13000.0f }, { 11, 0x03, 5000.0f, 5000.0f },                                // the Hospital's corridor, the spiral stairs
     { 6, 0x05, 2200.0f, 2200.0f }, { 6, 0x06, 3200.0f, 3200.0f }, { 6, 0x0A, 3200.0f, 3200.0f }, { 6, 0x16, 3200.0f, 3200.0f },  // no ceiling drawn
     { 8, 0x06, 3200.0f, 3200.0f }, { 8, 0x0A, 3200.0f, 3200.0f }, { 8, 0x0F, 3200.0f, 3200.0f } };

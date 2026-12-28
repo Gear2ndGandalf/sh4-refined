@@ -216,23 +216,31 @@ static char *g_gold;
 // Back; and the stand-in of a kind 8 row is numbered from OLS_N, which was PEO_OLD_N. Nothing else: every other line is compared letter by letter.
 #define PEO_OLD_N 166
 static const int kEbNew[] = { OLS_EB_ARM, OLS_EB_ARMNEAR, OLS_EB_ARMDELAY, OLS_EB_PAD };
+// v3.100.0 HENRY: and page 17 (Henry's Body) has the row Henry's Hand right before its Back.
 #define EB_ADDED (sizeof kEbNew / sizeof kEbNew[0])
 static int StandIn(char *o, int s) { return sprintf(o, "| %X %X 0 %X 3 | #%d | %X |", 0x10000 + s, 0x20000 + s, 0x40000 + s, 0x60000 + s, 0x70000 + s); }  // (Fresh's record of the source s)
+// v3.100.0 FOCUS: and page 14 (Depth of Field) has Focus Radius right before its Back
 static char *Expected(void)  // v3.96.0's dump with these changes
 {
     static char out[420000];
     const char *a = g_gold;
-    int n = 0, on25 = 0;
+    int n = 0, on25 = 0, on17 = 0, on14 = 0;  // v3.100.0 JOIN
     size_t i, len;
     while (*a) {
         char x[600], was[80], now[80], *q;
         len = strcspn(a, "\n"), memcpy(x, a, len), x[len] = 0, a += len + (a[len] != 0);
         if (!strncmp(x, "page ", 5)) {
-            on25 = !strncmp(x, "page 25 rows 6 ", 15);
+            on25 = !strncmp(x, "page 25 rows 6 ", 15), on17 = !strncmp(x, "page 17 rows 7 ", 15);
+            if (on17) { n += sprintf(out + n, "page 17 rows 8 %s\n", x + 15); continue; }
             if (on25) { n += sprintf(out + n, "page 25 rows %d %s\n", 6 + (int)EB_ADDED, x + 15); continue; }
+            on14 = !strncmp(x, "page 14 rows 3 ", 15);
+            if (on14) { n += sprintf(out + n, "page 14 rows 4 %s\n", x + 15); continue; }
         }
         if (on25 && !strncmp(x, "  kind 7 ", 9))
             for (i = 0; i < EB_ADDED; ++i) StandIn(now, kEbNew[i]), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", kEbNew[i], (signed char)kEbNew[i], now);
+        if (on14 && !strncmp(x, "  kind 7 ", 9))
+            StandIn(now, OLS_DOFRAD), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_DOFRAD, (signed char)OLS_DOFRAD, now);
+        if (on17 && !strncmp(x, "  kind 7 ", 9)) StandIn(now, OLS_HB_HAND), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_HB_HAND, (signed char)OLS_HB_HAND, now);
         StandIn(was, PEO_OLD_N - 1), StandIn(now, OLS_N - 1);  // (the last record)
         if (!strncmp(x, "  kind 8 ", 9) && (q = strstr(x, was)) != NULL) { n += sprintf(out + n, "%.*s%s%s\n", (int)(q - x), x, now, q + strlen(was)); continue; }
         n += sprintf(out + n, "%s\n", x);

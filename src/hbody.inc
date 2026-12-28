@@ -76,12 +76,15 @@ HyTable SH4R_Room302Body = { HY_TABLE_MAGIC, HY_TABLE_VERSION, sizeof(HyTable), 
                              HyCbBuildMats, HyCbCamPush, HyCbRelease, HY_STOCK_EYEY, HY_STOCK_EYESUB, HY_STOCK_BOBMUL, 0 };
 static volatile LONG g_hyHost = HY_HOST_WAIT;
 static int g_hyHostSaid = -1;              // the host last logged
-static int g_hyIdx[HYK_N] = { 1, 1, 3, 0, 2, 3 };
+static int g_hyIdx[HYK_N] = { 1, 1, 3, 0, 2, 3, 0 };  // v3.100.0 HENRY: + his hand, Off
 static int g_hySnap[HYK_N];
 static int g_hySaid[HYK_N];                // an ini value off the rows was logged
 static int g_hyNative;                     // the native sites are in
 static int g_hyNativeTried;                // ... were tried (a failure is not tried again)
 static int g_hyFault;                      // fail-closed: a fault turned the body off for the session
+static void (*g_hyArmTick)(void), (*g_hyArmEnd)(int go), (*g_hyArmDraw)(const BYTE *mdl, float *mats);  // v3.100.0 HENRY: his reaching hand (earm.inc sets them when the four sites are ours, else NULL)
+static int g_hyTicking;                    // v3.100.0 HENRY: inside his afterUpdate: a body that ends there lets a waiting door go in this frame
+static int g_hyHandNo;                     // v3.100.0 HENRY: his hand cannot be in this session (earm.inc EaHisLook): its row is grey
 static HyNear g_hyNear;
 static struct {
     int built;
@@ -130,6 +133,7 @@ static int HyHostActive(void) { return g_hyHost == HY_HOST_PE || (g_hyHost == HY
 static int EbRowOn(void);                     // Show Body
 static int EbHideHead(void);                  // Hide Head
 static float EbNearClip(void);
+static int EaHisOut(void);                    // v3.100.0 HENRY: his reaching hand is out (earm.inc)
 static float EbHideDist(void);                // the camera further away than this is not at her eyes
 static int EbHostActive(void);
 static int g_ebFault;                         // a fault turned her body off for the session (his stays)
@@ -215,7 +219,7 @@ static void HyNearSet(int show)
 {
     float to;
     const float cur = ((HyFnF)0x55C050)();  // DrawCameraGetNear
-    const float want = g_hy.who == HY_WHO_EILEEN ? EbNearClip() : HyVal(HYK_NEAR, g_hyIdx[HYK_NEAR]);  // v3.94.0 CORE
+    const float want = g_hy.who == HY_WHO_EILEEN ? EbNearClip() : HyNearWant(HyVal(HYK_NEAR, g_hyIdx[HYK_NEAR]), EaHisOut());  // v3.94.0 CORE
     if (show && want > 0.0f) {
         if (HyNearApply(&g_hyNear, cur, want, &to)) ((HyFnIF)0x55C010)(to), ++g_hyV.nearSets;  // DrawCameraSetNear (v3.63 HB363: counted)
     } else if (HyNearRestore(&g_hyNear, cur, &to)) {
@@ -284,6 +288,7 @@ static void HyEnd(int ev)
             ev == HYE_RELEASE3 || ev == HYE_STAGE ? " (forgotten: nothing of the game's touched)" : !res ? " (its bank is gone: left as is)" : "");
     memset(&g_hy, 0, sizeof g_hy);  // (also the fold: a post-draw after this finds nothing)
     if (who == HY_WHO_EILEEN) EbEnded();  // v3.94.0 CORE
+    else if (g_hyArmEnd) g_hyArmEnd(g_hyTicking);  // v3.100.0 HENRY: no wait outlives his body
 }
 
 // ---------------------------------------------------------------- build
@@ -611,6 +616,14 @@ static void HyCoreAfterUpdate(void)  // 0x52E098: every Room 302 tick, after 0x5
     }
     HyShowHide();
 }
+// v3.100.0 HENRY: his tick in both hosts: the body, then what his hand reaches for (after the pose)
+static void HyHisAfterUpdate(void)
+{
+    g_hyTicking = 1;
+    HyCoreAfterUpdate();
+    g_hyTicking = 0;
+    if (g_hyArmTick) g_hyArmTick();
+}
 static void HyCoreDestroy(void)  // 0x52D530: Room 302's player task destroyed (a room exit, a load)
 {
     if (g_hy.built) HyEnd(HYE_DESTROY);
@@ -630,6 +643,7 @@ static void HyCoreBuildMats(BYTE *obj, float *mats)
     if (g_hy.who == HY_WHO_EILEEN) n = EbFoldDraw(mats, &shifted);  // v3.94.0 CORE
     else
         n = HyFoldDraw(mats, g_hy.bones, HY_DRAWN[12] - g_hy.camX, HY_DRAWN[14] - g_hy.camZ, g_hyIdx[HYK_HEAD] == 1, g_hy.saved, &shifted);
+    if (g_hy.who == HY_WHO_HENRY && g_hyArmDraw) g_hyArmDraw(g_hy.mdl, mats);  // v3.100.0 HENRY: last, on the final matrices of this draw
     if (shifted) ++g_hyV.shifts;
     if (n) g_hy.folded = mats, g_hy.foldedN = g_hy.bones, ++g_hyV.folds;
 }
@@ -688,7 +702,12 @@ static void HyFaultedOf(int who, const char *where)  // v3.94.0 CORE: + who
     if (who == HY_WHO_HENRY) HyValuesStock();
     if (LogQuota(&g_hyLogFault[who], 3)) LogAnomaly("room 302", "%s: %s faulted: the body is off for the session", kHyName[who], where);
 }
-static void HyFaulted(const char *where) { HyFaultedOf(HY_WHO_HENRY, where); }
+static void HyFaulted(const char *where)
+{
+    if (g_hyArmEnd) g_hyArmEnd(1);  // v3.100.0 HENRY: a door that waits goes in this frame
+    g_hyTicking = 0;
+    HyFaultedOf(HY_WHO_HENRY, where);
+}
 
 // ---------------------------------------------------------------- the table's callbacks (Playable Eileen v1.26+, game thread)
 static int HyPeCalls(void)  // the PE callbacks act only while Playable Eileen is the host
@@ -709,7 +728,7 @@ static void __cdecl HyCbAfterUpdate(void)
 {
     __try {
         HyTurn(HY_WHO_HENRY);  // v3.94.0 CORE
-        if (HyPeCalls()) HyCoreAfterUpdate();
+        if (HyPeCalls()) HyHisAfterUpdate();  // v3.100.0 HENRY
         else HyValuesStock();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HyFaulted("afterUpdate");
@@ -747,6 +766,7 @@ static void __cdecl HyCbRelease(int why)  // the body is gone before this return
         g_hyWho = HY_WHO_HENRY;  // v3.94.0 CORE
         if (LogQuota(&g_hyLogRel[HY_WHO_HENRY], 100))
             Log("henry's body: Playable Eileen's release(%d)%s", why, g_hy.built ? "" : " (no body built: nothing to do)");
+        if (g_hyArmEnd && g_hy.who == HY_WHO_HENRY) g_hyArmEnd(why == 2);  // v3.100.0 HENRY: another bank: a pressed door goes at once; the switch and a room left: the press is forgotten
         if (g_hy.built) HyEnd(why == 1 ? HYE_RELEASE1 : why == 2 ? HYE_RELEASE2 : HYE_RELEASE3);
         if (why == 1) HyValuesStock();  // she is next: the game's eye until her own
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -761,7 +781,7 @@ static int __cdecl HyNatAfterUpdate(void)  // 0x52E098 (was `call 0x532990`)
 {
     const int r = ((Fn0)0x532990)();
     __try {
-        if (g_hyHost == HY_HOST_NATIVE && !g_hyFault) HyCoreAfterUpdate();
+        if (g_hyHost == HY_HOST_NATIVE && !g_hyFault) HyHisAfterUpdate();  // v3.100.0 HENRY
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HyFaulted("the Room 302 tick (native)");
     }
@@ -966,11 +986,12 @@ static int HyRowLive(void)
     HyHostRefresh();
     return g_hyHost == HY_HOST_PE || g_hyHost == HY_HOST_NATIVE;
 }
+static int HyKeyLive(int k) { return HyRowLive() && !(k == HYK_HAND && g_hyHandNo); }  // v3.100.0 HENRY
 static int HyStep(int k, int count)
 {
     int v;
     (void)count;
-    if (!HyRowLive()) {  // grey: the buzzer on a press, nothing changes (as Room 302's grey rows)
+    if (!HyKeyLive(k)) {  // grey: the buzzer on a press, nothing changes (as Room 302's grey rows)
         if (((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)) ((Fn1)0x56CC40)(0x9C44);
         return 0;
     }
@@ -981,24 +1002,24 @@ static int HyStep(int k, int count)
 static int HyDescOf(int k)
 {
     const int h = g_hyHost;
-    if (h == HY_HOST_PE || h == HY_HOST_NATIVE) return g_hyRowD[k];
+    if (h == HY_HOST_PE || h == HY_HOST_NATIVE) return k == HYK_HAND && g_hyHandNo ? g_hyGreyNa : g_hyRowD[k];  // v3.100.0 HENRY
     return h == HY_HOST_OLD_PE || h == HY_HOST_WAIT ? g_hyGreyOld : h == HY_HOST_PE_NO ? g_hyGreyHand : g_hyGreyNa;
 }
 #define HY_ROW(n) \
     static int __cdecl HyIn##n(BYTE *c, int k) { (void)c; return HyStep(n, k); } \
     static int __cdecl HyGet##n(void) { return g_hyIdx[n]; } \
     static int __cdecl HyDesc##n(void) { return HyDescOf(n); }
-HY_ROW(0) HY_ROW(1) HY_ROW(2) HY_ROW(3) HY_ROW(4) HY_ROW(5)
-// R3PresRow: the six records after Room 302's own (the layout finds them by their inputs); returns the next free row
+HY_ROW(0) HY_ROW(1) HY_ROW(2) HY_ROW(3) HY_ROW(4) HY_ROW(5) HY_ROW(6)  // v3.100.0 HENRY: + 6
+// R3PresRow: the seven records after Room 302's own (the layout finds them by their inputs); returns the next free row
 static int HyPresRows(DWORD *t, int n)
 {
-    static const void *const kIn[HYK_N] = { HyIn0, HyIn1, HyIn2, HyIn3, HyIn4, HyIn5 };
-    static const void *const kGet[HYK_N] = { HyGet0, HyGet1, HyGet2, HyGet3, HyGet4, HyGet5 };
-    static const void *const kDesc[HYK_N] = { HyDesc0, HyDesc1, HyDesc2, HyDesc3, HyDesc4, HyDesc5 };
+    static const void *const kIn[HYK_N] = { HyIn0, HyIn1, HyIn2, HyIn3, HyIn4, HyIn5, HyIn6 };
+    static const void *const kGet[HYK_N] = { HyGet0, HyGet1, HyGet2, HyGet3, HyGet4, HyGet5, HyGet6 };
+    static const void *const kDesc[HYK_N] = { HyDesc0, HyDesc1, HyDesc2, HyDesc3, HyDesc4, HyDesc5, HyDesc6 };
     static const char *const kLabel[HYK_N] = { OLW_HENRYBODY_SHOW_BODY_L, OLW_HENRYBODY_HIDE_HEAD_L, OLW_HENRYBODY_EYE_HEIGHT_L,  // v3.64 OL364
-                                               OLW_HENRYBODY_CAMERA_AHEAD_L, OLW_HENRYBODY_BODY_DOWN_L, OLW_HENRYBODY_NEAR_CLIP_L };
+                                               OLW_HENRYBODY_CAMERA_AHEAD_L, OLW_HENRYBODY_BODY_DOWN_L, OLW_HENRYBODY_NEAR_CLIP_L, OLW_HENRYBODY_HENRY_S_HAND_L /* v3.100.0 HENRY */ };
     static const char *const kDescT[HYK_N] = { OLW_HENRYBODY_SHOW_BODY_D, OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_EYE_HEIGHT_D,  // v3.64 OL364
-                                               OLW_HENRYBODY_CAMERA_AHEAD_D, OLW_HENRYBODY_BODY_DOWN_D, OLW_HENRYBODY_NEAR_CLIP_D };
+                                               OLW_HENRYBODY_CAMERA_AHEAD_D, OLW_HENRYBODY_BODY_DOWN_D, OLW_HENRYBODY_NEAR_CLIP_D, OLW_HENRYBODY_HENRY_S_HAND_D /* v3.100.0 HENRY */ };
     static const char *const kV[HYK_N][8] = {
         { OLW_HENRYBODY_SHOW_BODY_V_OFF, OLW_HENRYBODY_SHOW_BODY_V_ON },  // v3.64 OL364
         { OLW_HENRYBODY_HIDE_HEAD_V_OFF, OLW_HENRYBODY_HIDE_HEAD_V_ON },
@@ -1009,7 +1030,8 @@ static int HyPresRows(DWORD *t, int n)
         { OLW_HENRYBODY_BODY_DOWN_V_MINUS_10, OLW_HENRYBODY_BODY_DOWN_V_MINUS_5, OLW_HENRYBODY_BODY_DOWN_V_0, OLW_HENRYBODY_BODY_DOWN_V_5,
           OLW_HENRYBODY_BODY_DOWN_V_10, OLW_HENRYBODY_BODY_DOWN_V_20 },
         { OLW_HENRYBODY_NEAR_CLIP_V_GAME, OLW_HENRYBODY_NEAR_CLIP_V_4, OLW_HENRYBODY_NEAR_CLIP_V_8, OLW_HENRYBODY_NEAR_CLIP_V_12,
-          OLW_HENRYBODY_NEAR_CLIP_V_20, OLW_HENRYBODY_NEAR_CLIP_V_30 } };
+          OLW_HENRYBODY_NEAR_CLIP_V_20, OLW_HENRYBODY_NEAR_CLIP_V_30 },
+        { OLW_HENRYBODY_HENRY_S_HAND_V_OFF, OLW_HENRYBODY_HENRY_S_HAND_V_ON } };  // v3.100.0 HENRY
     int k, i;
     g_hyGreyOld = Ol4Add(OLW_HB_NEEDS_PE), g_hyGreyHand = Ol4Add(OLW_HB_HANDOVER), g_hyGreyNa = Ol4Add(OLW_R302_NA);
     for (k = 0; k < HYK_N; ++k) {
@@ -1019,7 +1041,7 @@ static int HyPresRows(DWORD *t, int n)
     }
     return n;
 }
-static int HyRowGrey(int k) { return k >= 0 && k < HYK_N && !HyRowLive(); }
+static int HyRowGrey(int k) { return k >= 0 && k < HYK_N && !HyKeyLive(k); }
 static void HySnapshot(void)
 {
     int k;

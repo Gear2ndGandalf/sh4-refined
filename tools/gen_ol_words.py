@@ -233,7 +233,9 @@ EXTRA380E4 = [('OLW_DOF_FOG_GREY', 'D', 'Needs Fog on.'), ('OLW_DOF_FOG_NA_ROOM'
               ('OLW_DOF_FOG_CUSTOM', 'D', 'Only with Custom.')]  # v3.89 FB: Fog Style, Wisps, Ground Fog, Scatter under any other fog
 EXTRA += EXTRA380E4
 EXTRA391DARK = [('OLW_DARK_NOPOST', 'D', 'PostEffects=0 in SH4Refined.ini.'),
-                ('OLW_DARK_FIRST', 'D', 'Turn Darkness on first.')]  # v3.91 LANT: the Lantern row's  # v3.91 DROW: the Darkness row's grey reason
+                ('OLW_DARK_FIRST', 'D', 'Turn Darkness on first.'),  # v3.91 LANT: the Lantern row's
+            ('OLW_DOF_FOCUS_FIRST', 'D', 'Needs Depth of Field on.'),  # v3.100.0 FOCUS: Focus Radius' two grey reasons
+            ('OLW_DOF_FOCUS_INIOFF', 'D', 'Off in the ini: DofRadius=0.')]  # v3.91 DROW: the Darkness row's grey reason
 EXTRA += EXTRA391DARK
 EXTRA393LENS = [('OLW_LENS_FIRST', 'D', 'Needs Lens Effect on.')]  # v3.93 LENS: Lens Strength's grey reason
 EXTRA += EXTRA393LENS

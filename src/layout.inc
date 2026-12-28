@@ -377,6 +377,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_EB_ARMNEAR: *a = EyIn6; break;
     case OLS_EB_ARMDELAY: *a = EyIn7; break;
     case OLS_EB_PAD: *a = EyIn8; break;  // v3.98.0 MOVE
+    case OLS_HB_HAND: *a = HyIn6; break;  // v3.100.0 HENRY: Room 302 > Henry's Body > Henry's Hand
     case OLS_CUTSIDES: *a = WsSidesIn; break;  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc, the Presentation origin page)
     // v3.63.3 HW3633: OLS_HUDW (HUD Width, hudbox.inc HwIn) removed: the row is hidden
     // v3.65 RZ365A: the Randomizer round's rows (W-R's One Weapon Mode and action inputs, W-E's two cheats)
@@ -408,6 +409,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_FOGWISP: *a = FxrIn2; break;   // v3.84 PAGE: Effects > Environment > Fog > Wisps, Ground Fog, In Cutscenes (fxrows.inc)
     case OLS_FOGGROUND: *a = FxrIn3; break;
     case OLS_FOGCUT: *a = FxrIn4; break;
+    case OLS_DOFRAD: *a = FxrIn8; break;    // v3.100.0 FOCUS: Effects > Depth of Field > Focus Radius (fxrows.inc)
     case OLS_LENSFX: *a = FxrIn6; break;    // v3.93 LENS: Effects > Film Grain > Lens Effect, Lens Strength (fxrows.inc)
     case OLS_LENSSTR: *a = FxrIn7; break;
     case OLS_LANTERN: *a = FxrIn5; break;   // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc)
@@ -460,6 +462,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_FOGWISP: FxrFillRow(FXR_WISPS, r, label); return 1;  // v3.84 PAGE (fxrows.inc)
     case OLS_FOGGROUND: FxrFillRow(FXR_GROUND, r, label); return 1;
     case OLS_FOGCUT: FxrFillRow(FXR_CUT, r, label); return 1;
+    case OLS_DOFRAD: FxrFillRow(FXR_FOCUS, r, label); return 1;  // v3.100.0 FOCUS
     case OLS_LENSFX: FxrFillRow(FXR_LENS, r, label); return 1;  // v3.93 LENS
     case OLS_LENSSTR: FxrFillRow(FXR_LENSSTR, r, label); return 1;
     case OLS_LANTERN: FxrFillRow(FXR_LANT, r, label); return 1;  // v3.91 LANT
@@ -504,6 +507,7 @@ static int OlSrcChanged(int s)
     case OLS_FOGWISP: return FxrRowChanged(FXR_WISPS);  // v3.84 PAGE
     case OLS_FOGGROUND: return FxrRowChanged(FXR_GROUND);
     case OLS_FOGCUT: return FxrRowChanged(FXR_CUT);
+    case OLS_DOFRAD: return FxrRowChanged(FXR_FOCUS);  // v3.100.0 FOCUS
     case OLS_LENSFX: return FxrRowChanged(FXR_LENS);  // v3.93 LENS
     case OLS_LENSSTR: return FxrRowChanged(FXR_LENSSTR);
     case OLS_LANTERN: return FxrRowChanged(FXR_LANT);  // v3.91 LANT

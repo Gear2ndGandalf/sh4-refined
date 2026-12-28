@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define R3_EARM 16u                 // the offer / yield / taken bit
-#define EA_PALM 14.0f               // wrist to the middle of the palm
+#define EA_PALM 14.0f               // wrist to the middle of the palm (hers)
 #define EA_REACH 0.94f              // never fully straight
 #define EA_FWD_MIN 22.0f            // the wrist's goal against the shoulder
 #define EA_LEFT_MAX 35.0f
@@ -19,7 +19,7 @@
 #define EA_BULGE 10.0f              // the hand's path swings this far ahead halfway
 #define EA_TWIST_FORE 0.5f          // the forearm's share of the hand's twist
 #define EA_FING_UP 0.6f
-#define EA_NEAR_DROP 120.0f         // the near test measures from this far below the eye
+#define EA_NEAR_DROP 120.0f         // the near test measures from this far below the eye (hers)
 #define EA_HOVER 2.5f               // seconds the hand stays up at the same thing without a press
 #define EA_RISE 8.5f                // the weight's spring: out, back, out for a door or a thing that takes the view
 #define EA_FALL 7.0f
@@ -27,6 +27,14 @@
 #define EA_POINT 14.0f              // the point's spring
 #define EA_DWELL 0.1f               // the wait is over when the hand was out (eased weight EA_FULL) this long
 #define EA_FULL 0.95f
+// v3.100.0 HENRY: what differs between the two bodies (spec section 8, measured); everything else here serves both. The order is ebody_env.h's HY_WHO_*.
+typedef struct {
+    float palm;                     // wrist to the middle of the palm: his bent fingers go 17 deep on the palm side, hers 5
+    float right, up, below;         // the right shoulder: to the right of the root, above it; a door is touched this far below the shoulder
+    float nearDrop;                 // the near test measures from this far below the eye
+} EaBody;
+static const EaBody kEaBody[2] = { { 18.0f, 34.0f, 284.0f, 22.0f, 130.0f },                      // Henry: a door at root - 306, 26 under his eye
+                                   { EA_PALM, 30.0f, 286.0f, 10.0f, EA_NEAR_DROP } };           // Eileen: root - 296, 26 under hers
 #define EA_DOORS 64
 #define EA_EVENTS 64
 
@@ -280,13 +288,13 @@ static int EaSolve(const EaModel *md, float *mats, const float *T, float w0, flo
 
 // ---------------------------------------------------------------- doors (section 4)
 typedef struct { unsigned at; float ax, az, bx, bz; int id; } EaDoor;  // an exit of the room: its address, its door's line, its door's number
-static void EaDoorPoint(const EaDoor *e, float fx, float fz, const float *pos, const float *eye, float *p, float *nrm)
+static void EaDoorPoint(const EaBody *bd, const EaDoor *e, float fx, float fz, const float *pos, const float *eye, float *p, float *nrm)  // v3.100.0 HENRY: + bd
 {
     const float abx = e->bx - e->ax, abz = e->bz - e->az, l2 = abx * abx + abz * abz;
-    const float sx = pos[0] + fz * 30.0f, sz = pos[2] + -fx * 30.0f, sy = pos[1] - 286.0f;  // her right shoulder, about
+    const float sx = pos[0] + fz * bd->right, sz = pos[2] + -fx * bd->right, sy = pos[1] - bd->up;  // the right shoulder, about
     float t = l2 > 1.0f ? ((sx - e->ax) * abx + (sz - e->az) * abz) / l2 : 0.5f;
     t = t < 0.15f ? 0.15f : t > 0.85f ? 0.85f : t;
-    EaSet(p, e->ax + abx * t, sy - 10.0f, e->az + abz * t);
+    EaSet(p, e->ax + abx * t, sy - bd->below, e->az + abz * t);
     EaSet(nrm, abz, 0.0f, -abx);
     EaUnit(nrm);
     if ((p[0] - eye[0]) * nrm[0] + (p[2] - eye[2]) * nrm[2] < 0.0f) EaSet(nrm, -nrm[0], 0.0f, -nrm[2]);
@@ -309,6 +317,7 @@ static int EaDoorAhead(const EaDoor *d, int n, float ox, float oz, float fx, flo
 // ---------------------------------------------------------------- the tick (section 4)
 typedef struct { unsigned inst, obj; int hasPt, button; float pt[3]; } EaEvent;  // a running event: its instance, the object that started it
 typedef struct {
+    const EaBody *bd;            // v3.100.0 HENRY: whose hand
     double now;
     int on;                      // [Room302] ArmReach
     float nearShare;             // ... ArmReachNear
@@ -356,10 +365,10 @@ static float EaEased(float w)
     w = w < 0.0f ? 0.0f : w > 1.0f ? 1.0f : w;
     return w * w * (3.0f - 2.0f * w);
 }
-static void EaPressDoor(EaArm *a, const EaDoor *d, float fx, float fz, const float *pos, const float *eye, double now)
+static void EaPressDoor(EaArm *a, const EaBody *bd, const EaDoor *d, float fx, float fz, const float *pos, const float *eye, double now)
 {
     a->phase = 2, a->door = d->id;
-    EaDoorPoint(d, fx, fz, pos, eye, a->pt, a->palm);
+    EaDoorPoint(bd, d, fx, fz, pos, eye, a->pt, a->palm);
     a->palmSet = 1, a->t0 = now, a->fastRise = 1, a->drawnSaid = 0;
 }
 static void EaPressThing(EaArm *a, unsigned obj, const float *pt, int kind, double now)
@@ -437,7 +446,7 @@ static int EaTickSim(EaArm *a, const EaIn *in)
         if (in->look) {
             float dv[3];
             EaSub(dv, in->lookPt, in->eye);
-            dv[1] -= EA_NEAR_DROP;
+            dv[1] -= in->bd->nearDrop;
             gl = EaSmooth(EaLen(dv), 260.0f, 150.0f);
             if (gl > 0.0f) memcpy(a->pt, in->lookPt, 12), a->palmSet = 0, nobj = in->look;
         }
@@ -446,7 +455,7 @@ static int EaTickSim(EaArm *a, const EaIn *in)
             const float gd = EaSmooth(s, 230.0f, 120.0f);
             if (gd > gl) {
                 gl = gd;
-                EaDoorPoint(&in->door[di], in->fx, in->fz, in->pos, in->eye, a->pt, a->palm);
+                EaDoorPoint(in->bd, &in->door[di], in->fx, in->fz, in->pos, in->eye, a->pt, a->palm);
                 a->palmSet = 1, nobj = 0, ndoor = in->door[di].id;
             }
         }

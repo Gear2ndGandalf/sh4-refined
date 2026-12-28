@@ -344,6 +344,12 @@
 #define OLW_HENRYBODY_NEAR_CLIP_V_12                 "12"  /* Room 302 > Henry's Body / Near Clip */
 #define OLW_HENRYBODY_NEAR_CLIP_V_20                 "20"  /* Room 302 > Henry's Body / Near Clip */
 #define OLW_HENRYBODY_NEAR_CLIP_V_30                 "30"  /* Room 302 > Henry's Body / Near Clip */
+#define OLW_HENRYBODY_HENRY_S_HAND_L                 "Henry's Hand"  /* Room 302 > Henry's Body / Henry's Hand */
+#define OLW_HENRYBODY_HENRY_S_HAND_D                 "Reaches for what you use. Doors wait for it."  /* Room 302 > Henry's Body / Henry's Hand */
+#define OLW_HENRYBODY_HENRY_S_HAND_V_OFF             "Off"  /* Room 302 > Henry's Body / Henry's Hand */
+#define OLW_HENRYBODY_HENRY_S_HAND_VD_OFF            "Off: his hand stays down."  /* Room 302 > Henry's Body / Henry's Hand / Off */
+#define OLW_HENRYBODY_HENRY_S_HAND_V_ON              "On"  /* Room 302 > Henry's Body / Henry's Hand */
+#define OLW_HENRYBODY_HENRY_S_HAND_VD_ON             "On: he touches doors and things you use."  /* Room 302 > Henry's Body / Henry's Hand / On */
 #define OLW_EILEENBODY_SHOW_BODY_L                   "Show Body"  /* Room 302 > Eileen's Body / Show Body */
 #define OLW_EILEENBODY_SHOW_BODY_D                   "Her body in first person."  /* Room 302 > Eileen's Body / Show Body */
 #define OLW_EILEENBODY_SHOW_BODY_V_OFF               "Off"  /* Room 302 > Eileen's Body / Show Body */
@@ -883,6 +889,14 @@
 #define OLW_DOF_IN_CUTSCENES_VD_HIGH                 "High: a strong blur."  /* Effects > Depth of Field / In Cutscenes / High */
 #define OLW_DOF_IN_CUTSCENES_V_ULTRA                 "Ultra"  /* Effects > Depth of Field / In Cutscenes */
 #define OLW_DOF_IN_CUTSCENES_VD_ULTRA                "Ultra: the strongest blur, near and far."  /* Effects > Depth of Field / In Cutscenes / Ultra */
+#define OLW_DOF_FOCUS_RADIUS_L                       "Focus Radius"  /* Effects > Depth of Field / Focus Radius */
+#define OLW_DOF_FOCUS_RADIUS_D                       "The game's far cameras only, not the Shoulder one."  /* Effects > Depth of Field / Focus Radius */
+#define OLW_DOF_FOCUS_RADIUS_V_NARROW                "Narrow"  /* Effects > Depth of Field / Focus Radius */
+#define OLW_DOF_FOCUS_RADIUS_VD_NARROW               "Narrow: less is sharp. Far cameras, not Shoulder."  /* Effects > Depth of Field / Focus Radius / Narrow */
+#define OLW_DOF_FOCUS_RADIUS_V_NORMAL                "Normal"  /* Effects > Depth of Field / Focus Radius */
+#define OLW_DOF_FOCUS_RADIUS_VD_NORMAL               "Normal: usual area. Far cameras, not Shoulder."  /* Effects > Depth of Field / Focus Radius / Normal */
+#define OLW_DOF_FOCUS_RADIUS_V_WIDE                  "Wide"  /* Effects > Depth of Field / Focus Radius */
+#define OLW_DOF_FOCUS_RADIUS_VD_WIDE                 "Wide: more is sharp. Far cameras, not Shoulder."  /* Effects > Depth of Field / Focus Radius / Wide */
 #define OLW_GRAIN_FILM_GRAIN_L                       "Film Grain"  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_D                       "Grain on or off."  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_V_OFF                   "Off"  /* Effects > Film Grain / Film Grain */
@@ -1856,6 +1870,8 @@
 #define OLW_DOF_FOG_CUSTOM                           "Only with Custom."  /* R1 */
 #define OLW_DARK_NOPOST                              "PostEffects=0 in SH4Refined.ini."  /* R1 */
 #define OLW_DARK_FIRST                               "Turn Darkness on first."  /* R1 */
+#define OLW_DOF_FOCUS_FIRST                          "Needs Depth of Field on."  /* R1 */
+#define OLW_DOF_FOCUS_INIOFF                         "Off in the ini: DofRadius=0."  /* R1 */
 #define OLW_LENS_FIRST                               "Needs Lens Effect on."  /* R1 */
 #define OLW_DROPS_CHANCE_GREY                        "No item has this rarity."  /* R1 */
 #define OLW_FS_LOCKED_ULTRA                          "Ultra: locked for this special filter."  /* R1 */
@@ -2213,6 +2229,12 @@
     X('V', OLW_HENRYBODY_NEAR_CLIP_V_12, "OLW_HENRYBODY_NEAR_CLIP_V_12") \
     X('V', OLW_HENRYBODY_NEAR_CLIP_V_20, "OLW_HENRYBODY_NEAR_CLIP_V_20") \
     X('V', OLW_HENRYBODY_NEAR_CLIP_V_30, "OLW_HENRYBODY_NEAR_CLIP_V_30") \
+    X('L', OLW_HENRYBODY_HENRY_S_HAND_L, "OLW_HENRYBODY_HENRY_S_HAND_L") \
+    X('D', OLW_HENRYBODY_HENRY_S_HAND_D, "OLW_HENRYBODY_HENRY_S_HAND_D") \
+    X('V', OLW_HENRYBODY_HENRY_S_HAND_V_OFF, "OLW_HENRYBODY_HENRY_S_HAND_V_OFF") \
+    X('D', OLW_HENRYBODY_HENRY_S_HAND_VD_OFF, "OLW_HENRYBODY_HENRY_S_HAND_VD_OFF") \
+    X('V', OLW_HENRYBODY_HENRY_S_HAND_V_ON, "OLW_HENRYBODY_HENRY_S_HAND_V_ON") \
+    X('D', OLW_HENRYBODY_HENRY_S_HAND_VD_ON, "OLW_HENRYBODY_HENRY_S_HAND_VD_ON") \
     X('L', OLW_EILEENBODY_SHOW_BODY_L, "OLW_EILEENBODY_SHOW_BODY_L") \
     X('D', OLW_EILEENBODY_SHOW_BODY_D, "OLW_EILEENBODY_SHOW_BODY_D") \
     X('V', OLW_EILEENBODY_SHOW_BODY_V_OFF, "OLW_EILEENBODY_SHOW_BODY_V_OFF") \
@@ -2752,6 +2774,14 @@
     X('D', OLW_DOF_IN_CUTSCENES_VD_HIGH, "OLW_DOF_IN_CUTSCENES_VD_HIGH") \
     X('V', OLW_DOF_IN_CUTSCENES_V_ULTRA, "OLW_DOF_IN_CUTSCENES_V_ULTRA") \
     X('D', OLW_DOF_IN_CUTSCENES_VD_ULTRA, "OLW_DOF_IN_CUTSCENES_VD_ULTRA") \
+    X('L', OLW_DOF_FOCUS_RADIUS_L, "OLW_DOF_FOCUS_RADIUS_L") \
+    X('D', OLW_DOF_FOCUS_RADIUS_D, "OLW_DOF_FOCUS_RADIUS_D") \
+    X('V', OLW_DOF_FOCUS_RADIUS_V_NARROW, "OLW_DOF_FOCUS_RADIUS_V_NARROW") \
+    X('D', OLW_DOF_FOCUS_RADIUS_VD_NARROW, "OLW_DOF_FOCUS_RADIUS_VD_NARROW") \
+    X('V', OLW_DOF_FOCUS_RADIUS_V_NORMAL, "OLW_DOF_FOCUS_RADIUS_V_NORMAL") \
+    X('D', OLW_DOF_FOCUS_RADIUS_VD_NORMAL, "OLW_DOF_FOCUS_RADIUS_VD_NORMAL") \
+    X('V', OLW_DOF_FOCUS_RADIUS_V_WIDE, "OLW_DOF_FOCUS_RADIUS_V_WIDE") \
+    X('D', OLW_DOF_FOCUS_RADIUS_VD_WIDE, "OLW_DOF_FOCUS_RADIUS_VD_WIDE") \
     X('L', OLW_GRAIN_FILM_GRAIN_L, "OLW_GRAIN_FILM_GRAIN_L") \
     X('D', OLW_GRAIN_FILM_GRAIN_D, "OLW_GRAIN_FILM_GRAIN_D") \
     X('V', OLW_GRAIN_FILM_GRAIN_V_OFF, "OLW_GRAIN_FILM_GRAIN_V_OFF") \
@@ -3725,6 +3755,8 @@
     X('D', OLW_DOF_FOG_CUSTOM, "OLW_DOF_FOG_CUSTOM") \
     X('D', OLW_DARK_NOPOST, "OLW_DARK_NOPOST") \
     X('D', OLW_DARK_FIRST, "OLW_DARK_FIRST") \
+    X('D', OLW_DOF_FOCUS_FIRST, "OLW_DOF_FOCUS_FIRST") \
+    X('D', OLW_DOF_FOCUS_INIOFF, "OLW_DOF_FOCUS_INIOFF") \
     X('D', OLW_LENS_FIRST, "OLW_LENS_FIRST") \
     X('D', OLW_DROPS_CHANCE_GREY, "OLW_DROPS_CHANCE_GREY") \
     X('D', OLW_FS_LOCKED_ULTRA, "OLW_FS_LOCKED_ULTRA") \
@@ -3905,6 +3937,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("henrybody", "Camera Ahead", 'v', "") \
     X("henrybody", "Body Down", 'v', "") \
     X("henrybody", "Near Clip", 'v', "") \
+    X("henrybody", "Henry's Hand", 'v', "") \
     X("eileenbody", "Show Body", 'v', "") \
     X("eileenbody", "Hide Head", 'v', "") \
     X("eileenbody", "Eye Height", 'v', "") \
@@ -3973,6 +4006,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("fog", "In Cutscenes", 'v', "") \
     X("dof", "In Play", 'v', "") \
     X("dof", "In Cutscenes", 'v', "") \
+    X("dof", "Focus Radius", 'v', "") \
     X("grain", "Film Grain", 'v', "") \
     X("grain", "Strength", 'v', "") \
     X("grain", "Grain Type", 'v', "") \
@@ -4190,6 +4224,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("henrybody", "Hide Head", OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_HIDE_HEAD_V_ON, OLW_HENRYBODY_HIDE_HEAD_VD_ON) \
     X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_D, OLW_HENRYBODY_EYE_HEIGHT_V_GAME, OLW_HENRYBODY_EYE_HEIGHT_VD_GAME) \
     X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_D, OLW_HENRYBODY_NEAR_CLIP_V_GAME, OLW_HENRYBODY_NEAR_CLIP_VD_GAME) \
+    X("henrybody", "Henry's Hand", OLW_HENRYBODY_HENRY_S_HAND_D, OLW_HENRYBODY_HENRY_S_HAND_V_OFF, OLW_HENRYBODY_HENRY_S_HAND_VD_OFF) \
+    X("henrybody", "Henry's Hand", OLW_HENRYBODY_HENRY_S_HAND_D, OLW_HENRYBODY_HENRY_S_HAND_V_ON, OLW_HENRYBODY_HENRY_S_HAND_VD_ON) \
     X("eileenbody", "Show Body", OLW_EILEENBODY_SHOW_BODY_D, OLW_EILEENBODY_SHOW_BODY_V_OFF, OLW_EILEENBODY_SHOW_BODY_VD_OFF) \
     X("eileenbody", "Show Body", OLW_EILEENBODY_SHOW_BODY_D, OLW_EILEENBODY_SHOW_BODY_V_ON, OLW_EILEENBODY_SHOW_BODY_VD_ON) \
     X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_OFF, OLW_EILEENBODY_HIDE_HEAD_VD_OFF) \
@@ -4364,6 +4400,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_MEDIUM, OLW_DOF_IN_CUTSCENES_VD_MEDIUM) \
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_HIGH, OLW_DOF_IN_CUTSCENES_VD_HIGH) \
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_ULTRA, OLW_DOF_IN_CUTSCENES_VD_ULTRA) \
+    X("dof", "Focus Radius", OLW_DOF_FOCUS_RADIUS_D, OLW_DOF_FOCUS_RADIUS_V_NARROW, OLW_DOF_FOCUS_RADIUS_VD_NARROW) \
+    X("dof", "Focus Radius", OLW_DOF_FOCUS_RADIUS_D, OLW_DOF_FOCUS_RADIUS_V_NORMAL, OLW_DOF_FOCUS_RADIUS_VD_NORMAL) \
+    X("dof", "Focus Radius", OLW_DOF_FOCUS_RADIUS_D, OLW_DOF_FOCUS_RADIUS_V_WIDE, OLW_DOF_FOCUS_RADIUS_VD_WIDE) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_OFF, OLW_GRAIN_FILM_GRAIN_VD_OFF) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_ON, OLW_GRAIN_FILM_GRAIN_VD_ON) \
     X("grain", "Strength", OLW_GRAIN_STRENGTH_D, OLW_GRAIN_STRENGTH_V_LOW, OLW_GRAIN_STRENGTH_VD_LOW) \

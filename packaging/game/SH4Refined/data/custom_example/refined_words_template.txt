@@ -72,7 +72,7 @@ DISPLAY_FRAME_RATE_VD_180 =
 DISPLAY_FRAME_PACING_L = 
 # Display / Frame Pacing (line, best up to 52): Evens out how long each picture stays on screen.
 DISPLAY_FRAME_PACING_D = 
-# 78 places, first Display / Frame Pacing (value, best up to 13): Off
+# 79 places, first Display / Frame Pacing (value, best up to 13): Off
 WORD_OFF = 
 # Display / Frame Pacing / Off (line, best up to 52): Off: the game's own timing, as before.
 DISPLAY_FRAME_PACING_VD_OFF = 
@@ -184,7 +184,7 @@ CONTROLS_ANALOG_MOVEMENT_L =
 CONTROLS_ANALOG_MOVEMENT_D = 
 # Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
 CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
-# 38 places, first Controls / Analog Movement (value, best up to 13): On
+# 39 places, first Controls / Analog Movement (value, best up to 13): On
 WORD_ON = 
 # Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
 CONTROLS_ANALOG_MOVEMENT_VD_ON = 
@@ -326,7 +326,7 @@ STEERING_SEE_THROUGH_WALLS_VD_OFF =
 WORD_SMALL = 
 # Camera > Steering / See Through Walls / Small (line, best up to 52): Small: only what hides you.
 STEERING_SEE_THROUGH_WALLS_VD_SMALL = 
-# Camera > Steering / See Through Walls (value, best up to 13): Wide
+# 2 places, first Camera > Steering / See Through Walls (value, best up to 13): Wide
 STEERING_SEE_THROUGH_WALLS_V_WIDE = 
 # Camera > Steering / See Through Walls / Wide (line, best up to 52): Wide: also what hides the place round you.
 STEERING_SEE_THROUGH_WALLS_VD_WIDE = 
@@ -534,7 +534,7 @@ WORD_SIZE =
 SUBTITLES_SIZE_D = 
 # Interface > Subtitles / Size / Small (line, best up to 52): Small: smaller than the game's.
 SUBTITLES_SIZE_VD_SMALL = 
-# 8 places, first Interface > Subtitles / Size (value, best up to 13): Normal
+# 9 places, first Interface > Subtitles / Size (value, best up to 13): Normal
 WORD_NORMAL = 
 # Interface > Subtitles / Size / Normal (line, best up to 52): Normal: the game's own size.
 SUBTITLES_SIZE_VD_NORMAL = 
@@ -3043,7 +3043,7 @@ TEXT_SAME_ENEMY_NOTHING_TO_PASTE =
 TEXT_NO_FAMILY = 
 # Options (notice, best up to 52): Needs Film Grain on.
 TEXT_NEEDS_FILM_GRAIN_ON = 
-# Options (notice, best up to 52): Needs Depth of Field on.
+# Options, several pages (line, best up to 52): Needs Depth of Field on.
 TEXT_NEEDS_DEPTH_OF_FIELD_ON = 
 # Options (notice, best up to 52): Needs Echo Doubles on.
 TEXT_NEEDS_ECHO_DOUBLES_ON = 
@@ -3337,3 +3337,25 @@ EILEENBODY_ANALOG_WALK_D =
 EILEENBODY_ANALOG_WALK_VD_OFF = 
 # Room 302 > Eileen's Body / Analog Walk / On (line, best up to 52): On: any angle, and the push sets the pace.
 EILEENBODY_ANALOG_WALK_VD_ON = 
+# Effects > Depth of Field / Focus Radius (label, best up to 18): Focus Radius
+DOF_FOCUS_RADIUS_L = 
+# Effects > Depth of Field / Focus Radius (line, best up to 52): The game's far cameras only, not the Shoulder one.
+DOF_FOCUS_RADIUS_D = 
+# Effects > Depth of Field / Focus Radius (value, best up to 13): Narrow
+DOF_FOCUS_RADIUS_V_NARROW = 
+# Effects > Depth of Field / Focus Radius / Narrow (line, best up to 52): Narrow: less is sharp. Far cameras, not Shoulder.
+DOF_FOCUS_RADIUS_VD_NARROW = 
+# Effects > Depth of Field / Focus Radius / Normal (line, best up to 52): Normal: usual area. Far cameras, not Shoulder.
+DOF_FOCUS_RADIUS_VD_NORMAL = 
+# Effects > Depth of Field / Focus Radius / Wide (line, best up to 52): Wide: more is sharp. Far cameras, not Shoulder.
+DOF_FOCUS_RADIUS_VD_WIDE = 
+# Options, several pages (line, best up to 52): Off in the ini: DofRadius=0.
+DOF_FOCUS_INIOFF = 
+# Room 302 > Henry's Body / Henry's Hand (label, best up to 18): Henry's Hand
+HENRYBODY_HENRY_S_HAND_L = 
+# Room 302 > Henry's Body / Henry's Hand (line, best up to 52): Reaches for what you use. Doors wait for it.
+HENRYBODY_HENRY_S_HAND_D = 
+# Room 302 > Henry's Body / Henry's Hand / Off (line, best up to 52): Off: his hand stays down.
+HENRYBODY_HENRY_S_HAND_VD_OFF = 
+# Room 302 > Henry's Body / Henry's Hand / On (line, best up to 52): On: he touches doors and things you use.
+HENRYBODY_HENRY_S_HAND_VD_ON = 

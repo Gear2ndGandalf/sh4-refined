@@ -37,7 +37,7 @@ static const PlaceT kPlace[NPL] = {
     { "outside the Water Prison, on the walkway", 4, 0x1F, 200, { 1000, 2080, 8, 100 }, 1469 },
     { "outside the Water Prison, at the foot", 4, 0x1F, 200, { 1000, 2080, 8, 100 }, 1469 },
     { "a roof of the Building World", 5, 3, 0, { 1000, 4000, 1, 50 }, 1273 },
-    { "a platform of the Subway, in a void", 3, 0x10, 0, { 1, 1e9f, 0, 0 }, 1273 } };
+    { "a platform in a void (the corridor's row)", 7, 0x20, 0, { 1, 1e9f, 0, 0 }, 1273 } };
 static float GameVis(const float f[4], float w)  // the game's own fog: 1 clear .. 0 only fog (0x55E3C0)
 {
     const float a = (255 - f[2]) / 255, b = (255 - f[3]) / 255, v = b - (b - a) * f[0] / (f[0] - f[1]) + (b - a) * f[0] * f[1] / (f[0] - f[1]) / w;
@@ -247,7 +247,9 @@ static void TestRooms(void)
     float w, was = 0;
     unsigned char b;
     for (st = 0; st < 16; ++st) for (rm = 0; rm < 64; ++rm) n += FogSkyOf(st, rm) != NULL;
-    CHECK(n == sizeof kFogSky / sizeof kFogSky[0] && FogSkyOf(4, 0x1F) && FogSkyOf(5, 1) && FogSkyOf(3, 0x10) && FogSkyOf(11, 3) && !FogSkyOf(3, 1) && !FogSkyOf(4, 0x15) && !FogSkyOf(2, 0x11), "the rooms under the open sky: %u", n);
+    CHECK(n == sizeof kFogSky / sizeof kFogSky[0] && FogSkyOf(4, 0x1F) && FogSkyOf(5, 1) && FogSkyOf(7, 0x20) && FogSkyOf(11, 3) && !FogSkyOf(4, 0x15) && !FogSkyOf(2, 0x11), "the rooms under the open sky: %u", n);
+    for (n = 0, st = 2; st <= 3; ++st) for (rm = 0; rm < 64; ++rm) n += FogSkyOf(st, rm) != NULL;
+    CHECK(!n, "v3.100.0 TWEAK: no room of the Subway or the Forest is in the table: %u", n);
     memset(&g_fogEnd, 0, sizeof g_fogEnd);
     for (w = 30; w < 1e6f; w *= 1.07f) { const float iw = 1 / w, r = FogEndIw(iw); CHECK(!memcmp(&iw, &r, 4), "a closed room: a slice stands where it stood, to the bit (%.0f)", w); }
     g_fogEnd.w0 = 2500, g_fogEnd.w1 = 5000, g_fogEnd.k = 1;
@@ -263,7 +265,7 @@ static void TestRooms(void)
 // the floor, and over the wall there is the plain sky: no band of mist behind the wall (one level walled floor was "a plane without end"), no line, no dark rim
 static void TestMistEnd(float p22, float p32)
 {
-    static const struct { unsigned stage, room; const char *name; } kR[2] = { { 5, 3, "a roof under a black sky" }, { 3, 0x12, "a platform in a void" } };
+    static const struct { unsigned stage, room; const char *name; } kR[2] = { { 5, 3, "a roof under a black sky" }, { 11, 0x03, "a platform in a void" } };
     static const float kPitch[3] = { -0.2f, 0.0f, 0.2f };  // (up)
     static float out[H][W];  // how high over the floor a ray leaves the place
     int r, i, den, x, y, k;

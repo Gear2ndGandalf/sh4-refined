@@ -91,7 +91,9 @@ static int HyDecideHost(const HyHostIn *in)
 }
 
 // ---------------------------------------------------------------- the rows (Controls > Room 302 > Henry's Body)
-enum { HYK_BODY, HYK_HEAD, HYK_EYE, HYK_BACK, HYK_DOWN, HYK_NEAR, HYK_N };
+enum { HYK_BODY, HYK_HEAD, HYK_EYE, HYK_BACK, HYK_DOWN, HYK_NEAR,
+       HYK_HAND,  // v3.100.0 HENRY: his reaching hand (earm.inc)
+       HYK_N };
 #define HY_EYE_N 6
 #define HY_BACK_N 7
 #define HY_DOWN_N 6
@@ -100,10 +102,10 @@ static const float kHyEye[HY_EYE_N] = { 0.0f, 312.0f, 322.0f, 332.0f, 342.0f, 35
 static const float kHyBack[HY_BACK_N] = { 0.0f, 5.0f, 10.0f, 15.0f, 20.0f, 30.0f, 40.0f };
 static const float kHyDown[HY_DOWN_N] = { -10.0f, -5.0f, 0.0f, 5.0f, 10.0f, 20.0f };
 static const float kHyNear[HY_NEAR_N] = { 0.0f, 4.0f, 8.0f, 12.0f, 20.0f, 30.0f };  // 0 = Game (Room 302's own 50)
-static const int kHyCount[HYK_N] = { 2, 2, HY_EYE_N, HY_BACK_N, HY_DOWN_N, HY_NEAR_N };
-static const int kHyDefault[HYK_N] = { 1, 1, 3, 0, 2, 3 };  // On, On, 332, 0, 0, 12
+static const int kHyCount[HYK_N] = { 2, 2, HY_EYE_N, HY_BACK_N, HY_DOWN_N, HY_NEAR_N, 2 /* v3.100.0 HENRY */ };
+static const int kHyDefault[HYK_N] = { 1, 1, 3, 0, 2, 3, 0 /* v3.100.0 HENRY: Off */ };  // On, On, 332, 0, 0, 12
 static const char *const kHyKey[HYK_N] = { "HenryBody", "HenryHideHead", "HenryEyeHeight", "HenryBodyBack", "HenryBodyDown",
-                                           "HenryNearClip" };
+                                           "HenryNearClip", "HenryReach" /* v3.100.0 HENRY */ };
 static float HyVal(int k, int i)
 {
     if (k < 0 || k >= HYK_N) return 0.0f;
@@ -127,7 +129,7 @@ static int HyIndexOf(int k, float v, int *exact)
         if (exact) *exact = 0;
         return k >= 0 && k < HYK_N ? kHyDefault[k] : 0;
     }
-    if (k == HYK_BODY || k == HYK_HEAD) {
+    if (k == HYK_BODY || k == HYK_HEAD || k == HYK_HAND) {  // v3.100.0 HENRY
         if (exact) *exact = v == 0.0f || v == 1.0f;
         return v != 0.0f;
     }
@@ -342,6 +344,10 @@ static int HyPushAge(const HyPushRing *r, const float *eye, float tol)
 // The rule: set ours while the body shows; restore the saved value only if the current one is still ours (a scene that
 // set its own keeps it), and never save our own older value as the one to restore.
 typedef struct { int ours; float set, saved; } HyNear;
+// v3.100.0 HENRY: at a door his hand is nearer than the game's 50 (seen in the game: with Near Clip Game it was cut away whole). While it is out,
+// nothing beyond HY_NEAR_HAND is cut, whatever the row says; the row's own value is back with the hand at rest
+#define HY_NEAR_HAND 12.0f
+static float HyNearWant(float row, int handOut) { return handOut && (row <= 0.0f || row > HY_NEAR_HAND) ? HY_NEAR_HAND : row; }
 // returns 1 and *to = the value to set now (cur = the value now, want = the row's)
 static int HyNearApply(HyNear *n, float cur, float want, float *to)
 {

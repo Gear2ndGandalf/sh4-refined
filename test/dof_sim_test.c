@@ -1565,7 +1565,8 @@ static void TestRadius(void)
     for (i = 0; i < DOFRP_N; ++i) {
         CHECK(kDofRadPreset[i][0] >= DOF_RAD_BODY * 0.5f + 10.0f && kDofRadPreset[i][1] >= kDofRadPreset[i][0] + DOF_RAD_GAP &&
               kDofRadPreset[i][1] <= DOF_RAD_MAX, "preset %s: %.0f / %.0f", kDofRadPresetName[i], kDofRadPreset[i][0], kDofRadPreset[i][1]);
-        if (i) CHECK(kDofRadPreset[i][0] > kDofRadPreset[i - 1][0] && kDofRadPreset[i][1] > kDofRadPreset[i - 1][1], "preset %s wider", kDofRadPresetName[i]);
+        if (i) CHECK(kDofRadPreset[i][0] + kDofRadPreset[i][1] > kDofRadPreset[i - 1][0] + kDofRadPreset[i - 1][1] && kDofRadPreset[i][1] > kDofRadPreset[i - 1][1], "preset %s wider", kDofRadPresetName[i]);
+        CHECK(kDofRadPreset[i][0] >= kDofRadPreset[DOFRP_NORMAL][0], "preset %s: its inner radius is not below Normal's", kDofRadPresetName[i]);  // v3.100.0 TWEAK
     }
     DofRadPick(0, 0, &ri, &ro);
     CHECK(ri == kDofRadPreset[DOFRP_NORMAL][0] && ro == kDofRadPreset[DOFRP_NORMAL][1], "0 / 0: the Normal preset (%.0f %.0f)", ri, ro);
@@ -1723,6 +1724,31 @@ static void TestRadius(void)
         }
     }
 }
+static void TestRadiusRow(void)  // v3.100.0 FOCUS: the row's preset, the hidden keys over it, the way between two presets
+{
+    float ri, ro, a, b;
+    int i;
+    DofRadPickRow(DOFRP_NORMAL, 0, 0, &ri, &ro);
+    CHECK(ri == 130.0f && ro == 420.0f, "Normal is v3.99.0's 130 / 420: %g / %g", ri, ro);
+    DofRadPickRow(DOFRP_NARROW, 0, 0, &ri, &ro);
+    CHECK(ri == 150.0f && ro == 300.0f, "Narrow: %g / %g", ri, ro);
+    DofRadPickRow(DOFRP_WIDE, 0, 0, &ri, &ro);
+    CHECK(ri == 250.0f && ro == 900.0f, "Wide: %g / %g", ri, ro);
+    DofRadPickRow(DOFRP_WIDE, 250, 1200, &ri, &ro);
+    CHECK(ri == 250.0f && ro == 1200.0f, "both keys win over the row: %g / %g", ri, ro);
+    DofRadPickRow(DOFRP_WIDE, 250, 0, &ri, &ro);
+    CHECK(ri == 250.0f && ro == 900.0f, "one key wins, the other comes from the row: %g / %g", ri, ro);
+    DofRadPickRow(DOFRP_NARROW, -1, 900, &ri, &ro);
+    CHECK(ri == 150.0f && ro == 900.0f, "a key of 0 or less is no key: %g / %g", ri, ro);
+    DofRadPickRow(7, 0, 0, &ri, &ro);
+    CHECK(ri == 130.0f && ro == 420.0f, "an unknown row value is Normal: %g / %g", ri, ro);
+    CHECK(DofRadStep(130.0f, 130.0f, 0.016f, 0) == 130.0f, "a radius at its preset stays exactly there");
+    CHECK(DofRadStep(130.0f, 200.0f, 0.016f, 1) == 200.0f, "snap");
+    a = DofRadStep(130.0f, 200.0f, 0.016f, 0);
+    CHECK(a > 130.0f && a < 140.0f, "no jump: one frame on the way: %g", a);
+    for (i = 0, b = 420.0f; i < 300; ++i) b = DofRadStep(b, 300.0f, 0.016f, 0);
+    CHECK(b == 300.0f, "it lands: %g", b);
+}
 int main(void)
 {
     TestParse();
@@ -1754,6 +1780,7 @@ int main(void)
     TestHoleWall();   // v3.72.1 DH3721
     TestHoleFill();   // v3.72.2 DH3722
     TestRadius();     // v3.74 FR374
+    TestRadiusRow();  // v3.100.0 FOCUS
     g_dofDeep = 0;   // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
     TestPlan();
     TestBand();
