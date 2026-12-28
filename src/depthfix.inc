@@ -62,8 +62,8 @@ static void DfxCollect(const BYTE *task, BYTE *model)
         BYTE *const pw = DfxPeWeapon();
         if (pw && model == pw) wep = pw;
     }
-    eil = *(BYTE *const volatile *)0xFCE6B4;
-    cyn = *(BYTE *const volatile *)0xFD5A50;
+    eil = CoCompanionAt(CO_EILEEN);  // v3.100.1 SPIRIT: she herself, not whoever has her old slot (collision.inc CoWhich)
+    cyn = CoCompanionAt(CO_CYNTHIA);
     kind = DfxKind(model, task, her, wep, eil, cyn);
     if (kind < 0 || g_dfxN >= DFX_MAX) return;
     for (i = 0; i < g_dfxN; ++i)
@@ -80,8 +80,8 @@ static int DfxStill(const DfxEnt *e)  // still the same body as at 0x52AEB5 (Pla
     switch (e->kind) {
     case DFK_PLAYER: return e->model == *(BYTE *const volatile *)(0x10A0F20 + 0x1B0);
     case DFK_WEAPON: return e->model == *(BYTE *const volatile *)(0x10A0F20 + 0x340) || e->model == DfxPeWeapon();  // v3.31 DEPTH-331-001
-    case DFK_EILEEN: return e->task && e->task == *(const BYTE *const volatile *)0xFCE6B4;
-    case DFK_CYNTHIA: return e->task && e->task == *(const BYTE *const volatile *)0xFD5A50;
+    case DFK_EILEEN: return CoWhich(e->task) == CO_EILEEN;  // v3.100.1 SPIRIT
+    case DFK_CYNTHIA: return CoWhich(e->task) == CO_CYNTHIA;
     }
     return 0;
 }

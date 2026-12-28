@@ -2995,7 +2995,7 @@ static int ThermClassify(const BYTE *t, int note, int *kind, int *type_)
         DWORD fn;
         int type;
         if (!t) return 0;
-        if ((const BYTE *)*(void *volatile *)0xFCE6B4 == t || (const BYTE *)*(void *volatile *)0xFD5A50 == t)
+        if (CoWhich(t) >= 0)  // v3.100.1 SPIRIT: by her own update, not by the pointer alone (collision.inc: it outlives her)
             return 1;  // v3.17.0 (user item 18): Eileen / Cynthia as companions are alive: hot (type stays 0: no soul flame)
         rec = *(const BYTE *const *)(t + 0x41C);
         if (rec) {
@@ -3460,8 +3460,8 @@ static void GvCollect(const BYTE *task, BYTE *model)
         if (McInvHides(model)) return;  // v3.90 BODY: Invisible Body: no soul fire (v3.89: it stood where she had vanished)
         if (type == 0 && model == *(BYTE *const volatile *)(0x10A0F20 + 0x1B0)) type = SV_SOUL_PLAYER;  // v3.22.0 (item 7)
         if (type == 0 && task) {  // v3.24.0 (user items 2 / 3): living people have a soul too
-            const BYTE *const eil = *(const BYTE *const volatile *)0xFCE6B4, *const cyn = *(const BYTE *const volatile *)0xFD5A50;
-            const int which = task == eil ? 0 : task == cyn ? 1 : ThermLiving(task, model) ? 2 : -1;
+            const int co = CoWhich(task);  // v3.100.1 SPIRIT: 0 Eileen, 1 Cynthia, only while the slot runs her own update
+            const int which = co >= 0 ? co : ThermLiving(task, model) ? 2 : -1;
             if (which >= 0) {
                 DWORD fn = 0;
                 __try {
@@ -5216,7 +5216,7 @@ static int TpPos(int k, float p[3])
         if (k == 0) {
             memcpy(p, (const void *)0x10A0F60, 12);
         } else {
-            t = *(const BYTE *const *)(k == 1 ? 0xFCE6B4 : 0xFD5A50);
+            t = CoCompanionAt(k == 1 ? CO_EILEEN : CO_CYNTHIA);  // v3.100.1 SPIRIT: no prints of whoever has her old slot
             rec = t ? *(const BYTE *const *)(t + 0x41C) : NULL;
             m = rec ? *(const BYTE *const *)(rec + 0x14) : NULL;
             if (!m) return 0;

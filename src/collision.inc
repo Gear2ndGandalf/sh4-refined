@@ -70,6 +70,15 @@ static BYTE *CoCompanionAt(int w)
     if (!task || !TaskSlotOk(task)) return NULL;
     return CoIsCompanionFn(w, *(const volatile DWORD *)(task + CO_TASK_FN)) ? task : NULL;
 }
+// v3.100.1 SPIRIT: which companion a task is now (CO_EILEEN / CO_CYNTHIA), -1 = none. Never compare a task with the bare
+// pointer: [0xFD5A50] outlives its task. The figure that waits in the subway (CynthiaScriptedTask 0x4ED4F0) writes herself
+// there, and her destroy function 0x4ED4C0 leaves the pointer as it is; only the start of stage 2 (0x4FA790), a new join or
+// a kill clears it. Until then it names a freed slot, and the next task in that slot (a Sniffer Dog in 6:1) was "Cynthia".
+static int CoWhich(const void *task)
+{
+    if (!task) return -1;
+    return task == CoCompanionAt(CO_EILEEN) ? CO_EILEEN : task == CoCompanionAt(CO_CYNTHIA) ? CO_CYNTHIA : -1;
+}
 // v3.66 FIX1 CO366-001: the carry's companion now: the task companion pointer who names, while it is a pool slot running
 // one of her updates and the task loop does not skip it (flags bit 0); its group in *group (-1 when none)
 static const void *CoCarryActive(int who, int *group)

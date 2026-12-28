@@ -618,7 +618,7 @@ static FiEnt *FiSee(const BYTE *task, int *pd, float *own)
     unsigned id;
     int type, k, hidden;
     *pd = FI_PD_PLAIN, *own = 0.0f;
-    if (task == *(const BYTE *const volatile *)0xFCE6B4 || task == *(const BYTE *const volatile *)0xFD5A50) return NULL;  // companions
+    if (CoWhich(task) >= 0) return NULL;  // companions  // v3.100.1 SPIRIT: not an enemy in a companion's old slot
     type = *(const short *)(task + 0x414);
     if (type < 1 || type > 0x12) return NULL;
     w = *(const BYTE *const *)(task + 0x408);

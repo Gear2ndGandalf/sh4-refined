@@ -82,8 +82,7 @@ static void SfReadHp(const SvSoul *s, SfFire *F, SfIn *in)
         if (s->type == SV_SOUL_PLAYER) {
             hp = *(volatile const float *)0x10A0F28, mx = *(volatile const float *)0x10A0F4C, src = 2;
         } else if (s->type == SV_SOUL_NPC) {
-            const BYTE *const eil = *(const BYTE *const volatile *)0xFCE6B4, *const cyn = *(const BYTE *const volatile *)0xFD5A50;
-            if (s->task && (s->task == eil || s->task == cyn)) {
+            if (CoWhich(s->task) >= 0) {  // v3.100.1 SPIRIT: her work is an EileenWork only while the slot runs her own update
                 const BYTE *const w = *(const BYTE *const *)(s->task + 0x408);
                 const float *const ph = w ? *(const float *const *)w : NULL, *const pm = w ? *(const float *const *)(w + 4) : NULL;
                 if ((ULONG_PTR)ph >= 0x10000 && (ULONG_PTR)pm >= 0x10000) hp = *ph, mx = *pm, dmg = *(const float *)(w + 0x14), src = 3;

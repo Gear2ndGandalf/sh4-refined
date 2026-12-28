@@ -723,6 +723,11 @@ V390GUM = V333_END + """10:00:00.040 gum head guard: in (0049B70A Refined's, 004
 10:00:05.000 randomizer: monsters: Gum Heads may be rolled (Refined's crash guard of the Gum Head's group call: 0049B70A in, 0045C3C0 in)
 10:03:05.000 gum head guard: 0 call(s) without a caller, 1 position(s) of a monster that is gone (the player's instead): the stock game crashes there
 """
+# v3.100.1 PARK: the kept-file guard's lines are no warnings
+V31001PARK = V333_END + """10:00:00.041 kept files: guard in (004173BE): a file the game keeps in memory is no longer damaged when it is moved over an older one; hidden [Fixes] KeptFileGuard=0 turns it off
+10:03:05.000 kept files: first repair: 12 write(s) into a kept file left out (last at 177B2C40), 30 made as in the stock game
+10:09:00.000 kept files session: 165 write(s) into kept files left out, 402 made as in the stock game
+"""
 # v3.50 RM350: the Monsters in a save-based game (the game's own records adopted), All Worlds, the reasons, in the dll's formats
 RM350_TAIL = ("; the game's own records: %d adopted (%d made as another type); stock type kept: %d rolled it, %d by a stock record, %d "
               "recorded elsewhere, %d for another writer's record, %d with no target")
@@ -4482,6 +4487,9 @@ def main():
     s, r = run(V390GUM)  # v3.90 GUM
     check(s.rzm_gum == 'may be rolled' and not [v for v in s.warnings.values() if 'gum head' in v[3].lower()],
           "v3.90 GUM: Refined's own Gum Head guard is read, its lines are no warnings (%r, %r)" % (s.rzm_gum, list(s.warnings.values())))
+    s, r = run(V31001PARK)  # v3.100.1 PARK
+    s0, r0 = run(V333_END)
+    check(list(s.warnings) == list(s0.warnings), "v3.100.1 PARK: the kept-file guard's lines are no warnings (%r)" % (list(s.warnings.values()),))
     s, r = run(V333_END)
     check(s.rzm is None and 'randomizer monsters:' not in r, 'v3.49: no Monsters lines, no summary line')
     s, r = run(V349RZM + '''10:09:10.000 randomizer: monsters: room 5:3: 2 record(s) of another type that Refined did not make (another writer): those placements stay as placed, the records are kept

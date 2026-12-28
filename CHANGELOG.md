@@ -4,6 +4,12 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.100.1 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Fixed**
+- A fault of the original game: files it keeps in memory could be damaged when it moved them. It showed as black spikes or bars on characters, or broken bits of a room, after several scenes or rooms in a row. The repair works with Henry and with Playable Eileen.
+- After meeting Cynthia in the Subway World, a later enemy could be mistaken for her. Under Spirit Vision it kept a person's soul fire that never went out, under Thermal Vision it never cooled after its death, and Fade In left it out. It also caused a caught fault when the pause menu opened.
+
 ## v3.100.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **Henry's Hand (Room 302)**

@@ -27,8 +27,9 @@ o += 'static void TickLine(void)\n{\n' + one(r'^    [^\n]*(?:McInvisible\(1\)|Mc
 o += 'static int ApplyLine(int id, int on)\n{\n    switch (id) {\n' + one(r'^    case MC_INVISIBLE: if[^\n]*$', mc, "McApply's line") + '    }\n    return 1;\n}\n'
 o += one(r'^static int __cdecl ThermDrawFi\(const BYTE \*task, BYTE \*model\)\n\{.*?^\}$', fx, 'ThermDrawFi')
 gv = one(r'^static void GvCollect\(const BYTE \*task, BYTE \*model\)\n\{.*?^\}$', fx, 'GvCollect')
-for a, b in (('*(BYTE *const volatile *)(0x10A0F20 + 0x1B0)', 'g_body'), ('*(const BYTE *const volatile *)0xFCE6B4', 'NULL'),
-             ('*(const BYTE *const volatile *)0xFD5A50', 'NULL')):  # the test's own player, no companion
+co = (('CoWhich(task)', '-1'),) if 'CoWhich(task)' in gv else (  # v3.100.1 SPIRIT: (an older tree compares the pointers)
+    ('*(const BYTE *const volatile *)0xFCE6B4', 'NULL'), ('*(const BYTE *const volatile *)0xFD5A50', 'NULL'))
+for a, b in (('*(BYTE *const volatile *)(0x10A0F20 + 0x1B0)', 'g_body'),) + co:  # the test's own player, no companion
     if gv.count(a) != 1:
         raise SystemExit('GvCollect: %s is there %d times' % (a, gv.count(a)))
     gv = gv.replace(a, b)

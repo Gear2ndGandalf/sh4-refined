@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.100.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.100.1 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,14 +52,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.100.0** adds Henry's reaching hand in Room 302 and a Focus Radius choice.
+**v3.100.1** repairs damaged kept files (black spikes, broken rooms) and an enemy mistaken for Cynthia.
 
-**Henry's Hand (Room 302)**
-- New row Henry's Hand under Room 302 > Henry's Body, off by default: in first person in Room 302, Henry reaches for doors and for the things you use, and a door opens when his hand is there.
-- With a Playable Eileen older than v1.45 installed, the row is grey.
-
-**Focus Radius (depth of field)**
-- New row Options > Effects > Depth of Field > Focus Radius (Narrow / Normal / Wide), also in the floating menu under Picture: how much stays sharp around you with the game's far cameras (not the Shoulder camera). Normal is what you had.
+**Fixed**
+- A fault of the original game: files it keeps in memory could be damaged when it moved them. It showed as black spikes or bars on characters, or broken bits of a room, after several scenes or rooms in a row. The repair works with Henry and with Playable Eileen.
+- After meeting Cynthia in the Subway World, a later enemy could be mistaken for her. Under Spirit Vision it kept a person's soul fire that never went out, under Thermal Vision it never cooled after its death, and Fade In left it out. It also caused a caught fault when the pause menu opened.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
