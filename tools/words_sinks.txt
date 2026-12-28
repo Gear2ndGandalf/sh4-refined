@@ -1,0 +1,88 @@
+# v3.95.0 TEXTS, by hand, read by gen_words_keys.py. Fields are parted by one tab.
+# file, function, expression, verdict, why: a call that puts text on screen, where words_trace.py cannot (or must not) find the strings:
+#   name    given by a player, a pack or Windows; a file, a device, a key     number  a number or part of one
+#   game    the game's own words                                               looked  made of texts that have keys, looked up elsewhere
+#   hidden  never drawn                                                        menu    drawn by the floating menu: v3.95.0 leaves it English (* * = the whole file)
+# marks, pattern, a letter for each % mark (w a menu word, l one in small letters, x anything else), what the translator reads
+cheats_sim.h	CheReason	"ok"	hidden	a cheat that works gives no reason
+about_sim.h	AboutBuild	v=plan+strlen(plan)	looked	About's line: the plan's own line with the version put in
+buttoncfg.inc	PadMakeTexts	s	name	the pad's button names
+gameplay.inc	GpTexts	tolower((unsigned char)lower[i])	looked	the colour again in small letters (the pattern's mark l)
+hudstyle_sim.h	*	*	menu	the key caps of the menu and the HUD
+menu_sim.h	*	*	menu	floating menu, later
+menupv_sim.h	*	*	menu	floating menu, later
+look_sim.h	LkDecode	0x100-c	looked	a line or title that was looked up, put behind its reason or parent
+menucheat_b.inc	McbCopySave	strrchr(dst,'\\')+1	name	the copy's file
+menurows.inc	MrShort	c[i].t	looked	the first 40 letters of a reason that has its own key (stays English when it was cut)
+packrows.inc	CpFillOne	c->label	name	from a pack's cheats.ini
+packrows.inc	CpFillOne	c->name	name	from a pack's cheats.ini
+packrows.inc	CpFillOne	c->desc	name	from a pack's cheats.ini
+packrows.inc	PkPacksName	r->info.name	name	a pack
+perfhud.inc	PerfBackendDetect	s	hidden	Display Mode's old line, no longer asked (PerfDescId)
+perfhud.inc	PerfInstall	"Performance"	hidden	the old Performance row (gone since v3.39)
+perfhud.inc	PerfInstall	"A corner readout: fps, frame time, 1% low, Refined's ms, memory."	hidden	the same
+perfhud.inc	PerfInstall	"A window, or the whole screen."	hidden	no longer asked (PerfDescId)
+perfhud.inc	PerfInstall	"Sets the shape of the picture."	hidden	the same
+presentation.inc	RendDesc	b	name	the Direct3D version in use
+renderer_sim.h	RdValueText	m->row[s->choice[v]].label	name	from Graphics Plus's own list
+renderer_sim.h	RdValueText	m->row[s->row].name[k]	name	from Graphics Plus's own list
+renderer_sim.h	RdValueText	pre	name	Graphics Plus's name, in front of its own word
+sh4windowmod.c	MonLabel	"the primary monitor"	hidden	a place no monitor has
+subtitles.inc	SubtitlesInstall	"This is a test subtitle, two lines long,"	hidden	[Subtitles] Test, a hidden key
+subtitles.inc	SubtitlesInstall	"to check the style."	hidden	the same
+sndfollow.inc	SdvTexts	g_sdvItems[g_sdvCur].shortName	name	a sound device
+sndfollow.inc	SdvTexts	dv->name	name	a sound device
+sndfollow.inc	SdvTexts	g_sdvItems[k].shortName	name	a sound device
+sndfollow.inc	SdvTexts	g_sdvMine[d].shortName	name	a sound device
+spiritkey_sim.h	SkKeyName	'0'+k	name	a key
+spiritkey_sim.h	SkKeyName	'0'+k-10	name	a key
+vlines.inc	VlWrapRow	dt	hidden	only compared
+weights_sim.h	WtFormatShown	'0'+tenths%10	number	
+weights_sim.h	WtFormatShown	'0'+whole%10	number	
+marks	Default: Windows' default, now %s.	x	the sound device
+marks	%s: Next start.	x	the sound device
+marks	%s: not connected; sound on Windows' default.	x	the sound device
+marks	%s: could not be opened. See SH4Refined.log.	x	the sound device
+marks	Playable Eileen heals after %d seconds unhurt.	x	a number
+marks	On: behind the enemy you face, %g seconds apart.	x	a number
+marks	 Press F%d in play for a new preview.	x	the number of the F key
+marks	On: your picture; hold F%d for the shipped one.	x	the number of the F key
+marks	On: the shipped picture; press F%d for yours.	x	the number of the F key
+marks	%s: %s, or both strafe buttons together.	wx	1 the vision (a menu word), 2 the key
+marks	%s: the %s key only.	wx	1 the vision (a menu word), 2 the key
+marks	%s: both strafe buttons together.	w	the vision (a menu word)
+marks	%s: no key or buttons set. See SH4Refined.log.	w	the vision (a menu word)
+marks	%s is your Filter	w	the vision (a menu word)
+marks	The vision rests: %d s	x	seconds
+marks	x1: 15 %% health a minute, after %d seconds unhurt.	x	a number; %% is drawn as one %
+marks	%s: %s blood.	wl	1 the colour, 2 the colour again in small letters (menu words)
+marks	Page %d	x	a number
+marks	SH4 Refined v%s. Thanks to the QA testers: %s	xx	1 the version, 2 the testers' names
+marks	Display %d	x	a number
+marks	Seed %lu	x	a number
+marks	Seed %lu, new each New Game	x	a number
+marks	Press Enter again to reset %s.	w	the enemy (a menu word)
+marks	Press Enter again to load %s.	w	the preset (a menu word)
+marks	%s loaded: %d settings changed.	wx	1 the preset (a menu word), 2 a number
+marks	%s loaded: nothing changed.	w	the preset (a menu word)
+marks	%s could not be loaded. See the log.	w	the preset (a menu word)
+marks	%d set by hand. Press to edit this enemy's items.	x	a number
+marks	Copied %s's tuning.	w	the enemy (a menu word)
+marks	Enter again: paste to the %d %s enemies.	xw	1 a number, 2 the kind of enemy (a menu word)
+marks	Enter again: replaces %d hand-set chance.	x	the number 1
+marks	Enter again: replaces %d hand-set chances.	x	a number
+marks	Pasted on %s; %d trimmed.	wx	1 the enemy (a menu word), 2 a number
+marks	Pasted on %s.	w	the enemy (a menu word)
+marks	Pasted on %d %s enemies; %d trimmed.	xwx	1 a number, 2 the kind of enemy (a menu word), 3 a number
+marks	Pasted on %d %s enemies.	xw	1 a number, 2 the kind of enemy (a menu word)
+marks	Set %s to %s class.	ww	1 the item, 2 the class (menu words)
+marks	At x%g: it never drops here.	x	the drop rate
+marks	Per kill: %s, 1 in %ld.%s	xxw	1 a percentage, 2 a number, 3 nothing or the sentence "* = yours."
+marks	At x%g: %s per kill, 1 in %ld.%s	xxxw	1 the drop rate, 2 a percentage, 3 a number, 4 nothing or the sentence "* = yours."
+marks	%s (%d set)	wx	1 the enemy (a menu word), 2 a number
+marks	%d items set by hand.	x	a number
+marks	%d more cheats	x	a number
+marks	%d more: switch them in Content Manager.	x	a number
+marks	Copied: %s	x	a file name
+marks	Place %d: %.48s	xw	1 a number, 2 the place
+marks	Place %d is empty.	x	a number

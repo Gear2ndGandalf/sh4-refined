@@ -42,6 +42,7 @@ static int InFront(void) { return g_front; }
 static const char *QsGuardPassing(void) { return M(0x137F98C) ? "fading" : NULL; }
 static const char *SkNotLive(void) { return M(0xFD5C20) || M(0x107BF54) ? "menu" : NULL; }
 static void Encode(BYTE *o, size_t c, const char *s) { strcpy_s((char *)o, c, s); }
+static const char *WdWord(const char *s) { return s; }  // v3.95.0 LOAD: words.inc (English)
 static float g_w = 1280, g_h = 720; static float FxW(void) { return g_w; } static float FxH(void) { return g_h; }  // v3.88 P: other pictures too
 static int FxOnBackBuffer(void *d) { (void)d; return 1; }
 enum { PADFAM_GENERIC, PADFAM_XBOX, PADFAM_PS, PADFAM_NINTENDO, PADFAM_N };

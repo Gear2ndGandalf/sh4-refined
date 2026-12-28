@@ -46,7 +46,7 @@ static BYTE g_qsFile[QS_HDR + QS_IMG], g_qsBak[QS_IMG], g_qsProbe[QS_HDR + QS_IM
 static DWORD g_qsLoadTick;
 static int g_qsPicked = -1;       // v3.65 FIX2 R365P2A-WR-001: the slot QsPickNewest read into g_qsFile (-1 none) and its
 static DWORD g_qsPickedSeq;       //   sequence: QsRestart names it to the randomizer's seed of each save
-static BYTE g_qsMsg[64];
+static BYTE g_qsMsg[256];  // v3.95.0 LOAD: 64 -> 256 (a translated notice)
 static DWORD g_qsMsgUntil, g_qsMsgCol;
 
 static const DWORD kQsSections[12] = { 0x80, 0x1C0, 0x6E0, 0x2270, 0x36C0, 0x46C0, 0x5170, 0x51D0, 0x51E0, 0x57D0,
@@ -73,7 +73,7 @@ static DWORD QsExeStamp(void)
 static void QsSay(const char *text, int ok)
 {
     if (!g_qsFeedback) return;
-    Encode(g_qsMsg, sizeof g_qsMsg, text);
+    Encode(g_qsMsg, sizeof g_qsMsg, WdWord(text));  // v3.95.0 LOAD
     g_qsMsgCol = ok ? 0x808080 : 0x303080;  // 0x00BBGGRR, 0x80 = full: white / red
     g_qsMsgUntil = GetTickCount() + 2000;
 }

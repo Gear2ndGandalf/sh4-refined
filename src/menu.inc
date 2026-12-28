@@ -44,7 +44,7 @@ static MfMute g_mhMute;
 static unsigned g_mhMuteBy, g_mhMuteT0;        // the controls that were down at the closing and are still
 static int g_mhBackEat, g_mhVkWas, g_mhWheel, g_mhIsPad, g_mhMouseOn, g_mhFrontWas, g_mhCloseSoon, g_mhLive;
 static unsigned g_mhMouseT, g_mhDrawT, g_mhStepT, g_mhOpenT, g_mhSoundT, g_mhSayT;
-static char g_mhSay[128];                      // MfSay's words, and in the game's own letters
+static char g_mhSay[256];                      // MfSay's words, and in the game's own letters
 static BYTE g_mhSayEnc[256];
 static HstVtx g_mhVtx[MF_VTX];
 static HplState g_mhHpl;                        // the HUD page's sample (MhSample)
@@ -67,7 +67,7 @@ static int MfPauseReady(void) { return g_mhOn && !g_mhOff && MhCanDraw(); }
 static void MfSay(const char *text)
 {
     if (!text || !text[0] || !g_mhOn) return;
-    strncpy_s(g_mhSay, sizeof g_mhSay, text, _TRUNCATE);
+    strncpy_s(g_mhSay, sizeof g_mhSay, WdWord(text), _TRUNCATE);  // v3.95.0 LOAD
     Encode(g_mhSayEnc, sizeof g_mhSayEnc, g_mhSay);
     g_mhSayT = GetTickCount() + 2000;
     if (!g_mhSayT) g_mhSayT = 1;

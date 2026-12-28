@@ -1,0 +1,3067 @@
+# SH4 Refined words 3.95   language =    author = 
+# Save as <your pack>\text\refined.txt (UTF-8). Write your text after "=". Lines left empty stay English.
+# "best up to N": longer texts may wrap or be cut. Marks such as %d %s %g %% must stay, in the same order.
+
+# Display / Resolution (label, best up to 18): Resolution
+DISPLAY_RESOLUTION_L = 
+# Display / Resolution (line, best up to 52): Picture size, in Aspect Ratio's shape. On Exit.
+DISPLAY_RESOLUTION_D = 
+# Display / Aspect Ratio (label, best up to 18): Aspect Ratio
+DISPLAY_ASPECT_RATIO_L = 
+# Display / Aspect Ratio (line, best up to 52): Picture shape; Resolution lists its sizes.
+DISPLAY_ASPECT_RATIO_D = 
+# Display / Aspect Ratio / 4:3 (line, best up to 52): 4:3: the game's own shape.
+DISPLAY_ASPECT_RATIO_VD_4_3 = 
+# Display / Aspect Ratio / 16:10 (line, best up to 52): 16:10: a little wider than 4:3.
+DISPLAY_ASPECT_RATIO_VD_16_10 = 
+# Display / Aspect Ratio / 16:9 (line, best up to 52): 16:9: widescreen, like most screens.
+DISPLAY_ASPECT_RATIO_VD_16_9 = 
+# Display / Aspect Ratio / 21:9 (line, best up to 52): 21:9: an ultrawide screen.
+DISPLAY_ASPECT_RATIO_VD_21_9 = 
+# Display / Aspect Ratio / 32:9 (line, best up to 52): 32:9: a super ultrawide screen.
+DISPLAY_ASPECT_RATIO_VD_32_9 = 
+# Display / Display Mode (label, best up to 18): Display Mode
+DISPLAY_DISPLAY_MODE_L = 
+# Display / Display Mode (line, best up to 52): A window, or the whole screen without a frame.
+DISPLAY_DISPLAY_MODE_D = 
+# Display / Display Mode (value, best up to 13): Windowed
+DISPLAY_DISPLAY_MODE_V_WINDOWED = 
+# Display / Display Mode / Windowed (line, best up to 52): Windowed: a window you can resize.
+DISPLAY_DISPLAY_MODE_VD_WINDOWED = 
+# Display / Display Mode (value, best up to 13): Borderless
+DISPLAY_DISPLAY_MODE_V_BORDERLESS = 
+# Display / Display Mode / Borderless (line, best up to 52): Borderless: the whole screen, no frame.
+DISPLAY_DISPLAY_MODE_VD_BORDERLESS = 
+# Display / Monitor (label, best up to 18): Monitor
+DISPLAY_MONITOR_L = 
+# Display / Monitor (line, best up to 52): The screen the game runs on.
+DISPLAY_MONITOR_D = 
+# Display / Monitor (value, best up to 13): Main
+DISPLAY_MONITOR_V_MAIN = 
+# Display / Monitor / Main (line, best up to 52): Main: the screen Windows calls main.
+DISPLAY_MONITOR_VD_MAIN = 
+# Display / Monitor (value, best up to 13): Second
+DISPLAY_MONITOR_V_SECOND = 
+# Display / Monitor / Second (line, best up to 52): Second: the next screen Windows lists.
+DISPLAY_MONITOR_VD_SECOND = 
+# Display / Monitor (value, best up to 13): Third
+DISPLAY_MONITOR_V_THIRD = 
+# Display / Monitor / Third (line, best up to 52): Third: the third screen Windows lists.
+DISPLAY_MONITOR_VD_THIRD = 
+# Display / Monitor (value, best up to 13): Fourth
+DISPLAY_MONITOR_V_FOURTH = 
+# Display / Monitor / Fourth (line, best up to 52): Fourth: the fourth screen Windows lists.
+DISPLAY_MONITOR_VD_FOURTH = 
+# Display / Monitor (value, best up to 13): Fifth
+DISPLAY_MONITOR_V_FIFTH = 
+# Display / Monitor / Fifth (line, best up to 52): Fifth: the fifth screen Windows lists.
+DISPLAY_MONITOR_VD_FIFTH = 
+# Display / Frame Rate (label, best up to 18): Frame Rate
+DISPLAY_FRAME_RATE_L = 
+# Display / Frame Rate (line, best up to 52): Frames per second. Higher is smoother.
+DISPLAY_FRAME_RATE_D = 
+# Display / Frame Rate / 30 (line, best up to 52): 30: the game's own rate.
+DISPLAY_FRAME_RATE_VD_30 = 
+# Display / Frame Rate / 60 (line, best up to 52): 60: smoother; the game runs at 60 too.
+DISPLAY_FRAME_RATE_VD_60 = 
+# Display / Frame Rate / 120 (line, best up to 52): 120: experimental; needs a fast PC.
+DISPLAY_FRAME_RATE_VD_120 = 
+# Display / Frame Rate / 180 (line, best up to 52): 180: experimental; needs a fast PC.
+DISPLAY_FRAME_RATE_VD_180 = 
+# Display / Frame Pacing (label, best up to 18): Frame Pacing
+DISPLAY_FRAME_PACING_L = 
+# Display / Frame Pacing (line, best up to 52): Evens out how long each picture stays on screen.
+DISPLAY_FRAME_PACING_D = 
+# 76 places, first Display / Frame Pacing (value, best up to 13): Off
+WORD_OFF = 
+# Display / Frame Pacing / Off (line, best up to 52): Off: the game's own timing, as before.
+DISPLAY_FRAME_PACING_VD_OFF = 
+# Display / Frame Pacing (value, best up to 13): Even
+DISPLAY_FRAME_PACING_V_EVEN = 
+# Display / Frame Pacing / Even (line, best up to 52): Even: steadier motion; about 1 ms more input lag.
+DISPLAY_FRAME_PACING_VD_EVEN = 
+# Display / Renderer (label, best up to 18): Renderer
+DISPLAY_RENDERER_L = 
+# Display / Renderer (line, best up to 52): How the game draws. Next start.
+DISPLAY_RENDERER_D = 
+# Display / Renderer (value, best up to 13): Direct3D 11
+DISPLAY_RENDERER_V_DIRECT3D_11 = 
+# Display / Renderer / Direct3D 11 (line, best up to 52): Direct3D 11: dgVoodoo2, the default. Next start.
+DISPLAY_RENDERER_VD_DIRECT3D_11 = 
+# Display / Renderer (value, best up to 13): Direct3D 12
+DISPLAY_RENDERER_V_DIRECT3D_12 = 
+# Display / Renderer / Direct3D 12 (line, best up to 52): Direct3D 12: stutters entering rooms. Next start.
+DISPLAY_RENDERER_VD_DIRECT3D_12 = 
+# 7 places, first Display / Renderer (value, best up to 13): Stock
+WORD_STOCK = 
+# Display / Renderer / Stock (line, best up to 52): Stock: the game's own Direct3D 9. Next start.
+DISPLAY_RENDERER_VD_STOCK = 
+# 3 places, first Display / Renderer (value, best up to 13): Custom
+WORD_CUSTOM = 
+# Display / Renderer / Custom (line, best up to 52): Custom: your own dgVoodoo.conf, left as it is.
+DISPLAY_RENDERER_VD_CUSTOM = 
+# 2 places, first Display / Renderer (value, best up to 13): Unavailable
+WORD_UNAVAILABLE = 
+# Display / Renderer / Unavailable (line, best up to 52): Unavailable: needs SH4 Graphics Plus's files.
+DISPLAY_RENDERER_VD_UNAVAILABLE = 
+# 2 places, first Display / Wide Screen (label, best up to 18): Wide Screen
+WORD_WIDE_SCREEN = 
+# Display / Wide Screen (line, best up to 52): Cutscenes, movies and menus on wide screens.
+DISPLAY_WIDE_SCREEN_D = 
+# Display / Brightness (label, best up to 18): Brightness
+DISPLAY_BRIGHTNESS_L = 
+# Display / Brightness (line, best up to 52): Opens the brightness test screen.
+DISPLAY_BRIGHTNESS_D = 
+# Display / Gamma (label, best up to 18): Gamma
+DISPLAY_GAMMA_L = 
+# Display / Gamma (line, best up to 52): Opens the gamma test screen.
+DISPLAY_GAMMA_D = 
+# Display > Wide Screen / Cutscenes (label, best up to 18): Cutscenes
+WIDESCREEN_CUTSCENES_L = 
+# Display > Wide Screen / Cutscenes (line, best up to 52): How in-game cutscenes fit a wide screen.
+WIDESCREEN_CUTSCENES_D = 
+# 2 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Original
+WORD_ORIGINAL = 
+# 2 places, first Display > Wide Screen / Cutscenes / Original (line, best up to 52): Original: 4:3 in the middle, as the game shows it.
+WORD_ORIGINAL_4_3_IN_THE_MIDDLE_AS_THE_GAME_SHOWS_IT = 
+# 2 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Zoom
+WORD_ZOOM = 
+# 2 places, first Display > Wide Screen / Cutscenes / Zoom (line, best up to 52): Zoom: drops the game's black bars; fills 16:9.
+WORD_ZOOM_DROPS_THE_GAME_S_BLACK_BARS_FILLS_16_9 = 
+# 3 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Full Width
+WORD_FULL_WIDTH = 
+# 3 places, first Display > Wide Screen / Cutscenes / Full Width (line, best up to 52): Full Width: fills the width; top and bottom are cut.
+WORD_FULL_WIDTH_FILLS_THE_WIDTH_TOP_AND_BOTTOM_ARE_CU = 
+# Display > Wide Screen / Movies (label, best up to 18): Movies
+WIDESCREEN_MOVIES_L = 
+# Display > Wide Screen / Movies (line, best up to 52): How the pre-rendered movies fit a wide screen.
+WIDESCREEN_MOVIES_D = 
+# 3 places, first Display > Wide Screen / Menus (label, best up to 18): Menus
+WORD_MENUS = 
+# Display > Wide Screen / Menus (line, best up to 52): How menus, maps and memos fit a wide screen.
+WIDESCREEN_MENUS_D = 
+# Display > Wide Screen / Menus (value, best up to 13): Wide Art
+WIDESCREEN_MENUS_V_WIDE_ART = 
+# Display > Wide Screen / Menus / Wide Art (line, best up to 52): Wide Art: more of each picture's own art.
+WIDESCREEN_MENUS_VD_WIDE_ART = 
+# 3 places, first Display > Wide Screen / Menus (value, best up to 13): Black
+WORD_BLACK = 
+# Display > Wide Screen / Menus / Black (line, best up to 52): Black: plain black beside every picture.
+WIDESCREEN_MENUS_VD_BLACK = 
+# Controls / Default Speed (label, best up to 18): Default Speed
+CONTROLS_DEFAULT_SPEED_L = 
+# Controls / Default Speed (line, best up to 52): Walk or run when you just move.
+CONTROLS_DEFAULT_SPEED_D = 
+# Controls / Default Speed (value, best up to 13): Walk
+CONTROLS_DEFAULT_SPEED_V_WALK = 
+# Controls / Default Speed / Walk (line, best up to 52): Walk: hold Run to run.
+CONTROLS_DEFAULT_SPEED_VD_WALK = 
+# Controls / Default Speed (value, best up to 13): Run
+CONTROLS_DEFAULT_SPEED_V_RUN = 
+# Controls / Default Speed / Run (line, best up to 52): Run: hold Run to walk.
+CONTROLS_DEFAULT_SPEED_VD_RUN = 
+# Controls / Vibration (label, best up to 18): Vibration
+CONTROLS_VIBRATION_L = 
+# Controls / Vibration (line, best up to 52): Pad rumble. Low is the game's own.
+CONTROLS_VIBRATION_D = 
+# Controls / Vibration / Off (line, best up to 52): Off: no rumble.
+CONTROLS_VIBRATION_VD_OFF = 
+# 13 places, first Controls / Vibration (value, best up to 13): Low
+WORD_LOW = 
+# Controls / Vibration / Low (line, best up to 52): Low: the game's own rumble.
+CONTROLS_VIBRATION_VD_LOW = 
+# 9 places, first Controls / Vibration (value, best up to 13): Medium
+WORD_MEDIUM = 
+# Controls / Vibration / Medium (line, best up to 52): Medium: stronger than the game's rumble.
+CONTROLS_VIBRATION_VD_MEDIUM = 
+# 13 places, first Controls / Vibration (value, best up to 13): High
+WORD_HIGH = 
+# Controls / Vibration / High (line, best up to 52): High: the strongest rumble.
+CONTROLS_VIBRATION_VD_HIGH = 
+# Controls / Analog Movement (label, best up to 18): Analog Movement
+CONTROLS_ANALOG_MOVEMENT_L = 
+# Controls / Analog Movement (line, best up to 52): Walk at any angle with the left stick.
+CONTROLS_ANALOG_MOVEMENT_D = 
+# Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
+CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
+# 36 places, first Controls / Analog Movement (value, best up to 13): On
+WORD_ON = 
+# Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
+CONTROLS_ANALOG_MOVEMENT_VD_ON = 
+# Controls / World FOV (label, best up to 18): World FOV
+CONTROLS_WORLD_FOV_L = 
+# Controls / World FOV (line, best up to 52): View angle in the worlds, in degrees.
+CONTROLS_WORLD_FOV_D = 
+# 3 places, first Controls / World FOV (value, best up to 13): Default
+WORD_DEFAULT = 
+# 2 places, first Controls / World FOV / Default (line, best up to 52): Default: the game's own angle.
+WORD_DEFAULT_THE_GAME_S_OWN_ANGLE = 
+# Controls / Room 302 FOV (label, best up to 18): Room 302 FOV
+CONTROLS_ROOM_302_FOV_L = 
+# Controls / Room 302 FOV (line, best up to 52): View angle in Room 302, in degrees.
+CONTROLS_ROOM_302_FOV_D = 
+# Controls / Map Shortcut (label, best up to 18): Map Shortcut
+CONTROLS_MAP_SHORTCUT_L = 
+# Controls / Map Shortcut (line, best up to 52): Scrap Book button on the Map opens the Scrap Book.
+CONTROLS_MAP_SHORTCUT_D = 
+# Controls / Map Shortcut / Off (line, best up to 52): Off: no shortcut, as in the game.
+CONTROLS_MAP_SHORTCUT_VD_OFF = 
+# Controls / Map Shortcut / On (line, best up to 52): On: Scrap Book button opens it, Map goes back.
+CONTROLS_MAP_SHORTCUT_VD_ON = 
+# Controls / Buttons (label, best up to 18): Buttons
+CONTROLS_BUTTONS_L = 
+# Controls / Buttons (line, best up to 52): Keys and pad buttons for every action.
+CONTROLS_BUTTONS_D = 
+# 2 places, first Controls / Camera (label, best up to 18): Camera
+WORD_CAMERA = 
+# Controls / Camera (line, best up to 52): The shoulder camera and its steering.
+CONTROLS_CAMERA_D = 
+# 2 places, first Controls / Room 302 (label, best up to 18): Room 302
+WORD_ROOM_302 = 
+# Controls / Room 302 (line, best up to 52): First-person look and walk in Room 302.
+CONTROLS_ROOM_302_D = 
+# Controls > Camera / Camera Mode (label, best up to 18): Camera Mode
+CAMERA_CAMERA_MODE_L = 
+# Controls > Camera / Camera Mode (line, best up to 52): The game's cameras, or one over the shoulder.
+CAMERA_CAMERA_MODE_D = 
+# 7 places, first Controls > Camera / Camera Mode (value, best up to 13): Game
+WORD_GAME = 
+# Controls > Camera / Camera Mode / Game (line, best up to 52): Game: each room's own cameras.
+CAMERA_CAMERA_MODE_VD_GAME = 
+# Controls > Camera / Camera Mode (value, best up to 13): Shoulder
+CAMERA_CAMERA_MODE_V_SHOULDER = 
+# Controls > Camera / Camera Mode / Shoulder (line, best up to 52): Shoulder: over your shoulder; you steer it.
+CAMERA_CAMERA_MODE_VD_SHOULDER = 
+# Controls > Camera / Distance (label, best up to 18): Distance
+CAMERA_DISTANCE_L = 
+# Controls > Camera / Distance (line, best up to 52): How far behind you. 0 is first person.
+CAMERA_DISTANCE_D = 
+# Controls > Camera / Side (label, best up to 18): Side
+CAMERA_SIDE_L = 
+# Controls > Camera / Side (line, best up to 52): Left or right of your shoulder.
+CAMERA_SIDE_D = 
+# Controls > Camera / Side (value, best up to 13): Left 150
+CAMERA_SIDE_V_LEFT_150 = 
+# Controls > Camera / Side (value, best up to 13): Left 25
+CAMERA_SIDE_V_LEFT_25 = 
+# Controls > Camera / Side (value, best up to 13): Centre
+CAMERA_SIDE_V_CENTRE = 
+# Controls > Camera / Side (value, best up to 13): Right 25
+CAMERA_SIDE_V_RIGHT_25 = 
+# Controls > Camera / Side (value, best up to 13): Right 150
+CAMERA_SIDE_V_RIGHT_150 = 
+# Controls > Camera / Height (label, best up to 18): Height
+CAMERA_HEIGHT_L = 
+# Controls > Camera / Height (line, best up to 52): Height above your feet.
+CAMERA_HEIGHT_D = 
+# Controls > Camera / Tilt Down (label, best up to 18): Tilt Down
+CAMERA_TILT_DOWN_L = 
+# Controls > Camera / Tilt Down (line, best up to 52): Starting angle down, in degrees.
+CAMERA_TILT_DOWN_D = 
+# Controls > Camera / Fixed Angles (label, best up to 18): Fixed Angles
+CAMERA_FIXED_ANGLES_L = 
+# Controls > Camera / Fixed Angles (line, best up to 52): Rooms' fixed angles take the view.
+CAMERA_FIXED_ANGLES_D = 
+# Controls > Camera / Fixed Angles / Off (line, best up to 52): Off: the shoulder camera everywhere.
+CAMERA_FIXED_ANGLES_VD_OFF = 
+# Controls > Camera / Fixed Angles / On (line, best up to 52): On: rooms' fixed angles take over.
+CAMERA_FIXED_ANGLES_VD_ON = 
+# 2 places, first Controls > Camera / Steering (label, best up to 18): Steering
+WORD_STEERING = 
+# Controls > Camera / Steering (line, best up to 52): Turn and tilt speed, invert, walls.
+CAMERA_STEERING_D = 
+# Camera > Steering / Turn Speed (label, best up to 18): Turn Speed
+STEERING_TURN_SPEED_L = 
+# Camera > Steering / Turn Speed (line, best up to 52): How fast the stick turns the camera.
+STEERING_TURN_SPEED_D = 
+# Camera > Steering / Tilt Speed (label, best up to 18): Tilt Speed
+STEERING_TILT_SPEED_L = 
+# Camera > Steering / Tilt Speed (line, best up to 52): How fast the stick tilts the camera.
+STEERING_TILT_SPEED_D = 
+# Camera > Steering / Invert Turn (label, best up to 18): Invert Turn
+STEERING_INVERT_TURN_L = 
+# Camera > Steering / Invert Turn (line, best up to 52): Turns the view the other way.
+STEERING_INVERT_TURN_D = 
+# Camera > Steering / Invert Turn / Off (line, best up to 52): Off: the view turns the way you push.
+STEERING_INVERT_TURN_VD_OFF = 
+# Camera > Steering / Invert Turn / On (line, best up to 52): On: the view turns the other way.
+STEERING_INVERT_TURN_VD_ON = 
+# Camera > Steering / Invert Tilt (label, best up to 18): Invert Tilt
+STEERING_INVERT_TILT_L = 
+# Camera > Steering / Invert Tilt (line, best up to 52): Tilts the view the other way.
+STEERING_INVERT_TILT_D = 
+# Camera > Steering / Invert Tilt / Off (line, best up to 52): Off: the view tilts the way you push.
+STEERING_INVERT_TILT_VD_OFF = 
+# Camera > Steering / Invert Tilt / On (line, best up to 52): On: the view tilts the other way.
+STEERING_INVERT_TILT_VD_ON = 
+# Camera > Steering / Mouse Camera (label, best up to 18): Mouse Camera
+STEERING_MOUSE_CAMERA_L = 
+# Camera > Steering / Mouse Camera (line, best up to 52): The mouse turns the camera too.
+STEERING_MOUSE_CAMERA_D = 
+# Camera > Steering / Mouse Camera / Off (line, best up to 52): Off: only the stick and keys turn it.
+STEERING_MOUSE_CAMERA_VD_OFF = 
+# Camera > Steering / Mouse Camera / On (line, best up to 52): On: the mouse turns and tilts it.
+STEERING_MOUSE_CAMERA_VD_ON = 
+# Camera > Steering / Mouse Sensitivity (label, best up to 18): Mouse Sensitivity
+STEERING_MOUSE_SENSITIVITY_L = 
+# Camera > Steering / Mouse Sensitivity (line, best up to 52): How far the camera turns as the mouse moves.
+STEERING_MOUSE_SENSITIVITY_D = 
+# Camera > Steering / Mouse Sensitivity / 6 (line, best up to 52): 6: the default; 1: a slow turn; 20: a fast one.
+STEERING_MOUSE_SENSITIVITY_VD_6 = 
+# Camera > Steering / Wall Zoom (label, best up to 18): Wall Zoom
+STEERING_WALL_ZOOM_L = 
+# Camera > Steering / Wall Zoom (line, best up to 52): Moves in instead of through walls.
+STEERING_WALL_ZOOM_D = 
+# Camera > Steering / Wall Zoom / Off (line, best up to 52): Off: the camera may go through walls.
+STEERING_WALL_ZOOM_VD_OFF = 
+# Camera > Steering / Wall Zoom / On (line, best up to 52): On: the camera moves in at walls.
+STEERING_WALL_ZOOM_VD_ON = 
+# Camera > Steering / See Through Walls (label, best up to 18): See Through Walls
+STEERING_SEE_THROUGH_WALLS_L = 
+# Camera > Steering / See Through Walls (line, best up to 52): What stands between the camera and you fades away.
+STEERING_SEE_THROUGH_WALLS_D = 
+# Camera > Steering / See Through Walls / Off (line, best up to 52): Off: the camera moves in at walls.
+STEERING_SEE_THROUGH_WALLS_VD_OFF = 
+# 2 places, first Camera > Steering / See Through Walls (value, best up to 13): Small
+WORD_SMALL = 
+# Camera > Steering / See Through Walls / Small (line, best up to 52): Small: only what hides you.
+STEERING_SEE_THROUGH_WALLS_VD_SMALL = 
+# Camera > Steering / See Through Walls (value, best up to 13): Wide
+STEERING_SEE_THROUGH_WALLS_V_WIDE = 
+# Camera > Steering / See Through Walls / Wide (line, best up to 52): Wide: also what hides the place round you.
+STEERING_SEE_THROUGH_WALLS_VD_WIDE = 
+# Camera > Steering / Wall Margin (label, best up to 18): Wall Margin
+STEERING_WALL_MARGIN_L = 
+# Camera > Steering / Wall Margin (line, best up to 52): Gap the camera keeps from walls.
+STEERING_WALL_MARGIN_D = 
+# Controls > Room 302 / Look Down (label, best up to 18): Look Down
+ROOM302_LOOK_DOWN_L = 
+# Controls > Room 302 / Look Down (line, best up to 52): How far down you can look. Game: 50.
+ROOM302_LOOK_DOWN_D = 
+# Controls > Room 302 / Look Down / Game (line, best up to 52): Game: the game's own 50 degrees.
+ROOM302_LOOK_DOWN_VD_GAME = 
+# Controls > Room 302 / Look Up (label, best up to 18): Look Up
+ROOM302_LOOK_UP_L = 
+# Controls > Room 302 / Look Up (line, best up to 52): How far up you can look. Game: 25.
+ROOM302_LOOK_UP_D = 
+# Controls > Room 302 / Look Up / Game (line, best up to 52): Game: the game's own 25 degrees.
+ROOM302_LOOK_UP_VD_GAME = 
+# Controls > Room 302 / Look Smoothing (label, best up to 18): Look Smoothing
+ROOM302_LOOK_SMOOTHING_L = 
+# Controls > Room 302 / Look Smoothing (line, best up to 52): Eases turning. Off: the game's own.
+ROOM302_LOOK_SMOOTHING_D = 
+# Controls > Room 302 / Look Smoothing / Off (line, best up to 52): Off: the game's own look, no easing.
+ROOM302_LOOK_SMOOTHING_VD_OFF = 
+# Controls > Room 302 / Invert Look (label, best up to 18): Invert Look
+ROOM302_INVERT_LOOK_L = 
+# Controls > Room 302 / Invert Look (line, best up to 52): Up and down the other way.
+ROOM302_INVERT_LOOK_D = 
+# Controls > Room 302 / Invert Look / Off (line, best up to 52): Off: push up to look up.
+ROOM302_INVERT_LOOK_VD_OFF = 
+# Controls > Room 302 / Invert Look / On (line, best up to 52): On: push up to look down.
+ROOM302_INVERT_LOOK_VD_ON = 
+# Controls > Room 302 / Head Bob (label, best up to 18): Head Bob
+ROOM302_HEAD_BOB_L = 
+# Controls > Room 302 / Head Bob (line, best up to 52): The view bobs as you walk.
+ROOM302_HEAD_BOB_D = 
+# Controls > Room 302 / Head Bob / Off (line, best up to 52): Off: a steady view.
+ROOM302_HEAD_BOB_VD_OFF = 
+# Controls > Room 302 / Head Bob (value, best up to 13): Slight
+ROOM302_HEAD_BOB_V_SLIGHT = 
+# Controls > Room 302 / Head Bob / Slight (line, best up to 52): Slight: a little bob.
+ROOM302_HEAD_BOB_VD_SLIGHT = 
+# 2 places, first Controls > Room 302 / Head Bob (value, best up to 13): Full
+WORD_FULL = 
+# Controls > Room 302 / Head Bob / Full (line, best up to 52): Full: the game's own bob.
+ROOM302_HEAD_BOB_VD_FULL = 
+# Controls > Room 302 / Turn or Strafe (label, best up to 18): Turn or Strafe
+ROOM302_TURN_OR_STRAFE_L = 
+# Controls > Room 302 / Turn or Strafe (line, best up to 52): What left and right do.
+ROOM302_TURN_OR_STRAFE_D = 
+# Controls > Room 302 / Turn or Strafe (value, best up to 13): Turn
+ROOM302_TURN_OR_STRAFE_V_TURN = 
+# Controls > Room 302 / Turn or Strafe / Turn (line, best up to 52): Turn: left and right turn you.
+ROOM302_TURN_OR_STRAFE_VD_TURN = 
+# Controls > Room 302 / Turn or Strafe (value, best up to 13): Strafe
+ROOM302_TURN_OR_STRAFE_V_STRAFE = 
+# Controls > Room 302 / Turn or Strafe / Strafe (line, best up to 52): Strafe: left and right step sideways.
+ROOM302_TURN_OR_STRAFE_VD_STRAFE = 
+# Controls > Room 302 / Walk Speed (label, best up to 18): Walk Speed
+ROOM302_WALK_SPEED_L = 
+# Controls > Room 302 / Walk Speed (line, best up to 52): Walking speed here. Game: 1.
+ROOM302_WALK_SPEED_D = 
+# Controls > Room 302 / Walk Speed / Game (line, best up to 52): Game: the game's own walking speed.
+ROOM302_WALK_SPEED_VD_GAME = 
+# 2 places, first Controls > Room 302 / Henry's Body (label, best up to 18): Henry's Body
+WORD_HENRY_S_BODY = 
+# Controls > Room 302 / Henry's Body (line, best up to 52): Henry's own body when you look down.
+ROOM302_HENRY_S_BODY_D = 
+# 2 places, first Controls > Room 302 / Eileen's Body (label, best up to 18): Eileen's Body
+WORD_EILEEN_S_BODY = 
+# Controls > Room 302 / Eileen's Body (line, best up to 52): Eileen's own body when you look down.
+ROOM302_EILEEN_S_BODY_D = 
+# 2 places, first Room 302 > Henry's Body / Show Body (label, best up to 18): Show Body
+WORD_SHOW_BODY = 
+# Room 302 > Henry's Body / Show Body (line, best up to 52): Henry's body when you look down.
+HENRYBODY_SHOW_BODY_D = 
+# 2 places, first Room 302 > Henry's Body / Show Body / Off (line, best up to 52): Off: no body, as in the game.
+WORD_OFF_NO_BODY_AS_IN_THE_GAME = 
+# Room 302 > Henry's Body / Show Body / On (line, best up to 52): On: you see his body walk beneath you.
+HENRYBODY_SHOW_BODY_VD_ON = 
+# 2 places, first Room 302 > Henry's Body / Hide Head (label, best up to 18): Hide Head
+WORD_HIDE_HEAD = 
+# Room 302 > Henry's Body / Hide Head (line, best up to 52): Hides his head from your view.
+HENRYBODY_HIDE_HEAD_D = 
+# Room 302 > Henry's Body / Hide Head / Off (line, best up to 52): Off: his head is drawn too.
+HENRYBODY_HIDE_HEAD_VD_OFF = 
+# Room 302 > Henry's Body / Hide Head / On (line, best up to 52): On: his head is not drawn.
+HENRYBODY_HIDE_HEAD_VD_ON = 
+# 2 places, first Room 302 > Henry's Body / Eye Height (label, best up to 18): Eye Height
+WORD_EYE_HEIGHT = 
+# Room 302 > Henry's Body / Eye Height (line, best up to 52): Camera height above the floor.
+HENRYBODY_EYE_HEIGHT_D = 
+# 2 places, first Room 302 > Henry's Body / Eye Height / Game (line, best up to 52): Game: the game's own 300.
+WORD_GAME_THE_GAME_S_OWN_300 = 
+# 2 places, first Room 302 > Henry's Body / Camera Ahead (label, best up to 18): Camera Ahead
+WORD_CAMERA_AHEAD = 
+# Room 302 > Henry's Body / Camera Ahead (line, best up to 52): How far the camera sits ahead of his neck.
+HENRYBODY_CAMERA_AHEAD_D = 
+# Room 302 > Henry's Body / Body Down (label, best up to 18): Body Down
+HENRYBODY_BODY_DOWN_L = 
+# Room 302 > Henry's Body / Body Down (line, best up to 52): Lowers his body below the camera.
+HENRYBODY_BODY_DOWN_D = 
+# Room 302 > Henry's Body / Near Clip (label, best up to 18): Near Clip
+HENRYBODY_NEAR_CLIP_L = 
+# Room 302 > Henry's Body / Near Clip (line, best up to 52): Nearest distance drawn while his body shows.
+HENRYBODY_NEAR_CLIP_D = 
+# Room 302 > Henry's Body / Near Clip / Game (line, best up to 52): Game: the game's own 50.
+HENRYBODY_NEAR_CLIP_VD_GAME = 
+# Room 302 > Eileen's Body / Show Body (line, best up to 52): Her body in first person.
+EILEENBODY_SHOW_BODY_D = 
+# Room 302 > Eileen's Body / Show Body / On (line, best up to 52): On: you see her body walk beneath you.
+EILEENBODY_SHOW_BODY_VD_ON = 
+# Room 302 > Eileen's Body / Hide Head (line, best up to 52): Keeps her head and hair out of view.
+EILEENBODY_HIDE_HEAD_D = 
+# Room 302 > Eileen's Body / Hide Head / Off (line, best up to 52): Off: her head is drawn too.
+EILEENBODY_HIDE_HEAD_VD_OFF = 
+# Room 302 > Eileen's Body / Hide Head / On (line, best up to 52): On: her head is not drawn.
+EILEENBODY_HIDE_HEAD_VD_ON = 
+# Room 302 > Eileen's Body / Eye Height (line, best up to 52): Camera height. Her eyes are at 322.
+EILEENBODY_EYE_HEIGHT_D = 
+# Room 302 > Eileen's Body / Camera Ahead (line, best up to 52): Moves the view ahead. A wall stops it.
+EILEENBODY_CAMERA_AHEAD_D = 
+# Room 302 > Eileen's Body / Camera Feel (label, best up to 18): Camera Feel
+EILEENBODY_CAMERA_FEEL_L = 
+# Room 302 > Eileen's Body / Camera Feel (line, best up to 52): Weight from her steps and turns. 0 is stock.
+EILEENBODY_CAMERA_FEEL_D = 
+# Interface / Language (label, best up to 18): Language
+INTERFACE_LANGUAGE_L = 
+# Interface / Language (line, best up to 52): Language of the game's text.
+INTERFACE_LANGUAGE_D = 
+# 2 places, first Interface / Language (value, best up to 13): English
+INTERFACE_LANGUAGE_V_ENGLISH = 
+# Interface / Health Gauge (label, best up to 18): Health Gauge
+INTERFACE_HEALTH_GAUGE_L = 
+# Interface / Health Gauge (line, best up to 52): Your health gauge on screen.
+INTERFACE_HEALTH_GAUGE_D = 
+# 3 places, first Interface / Health Gauge (value, best up to 13): Always
+WORD_ALWAYS = 
+# 2 places, first Interface / Health Gauge / Always (line, best up to 52): Always: always on screen.
+WORD_ALWAYS_ALWAYS_ON_SCREEN = 
+# 2 places, first Interface / Health Gauge (value, best up to 13): Auto Hide
+WORD_AUTO_HIDE = 
+# 2 places, first Interface / Health Gauge / Auto Hide (line, best up to 52): Auto Hide: shows itself when needed.
+WORD_AUTO_HIDE_SHOWS_ITSELF_WHEN_NEEDED = 
+# Interface / Item Icons (label, best up to 18): Item Icons
+INTERFACE_ITEM_ICONS_L = 
+# Interface / Item Icons (line, best up to 52): The item icons on screen.
+INTERFACE_ITEM_ICONS_D = 
+# 3 places, first Interface / HUD (value, best up to 13): HUD
+WORD_HUD = 
+# Interface / HUD (line, best up to 52): Your health, rings, belt, and the enemies' bars.
+INTERFACE_HUD_D = 
+# Interface / Menu Font (label, best up to 18): Menu Font
+INTERFACE_MENU_FONT_L = 
+# Interface / Menu Font (line, best up to 52): The menus' and subtitles' font.
+INTERFACE_MENU_FONT_D = 
+# Interface / Menu Font / Stock (line, best up to 52): Stock: the game's own font.
+INTERFACE_MENU_FONT_VD_STOCK = 
+# Interface / Menu Font (value, best up to 13): EB Garamond
+INTERFACE_MENU_FONT_V_EB_GARAMOND = 
+# Interface / Menu Font / EB Garamond (line, best up to 52): EB Garamond: closest to the game's serif, in HD.
+INTERFACE_MENU_FONT_VD_EB_GARAMOND = 
+# Interface / Menu Font (value, best up to 13): Cormorant
+INTERFACE_MENU_FONT_V_CORMORANT = 
+# Interface / Menu Font / Cormorant (line, best up to 52): Cormorant: lighter and finer, in HD.
+INTERFACE_MENU_FONT_VD_CORMORANT = 
+# Interface / Menu Font (value, best up to 13): Crimson
+INTERFACE_MENU_FONT_V_CRIMSON = 
+# Interface / Menu Font / Crimson (line, best up to 52): Crimson: a heavier book serif, in HD.
+INTERFACE_MENU_FONT_VD_CRIMSON = 
+# Interface / Menu Font / Custom (line, best up to 52): Custom: the sheet SH4Refined.ini names.
+INTERFACE_MENU_FONT_VD_CUSTOM = 
+# Interface / Start-Up (label, best up to 18): Start-Up
+INTERFACE_START_UP_L = 
+# Interface / Start-Up (line, best up to 52): What plays before the title. Next start.
+INTERFACE_START_UP_D = 
+# Interface / Start-Up / Full (line, best up to 52): Full: logos, notice and title intro. Next start.
+INTERFACE_START_UP_VD_FULL = 
+# Interface / Start-Up (value, best up to 13): Skip Logos
+INTERFACE_START_UP_V_SKIP_LOGOS = 
+# Interface / Start-Up / Skip Logos (line, best up to 52): Skip Logos: straight to the title. Next start.
+INTERFACE_START_UP_VD_SKIP_LOGOS = 
+# Interface / Start-Up (value, best up to 13): Fast
+INTERFACE_START_UP_V_FAST = 
+# Interface / Start-Up / Fast (line, best up to 52): Fast: no movie and a short intro. Next start.
+INTERFACE_START_UP_VD_FAST = 
+# 4 places, first Interface / Subtitles (label, best up to 18): Subtitles
+WORD_SUBTITLES = 
+# Interface / Subtitles (line, best up to 52): Subtitles and their look.
+INTERFACE_SUBTITLES_D = 
+# 2 places, first Interface / Pause Menu (label, best up to 18): Pause Menu
+WORD_PAUSE_MENU = 
+# Interface / Pause Menu (line, best up to 52): The pause Extra Menu's entries, and save banks.
+INTERFACE_PAUSE_MENU_D = 
+# Interface > Subtitles / Subtitles (line, best up to 52): Subtitles on or off.
+SUBTITLES_SUBTITLES_D = 
+# Interface > Subtitles / Subtitles / Off (line, best up to 52): Off: no subtitles.
+SUBTITLES_SUBTITLES_VD_OFF = 
+# Interface > Subtitles / Subtitles / On (line, best up to 52): On: subtitles in scenes and talk.
+SUBTITLES_SUBTITLES_VD_ON = 
+# 2 places, first Interface > Subtitles / Size (label, best up to 18): Size
+WORD_SIZE = 
+# Interface > Subtitles / Size (line, best up to 52): Text size; long lines are fitted.
+SUBTITLES_SIZE_D = 
+# Interface > Subtitles / Size / Small (line, best up to 52): Small: smaller than the game's.
+SUBTITLES_SIZE_VD_SMALL = 
+# 8 places, first Interface > Subtitles / Size (value, best up to 13): Normal
+WORD_NORMAL = 
+# Interface > Subtitles / Size / Normal (line, best up to 52): Normal: the game's own size.
+SUBTITLES_SIZE_VD_NORMAL = 
+# Interface > Subtitles / Size (value, best up to 13): Large
+SUBTITLES_SIZE_V_LARGE = 
+# Interface > Subtitles / Size / Large (line, best up to 52): Large: bigger than the game's.
+SUBTITLES_SIZE_VD_LARGE = 
+# Interface > Subtitles / Size (value, best up to 13): Huge
+SUBTITLES_SIZE_V_HUGE = 
+# Interface > Subtitles / Size / Huge (line, best up to 52): Huge: the biggest; long lines are fitted.
+SUBTITLES_SIZE_VD_HUGE = 
+# 2 places, first Interface > Subtitles / Colour (label, best up to 18): Colour
+WORD_COLOUR = 
+# Interface > Subtitles / Colour (line, best up to 52): Text colour.
+SUBTITLES_COLOUR_D = 
+# 5 places, first Interface > Subtitles / Colour (value, best up to 13): White
+WORD_WHITE = 
+# Interface > Subtitles / Colour / White (line, best up to 52): White: the game's own colour.
+SUBTITLES_COLOUR_VD_WHITE = 
+# 2 places, first Interface > Subtitles / Colour (value, best up to 13): Yellow
+WORD_YELLOW = 
+# 7 places, first Interface > Subtitles / Colour (value, best up to 13): Cyan
+WORD_CYAN = 
+# 9 places, first Interface > Subtitles / Colour (value, best up to 13): Green
+WORD_GREEN = 
+# 9 places, first Interface > Subtitles / Colour (value, best up to 13): Red
+WORD_RED = 
+# 7 places, first Interface > Subtitles / Colour (value, best up to 13): Pink
+WORD_PINK = 
+# 2 places, first Interface > Subtitles / Colour (value, best up to 13): Orange
+WORD_ORANGE = 
+# 2 places, first Interface > Subtitles / Colour (value, best up to 13): Amber
+WORD_AMBER = 
+# Interface > Subtitles / Colour (value, best up to 13): Ice Blue
+SUBTITLES_COLOUR_V_ICE_BLUE = 
+# Interface > Subtitles / Colour / Ice Blue (line, best up to 52): Ice Blue: pale blue text.
+SUBTITLES_COLOUR_VD_ICE_BLUE = 
+# 2 places, first Interface > Subtitles / Edge (label, best up to 18): Edge
+WORD_EDGE = 
+# Interface > Subtitles / Edge (line, best up to 52): Shadow or outline round the letters.
+SUBTITLES_EDGE_D = 
+# 5 places, first Interface > Subtitles / Edge (value, best up to 13): None
+WORD_NONE = 
+# Interface > Subtitles / Edge / None (line, best up to 52): None: no edge round the letters.
+SUBTITLES_EDGE_VD_NONE = 
+# Interface > Subtitles / Edge (value, best up to 13): Shadow
+SUBTITLES_EDGE_V_SHADOW = 
+# Interface > Subtitles / Edge / Shadow (line, best up to 52): Shadow: the game's own drop shadow.
+SUBTITLES_EDGE_VD_SHADOW = 
+# 2 places, first Interface > Subtitles / Edge (value, best up to 13): Outline
+WORD_OUTLINE = 
+# Interface > Subtitles / Edge / Outline (line, best up to 52): Outline: a dark ring round each letter.
+SUBTITLES_EDGE_VD_OUTLINE = 
+# 2 places, first Interface > Subtitles / Edge (value, best up to 13): Both
+WORD_BOTH = 
+# Interface > Subtitles / Edge / Both (line, best up to 52): Both: outline and shadow.
+SUBTITLES_EDGE_VD_BOTH = 
+# Interface > Subtitles / Box (label, best up to 18): Box
+SUBTITLES_BOX_L = 
+# Interface > Subtitles / Box (line, best up to 52): A dark box behind the line.
+SUBTITLES_BOX_D = 
+# Interface > Subtitles / Box / None (line, best up to 52): None: no box, as in the game.
+SUBTITLES_BOX_VD_NONE = 
+# Interface > Subtitles / Box (value, best up to 13): Translucent
+SUBTITLES_BOX_V_TRANSLUCENT = 
+# Interface > Subtitles / Box / Translucent (line, best up to 52): Translucent: a see-through dark box.
+SUBTITLES_BOX_VD_TRANSLUCENT = 
+# Interface > Subtitles / Box (value, best up to 13): Solid
+SUBTITLES_BOX_V_SOLID = 
+# Interface > Subtitles / Box / Solid (line, best up to 52): Solid: a solid dark box.
+SUBTITLES_BOX_VD_SOLID = 
+# Interface > Subtitles / Appear (label, best up to 18): Appear
+SUBTITLES_APPEAR_L = 
+# Interface > Subtitles / Appear (line, best up to 52): How a line comes in.
+SUBTITLES_APPEAR_D = 
+# Interface > Subtitles / Appear / None (line, best up to 52): None: the line shows at once.
+SUBTITLES_APPEAR_VD_NONE = 
+# Interface > Subtitles / Appear (value, best up to 13): Typewriter
+SUBTITLES_APPEAR_V_TYPEWRITER = 
+# Interface > Subtitles / Appear / Typewriter (line, best up to 52): Typewriter: letter by letter, with a cursor.
+SUBTITLES_APPEAR_VD_TYPEWRITER = 
+# 2 places, first Interface > Subtitles / Appear (value, best up to 13): Fade In
+WORD_FADE_IN = 
+# Interface > Subtitles / Appear / Fade In (line, best up to 52): Fade In: the whole line fades in.
+SUBTITLES_APPEAR_VD_FADE_IN = 
+# Interface > Subtitles / Appear (value, best up to 13): Wave
+SUBTITLES_APPEAR_V_WAVE = 
+# Interface > Subtitles / Appear / Wave (line, best up to 52): Wave: the letters ripple up and down.
+SUBTITLES_APPEAR_VD_WAVE = 
+# Interface > Subtitles / Appear (value, best up to 13): Glitch
+SUBTITLES_APPEAR_V_GLITCH = 
+# Interface > Subtitles / Appear / Glitch (line, best up to 52): Glitch: bursts of blocks with colour fringes.
+SUBTITLES_APPEAR_VD_GLITCH = 
+# Interface > Subtitles / Appear (value, best up to 13): Blood Drip
+SUBTITLES_APPEAR_V_BLOOD_DRIP = 
+# Interface > Subtitles / Appear / Blood Drip (line, best up to 52): Blood Drip: blood soaks the letters and drips.
+SUBTITLES_APPEAR_VD_BLOOD_DRIP = 
+# Interface > Subtitles / Appear (value, best up to 13): Embers
+SUBTITLES_APPEAR_V_EMBERS = 
+# Interface > Subtitles / Appear / Embers (line, best up to 52): Embers: glowing embers rise round the line.
+SUBTITLES_APPEAR_VD_EMBERS = 
+# Interface > Subtitles / Vanish (label, best up to 18): Vanish
+SUBTITLES_VANISH_L = 
+# Interface > Subtitles / Vanish (line, best up to 52): How a line goes out.
+SUBTITLES_VANISH_D = 
+# Interface > Subtitles / Vanish / None (line, best up to 52): None: the line goes at once.
+SUBTITLES_VANISH_VD_NONE = 
+# Interface > Subtitles / Vanish (value, best up to 13): Fade Out
+SUBTITLES_VANISH_V_FADE_OUT = 
+# Interface > Subtitles / Vanish / Fade Out (line, best up to 52): Fade Out: the line fades out.
+SUBTITLES_VANISH_VD_FADE_OUT = 
+# Interface > Subtitles / Vanish (value, best up to 13): Burn Out
+SUBTITLES_VANISH_V_BURN_OUT = 
+# Interface > Subtitles / Vanish / Burn Out (line, best up to 52): Burn Out: the line burns away in embers.
+SUBTITLES_VANISH_VD_BURN_OUT = 
+# Interface > Subtitles / Vanish (value, best up to 13): Paper Peel
+SUBTITLES_VANISH_V_PAPER_PEEL = 
+# Interface > Subtitles / Vanish / Paper Peel (line, best up to 52): Paper Peel: the line peels off like paper.
+SUBTITLES_VANISH_VD_PAPER_PEEL = 
+# Interface > Pause Menu / Storage Chest (label, best up to 18): Storage Chest
+WORD_STORAGE_CHEST = 
+# Interface > Pause Menu / Storage Chest (line, best up to 52): The item box, from the pause.
+PAUSE_STORAGE_CHEST_D = 
+# 7 places, first Interface > Pause Menu / Storage Chest (value, best up to 13): Hidden
+WORD_HIDDEN = 
+# 6 places, first Interface > Pause Menu / Storage Chest / Hidden (line, best up to 52): Hidden: not in the pause Extra Menu.
+WORD_HIDDEN_NOT_IN_THE_PAUSE_EXTRA_MENU = 
+# 7 places, first Interface > Pause Menu / Storage Chest (value, best up to 13): Shown
+WORD_SHOWN = 
+# 6 places, first Interface > Pause Menu / Storage Chest / Shown (line, best up to 52): Shown: in the pause Extra Menu.
+WORD_SHOWN_IN_THE_PAUSE_EXTRA_MENU = 
+# Interface > Pause Menu / Save Game (label, best up to 18): Save Game
+WORD_SAVE_GAME = 
+# Interface > Pause Menu / Save Game (line, best up to 52): Save anywhere, from the pause.
+PAUSE_SAVE_GAME_D = 
+# Interface > Pause Menu / Load Game (label, best up to 18): Load Game
+WORD_LOAD_GAME = 
+# Interface > Pause Menu / Load Game (line, best up to 52): Load a save, from the pause.
+PAUSE_LOAD_GAME_D = 
+# Interface > Pause Menu / Quick Save (label, best up to 18): Quick Save
+WORD_QUICK_SAVE = 
+# Interface > Pause Menu / Quick Save (line, best up to 52): A quick save, like F5.
+PAUSE_QUICK_SAVE_D = 
+# Interface > Pause Menu / Quick Load (label, best up to 18): Quick Load
+WORD_QUICK_LOAD = 
+# Interface > Pause Menu / Quick Load (line, best up to 52): The newest quick save, like F9.
+PAUSE_QUICK_LOAD_D = 
+# 2 places, first Interface > Pause Menu / Eileen (value, best up to 13): Eileen
+WORD_EILEEN = 
+# Interface > Pause Menu / Eileen (line, best up to 52): Companion Eileen's outfit, from the pause.
+PAUSE_EILEEN_D = 
+# Interface > Pause Menu / Save Banks (label, best up to 18): Save Banks
+PAUSE_SAVE_BANKS_L = 
+# Interface > Pause Menu / Save Banks (line, best up to 52): More save files; Q and E switch banks.
+PAUSE_SAVE_BANKS_D = 
+# Interface > Pause Menu / Save Banks / Off (line, best up to 52): Off: one bank, as in the game.
+PAUSE_SAVE_BANKS_VD_OFF = 
+# Interface > Pause Menu / Save Banks / On (line, best up to 52): On: 99 banks; Q and E switch in the save list.
+PAUSE_SAVE_BANKS_VD_ON = 
+# Sound / Sound Mode (label, best up to 18): Sound Mode
+SOUND_SOUND_MODE_L = 
+# Sound / Sound Mode (line, best up to 52): How sound reaches your speakers.
+SOUND_SOUND_MODE_D = 
+# 2 places, first Sound / Sound Mode (value, best up to 13): Mono
+WORD_MONO = 
+# Sound / Sound Mode / Mono (line, best up to 52): Mono: one channel, both sides alike.
+SOUND_SOUND_MODE_VD_MONO = 
+# Sound / Sound Mode (value, best up to 13): Stereo
+SOUND_SOUND_MODE_V_STEREO = 
+# Sound / Sound Mode / Stereo (line, best up to 52): Stereo: left and right, smooth panning.
+SOUND_SOUND_MODE_VD_STEREO = 
+# Sound / Sound Mode (value, best up to 13): Headphones
+SOUND_SOUND_MODE_V_HEADPHONES = 
+# Sound / Sound Mode / Headphones (line, best up to 52): Headphones: gentler sides for headphones.
+SOUND_SOUND_MODE_VD_HEADPHONES = 
+# Sound / Sound Mode (value, best up to 13): Surround
+SOUND_SOUND_MODE_V_SURROUND = 
+# Sound / Sound Mode / Surround (line, best up to 52): Surround: the game's 3D sound.
+SOUND_SOUND_MODE_VD_SURROUND = 
+# Sound / Stereo Width (label, best up to 18): Stereo Width
+SOUND_STEREO_WIDTH_L = 
+# Sound / Stereo Width (line, best up to 52): How far sounds spread left and right.
+SOUND_STEREO_WIDTH_D = 
+# Sound / Stereo Width / 100 % (line, best up to 52): 100 %: full spread; 0 %: all in the middle.
+SOUND_STEREO_WIDTH_VD_100 = 
+# Sound / Music Volume (label, best up to 18): Music Volume
+SOUND_MUSIC_VOLUME_L = 
+# Sound / Music Volume (line, best up to 52): Music volume.
+SOUND_MUSIC_VOLUME_D = 
+# Sound / SFX Volume (label, best up to 18): SFX Volume
+SOUND_SFX_VOLUME_L = 
+# Sound / SFX Volume (line, best up to 52): Sound effects volume.
+SOUND_SFX_VOLUME_D = 
+# Sound / Voice Volume (label, best up to 18): Voice Volume
+SOUND_VOICE_VOLUME_L = 
+# Sound / Voice Volume (line, best up to 52): Voices, talks and radio in play. Not cut-scenes.
+SOUND_VOICE_VOLUME_D = 
+# Sound / Voice Volume / 100 % (line, best up to 52): 100 %: voices as the game plays them.
+SOUND_VOICE_VOLUME_VD_100 = 
+# Sound / Room Reverb (label, best up to 18): Room Reverb
+SOUND_ROOM_REVERB_L = 
+# Sound / Room Reverb (line, best up to 52): The game's own room echo, off in the PC port.
+SOUND_ROOM_REVERB_D = 
+# Sound / Room Reverb / Off (line, best up to 52): Off: dry sound, as in the PC port.
+SOUND_ROOM_REVERB_VD_OFF = 
+# Sound / Room Reverb / On (line, best up to 52): On: each area's own echo.
+SOUND_ROOM_REVERB_VD_ON = 
+# Sound / Night Mode (label, best up to 18): Night Mode
+SOUND_NIGHT_MODE_L = 
+# Sound / Night Mode (line, best up to 52): Quieter loud parts, louder quiet ones.
+SOUND_NIGHT_MODE_D = 
+# Sound / Night Mode / Off (line, best up to 52): Off: the game's own loudness range.
+SOUND_NIGHT_MODE_VD_OFF = 
+# Sound / Night Mode / Low (line, best up to 52): Low: loud sounds a little quieter.
+SOUND_NIGHT_MODE_VD_LOW = 
+# Sound / Night Mode / High (line, best up to 52): High: much quieter peaks, for late nights.
+SOUND_NIGHT_MODE_VD_HIGH = 
+# Sound / Background (label, best up to 18): Background
+SOUND_BACKGROUND_L = 
+# Sound / Background (line, best up to 52): Sound while another window is in front.
+SOUND_BACKGROUND_D = 
+# Sound / Background (value, best up to 13): Mute
+SOUND_BACKGROUND_V_MUTE = 
+# Sound / Background / Mute (line, best up to 52): Mute: silent while another window is in front.
+SOUND_BACKGROUND_VD_MUTE = 
+# Sound / Background (value, best up to 13): Play
+SOUND_BACKGROUND_V_PLAY = 
+# Sound / Background / Play (line, best up to 52): Play: you still hear the game behind other windows.
+SOUND_BACKGROUND_VD_PLAY = 
+# Sound / Audio Device (label, best up to 18): Audio Device
+SOUND_AUDIO_DEVICE_L = 
+# Sound / Audio Device (line, best up to 52): The sound device the game plays on.
+SOUND_AUDIO_DEVICE_D = 
+# Sound / Audio Device / Default (line, best up to 52): Default: Windows' default, even when it changes.
+SOUND_AUDIO_DEVICE_VD_DEFAULT = 
+# Sound / Audio Device / S6520 (line, best up to 52): S6520: Headphones (S6520).
+SOUND_AUDIO_DEVICE_VD_S6520 = 
+# Effects / Filter (label, best up to 18): Filter
+EFFECTS_FILTER_L = 
+# Effects / Filter (line, best up to 52): A look for the whole scene.
+EFFECTS_FILTER_D = 
+# Effects / Filter / None (line, best up to 52): None: the game's own picture.
+EFFECTS_FILTER_VD_NONE = 
+# Effects / Filter (value, best up to 13): Vivid
+EFFECTS_FILTER_V_VIVID = 
+# Effects / Filter / Vivid (line, best up to 52): Vivid: richer colours.
+EFFECTS_FILTER_VD_VIVID = 
+# Effects / Filter (value, best up to 13): Vignette
+EFFECTS_FILTER_V_VIGNETTE = 
+# Effects / Filter / Vignette (line, best up to 52): Vignette: darker corners.
+EFFECTS_FILTER_VD_VIGNETTE = 
+# 2 places, first Effects / Filter (value, best up to 13): Sepia
+WORD_SEPIA = 
+# Effects / Filter / Sepia (line, best up to 52): Sepia: brown old-photo tones.
+EFFECTS_FILTER_VD_SEPIA = 
+# Effects / Filter (value, best up to 13): Red Remains
+EFFECTS_FILTER_V_RED_REMAINS = 
+# Effects / Filter / Red Remains (line, best up to 52): Red Remains: a grey world where only red stays.
+EFFECTS_FILTER_VD_RED_REMAINS = 
+# Effects / Filter (value, best up to 13): CRT
+EFFECTS_FILTER_V_CRT = 
+# Effects / Filter / CRT (line, best up to 52): CRT: an old TV's lines and glow.
+EFFECTS_FILTER_VD_CRT = 
+# Effects / Filter (value, best up to 13): Old Film
+EFFECTS_FILTER_V_OLD_FILM = 
+# Effects / Filter / Old Film (line, best up to 52): Old Film: faded, burnt edges, dust and scratches.
+EFFECTS_FILTER_VD_OLD_FILM = 
+# Effects / Filter (value, best up to 13): Rust
+EFFECTS_FILTER_V_RUST = 
+# Effects / Filter / Rust (line, best up to 52): Rust: rust and old blood gather in the dark.
+EFFECTS_FILTER_VD_RUST = 
+# Effects / Filter (value, best up to 13): Memo Sketch
+EFFECTS_FILTER_V_MEMO_SKETCH = 
+# Effects / Filter / Memo Sketch (line, best up to 52): Memo Sketch: ink lines on old paper.
+EFFECTS_FILTER_VD_MEMO_SKETCH = 
+# 2 places, first Effects / Filter (value, best up to 13): Night Vision
+WORD_NIGHT_VISION = 
+# Effects / Filter / Night Vision (line, best up to 52): Night Vision: a green light amplifier.
+EFFECTS_FILTER_VD_NIGHT_VISION = 
+# 2 places, first Effects / Filter (value, best up to 13): Night Mono
+WORD_NIGHT_MONO = 
+# Effects / Filter / Night Mono (line, best up to 52): Night Mono: a grey light amplifier.
+EFFECTS_FILTER_VD_NIGHT_MONO = 
+# 2 places, first Effects / Filter (value, best up to 14): Thermal Vision
+WORD_THERMAL_VISION = 
+# Effects / Filter / Thermal Vision (line, best up to 52): Thermal Vision: a heat camera.
+EFFECTS_FILTER_VD_THERMAL_VISION = 
+# 2 places, first Effects / Filter (value, best up to 13): Spirit Vision
+WORD_SPIRIT_VISION = 
+# Effects / Filter / Spirit Vision (line, best up to 52): Spirit Vision: the unseen made visible.
+EFFECTS_FILTER_VD_SPIRIT_VISION = 
+# 2 places, first Effects / Filter (value, best up to 15): Infrared Vision
+WORD_INFRARED_VISION = 
+# Effects / Filter / Infrared Vision (line, best up to 52): Infrared Vision: pale leaves, dark skies.
+EFFECTS_FILTER_VD_INFRARED_VISION = 
+# Effects / Filter Strength (label, best up to 18): Filter Strength
+EFFECTS_FILTER_STRENGTH_L = 
+# Effects / Filter Strength (line, best up to 52): How far the filter takes the picture.
+EFFECTS_FILTER_STRENGTH_D = 
+# Effects / Filter Strength / Low (line, best up to 52): Low: a light touch. Special filters use Ultra.
+EFFECTS_FILTER_STRENGTH_VD_LOW = 
+# Effects / Filter Strength / Medium (line, best up to 52): Medium: most of the look. Special filters use Ultra.
+EFFECTS_FILTER_STRENGTH_VD_MEDIUM = 
+# Effects / Filter Strength / High (line, best up to 52): High: the filter's full look.
+EFFECTS_FILTER_STRENGTH_VD_HIGH = 
+# 7 places, first Effects / Filter Strength (value, best up to 13): Ultra
+WORD_ULTRA = 
+# Effects / Filter Strength / Ultra (line, best up to 52): Ultra: goes beyond High, the strongest look.
+EFFECTS_FILTER_STRENGTH_VD_ULTRA = 
+# Effects / Toggle Vision (label, best up to 18): Toggle Vision
+EFFECTS_TOGGLE_VISION_L = 
+# Effects / Toggle Vision (line, best up to 52): A key switches to a special vision and back.
+EFFECTS_TOGGLE_VISION_D = 
+# Effects / Toggle Vision / Off (line, best up to 52): Off: no key.
+EFFECTS_TOGGLE_VISION_VD_OFF = 
+# Effects / Toggle Vision / Night Vision (line, best up to 52): Night Vision: G, or both strafe buttons together.
+EFFECTS_TOGGLE_VISION_VD_NIGHT_VISION = 
+# Effects / Toggle Vision / Night Mono (line, best up to 52): Night Mono: G, or both strafe buttons together.
+EFFECTS_TOGGLE_VISION_VD_NIGHT_MONO = 
+# Effects / Toggle Vision / Thermal Vision (line, best up to 52): Thermal Vision: G, or both strafe buttons together.
+EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION = 
+# Effects / Toggle Vision / Spirit Vision (line, best up to 52): Spirit Vision: G, or both strafe buttons together.
+EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION = 
+# Effects / Toggle Vision / Infrared Vision (line, best up to 52): Infrared Vision: G, or both strafe buttons together.
+EFFECTS_TOGGLE_VISION_VD_INFRARED_VISION = 
+# Effects / Bloom (label, best up to 18): Bloom
+EFFECTS_BLOOM_L = 
+# Effects / Bloom (line, best up to 52): Bright lights glow.
+EFFECTS_BLOOM_D = 
+# Effects / Bloom / Off (line, best up to 52): Off: no glow.
+EFFECTS_BLOOM_VD_OFF = 
+# Effects / Bloom / Low (line, best up to 52): Low: a soft glow round lights.
+EFFECTS_BLOOM_VD_LOW = 
+# Effects / Bloom / Medium (line, best up to 52): Medium: a clear glow round lights.
+EFFECTS_BLOOM_VD_MEDIUM = 
+# Effects / Bloom / High (line, best up to 52): High: a strong glow; bright areas stay readable.
+EFFECTS_BLOOM_VD_HIGH = 
+# Effects / Bloom / Ultra (line, best up to 52): Ultra: a haze round every light.
+EFFECTS_BLOOM_VD_ULTRA = 
+# Effects / Colour Grade (label, best up to 18): Colour Grade
+EFFECTS_COLOUR_GRADE_L = 
+# Effects / Colour Grade (line, best up to 52): A colour mood for the scene.
+EFFECTS_COLOUR_GRADE_D = 
+# Effects / Colour Grade / Off (line, best up to 52): Off: the game's colours.
+EFFECTS_COLOUR_GRADE_VD_OFF = 
+# Effects / Colour Grade (value, best up to 13): PS2
+EFFECTS_COLOUR_GRADE_V_PS2 = 
+# Effects / Colour Grade / PS2 (line, best up to 52): PS2: greener and foggier, like the console.
+EFFECTS_COLOUR_GRADE_VD_PS2 = 
+# Effects / Colour Grade (value, best up to 13): Otherworld
+EFFECTS_COLOUR_GRADE_V_OTHERWORLD = 
+# Effects / Colour Grade / Otherworld (line, best up to 52): Otherworld: cold.
+EFFECTS_COLOUR_GRADE_VD_OTHERWORLD = 
+# Effects / Colour Grade (value, best up to 13): Apartment
+EFFECTS_COLOUR_GRADE_V_APARTMENT = 
+# Effects / Colour Grade / Apartment (line, best up to 52): Apartment: warm.
+EFFECTS_COLOUR_GRADE_VD_APARTMENT = 
+# Effects / Colour Grade (value, best up to 13): Bleach
+EFFECTS_COLOUR_GRADE_V_BLEACH = 
+# Effects / Colour Grade / Bleach (line, best up to 52): Bleach: hard and pale.
+EFFECTS_COLOUR_GRADE_VD_BLEACH = 
+# Effects / Otherworld Lens (label, best up to 18): Otherworld Lens
+EFFECTS_OTHERWORLD_LENS_L = 
+# Effects / Otherworld Lens (line, best up to 52): Near a ghost the picture bulges and darkens.
+EFFECTS_OTHERWORLD_LENS_D = 
+# Effects / Otherworld Lens / Off (line, best up to 52): Off: no lens.
+EFFECTS_OTHERWORLD_LENS_VD_OFF = 
+# Effects / Otherworld Lens / On (line, best up to 52): On: it grows as a ghost comes closer.
+EFFECTS_OTHERWORLD_LENS_VD_ON = 
+# 4 places, first Effects / Film Grain (label, best up to 18): Film Grain
+WORD_FILM_GRAIN = 
+# Effects / Film Grain (line, best up to 52): Grain over the picture.
+EFFECTS_FILM_GRAIN_D = 
+# 2 places, first Effects / Depth of Field (label, best up to 18): Depth of Field
+WORD_DEPTH_OF_FIELD = 
+# Effects / Depth of Field (line, best up to 52): Blur by distance, in play and in cutscenes.
+EFFECTS_DEPTH_OF_FIELD_D = 
+# 4 places, first Effects / Shadows (label, best up to 18): Shadows
+WORD_SHADOWS = 
+# Effects / Shadows (line, best up to 52): Shadows, their edge and darkness.
+EFFECTS_SHADOWS_D = 
+# 2 places, first Effects / Environment (label, best up to 18): Environment
+WORD_ENVIRONMENT = 
+# Effects / Environment (line, best up to 52): Fog, darkness, vision timers, cutscenes, preview.
+EFFECTS_ENVIRONMENT_D = 
+# 3 places, first Effects > Environment / Fog (label, best up to 18): Fog
+WORD_FOG = 
+# Effects > Environment / Fog (line, best up to 52): Fog: how thick, how near, its colour and light.
+SETUP_FOG_D = 
+# 2 places, first Effects > Environment / Darkness (label, best up to 18): Darkness
+WORD_DARKNESS = 
+# Effects > Environment / Darkness (line, best up to 52): Unlit places go black. Pitch Black: only your light.
+SETUP_DARKNESS_D = 
+# Effects > Environment / Darkness / Off (line, best up to 52): Off: the game's own light.
+SETUP_DARKNESS_VD_OFF = 
+# Effects > Environment / Darkness / Low (line, best up to 52): Low: dimmer rooms; lamps and candles stand out.
+SETUP_DARKNESS_VD_LOW = 
+# Effects > Environment / Darkness / Medium (line, best up to 52): Medium: dark rooms with light round the lamps.
+SETUP_DARKNESS_VD_MEDIUM = 
+# Effects > Environment / Darkness / High (line, best up to 52): High: very dark away from lamps and windows.
+SETUP_DARKNESS_VD_HIGH = 
+# Effects > Environment / Darkness / Ultra (line, best up to 52): Ultra: all but black away from a lamp or candle.
+SETUP_DARKNESS_VD_ULTRA = 
+# Effects > Environment / Darkness (value, best up to 13): Pitch Black
+SETUP_DARKNESS_V_PITCH_BLACK = 
+# Effects > Environment / Darkness / Pitch Black (line, best up to 52): Pitch Black: only your own light, like a candle.
+SETUP_DARKNESS_VD_PITCH_BLACK = 
+# Effects > Environment / Lantern (label, best up to 18): Lantern
+SETUP_LANTERN_L = 
+# Effects > Environment / Lantern (line, best up to 52): A small flame you carry. Monsters do not notice it.
+SETUP_LANTERN_D = 
+# Effects > Environment / Lantern / Off (line, best up to 52): Off: no light of your own.
+SETUP_LANTERN_VD_OFF = 
+# 2 places, first Effects > Environment / Lantern (value, best up to 13): Short
+WORD_SHORT = 
+# Effects > Environment / Lantern / Short (line, best up to 52): Short: lights about 4 metres around you.
+SETUP_LANTERN_VD_SHORT = 
+# 2 places, first Effects > Environment / Lantern (value, best up to 13): Long
+WORD_LONG = 
+# Effects > Environment / Lantern / Long (line, best up to 52): Long: lights about 7 metres around you.
+SETUP_LANTERN_VD_LONG = 
+# Effects > Environment / Vision Duration (label, best up to 18): Vision Duration
+SETUP_VISION_DURATION_L = 
+# Effects > Environment / Vision Duration (line, best up to 52): How long the key's vision lasts.
+SETUP_VISION_DURATION_D = 
+# Effects > Environment / Vision Duration / Off (line, best up to 52): Off: until you press the key again.
+SETUP_VISION_DURATION_VD_OFF = 
+# Effects > Environment / Vision Duration / 10 s (line, best up to 52): 10 s: then back to your Filter.
+SETUP_VISION_DURATION_VD_10_S = 
+# Effects > Environment / Vision Duration / 20 s (line, best up to 52): 20 s: then back to your Filter.
+SETUP_VISION_DURATION_VD_20_S = 
+# Effects > Environment / Vision Duration / 30 s (line, best up to 52): 30 s: then back to your Filter.
+SETUP_VISION_DURATION_VD_30_S = 
+# Effects > Environment / Vision Duration / 60 s (line, best up to 52): 60 s: then back to your Filter.
+SETUP_VISION_DURATION_VD_60_S = 
+# Effects > Environment / Vision Cooldown (label, best up to 18): Vision Cooldown
+SETUP_VISION_COOLDOWN_L = 
+# Effects > Environment / Vision Cooldown (line, best up to 52): Rest before the key works again.
+SETUP_VISION_COOLDOWN_D = 
+# Effects > Environment / Vision Cooldown / Off (line, best up to 52): Off: the key works again at once.
+SETUP_VISION_COOLDOWN_VD_OFF = 
+# Effects > Environment / Vision Cooldown / 5 s (line, best up to 52): 5 s: from when the vision ends.
+SETUP_VISION_COOLDOWN_VD_5_S = 
+# Effects > Environment / Vision Cooldown / 10 s (line, best up to 52): 10 s: from when the vision ends.
+SETUP_VISION_COOLDOWN_VD_10_S = 
+# Effects > Environment / Vision Cooldown / 30 s (line, best up to 52): 30 s: from when the vision ends.
+SETUP_VISION_COOLDOWN_VD_30_S = 
+# Effects > Environment / Vision Cooldown / 60 s (line, best up to 52): 60 s: from when the vision ends.
+SETUP_VISION_COOLDOWN_VD_60_S = 
+# Effects > Environment / Cutscene Filter (label, best up to 18): Cutscene Filter
+SETUP_CUTSCENE_FILTER_L = 
+# Effects > Environment / Cutscene Filter (line, best up to 52): Filter and Bloom in cutscenes too.
+SETUP_CUTSCENE_FILTER_D = 
+# Effects > Environment / Cutscene Filter / Off (line, best up to 52): Off: only in play.
+SETUP_CUTSCENE_FILTER_VD_OFF = 
+# 2 places, first Effects > Environment / Cutscene Filter / On (line, best up to 52): On: also in cutscenes.
+WORD_ON_ALSO_IN_CUTSCENES = 
+# Effects > Environment / Preview (label, best up to 18): Preview
+SETUP_PREVIEW_L = 
+# Effects > Environment / Preview (line, best up to 52): What the Effects pages show behind them.
+SETUP_PREVIEW_D = 
+# Effects > Environment / Preview / Off (line, best up to 52): Off: no preview; a plain black background.
+SETUP_PREVIEW_VD_OFF = 
+# Effects > Environment / Preview / On (line, best up to 52): On: your F7 picture, else the shipped one.
+SETUP_PREVIEW_VD_ON = 
+# Effects > Environment / Preview (value, best up to 13): Live
+SETUP_PREVIEW_V_LIVE = 
+# Effects > Environment / Preview / Live (line, best up to 52): Live: the stock picture; a pause shows its scene.
+SETUP_PREVIEW_VD_LIVE = 
+# Environment > Fog / Fog (line, best up to 52): What kind of fog lies over the world.
+FOG_FOG_D = 
+# 2 places, first Environment > Fog / Fog / Off (line, best up to 52): Off: no fog.
+WORD_OFF_NO_FOG = 
+# Environment > Fog / Fog (value, best up to 13): Mist
+FOG_FOG_V_MIST = 
+# Environment > Fog / Fog / Mist (line, best up to 52): Mist: a soft, even haze.
+FOG_FOG_VD_MIST = 
+# Environment > Fog / Fog (value, best up to 13): Low Mist
+FOG_FOG_V_LOW_MIST = 
+# Environment > Fog / Fog / Low Mist (line, best up to 52): Low Mist: on the floor; the air above is clearer.
+FOG_FOG_VD_LOW_MIST = 
+# Environment > Fog / Fog (value, best up to 13): Rolling Fog
+FOG_FOG_V_ROLLING_FOG = 
+# Environment > Fog / Fog / Rolling Fog (line, best up to 52): Rolling Fog: thick banks drift past, with gaps.
+FOG_FOG_VD_ROLLING_FOG = 
+# Environment > Fog / Fog (value, best up to 13): Smog
+FOG_FOG_V_SMOG = 
+# Environment > Fog / Fog / Smog (line, best up to 52): Smog: dirty yellow air; lamps glow far into it.
+FOG_FOG_VD_SMOG = 
+# Environment > Fog / Fog (value, best up to 13): Ash
+FOG_FOG_V_ASH = 
+# Environment > Fog / Fog / Ash (line, best up to 52): Ash: dark smoke, and a few dark flakes.
+FOG_FOG_VD_ASH = 
+# Environment > Fog / Fog (value, best up to 13): Rust Haze
+FOG_FOG_V_RUST_HAZE = 
+# Environment > Fog / Fog / Rust Haze (line, best up to 52): Rust Haze: red smoke that breathes, and embers.
+FOG_FOG_VD_RUST_HAZE = 
+# Environment > Fog / Fog (value, best up to 13): Black Fog
+FOG_FOG_V_BLACK_FOG = 
+# Environment > Fog / Fog / Black Fog (line, best up to 52): Black Fog: a darkness that swallows the lamps.
+FOG_FOG_VD_BLACK_FOG = 
+# Environment > Fog / Fog / Custom (line, best up to 52): Custom: your own fog, made with the rows below.
+FOG_FOG_VD_CUSTOM = 
+# Environment > Fog / Density (label, best up to 18): Density
+FOG_DENSITY_L = 
+# Environment > Fog / Density (line, best up to 52): How far you can see in the fog.
+FOG_DENSITY_D = 
+# Environment > Fog / Density / Low (line, best up to 52): Low: you see about 25 metres.
+FOG_DENSITY_VD_LOW = 
+# Environment > Fog / Density / Medium (line, best up to 52): Medium: you see about 10 metres.
+FOG_DENSITY_VD_MEDIUM = 
+# Environment > Fog / Density / High (line, best up to 52): High: you see 4 or 5 metres.
+FOG_DENSITY_VD_HIGH = 
+# Environment > Fog / Density / Ultra (line, best up to 52): Ultra: a wall of fog; you see a metre or two.
+FOG_DENSITY_VD_ULTRA = 
+# Environment > Fog / Colour (line, best up to 52): The fog's colour.
+FOG_COLOUR_D = 
+# 2 places, first Environment > Fog / Colour (value, best up to 13): By Type
+WORD_BY_TYPE = 
+# Environment > Fog / Colour / By Type (line, best up to 52): By Type: the colour that belongs to this fog.
+FOG_COLOUR_VD_BY_TYPE = 
+# Environment > Fog / Colour (value, best up to 13): World
+FOG_COLOUR_V_WORLD = 
+# Environment > Fog / Colour / World (line, best up to 52): World: each world's own tint.
+FOG_COLOUR_VD_WORLD = 
+# Environment > Fog / Colour (value, best up to 13): Grey
+FOG_COLOUR_V_GREY = 
+# Environment > Fog / Colour (value, best up to 13): Brown
+FOG_COLOUR_V_BROWN = 
+# 5 places, first Environment > Fog / Colour (value, best up to 13): Blue
+WORD_BLUE = 
+# Environment > Fog / Complex Fog (label, best up to 18): Complex Fog
+FOG_COMPLEX_FOG_L = 
+# Environment > Fog / Complex Fog (line, best up to 52): Drifting banks in the fog.
+FOG_COMPLEX_FOG_D = 
+# Environment > Fog / Complex Fog / Off (line, best up to 52): Off: an even haze.
+FOG_COMPLEX_FOG_VD_OFF = 
+# Environment > Fog / Complex Fog / On (line, best up to 52): On: drifting banks, thicker in places.
+FOG_COMPLEX_FOG_VD_ON = 
+# Environment > Fog / Scatter (label, best up to 18): Scatter
+FOG_SCATTER_L = 
+# Environment > Fog / Scatter (line, best up to 52): Lamps light the fog round them.
+FOG_SCATTER_D = 
+# Environment > Fog / Scatter / Off (line, best up to 52): Off: an even fog; no light shows through it.
+FOG_SCATTER_VD_OFF = 
+# Environment > Fog / Scatter / Low (line, best up to 52): Low: the fog glows a little round lamps.
+FOG_SCATTER_VD_LOW = 
+# Environment > Fog / Scatter / High (line, best up to 52): High: the fog glows brightly round lamps.
+FOG_SCATTER_VD_HIGH = 
+# Environment > Fog / Wisps (label, best up to 18): Wisps
+FOG_WISPS_L = 
+# Environment > Fog / Wisps (line, best up to 52): Fog drifting close to the camera.
+FOG_WISPS_D = 
+# Environment > Fog / Wisps / Off (line, best up to 52): Off: no wisps.
+FOG_WISPS_VD_OFF = 
+# Environment > Fog / Wisps / Low (line, best up to 52): Low: a few wisps drift past you.
+FOG_WISPS_VD_LOW = 
+# Environment > Fog / Wisps / High (line, best up to 52): High: you walk through drifting fog.
+FOG_WISPS_VD_HIGH = 
+# Environment > Fog / Ground Fog (label, best up to 18): Ground Fog
+FOG_GROUND_FOG_L = 
+# Environment > Fog / Ground Fog (line, best up to 52): The fog lies thicker near the floor.
+FOG_GROUND_FOG_D = 
+# Environment > Fog / Ground Fog / Off (line, best up to 52): Off: the same at every height.
+FOG_GROUND_FOG_VD_OFF = 
+# Environment > Fog / Ground Fog / Low (line, best up to 52): Low: a little thicker at your feet.
+FOG_GROUND_FOG_VD_LOW = 
+# Environment > Fog / Ground Fog / High (line, best up to 52): High: it pools on the floor; clearer above.
+FOG_GROUND_FOG_VD_HIGH = 
+# 2 places, first Environment > Fog / In Cutscenes (label, best up to 18): In Cutscenes
+WORD_IN_CUTSCENES = 
+# Environment > Fog / In Cutscenes (line, best up to 52): The fog in cutscenes too.
+FOG_IN_CUTSCENES_D = 
+# Environment > Fog / In Cutscenes / Off (line, best up to 52): Off: fog only while you play.
+FOG_IN_CUTSCENES_VD_OFF = 
+# Effects > Depth of Field / In Play (label, best up to 18): In Play
+DOF_IN_PLAY_L = 
+# Effects > Depth of Field / In Play (line, best up to 52): Blur by distance while you play.
+DOF_IN_PLAY_D = 
+# 2 places, first Effects > Depth of Field / In Play / Off (line, best up to 52): Off: everything stays sharp.
+WORD_OFF_EVERYTHING_STAYS_SHARP = 
+# 2 places, first Effects > Depth of Field / In Play / Low (line, best up to 52): Low: a gentle blur, far away only.
+WORD_LOW_A_GENTLE_BLUR_FAR_AWAY_ONLY = 
+# 2 places, first Effects > Depth of Field / In Play / Medium (line, best up to 52): Medium: a clear blur behind you.
+WORD_MEDIUM_A_CLEAR_BLUR_BEHIND_YOU = 
+# 2 places, first Effects > Depth of Field / In Play / High (line, best up to 52): High: a strong blur.
+WORD_HIGH_A_STRONG_BLUR = 
+# 2 places, first Effects > Depth of Field / In Play / Ultra (line, best up to 52): Ultra: the strongest blur, near and far.
+WORD_ULTRA_THE_STRONGEST_BLUR_NEAR_AND_FAR = 
+# Effects > Depth of Field / In Cutscenes (line, best up to 52): Blur by distance in cutscenes.
+DOF_IN_CUTSCENES_D = 
+# Effects > Film Grain / Film Grain (line, best up to 52): Grain on or off.
+GRAIN_FILM_GRAIN_D = 
+# Effects > Film Grain / Film Grain / Off (line, best up to 52): Off: a clean picture, no grain.
+GRAIN_FILM_GRAIN_VD_OFF = 
+# Effects > Film Grain / Film Grain / On (line, best up to 52): On: grain over the picture, as in the game.
+GRAIN_FILM_GRAIN_VD_ON = 
+# Effects > Film Grain / Strength (label, best up to 18): Strength
+GRAIN_STRENGTH_L = 
+# Effects > Film Grain / Strength (line, best up to 52): How much grain. Normal is the game's.
+GRAIN_STRENGTH_D = 
+# Effects > Film Grain / Strength / Low (line, best up to 52): Low: half the game's grain.
+GRAIN_STRENGTH_VD_LOW = 
+# Effects > Film Grain / Strength / Normal (line, best up to 52): Normal: the game's own amount.
+GRAIN_STRENGTH_VD_NORMAL = 
+# Effects > Film Grain / Strength / High (line, best up to 52): High: half again the game's grain.
+GRAIN_STRENGTH_VD_HIGH = 
+# Effects > Film Grain / Strength / Ultra (line, best up to 52): Ultra: twice the game's grain.
+GRAIN_STRENGTH_VD_ULTRA = 
+# Effects > Film Grain / Grain Type (label, best up to 18): Grain Type
+GRAIN_GRAIN_TYPE_L = 
+# Effects > Film Grain / Grain Type (line, best up to 52): The grain's look. Stock is the game's.
+GRAIN_GRAIN_TYPE_D = 
+# Effects > Film Grain / Grain Type / Stock (line, best up to 52): Stock: the game's own grain.
+GRAIN_GRAIN_TYPE_VD_STOCK = 
+# Effects > Film Grain / Grain Type (value, best up to 13): Fine
+GRAIN_GRAIN_TYPE_V_FINE = 
+# Effects > Film Grain / Grain Type / Fine (line, best up to 52): Fine: small, even grain.
+GRAIN_GRAIN_TYPE_VD_FINE = 
+# Effects > Film Grain / Grain Type (value, best up to 13): Coarse
+GRAIN_GRAIN_TYPE_V_COARSE = 
+# Effects > Film Grain / Grain Type / Coarse (line, best up to 52): Coarse: big, rough grain.
+GRAIN_GRAIN_TYPE_VD_COARSE = 
+# Effects > Film Grain / Grain Type (value, best up to 13): Film
+GRAIN_GRAIN_TYPE_V_FILM = 
+# Effects > Film Grain / Grain Type / Film (line, best up to 52): Film: grain with dust and specks.
+GRAIN_GRAIN_TYPE_VD_FILM = 
+# Effects > Film Grain / Grain Type (value, best up to 13): VHS
+GRAIN_GRAIN_TYPE_V_VHS = 
+# Effects > Film Grain / Grain Type / VHS (line, best up to 52): VHS: a tape's line noise.
+GRAIN_GRAIN_TYPE_VD_VHS = 
+# Effects > Film Grain / Grain Type (value, best up to 13): Scan Roll
+GRAIN_GRAIN_TYPE_V_SCAN_ROLL = 
+# Effects > Film Grain / Grain Type / Scan Roll (line, best up to 52): Scan Roll: a band rolls over now and then.
+GRAIN_GRAIN_TYPE_VD_SCAN_ROLL = 
+# Effects > Film Grain / Grain Colour (label, best up to 18): Grain Colour
+GRAIN_GRAIN_COLOUR_L = 
+# Effects > Film Grain / Grain Colour (line, best up to 52): The grain's colour. Stock: each type's own.
+GRAIN_GRAIN_COLOUR_D = 
+# Effects > Film Grain / Grain Colour / Stock (line, best up to 52): Stock: each grain type's own colour.
+GRAIN_GRAIN_COLOUR_VD_STOCK = 
+# Effects > Film Grain / Grain Colour / Mono (line, best up to 52): Mono: grey grain.
+GRAIN_GRAIN_COLOUR_VD_MONO = 
+# Effects > Film Grain / Grain Colour (value, best up to 13): Full Colour
+GRAIN_GRAIN_COLOUR_V_FULL_COLOUR = 
+# Effects > Film Grain / Grain Colour / Full Colour (line, best up to 52): Full Colour: grain in every colour.
+GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR = 
+# Effects > Film Grain / Grain Colour / Sepia (line, best up to 52): Sepia: brown grain.
+GRAIN_GRAIN_COLOUR_VD_SEPIA = 
+# Effects > Film Grain / Lens Effect (label, best up to 18): Lens Effect
+GRAIN_LENS_EFFECT_L = 
+# Effects > Film Grain / Lens Effect (line, best up to 52): Something on the glass in front of you.
+GRAIN_LENS_EFFECT_D = 
+# Effects > Film Grain / Lens Effect / Off (line, best up to 52): Off: a clear lens.
+GRAIN_LENS_EFFECT_VD_OFF = 
+# Effects > Film Grain / Lens Effect (value, best up to 13): Rain
+GRAIN_LENS_EFFECT_V_RAIN = 
+# Effects > Film Grain / Lens Effect / Rain (line, best up to 52): Rain: drops on the lens.
+GRAIN_LENS_EFFECT_VD_RAIN = 
+# Effects > Film Grain / Lens Effect (value, best up to 13): Frost
+GRAIN_LENS_EFFECT_V_FROST = 
+# Effects > Film Grain / Lens Effect / Frost (line, best up to 52): Frost: ice creeps in. Running melts it.
+GRAIN_LENS_EFFECT_VD_FROST = 
+# Effects > Film Grain / Lens Effect (value, best up to 13): Breath
+GRAIN_LENS_EFFECT_V_BREATH = 
+# Effects > Film Grain / Lens Effect / Breath (line, best up to 52): Breath: it fogs the lens, faster when hurt.
+GRAIN_LENS_EFFECT_VD_BREATH = 
+# Effects > Film Grain / Lens Effect (value, best up to 13): Cracks
+GRAIN_LENS_EFFECT_V_CRACKS = 
+# Effects > Film Grain / Lens Effect / Cracks (line, best up to 52): Cracks: dark veins as your health drops.
+GRAIN_LENS_EFFECT_VD_CRACKS = 
+# Effects > Film Grain / Lens Strength (label, best up to 18): Lens Strength
+GRAIN_LENS_STRENGTH_L = 
+# Effects > Film Grain / Lens Strength (line, best up to 52): How strong the Lens Effect is.
+GRAIN_LENS_STRENGTH_D = 
+# Effects > Film Grain / Lens Strength / Low (line, best up to 52): Low: a fainter Lens Effect.
+GRAIN_LENS_STRENGTH_VD_LOW = 
+# Effects > Film Grain / Lens Strength / Medium (line, best up to 52): Medium: the Lens Effect as made.
+GRAIN_LENS_STRENGTH_VD_MEDIUM = 
+# Effects > Film Grain / Lens Strength / High (line, best up to 52): High: a stronger Lens Effect.
+GRAIN_LENS_STRENGTH_VD_HIGH = 
+# Effects > Shadows / Shadows (line, best up to 52): Real-time shadows on or off.
+SHADOWS_SHADOWS_D = 
+# Effects > Shadows / Shadows / Off (line, best up to 52): Off: only the game's own shadows, in a few rooms.
+SHADOWS_SHADOWS_VD_OFF = 
+# Effects > Shadows / Shadows / On (line, best up to 52): On: real-time shadows, as in the game.
+SHADOWS_SHADOWS_VD_ON = 
+# Effects > Shadows / Edge (line, best up to 52): The shadows' edge. Left of the line: the game's.
+SHADOWS_EDGE_D = 
+# Effects > Shadows / Edge / Stock (line, best up to 52): Stock: the game's hard edge.
+SHADOWS_EDGE_VD_STOCK = 
+# Effects > Shadows / Edge (value, best up to 13): Soft
+SHADOWS_EDGE_V_SOFT = 
+# Effects > Shadows / Edge / Soft (line, best up to 52): Soft: a soft edge on every shadow.
+SHADOWS_EDGE_VD_SOFT = 
+# Effects > Shadows / Darkness (line, best up to 52): How dark shadows are. Left of the line: 100 %.
+SHADOWS_DARKNESS_D = 
+# 2 places, first Gameplay / Player (label, best up to 18): Player
+WORD_PLAYER = 
+# Gameplay / Player (line, best up to 52): Speed, healing, escapes and No Clip.
+GAMEPLAY_PLAYER_D = 
+# 2 places, first Gameplay / Combat (label, best up to 18): Combat
+WORD_COMBAT = 
+# Gameplay / Combat (line, best up to 52): Damage, charge, ammo, wear and the Medallion.
+GAMEPLAY_COMBAT_D = 
+# 3 places, first Gameplay / Items (label, best up to 18): Items
+WORD_ITEMS = 
+# Gameplay / Items (line, best up to 52): Shine, belt, stacks and discards.
+GAMEPLAY_ITEMS_D = 
+# 3 places, first Gameplay / Enemies (label, best up to 18): Enemies
+WORD_ENEMIES = 
+# Gameplay / Enemies (line, best up to 52): How many, how they chase, when they return.
+GAMEPLAY_ENEMIES_D = 
+# 2 places, first Gameplay / Powers (label, best up to 18): Powers
+WORD_POWERS = 
+# Gameplay / Powers (line, best up to 52): Fog, trails, doubles and warps.
+GAMEPLAY_POWERS_D = 
+# 2 places, first Gameplay / Randomizer (label, best up to 18): Randomizer
+WORD_RANDOMIZER = 
+# Gameplay / Randomizer (line, best up to 52): Random items and enemies; drop and spawn chances.
+GAMEPLAY_RANDOMIZER_D = 
+# 2 places, first Gameplay / Custom Content (label, best up to 18): Custom Content
+WORD_CUSTOM_CONTENT = 
+# Gameplay / Custom Content (line, best up to 52): Your packs from Content Manager, and their cheats.
+GAMEPLAY_CUSTOM_CONTENT_D = 
+# Gameplay / Blood Colour (label, best up to 18): Blood Colour
+GAMEPLAY_BLOOD_COLOUR_L = 
+# Gameplay / Blood Colour (line, best up to 52): The colour of all blood.
+GAMEPLAY_BLOOD_COLOUR_D = 
+# Gameplay / Blood Colour / Red (line, best up to 52): Red: the game's own blood.
+GAMEPLAY_BLOOD_COLOUR_VD_RED = 
+# Gameplay / Blood Colour (value, best up to 13): Purple
+GAMEPLAY_BLOOD_COLOUR_V_PURPLE = 
+# Gameplay / Log Detail (label, best up to 18): Log Detail
+GAMEPLAY_LOG_DETAIL_L = 
+# Gameplay / Log Detail (line, best up to 52): How much the log file records, for bug reports.
+GAMEPLAY_LOG_DETAIL_D = 
+# Gameplay / Log Detail / Normal (line, best up to 52): Normal: the main events only.
+GAMEPLAY_LOG_DETAIL_VD_NORMAL = 
+# Gameplay / Log Detail (value, best up to 13): Detailed
+GAMEPLAY_LOG_DETAIL_V_DETAILED = 
+# Gameplay / Log Detail / Detailed (line, best up to 52): Detailed: more on what each feature does.
+GAMEPLAY_LOG_DETAIL_VD_DETAILED = 
+# Gameplay / Log Detail (value, best up to 13): Every Step
+GAMEPLAY_LOG_DETAIL_V_EVERY_STEP = 
+# Gameplay / Log Detail / Every Step (line, best up to 52): Every Step: each decision; a much larger log.
+GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP = 
+# Gameplay / Log Detail (value, best up to 13): Deep
+GAMEPLAY_LOG_DETAIL_V_DEEP = 
+# Gameplay / Log Detail / Deep (line, best up to 52): Deep: also samples each second; for bug hunts.
+GAMEPLAY_LOG_DETAIL_VD_DEEP = 
+# Gameplay / About (label, best up to 18): About
+GAMEPLAY_ABOUT_L = 
+# Gameplay / About (line, best up to 52): SH4 Refined v%s. Thanks to the QA testers: %s
+#   the marks: 1 the version, 2 the testers' names
+GAMEPLAY_ABOUT_D = 
+# Gameplay > Custom Content / Packs (label, best up to 18): Packs
+YCONTENT_PACKS_L = 
+# Gameplay > Custom Content / Packs (line, best up to 52): The pack in use: only its files and cheats load.
+YCONTENT_PACKS_D = 
+# 2 places, first Gameplay > Custom Content / Cheats (label, best up to 18): Cheats
+WORD_CHEATS = 
+# Gameplay > Custom Content / Cheats (line, best up to 52): The cheats of the pack in use.
+YCONTENT_CHEATS_D = 
+# Custom Content > Cheats / Cheat 1 (label, best up to 18): Cheat 1
+PACK_CHEAT_1_L = 
+# 9 places, first Custom Content > Cheats / Cheat 1 (line, best up to 52): A cheat of the pack: On or Off (its on= line).
+WORD_A_CHEAT_OF_THE_PACK_ON_OR_OFF_ITS_ON_LINE = 
+# Custom Content > Cheats / Cheat 2 (label, best up to 18): Cheat 2
+PACK_CHEAT_2_L = 
+# Custom Content > Cheats / Cheat 3 (label, best up to 18): Cheat 3
+PACK_CHEAT_3_L = 
+# Custom Content > Cheats / Cheat 4 (label, best up to 18): Cheat 4
+PACK_CHEAT_4_L = 
+# Custom Content > Cheats / Cheat 5 (label, best up to 18): Cheat 5
+PACK_CHEAT_5_L = 
+# Custom Content > Cheats / Cheat 6 (label, best up to 18): Cheat 6
+PACK_CHEAT_6_L = 
+# Custom Content > Cheats / Cheat 7 (label, best up to 18): Cheat 7
+PACK_CHEAT_7_L = 
+# Custom Content > Cheats / Cheat 8 (label, best up to 18): Cheat 8
+PACK_CHEAT_8_L = 
+# Custom Content > Cheats / Cheat 9 (label, best up to 18): Cheat 9
+PACK_CHEAT_9_L = 
+# Gameplay > Player / Move Speed (label, best up to 18): Move Speed
+PLAYER_MOVE_SPEED_L = 
+# Gameplay > Player / Move Speed (line, best up to 52): How fast you walk and run.
+PLAYER_MOVE_SPEED_D = 
+# Gameplay > Player / Move Speed / Normal (line, best up to 52): Normal: the game's own speed.
+PLAYER_MOVE_SPEED_VD_NORMAL = 
+# Gameplay > Player / Move Speed / x1.25 (line, best up to 52): x1.25: a quarter faster.
+PLAYER_MOVE_SPEED_VD_X1_25 = 
+# Gameplay > Player / Move Speed / x1.5 (line, best up to 52): x1.5: half again as fast.
+PLAYER_MOVE_SPEED_VD_X1_5 = 
+# Gameplay > Player / Move Speed / x2 (line, best up to 52): x2: twice as fast; you may slip through thin walls.
+PLAYER_MOVE_SPEED_VD_X2 = 
+# Gameplay > Player / Regeneration (label, best up to 18): Regeneration
+PLAYER_REGENERATION_L = 
+# Gameplay > Player / Regeneration (line, best up to 52): Heals you slowly when unhurt.
+PLAYER_REGENERATION_D = 
+# Gameplay > Player / Regeneration / Off (line, best up to 52): Off: no healing over time.
+PLAYER_REGENERATION_VD_OFF = 
+# Gameplay > Player / Regeneration / x1 (line, best up to 52): x1: 15 % health a minute, after 30 seconds unhurt.
+PLAYER_REGENERATION_VD_X1 = 
+# Gameplay > Player / Regeneration / x1.25 (line, best up to 52): x1.25: a quarter faster than x1.
+PLAYER_REGENERATION_VD_X1_25 = 
+# Gameplay > Player / Regeneration / x2 (line, best up to 52): x2: twice as fast as x1.
+PLAYER_REGENERATION_VD_X2 = 
+# Gameplay > Player / Grab Escape (label, best up to 18): Grab Escape
+PLAYER_GRAB_ESCAPE_L = 
+# Gameplay > Player / Grab Escape (line, best up to 52): Break free of grabs sooner.
+PLAYER_GRAB_ESCAPE_D = 
+# Gameplay > Player / Grab Escape / Normal (line, best up to 52): Normal: the game's own struggle.
+PLAYER_GRAB_ESCAPE_VD_NORMAL = 
+# Gameplay > Player / Grab Escape (value, best up to 13): Quick
+PLAYER_GRAB_ESCAPE_V_QUICK = 
+# Gameplay > Player / Grab Escape / Quick (line, best up to 52): Quick: free in half the time.
+PLAYER_GRAB_ESCAPE_VD_QUICK = 
+# Gameplay > Player / Grab Escape (value, best up to 13): Instant
+PLAYER_GRAB_ESCAPE_V_INSTANT = 
+# Gameplay > Player / Grab Escape / Instant (line, best up to 52): Instant: shake off every grab at once.
+PLAYER_GRAB_ESCAPE_VD_INSTANT = 
+# Gameplay > Player / No Clip (label, best up to 18): No Clip
+PLAYER_NO_CLIP_L = 
+# Gameplay > Player / No Clip (line, best up to 52): Walk through walls, except in Room 302.
+PLAYER_NO_CLIP_D = 
+# Gameplay > Player / No Clip / Off (line, best up to 52): Off: walls stop you, as in the game.
+PLAYER_NO_CLIP_VD_OFF = 
+# Gameplay > Player / No Clip / On (line, best up to 52): On: through walls; stairs still carry you.
+PLAYER_NO_CLIP_VD_ON = 
+# Gameplay > Player / No Clip (value, best up to 13): Fly
+PLAYER_NO_CLIP_V_FLY = 
+# Gameplay > Player / No Clip / Fly (line, best up to 52): Fly: fly where the camera looks.
+PLAYER_NO_CLIP_VD_FLY = 
+# Gameplay > Combat / Difficulty (label, best up to 18): Difficulty
+COMBAT_DIFFICULTY_L = 
+# Gameplay > Combat / Difficulty (line, best up to 52): Health and items now; enemies next room.
+COMBAT_DIFFICULTY_D = 
+# Gameplay > Combat / Difficulty (value, best up to 13): Easy
+COMBAT_DIFFICULTY_V_EASY = 
+# Gameplay > Combat / Difficulty / Easy (line, best up to 52): Easy: the game's easy level.
+COMBAT_DIFFICULTY_VD_EASY = 
+# Gameplay > Combat / Difficulty / Normal (line, best up to 52): Normal: the game's normal level.
+COMBAT_DIFFICULTY_VD_NORMAL = 
+# Gameplay > Combat / Difficulty (value, best up to 13): Hard
+COMBAT_DIFFICULTY_V_HARD = 
+# Gameplay > Combat / Difficulty / Hard (line, best up to 52): Hard: the game's hard level.
+COMBAT_DIFFICULTY_VD_HARD = 
+# Gameplay > Combat / One-Hit Kill (label, best up to 18): One-Hit Kill
+COMBAT_ONE_HIT_KILL_L = 
+# Gameplay > Combat / One-Hit Kill (line, best up to 52): Your hits kill monsters; ghosts fall.
+COMBAT_ONE_HIT_KILL_D = 
+# Gameplay > Combat / One-Hit Kill / Off (line, best up to 52): Off: normal damage.
+COMBAT_ONE_HIT_KILL_VD_OFF = 
+# Gameplay > Combat / One-Hit Kill / On (line, best up to 52): On: bosses still take normal damage.
+COMBAT_ONE_HIT_KILL_VD_ON = 
+# Gameplay > Combat / Dark Pact (label, best up to 18): Dark Pact
+COMBAT_DARK_PACT_L = 
+# Gameplay > Combat / Dark Pact (line, best up to 52): Hit harder, get hurt more.
+COMBAT_DARK_PACT_D = 
+# Gameplay > Combat / Dark Pact / Off (line, best up to 52): Off: normal damage both ways.
+COMBAT_DARK_PACT_VD_OFF = 
+# Gameplay > Combat / Dark Pact (value, best up to 13): Pact
+COMBAT_DARK_PACT_V_PACT = 
+# Gameplay > Combat / Dark Pact / Pact (line, best up to 52): Pact: 1.5 times the damage, both ways.
+COMBAT_DARK_PACT_VD_PACT = 
+# 2 places, first Gameplay > Combat / Dark Pact (value, best up to 13): Blood
+WORD_BLOOD = 
+# Gameplay > Combat / Dark Pact / Blood (line, best up to 52): Blood: double damage, both ways.
+COMBAT_DARK_PACT_VD_BLOOD = 
+# Gameplay > Combat / Quick Charge (label, best up to 18): Quick Charge
+COMBAT_QUICK_CHARGE_L = 
+# Gameplay > Combat / Quick Charge (line, best up to 52): Charged swings fill faster.
+COMBAT_QUICK_CHARGE_D = 
+# Gameplay > Combat / Quick Charge / Off (line, best up to 52): Off: the game's own charge speed.
+COMBAT_QUICK_CHARGE_VD_OFF = 
+# Gameplay > Combat / Quick Charge / x1.5 (line, best up to 52): x1.5: 1.5 times as fast.
+COMBAT_QUICK_CHARGE_VD_X1_5 = 
+# Gameplay > Combat / Quick Charge / x2 (line, best up to 52): x2: twice as fast.
+COMBAT_QUICK_CHARGE_VD_X2 = 
+# Gameplay > Combat / Quick Charge / x3 (line, best up to 52): x3: three times as fast.
+COMBAT_QUICK_CHARGE_VD_X3 = 
+# Gameplay > Combat / Life Steal (label, best up to 18): Life Steal
+COMBAT_LIFE_STEAL_L = 
+# Gameplay > Combat / Life Steal (line, best up to 52): Hits on monsters heal you.
+COMBAT_LIFE_STEAL_D = 
+# Gameplay > Combat / Life Steal / Off (line, best up to 52): Off: hits do not heal you.
+COMBAT_LIFE_STEAL_VD_OFF = 
+# Gameplay > Combat / Life Steal / 5 % (line, best up to 52): 5 %: you heal 5 % of the damage you deal.
+COMBAT_LIFE_STEAL_VD_5 = 
+# Gameplay > Combat / Life Steal / 10 % (line, best up to 52): 10 %: you heal 10 % of the damage you deal.
+COMBAT_LIFE_STEAL_VD_10 = 
+# Gameplay > Combat / Ammo Saver (label, best up to 18): Ammo Saver
+COMBAT_AMMO_SAVER_L = 
+# Gameplay > Combat / Ammo Saver (line, best up to 52): Spares pistol and revolver rounds.
+COMBAT_AMMO_SAVER_D = 
+# Gameplay > Combat / Ammo Saver / Off (line, best up to 52): Off: every shot uses a round.
+COMBAT_AMMO_SAVER_VD_OFF = 
+# Gameplay > Combat / Ammo Saver (value, best up to 13): Saver
+COMBAT_AMMO_SAVER_V_SAVER = 
+# Gameplay > Combat / Ammo Saver / Saver (line, best up to 52): Saver: every other shot is free.
+COMBAT_AMMO_SAVER_VD_SAVER = 
+# Gameplay > Combat / Ammo Saver (value, best up to 13): Endless
+COMBAT_AMMO_SAVER_V_ENDLESS = 
+# Gameplay > Combat / Ammo Saver / Endless (line, best up to 52): Endless: the ammo never runs out.
+COMBAT_AMMO_SAVER_VD_ENDLESS = 
+# Gameplay > Combat / Unbreakable (label, best up to 18): Unbreakable
+COMBAT_UNBREAKABLE_L = 
+# Gameplay > Combat / Unbreakable (line, best up to 52): Wine Bottle and golf clubs never break.
+COMBAT_UNBREAKABLE_D = 
+# Gameplay > Combat / Unbreakable / Off (line, best up to 52): Off: clubs wear and break, as in the game.
+COMBAT_UNBREAKABLE_VD_OFF = 
+# Gameplay > Combat / Unbreakable / On (line, best up to 52): On: clubs never wear or break.
+COMBAT_UNBREAKABLE_VD_ON = 
+# Gameplay > Combat / Medallion (label, best up to 18): Medallion
+COMBAT_MEDALLION_L = 
+# Gameplay > Combat / Medallion (line, best up to 52): How long the Saint Medallion lasts.
+COMBAT_MEDALLION_D = 
+# Gameplay > Combat / Medallion / Normal (line, best up to 52): Normal: it wears as in the game.
+COMBAT_MEDALLION_VD_NORMAL = 
+# Gameplay > Combat / Medallion / x2 (line, best up to 52): x2: lasts twice as long.
+COMBAT_MEDALLION_VD_X2 = 
+# Gameplay > Combat / Medallion / x3 (line, best up to 52): x3: lasts three times as long.
+COMBAT_MEDALLION_VD_X3 = 
+# Gameplay > Combat / Medallion / x4 (line, best up to 52): x4: lasts four times as long.
+COMBAT_MEDALLION_VD_X4 = 
+# Gameplay > Combat / Lock-On Walk (label, best up to 18): Lock-On Walk
+COMBAT_LOCK_ON_WALK_L = 
+# Gameplay > Combat / Lock-On Walk (line, best up to 52): Walk with your weapon raised, even while attacking.
+COMBAT_LOCK_ON_WALK_D = 
+# Gameplay > Combat / Lock-On Walk / Off (line, best up to 52): Off: a step needs a full push, as in the game.
+COMBAT_LOCK_ON_WALK_VD_OFF = 
+# Gameplay > Combat / Lock-On Walk / On (line, best up to 52): On: any push walks, also while you swing or shoot.
+COMBAT_LOCK_ON_WALK_VD_ON = 
+# Gameplay > Items / Item Shine (label, best up to 18): Item Shine
+ITEMS_ITEM_SHINE_L = 
+# Gameplay > Items / Item Shine (line, best up to 52): A shine shows where items lie.
+ITEMS_ITEM_SHINE_D = 
+# Gameplay > Items / Item Shine / Off (line, best up to 52): Off: no shine.
+ITEMS_ITEM_SHINE_VD_OFF = 
+# Gameplay > Items / Item Shine / On (line, best up to 52): On: items on the ground shine.
+ITEMS_ITEM_SHINE_VD_ON = 
+# Gameplay > Items / Toolbelt (label, best up to 18): Toolbelt
+ITEMS_TOOLBELT_L = 
+# Gameplay > Items / Toolbelt (line, best up to 52): How many items the belt holds.
+ITEMS_TOOLBELT_D = 
+# Gameplay > Items / Toolbelt (value, best up to 13): 10 Items
+ITEMS_TOOLBELT_V_10_ITEMS = 
+# Gameplay > Items / Toolbelt / 10 Items (line, best up to 52): 10 Items: the game's belt.
+ITEMS_TOOLBELT_VD_10_ITEMS = 
+# Gameplay > Items / Toolbelt (value, best up to 13): 20 Items
+ITEMS_TOOLBELT_V_20_ITEMS = 
+# Gameplay > Items / Toolbelt / 20 Items (line, best up to 52): 20 Items: two pages of ten.
+ITEMS_TOOLBELT_VD_20_ITEMS = 
+# Gameplay > Items / Item Stacks (label, best up to 18): Item Stacks
+ITEMS_ITEM_STACKS_L = 
+# Gameplay > Items / Item Stacks (line, best up to 52): Same items share a slot, up to 99.
+ITEMS_ITEM_STACKS_D = 
+# Gameplay > Items / Item Stacks / Off (line, best up to 52): Off: one item per slot, as in the game.
+ITEMS_ITEM_STACKS_VD_OFF = 
+# Gameplay > Items / Item Stacks / On (line, best up to 52): On: supplies, ammo and items stack up to 99.
+ITEMS_ITEM_STACKS_VD_ON = 
+# Gameplay > Items / Discard Broken (label, best up to 18): Discard Broken
+ITEMS_DISCARD_BROKEN_L = 
+# Gameplay > Items / Discard Broken (line, best up to 52): Use a broken club to throw it away.
+ITEMS_DISCARD_BROKEN_D = 
+# Gameplay > Items / Discard Broken / Off (line, best up to 52): Off: broken clubs stay, as in the game.
+ITEMS_DISCARD_BROKEN_VD_OFF = 
+# Gameplay > Items / Discard Broken / On (line, best up to 52): On: using a club asks to discard it.
+ITEMS_DISCARD_BROKEN_VD_ON = 
+# Gameplay > Enemies / Extra Enemies (label, best up to 18): Extra Enemies
+ENEMIES_EXTRA_ENEMIES_L = 
+# Gameplay > Enemies / Extra Enemies (line, best up to 52): More of every monster and ghost.
+ENEMIES_EXTRA_ENEMIES_D = 
+# Gameplay > Enemies / Extra Enemies / Off (line, best up to 52): Off: the game's own numbers.
+ENEMIES_EXTRA_ENEMIES_VD_OFF = 
+# Gameplay > Enemies / Extra Enemies / x2 (line, best up to 52): x2: twice as many.
+ENEMIES_EXTRA_ENEMIES_VD_X2 = 
+# Gameplay > Enemies / Extra Enemies / x3 (line, best up to 52): x3: three times as many.
+ENEMIES_EXTRA_ENEMIES_VD_X3 = 
+# Gameplay > Enemies / Extra Enemies / x4 (line, best up to 52): x4: four times as many.
+ENEMIES_EXTRA_ENEMIES_VD_X4 = 
+# Gameplay > Enemies / Door Chase (label, best up to 18): Door Chase
+ENEMIES_DOOR_CHASE_L = 
+# Gameplay > Enemies / Door Chase (line, best up to 52): Who follows you through doors.
+ENEMIES_DOOR_CHASE_D = 
+# Gameplay > Enemies / Door Chase / Off (line, best up to 52): Off: nobody follows, as in the game.
+ENEMIES_DOOR_CHASE_VD_OFF = 
+# 2 places, first Gameplay > Enemies / Door Chase (value, best up to 13): Monsters
+WORD_MONSTERS = 
+# Gameplay > Enemies / Door Chase / Monsters (line, best up to 52): Monsters: monsters follow you.
+ENEMIES_DOOR_CHASE_VD_MONSTERS = 
+# 2 places, first Gameplay > Enemies / Door Chase (value, best up to 13): Victims
+WORD_VICTIMS = 
+# Gameplay > Enemies / Door Chase / Victims (line, best up to 52): Victims: victims' ghosts follow you.
+ENEMIES_DOOR_CHASE_VD_VICTIMS = 
+# Gameplay > Enemies / Door Chase / Both (line, best up to 52): Both: monsters and victims' ghosts follow.
+ENEMIES_DOOR_CHASE_VD_BOTH = 
+# Gameplay > Enemies / Pursuit (label, best up to 18): Pursuit
+ENEMIES_PURSUIT_L = 
+# Gameplay > Enemies / Pursuit (line, best up to 52): How long they keep chasing.
+ENEMIES_PURSUIT_D = 
+# Gameplay > Enemies / Pursuit (value, best up to 13): Forgetful
+ENEMIES_PURSUIT_V_FORGETFUL = 
+# Gameplay > Enemies / Pursuit / Forgetful (line, best up to 52): Forgetful: they give up after 4 seconds unseen.
+ENEMIES_PURSUIT_VD_FORGETFUL = 
+# Gameplay > Enemies / Pursuit / Normal (line, best up to 52): Normal: they give up after 10 seconds unseen.
+ENEMIES_PURSUIT_VD_NORMAL = 
+# Gameplay > Enemies / Pursuit (value, best up to 13): Relentless
+ENEMIES_PURSUIT_V_RELENTLESS = 
+# Gameplay > Enemies / Pursuit / Relentless (line, best up to 52): Relentless: once they see you, they never stop.
+ENEMIES_PURSUIT_VD_RELENTLESS = 
+# Gameplay > Enemies / Enemies Return (label, best up to 18): Enemies Return
+ENEMIES_ENEMIES_RETURN_L = 
+# Gameplay > Enemies / Enemies Return (line, best up to 52): When killed monsters come back.
+ENEMIES_ENEMIES_RETURN_D = 
+# Gameplay > Enemies / Enemies Return / Off (line, best up to 52): Off: as in the game; some stay dead for good.
+ENEMIES_ENEMIES_RETURN_VD_OFF = 
+# 2 places, first Gameplay > Enemies / Enemies Return (value, best up to 13): By Room
+WORD_BY_ROOM = 
+# Gameplay > Enemies / Enemies Return / By Room (line, best up to 52): By Room: back each time you enter their room.
+ENEMIES_ENEMIES_RETURN_VD_BY_ROOM = 
+# 2 places, first Gameplay > Enemies / Enemies Return (value, best up to 13): By World
+WORD_BY_WORLD = 
+# Gameplay > Enemies / Enemies Return / By World (line, best up to 52): By World: back when you enter the world again.
+ENEMIES_ENEMIES_RETURN_VD_BY_WORLD = 
+# Gameplay > Enemies / Reveal Method (label, best up to 18): Reveal Method
+ENEMIES_REVEAL_METHOD_L = 
+# Gameplay > Enemies / Reveal Method (line, best up to 52): How monsters and ghosts arrive.
+ENEMIES_REVEAL_METHOD_D = 
+# Gameplay > Enemies / Reveal Method / Off (line, best up to 52): Off: they appear at once, as in the game.
+ENEMIES_REVEAL_METHOD_VD_OFF = 
+# Gameplay > Enemies / Reveal Method / Fade In (line, best up to 52): Fade In: they slowly come into view.
+ENEMIES_REVEAL_METHOD_VD_FADE_IN = 
+# Gameplay > Enemies / Reveal Method (value, best up to 13): Portal
+ENEMIES_REVEAL_METHOD_V_PORTAL = 
+# Gameplay > Enemies / Reveal Method / Portal (line, best up to 52): Portal: they fade in; ghosts tear out of tar.
+ENEMIES_REVEAL_METHOD_VD_PORTAL = 
+# Gameplay > Enemies / Obscure Victims (label, best up to 18): Obscure Victims
+ENEMIES_OBSCURE_VICTIMS_L = 
+# Gameplay > Enemies / Obscure Victims (line, best up to 52): Hides the victims' ghosts and their effects.
+ENEMIES_OBSCURE_VICTIMS_D = 
+# Gameplay > Enemies / Obscure Victims / Off (line, best up to 52): Off: you see them, as in the game.
+ENEMIES_OBSCURE_VICTIMS_VD_OFF = 
+# Gameplay > Enemies / Obscure Victims / On (line, best up to 52): On: you cannot see them; they still hurt you.
+ENEMIES_OBSCURE_VICTIMS_VD_ON = 
+# Gameplay > Enemies / Seen in Visions (label, best up to 18): Seen in Visions
+ENEMIES_SEEN_IN_VISIONS_L = 
+# Gameplay > Enemies / Seen in Visions (line, best up to 52): What the Lens and Spirit Vision reveal.
+ENEMIES_SEEN_IN_VISIONS_D = 
+# Gameplay > Enemies / Seen in Visions / Hidden (line, best up to 52): Hidden: obscured victims stay unseen.
+ENEMIES_SEEN_IN_VISIONS_VD_HIDDEN = 
+# Gameplay > Enemies / Seen in Visions / Shown (line, best up to 52): Shown: those views show them as normal.
+ENEMIES_SEEN_IN_VISIONS_VD_SHOWN = 
+# Gameplay > Enemies / Seen in Visions (value, best up to 13): Ghostly
+ENEMIES_SEEN_IN_VISIONS_V_GHOSTLY = 
+# Gameplay > Enemies / Seen in Visions / Ghostly (line, best up to 52): Ghostly: those views show a faint shape.
+ENEMIES_SEEN_IN_VISIONS_VD_GHOSTLY = 
+# Gameplay > Powers / Death Presence (label, best up to 18): Death Presence
+POWERS_DEATH_PRESENCE_L = 
+# Gameplay > Powers / Death Presence (line, best up to 52): A dark fog round you drains all life.
+POWERS_DEATH_PRESENCE_D = 
+# Gameplay > Powers / Death Presence (value, best up to 13): Weak
+POWERS_DEATH_PRESENCE_V_WEAK = 
+# Gameplay > Powers / Death Presence / Weak (line, best up to 52): Weak: a small fog that drains slowly.
+POWERS_DEATH_PRESENCE_VD_WEAK = 
+# Gameplay > Powers / Death Presence (value, best up to 13): Strong
+POWERS_DEATH_PRESENCE_V_STRONG = 
+# Gameplay > Powers / Death Presence / Strong (line, best up to 52): Strong: a wide fog that drains fast.
+POWERS_DEATH_PRESENCE_VD_STRONG = 
+# Gameplay > Powers / After Shock (label, best up to 18): After Shock
+POWERS_AFTER_SHOCK_L = 
+# Gameplay > Powers / After Shock (line, best up to 52): Electric copies trail you and stun monsters.
+POWERS_AFTER_SHOCK_D = 
+# Gameplay > Powers / After Shock / Off (line, best up to 52): Off: no copies.
+POWERS_AFTER_SHOCK_VD_OFF = 
+# Gameplay > Powers / After Shock / Short (line, best up to 52): Short: a short trail of three copies.
+POWERS_AFTER_SHOCK_VD_SHORT = 
+# Gameplay > Powers / After Shock / Medium (line, best up to 52): Medium: a trail of five copies.
+POWERS_AFTER_SHOCK_VD_MEDIUM = 
+# Gameplay > Powers / After Shock / Long (line, best up to 52): Long: a long trail of eight copies.
+POWERS_AFTER_SHOCK_VD_LONG = 
+# Gameplay > Powers / Echo Doubles (label, best up to 18): Echo Doubles
+POWERS_ECHO_DOUBLES_L = 
+# Gameplay > Powers / Echo Doubles (line, best up to 52): Shadow copies of you fight beside you.
+POWERS_ECHO_DOUBLES_D = 
+# Gameplay > Powers / Echo Doubles / Off (line, best up to 52): Off: no doubles.
+POWERS_ECHO_DOUBLES_VD_OFF = 
+# 2 places, first Gameplay > Powers / Echo Doubles (value, best up to 13): Copy
+WORD_COPY = 
+# Gameplay > Powers / Echo Doubles / Copy (line, best up to 52): Copy: they repeat your moves a moment later.
+POWERS_ECHO_DOUBLES_VD_COPY = 
+# Gameplay > Powers / Echo Doubles (value, best up to 13): Cast
+POWERS_ECHO_DOUBLES_V_CAST = 
+# Gameplay > Powers / Echo Doubles / Cast (line, best up to 52): Cast: they strike as you attack.
+POWERS_ECHO_DOUBLES_VD_CAST = 
+# Gameplay > Powers / Echo Count (label, best up to 18): Echo Count
+POWERS_ECHO_COUNT_L = 
+# Gameplay > Powers / Echo Count (line, best up to 52): How many shadow doubles.
+POWERS_ECHO_COUNT_D = 
+# Gameplay > Powers / Echo Count / 1 (line, best up to 52): 1: one shadow double.
+POWERS_ECHO_COUNT_VD_1 = 
+# Gameplay > Powers / Echo Count / 2 (line, best up to 52): 2: two shadow doubles.
+POWERS_ECHO_COUNT_VD_2 = 
+# Gameplay > Powers / Echo Count / 3 (line, best up to 52): 3: three shadow doubles.
+POWERS_ECHO_COUNT_VD_3 = 
+# Gameplay > Powers / Ghost Teleport (label, best up to 18): Ghost Teleport
+POWERS_GHOST_TELEPORT_L = 
+# Gameplay > Powers / Ghost Teleport (line, best up to 52): Run and Action together warp you.
+POWERS_GHOST_TELEPORT_D = 
+# Gameplay > Powers / Ghost Teleport / Off (line, best up to 52): Off: no warp.
+POWERS_GHOST_TELEPORT_VD_OFF = 
+# Gameplay > Powers / Ghost Teleport / On (line, best up to 52): On: behind the enemy you face, or ahead.
+POWERS_GHOST_TELEPORT_VD_ON = 
+# Gameplay > Randomizer / Items (line, best up to 52): Where pickups come from.
+RANDO_ITEMS_D = 
+# 2 places, first Gameplay > Randomizer / Items / Off (line, best up to 52): Off: as the game places them.
+WORD_OFF_AS_THE_GAME_PLACES_THEM = 
+# 2 places, first Gameplay > Randomizer / Items (value, best up to 13): Same World
+WORD_SAME_WORLD = 
+# Gameplay > Randomizer / Items / Same World (line, best up to 52): Same World: items from this world only.
+RANDO_ITEMS_VD_SAME_WORLD = 
+# 2 places, first Gameplay > Randomizer / Items (value, best up to 13): All Worlds
+WORD_ALL_WORLDS = 
+# Gameplay > Randomizer / Items / All Worlds (line, best up to 52): All Worlds: items from any world.
+RANDO_ITEMS_VD_ALL_WORLDS = 
+# Gameplay > Randomizer / Include Room (label, best up to 18): Include Room
+RANDO_INCLUDE_ROOM_L = 
+# Gameplay > Randomizer / Include Room (line, best up to 52): Room 302's own pickups in the draw.
+RANDO_INCLUDE_ROOM_D = 
+# Gameplay > Randomizer / Include Room / Off (line, best up to 52): Off: Room 302 keeps the game's pickups.
+RANDO_INCLUDE_ROOM_VD_OFF = 
+# Gameplay > Randomizer / Include Room / On (line, best up to 52): On: Room 302's pickups are drawn too.
+RANDO_INCLUDE_ROOM_VD_ON = 
+# Gameplay > Randomizer / Enemies (line, best up to 52): Monsters become other monsters or ghosts.
+RANDO_ENEMIES_D = 
+# Gameplay > Randomizer / Enemies / Same World (line, best up to 52): Same World: this world's enemies.
+RANDO_ENEMIES_VD_SAME_WORLD = 
+# Gameplay > Randomizer / Enemies / All Worlds (line, best up to 52): All Worlds: any world's enemies.
+RANDO_ENEMIES_VD_ALL_WORLDS = 
+# Gameplay > Randomizer / Spawn Site (label, best up to 18): Spawn Site
+RANDO_SPAWN_SITE_L = 
+# Gameplay > Randomizer / Spawn Site (line, best up to 52): Where each enemy starts in its room.
+RANDO_SPAWN_SITE_D = 
+# Gameplay > Randomizer / Spawn Site / Off (line, best up to 52): Off: where the game puts them.
+RANDO_SPAWN_SITE_VD_OFF = 
+# Gameplay > Randomizer / Spawn Site / On (line, best up to 52): On: a random spot in their room.
+RANDO_SPAWN_SITE_VD_ON = 
+# Gameplay > Randomizer / Eileen Outfit (label, best up to 18): Eileen Outfit
+RANDO_EILEEN_OUTFIT_L = 
+# Gameplay > Randomizer / Eileen Outfit (line, best up to 52): Companion Eileen's outfit.
+RANDO_EILEEN_OUTFIT_D = 
+# Gameplay > Randomizer / Eileen Outfit / Off (line, best up to 52): Off: the outfit the game gives her.
+RANDO_EILEEN_OUTFIT_VD_OFF = 
+# Gameplay > Randomizer / Eileen Outfit (value, best up to 13): Random
+RANDO_EILEEN_OUTFIT_V_RANDOM = 
+# Gameplay > Randomizer / Eileen Outfit / Random (line, best up to 52): Random: Dress or Nurse, new with each draw.
+RANDO_EILEEN_OUTFIT_VD_RANDOM = 
+# Gameplay > Randomizer / Reroll (label, best up to 18): Reroll
+RANDO_REROLL_L = 
+# Gameplay > Randomizer / Reroll (line, best up to 52): When to draw again. Retrying a load never does.
+RANDO_REROLL_D = 
+# Gameplay > Randomizer / Reroll / Off (line, best up to 52): Off: one draw, with your shares exactly.
+RANDO_REROLL_VD_OFF = 
+# Gameplay > Randomizer / Reroll / By World (line, best up to 52): By World: new shares and a new draw each world.
+RANDO_REROLL_VD_BY_WORLD = 
+# Gameplay > Randomizer / Reroll / By Room (line, best up to 52): By Room: new shares and a new draw each room.
+RANDO_REROLL_VD_BY_ROOM = 
+# Gameplay > Randomizer / One Weapon Mode (label, best up to 18): One Weapon Mode
+RANDO_ONE_WEAPON_MODE_L = 
+# Gameplay > Randomizer / One Weapon Mode (line, best up to 52): Random weapons in One Weapon games.
+RANDO_ONE_WEAPON_MODE_D = 
+# Gameplay > Randomizer / One Weapon Mode / Off (line, best up to 52): Off: One Weapon games get no random weapons.
+RANDO_ONE_WEAPON_MODE_VD_OFF = 
+# Gameplay > Randomizer / One Weapon Mode / On (line, best up to 52): On: One Weapon games get random weapons too.
+RANDO_ONE_WEAPON_MODE_VD_ON = 
+# Gameplay > Randomizer / Weapon Limits (label, best up to 18): Weapon Limits
+RANDO_WEAPON_LIMITS_L = 
+# Gameplay > Randomizer / Weapon Limits (line, best up to 52): Keeps each weapon to places where it works.
+RANDO_WEAPON_LIMITS_D = 
+# Gameplay > Randomizer / Weapon Limits / Off (line, best up to 52): Off: every weapon, anywhere; some may not work.
+RANDO_WEAPON_LIMITS_VD_OFF = 
+# Gameplay > Randomizer / Weapon Limits (value, best up to 13): Safe
+RANDO_WEAPON_LIMITS_V_SAFE = 
+# Gameplay > Randomizer / Weapon Limits / Safe (line, best up to 52): Safe: only weapons that work where they land.
+RANDO_WEAPON_LIMITS_VD_SAFE = 
+# 2 places, first Gameplay > Randomizer / Chances (label, best up to 18): Chances
+WORD_CHANCES = 
+# Gameplay > Randomizer / Chances (line, best up to 52): Presets, and every drop and spawn chance.
+RANDO_CHANCES_D = 
+# Gameplay > Randomizer / Roll Now (label, best up to 18): Roll Now
+RANDO_ROLL_NOW_L = 
+# Gameplay > Randomizer / Roll Now (line, best up to 52): A new seed now; loads keep it until a New Game.
+RANDO_ROLL_NOW_D = 
+# 3 places, first HUD > Health Bars / Health Bars (label, best up to 18): Health Bars
+WORD_HEALTH_BARS = 
+# HUD > Health Bars / Health Bars (line, best up to 52): Health bars for monsters.
+HEALTHBARS_HEALTH_BARS_D = 
+# HUD > Health Bars / Health Bars / Off (line, best up to 52): Off: no bars.
+HEALTHBARS_HEALTH_BARS_VD_OFF = 
+# HUD > Health Bars / Health Bars (value, best up to 13): Target
+HEALTHBARS_HEALTH_BARS_V_TARGET = 
+# HUD > Health Bars / Health Bars / Target (line, best up to 52): Target: your target and monsters you just hit.
+HEALTHBARS_HEALTH_BARS_VD_TARGET = 
+# HUD > Health Bars / Health Bars (value, best up to 13): All
+HEALTHBARS_HEALTH_BARS_V_ALL = 
+# HUD > Health Bars / Health Bars / All (line, best up to 52): All: every monster near you.
+HEALTHBARS_HEALTH_BARS_VD_ALL = 
+# 2 places, first HUD > Health Bars / Opacity (label, best up to 18): Opacity
+WORD_OPACITY = 
+# HUD > Health Bars / Opacity (line, best up to 52): How solid the bars are.
+HEALTHBARS_OPACITY_D = 
+# HUD > Health Bars / Opacity / 100 % (line, best up to 52): 100 %: solid bars; 10 %: barely there.
+HEALTHBARS_OPACITY_VD_100 = 
+# HUD > Health Bars / Placement (label, best up to 18): Placement
+HEALTHBARS_PLACEMENT_L = 
+# HUD > Health Bars / Placement (line, best up to 52): Where the bars are drawn.
+HEALTHBARS_PLACEMENT_D = 
+# 4 places, first HUD > Health Bars / Placement (value, best up to 13): Enemy
+WORD_ENEMY = 
+# HUD > Health Bars / Placement / Enemy (line, best up to 52): Enemy: over each monster.
+HEALTHBARS_PLACEMENT_VD_ENEMY = 
+# HUD > Health Bars / Placement / HUD (line, best up to 52): HUD: a list at the right edge; your target first.
+HEALTHBARS_PLACEMENT_VD_HUD = 
+# Interface > HUD / HUD Look (label, best up to 18): HUD Look
+HUD_HUD_LOOK_L = 
+# Interface > HUD / HUD Look (line, best up to 52): Style, colours and opacity in one step.
+HUD_HUD_LOOK_D = 
+# 3 places, first Interface > HUD / HUD Look (value, best up to 13): Own
+WORD_OWN = 
+# Interface > HUD / HUD Look / Own (line, best up to 52): Own: your own style and colours.
+HUD_HUD_LOOK_VD_OWN = 
+# Interface > HUD / HUD Look (value, best up to 13): Clean
+HUD_HUD_LOOK_V_CLEAN = 
+# Interface > HUD / HUD Look / Clean (line, best up to 52): Clean: a flat plus, cyan and silver.
+HUD_HUD_LOOK_VD_CLEAN = 
+# 2 places, first Interface > HUD / HUD Look (value, best up to 13): Classic
+WORD_CLASSIC = 
+# Interface > HUD / HUD Look / Classic (line, best up to 52): Classic: green glass, the old belt colours.
+HUD_HUD_LOOK_VD_CLASSIC = 
+# Interface > HUD / HUD Look / Blood (line, best up to 52): Blood: red glass with a gold ring.
+HUD_HUD_LOOK_VD_BLOOD = 
+# Interface > HUD / HUD Look (value, best up to 13): Night
+HUD_HUD_LOOK_V_NIGHT = 
+# Interface > HUD / HUD Look / Night (line, best up to 52): Night: dim cyan glass for dark rooms.
+HUD_HUD_LOOK_VD_NIGHT = 
+# Interface > HUD / HUD Style (label, best up to 18): HUD Style
+HUD_HUD_STYLE_L = 
+# Interface > HUD / HUD Style (line, best up to 52): Who draws your health, charge and curse.
+HUD_HUD_STYLE_D = 
+# Interface > HUD / HUD Style / Stock (line, best up to 52): Stock: the game's own health gauge.
+HUD_HUD_STYLE_VD_STOCK = 
+# Interface > HUD / HUD Style (value, best up to 13): Glass
+HUD_HUD_STYLE_V_GLASS = 
+# Interface > HUD / HUD Style / Glass (line, best up to 52): Glass: a plus of liquid behind glass.
+HUD_HUD_STYLE_VD_GLASS = 
+# Interface > HUD / HUD Style (value, best up to 13): Grunge
+HUD_HUD_STYLE_V_GRUNGE = 
+# Interface > HUD / HUD Style / Grunge (line, best up to 52): Grunge: scratched blue steel with dried blood.
+HUD_HUD_STYLE_VD_GRUNGE = 
+# Interface > HUD / HUD Style (value, best up to 13): Abstract
+HUD_HUD_STYLE_V_ABSTRACT = 
+# Interface > HUD / HUD Style / Abstract (line, best up to 52): Abstract: a plus of stained-glass panes.
+HUD_HUD_STYLE_VD_ABSTRACT = 
+# Interface > HUD / HUD Style (value, best up to 13): Flat
+HUD_HUD_STYLE_V_FLAT = 
+# Interface > HUD / HUD Style / Flat (line, best up to 52): Flat: a plain plus, easy to read.
+HUD_HUD_STYLE_VD_FLAT = 
+# 2 places, first Interface > HUD / Colours (label, best up to 18): Colours
+WORD_COLOURS = 
+# Interface > HUD / Colours (line, best up to 52): The colours of the plus, the ring and the belt.
+HUD_COLOURS_D = 
+# Interface > HUD / Size (line, best up to 52): Size of the health plus and its rings.
+HUD_SIZE_D = 
+# Interface > HUD / Size / 100 % (line, best up to 52): 100 %: the usual size; 50 % to 200 %.
+HUD_SIZE_VD_100 = 
+# Interface > HUD / Opacity (line, best up to 52): How solid the HUD is.
+HUD_OPACITY_D = 
+# Interface > HUD / Opacity / 100 % (line, best up to 52): 100 %: solid; 10 %: barely there.
+HUD_OPACITY_VD_100 = 
+# Interface > HUD / Charge Ring (label, best up to 18): Charge Ring
+HUD_CHARGE_RING_L = 
+# Interface > HUD / Charge Ring (line, best up to 52): The ring for your charged attack.
+HUD_CHARGE_RING_D = 
+# 2 places, first Interface > HUD / Charge Ring / Off (line, best up to 52): Off: no ring.
+WORD_OFF_NO_RING = 
+# Interface > HUD / Charge Ring (value, best up to 13): Charging
+HUD_CHARGE_RING_V_CHARGING = 
+# Interface > HUD / Charge Ring / Charging (line, best up to 52): Charging: only while you charge.
+HUD_CHARGE_RING_VD_CHARGING = 
+# Interface > HUD / Charge Ring / On (line, best up to 52): On: the ring is always there.
+HUD_CHARGE_RING_VD_ON = 
+# Interface > HUD / Regen Effect (label, best up to 18): Regen Effect
+HUD_REGEN_EFFECT_L = 
+# Interface > HUD / Regen Effect (line, best up to 52): A drip on the plus while you heal.
+HUD_REGEN_EFFECT_D = 
+# Interface > HUD / Regen Effect / Off (line, best up to 52): Off: no drip.
+HUD_REGEN_EFFECT_VD_OFF = 
+# Interface > HUD / Regen Effect (value, best up to 13): Healing
+HUD_REGEN_EFFECT_V_HEALING = 
+# Interface > HUD / Regen Effect / Healing (line, best up to 52): Healing: it drips while you heal.
+HUD_REGEN_EFFECT_VD_HEALING = 
+# Interface > HUD / Regen Effect / On (line, best up to 52): On: it never stops.
+HUD_REGEN_EFFECT_VD_ON = 
+# Interface > HUD / Curse Meter (label, best up to 18): Curse Meter
+HUD_CURSE_METER_L = 
+# Interface > HUD / Curse Meter (line, best up to 52): A ring for Eileen's curse.
+HUD_CURSE_METER_D = 
+# Interface > HUD / Curse Meter (value, best up to 13): With Curse
+HUD_CURSE_METER_V_WITH_CURSE = 
+# Interface > HUD / Curse Meter / With Curse (line, best up to 52): With Curse: only while Eileen is cursed.
+HUD_CURSE_METER_VD_WITH_CURSE = 
+# Interface > HUD / Curse Meter / Always (line, best up to 52): Always: the ring is always there.
+HUD_CURSE_METER_VD_ALWAYS = 
+# Interface > HUD / Examine Icon (label, best up to 18): Examine Icon
+HUD_EXAMINE_ICON_L = 
+# Interface > HUD / Examine Icon (line, best up to 52): The examine icon in Room 302.
+HUD_EXAMINE_ICON_D = 
+# Interface > HUD / Examine Icon (value, best up to 13): Eye
+HUD_EXAMINE_ICON_V_EYE = 
+# Interface > HUD / Examine Icon / Eye (line, best up to 52): Eye: the game's own icon.
+HUD_EXAMINE_ICON_VD_EYE = 
+# Interface > HUD / Examine Icon (value, best up to 13): Hand
+HUD_EXAMINE_ICON_V_HAND = 
+# Interface > HUD / Examine Icon / Hand (line, best up to 52): Hand: a hand, clear of the health plus.
+HUD_EXAMINE_ICON_VD_HAND = 
+# Interface > HUD / Health Bars (line, best up to 52): Health bars for monsters, and their look.
+HUD_HEALTH_BARS_D = 
+# HUD > Colours / Health (label, best up to 18): Health
+HUDCOLOURS_HEALTH_L = 
+# HUD > Colours / Health (line, best up to 52): The colour of the health plus.
+HUDCOLOURS_HEALTH_D = 
+# 5 places, first HUD > Colours / Health (value, best up to 13): Gold
+WORD_GOLD = 
+# 5 places, first HUD > Colours / Health (value, best up to 13): Silver
+WORD_SILVER = 
+# HUD > Colours / Outline (line, best up to 52): The colour of the plus's outline.
+HUDCOLOURS_OUTLINE_D = 
+# HUD > Colours / Ring (label, best up to 18): Ring
+HUDCOLOURS_RING_L = 
+# HUD > Colours / Ring (line, best up to 52): The colour of the charge ring.
+HUDCOLOURS_RING_D = 
+# HUD > Colours / Belt Colours (label, best up to 18): Belt Colours
+HUDCOLOURS_BELT_COLOURS_L = 
+# HUD > Colours / Belt Colours (line, best up to 52): The colour of the belt's cursor.
+HUDCOLOURS_BELT_COLOURS_D = 
+# HUD > Colours / Belt Colours / Stock (line, best up to 52): Stock: the game's own cursor colour.
+HUDCOLOURS_BELT_COLOURS_VD_STOCK = 
+# HUD > Colours / Belt Colours / By Type (line, best up to 52): By Type: a colour for weapons, one for items.
+HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE = 
+# HUD > Colours / Weapon Cursor (label, best up to 18): Weapon Cursor
+HUDCOLOURS_WEAPON_CURSOR_L = 
+# HUD > Colours / Weapon Cursor (line, best up to 52): The belt cursor on a weapon.
+HUDCOLOURS_WEAPON_CURSOR_D = 
+# 2 places, first HUD > Colours / Weapon Cursor / Own (line, best up to 52): Own: the colour you wrote in the ini.
+WORD_OWN_THE_COLOUR_YOU_WROTE_IN_THE_INI = 
+# HUD > Colours / Item Cursor (label, best up to 18): Item Cursor
+HUDCOLOURS_ITEM_CURSOR_L = 
+# HUD > Colours / Item Cursor (line, best up to 52): The belt cursor on an item.
+HUDCOLOURS_ITEM_CURSOR_D = 
+# Randomizer > Chances / Preset (label, best up to 18): Preset
+CHANCES_PRESET_L = 
+# Randomizer > Chances / Preset (line, best up to 52): Enter loads it; see the table.
+CHANCES_PRESET_D = 
+# Randomizer > Chances / Preset (value, best up to 13): Vanilla
+CHANCES_PRESET_V_VANILLA = 
+# Randomizer > Chances / Preset / Vanilla (line, best up to 52): Vanilla: the original: no drops, nobody follows.
+CHANCES_PRESET_VD_VANILLA = 
+# Randomizer > Chances / Preset (value, best up to 13): Generous
+CHANCES_PRESET_V_GENEROUS = 
+# Randomizer > Chances / Preset / Generous (line, best up to 52): Generous: 1 in 2 drops, better finds, more healing.
+CHANCES_PRESET_VD_GENEROUS = 
+# Randomizer > Chances / Preset (value, best up to 13): Casual
+CHANCES_PRESET_V_CASUAL = 
+# Randomizer > Chances / Preset / Casual (line, best up to 52): Casual: 1 in 4 drops; foes stay dead and give up.
+CHANCES_PRESET_VD_CASUAL = 
+# Randomizer > Chances / Preset / Classic (line, best up to 52): Classic: SH4 Refined's defaults, as shipped.
+CHANCES_PRESET_VD_CLASSIC = 
+# Randomizer > Chances / Preset (value, best up to 13): Scarce
+CHANCES_PRESET_V_SCARCE = 
+# Randomizer > Chances / Preset / Scarce (line, best up to 52): Scarce: 1 in 8 drops and less healing.
+CHANCES_PRESET_VD_SCARCE = 
+# Randomizer > Chances / Preset (value, best up to 13): Balanced
+CHANCES_PRESET_V_BALANCED = 
+# Randomizer > Chances / Preset / Balanced (line, best up to 52): Balanced: x2 enemies, the same drops from each.
+CHANCES_PRESET_VD_BALANCED = 
+# Randomizer > Chances / Preset (value, best up to 13): Hunted
+CHANCES_PRESET_V_HUNTED = 
+# Randomizer > Chances / Preset / Hunted (line, best up to 52): Hunted: x2 relentless enemies, back in every room.
+CHANCES_PRESET_VD_HUNTED = 
+# Randomizer > Chances / Preset (value, best up to 13): Haunted
+CHANCES_PRESET_V_HAUNTED = 
+# Randomizer > Chances / Preset / Haunted (line, best up to 52): Haunted: far more victims' ghosts; 1 in 8 drops.
+CHANCES_PRESET_VD_HAUNTED = 
+# Randomizer > Chances / Preset (value, best up to 13): Brutal
+CHANCES_PRESET_V_BRUTAL = 
+# Randomizer > Chances / Preset / Brutal (line, best up to 52): Brutal: x3 enemies, more ghosts, poor finds, 1 in 8.
+CHANCES_PRESET_VD_BRUTAL = 
+# Randomizer > Chances / Preset (value, best up to 13): Nightmare
+CHANCES_PRESET_V_NIGHTMARE = 
+# Randomizer > Chances / Preset / Nightmare (line, best up to 52): Nightmare: x4 random foes, mostly ghosts; 1 in 16.
+CHANCES_PRESET_VD_NIGHTMARE = 
+# 2 places, first Randomizer > Chances / Enemy Drops (label, best up to 18): Enemy Drops
+WORD_ENEMY_DROPS = 
+# Randomizer > Chances / Enemy Drops (line, best up to 52): What a kill leaves, how often.
+CHANCES_ENEMY_DROPS_D = 
+# 2 places, first Randomizer > Chances / Item Rarity (label, best up to 18): Item Rarity
+WORD_ITEM_RARITY = 
+# Randomizer > Chances / Item Rarity (line, best up to 52): Each item's rarity and share.
+CHANCES_ITEM_RARITY_D = 
+# 2 places, first Randomizer > Chances / Item Spawns (label, best up to 18): Item Spawns
+WORD_ITEM_SPAWNS = 
+# Randomizer > Chances / Item Spawns (line, best up to 52): What a pickup spot becomes.
+CHANCES_ITEM_SPAWNS_D = 
+# 2 places, first Randomizer > Chances / Enemy Spawns (label, best up to 18): Enemy Spawns
+WORD_ENEMY_SPAWNS = 
+# Randomizer > Chances / Enemy Spawns (line, best up to 52): What a monster becomes.
+CHANCES_ENEMY_SPAWNS_D = 
+# Chances > Enemy Drops / Drop Rate (label, best up to 18): Drop Rate
+DROPS_DROP_RATE_L = 
+# Chances > Enemy Drops / Drop Rate (line, best up to 52): Whether kills leave items.
+DROPS_DROP_RATE_D = 
+# Chances > Enemy Drops / Drop Rate / Off (line, best up to 52): Off: kills leave nothing.
+DROPS_DROP_RATE_VD_OFF = 
+# Chances > Enemy Drops / Drop Rate / x0.25 (line, best up to 52): x0.25: a quarter of the chances here.
+DROPS_DROP_RATE_VD_X0_25 = 
+# Chances > Enemy Drops / Drop Rate / x0.5 (line, best up to 52): x0.5: half the chances here.
+DROPS_DROP_RATE_VD_X0_5 = 
+# Chances > Enemy Drops / Drop Rate / x1 (line, best up to 52): x1: the chances as set here.
+DROPS_DROP_RATE_VD_X1 = 
+# Chances > Enemy Drops / Drop Rate / x2 (line, best up to 52): x2: twice the chances here.
+DROPS_DROP_RATE_VD_X2 = 
+# Chances > Enemy Drops / Enemy (line, best up to 52): The enemy whose drops you edit.
+DROPS_ENEMY_D = 
+# 2 places, first Chances > Enemy Drops / Rarity (label, best up to 18): Rarity
+WORD_RARITY = 
+# Chances > Enemy Drops / Rarity (line, best up to 52): Which rarity's chance you edit.
+DROPS_RARITY_D = 
+# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Common
+WORD_COMMON = 
+# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Uncommon
+WORD_UNCOMMON = 
+# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Rare
+WORD_RARE = 
+# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Legendary
+WORD_LEGENDARY = 
+# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Mythic
+WORD_MYTHIC = 
+# 2 places, first Chances > Enemy Drops / Chance (label, best up to 18): Chance
+WORD_CHANCE = 
+# Chances > Enemy Drops / Chance (line, best up to 52): This enemy's chance per kill.
+DROPS_CHANCE_D = 
+# 4 places, first Chances > Enemy Drops / Graph (label, best up to 18): Graph
+WORD_GRAPH = 
+# Chances > Enemy Drops / Graph (line, best up to 52): How the drops are drawn.
+DROPS_GRAPH_D = 
+# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Bars
+WORD_BARS = 
+# 3 places, first Chances > Enemy Drops / Graph / Bars (line, best up to 52): Bars: one bar for each item.
+WORD_BARS_ONE_BAR_FOR_EACH_ITEM = 
+# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Pie
+WORD_PIE = 
+# Chances > Enemy Drops / Graph / Pie (line, best up to 52): Pie: slices of its drops.
+DROPS_GRAPH_VD_PIE = 
+# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Strip
+WORD_STRIP = 
+# Chances > Enemy Drops / Graph / Strip (line, best up to 52): Strip: the drops in one strip.
+DROPS_GRAPH_VD_STRIP = 
+# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Tiles
+WORD_TILES = 
+# Chances > Enemy Drops / Graph / Tiles (line, best up to 52): Tiles: a grid of everything.
+DROPS_GRAPH_VD_TILES = 
+# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Odds
+WORD_ODDS = 
+# Chances > Enemy Drops / Graph / Odds (line, best up to 52): Odds: a list of one kill in N.
+DROPS_GRAPH_VD_ODDS = 
+# 2 places, first Chances > Enemy Drops / Fine Tune (label, best up to 18): Fine Tune
+WORD_FINE_TUNE = 
+# Chances > Enemy Drops / Fine Tune (line, best up to 52): Pin single items. Beats Rarity and Drops.
+DROPS_FINE_TUNE_D = 
+# Enemy Drops > Fine Tune / Enemy (line, best up to 52): The enemy to tune. Enemy Drops picks it too.
+FINETUNE_ENEMY_D = 
+# Enemy Drops > Fine Tune / Item Filter (label, best up to 18): Item Filter
+FINETUNE_ITEM_FILTER_L = 
+# Enemy Drops > Fine Tune / Item Filter (line, best up to 52): Which items the Item row steps through.
+FINETUNE_ITEM_FILTER_D = 
+# Enemy Drops > Fine Tune / Item Filter (value, best up to 13): All Items
+FINETUNE_ITEM_FILTER_V_ALL_ITEMS = 
+# Enemy Drops > Fine Tune / Item Filter / All Items (line, best up to 52): All Items: all 34 items.
+FINETUNE_ITEM_FILTER_VD_ALL_ITEMS = 
+# Enemy Drops > Fine Tune / Item Filter (value, best up to 13): Can Drop
+FINETUNE_ITEM_FILTER_V_CAN_DROP = 
+# Enemy Drops > Fine Tune / Item Filter / Can Drop (line, best up to 52): Can Drop: only items that can drop now.
+FINETUNE_ITEM_FILTER_VD_CAN_DROP = 
+# Enemy Drops > Fine Tune / Item Filter (value, best up to 13): Can't Drop
+FINETUNE_ITEM_FILTER_V_CAN_T_DROP = 
+# Enemy Drops > Fine Tune / Item Filter / Can't Drop (line, best up to 52): Can't Drop: only items that can't drop now.
+FINETUNE_ITEM_FILTER_VD_CAN_T_DROP = 
+# 3 places, first Enemy Drops > Fine Tune / Item (label, best up to 18): Item
+WORD_ITEM = 
+# Enemy Drops > Fine Tune / Item (line, best up to 52): The item to pin.
+FINETUNE_ITEM_D = 
+# Enemy Drops > Fine Tune / Chance (line, best up to 52): Its chance per kill, over rarity. * = yours.
+FINETUNE_CHANCE_D = 
+# Enemy Drops > Fine Tune / Reset Item (label, best up to 18): Reset Item
+FINETUNE_RESET_ITEM_L = 
+# Enemy Drops > Fine Tune / Reset Item (line, best up to 52): Back to its rarity's chance for this enemy.
+FINETUNE_RESET_ITEM_D = 
+# Enemy Drops > Fine Tune / Tuning (label, best up to 18): Tuning
+FINETUNE_TUNING_L = 
+# Enemy Drops > Fine Tune / Tuning (line, best up to 52): Copy this enemy's tuning, paste it elsewhere.
+FINETUNE_TUNING_D = 
+# Enemy Drops > Fine Tune / Tuning / Copy (line, best up to 52): Copy: Enter keeps this enemy's tuning.
+FINETUNE_TUNING_VD_COPY = 
+# Enemy Drops > Fine Tune / Tuning (value, best up to 13): Paste Here
+FINETUNE_TUNING_V_PASTE_HERE = 
+# Enemy Drops > Fine Tune / Tuning / Paste Here (line, best up to 52): Paste Here: Enter gives it to this enemy.
+FINETUNE_TUNING_VD_PASTE_HERE = 
+# Enemy Drops > Fine Tune / Tuning (value, best up to 15): Paste to Family
+FINETUNE_TUNING_V_PASTE_TO_FAMILY = 
+# Enemy Drops > Fine Tune / Tuning / Paste to Family (line, best up to 52): Paste to Family: Enter twice, to its class.
+FINETUNE_TUNING_VD_PASTE_TO_FAMILY = 
+# Enemy Drops > Fine Tune / Reset This Enemy (label, best up to 18): Reset This Enemy
+FINETUNE_RESET_THIS_ENEMY_L = 
+# Enemy Drops > Fine Tune / Reset This Enemy (line, best up to 52): All its numbers and chances to default. Asks twice.
+FINETUNE_RESET_THIS_ENEMY_D = 
+# Chances > Item Rarity / Item (line, best up to 52): The item you edit.
+RARITY_ITEM_D = 
+# Chances > Item Rarity / Rarity (line, best up to 52): Which enemy chance drops it.
+RARITY_RARITY_D = 
+# Chances > Item Rarity / Rarity (value, best up to 13): Any Kill
+RARITY_RARITY_V_ANY_KILL = 
+# 3 places, first Chances > Item Rarity / Share (label, best up to 18): Share
+WORD_SHARE = 
+# Chances > Item Rarity / Share (line, best up to 52): Its part of its rarity's chance per kill.
+RARITY_SHARE_D = 
+# 2 places, first Chances > Item Rarity / All Weapons (label, best up to 18): All Weapons
+WORD_ALL_WEAPONS = 
+# Chances > Item Rarity / All Weapons (line, best up to 52): The weapons' chance per average kill, together.
+RARITY_ALL_WEAPONS_D = 
+# Chances > Item Rarity / Graph (line, best up to 52): How the items are drawn.
+RARITY_GRAPH_D = 
+# Chances > Item Rarity / Graph / Pie (line, best up to 52): Pie: all enemies averaged. One enemy: Enemy Drops.
+RARITY_GRAPH_VD_PIE = 
+# Chances > Item Rarity / Graph / Strip (line, best up to 52): Strip: all drops in one strip.
+RARITY_GRAPH_VD_STRIP = 
+# 2 places, first Chances > Item Rarity / Graph / Tiles (line, best up to 52): Tiles: one tile for each item.
+WORD_TILES_ONE_TILE_FOR_EACH_ITEM = 
+# Chances > Item Rarity / Graph / Odds (line, best up to 52): Odds: a list of one drop in N.
+RARITY_GRAPH_VD_ODDS = 
+# 3 places, first Chances > Item Rarity / Reset This Page (label, best up to 18): Reset This Page
+WORD_RESET_THIS_PAGE = 
+# Chances > Item Rarity / Reset This Page (line, best up to 52): Back to the default rarities.
+RARITY_RESET_THIS_PAGE_D = 
+# Chances > Item Spawns / Item (line, best up to 52): The item whose share you edit.
+ITEMSPAWNS_ITEM_D = 
+# Chances > Item Spawns / Share (line, best up to 52): Its share of every item picked.
+ITEMSPAWNS_SHARE_D = 
+# Chances > Item Spawns / All Weapons (line, best up to 52): The 25 weapons' part, together.
+ITEMSPAWNS_ALL_WEAPONS_D = 
+# 2 places, first Chances > Item Spawns / Graph (line, best up to 52): How the shares are drawn.
+WORD_HOW_THE_SHARES_ARE_DRAWN = 
+# 2 places, first Chances > Item Spawns / Graph / Pie (line, best up to 52): Pie: slices of the list.
+WORD_PIE_SLICES_OF_THE_LIST = 
+# 2 places, first Chances > Item Spawns / Graph / Strip (line, best up to 52): Strip: shares in one strip.
+WORD_STRIP_SHARES_IN_ONE_STRIP = 
+# 2 places, first Chances > Item Spawns / Graph / Odds (line, best up to 52): Odds: a list of one pick in N.
+WORD_ODDS_A_LIST_OF_ONE_PICK_IN_N = 
+# 2 places, first Chances > Item Spawns / Reset This Page (line, best up to 52): Back to the default shares.
+WORD_BACK_TO_THE_DEFAULT_SHARES = 
+# Chances > Enemy Spawns / Enemy (line, best up to 52): The enemy whose share you edit.
+ENEMYSPAWNS_ENEMY_D = 
+# Chances > Enemy Spawns / Share (line, best up to 52): Its share of every spawn.
+ENEMYSPAWNS_SHARE_D = 
+# Chances > Enemy Spawns / All Victims (label, best up to 18): All Victims
+ENEMYSPAWNS_ALL_VICTIMS_L = 
+# Chances > Enemy Spawns / All Victims (line, best up to 78): Victims' part of all spawns, with Cynthia, Jasper, Andrew, Richard and Walter.
+ENEMYSPAWNS_ALL_VICTIMS_D = 
+# Chances > Enemy Spawns / Ghosts Appear (label, best up to 18): Ghosts Appear
+ENEMYSPAWNS_GHOSTS_APPEAR_L = 
+# Chances > Enemy Spawns / Ghosts Appear (line, best up to 52): When these ghosts can appear.
+ENEMYSPAWNS_GHOSTS_APPEAR_D = 
+# Chances > Enemy Spawns / Ghosts Appear (value, best up to 13): Story
+ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY = 
+# Chances > Enemy Spawns / Ghosts Appear / Story (line, best up to 52): Story: after their story death.
+ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY = 
+# Chances > Enemy Spawns / Ghosts Appear (value, best up to 13): Any Time
+ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME = 
+# Chances > Enemy Spawns / Ghosts Appear / Any Time (line, best up to 52): Any Time: also before they die, Andrew too.
+ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME = 
+# Chances > Enemy Spawns / Graph / Bars (line, best up to 52): Bars: one bar for each enemy.
+ENEMYSPAWNS_GRAPH_VD_BARS = 
+# Chances > Enemy Spawns / Graph / Tiles (line, best up to 52): Tiles: one tile for each enemy.
+ENEMYSPAWNS_GRAPH_VD_TILES = 
+# Options, several pages (title, best up to 28): Display
+T_DISPLAY = 
+# Options, several pages (title, best up to 28): Controls
+T_CONTROLS = 
+# Options, several pages (title, best up to 28): Interface
+T_INTERFACE = 
+# Options, several pages (title, best up to 28): Presentation
+T_PRESENTATION = 
+# Options, several pages (title, best up to 28): Gameplay
+T_GAMEPLAY = 
+# Options, several pages (title, best up to 28): Effects
+T_EFFECTS = 
+# Options, several pages (title, best up to 28): Sound
+T_SOUND = 
+# Options, several pages (label, best up to 18): Back
+WORD_BACK = 
+# Options, several pages (line, best up to 52): Back to Display.
+BACK_DISPLAY = 
+# Options, several pages (line, best up to 52): Back to Interface.
+BACK_INTERFACE = 
+# Options, several pages (line, best up to 52): Back to Presentation.
+BACK_PRESENTATION = 
+# Options, several pages (line, best up to 52): Back to Gameplay.
+BACK_GAMEPLAY = 
+# Options, several pages (label, best up to 18): 3rd Person FOV
+L_FOV_3RD = 
+# Options, several pages (label, best up to 18): 1st Person FOV
+L_FOV_1ST = 
+# Options, several pages (label, best up to 18): Grain Strength
+L_GRAIN_STRENGTH = 
+# Options, several pages (line, best up to 52): Off: no subtitles. Enter: their look.
+COMBO_SUB_OFF = 
+# Options, several pages (line, best up to 52): On: subtitles in scenes and talk. Enter: their look.
+COMBO_SUB_ON = 
+# Options, several pages (line, best up to 52): Grain on or off. Enter: the Effects page.
+COMBO_GRAIN = 
+# Options, several pages (line, best up to 52): Real-time shadows on or off. Enter: edge, darkness.
+COMBO_SHADOWS = 
+# Options, several pages (added sentence, best up to 52): Enter: the Sound page.
+SND_ENTER = 
+# Options, several pages (added sentence, best up to 52): Settings: pause > Extra Menu > Camera.
+CAM_SETTINGS = 
+# Options, several pages (line, best up to 52): Not available in this game. See SH4Refined.log.
+NA_GAME = 
+# Options, several pages (line, best up to 52): Not available this session. See SH4Refined.log.
+NA_SESSION = 
+# Options, several pages (line, best up to 52): Off this session. See SH4Refined.log.
+OFF_SESSION = 
+# Options, several pages (line, best up to 52): The game's own steep pan.
+SND_PAN_STOCK = 
+# Options, several pages (line, best up to 52): The game's own steep pan. See SH4Refined.log.
+SND_PAN_NA = 
+# Options, several pages (line, best up to 52): No width with the game's own pan.
+SND_WIDTH_STOCK = 
+# Options, several pages (line, best up to 52): No reverb on this sound device. See SH4Refined.log.
+SND_REV_NOPROBE = 
+# Options, several pages (line, best up to 52): New sound device: restart the game to use it.
+SND_DEVICE_NEW = 
+# Options, several pages (line, best up to 52): Default: Windows' default, now %s.
+#   the marks: the sound device
+SNDDEV_NOW = 
+# Options, several pages (line, best up to 52): Default: Windows' default when the game starts.
+SNDDEV_START = 
+# Options, several pages (line, best up to 52): %s: Next start.
+#   the marks: the sound device
+SNDDEV_NEXT = 
+# Options, several pages (line, best up to 52): %s: not connected; sound on Windows' default.
+#   the marks: the sound device
+SNDDEV_ABSENT = 
+# Options, several pages (line, best up to 52): %s: could not be opened. See SH4Refined.log.
+#   the marks: the sound device
+SNDDEV_FAILED = 
+# Options, several pages (line, best up to 52): Font not loaded: stock shown. See SH4Refined.log.
+FONT_MISSING = 
+# Options, several pages (line, best up to 52): HD font failed: next start. See SH4Refined.log.
+FONT_FAILED = 
+# Options, several pages (line, best up to 52): 16-bit Direct3D 11: more lag, AMD only. Next start.
+REND_16BIT = 
+# Options, several pages (line, best up to 52): An SH4 Graphics Plus renderer. Next start.
+REND_OTHER = 
+# Options, several pages (line, best up to 52): A Graphics Plus test renderer. Next start.
+REND_TEST = 
+# Options, several pages (line, best up to 52): 60: a smoother picture; the game stays at 30.
+FPS_60_FM1 = 
+# Options, several pages (line, best up to 52): Playable Eileen sets these for now.
+R302_FOLDER_PE = 
+# 2 places, first Options, several pages (line, best up to 52): Not available. See SH4Refined.log.
+WORD_NOT_AVAILABLE_SEE_SH4REFINED_LOG = 
+# Options, several pages (line, best up to 52): Needs Playable Eileen 1.26 or later.
+HB_NEEDS_PE = 
+# Options, several pages (line, best up to 52): Off in Playable Eileen's ini: [Room302] HandOver.
+HB_HANDOVER = 
+# Options, several pages (line, best up to 52): Needs a newer Playable Eileen.
+EB_OLD_PE = 
+# Options, several pages (line, best up to 52): Playable Eileen does this itself.
+EB_PE_DOES = 
+# Options, several pages (line, best up to 52): Playable Eileen's camera menu has it.
+CAM_PE = 
+# Options, several pages (line, best up to 52): Playable Eileen heals after %d seconds unhurt.
+#   the marks: a number
+REGEN_PE_LEGACY = 
+# Options, several pages (line, best up to 52): Portal: fade in; ghosts rise from a blood portal.
+FADEIN_V_VORTEX = 
+# Options, several pages (line, best up to 52): On: behind the enemy you face, %g seconds apart.
+#   the marks: a number
+TELEPORT_ON_CD = 
+# Options, several pages (line, best up to 52): Off: the cheat table's randomizer is on.
+RANDO_CT = 
+# Options, several pages (line, best up to 52): Not with this Filter.
+PP_NOT_FILTER = 
+# Options, several pages (line, best up to 52): Not with Spirit Vision.
+PP_NOT_SPIRIT = 
+# Options, several pages (line, best up to 52): Not available: the game's reset code is not stock.
+PP_NORESET = 
+# Options, several pages (line, best up to 52): The shadows' edge: Stock or Soft.
+SHD_EDGE_NOPREVIEW = 
+# Options, several pages (line, best up to 52): Off this session: Stock. See SH4Refined.log.
+SHD_EDGE_FAILED = 
+# Options, several pages (line, best up to 52): How dark shadows are.
+SHD_DARK_NOPREVIEW = 
+# Options, several pages (added sentence, best up to 52): Press F%d in play for a new preview.
+#   the marks: the number of the F key
+FILTER_F7 = 
+# Options, several pages (line, best up to 52): On: any angle (Eileen keeps her own speed).
+OMNI_PE = 
+# Options, several pages (line, best up to 52): Movement is not on a stick: no effect.
+OMNI_BIND = 
+# Options, several pages (line, best up to 52): The stick could not be read: no effect.
+OMNI_NOSRC = 
+# Options, several pages (line, best up to 52): Back to Controls.
+BACK_CONTROLS = 
+# Options, several pages (line, best up to 52): Back to Effects.
+BACK_EFFECTS = 
+# Options, several pages (line, best up to 52): Back to Camera.
+BACK_CAMERA = 
+# Options, several pages (line, best up to 52): Back to Room 302.
+BACK_ROOM_302 = 
+# Options, several pages (line, best up to 52): The pause list, the menu font and the start-up.
+MENUS_D = 
+# Options, several pages (line, best up to 52): Grain on or off. Settings: Effects > Film Grain.
+GRAIN_SWITCH_D = 
+# Options, several pages (line, best up to 52): Real-time shadows. Settings: Effects > Shadows.
+SHADOWS_SWITCH_D = 
+# Options, several pages (label, best up to 18): Blur Strength
+L_BLUR_STRENGTH = 
+# Options, several pages (line, best up to 52): On: no picture file; Refined's own scene.
+PV_STOCK_NOFILE = 
+# Options, several pages (line, best up to 52): High: special filters use High or Ultra.
+FS_FLOOR_HIGH = 
+# Options, several pages (line, best up to 52): On: your picture; hold F%d for the shipped one.
+#   the marks: the number of the F key
+PV_STOCK_MINE = 
+# Options, several pages (line, best up to 52): On: your own picture, also in a pause.
+PV_STOCK_MINE_NOKEY = 
+# Options, several pages (line, best up to 52): On: the shipped picture; press F%d for yours.
+#   the marks: the number of the F key
+PV_STOCK_SHIPPED = 
+# Options, several pages (line, best up to 52): On: the shipped picture, also in a pause.
+PV_STOCK_SHIPPED_NOKEY = 
+# Options, several pages (line, best up to 52): Live: your picture; a pause shows its scene.
+PV_LIVE_MINE = 
+# Options, several pages (line, best up to 52): Only one monitor is connected now.
+MON_ONE = 
+# Options, several pages (line, best up to 52): %s: %s, or both strafe buttons together.
+#   the marks: 1 the vision (a menu word), 2 the key
+SK_ON_KEYPAD = 
+# Options, several pages (line, best up to 52): %s: the %s key only.
+#   the marks: 1 the vision (a menu word), 2 the key
+SK_ON_KEY = 
+# Options, several pages (line, best up to 52): %s: both strafe buttons together.
+#   the marks: the vision (a menu word)
+SK_ON_PAD = 
+# Options, several pages (line, best up to 52): %s: no key or buttons set. See SH4Refined.log.
+#   the marks: the vision (a menu word)
+SK_ON_NONE = 
+# Options, several pages (line, best up to 52): Needs Toggle Vision on.
+SK_NEEDS_KEY = 
+# Options, several pages (line, best up to 52): Not available this start. See SH4Refined.log.
+DISPLAY_MENU_SIDES_GREY = 
+# Options, several pages (title, best up to 28): Spirit Key
+T_SPIRITKEY = 
+# Options, several pages (line, best up to 52): Back to Powers.
+BACK_POWERS = 
+# Options, several pages (title, best up to 28): Item Types
+T_ITEM_TYPES = 
+# Options, several pages (title, best up to 28): Enemy Types
+T_ENEMY_TYPES = 
+# Options, several pages (title, best up to 28): Supply Weights
+T_SUPPLY_WEIGHTS = 
+# Options, several pages (title, best up to 28): Supplies
+T_SUPPLIES = 
+# Options, several pages (title, best up to 28): Melee
+T_MELEE = 
+# Options, several pages (title, best up to 28): Long Clubs
+T_LONG_CLUBS = 
+# Options, several pages (title, best up to 28): Short Clubs
+T_SHORT_CLUBS = 
+# Options, several pages (title, best up to 28): Others
+T_OTHERS = 
+# Options, several pages (title, best up to 28): Story Ghosts
+T_STORY_GHOSTS = 
+# Options, several pages (line, best up to 52): Back to Randomizer.
+BACK_RANDOMIZER = 
+# Options, several pages (line, best up to 52): Back to Item Types.
+BACK_ITEM_TYPES = 
+# Options, several pages (line, best up to 52): Back to Enemy Types.
+BACK_ENEMY_TYPES = 
+# Options, several pages (line, best up to 52): Back to Items.
+BACK_ITEMS = 
+# Options, several pages (line, best up to 52): Back to Supply Weights.
+BACK_SUPPLY_WEIGHTS = 
+# Options, several pages (line, best up to 52): Back to Sound.
+BACK_SOUND = 
+# Options, several pages (line, best up to 52): Needs Your Content on.
+YCONTENT_YOUR_CHEATS_GREY = 
+# Options, several pages (line, best up to 52): Needs Items on.
+WTW_ITEMS_OFF = 
+# Options, several pages (line, best up to 52): Needs Enemies on.
+WTW_ENEMIES_OFF = 
+# Options, several pages (line, best up to 52): Needs Drop Rate on.
+WTW_SUPPLY_OFF = 
+# Options, several pages (line, best up to 52): Already yours.
+WTW_OWNED = 
+# Options, several pages (line, best up to 52): Its model is in too few rooms.
+WTW_NEVER_LOOSE = 
+# Options, several pages (line, best up to 52): No pickup script for it.
+WTW_NEVER_DROPS = 
+# Options, several pages (line, best up to 52): Drops once you own the pistol.
+WTW_NEED_PISTOL = 
+# Options, several pages (line, best up to 52): Drops once you own the revolver.
+WTW_NEED_REVOLVER = 
+# Options, several pages (line, best up to 52): Needs the Gum Head crash fix.
+WTW_CRASH_GUARD = 
+# Options, several pages (line, best up to 52): At least one must stay above 0 %.
+WTW_ONE_ON = 
+# Options, several pages (line, best up to 52): Out in One Weapon games.
+WTW_ONE_WEAPON = 
+# Options, several pages (line, best up to 52): Not placed anywhere yet.
+WTW_NO_ROOM = 
+# Options, several pages (line, best up to 52): Not found in this world.
+WTW_WORLD = 
+# Options, several pages (line, best up to 52): Its model isn't loaded here.
+WTW_NOT_LOADED = 
+# Options, several pages (line, best up to 52): No pickup message for it yet.
+WTW_NO_TEXT = 
+# Options, several pages (line, best up to 52): Not before the bathroom pipe.
+WTW_PIPE = 
+# Options, several pages (line, best up to 52): Needs a Frame Rate above 30 in true frames.
+DISPLAY_FRAME_PACING_GREY = 
+# Options, several pages (line, best up to 52): Any Time: Jasper and Richard before they die.
+ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN = 
+# Options, several pages (line, best up to 52): Only for wide screens.
+WIDESCREEN_GREY_43 = 
+# Options, several pages (title, best up to 28): More Packs
+T_MORE_PACKS = 
+# Options, several pages (title, best up to 28): Presets
+T_PRESETS = 
+# Options, several pages (title, best up to 28): More Presets
+T_MORE_PRESETS = 
+# Options, several pages (line, best up to 52): Back to Custom Content.
+BACK_YOUR_CONTENT = 
+# Options, several pages (line, best up to 52): Back to Presets.
+BACK_PRESETS = 
+# Options, several pages (label, best up to 18): Off (folder)
+DY_OFF_FOLDER = 
+# Options, several pages (line, best up to 52): Back to More Packs.
+BACK_MORE_PACKS = 
+# Options, several pages (line, best up to 52): Back to Chances.
+BACK_CHANCES = 
+# Options, several pages (line, best up to 52): Back to Enemy Drops.
+BACK_ENEMY_DROPS = 
+# Options, several pages (line, best up to 52): Never dies.
+DROPS_COMMON_GREY = 
+# Options, several pages (title, best up to 28): Unused
+T_UNUSED = 
+# Options, several pages (line, best up to 52): Needs Fog on.
+DOF_FOG_GREY = 
+# Options, several pages (line, best up to 52): Not available in this room.
+DOF_FOG_NA_ROOM = 
+# Options, several pages (line, best up to 52): Only with Custom.
+DOF_FOG_CUSTOM = 
+# Options, several pages (line, best up to 52): PostEffects=0 in SH4Refined.ini.
+DARK_NOPOST = 
+# Options, several pages (line, best up to 52): Turn Darkness on first.
+DARK_FIRST = 
+# Options, several pages (line, best up to 52): Needs Lens Effect on.
+LENS_FIRST = 
+# Options, several pages (line, best up to 52): No item has this rarity.
+DROPS_CHANCE_GREY = 
+# Options, several pages (line, best up to 52): Ultra: locked for this special filter.
+FS_LOCKED_ULTRA = 
+# Options, several pages (line, best up to 52): Needs Health Bars on.
+HEALTHBARS_GREY = 
+# Options, several pages (line, best up to 52): Back to Environment.
+BACK_ENVIRONMENT = 
+# Options, several pages (line, best up to 52): Needs Mouse Camera on.
+STEERING_MOUSE_GREY = 
+# Options, several pages (line, best up to 52): Needs Obscure Victims on.
+ENEMIES_SEEN_IN_VISIONS_GREY = 
+# Options, several pages (line, best up to 52): Back to HUD.
+BACK_HUD = 
+# Options, several pages (line, best up to 52): Needs a HUD Style.
+HUD_GREY = 
+# Options, several pages (line, best up to 52): Belt Colours is Stock.
+HUDCOLOURS_BELT_GREY = 
+# Randomizer > Chances (notice, best up to 52): Its part of every drop.
+TEXT_ITS_PART_OF_EVERY_DROP = 
+# Randomizer > Chances (notice, best up to 52): Its part of its rarity's drops.
+TEXT_ITS_PART_OF_ITS_RARITY_S_DROPS = 
+# Pause menu (notice, best up to 52): No quick save
+WORD_NO_QUICK_SAVE = 
+# Pause menu (notice, best up to 52): Quick load not possible here
+WORD_QUICK_LOAD_NOT_POSSIBLE_HERE = 
+# Pause menu (value, best up to 13): Extra Menu
+TEXT_EXTRA_MENU = 
+# Pause menu (value, best up to 13): Floating Menu
+TEXT_FLOATING_MENU = 
+# Pause menu (value, best up to 15): Playable Eileen
+TEXT_PLAYABLE_EILEEN = 
+# Pause menu (value, best up to 13): Dress
+TEXT_DRESS = 
+# Pause menu (value, best up to 13): Nurse
+TEXT_NURSE = 
+# Pause menu (notice, best up to 52): Left / Right change it, saved at once.
+TEXT_LEFT_RIGHT_CHANGE_IT_SAVED_AT_ONCE = 
+# Pause menu (notice, best up to 52): The view follows when you resume.
+TEXT_THE_VIEW_FOLLOWS_WHEN_YOU_RESUME = 
+# Options (notice, best up to 52): How many shadows (turn Echo Doubles on first).
+TEXT_HOW_MANY_SHADOWS_TURN_ECHO_DOUBLES_ON_FIRST = 
+# HUD > Health Bars (notice, best up to 52): Without Playable Eileen this shows Companion.
+TEXT_WITHOUT_PLAYABLE_EILEEN_THIS_SHOWS_COMPANION = 
+# HUD > Health Bars (notice, best up to 52): Playable Eileen draws your ring (its pause menu).
+TEXT_PLAYABLE_EILEEN_DRAWS_YOUR_RING_ITS_PAUSE_MENU = 
+# HUD > Health Bars (notice, best up to 52): Companion ring; yours is in Playable Eileen's menu.
+TEXT_COMPANION_RING_YOURS_IS_IN_PLAYABLE_EILEEN_S_MEN = 
+# Map (value, best up to 13): Zoom in/out
+TEXT_ZOOM_IN_OUT = 
+# Map (value, best up to 13): To Scrap Book
+TEXT_TO_SCRAP_BOOK = 
+# Map (value, best up to 13): To Map
+TEXT_TO_MAP = 
+# Cheats (notice, best up to 52): This place cannot be kept
+WORD_THIS_PLACE_CANNOT_BE_KEPT = 
+# Cheats (notice, best up to 52): One thing at a time
+WORD_ONE_THING_AT_A_TIME = 
+# Cheats (notice, best up to 52): Belt is full
+TEXT_BELT_IS_FULL = 
+# Cheats (notice, best up to 52): Here it is
+TEXT_HERE_IT_IS = 
+# Cheats (notice, best up to 52): The chest opens
+TEXT_THE_CHEST_OPENS = 
+# Cheats (notice, best up to 52): On the way
+TEXT_ON_THE_WAY = 
+# Cheats (notice, best up to 52): Everybody falls
+TEXT_EVERYBODY_FALLS = 
+# Cheats (notice, best up to 52): Nobody here to defeat
+TEXT_NOBODY_HERE_TO_DEFEAT = 
+# Options (notice, best up to 52): Not right now
+WORD_NOT_RIGHT_NOW = 
+# Cheats (notice, best up to 52): No copy of the save was made
+TEXT_NO_COPY_OF_THE_SAVE_WAS_MADE = 
+# Cheats (notice, best up to 52): Unlocked. Save the game to keep them.
+TEXT_UNLOCKED_SAVE_THE_GAME_TO_KEEP_THEM = 
+# Cheats (notice, best up to 52): Refused: no copy of the save could be made
+TEXT_REFUSED_NO_COPY_OF_THE_SAVE_COULD_BE_MADE = 
+# Options (notice, best up to 52): A wall is in the way here
+TEXT_A_WALL_IS_IN_THE_WAY_HERE = 
+# Options (notice, best up to 52): Fly needs the shoulder camera.
+TEXT_FLY_NEEDS_THE_SHOULDER_CAMERA = 
+# Options (notice, best up to 52): Page 2 of your Toolbelt is not empty.
+TEXT_PAGE_2_OF_YOUR_TOOLBELT_IS_NOT_EMPTY = 
+# Options (notice, best up to 52): New tabs: Combat, Random, Fog, Sound.
+TEXT_NEW_TABS_COMBAT_RANDOM_FOG_SOUND = 
+# Options (notice, best up to 52): New seed: the next room is mixed anew.
+TEXT_NEW_SEED_THE_NEXT_ROOM_IS_MIXED_ANEW = 
+# Options (notice, best up to 52): Off in Pitch Black.
+TEXT_OFF_IN_PITCH_BLACK = 
+# Options, preview (notice, best up to 52): Preview picture not saved
+TEXT_PREVIEW_PICTURE_NOT_SAVED = 
+# Options, preview (notice, best up to 52): Preview picture saved (with its fog)
+TEXT_PREVIEW_PICTURE_SAVED_WITH_ITS_FOG = 
+# Options, preview (notice, best up to 52): Preview picture saved (with its blur)
+TEXT_PREVIEW_PICTURE_SAVED_WITH_ITS_BLUR = 
+# Options, preview (notice, best up to 52): Preview picture saved (Shadows Off)
+TEXT_PREVIEW_PICTURE_SAVED_SHADOWS_OFF = 
+# Options, preview (notice, best up to 52): Preview picture saved
+TEXT_PREVIEW_PICTURE_SAVED = 
+# Options, preview (notice, best up to 52): No picture of yours to remove
+TEXT_NO_PICTURE_OF_YOURS_TO_REMOVE = 
+# Options, preview (notice, best up to 52): Shipped preview picture back
+TEXT_SHIPPED_PREVIEW_PICTURE_BACK = 
+# Options, preview (notice, best up to 52): Your preview picture removed
+TEXT_YOUR_PREVIEW_PICTURE_REMOVED = 
+# Options, preview (notice, best up to 52): Not shown: this picture has its own blur.
+TEXT_NOT_SHOWN_THIS_PICTURE_HAS_ITS_OWN_BLUR = 
+# Options, preview (notice, best up to 52): Not shown: this picture has its own fog.
+TEXT_NOT_SHOWN_THIS_PICTURE_HAS_ITS_OWN_FOG = 
+# Options, preview (notice, best up to 52): Not shown: no depth was kept in this pause.
+TEXT_NOT_SHOWN_NO_DEPTH_WAS_KEPT_IN_THIS_PAUSE = 
+# Quick save (notice, best up to 52): Quick save not possible here
+TEXT_QUICK_SAVE_NOT_POSSIBLE_HERE = 
+# Quick save (notice, best up to 52): Quick save failed
+TEXT_QUICK_SAVE_FAILED = 
+# Quick save (notice, best up to 52): Quick saved
+TEXT_QUICK_SAVED = 
+# Quick save (notice, best up to 52): Quick loaded
+TEXT_QUICK_LOADED = 
+# Options (notice, best up to 52): Playable Eileen's own regeneration heals her now.
+TEXT_PLAYABLE_EILEEN_S_OWN_REGENERATION_HEALS_HER_NOW = 
+# Room 302 (notice, best up to 52): Playable Eileen does this for now.
+TEXT_PLAYABLE_EILEEN_DOES_THIS_FOR_NOW = 
+# Interface > Subtitles (value, best up to 13): Subtitle
+TEXT_SUBTITLE = 
+# Interface > Subtitles (value, best up to 14): Subtitles look
+TEXT_SUBTITLES_LOOK = 
+# Interface > Subtitles (notice, best up to 52): like this.
+TEXT_LIKE_THIS = 
+# Interface > Subtitles (notice, best up to 52): Subtitles look like this.
+TEXT_SUBTITLES_LOOK_LIKE_THIS = 
+# Cheats (notice, best up to 52): Not available in this game (see SH4Refined.log).
+TEXT_NOT_AVAILABLE_IN_THIS_GAME_SEE_SH4REFINED_LOG = 
+# Items (notice, best up to 52): It's broken. Discard?
+TEXT_IT_S_BROKEN_DISCARD = 
+# Map (notice, best up to 52): Press Scrap Book to switch
+TEXT_PRESS_SCRAP_BOOK_TO_SWITCH = 
+# Map (value, best up to 19): Press Map to switch
+TEXT_PRESS_MAP_TO_SWITCH = 
+# Options (notice, best up to 52): The menu is off: StyleModule is 0 in SH4Refined.ini
+TEXT_THE_MENU_IS_OFF_STYLEMODULE_IS_0_IN_SH4REFINED_I = 
+# Options (notice, best up to 52): The menu is off until you restart the game
+TEXT_THE_MENU_IS_OFF_UNTIL_YOU_RESTART_THE_GAME = 
+# Options (notice, best up to 52): Not during a scene
+TEXT_NOT_DURING_A_SCENE = 
+# Options (notice, best up to 52): Close the other menu first
+TEXT_CLOSE_THE_OTHER_MENU_FIRST = 
+# Options (notice, best up to 52): Not while the game runs an event
+TEXT_NOT_WHILE_THE_GAME_RUNS_AN_EVENT = 
+# Cheats (notice, best up to 52): Not in One Weapon Mode
+TEXT_NOT_IN_ONE_WEAPON_MODE = 
+# Cheats (notice, best up to 52): This room cannot be entered
+TEXT_THIS_ROOM_CANNOT_BE_ENTERED = 
+# Cheats (notice, best up to 52): Eileen cannot go there
+TEXT_EILEEN_CANNOT_GO_THERE = 
+# Cheats (notice, best up to 52): Not before Henry wakes up
+TEXT_NOT_BEFORE_HENRY_WAKES_UP = 
+# Cheats (notice, best up to 52): Not from here
+TEXT_NOT_FROM_HERE = 
+# Cheats (notice, best up to 52): You are here
+TEXT_YOU_ARE_HERE = 
+# Cheats (notice, best up to 52): No journey yet
+TEXT_NO_JOURNEY_YET = 
+# Cheats (notice, best up to 52): Not while they stand still
+TEXT_NOT_WHILE_THEY_STAND_STILL = 
+# Cheats (notice, best up to 52): They are falling
+TEXT_THEY_ARE_FALLING = 
+# Options (notice, best up to 52): Not in One Weapon Mode.
+TEXT_NOT_IN_ONE_WEAPON_MODE_2 = 
+# Interface / Menu Words (label, best up to 18): Menu Words
+INTERFACE_MENU_WORDS_L = 
+# Interface / Menu Words (line, best up to 52): The words of these menus, from a pack.
+INTERFACE_MENU_WORDS_D = 
+# Interface / Menu Words / English (line, best up to 52): English: SH4 Refined's own words.
+INTERFACE_MENU_WORDS_VD_ENGLISH = 
+# Options, several pages (line, best up to 52): Put refined.txt in a pack's text folder for more.
+WORDS_NONE_D = 
+# Options, several pages (line, best up to 52): This pack's words are missing: English is shown.
+WORDS_BAD_D = 
+# Options (notice, best up to 52): %s is your Filter
+#   the marks: the vision (a menu word)
+TEXT_IS_YOUR_FILTER = 
+# Options (notice, best up to 52): The vision rests: %d s
+#   the marks: seconds
+TEXT_THE_VISION_RESTS_S = 
+# Cheats (notice, best up to 52): Stopped after an error
+TEXT_STOPPED_AFTER_AN_ERROR = 
+# Cheats (notice, best up to 52): Not in a game
+TEXT_NOT_IN_A_GAME = 
+# Cheats (notice, best up to 52): Health is full
+TEXT_HEALTH_IS_FULL = 
+# Cheats (notice, best up to 52): Not here
+TEXT_NOT_HERE = 
+# Cheats (notice, best up to 52): Cynthia cannot go there
+TEXT_CYNTHIA_CANNOT_GO_THERE = 
+# Cheats (notice, best up to 52): Empty
+TEXT_EMPTY = 
+# Cheats (notice, best up to 52): something else is going on
+TEXT_SOMETHING_ELSE_IS_GOING_ON = 
+# Cheats (notice, best up to 52): the game is loading
+TEXT_THE_GAME_IS_LOADING = 
+# Cheats (notice, best up to 52): a menu is open
+TEXT_A_MENU_IS_OPEN = 
+# Cheats (notice, best up to 52): a scene is running
+TEXT_A_SCENE_IS_RUNNING = 
+# Cheats (notice, best up to 52): a scene or a door is busy
+TEXT_A_SCENE_OR_A_DOOR_IS_BUSY = 
+# Cheats (notice, best up to 52): the room is changing
+TEXT_THE_ROOM_IS_CHANGING = 
+# Cheats (notice, best up to 52): the game is ending
+TEXT_THE_GAME_IS_ENDING = 
+# Cheats (notice, best up to 52): you are dying
+TEXT_YOU_ARE_DYING = 
+# Cheats (notice, best up to 52): something is being used
+TEXT_SOMETHING_IS_BEING_USED = 
+# Cheats (notice, best up to 52): the story does not allow it yet
+TEXT_THE_STORY_DOES_NOT_ALLOW_IT_YET = 
+# Cheats (notice, best up to 52): the elevator is moving
+TEXT_THE_ELEVATOR_IS_MOVING = 
+# Cheats (notice, best up to 52): not in the final rooms
+TEXT_NOT_IN_THE_FINAL_ROOMS = 
+# Cheats (notice, best up to 52): not in the hole
+TEXT_NOT_IN_THE_HOLE = 
+# Cheats (notice, best up to 52): not in this fight
+TEXT_NOT_IN_THIS_FIGHT = 
+# Cheats (notice, best up to 52): not from this room
+TEXT_NOT_FROM_THIS_ROOM = 
+# Cheats (notice, best up to 52): stand still for a moment
+TEXT_STAND_STILL_FOR_A_MOMENT = 
+# Cheats (notice, best up to 52): step back from the view first
+TEXT_STEP_BACK_FROM_THE_VIEW_FIRST = 
+# Cheats (notice, best up to 52): the screen is fading
+TEXT_THE_SCREEN_IS_FADING = 
+# Cheats (notice, best up to 52): a message is showing
+TEXT_A_MESSAGE_IS_SHOWING = 
+# Cheats (notice, best up to 52): the item bar is moving
+TEXT_THE_ITEM_BAR_IS_MOVING = 
+# Cheats (notice, best up to 52): not from here
+TEXT_NOT_FROM_HERE_2 = 
+# Cheats (notice, best up to 52): another menu is busy
+TEXT_ANOTHER_MENU_IS_BUSY = 
+# Cheats (notice, best up to 52): the room has changed
+TEXT_THE_ROOM_HAS_CHANGED = 
+# Cheats (notice, best up to 52): not in a game
+TEXT_NOT_IN_A_GAME_2 = 
+# Cheats (notice, best up to 52): This place is empty
+TEXT_THIS_PLACE_IS_EMPTY = 
+# Cheats (notice, best up to 52): Not now
+TEXT_NOT_NOW = 
+# Cheats (notice, best up to 52): Waiting
+TEXT_WAITING = 
+# Cheats (notice, best up to 52): Copied: %s
+#   the marks: a file name
+TEXT_COPIED = 
+# Cheats (notice, best up to 52): Already unlocked
+TEXT_ALREADY_UNLOCKED = 
+# Cheats (notice, best up to 52): No save file yet
+TEXT_NO_SAVE_FILE_YET = 
+# Cheats (notice, best up to 52): 10 copies kept: delete one first
+TEXT_10_COPIES_KEPT_DELETE_ONE_FIRST = 
+# Gameplay > Difficulty (notice, best up to 52): Press Enter to set Easy (the save keeps it).
+TEXT_PRESS_ENTER_TO_SET_EASY_THE_SAVE_KEEPS_IT = 
+# Gameplay > Difficulty (notice, best up to 52): Press Enter to set Normal (the save keeps it).
+TEXT_PRESS_ENTER_TO_SET_NORMAL_THE_SAVE_KEEPS_IT = 
+# Gameplay > Difficulty (notice, best up to 52): Press Enter to set Hard (the save keeps it).
+TEXT_PRESS_ENTER_TO_SET_HARD_THE_SAVE_KEEPS_IT = 
+# Gameplay > Difficulty (notice, best up to 52): Only in a game: start or load one.
+TEXT_ONLY_IN_A_GAME_START_OR_LOAD_ONE = 
+# Gameplay > Difficulty (notice, best up to 52): Not available: see SH4Refined.log.
+TEXT_NOT_AVAILABLE_SEE_SH4REFINED_LOG = 
+# Gameplay > Difficulty (notice, best up to 52): The game's level is not Easy, Normal or Hard.
+TEXT_THE_GAME_S_LEVEL_IS_NOT_EASY_NORMAL_OR_HARD = 
+# Gameplay > Difficulty (notice, best up to 52): Damage and items now; enemy HP next room.
+TEXT_DAMAGE_AND_ITEMS_NOW_ENEMY_HP_NEXT_ROOM = 
+# Options (notice, best up to 52): Only in a game.
+TEXT_ONLY_IN_A_GAME = 
+# Options (notice, best up to 52): Place %d: %.48s
+#   the marks: 1 a number, 2 the place
+TEXT_PLACE = 
+# Cheats (notice, best up to 52): Subway World
+TEXT_SUBWAY_WORLD = 
+# Cheats (notice, best up to 52): Forest World
+TEXT_FOREST_WORLD = 
+# Cheats (notice, best up to 52): Water Prison World
+TEXT_WATER_PRISON_WORLD = 
+# Cheats (notice, best up to 52): Building World
+TEXT_BUILDING_WORLD = 
+# Cheats (notice, best up to 52): Apartment World
+TEXT_APARTMENT_WORLD = 
+# Cheats (notice, best up to 52): Hospital World
+TEXT_HOSPITAL_WORLD = 
+# Cheats (notice, best up to 52): Apartments, later
+TEXT_APARTMENTS_LATER = 
+# Cheats (notice, best up to 52): Final Battle
+TEXT_FINAL_BATTLE = 
+# Cheats (notice, best up to 52): Spiral Stairs
+TEXT_SPIRAL_STAIRS = 
+# Options (notice, best up to 52): Place %d is empty.
+#   the marks: a number
+TEXT_PLACE_IS_EMPTY = 
+# Camera (notice, best up to 52): Back to the Extra Menu.
+TEXT_BACK_TO_THE_EXTRA_MENU = 
+# Camera (value, best up to 13): Left 125
+TEXT_LEFT_125 = 
+# Camera (value, best up to 13): Left 100
+TEXT_LEFT_100 = 
+# Camera (value, best up to 13): Left 75
+TEXT_LEFT_75 = 
+# Camera (value, best up to 13): Left 50
+TEXT_LEFT_50 = 
+# Camera (value, best up to 13): Right 50
+TEXT_RIGHT_50 = 
+# Camera (value, best up to 13): Right 75
+TEXT_RIGHT_75 = 
+# Camera (value, best up to 13): Right 100
+TEXT_RIGHT_100 = 
+# Camera (value, best up to 13): Right 125
+TEXT_RIGHT_125 = 
+# Randomizer > Chances (value, best up to 13): Hummer
+TEXT_HUMMER = 
+# Randomizer > Chances (value, best up to 13): Sniffer
+TEXT_SNIFFER = 
+# Randomizer > Chances (value, best up to 13): Tough Sniffer
+TEXT_TOUGH_SNIFFER = 
+# Randomizer > Chances (value, best up to 13): Twin Victim
+TEXT_TWIN_VICTIM = 
+# Randomizer > Chances (value, best up to 13): Bottom
+TEXT_BOTTOM = 
+# Randomizer > Chances (value, best up to 13): Gum Head
+TEXT_GUM_HEAD = 
+# Randomizer > Chances (value, best up to 14): Thief Gum Head
+TEXT_THIEF_GUM_HEAD = 
+# Randomizer > Chances (value, best up to 13): Tremer
+TEXT_TREMER = 
+# Randomizer > Chances (value, best up to 13): Wheelchair
+TEXT_WHEELCHAIR = 
+# Randomizer > Chances (value, best up to 13): Whitestool
+TEXT_WHITESTOOL = 
+# Randomizer > Chances (value, best up to 13): Jimmy
+TEXT_JIMMY = 
+# Randomizer > Chances (value, best up to 13): Steve
+TEXT_STEVE = 
+# Randomizer > Chances (value, best up to 13): Eric
+TEXT_ERIC = 
+# Randomizer > Chances (value, best up to 13): Peter
+TEXT_PETER = 
+# Randomizer > Chances (value, best up to 13): Sharon
+TEXT_SHARON = 
+# Randomizer > Chances (value, best up to 13): Toby
+TEXT_TOBY = 
+# Randomizer > Chances (value, best up to 13): Cynthia
+TEXT_CYNTHIA = 
+# Randomizer > Chances (value, best up to 13): Jasper
+TEXT_JASPER = 
+# Randomizer > Chances (value, best up to 13): Andrew
+TEXT_ANDREW = 
+# Randomizer > Chances (value, best up to 13): Richard
+TEXT_RICHARD = 
+# Randomizer > Chances (value, best up to 13): Walter
+TEXT_WALTER = 
+# Randomizer > Chances (value, best up to 15): Nutrition Drink
+TEXT_NUTRITION_DRINK = 
+# Randomizer > Chances (value, best up to 13): Ampoule
+TEXT_AMPOULE = 
+# Randomizer > Chances (value, best up to 13): Medical Kit
+TEXT_MEDICAL_KIT = 
+# Randomizer > Chances (value, best up to 14): Pistol Bullets
+TEXT_PISTOL_BULLETS = 
+# Randomizer > Chances (value, best up to 16): Revolver Bullets
+TEXT_REVOLVER_BULLETS = 
+# Randomizer > Chances (value, best up to 14): Silver Bullets
+TEXT_SILVER_BULLETS = 
+# Randomizer > Chances (value, best up to 13): Holy Candle
+TEXT_HOLY_CANDLE = 
+# Randomizer > Chances (value, best up to 15): Saint Medallion
+TEXT_SAINT_MEDALLION = 
+# Randomizer > Chances (value, best up to 18): Sword of Obedience
+TEXT_SWORD_OF_OBEDIENCE = 
+# Randomizer > Chances (value, best up to 13): Steel Pipe
+TEXT_STEEL_PIPE = 
+# Randomizer > Chances (value, best up to 13): Cutter Knife
+TEXT_CUTTER_KNIFE = 
+# Randomizer > Chances (value, best up to 13): Aluminium Bat
+TEXT_ALUMINIUM_BAT = 
+# Randomizer > Chances (value, best up to 13): Wine Bottle
+TEXT_WINE_BOTTLE = 
+# Randomizer > Chances (value, best up to 13): Spade
+TEXT_SPADE = 
+# Randomizer > Chances (value, best up to 13): Rusty Axe
+TEXT_RUSTY_AXE = 
+# Randomizer > Chances (value, best up to 18): Pickaxe of Despair
+TEXT_PICKAXE_OF_DESPAIR = 
+# Randomizer > Chances (value, best up to 13): Chainsaw
+TEXT_CHAINSAW = 
+# Randomizer > Chances (value, best up to 13): Driver
+TEXT_DRIVER = 
+# Randomizer > Chances (value, best up to 13): 3-Wood
+TEXT_3_WOOD = 
+# Randomizer > Chances (value, best up to 13): 3-Iron
+TEXT_3_IRON = 
+# Randomizer > Chances (value, best up to 13): 4-Iron
+TEXT_4_IRON = 
+# Randomizer > Chances (value, best up to 13): 5-Iron
+TEXT_5_IRON = 
+# Randomizer > Chances (value, best up to 13): 6-Iron
+TEXT_6_IRON = 
+# Randomizer > Chances (value, best up to 13): 7-Iron
+TEXT_7_IRON = 
+# Randomizer > Chances (value, best up to 13): 8-Iron
+TEXT_8_IRON = 
+# Randomizer > Chances (value, best up to 13): 9-Iron
+TEXT_9_IRON = 
+# Randomizer > Chances (value, best up to 14): Pitching Wedge
+TEXT_PITCHING_WEDGE = 
+# Randomizer > Chances (value, best up to 13): Sand Wedge
+TEXT_SAND_WEDGE = 
+# Randomizer > Chances (value, best up to 13): Putter
+TEXT_PUTTER = 
+# Randomizer > Chances (value, best up to 13): Pistol
+TEXT_PISTOL = 
+# Randomizer > Chances (value, best up to 18): Richard's Revolver
+TEXT_RICHARD_S_REVOLVER = 
+# Randomizer > Chances (value, best up to 13): Stun Gun
+TEXT_STUN_GUN = 
+# Randomizer > Chances (value, best up to 13): Bug Spray
+TEXT_BUG_SPRAY = 
+# Randomizer > Chances (value, best up to 13): Torch
+TEXT_TORCH = 
+# Randomizer > Chances (value, best up to 13): %s (%d set)
+#   the marks: 1 the enemy (a menu word), 2 a number
+TEXT_SET = 
+# Randomizer > Chances (notice, best up to 52): Chances reset to the new defaults; old ini kept.
+TEXT_CHANCES_RESET_TO_THE_NEW_DEFAULTS_OLD_INI_KEPT = 
+# Randomizer > Chances (notice, best up to 52): Set %s to %s class.
+#   the marks: 1 the item, 2 the class (menu words)
+TEXT_SET_TO_CLASS = 
+# Randomizer > Chances (notice, best up to 52): No items set by hand.
+TEXT_NO_ITEMS_SET_BY_HAND = 
+# Randomizer > Chances (notice, best up to 52): 1 item set by hand.
+TEXT_1_ITEM_SET_BY_HAND = 
+# Randomizer > Chances (notice, best up to 52): %d items set by hand.
+#   the marks: a number
+TEXT_ITEMS_SET_BY_HAND = 
+# Randomizer > Chances (notice, best up to 52): Press Enter again to reset %s.
+#   the marks: the enemy (a menu word)
+TEXT_PRESS_ENTER_AGAIN_TO_RESET = 
+# Randomizer > Chances (notice, best up to 52): Drop Rate Off: no drops.
+TEXT_DROP_RATE_OFF_NO_DROPS = 
+# Randomizer > Chances (notice, best up to 52): At x%g: it never drops here.
+#   the marks: the drop rate
+TEXT_AT_X_IT_NEVER_DROPS_HERE = 
+# Randomizer > Chances (notice, best up to 52): Per kill: %s, 1 in %ld.%s
+#   the marks: 1 a percentage, 2 a number, 3 nothing or the sentence "* = yours."
+TEXT_PER_KILL_1_IN = 
+# Randomizer > Chances (notice, best up to 52): * = yours.
+TEXT_YOURS = 
+# Randomizer > Chances (notice, best up to 52): At x%g: %s per kill, 1 in %ld.%s
+#   the marks: 1 the drop rate, 2 a percentage, 3 a number, 4 nothing or the sentence "* = yours."
+TEXT_AT_X_PER_KILL_1_IN = 
+# Randomizer > Chances (notice, best up to 52): Items is Off: switch it on.
+TEXT_ITEMS_IS_OFF_SWITCH_IT_ON = 
+# Randomizer > Chances (notice, best up to 52): Enemies is Off: switch it on.
+TEXT_ENEMIES_IS_OFF_SWITCH_IT_ON = 
+# Randomizer > Chances (notice, best up to 52): Drop Rate Off: see Enemy Drops.
+TEXT_DROP_RATE_OFF_SEE_ENEMY_DROPS = 
+# Randomizer > Chances (notice, best up to 52): You own it: it won't drop.
+TEXT_YOU_OWN_IT_IT_WON_T_DROP = 
+# Randomizer > Chances (notice, best up to 52): No script: set Limits to Off.
+TEXT_NO_SCRIPT_SET_LIMITS_TO_OFF = 
+# Randomizer > Chances (notice, best up to 52): One Weapon game: turn Mode On.
+TEXT_ONE_WEAPON_GAME_TURN_MODE_ON = 
+# Randomizer > Chances (notice, best up to 52): Not loaded: try another room.
+TEXT_NOT_LOADED_TRY_ANOTHER_ROOM = 
+# Randomizer > Chances (notice, best up to 52): Copied %s's tuning.
+#   the marks: the enemy (a menu word)
+TEXT_COPIED_S_TUNING = 
+# Randomizer > Chances (notice, best up to 52): Enter again: paste to the %d %s enemies.
+#   the marks: 1 a number, 2 the kind of enemy (a menu word)
+TEXT_ENTER_AGAIN_PASTE_TO_THE_ENEMIES = 
+# Randomizer > Chances (value, best up to 13): Ghost
+TEXT_GHOST = 
+# Randomizer > Chances (value, best up to 13): Named
+TEXT_NAMED = 
+# Randomizer > Chances (notice, best up to 52): Enter again: replaces %d hand-set chance.
+#   the marks: the number 1
+TEXT_ENTER_AGAIN_REPLACES_HAND_SET_CHANCE = 
+# Randomizer > Chances (notice, best up to 52): Enter again: replaces %d hand-set chances.
+#   the marks: a number
+TEXT_ENTER_AGAIN_REPLACES_HAND_SET_CHANCES = 
+# Randomizer > Chances (notice, best up to 52): Nothing changed: already the same.
+TEXT_NOTHING_CHANGED_ALREADY_THE_SAME = 
+# Randomizer > Chances (notice, best up to 52): Pasted on %s; %d trimmed.
+#   the marks: 1 the enemy (a menu word), 2 a number
+TEXT_PASTED_ON_TRIMMED = 
+# Randomizer > Chances (notice, best up to 52): Pasted on %s.
+#   the marks: the enemy (a menu word)
+TEXT_PASTED_ON = 
+# Randomizer > Chances (notice, best up to 52): Pasted on %d %s enemies; %d trimmed.
+#   the marks: 1 a number, 2 the kind of enemy (a menu word), 3 a number
+TEXT_PASTED_ON_ENEMIES_TRIMMED = 
+# Randomizer > Chances (notice, best up to 52): Pasted on %d %s enemies.
+#   the marks: 1 a number, 2 the kind of enemy (a menu word)
+TEXT_PASTED_ON_ENEMIES = 
+# Randomizer > Chances (notice, best up to 52): %d set by hand. Press to edit this enemy's items.
+#   the marks: a number
+TEXT_SET_BY_HAND_PRESS_TO_EDIT_THIS_ENEMY_S_ITEMS = 
+# Randomizer > Chances (notice, best up to 52): Press Enter again to load %s.
+#   the marks: the preset (a menu word)
+TEXT_PRESS_ENTER_AGAIN_TO_LOAD = 
+# Randomizer > Chances (notice, best up to 52): %s loaded: %d settings changed.
+#   the marks: 1 the preset (a menu word), 2 a number
+TEXT_LOADED_SETTINGS_CHANGED = 
+# Randomizer > Chances (notice, best up to 52): %s loaded: nothing changed.
+#   the marks: the preset (a menu word)
+TEXT_LOADED_NOTHING_CHANGED = 
+# Randomizer > Chances (notice, best up to 52): %s could not be loaded. See the log.
+#   the marks: the preset (a menu word)
+TEXT_COULD_NOT_BE_LOADED_SEE_THE_LOG = 
+# Interface > Custom content (notice, best up to 52): Loose files load too until a pack is chosen.
+TEXT_LOOSE_FILES_LOAD_TOO_UNTIL_A_PACK_IS_CHOSEN = 
+# Interface > Custom content (notice, best up to 52): Off: no custom files or cheats load.
+TEXT_OFF_NO_CUSTOM_FILES_OR_CHEATS_LOAD = 
+# Interface > Custom content (notice, best up to 52): This pack lists no cheats.
+TEXT_THIS_PACK_LISTS_NO_CHEATS = 
+# Interface > Custom content (notice, best up to 52): Choose a pack first.
+TEXT_CHOOSE_A_PACK_FIRST = 
+# Interface > Custom content (notice, best up to 52): This pack is no longer in use.
+TEXT_THIS_PACK_IS_NO_LONGER_IN_USE = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 53): the section name needs 1 to 32 letters, digits, _ - .
+TEXT_THE_SECTION_NAME_NEEDS_1_TO_32_LETTERS_DIGITS = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): the same name is already used by a cheat above it
+TEXT_THE_SAME_NAME_IS_ALREADY_USED_BY_A_CHEAT_ABOVE_I = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): a value is longer than 256 bytes
+TEXT_A_VALUE_IS_LONGER_THAN_256_BYTES = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): label: at most 18 printable ASCII characters
+TEXT_LABEL_AT_MOST_18_PRINTABLE_ASCII_CHARACTERS = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): desc: at most 52 printable ASCII characters
+TEXT_DESC_AT_MOST_52_PRINTABLE_ASCII_CHARACTERS = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): kind must be value, freeze or patch
+TEXT_KIND_MUST_BE_VALUE_FREEZE_OR_PATCH = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): kind=patch: code patches arrive in v3.70
+TEXT_KIND_PATCH_CODE_PATCHES_ARRIVE_IN_V3_70 = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 66): kind=patch needs at, expect and bytes of the same length (1 to 64)
+TEXT_KIND_PATCH_NEEDS_AT_EXPECT_AND_BYTES_OF_THE_SAME = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): type must be u8, u16, u32, i32 or f32
+TEXT_TYPE_MUST_BE_U8_U16_U32_I32_OR_F32 = 
+# Cheats (a line of a pack's cheat file) (value, best up to 19): at or ptr is needed
+TEXT_AT_OR_PTR_IS_NEEDED = 
+# Cheats (a line of a pack's cheat file) (value, best up to 23): use at or ptr, not both
+TEXT_USE_AT_OR_PTR_NOT_BOTH = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 79): at / ptr is not a valid address (ptr: a base and 1 to 5 offsets, joined with +)
+TEXT_AT_PTR_IS_NOT_A_VALID_ADDRESS_PTR_A_BASE_AND_1_T = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 54): the address is outside the exe's writable .data / .bss
+TEXT_THE_ADDRESS_IS_OUTSIDE_THE_EXE_S_WRITABLE_DATA_B = 
+# Cheats (a line of a pack's cheat file) (value, best up to 15): value is needed
+TEXT_VALUE_IS_NEEDED = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): value is not a number that fits the type
+TEXT_VALUE_IS_NOT_A_NUMBER_THAT_FITS_THE_TYPE = 
+# Cheats (a line of a pack's cheat file) (value, best up to 17): on must be 0 or 1
+TEXT_ON_MUST_BE_0_OR_1 = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): when= comes with the pack menus in v3.70
+TEXT_WHEN_COMES_WITH_THE_PACK_MENUS_IN_V3_70 = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): its bytes overlap a cheat that has priority
+TEXT_ITS_BYTES_OVERLAP_A_CHEAT_THAT_HAS_PRIORITY = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 52): more than 64 cheats in the file or 128 in all
+TEXT_MORE_THAN_64_CHEATS_IN_THE_FILE_OR_128_IN_ALL = 
+# Cheats (a line of a pack's cheat file) (notice, best up to 93): ptr must start at the address of a pointer in the exe's writable .data / .bss (a game global)
+TEXT_PTR_MUST_START_AT_THE_ADDRESS_OF_A_POINTER_IN_TH = 
+# Interface > Custom content (notice, best up to 52): On or Off: its on= line in cheats.ini.
+TEXT_ON_OR_OFF_ITS_ON_LINE_IN_CHEATS_INI = 
+# Interface > Custom content (notice, best up to 52): %d more: switch them in Content Manager.
+#   the marks: a number
+TEXT_MORE_SWITCH_THEM_IN_CONTENT_MANAGER = 
+# Interface > Custom content (notice, best up to 52): Too many cheats switched: leave Options first.
+TEXT_TOO_MANY_CHEATS_SWITCHED_LEAVE_OPTIONS_FIRST = 
+# Interface > Custom content (notice, best up to 52): Could not write cheats.ini: see the log.
+TEXT_COULD_NOT_WRITE_CHEATS_INI_SEE_THE_LOG = 
+# Interface > Custom content (notice, best up to 52): cheats.ini is a link or read-only: not written.
+TEXT_CHEATS_INI_IS_A_LINK_OR_READ_ONLY_NOT_WRITTEN = 
+# Interface > Custom content (notice, best up to 52): This cheat is gone: open the page again.
+TEXT_THIS_CHEAT_IS_GONE_OPEN_THE_PAGE_AGAIN = 
+# Interface > Custom content (value, best up to 14): %d more cheats
+#   the marks: a number
+TEXT_MORE_CHEATS = 
+# Options (notice, best up to 52): Needs Your Cheats on.
+TEXT_NEEDS_YOUR_CHEATS_ON = 
+# Options (notice, best up to 52): N more: switch them in Content Manager.
+TEXT_N_MORE_SWITCH_THEM_IN_CONTENT_MANAGER = 
+# Options (notice, best up to 52): Playable Eileen's healing after time unhurt.
+TEXT_PLAYABLE_EILEEN_S_HEALING_AFTER_TIME_UNHURT = 
+# Options (notice, best up to 52): %s: %s blood.
+#   the marks: 1 the colour, 2 the colour again in small letters (menu words)
+TEXT_BLOOD = 
+# HUD > Health Bars (notice, best up to 52): Your ring plus a small ring for companion Eileen.
+TEXT_YOUR_RING_PLUS_A_SMALL_RING_FOR_COMPANION_EILEEN = 
+# Randomizer (notice, best up to 52): Seed %lu, new each New Game
+#   the marks: a number
+TEXT_SEED_NEW_EACH_NEW_GAME = 
+# Randomizer (value, best up to 13): Seed %lu
+#   the marks: a number
+TEXT_SEED = 
+# Options (notice, best up to 52): x1: 15 %% health a minute, after %d seconds unhurt.
+#   the marks: a number; %% is drawn as one %
+TEXT_X1_15_HEALTH_A_MINUTE_AFTER_SECONDS_UNHURT = 
+# Options (notice, best up to 69): Game: each room's own cameras. Settings: pause > Extra Menu > Camera.
+TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_EXTR = 
+# Options (notice, best up to 82): Shoulder: over your shoulder; you steer it. Settings: pause > Extra Menu > Camera.
+TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING = 
+# Options (value, best up to 13): Display %d
+#   the marks: a number
+TEXT_DISPLAY = 
+# Options (value, best up to 13): Page %d
+#   the marks: a number
+TEXT_PAGE = 
+# Randomizer > Chances (notice, best up to 52): Not set by hand: nothing to reset.
+TEXT_NOT_SET_BY_HAND_NOTHING_TO_RESET = 
+# Randomizer > Chances (notice, best up to 52): No item passes the filter.
+TEXT_NO_ITEM_PASSES_THE_FILTER = 
+# Randomizer > Chances (notice, best up to 52): Nothing copied yet.
+TEXT_NOTHING_COPIED_YET = 
+# Randomizer > Chances (notice, best up to 52): Same enemy: nothing to paste.
+TEXT_SAME_ENEMY_NOTHING_TO_PASTE = 
+# Randomizer > Chances (notice, best up to 52): No family.
+TEXT_NO_FAMILY = 
+# Options (notice, best up to 52): Needs Film Grain on.
+TEXT_NEEDS_FILM_GRAIN_ON = 
+# Options (notice, best up to 52): Needs Depth of Field on.
+TEXT_NEEDS_DEPTH_OF_FIELD_ON = 
+# Options (notice, best up to 52): Needs Echo Doubles on.
+TEXT_NEEDS_ECHO_DOUBLES_ON = 
+# Options (notice, best up to 52): Needs a Sound Mode other than Mono.
+TEXT_NEEDS_A_SOUND_MODE_OTHER_THAN_MONO = 
+# Options (notice, best up to 52): Needs Shadows on.
+TEXT_NEEDS_SHADOWS_ON = 
+# Options (notice, best up to 52): Needs the Shoulder camera.
+TEXT_NEEDS_THE_SHOULDER_CAMERA = 
+# Options (notice, best up to 52): Needs Wall Zoom on.
+TEXT_NEEDS_WALL_ZOOM_ON = 
+# Options (notice, best up to 52): Needs a Filter other than None.
+TEXT_NEEDS_A_FILTER_OTHER_THAN_NONE = 
+# Options (notice, best up to 52): There's a pistol here. Take it?
+TEXT_THERE_S_A_PISTOL_HERE_TAKE_IT = 
+# Options (notice, best up to 52): You got the Pistol.
+TEXT_YOU_GOT_THE_PISTOL = 
+# Options (notice, best up to 52): There's a torch here. Take it?
+TEXT_THERE_S_A_TORCH_HERE_TAKE_IT = 
+# Options (notice, best up to 52): You got the Torch.
+TEXT_YOU_GOT_THE_TORCH = 

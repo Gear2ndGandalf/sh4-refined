@@ -135,6 +135,8 @@ EXTRA34 = [
     ('OLW_BACK_CAMERA', 'D', 'Back to Camera.'),
     ('OLW_T_HENRYBODY', 'T', "Henry's Body"), ('OLW_BACK_ROOM_302', 'D', 'Back to Room 302.'),  # v3.62 HY362
     ('OLW_T_EILEENBODY', 'T', "Eileen's Body"),  # v3.94.0 MENU
+    ('OLW_WORDS_NONE_D', 'D', "Put refined.txt in a pack's text folder for more."),  # v3.95.0 LOAD: Menu Words, no pack with words
+    ('OLW_WORDS_BAD_D', 'D', "This pack's words are missing: English is shown."),  # v3.95.0 LOAD
     ('OLW_MENUS_L', 'L', 'Menus'), ('OLW_MENUS_D', 'D', 'The pause list, the menu font and the start-up.'),
     ('OLW_GRAIN_SWITCH_D', 'D', 'Grain on or off. Settings: Effects > Film Grain.'),
     ('OLW_SHADOWS_SWITCH_D', 'D', 'Real-time shadows. Settings: Effects > Shadows.'),

@@ -1204,6 +1204,7 @@ static void LhSessionEndC(const char *why)
     }
     Log("session: features: %s", o ? feats : "none on in a room");
     LhFaultEndLine();  // v3.59 SD359
+    WdNoKeyLine();  // v3.95.0 TEXTS: menu texts a translation cannot name (words.inc)
     RzSessionLine();  // v3.48 RZ348: the Randomizer's session line (randomizer.inc)
     DropSessionLine();  // v3.65 MERGE: Supply Weights' draws (drops.inc; W-D's notes)
     UbSessionLine();  // v3.65 MERGE: Unbreakable's hits (unbreakable.inc; W-E's notes)

@@ -167,6 +167,7 @@ static int PsDenied(const char *sect, const char *key)  // the machine and folde
     if (!PsICmp(sect, "Textures") && !PsICmp(key, "Folder")) return 1;
     if (!PsICmp(sect, "Window") && (!PsICmp(key, "Monitor") || !PsICmp(key, "MonitorName") || !PsICmp(key, "MonitorPath"))) return 1;
     if (!PsICmp(sect, "Sound") && (!PsICmp(key, "Device") || !PsICmp(key, "DeviceName"))) return 1;
+    if (!PsICmp(sect, "Options") && !PsICmp(key, "MenuWords")) return 1;  // v3.95.0 LOAD: the player's language
     return 0;
 }
 // value NULL: only the key is judged. *pk = the kPkKeys index on PK_OK.

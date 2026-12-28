@@ -200,6 +200,7 @@ enum {
     OLS_WIDTH, OLS_REVERB, OLS_NIGHT,
     OLS_SNDBG,  // v3.56 SD356: Sound > Background
     OLS_SNDDEV,  // v3.60 SD360: Sound > Audio Device (sndfollow.inc SdvIn)
+    OLS_MENUWORDS,  // v3.95.0 LOAD: Interface > Menu Words ([Options] MenuWords; words.inc WdFillRow; no origin page: OlSrcNew)
     OLS_VOICE,  // v3.73 P1: Sound > Voice Volume (sound.inc SndVoiceIn)
     // Effects (the Screen Effects page, the Shadows page)
     OLS_FILTER, OLS_CUT, OLS_BLOOM, OLS_GRADE, OLS_LENS, OLS_DOF, OLS_BLUR, OLS_NSTR, OLS_NTYPE, OLS_NCOL, OLS_SHEDGE, OLS_SHDARK,
@@ -373,6 +374,7 @@ static const OlRowDef kOlEBody[] = {  // v3.94.0 MENU: Room 302 > Eileen's Body 
     OL_BACK(OLW_BACK_ROOM_302), OL_END };
 static const OlRowDef kOlInterface[] = {
     OLV(OLS_LANG, "interface", "Language"),
+    OLV(OLS_MENUWORDS, "interface", "Menu Words"),  // v3.95.0 LOAD
     // v3.64 OL364: Subtitles moved down to the folders (OA1-5, L1: a page's folder rows together, after its value rows)
     OLV(OLS_HGAUGE, "interface", "Health Gauge"),
     OLV(OLS_ICONS, "interface", "Item Icons"),

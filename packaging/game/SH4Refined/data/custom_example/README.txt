@@ -27,6 +27,7 @@ SH4Refined\custom\
     My Memo Pack\      a PACK: any other folder, with the same widescreen\ / textures\ / fonts\ folders inside
         pack.txt       optional: name=, author=, version=, url=, description= (shown in the log)
         widescreen\5b12cc95feadefc9.dds
+        text\refined.txt   optional: SH4 Refined's menu words in your language (section 8)
     _Old Tests\        a folder whose name starts with "_" is OFF (rename it to switch a pack on or off)
 
 Order, for each picture on its own (never a whole pack at once):
@@ -165,3 +166,66 @@ Zip your pack folder (for example "Perfect End Strange Memos\" with its widescre
 (a transparent middle): they hold none of the game's pixels. Say which game version it is for (GOG v7 English: another
 language's memo is another picture with another key). Players unzip it into SH4Refined\custom\ and, if they like, list
 it in load_order.txt.
+
+
+8. MENU WORDS: TRANSLATING SH4 REFINED (v3.95.0 and later)
+----------------------------------------------------------
+A pack can give SH4 Refined's own words in another language: rows, values and help lines in Options, the pause menu
+and the notices. The game's own words do not change (that is the Language row's job). In this version the floating
+menu (F8) stays in English, and a few texts may still show in English.
+
+WHERE THE FILE GOES
+    SH4Refined\custom\<your pack>\text\refined.txt
+Put it inside a pack folder, not straight into custom\. A pack may hold only this file.
+
+HOW TO WRITE IT
+Start from refined_words_template.txt (next to this file): it lists every text with its key, its English, where it
+appears and its best length. Copy it, save it as refined.txt, and save as UTF-8 (not UTF-16, which Notepad calls
+"Unicode" or "UTF-16"). One text a line: KEY = your text. Lines that start with # are notes. Do not change the keys.
+
+A worked example, five lines:
+    # SH4 Refined words 3.95   language = Francais   author = Your name
+    # Display / Aspect Ratio (label, best up to 18): Aspect Ratio
+    DISPLAY_ASPECT_RATIO_L = Format d'image
+    # 77 places, first Display / Frame Pacing (value, best up to 13): Off
+    WORD_OFF = Non
+The word after "language =" is the name the row shows (without it, the folder's name). WORD_OFF is shared: one
+line changes "Off" in all its places.
+
+A HALF-FINISHED FILE IS FINE
+A key that is missing or left empty after "=" stays English. You can translate a few lines and try them.
+
+THE % MARKS
+Some texts hold marks such as %d, %s, %g or %%: the game puts a number or a name there, or draws a percent sign.
+Your text must hold the same marks, written the same way, in the same order. If not, that line is not used and
+English shows.
+
+BEST LENGTHS
+    row name (label)     18 letters
+    value                13 letters
+    help line            52 letters
+    page title           28 letters
+The template gives the figure for each line. A longer text is still used, but it may wrap or be cut short, so look at
+it in the game. In Options and the pause menu a row name or value that is too wide ends in "...". A text over 250 letters
+is not used.
+The game draws at most 800 letters a frame (a letter with a shadow counts as two). On a very full page a much longer
+language can reach that: the last lines, such as the help line, are then missing and the log says so. Shorten that
+page's texts.
+
+WHICH LETTERS SHOW
+    - English, French, German, Spanish, Italian, Portuguese, Dutch and the Nordic languages: as you write them.
+    - Polish, Czech, Turkish, Hungarian, Romanian and similar: their special letters show as the plain ones (an l with
+      a stroke as l, an o with a double accent as o). The text can be read, but it is not spelled right.
+    - Russian, Greek, Japanese: not yet. A line with such letters is not used.
+Curly quotes, long dashes and the one-character "..." are turned into plain ones.
+
+CHOOSE IT IN THE GAME
+Options > Interface > Menu Words. The row offers English and every installed pack that holds text\refined.txt. It
+acts at once and works together with any art pack: changing the active pack does not change it. If the chosen pack is
+removed, the words are English until it is back.
+
+THE LOG (SH4Refined\logs\SH4Refined.log)
+One line counts what was read: texts used, unknown keys, keys given twice, empty lines, lines that could not be read,
+lines with letters that cannot be shown, wrong % marks, texts that are too long, and texts used but over the best
+length. If a number is not what you expect, check those lines of your file. A chosen pack that is gone gets one log
+line too. A file over 512 KB is not read.

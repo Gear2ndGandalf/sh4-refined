@@ -1,0 +1,4 @@
+# v3.95.0 KEYS: by hand, when tools\gen_words_keys.py stops on a lost key. One line each:
+#   retired KEY why it is gone
+#   renamed OLD NEW                  (a key should never be renamed; only to mend a mistake before a release)
+#   reworded KEY<tab>new English     (a notice whose words changed: the key and the old translations stay)

@@ -998,9 +998,10 @@ static int RzAnyOn(void)
 static int RzSeedShown(int lp) { return lp == LP_RANDO && RzAvail() && RzAnyOn() && g_rzSeedTxt[0] == 0x00 && g_rzSeedTxt[1] == 0x80; }
 static int RzSeedGlyphs(int lp)  // the characters of the line (each drawn twice: shadow and text), 0 = not shown
 {
+    const BYTE *const t = WdBytes(g_rzSeedTxt);  // v3.95.0 TEXTS: as drawn
     int i, n = 0;
     if (!RzSeedShown(lp)) return 0;
-    for (i = 2; i + 1 < (int)sizeof g_rzSeedTxt && !(g_rzSeedTxt[i] == 0xFF && g_rzSeedTxt[i + 1] == 0xFF); ++i) ++n;
+    for (i = 2; i < 200 && !(t[i] == 0xFF && t[i + 1] == 0xFF); ++i) ++n;
     return n;
 }
 static void RzSeedDraw(int x, float bottom)
@@ -1016,9 +1017,9 @@ static void RzSeedDraw(int x, float bottom)
     if (n0 < 0 || n0 + 2 * glyphs > 790) return;  // the text queue holds 800: the line never takes the last places
     ((Fn1)0x556A40)(1);
     ((Fn1)0x556A50)(8);
-    ((RzTextFn)0x50B5B0)(-1, (int)(ULONG_PTR)g_rzSeedTxt, x + 2, y + 2, 0, 0);
+    ((RzTextFn)0x50B5B0)(-1, (int)(ULONG_PTR)WdBytes(g_rzSeedTxt), x + 2, y + 2, 0, 0);
     ((Fn1)0x556A90)(RZ_SEED_COL);
-    ((RzTextFn)0x50B5B0)(-1, (int)(ULONG_PTR)g_rzSeedTxt, x, y, 0, 0);
+    ((RzTextFn)0x50B5B0)(-1, (int)(ULONG_PTR)WdBytes(g_rzSeedTxt), x, y, 0, 0);
     n1 = *(volatile int *)0x1261BF4;
     {
         const int small = SubSmallText(n0, n1, (float)x, (float)y, RZ_SEED_SCALE);

@@ -1267,7 +1267,7 @@ static int CamLongValW(int page, int row)  // "Playable Eileen" (15 characters) 
 {
     int w;
     if (page != LP_CAM_PARENT || row != CAM_ROW6 || CamRow6Get() != 2) return 0;
-    w = (int)(LabelW(g_txtCam[CAMT_ROWV0 + 2]) + 0.5f);
+    w = (int)(LabelW(WdBytes(g_txtCam[CAMT_ROWV0 + 2])) + 0.5f);
     return w > AF_COLW ? w : 0;  // v3.53 OL1: "Eileen" fits the column (only a long text moves it)
 }
 static int CamArrowShift(int page, int cur)  // -1 = not ours

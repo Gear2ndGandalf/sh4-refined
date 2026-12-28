@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.94.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.95.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.94.0** makes Voice Volume cover more and prepares Eileen's own body in Room 302.
+**v3.95.0** lets a pack translate SH4 Refined's own menus.
 
-- **Voice Volume** also lowers the talks in the rooms, Eileen's lines on the way, the clean radio pieces, the cassette and the whispers in the walls. Full cutscenes and films mix speech and music in one track and stay as they are.
-- **Eileen's body in Room 302:** look down and you see her, with a page of its own in the Options. It needs a coming version of Playable Eileen; with today's versions nothing changes.
+- **Menu Words:** Options > Interface > Menu Words offers English and every installed pack that brings a translation. It works together with any art pack and acts at once. The floating menu stays in English for now; no translation ships with this version.
+- **For translators:** a list of every text with its place and best length, and a short guide, in `SH4Refined\data\custom_example`. A half-finished translation works too.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

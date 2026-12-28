@@ -744,11 +744,11 @@ static void SubPreview(void)  // the row draw of the page's row 0 in the active 
     ((void(__cdecl *)(DWORD))0x556A90)(kSubRgb[g_sub[SUB_COLOUR]]);
     {   // v3.20.0 (review SUB320-002): a 4 s cycle with its own clock: 2.8 s with the Effect, then the Exit
         const float cyc = (float)fmod(SubQpc(), 4.0);
-        if (cyc < 2.8f) SubLayoutEx(g_subSample, 256, 424, 3, 2, cyc, -1.0f, 0);
+        if (cyc < 2.8f) SubLayoutEx(WdBytes(g_subSample), 256, 424, 3, 2, cyc, -1.0f, 0);
         else if (SubExitMode() && cyc < 2.8f + SubExitDur(SubExitMode()))
-            SubLayoutEx(g_subSample, 256, 424, 3, 2, cyc, (cyc - 2.8f) / SubExitDur(SubExitMode()), 0);
+            SubLayoutEx(WdBytes(g_subSample), 256, 424, 3, 2, cyc, (cyc - 2.8f) / SubExitDur(SubExitMode()), 0);
         else if (!SubExitMode())
-            SubLayoutEx(g_subSample, 256, 424, 3, 2, cyc, -1.0f, 0);
+            SubLayoutEx(WdBytes(g_subSample), 256, 424, 3, 2, cyc, -1.0f, 0);  // v3.95.0 TEXTS: WdBytes: drawn by pointer
     }
     *(volatile DWORD *)0x1261C14 = c14;
     *(volatile DWORD *)0x1261C18 = c18;
@@ -767,13 +767,13 @@ static void SubMenuSampleC(void)
     float x, room;
     int n;
     if (!g_subOn || !MhPvSubAt(&x, &room)) { s_said = -1; return; }
-    n = SubMovie() || *(volatile int *)0x108CF60 != 0 ? 0 : LabelW(g_subSample) * s <= room ? 1 : LabelW(g_subSampleHalf) * s <= room ? 2 : 3;
+    n = SubMovie() || *(volatile int *)0x108CF60 != 0 ? 0 : LabelW(WdBytes(g_subSample)) * s <= room ? 1 : LabelW(WdBytes(g_subSampleHalf)) * s <= room ? 2 : 3;
     if (n != s_said) LogV("subtitles: the menu's sample: %s", n == 0 ? "none, a real line is up" : n == 1 ? "one line" : n == 2 ? "two lines" : "one word (no room)"), s_said = n;
     if (!n) return;
     ((void(__cdecl *)(DWORD))0x556AE0)(0x80);
     ((void(__cdecl *)(DWORD))0x556A90)(kSubRgb[g_sub[SUB_COLOUR]]);
     g_subPlain = 1;
-    SubLayoutEx(n == 1 ? g_subSample : n == 2 ? g_subSampleTwo : g_subSampleWord, (int)floorf(x + 0.5f), 424, n == 2 ? 1 : 3, 2, 0.0f, -1.0f, 0);
+    SubLayoutEx(WdBytes(n == 1 ? g_subSample : n == 2 ? g_subSampleTwo : g_subSampleWord), (int)floorf(x + 0.5f), 424, n == 2 ? 1 : 3, 2, 0.0f, -1.0f, 0);
     g_subPlain = 0;
     *(volatile DWORD *)0x1261C14 = c14;
     *(volatile DWORD *)0x1261C18 = c18;

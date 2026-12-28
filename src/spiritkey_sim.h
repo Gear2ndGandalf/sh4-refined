@@ -12,6 +12,7 @@
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 // ---------------------------------------------------------------- 1. the timeline (seconds of play)
 #define SK_T_RISE    0.14f   // the flash rises over the old look; the filter switches at its peak
@@ -257,29 +258,13 @@ static int SkVisionParse(const char *s, int *known)
     return SKV_OFF;
 }
 // the messages (QsSay): a press while it rests, and a press while the Filter already is the vision
-static int SkPut(char *b, int n, int at, const char *s)  // appends s to b (n = its size); the new length
+static void SkRestText(char *b, int n, int left)  // v3.95.0 TEXTS: as patterns, so a pack can translate them (were put together piece by piece)
 {
-    while (*s && at < n - 1) b[at++] = *s++;
-    b[at] = 0;
-    return at;
-}
-static void SkRestText(char *b, int n, int left)
-{
-    char d[12];
-    int k = 0, i;
-    if (left < 1) left = 1;
-    if (left > 9999) left = 9999;
-    for (i = left; i > 0; i /= 10) ++k;
-    d[k] = 0;
-    for (i = left; i > 0; i /= 10) d[--k] = (char)('0' + i % 10);
-    i = SkPut(b, n, 0, "The vision rests: ");
-    i = SkPut(b, n, i, d);
-    SkPut(b, n, i, " s");
+    _snprintf_s(b, n, _TRUNCATE, "The vision rests: %d s", left < 1 ? 1 : left > 9999 ? 9999 : left);
 }
 static void SkOwnText(char *b, int n, int v)
 {
-    const int i = SkPut(b, n, 0, kSkShow[v > 0 && v < SKV_N ? v : 0]);
-    SkPut(b, n, i, " is your Filter");
+    _snprintf_s(b, n, _TRUNCATE, "%s is your Filter", kSkShow[v > 0 && v < SKV_N ? v : 0]);
 }
 static const char *const kSkDurIni[5] = { "Off", "10", "20", "30", "60" };
 static const char *const kSkCoolIni[5] = { "Off", "5", "10", "30", "60" };

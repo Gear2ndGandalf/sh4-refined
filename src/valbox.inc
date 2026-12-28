@@ -15,6 +15,7 @@
 // Hidden [Options] ValueBox=0: v3.57's arrows (the row's widest value, the long-value column move, Resolution's +20).
 // Needs the themed layout (g_olOn) and the four hooks above; else the old rules, said once.
 #include "valbox_sim.h"
+#include "wordfit.inc"  // v3.95.0 FIT: longer translated words
 
 static int g_vbxOn;                  // 1 = the box rules (VbxInstall)
 static int g_vbxBarOn;               // 1 = the bar arrows' two sites are ours
@@ -38,7 +39,14 @@ static int VbxPmOn(void)
     return s_on;
 }
 
-static const BYTE *VbxText(DWORD id) { return ((const BYTE *(__cdecl *)(int, int))0x50C440)(0, (int)id); }
+#ifndef VBX_MSG  // v3.95.0 FIT (test\words_fit_test.c has its own)
+#define VBX_MSG(id) (((const BYTE *(__cdecl *)(int, int))0x50C440)(0, (id)))
+#endif
+static const BYTE *VbxText(DWORD id) { return VBX_MSG((int)id); }
+// v3.95.0 FIT: what a translated page has over: its two rooms, its labels that are wider than theirs (the room; 0 = drawn whole)
+static WfRooms g_vbxRooms[LP_MAX];
+static short g_vbxCut[LP_MAX][64];
+static signed char g_vbxCuts[LP_MAX];  // 1 = g_vbxCut has any
 
 // v3.81 G2 (NOTES_A 6): the rows whose value text changes with the value (one text id, new content each time) list every text they can
 // show, so the box is measured once, with the widest of them, and never grows while the page is open. chances.inc owns the lists:
@@ -48,8 +56,8 @@ static const char *CnRowCandidate(int lp, int row, int i);  // chances.inc
 static const char *CnArgCandidate(int arg, int i);          // chances.inc
 static float VbxCandW(const char *s)
 {
-    BYTE b[160];
-    Encode(b, sizeof b, s);
+    BYTE b[256];
+    Encode(b, sizeof b, WdWord(s));  // v3.95.0 LOAD
     return LabelW(b);
 }
 // the Chances family (Chances, Enemy Drops, Fine Tune, Item Rarity, Item Spawns, Enemy Spawns) shares one box: its arrows stand at
@@ -58,21 +66,21 @@ static int VbxChancesPage(int lp)
 {
     return lp == LP_CHANCES || lp == LP_DROPS || lp == LP_ITEMSP || lp == LP_FINETUNE || lp == LP_ENEMYSP || lp == LP_RARITY;
 }
+static float g_vbxCnW = -1.0f;  // v3.95.0 LOAD: measured again when the menu words change (words.inc)
 static float VbxChancesWidest(void)
 {
-    static float s_w = -1.0f;
     int arg, i;
-    if (s_w >= 0.0f) return s_w;
-    s_w = 0.0f;
+    if (g_vbxCnW >= 0.0f) return g_vbxCnW;
+    g_vbxCnW = 0.0f;
     for (arg = 0; arg < CNR_VALN; ++arg)
         for (i = 0; i < CN_CAND_MAX; ++i) {  // v3.82 FT: 64 -> 640 (Fine Tune's Enemy row: 21 names + 16 short names x 34 counts)
             const char *t = CnArgCandidate(arg, i);
             float w;
             if (!t) break;
             w = VbxCandW(t);
-            if (w > s_w) s_w = w;
+            if (w > g_vbxCnW) g_vbxCnW = w;
         }
-    return s_w;
+    return g_vbxCnW;
 }
 
 // a row's widest value (0 = no value to measure: a bar, a folder, an empty table); *nv = its values
@@ -116,12 +124,40 @@ static void VbxSay(int lp, int rows, int vals)
          b->fits ? "" : "; a value is wider than the room left by the labels: drawn centred, under the arrows");
 }
 
+// v3.95.0 FIT: the page's box; with a translation its rooms and the labels to cut too. English: VbxMake, as ever
+static int VbxRowKind(int lp, int row)
+{
+    const DWORD *r = g_lpTable[lp] + 7 * row;
+    const DWORD *ids = (const DWORD *)(ULONG_PTR)r[3];
+    if (VbBarRule(r[0], r[5])) return WF_VALUE_ROW;
+    if (!ids || (int)r[4] <= 0 || !r[1]) return SubmenuRowPage(lp, row) ? WF_FOLDER_ROW : WF_PLAIN_ROW;
+    if (((int(__cdecl *)(void))(ULONG_PTR)r[1])() >= 0) return WF_VALUE_ROW;
+    return SubmenuRowPage(lp, row) || ids[0] ? WF_FOLDER_ROW : WF_PLAIN_ROW;  // (a folder's triangle, the stock "Press")
+}
+static void VbxBoxMake(int lp)
+{
+    int i;
+    g_vbxCuts[lp] = 0;
+    if (!WdOn()) {
+        VbxMake(&g_vbxBox[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
+        return;
+    }
+    WfPage(&g_vbxBox[lp], &g_vbxRooms[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
+    for (i = 0; i < g_lpCount[lp] && i < 64; ++i) {
+        const DWORD id = g_lpTable[lp][7 * i + 5];
+        const int room = id ? WfLabelRoom(&g_vbxRooms[lp], VbxRowKind(lp, i)) : 0;
+        g_vbxCut[lp][i] = 0;
+        if (id && LabelW(VbxText(id)) > (float)room) g_vbxCut[lp][i] = (short)room, g_vbxCuts[lp] = 1;
+    }
+}
+
 static void VbxMeasure(int lp)
 {
     const DWORD *t = g_lpTable[lp];
     const int n = g_lpCount[lp];
     float wv = 0.0f, wl = 0.0f;
     int i, rows = 0, vals = 0;
+    WfRowOff();  // v3.95.0 FIT: every text whole
     for (i = 0; i < n && i < 64; ++i) {
         int nv;
         float w;
@@ -139,7 +175,7 @@ static void VbxMeasure(int lp)
     }
     g_vbxWidest[lp] = wv;
     g_vbxLabel[lp] = wl;
-    VbxMake(&g_vbxBox[lp], wv, wl);
+    VbxBoxMake(lp);  // v3.95.0 FIT (was VbxMake)
     g_vbxHave[lp] = 1;
     VbxSay(lp, rows, vals);
 }
@@ -153,6 +189,7 @@ static const VbxBox *VbxOf(int lp)
             VbxMeasure(lp);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             VbxStock(&g_vbxBox[lp]);
+            g_vbxCuts[lp] = 0, WfRoomsOf(&g_vbxBox[lp], &g_vbxRooms[lp]);  // v3.95.0 FIT
             g_vbxHave[lp] = 1;
             if (LogQuota(&g_vbxQFault, 3)) LogAnomaly("options", "value box: measuring page %d faulted: the stock box there", lp);
         }
@@ -194,6 +231,9 @@ static void VbxRowNote(int slot)
 {
     const VbxBox *b = (unsigned)slot < 3 ? VbxOf(g_slotPage[slot]) : NULL;
     g_vbxRow = b;
+    WfRowOff();  // v3.95.0 FIT: this row's label, if it is one to cut
+    if (b && g_vbxCuts[g_slotPage[slot]] && (unsigned)g_drawRow < 64 && (g_wfRoom = g_vbxCut[g_slotPage[slot]][g_drawRow]) != 0)
+        g_wfId = (int)g_lpTable[g_slotPage[slot]][7 * g_drawRow + 5];
     g_vbxBarMove = b && g_vbxBarOn ? (DWORD)b->move : 0;
     g_vbxBarShift = b && g_vbxBarOn ? (DWORD)b->shift : 0;
 }
@@ -203,20 +243,27 @@ static int __cdecl VbxValueX(int id, int x)
 {
     const VbxBox *b = g_vbxRow;
     if (!b || !id) return x;
+    g_wfValId = 0;  // v3.95.0 FIT: measured whole
     __try {
-        const float w = LabelW(VbxText((DWORD)id));
+        const BYTE *s = VbxText((DWORD)id);
+        float w = LabelW(s);
         const int lp = (unsigned)g_drawSlot < 3 ? g_slotPage[g_drawSlot] : -1;
         if ((unsigned)lp < LP_MAX && b == &g_vbxBox[lp] && w > g_vbxWidest[lp] + 0.5f) {
             // a value wider than the page's measure (a text that changes with its value, the ini's own font name): the
             // box grows for it (once: the page keeps the widest until it is loaded again)
             const VbxBox old = *b;
             g_vbxWidest[lp] = w;
-            VbxMake(&g_vbxBox[lp], w, g_vbxLabel[lp]);
+            VbxBoxMake(lp);  // v3.95.0 FIT (was VbxMake)
+            if (g_vbxCuts[lp] && (unsigned)g_drawRow < 64) g_wfRoom = g_vbxCut[lp][g_drawRow], g_wfId = g_wfRoom ? (int)g_lpTable[lp][7 * g_drawRow + 5] : 0;
             if (!VbxSame(&old, b) && LogQuota(&g_vbxQGrow, 20))
                 LogV("options: value box: page %d row %d: a %.0f px value is wider than the page's measure (a candidate the row's "
                      "list lacks): the arrows moved to x %d and %d", lp, g_drawRow, w, VbxLeftArrowX(b, VBX_X0), VbxRightArrowX(b, VBX_X0));
             g_vbxSaid[lp] = *b;
             g_vbxSaidHave[lp] = 1;
+        }
+        if ((unsigned)lp < LP_MAX && b == &g_vbxBox[lp] && WdOn() && id >= MSG_BASE && id < MSG_END && w > (float)g_vbxRooms[lp].value) {  // v3.95.0 FIT
+            const BYTE *c = WfCutOf(s, g_vbxRooms[lp].value, &w);
+            if (c) g_wfVal = c, g_wfValId = id;
         }
         return VbxTextX(b, x, w);
     } __except (EXCEPTION_EXECUTE_HANDLER) {

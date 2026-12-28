@@ -490,6 +490,8 @@ static void __cdecl pm_layout_c(void)  // from the naked stubs (pushad around it
 static int g_emStockShadow;
 static void pm_text(int bank, int id, int x, int y, int align)
 {
+    if (bank == -1) id = (int)(ULONG_PTR)WdBytes((const BYTE *)(ULONG_PTR)id);  // v3.95.0 LOAD: our own strings: never through hkMsgLookup's bank 0
+    if (bank == -1 && WdOn()) id = (int)(ULONG_PTR)WfPmFit((const BYTE *)(ULONG_PTR)id, WfPmRoomAt(x, align));  // v3.95.0 FIT
     if (g_emStockShadow) {  // v3.56 MN356: only with StockShadow=1
         ((void(__cdecl *)(int))0x556A50)(8);  // shadow: palette 8
         ((EmText)0x50B5B0)(bank, id, x + 2, y + 2, align, 0);
@@ -511,7 +513,7 @@ static float pm_cam_widest(void)
         for (i = 0; i <= g_camN[r] && i < CAM_VMAX; ++i) {
             float w;
             if (i == g_camN[r] && g_camCust[r] < 0) break;
-            w = LabelW(CamText((int)g_camIds[r][i]));
+            w = LabelW(WdBytes(CamText((int)g_camIds[r][i])));
             if (w > m) m = w;
         }
     return m;
@@ -537,6 +539,8 @@ static void pm_cam_draw(void)
         pm_text(-1, EM_RAW(CamPauseLabel(r)), pm_eo_x - 0x0A, y, 2);
         v = CamPauseValue(r);
         if (!v) continue;
+        v = WdBytes(v);  // v3.95.0 LOAD: measured as drawn
+        if (WdOn()) v = WfPmFit(v, VbxPmRoom(vx, 9999.0f));  // v3.95.0 FIT: the widest room a value has
         pm_text(-1, EM_RAW(v), room >= 0 ? VbxPmTextX(vx, room, LabelW(v)) : vx, y, 0);  // v3.58 MN358: centred in the page's room
         if (sel && !grey) {  // v3.53 OL2: no < > on a grey row (it cannot change)
             pm_col = 0x606060;

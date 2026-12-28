@@ -392,6 +392,10 @@
 #define OLW_INTERFACE_LANGUAGE_L                     "Language"  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_D                     "Language of the game's text."  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_V_ENGLISH             "English"  /* Interface / Language */
+#define OLW_INTERFACE_MENU_WORDS_L                   "Menu Words"  /* Interface / Menu Words */
+#define OLW_INTERFACE_MENU_WORDS_D                   "The words of these menus, from a pack."  /* Interface / Menu Words */
+#define OLW_INTERFACE_MENU_WORDS_V_ENGLISH           "English"  /* Interface / Menu Words */
+#define OLW_INTERFACE_MENU_WORDS_VD_ENGLISH          "English: SH4 Refined's own words."  /* Interface / Menu Words / English */
 #define OLW_INTERFACE_HEALTH_GAUGE_L                 "Health Gauge"  /* Interface / Health Gauge */
 #define OLW_INTERFACE_HEALTH_GAUGE_D                 "Your health gauge on screen."  /* Interface / Health Gauge */
 #define OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS          "Always"  /* Interface / Health Gauge */
@@ -1710,6 +1714,8 @@
 #define OLW_T_HENRYBODY                              "Henry's Body"  /* R4 */
 #define OLW_BACK_ROOM_302                            "Back to Room 302."  /* R4 */
 #define OLW_T_EILEENBODY                             "Eileen's Body"  /* R4 */
+#define OLW_WORDS_NONE_D                             "Put refined.txt in a pack's text folder for more."  /* R4 */
+#define OLW_WORDS_BAD_D                              "This pack's words are missing: English is shown."  /* R4 */
 #define OLW_MENUS_L                                  "Menus"  /* R4 */
 #define OLW_MENUS_D                                  "The pause list, the menu font and the start-up."  /* R4 */
 #define OLW_GRAIN_SWITCH_D                           "Grain on or off. Settings: Effects > Film Grain."  /* R4 */
@@ -2200,6 +2206,10 @@
     X('L', OLW_INTERFACE_LANGUAGE_L, "OLW_INTERFACE_LANGUAGE_L") \
     X('D', OLW_INTERFACE_LANGUAGE_D, "OLW_INTERFACE_LANGUAGE_D") \
     X('V', OLW_INTERFACE_LANGUAGE_V_ENGLISH, "OLW_INTERFACE_LANGUAGE_V_ENGLISH") \
+    X('L', OLW_INTERFACE_MENU_WORDS_L, "OLW_INTERFACE_MENU_WORDS_L") \
+    X('D', OLW_INTERFACE_MENU_WORDS_D, "OLW_INTERFACE_MENU_WORDS_D") \
+    X('V', OLW_INTERFACE_MENU_WORDS_V_ENGLISH, "OLW_INTERFACE_MENU_WORDS_V_ENGLISH") \
+    X('D', OLW_INTERFACE_MENU_WORDS_VD_ENGLISH, "OLW_INTERFACE_MENU_WORDS_VD_ENGLISH") \
     X('L', OLW_INTERFACE_HEALTH_GAUGE_L, "OLW_INTERFACE_HEALTH_GAUGE_L") \
     X('D', OLW_INTERFACE_HEALTH_GAUGE_D, "OLW_INTERFACE_HEALTH_GAUGE_D") \
     X('V', OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS, "OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS") \
@@ -3518,6 +3528,8 @@
     X('T', OLW_T_HENRYBODY, "OLW_T_HENRYBODY") \
     X('D', OLW_BACK_ROOM_302, "OLW_BACK_ROOM_302") \
     X('T', OLW_T_EILEENBODY, "OLW_T_EILEENBODY") \
+    X('D', OLW_WORDS_NONE_D, "OLW_WORDS_NONE_D") \
+    X('D', OLW_WORDS_BAD_D, "OLW_WORDS_BAD_D") \
     X('L', OLW_MENUS_L, "OLW_MENUS_L") \
     X('D', OLW_MENUS_D, "OLW_MENUS_D") \
     X('D', OLW_GRAIN_SWITCH_D, "OLW_GRAIN_SWITCH_D") \
@@ -3789,6 +3801,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("eileenbody", "Camera Ahead", 'v', "") \
     X("eileenbody", "Camera Feel", 'v', "") \
     X("interface", "Language", 'v', "") \
+    X("interface", "Menu Words", 'v', "") \
     X("interface", "Health Gauge", 'v', "") \
     X("interface", "Item Icons", 'v', "") \
     X("interface", "HUD", 'f', "hud") \
@@ -4055,6 +4068,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_OFF, OLW_EILEENBODY_HIDE_HEAD_VD_OFF) \
     X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_ON, OLW_EILEENBODY_HIDE_HEAD_VD_ON) \
     X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_D, OLW_EILEENBODY_EYE_HEIGHT_V_GAME, OLW_EILEENBODY_EYE_HEIGHT_VD_GAME) \
+    X("interface", "Menu Words", OLW_INTERFACE_MENU_WORDS_D, OLW_INTERFACE_MENU_WORDS_V_ENGLISH, OLW_INTERFACE_MENU_WORDS_VD_ENGLISH) \
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS, OLW_INTERFACE_HEALTH_GAUGE_VD_ALWAYS) \
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_AUTO_HIDE, OLW_INTERFACE_HEALTH_GAUGE_VD_AUTO_HIDE) \
     X("interface", "Item Icons", OLW_INTERFACE_ITEM_ICONS_D, OLW_INTERFACE_ITEM_ICONS_V_ALWAYS, OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS) \

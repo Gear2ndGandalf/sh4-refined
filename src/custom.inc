@@ -959,6 +959,7 @@ static void CuRescanNow(void)
         PsPackSync("the start");
     }
     PkRebindShown();  // the bound pack rows' value / grey / line by key (packrows.inc)
+    WdRescan();  // v3.95.0 LOAD: the words' pack may be gone, new or changed (words.inc)
 #endif
     if (wasOn != g_cuEnabled) FnCustomChanged();  // v3.68 C YC368: the font sheet in use from the right place
     if (!g_tpInstalled && g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n > 0 && !texBefore)  // v3.68 FIX1 (R8): + Off at the start

@@ -4,6 +4,18 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.95.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Menu Words: SH4 Refined's menus in your language**
+- New row Options > Interface > Menu Words, next to Language: English, or any installed pack that brings a translation of SH4 Refined's own words. It acts at once.
+- The choice stands on its own: a translation works together with any art pack, and changing the active pack does not change it.
+- It covers the Options, the pause menu and the short notices. The game's own words follow the Language row as before. The floating menu stays in English in this version.
+- Western European languages show as they are written. Polish, Czech, Turkish, Hungarian, Romanian and similar show with plain letters. Russian, Greek and Japanese do not work yet.
+- No translation ships with this version: the row stands at English until you install one.
+
+**For translators**
+- `refined_words_template.txt`, beside the custom content guide in `SH4Refined\data\custom_example`, lists every text with its place and its best length. Section 8 of the guide says how to use it. A half-finished file works: what is missing stays English.
+
 ## v3.94.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **Eileen's body in Room 302 (with Playable Eileen)**

@@ -185,6 +185,12 @@ static DWORD LkTitleFor(int lp)
             id = g_lpTitle[lp];
         }
     }
+    if (WdOn()) {  // v3.95.0 FIT: a page's own name that runs into the page arrow ends in "..."
+        const BYTE *m = LkMsg(id);
+        float w;
+        if ((float)LK_TITLE_X + LkTextW(m, 0, LkSpacing()) > LK_TITLE_RIGHT && WfCut(m, WfFont0(), LkSpacing(), LK_TITLE_RIGHT - LK_TITLE_X, g_lkTitle[lp], (int)sizeof g_lkTitle[lp], &w))
+            id = LkTitleId(lp);
+    }
     g_lkTitleShown[lp] = id;
     return id;
 }
@@ -454,6 +460,15 @@ static void LkStripNames(void)
         LkPageName(p, a, sizeof a);
         LkEncode(g_lkStrip[p], LK_TXT, a);
     }
+    if (WdOn()) {  // v3.95.0 FIT: names wider than the line even with the smallest gaps and spacing (LkStripFit): the widest are cut
+        const BYTE *f = *(const BYTE *const *)0x1261B9C;  // font 1
+        BYTE c[LK_TXT];
+        float w[LP_N], cap, cw;
+        for (p = 0; p < LP_N; ++p) w[p] = LkTextW(g_lkStrip[p], 1, 1.0f);
+        cap = WfStripCap(w, LP_N, LK_STRIP_ROOM - 6.0f * (LP_N - 1));
+        for (p = 0; p < LP_N && cap > 0.0f; ++p)
+            if (w[p] > cap && WfCut(g_lkStrip[p], f, 1.0f, cap, c, LK_TXT, &cw)) memcpy(g_lkStrip[p], c, LK_TXT);
+    }
     g_lkStripOk = 1;
 }
 static void LkStripDraw(int lp, int xoff, int rest)  // v3.55 OL56: + rest (the page shown, not sliding: keep the click's boxes)
@@ -634,6 +649,22 @@ static int LkStripTakeRoute(int *t)
     *t = (int)InterlockedExchange(&g_lkStripGo, -1);
     return *t < 0 ? LK_GO_NONE : LkStripRoute(g_lpage, *t, LP_N, g_subScreenOn);
 }
+// v3.95.0 FIT: the titles of the three slots made again (they are made at LoadSlot; the first three pages of an opening have none):
+// written only where the slot still shows the title we gave it
+static void LkTitlesAgain(void)
+{
+    int s;
+    if (!g_pagesOn) return;
+    for (s = 0; s < 3; ++s) {
+        const int lp = g_slotPage[s];
+        DWORD was, id;
+        if ((unsigned)lp >= LP_MAX || (was = g_lkTitleShown[lp]) == 0) continue;
+        id = LkTitleFor(lp);
+        if (*(DWORD *)(ULONG_PTR)(0x65504C + 4 * s) == was) *(DWORD *)(ULONG_PTR)(0x65504C + 4 * s) = id;
+        if (*(DWORD *)(ULONG_PTR)(0x1091A20 + 0x38 * s + 0x34) == was) *(DWORD *)(ULONG_PTR)(0x1091A20 + 0x38 * s + 0x34) = id;
+    }
+}
+static void LkWordsChanged(void) { g_lkStripOk = 0; LkTitlesAgain(); }  // v3.95.0 LOAD: words.inc: the strip's names again  // v3.95.0 FIT: + the titles
 static void LkReset(void)  // ResetPages (523E4B): a new Options opening
 {
     int p;
@@ -642,6 +673,7 @@ static void LkReset(void)  // ResetPages (523E4B): a new Options opening
     InterlockedExchange(&g_lkStripGo, -1);
     g_lkLastLp = -1, g_lkStable = 0;
     for (p = 0; p < 3; ++p) g_lkTitleShown[p] = g_lpTitle[p];  // the stock pages in their own slots (no LoadSlot)
+    if (WdOn()) LkTitlesAgain();  // v3.95.0 FIT
     WtLeave();  // v3.65 RZ365A: a weight edit left open by the last opening settles (W-R writes it)
     CnLeave();  // v3.78 CH378: the Chances rows' hold and the graph
 }

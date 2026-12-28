@@ -110,8 +110,8 @@ static void RgTexts(void)
     const int delay = (int)g_rgDelay;
     int v;
     for (v = 0; v < RG_LEVELS; ++v) {
-        const char *const at = strstr(kLine[v], "after 30 seconds");  // v3.57 OLP1 (was "after 30 s")
-        if (at && delay != 30) sprintf_s(d, sizeof d, "%.*safter %d seconds%s", (int)(at - kLine[v]), kLine[v], delay, at + 16);
+        if (delay != 30 && strstr(kLine[v], "after 30 seconds"))  // v3.57 OLP1 (was "after 30 s")
+            sprintf_s(d, sizeof d, "x1: 15 %% health a minute, after %d seconds unhurt.", delay);  // v3.95.0 TEXTS: a pattern (was cut out of the line above; the test compares the two)
         else strcpy_s(d, sizeof d, kLine[v]);
         Encode(g_txtRg[RGT_D0 + v], sizeof g_txtRg[0], d);
     }

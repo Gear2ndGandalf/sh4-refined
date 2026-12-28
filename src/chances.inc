@@ -810,7 +810,7 @@ static void CnTuneEnter(void)
         g_cnTuneArm = key;
         g_cnTuneTick = GetTickCount() + CN_RESET_ARM_MS;
         if (v == CNT_FAMILY) _snprintf_s(b, sizeof b, _TRUNCATE, "Enter again: paste to the %d %s enemies.", nf, kCnClassWord[kDtRowClass[e]]);
-        else _snprintf_s(b, sizeof b, _TRUNCATE, "Enter again: replaces %d hand-set chance%s.", loses, loses == 1 ? "" : "s");
+        else _snprintf_s(b, sizeof b, _TRUNCATE, loses == 1 ? "Enter again: replaces %d hand-set chance." : "Enter again: replaces %d hand-set chances.", loses);  // v3.95.0 TEXTS: two whole patterns (was chance%s)
         CnTuneSay(b, CN_RESET_ARM_MS);
         CnClick();
         return;

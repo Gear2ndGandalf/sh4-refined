@@ -1210,7 +1210,7 @@ static int GpLongValW(int page, int row)
     if (page != OP_ENEMY || row != g_gpEnemyFollow || row < 0 || !g_gpMenu) return 0;  // v3.37 MN337: its recorded row (was 2)
     v = (int)g_gp[GP_FOLLOW];
     if (v < 0 || v >= kGpCount[GP_FOLLOW] || (int)strlen(OlShow(OLM_ENEMIES_DOOR_CHASE, kGpName[GP_FOLLOW][v])) <= LONGVAL_CHARS) return 0;  // v3.53 OL1: the shown word (Both: no move)
-    return (int)(LabelW(g_txtGp[GPM_V0 + GP_FOLLOW * GP_VMAX + v]) + 0.5f);
+    return (int)(LabelW(WdBytes(g_txtGp[GPM_V0 + GP_FOLLOW * GP_VMAX + v])) + 0.5f);
 }
 
 // ---------------------------------------------------------------- the cheats' hooks (re_cheats2.md)
