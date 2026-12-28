@@ -60,7 +60,21 @@ static void FxrDarkShow(int v) { g_shown = v; }  // v3.91 DROW: the row follows 
 static DWORD IniGet(const char *s, const char *k, const char *d, char *o, DWORD c, const char *p) { (void)p, (void)d; T(!strcmp(s, "ScreenEffects") && (!strcmp(k, "DarkLevel") || !strcmp(k, "Darkness")), "%s %s", s, k); strcpy_s(o, c, strcmp(k, "Darkness") ? g_ini : g_oldIni); return (DWORD)strlen(o); }
 #undef GetPrivateProfileStringA
 #define GetPrivateProfileStringA IniGet
+// v3.99.0 JOIN: Playable Eileen's dll (g_dayPe: 0 none, 1 an older one, 2 with SH4PE_Daylight)
+static int g_dayPe, g_day, g_dayAsks, g_dayNames, g_dayFault;
+static DWORD g_dayTick = 5000;
+static int __cdecl DayFn(void) { ++g_dayAsks; if (g_dayFault) RaiseException(0xC0000005, 0, 0, NULL); return g_day; }
+static HMODULE DayMod(const char *s) { ++g_dayNames; return !strcmp(s, "dsound.dll") && g_dayPe ? (HMODULE)(ULONG_PTR)0x77770000 : NULL; }
+static FARPROC DayProc(HMODULE m, const char *s) { (void)m; return !strcmp(s, "SH4PE_Patches") || (g_dayPe == 2 && !strcmp(s, "SH4PE_Daylight")) ? (FARPROC)DayFn : NULL; }
+static DWORD DayTick(void) { return g_dayTick; }
+#undef GetModuleHandleA
+#define GetModuleHandleA DayMod
+#define GetProcAddress DayProc
+#define GetTickCount DayTick
 #include "../src/dark.inc"
+#undef GetModuleHandleA
+#undef GetProcAddress
+#undef GetTickCount
 static DsCarry g_lan;  // v3.91 PITCH: the lantern of the test (lantern.inc fills g_drkCarry in the game)
 static int g_lanAsked;
 static void LanFrame(void) { ++g_lanAsked; g_drkCarry = g_lan; }
@@ -196,6 +210,45 @@ static void Model(BYTE *m, int bone)  // as SgEmDraw 0x422BA0 leaves the rendere
 }
 static void Picture(void) { ++g_fxFrame, g_secs += 1.0f / 30, g_calls = g_draws = g_outN = 0; Model(g_room, 0); if (g_door) Model(g_door, 1); }
 static Call g_ref[40000];
+static int SameAsGame(void);
+static void Set(const char *v);
+static float s_dayDark[3 * 4000];
+static void DayDark(int line, const char *what)  // the picture is the dark one from before, at its whole step
+{
+    int k, wrong = 0;
+    for (k = 0; k < 3 * g_outN && k < 3 * 4000; ++k) wrong += fabsf(g_out[k] - s_dayDark[k]) > 1e-5f;
+    Chk(g_drkF.ours == g_draws && g_drkT == 1.0f && !wrong, line, "dark, whole step", "%s: %d of %d parts ours, %d colours differ", what, g_drkF.ours, g_draws, wrong);
+}
+static void Daylight(void)  // v3.99.0 JOIN: her street is drawn as the game draws it, and both ends are at once
+{
+    const int m = g_outN < 4000 ? g_outN : 4000;
+    int i;
+    Set("Pitch Black"); for (i = 0; i < 40; ++i) Picture();
+    T(g_drkF.ours == g_draws && g_drkT == 1.0f, "dark before it"), memcpy(s_dayDark, g_out, 12 * m);
+    g_day = 1, g_dayPe = 0, g_dayTick += 2000, Picture(), DayDark(__LINE__, "no Playable Eileen");
+    g_dayNames = 0; for (i = 0; i < 50; ++i) Picture();
+    T(!g_dayNames, "not looked for in every picture (%d)", g_dayNames);
+    g_dayPe = 1, g_dayTick += 2000, Picture(), DayDark(__LINE__, "an older one");
+    T(g_drkDayKnown && !g_drkDayFn && !g_dayAsks, "known: she cannot");
+    g_drkDayKnown = 0, g_dayPe = 2, g_day = 0, g_dayTick += 2000, Picture(), DayDark(__LINE__, "she can, no street");
+    T(g_dayAsks == 1 && SH4R_Daylight == 1, "asked once a picture (%d)", g_dayAsks);
+    g_dayNames = 0, g_day = 1, Picture(), T(SameAsGame() && !DrkPicture() && DrkPitch() == 0 && DrkGlow(0) == 1 && DrkFog() == 1, "the street: the game's own in its first picture");
+    for (i = 0; i < 300; ++i) Picture(), T(SameAsGame(), "... and in every one");
+    T(!g_dayNames && g_drkLevel == DS_PITCH && !g_drkDayOver, "found by name once; the player's step stays");
+    g_day = 0, Picture(), DayDark(__LINE__, "the first picture after it");
+    T(g_drkDayOver == 1, "the lantern is told"), g_drkDayOver = 0;
+    g_day = 1, Picture(), g_secs += 600.0f, g_day = 0, Picture(), DayDark(__LINE__, "after ten minutes without a picture");
+    // a step chosen in the street, and one still on its way as the street begins
+    Set("Low"), g_day = 1, Picture(), T(SameAsGame(), "in mid-ease: the game's own");
+    Set("Pitch Black"), Picture(), T(SameAsGame(), "a new step in the street: still"), g_day = 0, Picture(), DayDark(__LINE__, "the new step");
+    g_day = 1, Picture(), Set("Off"), Picture(), Picture(), T(SameAsGame() && !g_drkIn, "Off in the street: the hook goes out");
+    g_day = 0, Set("Pitch Black"); for (i = 0; i < 40; ++i) Picture();
+    DayDark(__LINE__, "on again after the street");
+    // a fault
+    g_anoms = 0, g_day = 1, g_dayFault = 1, Picture(), DayDark(__LINE__, "a fault in her answer"), g_dayAsks = 0, Picture(), DayDark(__LINE__, "... and after it");
+    T(g_anoms == 1 && !g_dayAsks, "said once, not asked again");
+    g_anoms = g_day = g_dayPe = g_dayFault = 0, g_drkDayOver = 0;
+}
 static int g_refN, g_refDraws;
 static Draw g_refDraw[600];
 static float *g_refOut;
@@ -515,6 +568,11 @@ int main(void)
         M(0x10A5090) = 0, M(0x10A5094) = 3, Picture();
         T(!g_drkF.own && g_drkF.lamps == 1, "the Torch is out: no light of the player's own");
         ((BYTE *)s)[0xB8] = 0, M(0x10A5094) = 0;
+    }
+    {  // v3.99.0 JOIN: (the step before it back again)
+        const int step = g_drkLevel;
+        const LONG q = g_drkQ;
+        Daylight(), DrkTake(step, 1), g_drkQ = q, Picture();
     }
     // 4. the gates: then every call is the game's
     for (i = 0; i < 14; ++i) {

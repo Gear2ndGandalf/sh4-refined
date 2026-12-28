@@ -1230,6 +1230,19 @@ static int EnmStrayWheelchair(unsigned id, int type, int recStage, int recRoom, 
     return 1;
 }
 
+// v3.99.0 SMALL (QA 20): may a copy come back from its kept record? The type must be the copy's; a copy the Randomizer drew as
+// another enemy than its original also needs the drawn variant (rec +0x33): Cynthia's ghost and a victim are both type 0C, Jasper and
+// a victim both 0D, so a record kept from before Enemies was turned on brought the story ghost back in place of the draw.
+static int EnmStoreFits(int recType, int recVariant, int type, int variant, int drawn)
+{
+    return recType == type && (!drawn || recVariant == variant);
+}
+// v3.99.0 SMALL: rooms the game's own rule keeps ghosts out of and where the arrival (0x484A00) finds no wall to come out of: a ghost
+// let in stays hidden on the player for the whole visit (v3.52 HB352: the log's Subway room 2:0F, the Building World's elevator
+// 5:0C). A follower waits outside; the game's own "yes" is not touched.
+static int EnmNoWallRoom(int stage, int room) { return (stage == 2 && room == 0x0F) || (stage == 5 && room == 0x0C); }
+static int EnmNoWallStays(int stockYes, int stage, int room) { return !stockYes && EnmNoWallRoom(stage, room); }
+
 // ---------------------------------------------------------------- v3.41 EN341: ghost copies come in the ghosts' way
 // Why the game refused ghost copies in another room (v3.40 log: 4 of 4 in stage 2 rooms 4 / 2 / 1; SH4Decomp, all matched):
 // a ghost type's create (victim 0x4AFA90, Cynthia 0x478670 file, Richard 0x4B9810 file) calls EnemyGhostReconcile 0x482590,

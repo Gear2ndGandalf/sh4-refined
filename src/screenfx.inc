@@ -3179,9 +3179,11 @@ static int FiShadowC(const BYTE *task);             // v3.50 FI350: fadein.inc (
 // v3.50 FI350: Fade In: where the stock draw would run, an enemy that has just appeared is drawn see-through by the
 // game's own 0x45C880 (fadein.inc FiDrawC) and the stock call is skipped
 static void FiSeenOnly(const BYTE *task);          // v3.59 FI359: fadein.inc (a ghost Thermal hides: its first sight noted)
+static const BYTE *g_shfDrawT, *g_shfDrawM;  // v3.99.0 SHADE2: the figure that is about to be drawn, and its task (shadows_fade.inc ShfShadeMine)
 static int __cdecl ThermDrawFi(const BYTE *task, BYTE *model)
 {
     int r;
+    g_shfDrawT = task, g_shfDrawM = model;  // v3.99.0 SHADE2
     McInvDraw(task, model);  // v3.90 BODY: Invisible Body: before every collector and every draw (menucheat.inc)
     r = VlDraw(task, model);  // v3.81 L0: the lens veil (veil.inc; -1 = not handled)
     if (r >= 0) return r;
@@ -3193,6 +3195,7 @@ static int __cdecl ThermDrawFi(const BYTE *task, BYTE *model)
     if (!r && model) FiSeenOnly(task);  // v3.59 FI359: Thermal hid it: Reveal Method still notes its first sight  // v3.59 MERGE: r = 0 only by ThermHidesCls
     return r;
 }
+static int __cdecl ShfShadeDraw(const BYTE *task, BYTE *model);  // v3.99.0 SHADOW: shadows_fade.inc
 static int __cdecl ThermShadowC(const BYTE *task) { return VlShadow(task) && (!ThermalLive() || !ThermHidesCls(ThermClass(task))) && FiShadowC(task) && GtShadowC(task); }  // v3.50 FI350: + FiShadowC  // v3.58 GT358: + GtShadowC
 // v3.21.0 (user item 6): the trapped Cynthia behind the Subway train door is an event actor (record 0x62A6FC, model
 // cynl.bin 29 bones / cybl.bin 30): its late handler 0x4EE360 draws her with its own `call 55C650` at 0x4EE376, in
@@ -3273,6 +3276,14 @@ static __declspec(naked) void hkThermShadow(void)  // 52AF95: was `call 55C860` 
         push dword ptr [edi]
         call ThermShadowC
         add esp, 4
+        test eax, eax
+        jz said
+        push dword ptr [esp + 24h]  // v3.99.0 SHADOW: the model: on a floor marked as shade its shadow is drawn in there (1), else by the game's call below
+        push dword ptr [edi]
+        call ShfShadeDraw
+        add esp, 8
+        xor eax, 1
+    said:
         mov [esp + 1Ch], eax
         popad
         test eax, eax

@@ -4,7 +4,8 @@
 // Grain Colour does not tint it. Two states: the gameplay rain and the Screen Effects page preview (SVR-201).
 // Per frame, all inside lens.inc LensRun's FxSave / FxRestore:
 //   1. a checked copy of the back buffer into the game's frame-copy texture [0x13DC3A0] (SVR-001: 0x4036E0 ignores
-//      the CopyRects result, so Refined copies itself and draws the refraction only after SUCCEEDED);
+//      the CopyRects result, so Refined copies itself and draws the refraction only after SUCCEEDED); v3.99.0 LENS: a
+//      multisampled back buffer too (the copy resolves it, as the game's own does under every filter);
 //   2. refraction: drops, beads, micro-drops and trail segments sample that copy (drops: inverted, minified 2.4 x, the
 //      wide-angle look of a drop on a window; trails: shifted 3 px across), shaped by the alpha of an atlas on stage 1;
 //      SRCALPHA / INVSRCALPHA, no pixel shader;
@@ -176,11 +177,16 @@ static void RnWalk(void *dev, const RnState *s, int mode, float kd)
 }
 // SVR-001: Refined's own checked copy of the back buffer into the game's frame-copy texture. 1 = the copy succeeded
 // (g_rnTw / g_rnTh = the surface size for the UVs); every reference taken is released.
+// v3.99.0 LENS: anti-aliasing (dxcfg.ini msaa_2x .. msaa_8x) was refused here: Breath drew nothing, the others bent nothing. CopyRects between two
+// render targets is Direct3D 9's StretchRect in GOG's wrapper (ori_d3d8.dll 0x19007960), which resolves the samples. The call is 0x4036E0's own,
+// argument for argument (one rectangle: the whole picture; without one the wrapper stretches it over a larger texture). The wrapper refuses other
+// formats, but never tells that StretchRect failed: so format and size are compared here first.
 static int RnCopy(void *dev, void **texOut)
 {
     void *tex = *(void *volatile *)0x13DC3A0;
     void *volatile surf = NULL, *volatile bb = NULL;
     FxSurfDesc8 ds, db;
+    RECT all;  // v3.99.0 LENS
     int ok = 0;
     static int s_logged;
     const char *why = NULL;
@@ -192,9 +198,8 @@ static int RnCopy(void *dev, void **texOut)
             if (FAILED(((FxGetLevel_t)VT(tex, 15))(tex, 0, (void **)&surf)) || !surf) why = "GetSurfaceLevel failed";
             else if (FAILED(((GetBB_t)VT(dev, VT_GETBACKBUFFER))(dev, 0, 0, (void **)&bb)) || !bb) why = "GetBackBuffer failed";
             else if (FAILED(((FxGetDesc_t)VT(surf, 8))(surf, &ds)) || FAILED(((FxGetDesc_t)VT(bb, 8))(bb, &db))) why = "GetDesc failed";
-            else if (db.ms != 0) why = "the back buffer is multisampled";
             else if (db.fmt != ds.fmt || db.w > ds.w || db.h > ds.h || ds.w < 16 || ds.h < 16) why = "format / size mismatch";
-            else if (FAILED(((FxCopyRects_t)VT(dev, 28))(dev, bb, NULL, 0, surf, NULL))) why = "CopyRects failed";
+            else if (SetRect(&all, 0, 0, (int)db.w, (int)db.h), FAILED(((FxCopyRects_t)VT(dev, 28))(dev, bb, &all, 1, surf, NULL))) why = "CopyRects failed";  // v3.99.0 LENS: also multisampled
             else ok = 1, ++g_lnsCopies, g_rnTw = (float)ds.w, g_rnTh = (float)ds.h;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             ok = 0;
@@ -210,7 +215,7 @@ static int RnCopy(void *dev, void **texOut)
         *texOut = tex;
         if (s_logged != 1) {
             s_logged = 1;
-            Log("lens: the glass bends the picture (frame copy %.0fx%.0f)", g_rnTw, g_rnTh);
+            Log("lens: the glass bends the picture (frame copy %.0fx%.0f, %lu samples a pixel)", g_rnTw, g_rnTh, (unsigned long)(db.ms > 1 ? db.ms : 1));  // v3.99.0 LENS
         }
     } else if (s_logged != 2) {
         s_logged = 2;

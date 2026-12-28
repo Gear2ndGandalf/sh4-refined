@@ -9,6 +9,7 @@
 #include <string.h>
 #include "../src/holdrep_sim.h"
 #include "../src/ma_sim.h"      // v3.84 MO: the mouse hold on a cycle arrow (TestMouse)
+#include "../src/volbar_sim.h"  // v3.99.0 SMALL: the volume bars' step (TestBars)
 #include "../src/steprep_sim.h" // v3.84 MO: Opacity's flipped step (TestOpacity)
 #include "../src/hbhud_sim.h"
 
@@ -517,6 +518,80 @@ static void TestMouse(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.99.0 SMALL: the volume bars under a held arrow
+// one frame of MaPageClick on a bar row (0x525E41) and the bar's input: the click edge steps by the stock input, a due frame by ours
+typedef struct { MaHold m; HrHold c; int seg, was, sounds; unsigned now; } BSim;
+static int BFrame(BSim *b, int button, int on, int bar, int padHeld, int ms)
+{
+    const int edge = button && !b->was, seg0 = b->seg;
+    int due = 0, s;
+    MaIn in;
+    b->was = button, b->now += (unsigned)ms;
+    in.on = 1, in.button = button, in.edge = edge, in.flagL = on == ON_LEFT, in.flagR = on == ON_RIGHT, in.lp = 7, in.row = 1, in.busy = 0;
+    in.holdRow = edge ? MaHoldKind(bar ? MAK_BAR : MAK_OTHER) : 0, in.front = 1, in.drawAge = 0;
+    if (on != ON_NONE) {
+        MaGate(&b->m, &in);
+        due = MaBarDue(&b->c, &b->m, bar, edge, padHeld, b->now);
+    }
+    if (on != ON_NONE && ((edge && on != ON_VALUE) || due)) {
+        s = VbSegStep(b->seg, on == ON_LEFT);
+        if (s >= 0) b->seg = s, ++b->sounds;
+    }
+    MaCheck(&b->m, &in);
+    return b->seg - seg0;
+}
+static int BHold(BSim *b, int on, int bar, int padHeld, int total, int ms)
+{
+    int n = 0, t;
+    for (t = 0; t < total; t += ms) n += BFrame(b, 1, on, bar, padHeld, ms);
+    return n;
+}
+static void TestBars(void)
+{
+    static const int kMs[4] = { 33, 16, 8, 5 };
+    int f, d;
+    for (f = 0; f < 4; ++f)
+        for (d = -1; d <= 1; d += 2) {
+            const int ms = kMs[f], from = d > 0 ? 0 : VB_SEGS, end = VB_SEGS - from;
+            BSim b;
+            Sim o;
+            int n;
+            long m;
+            memset(&b, 0, sizeof b);
+            b.seg = from, b.now = 1000;
+            n = BHold(&b, d, 1, 0, 380, ms);
+            CHECK(n == d, "B1 %d ms: a click = one step (%d)", ms, n);
+            n += BHold(&b, d, 1, 0, 100, ms);
+            CHECK(n == 2 * d, "B1 %d ms: the first repeat after 400 ms (%d)", ms, n);
+            BHold(&b, d, 1, 0, 6000, ms);
+            CHECK(b.seg == end && b.sounds == VB_SEGS, "B2 %d ms: stops at the end (%d, %d sounds)", ms, b.seg, b.sounds);
+            // the other rows' speed: a 10 % step row with the pad, 2 s
+            memset(&b, 0, sizeof b);
+            b.seg = from, b.now = 1000;
+            n = BHold(&b, d, 1, 0, 2000, ms);
+            Init(&o, MA_BAR_MILLI, ms == 33 ? 30 : 60, 0);
+            m = Hold(&o, 1, 2000, 1);
+            CHECK(n * d >= m - 1 && n * d <= m + 1 && n * d >= 4, "B3 %d ms: %d steps in 2 s, the other rows %ld", ms, n * d, m);
+            // off the arrow: nothing, and no resume; released: a new click is one step again
+            BFrame(&b, 1, ON_NONE, 1, 0, ms);
+            n = BHold(&b, d, 1, 0, 2000, ms);
+            CHECK(n == 0, "B4 %d ms: back on the arrow without a click: %d", ms, n);
+            b.seg = 5;
+            BFrame(&b, 0, d, 1, 0, ms);
+            n = BHold(&b, d, 1, 0, 380, ms);
+            CHECK(n == d, "B5 %d ms: a new click = one step (%d)", ms, n);
+            BFrame(&b, 0, d, 1, 0, ms);
+            CHECK(b.m.dir == 0 && BFrame(&b, 0, d, 1, 0, 2000) == 0, "B5 %d ms: released", ms);
+            // the pad held as well: its own repeat only; another row: one step a click
+            b.seg = 5;
+            n = BHold(&b, d, 1, 1, 1500, ms);
+            CHECK(n == d, "B6 %d ms: the pad held too: %d of ours (want the click)", ms, n);
+            BFrame(&b, 0, d, 1, 0, ms), b.seg = 5;
+            n = BHold(&b, d, 0, 0, 1500, ms);
+            CHECK(n == d, "B7 %d ms: no bar row: %d", ms, n);
+        }
+}
+
 // v3.84 MO: Opacity (hudbars.inc HbxRowIn): the step runs on the flipped index n - 1 - v, so Right raises the percentage
 static int OpStep(SrHold *h, int v, int dir, unsigned now, int *buzz)  // HbxRowIn's formula on SrStep (StepRepValue's core)
 {
@@ -557,6 +632,7 @@ int main(void)
     TestPause();
     TestClamp();
     TestMouse();
+    TestBars();  // v3.99.0 SMALL
     TestOpacity();
     printf("holdrep_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

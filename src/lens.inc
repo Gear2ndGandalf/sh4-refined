@@ -153,7 +153,7 @@ static void LensRun(void *dev, int p, int k, int f)
         fx->draw(dev, &s->d);
         RnFlush2(dev), RnFlush1(dev);  // (nothing left when the effect flushed, as it must before it changes a state)
         s->drawn = 1;
-        if (!g_lnsSaid[k]) {
+        if (!g_lnsSaid[k] && g_rnDraws) {  // v3.99.0 LENS: the first that shows something (the glass starts empty: it always said 0 draw calls)
             g_lnsSaid[k] = 1;
             Log("lens: %s, strength %s: its first frame (%d draw calls, %d frame copies)", kLensName[k], kLensStrName[FxrGet(FXR_LENSSTR)], g_rnDraws, g_lnsCopies);
         }

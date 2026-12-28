@@ -106,6 +106,7 @@ static int g_emPauseSound = 1;  // v3.51 MU351: hidden [ExtraMenu] PauseSound (1
 static int g_emQlInPause = 1;
 static int ql_phase, ql_frames, ql_from, ql_soundOwed;
 static DWORD ql_soundT0;
+static const char *g_qlSoundWho = "quick load";  // v3.99.0 SMALL: whose music is owed (the log): + "load game"
 static char g_qlVia[128];  // the path of the last confirm (QlPathName), named in QsLoad's / ql_go's log line
 // v3.52 MERGE: sound.inc's frame-end keeper waits for this (sound_sim.h SndKeepStep): the fade to black, then the music
 // owed until the loaded room's 0x56E960(-1)
@@ -881,6 +882,23 @@ static int QlPauseStart(void)
     return 1;
 }
 
+// v3.99.0 SMALL: the silent way out of our overlay at black, after QsRestart (ql_go's own steps, now Load Game's too: la_go): the
+// level music stays paused until the loaded room runs (QlSoundTick)
+static void EmSilentLeave(const char *who)
+{
+    g_emBridge = 0;
+    EM_CALL0(0x4F8DA0);     // MenuSubModeDisable: no pause before the room change (as a door's 0x4F72F0)
+    EM_CALL0(0x4031F0);     // 0x4F90C2's Resume: RenderFixedTargetsReleaseBackups,
+    EM_CALL0(0x406C30);     //   InputForceStart,
+    EM_CALL1(0x55A160, 0);  //   the frozen picture dropped at the frame end (under black); not its 0x56E960(-1)
+    EM_CALL0(0x50BE50);     // 0x4F9110 case 8: MsgBoxShow,
+    EM_CALL0(0x4F8B80);     //   MenuSubModeReset (sub-mode 0, no callback, events on),
+    EM_PHASE = 0;           //   0x4EFAE0 from phase 2 (only the phase; not its 0x56E960(-1)),
+    EM_CALL0(0x553CF0);     //   its input flush. The HUD stays off: the loaded room's 0x4F0AC0 turns it on
+    ql_soundOwed = 1;
+    ql_soundT0 = GetTickCount();
+    g_qlSoundWho = who;
+}
 // at black (EmTick, our overlay up): the restart, then the overlay left as Resume (0x4F90C2) and 0x4F9110's case 8 would
 // leave it, without either 0x56E960(-1). A refusal (never seen: the pause held the world still) goes back into the pause.
 static void ql_go(int late)
@@ -899,18 +917,8 @@ static void ql_go(int late)
         QsSay("Quick load not possible here", 0);
         return;
     }
-    g_emBridge = 0;
-    EM_CALL0(0x4F8DA0);     // MenuSubModeDisable: no pause before the room change (as a door's 0x4F72F0)
-    EM_CALL0(0x4031F0);     // 0x4F90C2's Resume: RenderFixedTargetsReleaseBackups,
-    EM_CALL0(0x406C30);     //   InputForceStart,
-    EM_CALL1(0x55A160, 0);  //   the frozen picture dropped at the frame end (under black); not its 0x56E960(-1)
-    EM_CALL0(0x50BE50);     // 0x4F9110 case 8: MsgBoxShow,
-    EM_CALL0(0x4F8B80);     //   MenuSubModeReset (sub-mode 0, no callback, events on),
-    EM_PHASE = 0;           //   0x4EFAE0 from phase 2 (only the phase; not its 0x56E960(-1)),
-    EM_CALL0(0x553CF0);     //   its input flush. The HUD stays off: the loaded room's 0x4F0AC0 turns it on
+    EmSilentLeave("quick load");  // v3.99.0 SMALL (the same calls, now shared)
     g_qsLoadSay = 1;        // "Quick loaded" when the loaded room runs (QsFrame)
-    ql_soundOwed = 1;
-    ql_soundT0 = GetTickCount();
     if (LogQuota(&s_q, 400))
         Log("quick load: slot %d (sequence %lu), stage %lu room %lu, game time %lu; path: %s (black in %d frames%s; pause mode "
             "%d, master %.2f, fade %d: %s)", ql_from + 1, hd->seq, hd->stage, hd->room, hd->gtime, g_qlVia, ql_frames,
@@ -951,16 +959,16 @@ static void QlSoundTick(void)
     ql_soundOwed = 0;
     if (r == QLS_DROP) {
         if (LogQuota(&s_q, 400))
-            Log("quick load: the loaded room opened a menu or a cut-scene first (sub-mode %d, pending %d, phase %d) after %u ms: "
-                "its own end gives the level music back", EM_SUB, EM_PEND, EM_PHASE, ms);
+            Log("%s: the loaded room opened a menu or a cut-scene first (sub-mode %d, pending %d, phase %d) after %u ms: "
+                "its own end gives the level music back", g_qlSoundWho /* v3.99.0 SMALL */, EM_SUB, EM_PEND, EM_PHASE, ms);
         return;
     }
     pm = MU_PAUSEMODE;
     if (QlSoundMark(pm) != pm) MU_PAUSEMODE = QlSoundMark(pm);
     EM_CALL1(0x56E960, -1);
     if (LogQuota(&s_q, 400))
-        Log("quick load: the loaded room runs after %u ms (stage %d room %d): the level music fades in (0x56E960(-1) from pause "
-            "mode %d)%s", ms, EM_I(0xFD5A90), EM_I(0xFD5A94), QlSoundMark(pm), r == QLS_BACK_LATE ? ": NOT seen running" : "");
+        Log("%s: the loaded room runs after %u ms (stage %d room %d): the level music fades in (0x56E960(-1) from pause "
+            "mode %d)%s", g_qlSoundWho /* v3.99.0 SMALL */, ms, EM_I(0xFD5A90), EM_I(0xFD5A94), QlSoundMark(pm), r == QLS_BACK_LATE ? ": NOT seen running" : "");
     if (r == QLS_BACK_LATE && LogQuota(&s_a, 20))
         LogAnomaly("extra menu", "Quick Load: no loaded room seen running within %u ms: the sound given back anyway (start mode "
                    "%d, next stage %d room %d, fade target %d)", ms, EM_I(0xFD5A74), EM_I(0xFD5AA0), EM_I(0xFD5AA4),
@@ -1488,6 +1496,10 @@ static void la_cb_body(void)
     memcpy(la_buf, (const void *)0x107CD70, QS_IMG);
     EM_U(0x13D1A30) = 1;
     if (EM_I(0x107CD68)) EM_CALL0(0x4FBD30);  // 3E6h never frees the I/O buffer
+    if (LaSilent(g_emQlInPause, g_emSeamless, pm_ret_row == PM_LOAD, EmPauseOk())) {  // v3.99.0 SMALL: the overlay stays up, black and silent
+        la_phase = LA_BLACK;  // (this callback idles; EmTick's la_go asks the restart, then leaves without the music)
+        return;
+    }
     EM_CALL0(0x4F8E60);                       // screen stays black until the world restart
     la_active = 0;
     la_restart = 1;
@@ -1519,6 +1531,25 @@ static void la_do_restart(void)
     EM_CALL2(0x565CB0, 0, 8);
     sa_status = -13;
     Log("extra menu: load game: restart refused (bad slot image or every catalog entry is clear data)");
+}
+
+// v3.99.0 SMALL: Load Game from the pause, one tick after black (EmTick; the overlay is still up): the restart, then Quick Load's
+// silent leave. 0x4F8E60 gave the level music back (0x56E960(-1)) while the screen was black. A refused restart: the old way out
+// (0x4F8E60), and la_do_restart says so and fades the picture in.
+static void la_go(void)
+{
+    const int stage = *(const int *)(la_buf + 0x14), room = *(const int *)(la_buf + 0x18);
+    la_active = 0;
+    la_phase = 2;
+    if (EmPauseOk() && *(const DWORD *)la_buf == QS_IMG && stage > 0 && stage < 0x12 && room > 0 && room < 0x100 && QsRestart(la_buf, NULL)) {
+        EmSilentLeave("load game");
+        sa_status = 14;
+        Log("extra menu: load game: slot read, world restart to stage %d room %d; the music stays paused until the room runs", stage, room);
+        return;
+    }
+    EM_CALL0(0x4F8E60);
+    la_restart = 1;
+    sa_status = 13;
 }
 
 // ---------------------------------------------------------------- return to the menu (RE 1.4; CT 1426-1527)
@@ -1640,7 +1671,10 @@ static void __cdecl EmTick(void)
     if (ch_active) { ch_run(); return; }
     if (la_restart) { la_do_restart(); return; }
     if (sa_loading) { sa_wait(); return; }
-    if (la_active) return;  // driven by la_cb
+    if (la_active) {  // driven by la_cb
+        if (la_phase == LA_BLACK) la_go();  // v3.99.0 SMALL
+        return;
+    }
     if (sa_active) { sa_overlay(); return; }
     sa_check_req();
 }

@@ -57,6 +57,7 @@ static void SvSoulAdd(const BYTE *task, BYTE *model, int type, float heat, float
 static void GvNote(int kind, int type, DWORD fn) { (void)kind, (void)type, (void)fn; }
 static BYTE g_site[5] = { 0xE8 };            // the call at 0x55C794 (the bone build of a draw)
 #define MC_POSE_SITE g_site
+static const BYTE *g_shfDrawT, *g_shfDrawM;    // v3.99.0 SHADE2: the note ThermDrawFi leaves for the shadows (shadows_fade.inc)
 #include "out/invbody_code.h"
 
 // ---- the game: a model (0xF0 bytes), its makers and its writers

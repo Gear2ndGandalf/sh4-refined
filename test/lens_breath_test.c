@@ -393,8 +393,18 @@ int main(int argc, char **argv)
         CHECK((g_draws > 0) == (i != FXF_GHOST), "under filter %d: %d draws", i, g_draws);
     }
     d.filter = 0;
-    g_failCopy = 1, Frame(&d);
-    CHECK(!g_draws, "drawn without a frame copy");
+    // v3.99.0 LENS: no frame copy: the fog and the drops without the refraction, never nothing; also when none was ever made (no size known yet)
+    {
+        static const int kF[4] = { FXF_NONE, FXF_THERMAL, FXF_NV, FXF_NVMONO };
+        for (i = 0; i < 4; ++i) {
+            d.filter = kF[i], g_failCopy = 1, g_rnTw = g_rnTh = 0.0f, g_badState = g_badVtx = 0, Frame(&d);
+            CHECK(g_draws >= 2 && g_draws < k + (kF[i] == FXF_THERMAL) && g_quads > 100 && !g_copies && !g_badState && !g_badVtx, "filter %d, no frame copy: %d draws, %d quads, %d wrong states, %d bad vertices", kF[i], g_draws, g_quads, g_badState, g_badVtx);
+            CHECK(g_tex[1] == NULL || g_tss[1][1] == 1, "stage 1 is left on");
+        }
+        d.filter = FXF_GHOST, Frame(&d);
+        CHECK(!g_draws, "Spirit Vision, no frame copy: %d draws", g_draws);
+        d.filter = 0;
+    }
     g_failCopy = 0, g_failRecopy = 1, Frame(&d);
     CHECK(g_draws == k && g_copies == 1 && !g_badState, "the second copy failed: %d draws", g_draws);
     g_failRecopy = 0;

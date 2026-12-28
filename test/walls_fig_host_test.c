@@ -151,6 +151,7 @@ static DsCarry g_lantern;
 static int LanWho(const BYTE *m) { (void)m; return 0; }
 static void LanMark(int spared) { (void)spared; }
 static void LanMarkEnd(void) {}
+static void LanMarkShade(const BYTE *m) { (void)m; }  // v3.99.0 SHADE2
 static void LanSeen(const BYTE *m) { (void)m; }  // v3.95.1 FRONT
 static void LanFrame(void) { g_drkCarry = g_lantern; }
 #include "walls_fig_host_dev.h"

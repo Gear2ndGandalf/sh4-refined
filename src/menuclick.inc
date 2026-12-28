@@ -192,6 +192,30 @@ static volatile LONG g_maQ, g_maQFault, g_maN;
 static volatile DWORD g_maDrawTick;  // v3.84 FIX3: GetTickCount at the last Options row draw (MaFrameNote); 0 = never
 static volatile LONG g_maQFocus;     // v3.84 FIX3: the lines of a hold ended by focus loss / Options no longer drawn
 
+// v3.99.0 SMALL: the source of a volume bar's row (Sound > Music / SFX / Voice Volume), or -1
+static int MaBarSrc(int lp, int row)
+{
+    int src;
+    if ((unsigned)lp >= LP_MAX || row < 0 || row >= g_lpCount[lp] || row >= OL_ROWS || g_olKind[lp][row] != OLK_VALUE) return -1;
+    src = g_olSrc[lp][row];
+    return src == OLS_BGM || src == OLS_SE || src == OLS_VOICE ? src : -1;
+}
+// one held step of a bar: its own input, called as the page calls it (0x52611A: the live block, the count), with the button's last
+// state "up" for this call only, so that it sees a click on the arrow under the mouse. The clamp, the sound and the setter are its own.
+static void MaBarInput(int src)
+{
+    volatile int *const was = (volatile int *)0x5FF2BC;  // gMouseButton's last state (0x405490: down now and not down before)
+    const int keep = *was;
+    *was = 0;
+    __try {
+        if (src == OLS_VOICE) SndVoiceIn(CFG, 0);
+        else ((int(__cdecl *)(BYTE *, int))(ULONG_PTR)(src == OLS_BGM ? 0x524C00u : 0x524CD0u))(CFG, 0);  // (the count is not read)
+    } __finally {
+        *was = keep;
+    }
+}
+static HrHold g_maBar;  // the bars' clock
+
 // the hold kind of a live row (ma_sim.h MAK_*)
 static int MaKind(int lp, int row)
 {
@@ -209,6 +233,7 @@ static int MaKind(int lp, int row)
             return MAK_CHANCE_PICKER;
         return MAK_CHANCE_VALUE;
     }
+    if (MaBarSrc(lp, row) >= 0) return MAK_BAR;  // v3.99.0 SMALL
     if (kind == OLK_VALUE && lp == g_lpage && row == ActiveCursor() && SrRowKey() == lp * 256 + row + 1) return MAK_NUMBER;  // steprep_rows.h
     return MAK_OTHER;
 }
@@ -236,6 +261,11 @@ static int __cdecl MaPageClick(void)
         MaRead(&in, edge);
         was = g_maHold.dir;
         r = MaGate(&g_maHold, &in);
+        {   // v3.99.0 SMALL: the volume bars' held steps
+            const int src = g_maHold.dir ? MaBarSrc(in.lp, in.row) : -1;
+            const int other = src >= 0 && !edge && ((((Fn1)0x5542A0)(0) & 0x0C) || ((Fn2)0x4F84A0)(0, 0x11));
+            if (MaBarDue(&g_maBar, &g_maHold, src >= 0, edge, other, WtNowMs())) MaBarInput(src);
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_maHold.dir = 0;
         if (LogQuota(&g_maQFault, 3)) LogAnomaly("options", "the mouse hold's click test faulted: the stock click answer");
@@ -300,7 +330,7 @@ static void MaInstall(void)
     g_maHold.dir = 0;
     g_maSite = 1;
     Log("options: the mouse holds a cycle arrow like a held pad direction (0x525E41; the rows that repeat with the pad: Chances / "
-        "weight / Share / number rows; [Options] MouseHold=0 turns it off)");
+        "weight / Share / number rows, the volume bars; [Options] MouseHold=0 turns it off)");
 }
 // FcFrameNote (row 0 of each slot drawn): the install at the first Options frame; an armed hold whose button, arrow, row or
 // page is gone ends here, so a cursor that left the arrow (no page-input call: no flag) and came back does not resume

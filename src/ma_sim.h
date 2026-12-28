@@ -13,8 +13,11 @@
 //  - a hold row is one whose input runs the hold clock and repeats with a held pad direction: the Chances value rows (not the
 //    pickers, not the action rows), the weight rows and the Share rows, the Options number rows (steprep_rows.h). Any other
 //    row: no arm (a held click is one step, as the pad's press-only rows).
+//  - v3.99.0 SMALL: the volume bars (Music, SFX, Voice Volume) too. Their inputs (0x524C00 / 0x524CD0, SndVoiceIn) step on the click
+//    edge alone and never ask the held direction, so MaPageClick makes their held steps itself, on the frames MaBarDue says.
 #ifndef MA_SIM_H
 #define MA_SIM_H
+#include "holdrep_sim.h"  // v3.99.0 SMALL: the one hold clock (HrStep), for the volume bars
 
 typedef struct { int dir, lp, row; } MaHold;  // dir 0 = not armed
 typedef struct {
@@ -44,8 +47,8 @@ static void MaFrameEnd(MaHold *h, int front, unsigned drawAge)
 static void MaOptionsOpen(MaHold *h) { h->dir = 0; }
 
 // the row kinds (the caller maps its own OLK_* / CNR_* to these)
-enum { MAK_OTHER, MAK_WEIGHT, MAK_SHARE, MAK_CHANCE_VALUE, MAK_CHANCE_PICKER, MAK_CHANCE_ACTION, MAK_NUMBER };
-static int MaHoldKind(int k) { return k == MAK_WEIGHT || k == MAK_SHARE || k == MAK_CHANCE_VALUE || k == MAK_NUMBER; }
+enum { MAK_OTHER, MAK_WEIGHT, MAK_SHARE, MAK_CHANCE_VALUE, MAK_CHANCE_PICKER, MAK_CHANCE_ACTION, MAK_NUMBER, MAK_BAR /* v3.99.0 SMALL */ };
+static int MaHoldKind(int k) { return k == MAK_WEIGHT || k == MAK_SHARE || k == MAK_CHANCE_VALUE || k == MAK_NUMBER || k == MAK_BAR; }
 
 static int MaStillHeld(const MaHold *h, const MaIn *in)
 {
@@ -71,4 +74,17 @@ static int MaGate(MaHold *h, const MaIn *in)
 }
 // the held direction the row inputs read (WtHeldDir's mouse part): the armed direction while it still holds, else 0
 static int MaDir(const MaHold *h, const MaIn *in) { return MaStillHeld(h, in) ? h->dir : 0; }
+// v3.99.0 SMALL: a volume bar under an armed hold (after MaGate): 1 = this frame makes one held step. The click's own step is the
+// stock input's (edge: only the clock starts). other = the pad / keys hold a direction or Enter is new: their step alone, by the
+// game's own repeat. The speed is every other row's (holdrep_sim.h): a segment is 10 % of the row, as an Opacity step.
+#define MA_BAR_MILLI 10000
+static int MaBarDue(HrHold *c, const MaHold *h, int bar, int edge, int other, unsigned nowMs)
+{
+    if (!h->dir || !bar) {
+        HrReset(c);
+        return 0;
+    }
+    if (edge) HrReset(c);
+    return HrStep(c, h->dir, edge ? h->dir : 0, nowMs, MA_BAR_MILLI) != 0 && !edge && !other;
+}
 #endif

@@ -47,7 +47,7 @@ static void TestPure(void)
 
 // ---------------------------------------------------------------- the frame model
 enum { W_FRAME, W_LEAVE, W_START, W_ROOMLOAD, W_NEW };
-enum { P_PAUSE, P_V351 };
+enum { P_PAUSE, P_V351, P_LOAD_OLD, P_LOAD };  // v3.99.0 SMALL: + Load Game's list (its last frames: the slot is read)
 #define LEAVE_WAIT 16   // 0x4F0260 / 0x4EFEF0 case 1: 16 frames after the fade request
 #define START_FRAMES 45 // world start steps 1 .. 7 (files): frames (any number; the load's length)
 #define LOAD_FRAMES 20  // the room load until 0x4F0AC0
@@ -65,6 +65,7 @@ typedef struct {
     int path, keep;           // P_PAUSE / P_V351; PauseSound
     int confirmed, qlPhase, qlFrames, qlOwed, qlLate, qlDone, refuseAtBlack, backInPause, request;
     int bridge;
+    int laOn, laFade, laBlack, laRestart;  // v3.99.0 SMALL
     unsigned ms, owedAt, soundBackMs, result;
     // what was seen
     int oldWorldFrames, visible, loudBefore, minus1, minus1Before, selectsAtStart, newFrames, dropSeen;
@@ -143,11 +144,12 @@ static void QlSoundTick(G *g)
 static void Confirm(G *g)
 {
     g->confirmed = 1;
-    if (g->path == P_PAUSE) {  // QlPauseStart: EmBridgeOpen (MuBridgeAct) + the fade to black
+    if (g->path != P_V351) {  // (Load Game: the same hand-over, EmBridgeOpen)  // QlPauseStart: EmBridgeOpen (MuBridgeAct) + the fade to black
         const int act = MuBridgeAct(g->keep, g->snd.pauseMode);
         if (act == MU_ACT_V350) { SetPause(g, -1); SetPause(g, 2); }
         else { if (act == MU_ACT_REPAUSE) SetPause(g, 0); if (act != MU_ACT_LEAVE) g->snd.pauseMode = MU_MARK_MODE; }
         g->sub = 1, g->bridge = 1;
+        if (g->path >= P_LOAD_OLD) { g->laOn = 1; return; }  // v3.99.0 SMALL: la_cb fades by itself
         Fade(g, QL_BLACK, QL_FADE_SPEED);
         g->qlPhase = 1, g->qlFrames = 0;
     } else {                   // v3.51: pm_close(0) -> the stock Resume 0x4F90C2
@@ -163,6 +165,13 @@ static void Frame(G *g, int confirmNow)
 {
     // [0x4EF982] QsTick: EmTick first
     QlSoundTick(g);
+    if (g->laBlack) {  // v3.99.0 SMALL: la_go
+        g->laBlack = g->laOn = 0;
+        QlGo(g, 0);
+    } else if (g->laRestart && g->sub == 0 && g->pend == 0) {  // la_do_restart
+        g->laRestart = 0;
+        g->nextStage = 2, g->nextRoom = 4, g->startMode = 1;
+    }
     if (g->qlPhase) {
         const int r = QlFadeStep(++g->qlFrames, g->fadeLevel, QL_FADE_MAX);
         if (r != QLF_WAIT) QlGo(g, r == QLF_GO_LATE);
@@ -178,6 +187,15 @@ static void Frame(G *g, int confirmNow)
         g->hud = 1;
     } else if (g->sub == 2 && confirmNow) {
         Confirm(g);
+    } else if (g->sub == 1 && g->laOn && !g->laBlack) {  // v3.99.0 SMALL: la_cb: 0x565CA0(level): current = target
+        g->fadeLevel = g->fadeTarget = g->laFade += 8;
+        if (g->laFade >= QL_BLACK) {
+            if (LaSilent(g->path == P_LOAD, 1, 1, g->phase == 2 && g->sub == 1)) g->laBlack = 1;
+            else {  // 0x4F8E60: 0x56E960(-1), sub-mode 8
+                SetPause(g, -1);
+                g->capture = 3, g->sub = 8, g->laOn = 0, g->laRestart = 1;
+            }
+        }
     }
     if (g->fadeHold && g->qlPhase) Fade(g, 0x40, 8);  // test: another writer holds the target (never seen)
     // the phase's step list: phase 0 only runs the world state machine
@@ -302,6 +320,24 @@ static void TestTrips(float dt)
           fps);
 }
 
+// v3.99.0 SMALL: Load Game from the pause: before, the music rose behind the black screen; now it stays silent until the room runs
+static void TestLoadGame(float dt)
+{
+    const int fps = (int)(1.0f / dt + 0.5f), total = 20 * fps;
+    G g;
+    Start(&g, P_LOAD_OLD, 1, dt);
+    Run(&g, total);
+    CHECK(g.world == W_NEW && g.loudBefore > 0 && g.minus1Before >= 1, "%d fps: Load Game, old way: the music up behind black (%d frames)", fps, g.loudBefore);
+    Start(&g, P_LOAD, 1, dt);
+    Run(&g, total);
+    CHECK(g.qlDone && g.world == W_NEW && g.visible == 0, "%d fps: Load Game loads, no world frame on screen (%d)", fps, g.visible);
+    CHECK(g.loudBefore == 0 && g.minus1 == 1 && g.minus1Before == 0, "%d fps: Load Game: silent until the room runs (%d loud frames, %d x -1, %d early)",
+          fps, g.loudBefore, g.minus1, g.minus1Before);
+    CHECK(g.result == QLS_BACK && g.snd.master == 1.0f && g.sub == 0 && g.phase == 0 && g.hud && g.fadeLevel == 0 && g.snd.selects == g.selectsAtStart,
+          "%d fps: Load Game: the room plays normally (master %.2f sub %d phase %d hud %d fade %d)", fps, g.snd.master, g.sub, g.phase, g.hud, g.fadeLevel);
+    CHECK(LaSilent(1, 1, 1, 1) && !LaSilent(0, 1, 1, 1) && !LaSilent(1, 0, 1, 1) && !LaSilent(1, 1, 0, 1) && !LaSilent(1, 1, 1, 0), "every doubt: the old way");
+}
+
 static void TestFailures(float dt)
 {
     const int fps = (int)(1.0f / dt + 0.5f), total = 40 * fps;
@@ -338,6 +374,8 @@ int main(void)
 {
     TestPure();
     TestTrips(1.0f / 30.0f);
+    TestLoadGame(1.0f / 30.0f);
+    TestLoadGame(1.0f / 60.0f);
     TestTrips(1.0f / 60.0f);
     TestFailures(1.0f / 30.0f);
     TestFailures(1.0f / 60.0f);

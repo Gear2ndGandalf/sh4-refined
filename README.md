@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.98.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.99.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,18 +52,24 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.98.0** takes the second step of joining SH4 Refined and Playable Eileen.
+**v3.99.0** repairs Lens Effects, shadows, menus and ghosts.
 
-**Eileen in Room 302** (with Playable Eileen v1.45.0 or newer, while you play her)
-- Her reaching hand is SH4 Refined's now: her right hand goes out to the doors and things you use, and a door waits for it, as before.
-- Her walk is SH4 Refined's too: a soft start and stop, and the left stick at any angle and push, as before.
-- Four new rows in Options > Controls > Room 302 > Eileen's Body: Arm Reach, Arm Reach Near, Arm Reach Delay and Analog Walk. Your values from `SH4PlayableEileen.ini` are taken over once; that file is not changed. The row Arm Reach in the floating menu's Eileen tab is gone, because it stands here now.
-- If her outfit changes while a door waits for her hand, the door opens at once. Before, it waited on with the new body.
+**Lens Effects with anti-aliasing**
+- With anti-aliasing on (2x, 4x or 8x), Breath was not drawn at all, and Rain, Frost and Cracks did not bend the picture behind the glass. Now all four look the same as without anti-aliasing.
 
-**Prepared for her next version**
-- SH4 Refined can draw her curse meter and her selection colours in the belt and the item box exactly as she does. Playable Eileen v1.45.0 still draws them herself, so nothing changes yet.
+**Shadows**
+- Your shadow no longer disappears on floors the original game marks as shade, for example in the long passage of the Subway World. You, Eileen and monsters keep it there in 22 rooms, the shadow your lantern throws included. `[Shadows] GapLight=0` brings the original game's way back.
 
-Without Playable Eileen, with an older version of it, or while you play Henry, nothing changes.
+**Menus**
+- Hold the left mouse button on the arrows of Music, SFX and Voice Volume (Options > Sound) to keep changing them.
+- Load Game from the pause menu stays silent until the loaded room starts. Before, the music of the room you left came back behind the black screen.
+
+**Ghosts**
+- Ghosts that follow you no longer come unseen into a small Subway World room and the Building World's elevator. They wait outside.
+- With Enemies randomized, the copy of a story ghost no longer comes back as the ghost itself instead of its random type.
+
+**With Playable Eileen v1.46.0 or newer**
+- Her street scene in endings 1 and 2 plays in daylight, whatever your Darkness is set to. After the scene your Darkness is back at once.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

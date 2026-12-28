@@ -84,7 +84,7 @@ static void LensFrostStep(const LensDrive *d)
     LfrAdvance(&g_lfr[d->preview ? 1 : 0], d->dt, d->run, d->h > 1.0f ? 720.0f * d->w / d->h : 1280.0f);
 }
 
-typedef struct { void *dev; float unit; } LfrCtx;
+typedef struct { void *dev; float unit; int dim; } LfrCtx;  // v3.99.0 LENS: dim = Thermal without a frame copy
 static void LfrPush(void *ctx, const LfrQuad *q)
 {
     static const int kIdx[6] = { 0, 1, 2, 1, 3, 2 };  // as RnPush2
@@ -97,7 +97,7 @@ static void LfrPush(void *ctx, const LfrQuad *q)
     for (i = 0; i < 4; ++i) {
         x[i] = q->x[i] * c->unit, y[i] = q->y[i] * c->unit;
         fu[i] = q->sx[i] * ku, fv[i] = q->sy[i] * kv;
-        col[i] = (DWORD)(q->a[i] * 255.0f + 0.5f) << 24 | grey;
+        col[i] = (DWORD)(q->a[i] * (c->dim ? 1.0f - 2.0f * q->c : 1.0f) * 255.0f + 0.5f) << 24 | grey;
     }
     RnPush2(c->dev, x, y, fu, fv, q->u, q->v, col[0]);
     for (i = 0; i < 6; ++i) g_rnV2[g_rnN2 - 6 + i].c = col[kIdx[i]];  // RnPush2 takes one colour: the alpha per corner
@@ -112,13 +112,13 @@ static void LensFrostDraw(void *dev, const LensDrive *d)
     if (d->filter == FXF_GHOST || !LfrTextures(dev) || !s->planned || s->g <= 0.0f || !(d->unit > 0.0f)) return;
     if (LensRecopy(dev)) frame = LFR_FRAMETEX();
     if (g_rnTw < 1.0f || g_rnTh < 1.0f) frame = NULL, g_rnTw = d->w, g_rnTh = d->h;
-    if (!frame && look == LFR_LOOK_DARK) return;  // (without the copy nothing can be darkened: no ice in Thermal)
-    c.dev = dev, c.unit = d->unit;
+    // v3.99.0 LENS: Thermal without the copy (was: no ice): the picture x (1 - alpha x (1 - 2 grey)), as dark as with it, only not bent
+    c.dev = dev, c.unit = d->unit, c.dim = !frame && look == LFR_LOOK_DARK;
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x244);  // FVF XYZRHW | DIFFUSE | TEX2
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
-    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
-    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, frame ? 6 /*INVSRCALPHA*/ : 2 /*ONE: no copy = the ice's light only*/);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, c.dim ? 1 /*ZERO*/ : 5 /*SRCALPHA*/);
+    ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, frame || c.dim ? 6 /*INVSRCALPHA*/ : 2 /*ONE: no copy = the ice's light only*/);
     FxSampler(dev, frame, 0, 0);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, frame ? 5 /*MODULATE2X*/ : 3 /*SELECTARG2*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);

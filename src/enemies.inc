@@ -1025,6 +1025,7 @@ static int EnmPinHeld(unsigned id, int stage, int room)
 // copy is made this visit (v3.31 EN331-001, review: a full table must not lose the stored state), 0 = make a fresh one (a pinned copy whose
 // Sword is gone (a load), or the create refused: the room rule of the gate, the stock half-chance of Reconcile 0x482590
 // ends in a fresh ghost too).
+static int g_enmMakeDrawn;  // v3.99.0 SMALL: EnmMakeOne is making a copy the Randomizer drew as another enemy
 static int EnmCopyFromStore(const EnmOrig *o, int room, unsigned cid, EnmSnap *e, BYTE *d, int *how)
 {
     __declspec(align(16)) float in[4], at[4];
@@ -1035,7 +1036,8 @@ static int EnmCopyFromStore(const EnmOrig *o, int room, unsigned cid, EnmSnap *e
     BYTE *nt;
     memcpy(rec, e->rec, sizeof rec);
     st = *(const short *)(rec + 0x26);
-    if (e->room != room || *(const short *)(rec + 0x24) != o->type || *(const signed char *)(rec + 0x36) != stage ||
+    if (e->room != room || !EnmStoreFits(*(const short *)(rec + 0x24), *(const signed char *)(rec + 0x33), o->type, o->variant, g_enmMakeDrawn) ||  // v3.99.0 SMALL: + a drawn copy's variant
+        *(const signed char *)(rec + 0x36) != stage ||
         *(const unsigned *)(rec + 0x20) != cid || st == 0) {
         if (g_pcpOn && st == 0x0B)  // v3.62 EN362: one line for each pinned copy not kept, and why
             PcpDropSay(cid, *(const short *)(rec + 0x24), *(const signed char *)(rec + 0x33), stage, e->room,
@@ -1173,6 +1175,7 @@ static int EnmMakeOneC(const EnmOrig *o, int home, int room, int k, unsigned cle
 }
 // v3.58 RZ358: copy k of original o: the type the Randomizer drew for it (rzmon.inc RmCopyPick: Enemies Same World / All
 // Worlds, a randomized room's source placement; else its original's type, as v3.57) and, with Spawn Site, its own site
+static volatile LONG g_enmQuotaCopyType;  // v3.99.0 SMALL
 static int EnmMakeOne(const EnmOrig *o, int home, int room, int k, unsigned clearOver, int released, int *head, const float *pp,
                       int *how, int *why)
 {
@@ -1188,7 +1191,17 @@ static int EnmMakeOne(const EnmOrig *o, int home, int room, int k, unsigned clea
         if (!RmCopyRetype(EnmCopyId(home, o->n, k), type, variant, oc.desc)) oc = *o, planned = 0;  // (no draw after all: its own type)
         else use = &oc;
     }
+    g_enmMakeDrawn = use == &oc;  // v3.99.0 SMALL
     r = EnmMakeOneC(use, home, room, k, clearOver, released, head, pp, how, why, sited ? site : NULL);
+    g_enmMakeDrawn = 0;
+    if (EnmGhostType(o->type) && (r == ENM_ONE_MADE || r == ENM_ONE_BACK) && LogQuota(&g_enmQuotaCopyType, 400)) {  // v3.99.0 SMALL (QA 20): source and type
+        const unsigned cid = EnmCopyId(home, o->n, k);
+        const BYTE *const t = ENM_FIND(cid), *const w = t ? EnmWork(t) : NULL;
+        LogV("enemies: ghost copy %08X in room %d:%d: source %08X type %02X v%d, asked as type %02X v%d (%s), stands as type %02X%s", cid,
+             ENM_STAGE, room, o->id, o->type, o->variant, use->type, use->variant,
+             use == &oc ? "the Randomizer's draw" : planned ? "drawn as its original" : "no draw: the ghost copies' plan line says why",
+             w ? *(const int *)(w + 0x20) : 0xFF, r == ENM_ONE_BACK ? ", back from its kept record" : "");
+    }
     if (planned && r != ENM_ONE_BADID && r != ENM_ONE_DEAD && r != ENM_ONE_AWAY && r != ENM_ONE_EXISTS && r != ENM_ONE_PINAWAY)  // v3.62 EN362: + PINAWAY
         RmCopyResult(use->type, r == ENM_ONE_MADE || r == ENM_ONE_BACK);
     return r;
@@ -3179,6 +3192,13 @@ static int __cdecl EnmGhostRoom(BYTE *rec, int room)
                 if (!(g_enmTagSaidStory & bit) && LogQuota(&g_enmQuotaStory, 300))
                     LogV("enemies: ghost %08X does not come from room %d into room %d: %s (it keeps pursuing you)", id,
                          *(const signed char *)(rec + 0x37), room, kEnmStoryFollowWhy[sf]);
+                g_enmTagSaidStory |= bit;
+                return 0;
+            }
+            if (EnmNoWallStays(r, ENM_STAGE, room)) {  // v3.99.0 SMALL: no wall to come out of: hidden on you for the visit
+                if (!(g_enmTagSaidStory & bit) && LogQuota(&g_enmQuotaStory, 300))
+                    LogV("enemies: ghost %08X waits outside room %d:%d: no wall there it could come out of (it keeps pursuing you)", id,
+                         ENM_STAGE, room);
                 g_enmTagSaidStory |= bit;
                 return 0;
             }

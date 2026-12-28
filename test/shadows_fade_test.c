@@ -80,7 +80,7 @@ static void Sten(BYTE *s, DWORD op)
 {
     const BYTE wm = (BYTE)g_rs[59];
     BYTE v = *s;
-    if (op == 2) v = 0; else if (op == 3) v = (BYTE)g_rs[57]; else if (op == 7) ++v; else if (op == 8) --v; else if (op != 1) Trap(200 + op);
+    if (op == 2) v = 0; else if (op == 3) v = (BYTE)g_rs[57]; else if (op == 6) v = (BYTE)~v; else if (op == 7) ++v; else if (op == 8) --v; else if (op != 1) Trap(200 + op);
     *s = (BYTE)((*s & ~wm) | (v & wm));
 }
 static void Pixel(int x, int y, float z, const Vx *v, const float b[3])
@@ -482,7 +482,8 @@ static void Scene(void)  // the picture before the shadows, kept (colour and dep
     g_rs[7] = 1, g_rs[14] = 1, g_rs[23] = 7, g_rs[22] = 1, g_rs[168] = 15, g_rs[171] = 1, g_rs[27] = 0, g_rs[19] = 5, g_rs[20] = 6, g_rs[59] = g_rs[58] = 0xFF, g_rs[60] = 0x11223344;
 }
 // v3.93.1 BODY: the figures drawn (once more, on the same pixels) between the two calls the mod has round the game's draw of a figure
-static int g_dark;
+static int g_dark, g_loop;  // g_loop: v3.99.0 SHADOW: the figures by the game's loop 0x52AF60
+static BYTE *g_taskOf[2];
 static __declspec(align(16)) BYTE g_file[2][0x80];
 static void Figures(void)
 {
@@ -493,6 +494,7 @@ static void Figures(void)
     for (i = 0; i < g_figs; ++i) {
         const DWORD tex = (DWORD)(ULONG_PTR)g_tex[0], t1 = g_ts[0][1], t2 = g_ts[0][2], t4 = g_ts[0][4], t5 = g_ts[0][5];
         g_rs[168] = 7, g_rs[27] = 0, g_rs[22] = 1, g_rs[7] = 1, g_rs[23] = 7;
+        if (g_loop) g_shfDrawT = g_taskOf[i], g_shfDrawM = g_mod[i];  // v3.99.0 SHADE2: as ThermDrawFi notes it
         DrbBefore(g_mod[i]);
         g_tex[0] = NULL, g_ts[0][1] = g_ts[0][4] = 2, g_ts[0][2] = g_ts[0][5] = 0, g_ps = 0;
         if (!(g_hide >> i & 1)) FigTris(i);
@@ -502,20 +504,22 @@ static void Figures(void)
     }
     CK(!memcmp(rs, g_rs, sizeof rs), "behind the figures every state is as it was");
 }
+static const float *g_startZ;  // v3.99.0 SHADE2: the depth before the figures are drawn (NULL: they stand in it already)
 static int g_figDraw = 1, g_oddVp, g_living;  // g_living: the floating menu's living picture: drawn as in play, the picture's end sees the pause
 static void Picture(void)  // one picture of the game: the room (kept), the shadows of the figures, the composite, the end of the picture
 {
     int i;
     ++g_fxFrame;
     g_rt = &g_back, g_ds = &g_depth;
-    if (!g_noDraw) memcpy(g_back.px, g_sky, 4 * (size_t)(W * H)), memcpy(g_depth.z, g_skyZ, 4 * (size_t)(W * H));
+    if (!g_noDraw) memcpy(g_back.px, g_sky, 4 * (size_t)(W * H)), memcpy(g_depth.z, g_startZ ? g_startZ : g_skyZ, 4 * (size_t)(W * H));
     memset(g_depth.st, 0, (size_t)(W * H));
     g_vp.x = g_vp.y = 0, g_vp.w = W, g_vp.h = H, g_vp.minZ = 0, g_vp.maxZ = 1;
     if (g_oddVp) g_vp.y = 20, g_vp.h = H - 40;
     g_dips = g_clears = g_ups = g_volDraws = g_locks = 0, g_hash = 2166136261u;
     if (g_figDraw) {
         if (g_dark) Figures();  // v3.93.1 BODY
-        for (i = 0; i < g_figs; ++i) ((void(__cdecl *)(void *))0x55C860)(g_mod[i]);
+        if (g_loop) ((void(__cdecl *)(void))0x52AF60)();
+        else for (i = 0; i < g_figs; ++i) ((void(__cdecl *)(void *))0x55C860)(g_mod[i]);
         ((void(__cdecl *)(void))0x560070)();
     }
     if (g_living) D(0xFD5C20) = 2;
@@ -1075,6 +1079,226 @@ static void TestFigures(const char *out)
     CK((int)g_hash == k, "Darkness off: not a call to the device more or other (%08X %08X)", k, g_hash);
     g_dark = 0;
 }
+// v3.99.0 SHADOW: a floor marked as shade (0x100): the game's shadow loop 0x52AF60 over actors of ours, with the hook at its call
+static __declspec(align(16)) BYTE g_task[2][0x460], g_rec[2][0x40], g_work[2][0x300], g_wep[0x140], g_poly[2][64];
+static void Flag(int i, int on) { WORD *const w = (WORD *)(g_mod[i] + 0xE4); *w = (WORD)(on ? *w | 1 : *w & ~1); }
+static int Look(int pictures) { Run(60, pictures); return Shaded(); }
+// v3.99.0 SHADE2: the shadow that a figure keeps on shade floor falls on the room, not on the figure
+static int Darkened(void) { int i, n = 0; for (i = 0; i < W * H; ++i) n += g_isFig[i] && Lum(i) != (int)(g_sky[i] >> 8 & 255); return n; }
+static int EdgeOf(const BYTE *a, int i, int n) { const int x = i % W, y = i / W; int k, j; if (x < n || y < n || x >= W - n || y >= H - n) return 1; for (k = -n; k <= n; ++k) for (j = -n; j <= n; ++j) if (a[i + k * W + j] != a[i]) return 1; return 0; }
+static int OffFloor(const BYTE *a)  // pixels of the room that differ at all; not within the soft edge's reach of a figure, with Stock not on a shadow's own 2 pixels of edge
+{
+    const int soft = ShEdgeGet() == SH_SOFT, R = soft ? (int)(24.0f * H / 720 + 6) : 4;
+    int i, n = 0;
+    for (i = 0; i < W * H; ++i) n += Lum(i) != a[i] && g_skyZ[i] != 0 && !g_isFig[i] && NearFig(i % W, i / W, R) > R && (soft || !EdgeOf(a, i, 3));
+    return n;
+}
+static void TestShadeBody(void)
+{
+    static BYTE beside[WMAX * HMAX], today[WMAX * HMAX], ideal[WMAX * HMAX], pic[WMAX * HMAX], run[30][WMAX * HMAX];
+    static float z[WMAX * HMAX], z2[WMAX * HMAX];
+    static DWORD rs[256];
+    int soft, i, k, n, was, h, full;
+    for (soft = 0; soft < 2; ++soft) for (n = 0; n < 2; ++n) {  // n 1: Shadow Darkness 100
+        const char *const e = soft ? "Soft" : "Stock";
+        int R = soft ? (int)(24.0f * H / 720 + 6) : 4, rim = 0, rimWas = 0, rimN = 0;
+        Edge(soft, n ? 100 : 85), g_dark = 0, g_figs = 1, g_hide = 0, Model(0, 0, 300), Model(1, 0, 300), Camera(-150, -300, -190, .43f, 0.25f);
+        for (i = 0; i < 32; ++i) LampOff(i);
+        LampAt(0, 20, -640, 60, 2000), FigPixels(), Scene(), Flag(0, 0), Settle(), Run(60, 60);
+        // beside the mark: not a call to the device more or other than without the marks
+        Keep(beside), g_dark = 1, g_drbIn = 0, D(0xF3D994) = 0, Run(60, 1), h = (int)g_hash, g_drbIn = 1, D(0xF3D994) = 0, Run(60, 1);
+        CK((int)g_hash == h && Same(beside), "%s: beside the mark not a call to the device more or other (%08X %08X)", e, h, g_hash);
+        memcpy(rs, g_rs, sizeof rs), was = Darkened();
+        CK(was > 100, "%s: beside the mark she has her own shadow on her (%d)", e, was);
+        g_dark = 0, Flag(0, 1), Run(60, 60), Keep(today);  // nobody marked: v3.99.0 as it was played
+        CK(Same(beside), "%s: today's shadow is the one beside the mark", e);
+        g_dark = 1, Run(60, 1), Keep(pic);
+        CK(Darkened() == 0, "%s: on the mark not a pixel of her is darkened by her own shadow (%d, today %d)", e, Darkened(), was);
+        CK(OffFloor(today) == 0 && Shaded() > 200, "%s: the room's pixels are today's (%d differ), in shadow %d", e, OffFloor(today), Shaded());
+        CK(!memcmp(rs, g_rs, sizeof rs), "%s: every state behind the picture as beside the mark", e);
+        for (i = 0; i < W * H && !g_depth.st[i]; ++i) {}
+        CK(i == W * H, "%s: the stencil is empty behind it", e);
+        Run(60, 30);
+        CK(Same(pic), "%s: ... and stays so", e);
+        g_hide = 1, Scene(), Flag(0, 0), g_dark = 0, Run(60, 2), Keep(ideal), g_hide = 0, Scene(), g_dark = 1;  // her shadow without her
+        for (i = 0; i < W * H; ++i) if (!g_isFig[i] && g_skyZ[i] != 0 && NearFig(i % W, i / W, R) <= R) rim += abs(pic[i] - ideal[i]), rimWas += abs(today[i] - ideal[i]), ++rimN;
+        printf("  %s %d: %d of her pixels dark today, 0 now; within %d px of her %.1f of 255 off (today %.1f)\n", e, n ? 100 : 85, was, R, (double)rim / rimN, (double)rimWas / rimN);
+        CK((double)rim / rimN < (soft ? 3.0 : 12.0), "%s: no rim round her (%.1f)", e, (double)rim / rimN);
+        // no stencil to mark in: v3.98.0's way, no shadow
+        Flag(0, 1), g_dsFmt = 77, Run(60, 2), k = Shaded(), g_dsFmt = 75;
+        CK(k == 0, "%s: no eight-bit stencil: the game's way (%d)", e, k);
+        g_drbIn = 0, Run(60, 2), k = Shaded(), g_drbIn = 1;
+        CK(k == 0, "%s: the figures' hooks not in: the game's way (%d)", e, k);
+        // somebody beside the mark in front of her: her shadow falls on him, his own too, as always
+        D(0x10A0930) = 2;
+        for (was = 0; was < 2; ++was) {  // behind her, before her
+        if (was) LampAt(0, 20, -640, 620, 2000);  // (from behind: the side to us is the dark one)
+        g_figs = 2, Model(1, was ? -30.0f : -50.0f, was ? 200.0f : 430.0f), Flag(1, 0), Flag(0, 0), g_hide = 255, Scene(), memcpy(z, g_skyZ, sizeof z), g_startZ = z, g_hide = 0, Scene(), Run(60, 60), Keep(beside), full = Darkest(), Flag(0, 1), Run(60, 60), Keep(run[0]), g_startZ = NULL;
+        g_hide = 2, Scene(), memcpy(z, g_skyZ, sizeof z), g_hide = 1, Scene(), memcpy(z2, g_skyZ, sizeof z2), g_hide = 0, Scene();
+        for (i = 0; i < W * H; ++i) g_isFig[i] = g_skyZ[i] != z2[i];  // where she is to be seen; he: where the depth is not that of her alone
+        for (i = k = h = 0; i < W * H; ++i)
+            if (g_skyZ[i] != z[i] && NearFig(i % W, i / W, R) > R && (soft || 1000 - 1000 * beside[i] / (int)(g_sky[i] >> 8 & 255) > full - 40)) h += beside[i] != (int)(g_sky[i] >> 8 & 255), k += run[0][i] != beside[i];  // (Stock: under both copies)
+        CK(h > 50 && !k, "%s: another figure beside the mark keeps the shadows on it (%s: %d, %d differ)", e, was ? "before her" : "behind her", h, k);
+        }
+        D(0x10A0930) = 1, LampAt(0, 20, -640, 60, 2000);
+        g_figs = 1, FigPixels(), Scene();
+        // a monster by its flag 7, by the task that was noted before its draw
+        D(0x10A0F20 + 0x1B0) = 0, *(short *)(g_task[0] + 0x414) = 5, D(g_work[0] + 0x5C) = 0x80, Run(60, 60);
+        CK(Darkened() == 0 && Same(pic), "%s: a monster on the mark: the same (%d)", e, Darkened());
+        *(short *)(g_task[0] + 0x414) = 0, D(g_work[0] + 0x5C) = 0, D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+        // the lamp changes while she stands on the mark: the soft change beside it, picture by picture, and nothing on her
+        for (k = 0; k < 2; ++k) {
+            int off = 0, dark = 0, moved = 0;
+            LampAt(0, -200, -640, 60, 2000), LampAt(1, 400, -640, 60, 2000), Flag(0, k), Run(60, 60);
+            LampAt(0, -600, -640, 60, 2000), LampAt(1, 200, -640, 60, 2000);
+            for (i = 0; i < 30; ++i) {
+                Run(60, 1);
+                if (!k) Keep(run[i]); else off += OffFloor(run[i]), dark += Darkened();
+                moved += g_shfSt.two > 0;
+            }
+            CK(moved > 20, "%s: the change ran (%d)", e, moved);
+            if (k) CK(off == 0 && dark == 0, "%s: a lamp's change on the mark: %d pixels of the room differ, %d of her darkened", e, off, dark);
+            if (k) CK(!memcmp(rs, g_rs, sizeof rs), "%s: ... every state as before", e);
+        }
+        LampOff(1), LampAt(0, 20, -640, 60, 2000), Run(60, 60);
+    }
+    CK(!g_shfOff && !g_shFailed, "nothing refused on the way");
+    g_shfDrawT = g_shfDrawM = NULL, ThermDrawFi(g_task[0], g_mod[0]);
+    CK(g_shfDrawT == g_task[0] && g_shfDrawM == g_mod[0], "the hook before a figure's draw notes it");
+    g_only = &g_dark, g_failUp = 1, Run(60, 1), g_failUp = 0, g_only = NULL;
+    CK(g_shfOff, "a refused draw in the mask: off for the session"); Run(60, 2);
+    CK(Shaded() == 0, "... and v3.98.0's way: no shadow on the mark (%d)", Shaded());
+    g_shfOff = 0, Flag(0, 0), g_figs = 1;
+}
+static void TestShade(void)
+{
+    static const char f[] = "out\\shf\\shade.txt", kLine[] = "marked as shade";
+    static const int kVis[4] = { FXF_THERMAL, FXF_GHOST, FXF_NV, FXF_NVMONO };
+    static BYTE in[WMAX * HMAX];
+    FILE *const was = g_log;
+    const int level = g_logLevel, fxOn = g_fxOn, filt = g_fx[FX_FILTER];
+    const DWORD call = *(DWORD *)0x52AF96;
+    int i, with, k;
+    g_log = fopen(f, "wb"), g_logLevel = 2;
+    CK(g_log != NULL, "a log");
+    if (!g_log) { g_log = was; return; }
+    for (i = 0; i < 32; ++i) LampOff(i);
+    for (i = 0; i < 2; ++i) {
+        D(0x1093B00 + 0xB0 * i) = (DWORD)(ULONG_PTR)g_task[i], D(g_task[i] + 0x41C) = (DWORD)(ULONG_PTR)g_rec[i], D(g_task[i] + 0x408) = (DWORD)(ULONG_PTR)g_work[i];
+        D(g_rec[i] + 0x14) = (DWORD)(ULONG_PTR)g_mod[i];
+        g_poly[i][0xC] = 4, *(WORD *)(g_poly[i] + 62) = i ? 0x101 : 0x001;
+    }
+    CK(*(BYTE *)0x52AF95 == 0xE8 && call == 0x55C860 - 0x52AF9A, "the game's call");
+    D(0x52AF96) = (DWORD)(ULONG_PTR)hkThermShadow - 0x52AF9A;
+    CK(!g_drbIn, "(the figures' hooks are set here)");
+    g_drbIn = 1, g_taskOf[0] = g_task[0], g_taskOf[1] = g_task[1];  // v3.99.0 SHADE2
+    g_loop = 1, D(0x10A0930) = 1, g_fxOn = 1, g_fx[FX_FILTER] = FXF_NONE;
+    Edge(1, 85), g_dark = 0, g_figs = 1, g_hide = 0, Model(0, 0, 300), Model(1, 0, 300), Camera(0, -560, -190, 0, 0.72f), D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+    F(0x10A0F60)[0] = 0, F(0x10A0F60)[1] = 0, F(0x10A0F60)[2] = 300;
+    LampAt(0, -LX, LY, 520, 1000), Scene(), Flag(0, 0), Settle(), with = Look(60), Keep(in);
+    CK(with > 100 && !Said(f, kLine), "beside the mark a shadow (%d), no line", with);
+    Flag(0, 1), Run(60, 1);
+    CK(Off(in) == 0, "one step onto the mark: the same picture (%d pixels differ)", Off(in));
+    CK(Look(60) == with && Off(in) == 0 && Said(f, kLine) == 1, "... and stays so; one line (%d)", Said(f, kLine));
+    CK(*(WORD *)(g_mod[0] + 0xE4) == 1, "the mark's bit is back for the body (%X)", *(WORD *)(g_mod[0] + 0xE4));
+    {   // v3.99.0 REVIEW (399-F1): a fault in the shadow's own code: the mark's bit is back all the same
+        const WORD was2 = *(WORD *)0x55C860;
+        int hit = 0;
+        *(WORD *)0x55C860 = 0x0B0F;  // ud2
+        FlushInstructionCache(GetCurrentProcess(), (void *)0x55C860, 2);
+        __try { ShfShadeDraw(g_task[0], g_mod[0]); } __except (EXCEPTION_EXECUTE_HANDLER) { hit = 1; }
+        *(WORD *)0x55C860 = was2;
+        FlushInstructionCache(GetCurrentProcess(), (void *)0x55C860, 2);
+        CK(hit && (*(WORD *)(g_mod[0] + 0xE4) & 1), "a fault in 0055C860: seen (%d), the bit is back (%X)", hit, *(WORD *)(g_mod[0] + 0xE4));
+    }
+    LampAt(0, -LX, LY, 520, 100), k = Look(60);
+    CK(k > with / 3 && Said(f, "the nearest one throws the shadow") == 1, "the mark in a gap between the lamps (2:02 at z -6600): the nearest lamp's (%d)", k);
+    LampAt(0, -LX, LY, 520, 1000);
+    TestShadeBody();  // v3.99.0 SHADE2
+    for (i = 0; i < 32; ++i) LampOff(i);
+    Edge(1, 85), g_dark = 0, g_figs = 1, g_hide = 0, Model(0, 0, 300), Model(1, 0, 300), Camera(0, -560, -190, 0, 0.72f), LampAt(0, -LX, LY, 520, 1000), Scene(), Flag(0, 1), Settle(), Look(60);
+    // the game's own way stays: GapLight=0, a cutscene, the other bits
+    g_shfGapOn = 0, k = Look(60), g_shfGapOn = 1;
+    CK(k == 0, "GapLight=0: none (%d)", k);
+    D(0xFD5C20) = 1, k = Look(60), D(0xFD5C20) = 0;
+    CK(k == 0, "a cutscene: none (%d)", k);
+    for (i = 0; i < 4; ++i) {  // the four visions: on the mark what is drawn beside it, and no jump at the switch
+        g_fx[FX_FILTER] = FXF_NONE, Run(60, 60), Keep(in), g_fx[FX_FILTER] = kVis[i], Run(60, 1);
+        CK(Off(in) == 0, "vision %d switched on while she stands on the mark: no jump (%d)", i, Off(in));
+        Flag(0, 0), Run(60, 60), k = Shaded(), Keep(in), Flag(0, 1), Run(60, 60);
+        CK(k == with && Off(in) == 0, "vision %d: the shadow of beside the mark (%d of %d, %d differ)", i, k, with, Off(in));
+        g_fx[FX_FILTER] = FXF_NONE, Run(60, 1);
+        CK(Off(in) == 0, "vision %d switched off: no jump (%d)", i, Off(in));
+    }
+    {   // Thermal's own rule comes first: a ghost it hides has no shadow, beside the mark or on it
+        const DWORD fn = D(g_task[0] + 0x404);
+        const int hooks = g_thermHooks, sp = g_spInstalled;
+        D(0x10A0F20 + 0x1B0) = 0, D(g_task[0] + 0x404) = 0x487650, g_fx[FX_FILTER] = FXF_THERMAL;
+        g_thermHooks = 1, g_spInstalled = 1, D(0x1236D4C) = 6, D(0x1236D50) = 2;
+        CK(ThermalLive() && Look(60) == 0, "Thermal, a hidden ghost on the mark: none (%d, live %d)", Shaded(), ThermalLive());
+        Flag(0, 0);
+        CK(Look(60) == 0, "... and beside it (%d)", Shaded());
+        Flag(0, 1), D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0], D(g_task[0] + 0x404) = fn, g_fx[FX_FILTER] = FXF_NONE;
+        g_thermHooks = hooks, g_spInstalled = sp, D(0x1236D4C) = D(0x1236D50) = 0;
+    }
+    FigPixels(), Scene();  // v3.99.0 SHADE2
+    for (i = 0; i < 4; ++i) {  // Darkness: High and Pitch Black, Realtime Shadow On and Off: the lantern's shadow on the mark is the one beside it
+        DarkSet(i & 1 ? DS_PITCH : DS_HIGH, 80, -149, 380, !(i & 2)), Flag(0, 0), Run(60, 60), k = Shaded(), Keep(in), Flag(0, 1), Run(60, 60);
+        CK(k > 100 && OffFloor(in) == 0 && Darkened() == 0, "Darkness %d: the lantern's shadow (%d, %d of the room differ), %d pixels of her darkened", i, k, OffFloor(in), Darkened());  // v3.99.0 SHADE2: (was: the same picture)
+    }
+    for (i = 0; i < 2; ++i) {  // the light pass at work: her figure is taken down for it
+        int n;
+        ++g_fxFrame, g_drkF.frame = g_fxFrame, g_drkF.act = 1, g_drkCarryOut = 1, g_lpaOff = 0, g_lpa.frame = g_fxFrame, g_lpa.passed = 0, n = g_lpa.figs = 0, Flag(0, i);
+        ((void(__cdecl *)(void))0x52AF60)(), n = g_lpa.figs, g_lpa.figs = 0, g_lpa.frame = 0, g_drkCarryOut = 0;
+        CK(n == 1, "the pass gets her figure %s the mark (%d)", i ? "on" : "beside", n);
+    }
+    g_drkCarry.on = 0, g_lanStep = 0, g_drkLevel = g_drkTo = DS_OFF, g_drkIn = 0, g_dark = 0, memset(&g_drkNow, 0, sizeof g_drkNow), LanShApply();
+    ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = 1, k = Look(60);
+    CK(k == with, "Darkness Off again (%d of %d)", k, with);
+    *(WORD *)(g_mod[0] + 0xE4) = 3, k = Look(60);
+    CK(k == 0, "a figure without a shadow (bit 2): none (%d)", k);
+    *(WORD *)(g_mod[0] + 0xE4) = 0x21, k = Look(60);
+    CK(k == 0, "a dimmed one: none (%d)", k);
+    // somebody else in the same place: a monster by its flag 7, Eileen by the floor under her, her weapon by its owner
+    *(WORD *)(g_mod[0] + 0xE4) = 1, D(0x10A0F20 + 0x1B0) = 0;
+    CK(Look(60) == 0, "nobody we know: the game's way (%d)", Shaded());
+    *(short *)(g_task[0] + 0x414) = 5, D(g_work[0] + 0x5C) = 0x100;
+    CK(Look(60) == 0, "a monster made dark for another reason: none (%d)", Shaded());
+    D(g_work[0] + 0x5C) = 0x80;
+    CK(Look(60) == with, "a monster on the mark: its shadow (%d of %d)", Shaded(), with);
+    *(short *)(g_task[0] + 0x414) = 0x13;
+    CK(Look(60) == 0, "no monster's number: none (%d)", Shaded());
+    *(short *)(g_task[0] + 0x414) = 0;
+    {
+        BYTE *const slot = (BYTE *)(ULONG_PTR)TP_BASE, *const wslot = slot + TP_REC;  // two slots of the game's task pool
+        memcpy(slot, g_task[0], 0x430), memcpy(wslot, g_task[0], 0x430);
+        D(0x1093B00) = (DWORD)(ULONG_PTR)slot, D(0xFCE6B4) = (DWORD)(ULONG_PTR)slot, D(0xFCE5B0) = (DWORD)(ULONG_PTR)wslot;
+        D(g_work[0] + 0x18) = (DWORD)(ULONG_PTR)g_mod[0], D(g_work[0] + 0x20C) = (DWORD)(ULONG_PTR)g_poly[1];
+        CK(TaskSlotOk(slot) && TaskSlotOk(wslot), "the slots are live");
+        CK(Look(60) == with, "Eileen on the mark: her shadow (%d of %d)", Shaded(), with);
+        D(g_work[0] + 0x20C) = (DWORD)(ULONG_PTR)g_poly[0];
+        CK(Look(60) == 0, "Eileen beyond the wall, no mark under her: none (%d)", Shaded());
+        D(g_work[0] + 0x20C) = 0;
+        CK(Look(60) == 0, "no floor under her: none (%d)", Shaded());
+        D(g_work[0] + 0x20C) = (DWORD)(ULONG_PTR)g_poly[1];
+        D(wslot + 0x404) = 0x4456C0, D(wslot + 0x408) = (DWORD)(ULONG_PTR)g_wep, D(g_wep + 0xF0) = (DWORD)(ULONG_PTR)g_work[0];
+        CK(ShfShadeWho(wslot, g_wep) == 4, "her weapon with her");
+        D(g_wep + 0xF0) = (DWORD)(ULONG_PTR)g_work[1];
+        CK(ShfShadeWho(wslot, g_wep) == 0, "a weapon of somebody else: not");
+        D(0xFCE6B4) = D(0xFCE5B0) = 0, memset(slot, 0, 2 * TP_REC);
+    }
+    D(0x10A0F20 + 0x340) = (DWORD)(ULONG_PTR)g_mod[1];
+    CK(ShfShadeWho(g_task[1], g_mod[1]) == 2, "the weapon in hand");
+    D(0x10A0F20 + 0x340) = 0;
+    CK(!g_shfOff, "no fault on the way");
+    // a fault while the floor is looked at: the game's way, for good
+    D(0x1093B00) = (DWORD)(ULONG_PTR)g_task[0], *(short *)(g_task[0] + 0x414) = 5, D(g_task[0] + 0x408) = 0x10;
+    CK(Look(3) == 0 && g_shfOff && *(WORD *)(g_mod[0] + 0xE4) == 1, "a fault: the game's way (%d, off %d)", Shaded(), g_shfOff);
+    g_drbIn = 0, g_shfDrawT = g_shfDrawM = NULL;  // v3.99.0 SHADE2
+    g_shfOff = 0, Flag(0, 0), D(0x52AF96) = call, g_loop = 0, D(0x10A0930) = 0, D(0x1093B00) = D(0x1093BB0) = 0;
+    D(0x10A0F20 + 0x1B0) = 0, fclose(g_log), g_log = was, g_logLevel = level, g_fxOn = fxOn, g_fx[FX_FILTER] = filt, F(0x10A0F60)[0] = F(0x10A0F60)[2] = 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || strcmp(argv[1], "child")) {
@@ -1123,6 +1347,7 @@ int main(int argc, char **argv)
     TestJump();
     TestS1();
     TestNoLamp();  // v3.95.1 VANISH
+    TestShade();  // v3.99.0 SHADOW
     TestFigures(NULL);  // v3.93.1 BODY
     printf("shadows_fade_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;

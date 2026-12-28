@@ -4,6 +4,25 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.99.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Lens Effects with anti-aliasing**
+- With anti-aliasing on (2x, 4x or 8x), Breath was not drawn at all, and Rain, Frost and Cracks did not bend the picture behind the glass. Now all four look the same as without anti-aliasing.
+
+**Shadows**
+- Your shadow no longer disappears on floors the original game marks as shade, for example in the long passage of the Subway World. You, Eileen and monsters keep it there in 22 rooms, the shadow your lantern throws included. `[Shadows] GapLight=0` brings the original game's way back.
+
+**Menus**
+- Hold the left mouse button on the arrows of Music, SFX and Voice Volume (Options > Sound) to keep changing them.
+- Load Game from the pause menu stays silent until the loaded room starts. Before, the music of the room you left came back behind the black screen.
+
+**Ghosts**
+- Ghosts that follow you no longer come unseen into a small Subway World room and the Building World's elevator. They wait outside.
+- With Enemies randomized, the copy of a story ghost no longer comes back as the ghost itself instead of its random type.
+
+**With Playable Eileen v1.46.0 or newer**
+- Her street scene in endings 1 and 2 plays in daylight, whatever your Darkness is set to. After the scene your Darkness is back at once.
+
 ## v3.98.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 The second step of joining SH4 Refined and Playable Eileen.

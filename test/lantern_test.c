@@ -177,6 +177,13 @@ static void TestShadow(void)
     g_lan.on = .4f, Shadow(0); CK(g_volLight == room, "coming on: the game's light until the half"); g_lan.on = 1;
     D(0xFD5C20) = 1, g_lanIn.scene = 1, Shadow(0); CK(g_volLight == room, "a cutscene without her figure: the game's"); D(0xFD5C20) = 0, g_lanIn.scene = 0;
     g_drkF.act = 0, Shadow(0); CK(g_volLight == room, "a picture without the darkness (Night Vision): the game's"); g_drkF.act = 1;
+    {   // v3.99.0 JOIN: after Playable Eileen's street the lantern is whole and at its place in the first picture, as after a cut
+        const LanSt was = g_lan;
+        g_lan.on = .2f, g_lan.k = .5f, g_drkDayOver = 1, Next(1);
+        CK(g_lan.on == 1.0f && !g_drkDayOver && g_drkCarry.on, "daylight over: whole at once (%f)", g_lan.on);
+        g_lan.on = .2f, Next(1); CK(g_lan.on < 1.0f, "only then (%f)", g_lan.on);
+        g_lan = was, Next(1);
+    }
     // Realtime Shadow Off
     ((BYTE *)(ULONG_PTR)cfg)[0x19] = 0, D(0xFD5A90) = 5;
     FxrSet(FXR_LANT, 0, 1), Next(1), g_vols = g_comps = 0, Shadow(0), Shadow(2), Composite();

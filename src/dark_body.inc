@@ -147,6 +147,7 @@ static const float *DrbPlace(const BYTE *model)
 static int LanWho(const BYTE *m);                          // lantern.inc: she, or what she holds
 static void LanSeen(const BYTE *m);                       // v3.95.1 FRONT: ... others, whom the flame keeps clear of
 static void LanMark(int spared), LanMarkEnd(void);         // ... the lantern's shadow spares people
+static void LanMarkShade(const BYTE *model);              // v3.99.0 SHADE2: ... and a kept shadow on shade floor its own figure (whatever the Darkness does)
 static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
 {
     static int s_said;
@@ -183,6 +184,7 @@ static void __cdecl DrbBefore(const BYTE *model)
     if (g_drbFault) return;
     __try {
         DrbBegin(model);
+        LanMarkShade(model);  // v3.99.0 SHADE2
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         DrbDie("before a figure was drawn");
     }

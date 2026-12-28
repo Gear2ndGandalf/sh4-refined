@@ -53,8 +53,8 @@ def main():
         if px.get(o, '<missing>') != n:
             print('ordinal %d: real %s, proxy %s' % (o, n, px.get(o, '<missing>'))); bad += 1
     extra = {o: n for o, n in px.items() if o not in rl}
-    if sorted(extra.values()) != ['SH4R_Extra', 'SH4R_Hud', 'SH4R_QuickCharge', 'SH4R_Room302', 'SH4R_Room302Body', 'SH4R_Room302Eileen', 'SH4R_Rows', 'SH4R_StickAmount', 'SH4WM_Patches',
-                                  'SH4WM_Scale2D']:  # v3.43 QC343  # v3.47 CT347: + SH4R_StickAmount  # v3.50 R302: + SH4R_Room302  # v3.62 HY362: + SH4R_Room302Body  # v3.86 U4: + SH4R_Hud  # v3.94.0 CORE: + SH4R_Room302Eileen  # v3.97.0 ROWS: + SH4R_Rows
+    if sorted(extra.values()) != ['SH4R_Daylight', 'SH4R_Extra', 'SH4R_Hud', 'SH4R_QuickCharge', 'SH4R_Room302', 'SH4R_Room302Body', 'SH4R_Room302Eileen', 'SH4R_Rows', 'SH4R_StickAmount', 'SH4WM_Patches',
+                                  'SH4WM_Scale2D']:  # v3.43 QC343  # v3.47 CT347: + SH4R_StickAmount  # v3.50 R302: + SH4R_Room302  # v3.62 HY362: + SH4R_Room302Body  # v3.86 U4: + SH4R_Hud  # v3.94.0 CORE: + SH4R_Room302Eileen  # v3.97.0 ROWS: + SH4R_Rows  # v3.99.0 JOIN: + SH4R_Daylight
         print('unexpected extra exports:', extra); bad += 1
     imps = import_dlls(proxy)
     if sorted(d.upper() for d in imps) != ['KERNEL32.DLL', 'USER32.DLL']:

@@ -52,7 +52,7 @@ static void SetKey(const char *k, const char *v) { TestWpps("ScreenEffects", k, 
 #define FL(a) (*(float *)(ULONG_PTR)(a))
 
 // ---- the device
-typedef struct Obj { void **vt; int ref, kind; UINT w, h; DWORD *mem; } Obj;  // kind 0 a surface, 1 a texture
+typedef struct Obj { void **vt; int ref, kind; UINT w, h; DWORD *mem; DWORD ms, fmt; } Obj;  // kind 0 a surface, 1 a texture
 static void *g_ovt[32], *g_dvt[128], **g_devObj = g_dvt;
 static Obj g_back = { g_ovt, 1, 0, 1280, 720 }, g_copySurf = { g_ovt, 1, 0, 2048, 1024 }, g_copyTex = { g_ovt, 1, 1, 2048, 1024 }, g_other = { g_ovt, 1, 0, 64, 64 };
 static struct { DWORD rs[256], ts[8][32], vs, ps; Obj *tex[4], *vb; UINT stride; Viewport8 vp; } S;
@@ -60,7 +60,7 @@ static int g_draws, g_tris, g_copies, g_made, g_failMake, g_failCopy, g_offBack,
 static ULONG __stdcall ORef(Obj *o) { return ++o->ref; }
 static ULONG __stdcall ORel(Obj *o) { return --o->ref; }
 static HRESULT __stdcall OLevel(Obj *t, UINT l, Obj **s) { (void)t, (void)l; ++g_copySurf.ref; *s = &g_copySurf; return 0; }
-static HRESULT __stdcall ODesc(Obj *t, FxSurfDesc8 *o) { memset(o, 0, sizeof *o); o->fmt = 22, o->w = t->w, o->h = t->h; return 0; }
+static HRESULT __stdcall ODesc(Obj *t, FxSurfDesc8 *o) { memset(o, 0, sizeof *o); o->fmt = t->fmt ? t->fmt : 22, o->ms = t->ms, o->w = t->w, o->h = t->h; return 0; }
 static HRESULT __stdcall OLock(Obj *t, UINT l, void *o, const RECT *r, DWORD f) { struct { int pitch; void *bits; } *q = o; (void)l, (void)r, (void)f; q->pitch = (int)(4 * t->w), q->bits = t->mem; return 0; }
 static HRESULT __stdcall OUnlock(Obj *t, UINT l) { (void)t, (void)l; return 0; }
 static HRESULT __stdcall DMakeTex(void *d, UINT w, UINT h, UINT l, DWORD u, DWORD f, DWORD pool, Obj **o)
@@ -73,7 +73,8 @@ static HRESULT __stdcall DMakeTex(void *d, UINT w, UINT h, UINT l, DWORD u, DWOR
 }
 static HRESULT __stdcall DGetRt(void *d, Obj **o) { (void)d; *o = g_offBack ? &g_other : &g_back, ++(*o)->ref; return 0; }
 static HRESULT __stdcall DGetBb(void *d, UINT i, int k, Obj **o) { (void)d, (void)i, (void)k; *o = &g_back, ++g_back.ref; return 0; }
-static HRESULT __stdcall DCopy(void *d, void *s, const RECT *r, UINT n, void *t, const POINT *p) { (void)d, (void)r, (void)n, (void)p; CK(s == &g_back && t == &g_copySurf, "what is copied"); ++g_copies; return g_failCopy ? E_FAIL : 0; }
+static HRESULT __stdcall DCopy(void *d, void *s, const RECT *r, UINT n, void *t, const POINT *p) { (void)d; CK(s == &g_back && t == &g_copySurf, "what is copied");
+    CK(n == 1 && r && !p && !r->left && !r->top && r->right == (LONG)g_back.w && r->bottom == (LONG)g_back.h, "v3.99.0 LENS: the whole picture as one rectangle, as 0x4036E0 (none: the wrapper stretches it over the texture)"); ++g_copies; return g_failCopy ? E_FAIL : 0; }
 static HRESULT __stdcall DSetVp(void *d, const Viewport8 *v) { (void)d; S.vp = *v; return 0; }
 static HRESULT __stdcall DGetVp(void *d, Viewport8 *v) { (void)d; *v = S.vp; return 0; }
 static HRESULT __stdcall DSetRs(void *d, DWORD s, DWORD v) { (void)d; S.rs[s & 255] = v; return 0; }
@@ -249,6 +250,45 @@ static void Frame(double ms)  // one picture, ms after the last
     LensFrame();
 }
 static void Pick(int k) { FxrSet(FXR_LENS, k, 0); }
+// v3.99.0 LENS: a multisampled back buffer (GOG's antialiasing=msaa_2x .. 8x): every effect draws what it draws without, under every filter; and
+// without a copy (another format) every effect still shows something. The dice are the clock's: each run starts at the same moment and seed.
+static void Sums(int k, int f, int *draws, int *tris, int *copies)
+{
+    int i;
+    g_lns[0].kind = 0, g_ckSeeds = 0, *draws = *tris = *copies = 0;
+    g_fx[FX_FILTER] = f;
+    for (i = 0; i < 700; ++i) {
+        Frame(33.333);
+        if (i > 450) *draws += g_draws, *tris += g_tris, *copies += g_copies;
+        g_draws = 0, LensOver(-1), *draws += i > 450 ? g_draws : 0;
+    }
+    (void)k;
+}
+static void TestSamples(void)
+{
+    static const int kF[4] = { 0, FXF_THERMAL, FXF_NV, FXF_NVMONO };
+    static const DWORD kMs[3] = { 2, 4, 8 };
+    int k, f, m, d0, t0, c0, d1, t1, c1;
+    FL(0x10A0F28) = 15;
+    for (k = LENS_RAIN; k < LENS_N; ++k) {
+        Pick(k);
+        for (f = 0; f < 4; ++f) {
+            g_back.ms = 0, Sums(k, kF[f], &d0, &t0, &c0);
+            CK(d0 > 249 && c0 >= 200, "%s, filter %d: %d draws, %d copies", kLensName[k], kF[f], d0, c0);
+            for (m = 0; m < 3; ++m) {
+                g_back.ms = kMs[m], Sums(k, kF[f], &d1, &t1, &c1);
+                CK(c1 >= c0 - c0 / 10 && c1 <= c0 + c0 / 10 && t1 > t0 / 2 && t1 < 2 * t0 && d1 > d0 / 2, "%s, filter %d, %lu samples: %d draws (%d), %d triangles (%d), %d copies (%d)", kLensName[k], kF[f], kMs[m], d1, d0, t1, t0, c1, c0);
+            }
+            if (!f) printf("  %s: 249 frames: %d draws, %d copies; with 8 samples a pixel %d, %d\n", kLensName[k], d0, c0, d1, c1);
+            g_back.fmt = 21, Sums(k, kF[f], &d1, &t1, &c1), g_back.fmt = 0;
+            CK(!c1 && d1 >= 249 && t1 > 0, "%s, filter %d, no frame copy: %d draws, %d copies", kLensName[k], kF[f], d1, c1);
+        }
+    }
+    g_back.ms = 8, g_fx[FX_FILTER] = 0;
+    g_back.w = 4096, Pick(LENS_RAIN), Frame(33), Frame(33);
+    CK(!g_copies, "a picture larger than the texture is not copied");
+    g_back.w = 1280, g_back.ms = 0, FL(0x10A0F28) = 100, Pick(LENS_OFF);
+}
 // the effects that are in the table (v3.93: Frost, Breath and Cracks come at the join; an empty row is left out): 40 s each, hurt, standing and
 // running, under every filter class
 static void TestReal(void)
@@ -293,6 +333,7 @@ static void TestFrames(void)
     FL(0x10A0F28) = FL(0x10A0F4C) = 100;
     FxClock();
     TestReal();
+    TestSamples();  // v3.99.0 LENS
     g_lnsTexDev = NULL, g_made = 0, g_rnInit[0] = g_rnInit[1] = 0;
     memcpy(before, &S, sizeof S);
     Pick(LENS_OFF), Frame(16);

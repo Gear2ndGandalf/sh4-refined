@@ -676,6 +676,20 @@ EH_LONG = 1.75  # seconds: ArmReachDelay ends at 1.5
 EV_OURS = re.compile(r"^eileen's movement: SH4 Refined's \((.+?)\): hook in at 0052DF2C; walk speed (in the game's own factor|from SH4PlayableEileen\.ini)"
                      r"(; no analog stick \(its hook is not in\))?$")
 EV_NOT = re.compile(r"^eileen's movement: not offered to Playable Eileen \((.+)\): it stays hers$")
+# v3.99.0 JOIN: Load Game's silent way out, the lens with anti-aliasing, floors marked as shade, story ghosts' copies, daylight for Playable Eileen's street
+J9_LOAD = re.compile(r'^extra menu: load game: slot read, world restart to stage \d+ room \d+; the music stays paused until the room runs$')
+J9_RUNS = re.compile(r'^load game: the loaded room runs after (\d+) ms \(stage \d+ room \d+\): the level music fades in .*?(: NOT seen running)?$')
+J9_DROP = 'load game: the loaded room opened a menu or a cut-scene first '
+J9_BEND = re.compile(r'^lens: the glass bends the picture \(frame copy (\d+x\d+), (\d+) samples a pixel\)$')
+J9_NOBEND = re.compile(r'^lens: no frame copy \((.+)\): the glass does not bend the picture')
+J9_SHADE = re.compile(r'^shadows: room ([0-9A-F]+:[0-9A-F]+): at -?\d+ -?\d+ -?\d+ the floor is marked as shade ')
+J9_SHADE_ON = 'shadows: on a floor marked as shade a figure keeps its shadow '
+J9_COPY = re.compile(r'^enemies: ghost copy ([0-9A-F]{8}) in room (\d+:\d+): source [0-9A-F]{8} type [0-9A-F]{2} v-?\d+, asked as type ([0-9A-F]{2}) v-?\d+ '
+                     r'\((.+?)\), stands as type ([0-9A-F]{2})(, back from its kept record)?$')
+J9_NOWALL = re.compile(r'^enemies: ghost [0-9A-F]{8} waits outside room (\d+:\d+): no wall there it could come out of ')
+J9_DAY = {'darkness: Playable Eileen can ask for daylight (SH4PE_Daylight)': 'can',
+          "darkness: Playable Eileen asks for daylight: the game's own light": 'on',
+          'darkness: the daylight is over: back at once': 'off'}
 EB_BUILT = re.compile(r"^eileen's body: built \(.*?(\d+) bones")
 EB_END = re.compile(r"^eileen's body: released \((.+?)\): draw task")
 EB_SHOW = re.compile(r"^eileen's body: (shown|hidden: (.*))$")
@@ -1842,6 +1856,9 @@ class Session:
         self.r3_pehead = None     # v3.61 R3361: (ts, FirstPersonBody, HideHead) Playable Eileen's switches as last read
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
         self.prw = {'on': None, 'back': [], 'again': 0, 'bad': None, 'fault': None}  # v3.97.0 ROWS: Playable Eileen's settings in our menus
+        self.j9, self.j9_shade, self.j9_wall = Counter(), Counter(), Counter()  # v3.99.0 JOIN
+        self.j9_bend = self.j9_nobend = self.j9_day = None
+        self.j9_wrong = []
         self.eh = {'ours': None, 'doors': {}, 'go': {}, 'long': None, 'out': 0, 'noarm': 0, 'move': None, 'not': None, 'stick': 0, 'anom': []}  # v3.98.0 JOIN
         self.eb = {'lines': 0, 'host': None, 'built': 0, 'bones': 0, 'ends': {}, 'shown': 0, 'hidden': {}, 'hideT': None, 'quick': 0,  # v3.94.0
                    'visits': 0, 'vt': [0] * 8, 'anom': 0}
@@ -6950,6 +6967,69 @@ class Session:
             return True
         return False
 
+    def parse_j9(self, ts, msg):
+        """v3.99.0 JOIN: the new lines of v3.99.0. True = read here; what is wrong is a warning too."""
+        j, bad = self.j9, False
+        if J9_LOAD.match(msg):
+            j['load'] += 1
+        elif J9_RUNS.match(msg):
+            m = J9_RUNS.match(msg)
+            j['runs'] += 1
+            j['ms'] = max(j['ms'], int(m.group(1)))
+            bad = bool(m.group(2))
+            j['notrun'] += bad
+        elif msg.startswith(J9_DROP):
+            j['drop'] += 1
+        elif J9_BEND.match(msg):
+            m = J9_BEND.match(msg)
+            self.j9_bend = '%s, %s sample(s) a pixel' % m.groups()
+        elif J9_NOBEND.match(msg):
+            self.j9_nobend, bad = J9_NOBEND.match(msg).group(1), True
+        elif J9_SHADE.match(msg):
+            self.j9_shade[J9_SHADE.match(msg).group(1)] += 1
+        elif msg.startswith(J9_SHADE_ON):
+            pass
+        elif J9_COPY.match(msg):
+            m = J9_COPY.match(msg)
+            j['copy'] += 1
+            j['drawn'] += m.group(4) == "the Randomizer's draw"
+            if m.group(5) == 'FF':
+                j['gone'] += 1  # (no work block to read yet: not a wrong type)
+            elif m.group(5) != m.group(3):
+                self.j9_wrong.append('%s in %s asked %s, stands %s' % (m.group(1), m.group(2), m.group(3), m.group(5)))
+                bad = True
+        elif J9_NOWALL.match(msg):
+            self.j9_wall[J9_NOWALL.match(msg).group(1)] += 1
+        elif msg in J9_DAY:
+            j[J9_DAY[msg]] += 1
+        else:
+            return False
+        if bad:
+            self.add_group(self.warnings, norm(msg), ts, msg)
+        return True
+
+    def j9_line(self):
+        """v3.99.0 JOIN: one line about what is new in v3.99.0 (None without any of its lines)."""
+        j, p = self.j9, []
+        if j['load'] or j['runs'] or j['drop']:
+            p.append('Load Game: %d silent, %d room(s) running (at most %d ms), %d into a menu / cut-scene%s' % (
+                j['load'], j['runs'], j['ms'], j['drop'], '; NOT seen running %d time(s)' % j['notrun'] if j['notrun'] else ''))
+        if self.j9_bend:
+            p.append('the lens bends the picture (%s)' % self.j9_bend)
+        if self.j9_nobend:
+            p.append('the lens did NOT bend the picture (%s)' % self.j9_nobend)
+        if self.j9_shade:
+            p.append('shadow kept on shaded floor in ' + ', '.join(self.j9_shade))
+        if j['copy']:
+            p.append('ghost copies %d, %d drawn%s' % (j['copy'], j['drawn'], ', %d not to be read' % j['gone'] if j['gone'] else ''))
+        if self.j9_wrong:
+            p.append('WRONG TYPE: ' + ', '.join(self.j9_wrong[:5]))
+        if self.j9_wall:
+            p.append('ghosts waited outside ' + ', '.join('%s (%d)' % kv for kv in self.j9_wall.items()))
+        if j['can'] or j['on'] or j['off'] or self.j9_day:
+            p.append("daylight: Playable Eileen can ask, asked %d, over %d%s" % (j['on'], j['off'], '; FAIL: ' + self.j9_day if self.j9_day else ''))
+        return '  new in v3.99.0: ' + '; '.join(p) if p else None
+
     def parse_eh(self, ts, msg):
         """v3.98.0 JOIN: her reaching hand and her movement in Room 302 (earm.inc, emove.inc). True = read here."""
         e = self.eh
@@ -7214,6 +7294,8 @@ class Session:
                     self.eh['anom'].append(body[len('room 302: '):])
                 if body.startswith("room 302: henry's body: "):  # v3.62 HY362
                     self.hy['anom'] += 1
+            if body.startswith("darkness: a fault in Playable Eileen's SH4PE_Daylight"):  # v3.99.0 JOIN
+                self.j9_day = body[len('darkness: '):]
             if body.startswith("eileen's settings: "):  # v3.97.0 ROWS: a call into her dll faulted
                 self.prw['fault'] = body[len("eileen's settings: "):]
             if body.startswith('regeneration: '):  # v3.47 RG347
@@ -8065,6 +8147,8 @@ class Session:
         if msg.startswith('extra menu: sound in the '):  # v3.51 MU351
             if self.parse_mu(ts, msg):
                 return
+        if msg.startswith(('load game: ', 'extra menu: load game: ', 'lens: ', 'shadows: ', 'enemies: ghost ', 'darkness: ')) and self.parse_j9(ts, msg):  # v3.99.0 JOIN
+            return
         if msg.startswith(('quick load: ', 'extra menu: Quick Load ')):  # v3.52 QL352
             if self.parse_ql(ts, msg):
                 return
@@ -9075,6 +9159,9 @@ class Session:
         if line:
             say(line)
         line = self.eh_line()  # v3.98.0 JOIN: her hand and her movement
+        if line:
+            out.append(line)
+        line = self.j9_line()  # v3.99.0 JOIN
         if line:
             out.append(line)
         line = self.prw_line()  # v3.97.0 ROWS: her settings in our menus

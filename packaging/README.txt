@@ -1,4 +1,4 @@
-SH4 Refined v3.98.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.99.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -65,7 +65,7 @@ The same hash means your copy is identical to the published one. It cannot prove
 prove where a file came from without a signature. The source and the other versions are on the releases page:
 https://github.com/Gear2ndGandalf/sh4-refined/releases
 
-winmm.dll md5: 39F6094474781B9A666EC23BC8597469
+winmm.dll md5: CE87A47754D5EC001DA1323E43ACA8D4
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

@@ -4670,6 +4670,33 @@ def main():
     s, r = run(V333_END + "10:00:00.900 hud belt: the item box's colour mixtures are not hooked: Playable Eileen keeps her selection colours\n")
     check(len(s.warnings) == len(s0.warnings) + 1, "v3.98.0: the selection colours' hooks not in: a warning")
     check(s0.eh_line() is None, 'v3.98.0: none of its lines, no line')
+    # v3.99.0 JOIN: the new lines, normal and wrong
+    j = ("10:00:01.000 shadows: on a floor marked as shade a figure keeps its shadow (at the call 0052AF95, if the Thermal hooks are in)\n"
+         "10:00:01.010 darkness: Playable Eileen can ask for daylight (SH4PE_Daylight)\n"
+         "10:00:02.000 [v] shadows: room 2:02: at 0 0 -6500 the floor is marked as shade (the game drops the shadow there): it is kept\n"
+         "10:00:03.000 lens: the glass bends the picture (frame copy 2560x1440, 8 samples a pixel)\n"
+         "10:00:03.100 lens: Breath, strength Strong: its first frame (4 draw calls, 2 frame copies)\n"
+         "10:00:04.000 [v] enemies: ghost copy 8A000012 in room 5:4: source 00050012 type 0C v0, asked as type 0D v1 (the Randomizer's draw), stands as type 0D\n"
+         "10:00:04.500 [v] enemies: ghost 00020031 waits outside room 2:15: no wall there it could come out of (it keeps pursuing you)\n"
+         "10:00:05.000 extra menu: load game: slot read, world restart to stage 2 room 4; the music stays paused until the room runs\n"
+         "10:00:06.500 load game: the loaded room runs after 1500 ms (stage 2 room 4): the level music fades in (0x56E960(-1) from pause mode 2)\n"
+         "10:00:07.000 darkness: Playable Eileen asks for daylight: the game's own light\n"
+         "10:00:09.000 darkness: the daylight is over: back at once\n")
+    s, r = run(V333_END + j)
+    check('new in v3.99.0: Load Game: 1 silent, 1 room(s) running (at most 1500 ms), 0 into a menu / cut-scene; the lens bends the picture (2560x1440, 8 '
+          'sample(s) a pixel); shadow kept on shaded floor in 2:02; ghost copies 1, 1 drawn; ghosts waited outside 2:15 (1); daylight: Playable Eileen can '
+          'ask, asked 1, over 1\n' in r + '\n' and len(s.warnings) == len(s0.warnings) and len(s.anomalies) == len(s0.anomalies),
+          'v3.99.0: normal lines known, no warning (%r %r)' % (s.j9_line(), list(s.warnings)[:3]))
+    for a, b, told in ((', stands as type 0D', ', stands as type 0C', 'WRONG TYPE: 8A000012 in 5:4 asked 0D, stands 0C'),
+                       ('pause mode 2)\n', 'pause mode 2): NOT seen running\n', 'NOT seen running 1 time(s)'),
+                       ('lens: the glass bends the picture (frame copy 2560x1440, 8 samples a pixel)',
+                        'lens: no frame copy (CopyRects failed): the glass does not bend the picture (logged once per change)', 'did NOT bend the picture (CopyRects failed)')):
+        assert a in j
+        s, r = run(V333_END + j.replace(a, b))
+        check(told in r and len(s.warnings) == len(s0.warnings) + 1, 'v3.99.0: told, and a warning: %s (%r)' % (told, s.j9_line()))
+    s, r = run(V333_END + "10:00:02.000 ANOMALY: darkness: a fault in Playable Eileen's SH4PE_Daylight: not asked again in this session, the darkness is drawn as chosen\n")
+    check(len(s.anomalies) == len(s0.anomalies) + 1 and "FAIL: a fault in Playable Eileen's SH4PE_Daylight" in r, 'v3.99.0: the fault is told (%r)' % s.j9_line())
+    check(s0.j9_line() is None, 'v3.99.0: none of its lines, no line')
     s, r = run(V362HY)
     check(s.eb['lines'] == 0 and "eileen's body" not in r, "v3.94.0: a log without her lines has no Eileen's body line")
     s, r = run(V362HN)

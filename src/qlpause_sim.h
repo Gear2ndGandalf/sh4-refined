@@ -26,6 +26,7 @@
 #define QL_BLACK 0x80            // the screen fade level of black (0x565D50)
 #define QL_FADE_SPEED 8          // fade steps a frame: black in 16 frames (the load list's la_cb: +8 a frame)
 #define QL_FADE_MAX 90           // frames: still not black (never seen; nothing else sets the target in the pause): go anyway
+#define LA_BLACK 4               // v3.99.0 SMALL: la_phase: Load Game's list is black, its overlay still up; la_go leaves it silently
 #define QL_SOUND_MAX_MS 30000u   // the loaded room never seen running: the sound given back anyway (as g_qsLoading's 30 s)
 
 // the path a Quick Load confirm takes
@@ -55,6 +56,10 @@ static const char *QlPathName(int w)
     default: return "the Extra Menu (?)";
     }
 }
+
+// v3.99.0 SMALL: Load Game's list leaves as Quick Load does (1), or by 0x4F8E60 as before (0): the leave's game functions are the
+// checked ones (QuickLoadInPause) and the list stands inside the pause (its picture frozen, phase 2: EmPauseOk)
+static int LaSilent(int inPauseOn, int seamless, int fromPause, int pauseOk) { return inPauseOn && seamless && fromPause && pauseOk; }
 
 // each frame of the fade inside the overlay: frames counted from the confirm, level = [0x137F98C]
 enum { QLF_WAIT = 0, QLF_GO, QLF_GO_LATE };

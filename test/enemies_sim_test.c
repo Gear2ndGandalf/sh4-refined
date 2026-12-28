@@ -953,6 +953,15 @@ static void TestFollow338(void)
                   EnmStoryFollowWhy(0x0A, 5, 3, 8, 0, 0) == ENM_SF_OK && kEnmStoryFollowWhy[ENM_SF_ANDREW][0] && kEnmStoryFollowWhy[ENM_SF_RICHARD][0],
               "guard: Cynthia's ghost, Jasper and the monsters have none (the game's 0x464880 decides for ghosts); every refusal has a log text");
     }
+    {   // v3.99.0 SMALL: no arrival where no wall is; the game's own yes stays; other rooms of those worlds as before
+        int s, r, n = 0;
+        for (s = 1; s < 18; ++s)
+            for (r = 0; r < 64; ++r) n += EnmNoWallStays(0, s, r), n += 1000 * EnmNoWallStays(1, s, r);
+        Check(n == 2 && EnmNoWallStays(0, 2, 0x0F) && EnmNoWallStays(0, 5, 0x0C), "no wall to come out of: the Subway's 2:0F and the elevator 5:0C, never on a stock yes");
+        // QA 20: a drawn copy never comes back from a record of its original (0C v0 Cynthia, 0C v1 victim)
+        Check(!EnmStoreFits(0x0C, 0, 0x0C, 1, 1) && !EnmStoreFits(0x0D, 0, 0x0D, 1, 1) && EnmStoreFits(0x0C, 1, 0x0C, 1, 1), "a drawn copy: its record's variant too");
+        Check(EnmStoreFits(0x0C, 0, 0x0C, 0, 0) && EnmStoreFits(0x0B, 2, 0x0B, 0, 0) && !EnmStoreFits(0x0C, 0, 0x0B, 0, 0), "a copy of its original: the type alone, as before");
+    }
     // v3.70 fix 2 (audit D1): a story ghost lifted by Any Time (death flag clear) never follows into its own cut-scene room
     {
         // type, variant, stage, from, to, 2DC, 3BF, 13E, 130, 236, 38F, evRoomOwn

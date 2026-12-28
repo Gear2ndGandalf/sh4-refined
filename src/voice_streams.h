@@ -1,10 +1,14 @@
 // v3.94.0 VOICE: the streams (demo\*.sh4) that hold SPEECH and nothing else: Sound > Voice Volume lowers these too.
 // A stream is told by the id the game gives its channel (SndVoiceCh +0x1C, SndMgr::SoundBankIdLookupB 0x40C990 `sample`):
 // bgm.sh4 = the entry, se.sh4 = 10000 + the entry, a world's own pack = its base + the entry (rl.sh4: 100000). The world packs'
-// moved entries (table 0x60B580) come out as the bgm.sh4 / se.sh4 entry, so one number names a sound however it was asked for.
+// moved entries are empty in their own pack, and the GOG build asks bgm.sh4 / se.sh4 straight away (MainIsSdBinOff 0x414190 is
+// always 1; its table 0x60B580 never matches), so one number names a sound however it was asked for.  // v3.99.0 VOICE: corrected
 // How the list was made: every entry of bgm.sh4 and se.sh4 and every scene's stream was decoded and measured (level in the
 // pauses, left against right, pitch, spectrogram beside the subtitle times); nothing was taken from a name.
 // Left alone on purpose, because the same track also holds music, noise or effects:
+//   (v3.99.0 VOICE: looked at again for the wish "cut-scene dialogue": a scene has one sound stream, so its speech cannot be lowered
+//   without its music and noises. The scenes: 1 2 3 5 6 8 12 14 17 18 19 21-30 32 33 35 36 37 39 41 42 44 45 49 50 52 54 57 58 59 61
+//   63 65 69 72-77 79 101 315 317. Which stream a scene plays is checked against the exe's tables by test\scenevoice_test.c.)
 //   the full cut-scenes (50 with subtitles: one mixed track each, speech over music, steps or room noise) and all 14 films (the
 //   same, one track); the two radio pieces under static (60, 61); the telephone (10216, 10219: clicks and tones; 260: line noise); the voices behind the peephole (10100:
 //   room noise); the calls over the station's speakers (259: ends in feedback and a crash); four talks in the rooms

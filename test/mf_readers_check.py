@@ -58,7 +58,7 @@ extramenu.inc EmPauseOk 3 pause tick / the pause menu's own pages
 extramenu.inc EmToPause 3 pause tick / the pause menu's own pages
 extramenu.inc EmBridgeBack 3 pause tick / the pause menu's own pages
 extramenu.inc QlPauseStart 6 pause tick / the pause menu's own pages
-extramenu.inc ql_go 1 pause tick / the pause menu's own pages
+extramenu.inc EmSilentLeave 1 pause tick / the pause menu's own pages
 extramenu.inc ql_step 3 pause tick / the pause menu's own pages
 extramenu.inc QlSoundTick 4 pause tick / the pause menu's own pages
 extramenu.inc ch_run 1 pause tick / the pause menu's own pages
@@ -143,6 +143,7 @@ shadows.inc ShMode 1 pause Options pages / frame end
 shadows.inc ShFrameEnd 2 pause Options pages / frame end
 shadows_fade.inc ShfPicture 1 asks queued S1: MfStands: a change of light stands with the world
 shadows_fade.inc ShfFrameEnd 1 pause queued S1: frame end: the change's clock stands
+shadows_fade.inc ShfShadeOn 1 pause v3.99.0 SHADOW: a floor marked as shade: a pause keeps the phase before it, so the shadow there stays as it was
 spiritkey.inc SkNotLive 4 window the key's flash and drain see sub-mode 1: nothing runs, nothing is drawn over
 spiritkey.inc SkForceWhy 1 window the key's flash and drain see sub-mode 1: nothing runs, nothing is drawn over
 teleport.inc GtPreDraw 1 window Ghost Teleport's fade: the tick ended it at the first paused tick, as in every pause

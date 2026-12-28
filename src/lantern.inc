@@ -195,6 +195,7 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
     const int phase = *(volatile int *)0xFD5C20;
     g_lanFig = g_drkCarrier = NULL;  // v3.91.2 LANT2
     if (g_lanFault) return;
+    if (g_drkDayOver) g_lanIn.cut = 1, g_drkDayOver = 0;  // v3.99.0 JOIN: at once whole and at its place, as after a cut
     g_lanIn.dt = s_clock < 0.0f ? 0.0f : now - s_clock, s_clock = now;
     __try {
         g_lanIn.step = (int)g_lanStep;
@@ -309,39 +310,71 @@ static void LanShDie(const char *what);
 // v3.93.1 BODY: people are marked in the stencil as they are drawn (dark_body.inc's calls round each figure), the composite leaves them out or takes only
 // the lamps' part from them. A thing drawn in front of a marked figure takes the mark away again. Nothing is marked in a picture that has no
 // lantern shadow, in the light pass (it clears the stencil), or without an eight-bit stencil: there all is as it was.
-static struct { LONG frame; int ok, n, open, said; DWORD was[7]; } g_lanM = { -1 };  // ok: this picture spares; n: marks made since the last composite
+static struct { LONG frame; int ok, n, open, said; DWORD was[7]; int sh, shade, need; } g_lanM = { -1 };  // ok: this picture spares; n: marks made since the last composite
+// v3.99.0 SHADE2: need: this picture gets a composite; sh: ... and figures on shade floor can be marked for it; shade: how many of the marks are theirs
 static int LanMarks(void) { return g_lanM.n; }
+static int LanShadeMarks(void) { return g_lanM.shade; }
+static int LanShadeOnly(void) { return g_lanM.shade && !g_lanM.ok; }
+static int LanMarkable(void *dev);  // v3.99.0 SHADE2: (cut out of LanSpares)
 static int LanSpares(void)
 {
     void *const dev = DEV;
+    if (!dev || g_drkCarryOut || g_lanShOff || g_lanShIn != 7 || !LanDrawn() || !LanSparing(LanSheCasts(), LanReal(), g_drkNow.pitch)) return 0;
+    return LanMarkable(dev);
+}
+static int LanMarkable(void *dev)
+{
     void *ds = NULL;
     FxSurfDesc8 z;
     DWORD on = 1;
     int i;
-    if (!dev || g_drkCarryOut || g_lanShOff || g_lanShIn != 7 || !LanDrawn() || !LanSparing(LanSheCasts(), LanReal(), g_drkNow.pitch)) return 0;
     if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 52 /*STENCILENABLE*/, &on)) || on) return 0;  // (somebody else's)
     memset(&z, 0, sizeof z);
     if (FAILED(((GetSurf_t)VT(dev, DOFVT_GETDS))(dev, &ds)) || !ds) return 0;
     if (FAILED(((FxGetDesc_t)VT(ds, 8))(ds, &z))) z.fmt = 0;
     ((Release_t)VT(ds, VT_RELEASE))(ds);
     if (DofStencil8(z.fmt) != 1) {
-        if (!g_lanM.said++) Log("lantern: the depth-stencil is %s: figures cannot be left out of the lantern's shadow", DofFmtName(z.fmt));
+        if (!g_lanM.said++) Log("lantern: the depth-stencil is %s: figures cannot be left out of the lantern's shadow, and floors marked as shade have none", DofFmtName(z.fmt));
         return 0;
     }
     for (i = 0; i < 7; ++i) if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kShSten[i], &g_lanM.was[i]))) return 0;
     return 1;
 }
-static void LanMark(int spared)  // before a figure or a thing is drawn
+static void LanMarkFrame(void)  // v3.99.0 SHADE2: + sh
+{
+    if (g_lanM.frame == g_fxFrame) return;
+    g_lanM.frame = g_fxFrame, g_lanM.ok = LanSpares();
+    g_lanM.need = LanReal() || (LanSheCasts() && !g_drkCarryOut);
+    g_lanM.sh = g_lanM.ok || (g_lanM.need && g_drbIn && !g_drbFault && DEV && ShfShadeOn() && LanMarkable(DEV));
+}
+static void LanMarkOn(int spared)
 {
     void *const dev = DEV;
     int i;
-    if (*(volatile int *)0xFD5C74) return;  // (behind the picture's shadows: no more volumes)
-    if (g_lanM.frame != g_fxFrame) g_lanM.frame = g_fxFrame, g_lanM.ok = LanSpares();
-    if (!g_lanM.ok || (!spared && !g_lanM.n)) return;
-    g_lanM.open = 1, g_lanM.n += spared;
+    g_lanM.open = 1;
     for (i = 0; i < 7; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kShSten[i], i < 2 ? 1 /*KEEP*/ : i == 2 ? 3 /*REPLACE*/ : i == 3 ? 8 /*ALWAYS*/ : i == 4 ? spared ? LAN_MARK : 0 : 0xFFFFFFFFu);
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52 /*STENCILENABLE*/, 1);
 }
+static void LanMark(int spared)  // before a figure or a thing is drawn
+{
+    if (*(volatile int *)0xFD5C74) return;  // (behind the picture's shadows: no more volumes)
+    LanMarkFrame();
+    if (!g_lanM.ok || (!spared && !g_lanM.n)) return;
+    g_lanM.n += spared, LanMarkOn(spared);
+}
+// v3.99.0 SHADE2: a figure on floor marked as shade is drawn without the lamps' light; the shadow it keeps there (shadows_fade.inc ShfShadeDraw) must not take
+// that light from it a second time. The same marks, whatever Darkness and lantern do; the rest of the way is theirs too (ShFigMask, ShFigMend, ShOnTop)
+static void LanMarkShade(const BYTE *model)  // before every figure, behind LanMark
+{
+    int mine;
+    if (*(volatile int *)0xFD5C74 || g_gvGlow || g_thMode || g_fxDipOvr) return;  // (our own redraws: as DrbBegin)
+    mine = ShfShadeMine(model);
+    if (!mine && (!g_lanM.shade || g_lanM.open)) return;
+    LanMarkFrame();
+    if (!g_lanM.sh) return;
+    g_lanM.n += mine, g_lanM.shade += mine, LanMarkOn(mine);
+}
+static int LanShadeOk(void) { LanMarkFrame(); return g_lanM.sh || !g_lanM.need; }  // 0: nobody can be marked: no shadow on shade floor (the game's way). Without a composite (the light pass alone takes the figure down) no mark is needed
 static void LanMarkEnd(void)  // behind it
 {
     void *const dev = DEV;
@@ -355,7 +388,7 @@ static void LanMarksOut(void *dev)  // behind the composite, or at the end of a 
 {
     int i;
     if (!g_lanM.n) return;
-    g_lanM.n = 0;
+    g_lanM.n = g_lanM.shade = 0;
     __try {
         for (i = 0; dev && i < 7; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kShSten[i], g_lanM.was[i]);
         if (dev) ((ShfClear_t)VT(dev, SHFV_CLEAR))(dev, 0, NULL, 4 /*STENCIL*/, 0, 0.0f, 0);
@@ -480,7 +513,13 @@ static __declspec(naked) void hkLanOpts(void)  // was `call 5230C0`; ebx = the m
     }
 }
 // shadows.inc: how this composite is drawn. stock: the inside it would have (Shadow Darkness counted), share: Shadow Darkness 0 .. 1
-static void LanShade(DWORD tf, float stock, float share, LanMix *m)
+static void LanShadeB(DWORD tf, float stock, float share, LanMix *m);
+static void LanShade(DWORD tf, float stock, float share, LanMix *m)  // v3.99.0 SHADE2: + figures on shade floor: nothing on them, the rest as it was
+{
+    LanShadeB(tf, stock, share, m);
+    if (g_lanM.shade) m->on = m->spare = 1, m->fig = 0.0f;
+}
+static void LanShadeB(DWORD tf, float stock, float share, LanMix *m)
 {
     m->on = 0, m->A = stock, m->col = 1.0f, m->spare = 0, m->fig = 0.0f;
     if (g_lanShOff || !DrkPicture()) return;

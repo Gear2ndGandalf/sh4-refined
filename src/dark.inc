@@ -163,11 +163,43 @@ static void DrkBeforeReset(void)  // post.inc PpBeforeReset (0x402DF4): ours go 
     }
 }
 
+// ---------------------------------------------------------------- v3.99.0 JOIN: daylight for Playable Eileen's street
+// Her next version walks the street of two endings in the game itself, a day scene. Her dll says so: int __cdecl SH4PE_Daylight(void), 1 while the
+// street stands. Then the picture is the game's own (DrkGateNow 0), and both ends lie behind a full black, so nothing eases there. We say that we
+// read it with SH4R_Daylight (winmm.def); without that she leaves the street out. Contract: her staging\s88_remake\st1\DAYLIGHT_CONTRACT.md.
+int SH4R_Daylight = 1;
+typedef int(__cdecl *DrkDay_t)(void);
+static DrkDay_t g_drkDayFn;
+static int g_drkDayKnown;                 // her dll was looked at: it has the export or not (it may load after this dll)
+static int g_drkDay, g_drkDayOver;        // this picture is hers; the first one after it (lantern.inc sets the flame anew)
+static int DrkDaylight(void)              // once a picture, only while a step is chosen
+{
+    static DWORD s_next;
+    static int s_tried;
+    if (!g_drkDayKnown && (!s_tried || (LONG)(GetTickCount() - s_next) >= 0)) {  // once a second at most, until her dll is there
+        HMODULE ds = GetModuleHandleA("dsound.dll");
+        s_tried = 1, s_next = GetTickCount() + 1000;
+        if (ds && GetProcAddress(ds, "SH4PE_Patches")) {
+            g_drkDayFn = (DrkDay_t)(void *)GetProcAddress(ds, "SH4PE_Daylight"), g_drkDayKnown = 1;
+            if (g_drkDayFn) Log("darkness: Playable Eileen can ask for daylight (SH4PE_Daylight)");
+        }
+    }
+    if (!g_drkDayFn) return 0;
+    __try {
+        return g_drkDayFn() == 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_drkDayFn = NULL;
+        LogAnomaly("darkness", "a fault in Playable Eileen's SH4PE_Daylight: not asked again in this session, the darkness is drawn as chosen");
+        return 0;
+    }
+}
+
 // ---------------------------------------------------------------- a picture
 static int DrkGateNow(void)  // 0 = drawn as the game draws it; else 1. Play and cut-scenes alike
 {
     const int phase = *(volatile int *)0xFD5C20;
     const int filter = phase == 1 && FxCutOff() ? 0 : PpFilterNow();
+    if (g_drkDay) return 0;  // v3.99.0 JOIN
     if (!FxGameplay() || FqEndScreen(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54)) return 0;
     if (!DkGate(filter)) return 0;
     if (phase == 0 || phase == 1) return 1;
@@ -299,6 +331,13 @@ static void DrkFrame(void)
         DrkOut();
         if (!g_drkIn && LogQuota(&g_drkQ, 10)) Log("darkness: Off, the game's own code is back at 00424681 and 004247C5");
         return;
+    }
+    {  // v3.99.0 JOIN: daylight. A step chosen meanwhile (or shortly before) has arrived when it ends
+        const int day = DrkDaylight();
+        if (day != g_drkDay && LogQuota(&g_drkQ, 10)) Log("darkness: %s", day ? "Playable Eileen asks for daylight: the game's own light" : "the daylight is over: back at once");
+        if (g_drkDay && !day) g_drkDayOver = 1;
+        g_drkDay = day;
+        if (day) g_drkT = 1.0f, g_drkNow = g_drkFrom = kDsLook[g_drkTo];
     }
     gate = DrkGateNow();
     if (gate != s_gate) {

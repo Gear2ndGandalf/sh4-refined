@@ -80,7 +80,7 @@ static void *g_vt[100];
 static struct { void **vt; } g_devA = { g_vt }, g_devB = { g_vt };
 static DWORD g_rs[256], g_tss[8][32], g_vs, g_ps = 7;
 static void *g_tex[8];
-static int g_quads, g_draws, g_copies, g_badDraw, g_nanV, g_texMade, g_texFail, g_copyFail;
+static int g_quads, g_draws, g_copies, g_badDraw, g_nanV, g_texMade, g_texFail, g_copyFail, g_dim;  // v3.99.0 LENS: g_dim
 static float g_maxA;
 static char g_tAtlas, g_tFilm, g_tFrame;
 static HRESULT STDMETHODCALLTYPE DvRs(void *d, DWORD s, DWORD v) { (void)d; g_rs[s & 255] = v; return 0; }
@@ -95,7 +95,7 @@ static HRESULT STDMETHODCALLTYPE DvDraw(void *d, DWORD type, UINT prims, const v
     (void)d;
     ++g_draws, g_quads += (int)prims / 2;
     if (type != 4 || stride != sizeof(RnV2) || g_vs != 0x244 || g_ps != 0 || !g_tex[1]) ++g_badDraw;
-    if (g_rs[27] != 1 || g_rs[19] != 5 || (g_rs[20] != 6 && g_rs[20] != 2) || g_tss[1][4] != 4 || g_tss[2][1] != 1) ++g_badDraw;
+    if (g_rs[27] != 1 || (g_dim ? g_rs[19] != 1 || g_rs[20] != 6 || g_tex[0] : g_rs[19] != 5 || (g_rs[20] != 6 && g_rs[20] != 2)) || g_tss[1][4] != 4 || g_tss[2][1] != 1) ++g_badDraw;
     if (g_tex[0] ? g_tss[0][1] != 5 : g_tss[0][1] != 3) ++g_badDraw;
     if (g_tex[1] == &g_tFilm ? g_tss[1][13] != 1 : g_tss[1][13] != 3) ++g_badDraw;
     for (i = 0; i < prims * 3; ++i) {
@@ -308,7 +308,14 @@ int main(int argc, char **argv)
         d.filter = 0, g_copyFail = 1, g_quads = g_draws = g_badDraw = 0, g_frameTex = NULL;
         kLensFrost.draw(dev, &d);
         Check(g_draws > 0 && !g_badDraw && g_rs[20] == 2, "no frame copy: the ice's light only, added (%d quads): never a black picture", g_quads);
-        d.filter = FXF_THERMAL, g_draws = 0, kLensFrost.draw(dev, &d), Check(!g_draws, "no frame copy under Thermal: nothing");
+        // v3.99.0 LENS: Thermal: as dark as with the copy (alpha x (1 - 2 grey)), only not bent
+        {
+            float with;
+            int q;
+            g_copyFail = 0, d.filter = FXF_THERMAL, g_maxA = 0.0f, g_quads = 0, kLensFrost.draw(dev, &d), with = g_maxA, q = g_quads;
+            g_copyFail = g_dim = 1, g_maxA = 0.0f, g_quads = g_draws = g_badDraw = 0, kLensFrost.draw(dev, &d), g_dim = 0;
+            Check(g_draws > 0 && !g_badDraw && g_quads == q && g_maxA > 0.6f * with && g_maxA < 0.8f * with, "no frame copy under Thermal: it still darkens (%d quads, alpha %.3f of %.3f)", g_quads, g_maxA, with);
+        }
         g_copyFail = 0, d.filter = 0;
         // a new device whose textures fail
         g_texFail = 1, dev = &g_devB, g_logN = 0, g_draws = 0;

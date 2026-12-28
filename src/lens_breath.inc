@@ -7,6 +7,7 @@
 //      the drops that stay, which show the picture behind them upside down;
 //   3. 2x modulate: the grain of the fog, the drops' shaded rims, the bright lips of the wiped runs;
 //   4. additive: the fog's grey light and the drops' glints.
+// v3.99.0 LENS: no frame copy: 3. and 4. alone (fog, drops and glints that do not bend the picture), never nothing.
 // Under Thermal Vision the fog adds next to no light (the ramp would only turn it a paler blue); the warm breath is drawn
 // after the filter (LbOver). Spirit Vision: nothing.
 #include "lens_breath_sim.h"
@@ -159,8 +160,10 @@ static void LbDraw(void *dev, const LensDrive *d)
     const LbFrame *f = &g_lbFrame;
     int i;
     if (!LbSetup(dev, d, &atlas)) return;
-    if (!RnCopy(dev, &frame)) return;  // (RnCopy has logged it)
+    if (!RnCopy(dev, &frame)) frame = NULL;  // v3.99.0 LENS: goes on without the refraction (was: return). RnCopy has logged it
+    if (g_rnTw < 1.0f || g_rnTh < 1.0f) g_rnTw = d->w, g_rnTh = d->h;  // (never copied yet: LbMesh and LbDrops divide by them)
     g_lbK = d->filter == FXF_THERMAL ? 0.25f : d->filter == FXF_NV ? 0.8f : 1.0f;
+    if (frame) {  // v3.99.0 LENS
     LbRefrStates(dev, frame, atlas);
     for (i = 0; i < 4; ++i) {  // 4 samples on a circle of 7.5 px, equal shares
         static const float kO[4][2] = { { 6.9f, 2.9f }, { -2.9f, 6.9f }, { -6.9f, -2.9f }, { 2.9f, -6.9f } };
@@ -178,6 +181,7 @@ static void LbDraw(void *dev, const LensDrive *d)
     LbDrops(dev, f, 0);
     RnFlush2(dev);
     ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, NULL);
+    }
     FxOverlayStates(dev);
     FxSampler(dev, atlas, 0, 0);
     LbMesh(dev, f, LBL_FOG_MOD, 0.0f, 0.0f, 1.0f);
