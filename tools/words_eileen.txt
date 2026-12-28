@@ -1,0 +1,181 @@
+# v3.97.0 ROWS: the words of Playable Eileen's settings (her SH4PE_Rows), as SH4 Refined's menus show them; read by gen_words_keys.py. A copy of
+# SH4PlayableEileen staging\s88_remake\p1450\out_text\words.txt (v1.45.0) with kind (L label, V value, D line, T title, N notice) and place.
+# KIND <tab> where <tab> English. After a new version of hers: tools\words_eileen.txt again, then gen_words_keys.py.
+T	a heading	Play As
+T	a heading	Her Look
+T	a heading	When You Play Her
+T	a heading	At Your Side
+T	a heading	In Scenes
+T	a heading	Cutscenes
+D	top / Play As	Who you are. The change waits for a safe moment.
+V	top / Play As	Henry
+V	top / Play As	Eileen
+L	Her Look / Outfit	Outfit
+D	Her Look / Outfit	What she wears.
+V	Her Look / Outfit	Casual
+V	Her Look / Outfit	Dress
+V	Her Look / Outfit	Nurse
+L	Her Look / Blood	Blood
+D	Her Look / Blood	Blood stains on her body and clothes.
+V	Her Look / Blood	Bloody
+V	Her Look / Blood	Clean
+L	Her Look / Condition	Condition
+D	Her Look / Condition	Her healthy or injured body and moves.
+V	Her Look / Condition	Healthy
+V	Her Look / Condition	Injured
+L	Her Look / Breast Motion	Breast Motion
+D	Her Look / Breast Motion	How far it moves. 0 stops it.
+L	Her Look / Breast Firmness	Breast Firmness
+D	Her Look / Breast Firmness	Higher bounces faster. Lower is looser.
+L	Her Look / Hair Motion	Hair Motion
+D	Her Look / Hair Motion	How far her hair swings. 0 stops it.
+L	Eileen's HUD / Style	Style
+D	Eileen's HUD / Style	Original is the stock bar. The rest restyle.
+V	Eileen's HUD / Style	Original
+V	Eileen's HUD / Style	Glass
+V	Eileen's HUD / Style	Grunge
+V	Eileen's HUD / Style	Abstract
+V	Eileen's HUD / Style	Flat
+L	Eileen's HUD / Size	Size
+D	Eileen's HUD / Size	Size of the health plus and its ring.
+L	Eileen's HUD / Opacity	Opacity
+D	Eileen's HUD / Opacity	How solid it looks. 100 is fully solid.
+L	Eileen's HUD / Chain Ring	Chain Ring
+D	Eileen's HUD / Chain Ring	Charging shows the ring only while charging.
+V	Eileen's HUD / Chain Ring	Always
+V	Eileen's HUD / Chain Ring	Charging
+L	Eileen's HUD / Pulse Glow	Pulse Glow
+D	Eileen's HUD / Pulse Glow	A flash on hits and a heartbeat when low.
+V	Eileen's HUD / Pulse Glow	Off
+V	Eileen's HUD / Pulse Glow	On
+L	Eileen's HUD / Regen Effect	Regen Effect
+D	Eileen's HUD / Regen Effect	Drips while she heals. Always never stops.
+L	Eileen's HUD / Curse Meter	Curse Meter
+D	Eileen's HUD / Curse Meter	The curse ring. With Curse hides it at 0.
+V	Eileen's HUD / Curse Meter	With Curse
+L	Eileen's HUD / Meter Place	Meter Place
+D	Eileen's HUD / Meter Place	Which corner the curse ring sits in.
+V	Eileen's HUD / Meter Place	Top Right
+V	Eileen's HUD / Meter Place	Top Middle
+V	Eileen's HUD / Meter Place	Bottom Right
+V	Eileen's HUD / Meter Place	Bottom Left
+L	Eileen's HUD / Meter Size	Meter Size
+D	Eileen's HUD / Meter Size	Curse ring size in percent.
+L	Eileen's HUD / Room 302 Icon	Room 302 Icon
+D	Eileen's HUD / Room 302 Icon	The examine icon in Room 302.
+V	Eileen's HUD / Room 302 Icon	Hand
+V	Eileen's HUD / Room 302 Icon	Eye
+L	Eileen's HUD / Colours	Colours
+D	Eileen's HUD / Colours	Colours of the plus and the chain ring.
+L	When You Play Her / Gun Lock Range	Gun Lock Range
+D	When You Play Her / Gun Lock Range	Gun lock on reach. 1 is stock. 4 is far.
+L	When You Play Her / SMG Interval	SMG Interval
+D	When You Play Her / SMG Interval	Time between shots when she raises the gun.
+L	When You Play Her / Grace Period	Grace Period
+D	When You Play Her / Grace Period	Brief safety after a hit and during dodges.
+V	When You Play Her / Grace Period	Both
+V	When You Play Her / Grace Period	After Hits
+V	When You Play Her / Grace Period	In Dodges
+L	When You Play Her / Regen	Regen
+D	When You Play Her / Regen	She heals slowly when left unhurt.
+L	When You Play Her / Regen Rate	Regen Rate
+D	When You Play Her / Regen Rate	Health healed each minute in percent.
+L	When You Play Her / Regen Delay	Regen Delay
+D	When You Play Her / Regen Delay	Seconds unhurt before healing starts.
+L	When You Play Her / Idle Breath	Idle Breath
+D	When You Play Her / Idle Breath	How often she breathes while standing still.
+V	When You Play Her / Idle Breath	Rare
+V	When You Play Her / Idle Breath	Normal
+V	When You Play Her / Idle Breath	Often
+L	When You Play Her / Dodge Breath	Dodge Breath
+D	When You Play Her / Dodge Breath	A soft breath on some of her dodges.
+L	When You Play Her / Swing Sounds	Swing Sounds
+D	When You Play Her / Swing Sounds	One whoosh for every swing.
+D	At Your Side / Eileen	Hidden keeps her story going unseen.
+V	At Your Side / Eileen	Hidden
+L	At Your Side / Her Weapon	Her Weapon
+D	At Your Side / Her Weapon	What she carries at your side.
+V	At Your Side / Her Weapon	None
+V	At Your Side / Her Weapon	Bag
+V	At Your Side / Her Weapon	SMG
+V	At Your Side / Her Weapon	Stick
+V	At Your Side / Her Weapon	Crop
+V	At Your Side / Her Weapon	Chain
+L	At Your Side / Collision	Collision
+D	At Your Side / Collision	Eileen and Cynthia block you and make way.
+V	At Your Side / Collision	Solid
+V	At Your Side / Collision	Pass Through
+L	At Your Side / Invulnerable	Invulnerable
+D	At Your Side / Invulnerable	Nothing can hurt her.
+L	At Your Side / Untargetable	Untargetable
+D	At Your Side / Untargetable	Enemies and lock on ignore her.
+L	At Your Side / Never Cursed	Never Cursed
+D	At Your Side / Never Cursed	Her curse stays at zero.
+L	At Your Side / Silent	Silent
+D	At Your Side / Silent	Mutes her sounds.
+L	At Your Side / Skip Talk	Skip Talk
+D	At Your Side / Skip Talk	Skips her spoken lines.
+L	In Scenes / Eileen In Scenes	Eileen In Scenes
+D	In Scenes / Eileen In Scenes	She replaces Henry in story scenes.
+L	In Scenes / Eileen In Endings	Eileen In Endings
+D	In Scenes / Eileen In Endings	She is in the first part of the endings.
+L	In Scenes / Skip Scenes	Skip Scenes
+D	In Scenes / Skip Scenes	Skips every scene the game lets you skip.
+L	In Scenes / Skip Movies	Skip Movies
+D	In Scenes / Skip Movies	Skip Scenes also skips movies and endings.
+L	In Scenes / Skip Peepholes	Skip Peepholes
+D	In Scenes / Skip Peepholes	Skip Scenes also skips the peephole views.
+L	In Scenes / Mute Henry	Mute Henry
+D	In Scenes / Mute Henry	Lowers scene sound while Henry speaks.
+L	In Scenes / Henry Line Volume	Henry Line Volume
+D	In Scenes / Henry Line Volume	Scene sound while he speaks. 0 is silent.
+L	Room 302 / Show Body	Show Body
+D	Room 302 / Show Body	Her body in first person.
+L	Room 302 / Hide Head	Hide Head
+D	Room 302 / Hide Head	Keeps her head and hair out of view.
+L	Room 302 / Eye Height	Eye Height
+D	Room 302 / Eye Height	Camera height. Her eyes are at 322.
+L	Room 302 / Camera Ahead	Camera Ahead
+D	Room 302 / Camera Ahead	Moves the view ahead. A wall stops it.
+L	Room 302 / Arm Reach	Arm Reach
+D	Room 302 / Arm Reach	Her hand reaches for what you use.
+L	Room 302 / Look Down	Look Down
+D	Room 302 / Look Down	How far down you can look in degrees.
+L	Room 302 / Look Up	Look Up
+D	Room 302 / Look Up	How far up you can look in degrees.
+L	Room 302 / Camera Feel	Camera Feel
+D	Room 302 / Camera Feel	Weight from her steps and turns. 0 is stock.
+L	Room 302 / Walk Speed	Walk Speed
+D	Room 302 / Walk Speed	Her walk in Room 302. 1 is stock speed.
+L	When You Play Her / Fits	Fits
+D	When You Play Her / Fits	Possession fits from 25 on the ring.
+L	Colours / All	All
+D	Colours / All	Sets the three below at once.
+V	Colours / All	Pink
+V	Colours / All	Cyan
+V	Colours / All	Gold
+V	Colours / All	Red
+V	Colours / All	Green
+V	Colours / All	Silver
+L	Colours / Health	Health
+D	Colours / Health	The liquid inside the plus.
+L	Colours / Outline	Outline
+D	Colours / Outline	The plus body and its outline.
+D	Colours / Chain Ring	The ring that fills as a swing charges.
+N	why a row is grey, or what it waits for	Needs Eileen At Your Side
+N	why a row is grey, or what it waits for	Needs Skip Scenes On
+N	why a row is grey, or what it waits for	Needs Mute Henry On
+N	why a row is grey, or what it waits for	Reading the file
+N	why a row is grey, or what it waits for	At the next door or load
+N	why a row is grey, or what it waits for	Waits for SH4 Refined
+N	why a row is grey, or what it waits for	No file for Henry. Eileen stays
+N	why a row is grey, or what it waits for	Not possible now. See SH4EileenWeapons.log
+N	why a row is grey, or what it waits for	Waits for a safe moment
+N	why a row is grey, or what it waits for	Not ready
+N	why a row is grey, or what it waits for	Not during a scene
+N	why a row is grey, or what it waits for	Not right now
+N	why a row is grey, or what it waits for	No such row
+N	why a row is grey, or what it waits for	Locked in the last fight
+N	why a row is grey, or what it waits for	SH4 Refined has this setting
+N	why a row is grey, or what it waits for	Only while you play Eileen
+N	why a row is grey, or what it waits for	Custom

@@ -64,6 +64,13 @@ static int MfKeyVk(void) { return g_mhOn ? g_mhVk : 0; }
 static int MfPauseRow(void) { return g_mhOn; }
 static int MhCanDraw(void) { return g_hstEnable && !g_hstOff; }  // v3.87 MERGE2A: hudstyle.inc draws nothing at all with [HUD] StyleModule=0 or after a fault of its own
 static int MfPauseReady(void) { return g_mhOn && !g_mhOff && MhCanDraw(); }
+static int g_mhDrawn;                          // v3.97.0 ROWS: MfDraw has been called: the frame hook is in
+static const char *MfRowsReach(void)           // v3.97.0 ROWS: perows.inc: NULL = the player can open this menu, else why not
+{
+    if (!MfPauseReady()) return "the floating menu is off";
+    if (!g_mhDrawn) return "the floating menu was not drawn yet";
+    return g_mhVk || g_mhPadHold || g_extraTick ? NULL : "nothing opens the floating menu";  // (g_extraTick: the pause's Extra Menu is in, with our row)
+}
 static void MfSay(const char *text)
 {
     if (!text || !text[0] || !g_mhOn) return;
@@ -217,6 +224,7 @@ static void MhBegin(unsigned now)  // the game took the overlay: the page as it 
     g_mhWheel = 0, g_mhCloseSoon = 0, g_mhLive = 0, g_mhFrontWas = 1, g_mhMute.on = 0;
     g_mhOpenT = g_mhDrawT = g_mhStepT = now, g_mhMouseT = now - 5000;
     MfUiDrop(&g_mhUi, now);
+    MfRowsFresh();  // v3.97.0 ROWS
     MfPageBuild(g_mhUi.page);
     MhLoad(1);
     if (MhGeo(&g)) MfUiFit(&g_mhUi, &g_mhPage, &g);
@@ -309,6 +317,7 @@ static void MhTick(unsigned now)
 }
 static void MfTick(void)
 {
+    PrwTick();                                 // v3.97.0 ROWS: before all else: Playable Eileen reads it later in this tick (own guard)
     __try {
         MfRowsTick();                          // v3.88 M: before all else: also after a fault of the menu (menurows.inc)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -458,6 +467,28 @@ static void MfSizeApply(int size, int save)
     MhIniPut("Size", size);
     if (s_moved) s_moved = 0, MhIniPut("PosX", (int)(g_mhUi.px * 1000.0f + 0.5f)), MhIniPut("PosY", (int)(g_mhUi.py * 1000.0f + 0.5f));
 }
+// v3.97.0 ROWS: the open page's list is built again. A row is known by its place in memory, so the chosen one, the one that is being changed or dragged
+// and the one that asks stay the same rows wherever they stand now
+static void MhRebuild(int moved)
+{
+    MfUi *const ui = &g_mhUi;
+    int *const at[4] = { &ui->focus, &ui->edit.row, &ui->grabRow, &ui->ask };
+    const MfRow *r[4];
+    MfGeo g;
+    int i, k, ask;
+    for (k = 0; k < 4; ++k) r[k] = *at[k] >= 0 && *at[k] < g_mhPage.n ? g_mhPage.rows[*at[k]] : NULL;
+    MfPageBuild(ui->page);
+    MhLoad(moved);
+    for (k = 0; k < 4; ++k) {
+        for (i = 0; i < g_mhPage.n && (!r[k] || g_mhPage.rows[i] != r[k]); ++i) {}
+        if (k) *at[k] = i < g_mhPage.n ? i : -1;
+        else if (i < g_mhPage.n) ui->scroll += i - ui->focus, ui->focus = i;  // (it stays where it is on the screen)
+    }
+    if (ui->grabRow < 0 && (ui->grab == MFH_TRACK || ui->grab == MFH_DIAL)) ui->grab = 0;
+    ask = ui->ask;
+    if (MhGeo(&g)) MfUiFit(ui, &g_mhPage, &g);
+    ui->ask = ask;
+}
 static void MhFrameC(void)
 {
     const unsigned now = GetTickCount();
@@ -488,8 +519,17 @@ static void MhFrameC(void)
             if (MfRowAct(r)) ev |= MFE_S_OK | MFE_LIST;
             else ev |= MFE_S_DENY;
         }
+        if (g_mfRefused) {                     // v3.97.0 ROWS: a value was not taken (its setter has said why): also at the end of a drag
+            g_mfRefused = 0, ev |= MFE_S_DENY;
+            if (g_mhUi.grab == MFH_TRACK) g_mhUi.grab = 0;
+        }
+        if (g_mhUi.page == MFP_EILEEN || g_mhUi.page == MFP_SETTINGS) {  // v3.97.0 ROWS
+            const int moved = !(ev & MFE_PAGE) && MfRowsMoved(g_mhUi.page);
+            if (moved || (ev & (MFE_PAGE | MFE_LIST)) == MFE_LIST) MhRebuild(moved), ev &= ~MFE_LIST;
+        }
         if (ev & (MFE_PAGE | MFE_LIST)) {
             const int ask = g_mhUi.ask;
+            if (ev & MFE_PAGE) MfRowsFresh();  // v3.97.0 ROWS
             MfPageBuild(g_mhUi.page);
             MhLoad((ev & MFE_PAGE) != 0);
             if (MhGeo(&g)) MfUiFit(&g_mhUi, &g_mhPage, &g);
@@ -609,6 +649,7 @@ static void MhDraw(void)
     memset(&v, 0, sizeof v);
     v.g = &g, v.p = &g_mhPage, v.ui = &g_mhUi, v.an = &g_mhAn;
     v.sample = MhSample;
+    v.wait = MfRowNote;                        // v3.97.0 ROWS
     v.word = MhWord;                           // v3.91 LOOK
     v.note = g_mhSayT && (int)(g_mhSayT - now) > 0 ? g_mhSay : NULL;
     v.t = (float)((now - g_mhOpenT) % 3600000u) * 0.001f;
@@ -622,6 +663,7 @@ static void MhDraw(void)
 }
 static void MfDraw(void)
 {
+    g_mhDrawn = 1, PrwTick();                  // v3.97.0 ROWS: every frame: the pause, Options and the title have no tick
     if (!g_mhOn || g_mhOff) return;
     __try {
         MhDraw();

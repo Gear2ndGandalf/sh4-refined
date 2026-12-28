@@ -23,7 +23,8 @@
 // ---------------------------------------------------------------- the slots (layout_sim.h DY_N 35, OLDYN rows)
 enum { DYR_NONE, DYR_PACK, DYR_RELOAD, DYR_UNDO, DYR_SAVE, DYR_PRESET,
        DYR_PACKSW, DYR_CHEAT,
-       DYR_PACKS, DYR_CHFOLDER };  // v3.74 PACKS374: page 39's Packs row (slot 0, a value row whose value is the pack's name) and the
+       DYR_PACKS, DYR_CHFOLDER,
+       DYR_PE, DYR_PEFOLDER };  // v3.97.0 OPTIONS: a setting of Playable Eileen (a value row), the folder row of her page (blue); peopt.inc  // v3.74 PACKS374: page 39's Packs row (slot 0, a value row whose value is the pack's name) and the
                                   // Cheats folder row (slot 1, action-shaped, drawn blue). DYR_PACK .. DYR_PRESET and DYR_PACKSW: no slot has them now  // v3.74 MENU374B: pages 43 / 44: the pack's switch (slot 35), its cheats (36 .. 44): On / Off value rows
 #define DY_KEY_MAX 65  // = custom_sim.h CU_NAME_MAX (checked in dynrows.inc): a pack folder name, or a preset's "<root>|<stem>"
 typedef struct {
@@ -88,6 +89,25 @@ static void PsPackSync(const char *why);
 // v3.74 MENU374B (NOTES_MENU374.md Part C item 3): PsArmInput: dynrows.inc DyRowInput on a preset row before its confirm test (1 =
 // taken: keyboard Right armed a delete of your own preset, Enter / a click on the armed row deleted it, another key disarmed, or a
 // refusal); PsArmFrame: look.inc once a frame (the cursor off the armed row, or another page, disarms)
+
+// ---------------------------------------------------------------- v3.97.0 OPTIONS: Playable Eileen's settings (peopt.inc)
+// slots 22 .. 33 = her 12 rows, 34 = the folder row (packrows.inc hides 2 .. 21 only); the texts of slots 2 .. 21 (no page has them) hold her words
+#define PEO_S0 22
+#define PEO_N 12
+#define PEO_FOLDER 34
+#define PEO_WS0 2
+#define PEO_WSN 20
+#define PEO_WMAX 8
+#define PEO_W_CUSTOM "Custom"
+#include "perows_fwd.h"
+static DWORD g_peoIds[PEO_N][PEO_WMAX + 1];  // each row's words (text ids), then "Custom"
+static int PeoRowInput(int slot);            // dynrows.inc DyRowInput
+static void PeoRefill(int lp);               // SubScreen (the screen is black)
+static void PeoOpen(void);                   // ResetPages
+static int PeoChanged(void);                 // PadChanged
+static void PeoLeave(int keep, const char *why);  // SetResIndex (Yes), DiscardOwn (No), WM_CLOSE: PrwSettle, once, if something is held
+static void PeoFrame(int lp);                // look.inc LkRowDraw
+static void PeoFrameEnd(void);               // FrameEndC
 
 // ---------------------------------------------------------------- the stubs (until each provider lands)
 static void DyHideSlots(int lo, int hi)  // slots lo .. hi: not shown, unbound

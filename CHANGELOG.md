@@ -4,6 +4,20 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.97.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+The first step of joining SH4 Refined and Playable Eileen.
+
+**Playable Eileen's settings in SH4 Refined's menus** (with Playable Eileen v1.45.0 or newer)
+- Floating menu, tab Eileen: Play As, her look, her rules while you play her, how she is at your side, her scenes, her HUD and her Room 302 settings, each under its own heading. Skip Scenes, Skip Movies and Skip Peepholes stand in the Settings tab under Cutscenes.
+- Options > Gameplay > Player: Play As, a page Eileen (Outfit, Blood, Condition, Grace Period, Eileen, Eileen In Scenes, Eileen In Endings, Fits) and the three Skip rows. Like every other row there, a change is kept with Yes and forgotten with No.
+- Her own settings window and its pause row are gone while SH4 Refined shows her settings, and come back when it cannot, for example with the floating menu switched off.
+- Every setting is still kept in `SH4PlayableEileen.ini`. A row that SH4 Refined has already, such as the health display, is shown once only.
+- A row that cannot be used now says why, and Play As says when it waits for a safe moment.
+- Packs can translate her words in Options, like all others there.
+
+Without Playable Eileen, or with an older version of it, nothing changes.
+
 ## v3.96.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 Two repairs for high frame rates.

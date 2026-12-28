@@ -94,7 +94,7 @@ static void PkPacksApply(const char *folder, int keySet, const char *from)
 static void PkBindPage(int lp)  // 39: slots 0 (Packs) and 1 (Cheats); the other first-run slots stay hidden
 {
     if (lp != LP_YCONTENT) return;
-    DyHideSlots(2, DY_N0 - 1);
+    DyHideSlots(2, PEO_S0 - 1);  // v3.97.0 OPTIONS: was DY_N0 - 1 (22 .. 34 are Playable Eileen's)
     PkPacksFill();
 }
 static int PkShownMore(void) { return 0; }  // page 40 is unused (v3.74 PACKS374)

@@ -1,0 +1,114 @@
+// perows_sim.h: v3.97.0 ROWS: Playable Eileen's settings in SH4 Refined's menus, the pure half: her table's shape and its checks, which rows are shown and
+// where, what her reasons mean, the doubles. No Windows call, no call into her dll (perows.inc does those). Test: test\perows_test.c.
+// Contract: SH4PlayableEileen k1\ROWS_CONTRACT.md; the rows' type: perows_fwd.h.
+#ifndef PEROWS_SIM_H
+#define PEROWS_SIM_H
+#include <math.h>
+#include <string.h>
+typedef struct PeTable {                        // SH4PE_Rows
+    DWORD magic, version, size, rowSize;
+    int count; const BYTE *rows;
+    volatile LONG ready, changed;
+    float (__cdecl *get)(DWORD);
+    int (__cdecl *set)(DWORD, float, int);
+    const char *(__cdecl *why)(DWORD);
+    const char *(__cdecl *note)(DWORD);
+    int (__cdecl *settle)(DWORD, int);
+    int (__cdecl *reset)(int);
+    const char *const *heads; int nheads;
+} PeTable;
+typedef char PeRowIs34[sizeof(PeRow) == 0x34 ? 1 : -1];
+typedef char PeTableIs40[sizeof(PeTable) == 0x40 ? 1 : -1];
+#define PRS_MAGIC 0x52504853u                   // 'SHPR'
+#define PRS_ROWS 128                            // rows at most (she has 56)
+#define PRS_WORDS 16                            // words of one row at most
+#define PRS_HEADS 16
+enum { PRK_BAR = 1, PRK_SWITCH = 2, PRK_CHOICE = 3, PRK_FOLDER = 6, PRK_PLAYAS = 16 };  // PeRow.kind (the first four are MF_*'s numbers)
+
+// NULL = this table can be read, else why not (the log). ready is not looked at here
+static const char *PrsTableBad(const PeTable *t)
+{
+    if (t->magic != PRS_MAGIC) return "another mark";
+    if (t->version < 1) return "no version";
+    if (t->size < sizeof(PeTable)) return "too short";
+    if (t->rowSize < sizeof(PeRow) || t->rowSize > 0x1000) return "rows of another size";
+    if (t->count < 1 || t->count > PRS_ROWS || !t->rows) return "no rows, or too many";
+    if (!t->get || !t->set || !t->why || !t->note || !t->settle) return "a call is missing";
+    return NULL;
+}
+static const PeRow *PrsRowIn(const PeTable *t, int i) { return (const PeRow *)(t->rows + (size_t)i * t->rowSize); }  // (she may append to a row)
+static int PrsNum(float v) { return v == v && v < 1e6f && v > -1e6f; }  // no NaN, no infinity
+// NULL = this row can be shown (or is a folder), else why not. With one bad row the whole table is left alone: her own window then still has every row
+static const char *PrsRowBad(const PeRow *r)
+{
+    if (!r->id || r->id > 0x7FFFFFFF) return "no id";
+    if (!r->label || !r->label[0] || !r->help) return "no words";
+    if (r->kind == PRK_FOLDER) return NULL;
+    if (r->kind != PRK_BAR && r->kind != PRK_SWITCH && r->kind != PRK_CHOICE && r->kind != PRK_PLAYAS) return "a kind this version does not know";
+    if (r->when > 3) return "a moment this version does not know";
+    if (!PrsNum(r->lo) || !PrsNum(r->hi) || !PrsNum(r->step) || !PrsNum(r->def)) return "a number that is none";
+    if (r->kind == PRK_BAR) return r->hi > r->lo && r->step > 0.0f ? NULL : "a bar without a way";
+    if (r->kind == PRK_SWITCH) return NULL;
+    return r->words && r->nwords >= 2 && r->nwords <= PRS_WORDS ? NULL : "a choice without words";
+}
+static int PrsWords(const PeRow *r) { return r->kind == PRK_SWITCH ? 2 : r->kind == PRK_BAR || r->kind == PRK_FOLDER ? 0 : r->nwords; }
+// what may be sent to her: never NaN, infinity, "Custom" (-1) or a word that does not exist. A bar is cut to its limits
+static int PrsSend(const PeRow *r, float *v)
+{
+    if (!PrsNum(*v) || r->kind == PRK_FOLDER) return 0;
+    if (r->kind == PRK_BAR) {
+        if (*v == -1.0f && r->lo > -1.0f) return 0;
+        *v = *v < r->lo ? r->lo : *v > r->hi ? r->hi : *v;
+        return 1;
+    }
+    return *v > -0.01f && *v < (float)PrsWords(r) - 0.99f && fabsf(*v - floorf(*v + 0.5f)) <= 0.01f;
+}
+static float PrsBig(const PeRow *r)  // the step with a held key: about a sixth of the way
+{
+    const float n = floorf((r->hi - r->lo) / r->step / 6.0f + 0.5f);
+    return r->kind != PRK_BAR ? 1.0f : r->step * (n < 1.0f ? 1.0f : n);
+}
+
+// ---- what her reason says about the row itself. "SH4 Refined has this setting" is asked first in her code of all that belongs to the row, but after
+// the moment ("Not ready", a scene, a door). So a word of the moment proves nothing and what we knew stays; every other known word can only come when
+// she has looked at that rule and it did not hold: then the row is hers again.
+enum { PRR_FREE, PRR_OURS, PRR_HENRY, PRR_NEEDS, PRR_MOMENT };
+static int PrsReason(const char *why)
+{
+    if (!why) return PRR_FREE;
+    if (!strcmp(why, "SH4 Refined has this setting")) return PRR_OURS;
+    if (!strcmp(why, "Only while you play Eileen")) return PRR_HENRY;
+    if (!strncmp(why, "Needs ", 6)) return PRR_NEEDS;
+    return PRR_MOMENT;                          // also every word this version does not know
+}
+enum { PRS_OURS = 1, PRS_HENRY = 2 };           // a row's state: the setting is ours already | grey because Henry is played
+static int PrsState(int was, int reason) { return reason == PRR_MOMENT ? was : reason == PRR_OURS ? PRS_OURS : reason == PRR_HENRY ? PRS_HENRY : 0; }
+
+// ---- where a row stands. Her own proposal (head) first; a row she proposed no place for stands by its page of her menu, so none is left out: with
+// takes = 1 a row we do not show cannot be reached at all
+enum { PRG_PLAYAS, PRG_LOOK, PRG_PLAY, PRG_SIDE, PRG_SCENES, PRG_HUD, PRG_COLOURS, PRG_R302, PRG_CUTS, PRG_N };  // the order on the tab; CUTS: tab Settings
+static int PrsGroup(const PeRow *r)
+{
+    static const BYTE kHead[7] = { 0, PRG_PLAYAS, PRG_LOOK, PRG_PLAY, PRG_SIDE, PRG_SCENES, PRG_CUTS };
+    static const BYTE kPage[11] = { PRG_LOOK, PRG_LOOK, PRG_HUD, PRG_PLAY, PRG_PLAY, PRG_PLAY, PRG_SIDE, PRG_SCENES, PRG_R302, PRG_PLAY, PRG_COLOURS };
+    if (r->head >= 1 && r->head <= 6) return kHead[r->head];
+    return r->page <= 10 ? kPage[r->page] : PRG_PLAY;
+}
+static int PrsHeadOf(int group)                 // the number of her own heading, 0 = ours
+{
+    return group == PRG_LOOK ? 2 : group == PRG_PLAY ? 3 : group == PRG_SIDE ? 4 : group == PRG_SCENES ? 5 : group == PRG_CUTS ? 6 : 0;
+}
+
+// ---- the doubles of the tab Eileen: two rows with one meaning. Hers works only while you play Eileen (as Henry it is grey), ours always, but hers
+// has the last word then. So one of them stands there: hers while you play Eileen, ours while you play Henry. A setting of ours that is on when the page
+// opens is shown beside hers: it must stay reachable.
+enum { PRP_WEAPON, PRP_UNHURT, PRP_UNCURSED, PRP_N };
+static const WORD kPrsPair[PRP_N] = { 702, 704, 706 };  // Ghost/CompanionWeapon, Ghost/Invulnerable, Ghost/LockCurse
+static int PrsPairOf(DWORD id) { int i; for (i = 0; i < PRP_N; ++i) if (kPrsPair[i] == id) return i; return -1; }
+enum { PRP_SEE_OURS = 1, PRP_SEE_HERS = 2 };
+static int PrsPair(int shown, int state, int oursOn)
+{
+    if (!shown || (state & PRS_HENRY)) return PRP_SEE_OURS;
+    return oursOn ? PRP_SEE_OURS | PRP_SEE_HERS : PRP_SEE_HERS;
+}
+#endif

@@ -113,7 +113,7 @@ static int OlBlue(int page, int row)
 {
     if (!g_olOn) return (page == 0 && (row == 1 || row == 2)) || (page == 1 && row == 0);  // the stock pages: Brightness, Gamma, Button Config
     if ((unsigned)page < LP_MAX && (unsigned)row < (unsigned)g_lpCount[page] && row < OL_ROWS && g_olKind[page][row] == OLK_DYN &&
-        g_olArg[page][row] < DY_N && g_dy[g_olArg[page][row]].role == DYR_CHFOLDER)
+        g_olArg[page][row] < DY_N && (g_dy[g_olArg[page][row]].role == DYR_CHFOLDER || g_dy[g_olArg[page][row]].role == DYR_PEFOLDER /* v3.97.0 OPTIONS */))
         return 1;  // v3.74 PACKS374: Custom Content's Cheats row is a folder to the player (blue)
     return (unsigned)page < LP_MAX && (unsigned)row < (unsigned)g_lpCount[page] && row < OL_ROWS && OlBlueKind(g_olKind[page][row]);
 }
@@ -656,7 +656,7 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
         r[2] = 0;
         g_olOp[lp][n] = (signed char)op, g_olOr[lp][n] = (signed char)orow;
         g_olKind[lp][n] = (BYTE)kind, g_olArg[lp][n] = (BYTE)arg, g_olSrc[lp][n] = (BYTE)d->src;  // v3.70.1 P4: + the source
-        if (kind != OLK_BACK && kind != OLK_EXIT) ++g_olPlaced;
+        if (kind != OLK_BACK && kind != OLK_EXIT && !(kind == OLK_DYN && arg >= PEO_S0 && arg <= PEO_FOLDER) /* v3.97.0 OPTIONS */) ++g_olPlaced;
         ++n;
     }
     if (lp >= LP_N && n <= 1) n = 0;  // a folder with Back alone: no page (its folder row is left out)
@@ -708,7 +708,7 @@ typedef struct {
     int n;
 } OlDyTpl;
 static OlDyTpl g_olTpl[LP_YC_PACK2 - LP_YCONTENT + 1];  // v3.74 MENU374B: 6 (+ the pack pages 43 / 44)
-typedef char OlDyTplFits[sizeof g_olTpl / sizeof g_olTpl[0] == 6 && LP_YC_MORE == LP_YCONTENT + 1 && LP_PRESETS == LP_YCONTENT + 2 &&
+typedef char OlDyTplFits[sizeof g_olTpl / sizeof g_olTpl[0] == 6 && LP_YC_MORE == LP_YCONTENT + 1 && LP_PEILEEN == LP_YCONTENT + 2 /* v3.97.0 OPTIONS */ &&
                          LP_PRESETS_MORE == LP_YCONTENT + 3 && LP_YC_PACK == LP_YCONTENT + 4 && LP_YC_PACK2 == LP_YCONTENT + 5 &&
                          LP_YC_PACK2 + 1 == LP_V74_END ? 1 : -1];  // v3.78 CH378: LP_V74_END (LP_MAX is 48)
 static int g_olTplOk;
@@ -751,6 +751,7 @@ static void OlDyRefill(int lp)
     OlDyTpl *tp;
     DWORD *const t = (unsigned)lp < LP_MAX ? g_olLive[lp] : NULL;
     int i, n = 0, c;
+    if (lp == LP_PEILEEN) return;  // v3.97.0 OPTIONS: page 41 is peopt.inc's (PeoRefill)
     if (!g_olOn || !g_olTplOk || lp < LP_YCONTENT || lp > LP_YC_PACK2) return;  // v3.74 MENU374B: + 43, 44
     tp = &g_olTpl[lp - LP_YCONTENT];
     if (tp->n <= 0) return;  // (the page was not built: its folder is left out, nothing opens it)
@@ -783,6 +784,7 @@ static void OlDyRefill(int lp)
         if (LogQuota(&s_q, 64)) LogV("options layout: page %d (%s) recomposed: %d of %d rows", lp, kOlPage[lp].title, n, tp->n);
     }
 }
+#include "peopt.inc"  // v3.97.0 OPTIONS: Playable Eileen's settings (pages 10 and 41)
 // ApplyAspectMenu, after every install that reads or changes the origin pages (OlStockRows last)
 static void OlLayoutBuild(void)
 {
@@ -835,6 +837,7 @@ static void OlLayoutBuild(void)
         }
     }
     OlDyTplSave();  // v3.73 P3 / P4: pages 39 .. 42 as built  // v3.74 MENU374B: 39 .. 44 (every slot, both folders) are the templates OlDyRefill composes from
+    PeoTplSave();  // v3.97.0 OPTIONS
     for (lp = 0; lp < LP_MAX; ++lp) {
         if (g_lpCount[lp] > OL_MAX_ROWS) ++over;
         if (g_lpCount[lp]) ++pages;

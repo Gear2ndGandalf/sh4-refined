@@ -128,6 +128,13 @@ static float MfSnap(float v, float lo, float hi, float step)
 }
 static float MfFrac(float v, float lo, float hi) { return hi > lo ? MfClamp((v - lo) / (hi - lo), 0.0f, 1.0f) : 0.0f; }
 static float MfStepBy(float v, float lo, float hi, float step, int n) { return MfSnap(MfSnap(v, lo, hi, step) + step * (float)n, lo, hi, step); }
+// v3.97.0 JOINT: a step of Playable Eileen's bars, by her window's rule (her PmStep): the next stop above / below. So a number typed into her ini between the
+// stops or beyond the end goes to its neighbour (8 of at most 5: left = 5), where MfStepBy would put it on a stop first and then go one further
+static float MfStepNext(float v, float lo, float hi, float step, int dir)
+{
+    const float t = (v - lo) / step;
+    return MfClamp(lo + (dir > 0 ? floorf(t + 1e-3f) + 1.0f : ceilf(t - 1e-3f) - 1.0f) * step, lo, hi);
+}
 static int MfWrap(int i, int n) { return n > 0 ? ((i % n) + n) % n : 0; }
 static float MfEase(float cur, float to, float dt)  // shown values run to the true ones: 90 % in 0.12 s
 {
@@ -145,6 +152,7 @@ static void MfValueText(const MfRow *r, float v, char *out, size_t n)  // "72 %"
     int i, dec = 0;
     out[0] = 0;
     if (!(v == v)) return;
+    if ((r->flags & MFR_CUSTOM) && v == -1.0f) { strcpy_s(out, n, "Custom"); return; }  // v3.97.0 ROWS
     if (r->kind == MF_CHOICE) {
         i = (int)floorf(v + 0.5f);
         _snprintf_s(out, n, _TRUNCATE, "%s", r->names && i >= 0 && i < r->count && r->names[i] ? r->names[i] : "");
@@ -473,12 +481,14 @@ static int MfUiPut(MfUi *ui, const MfPage *p, int row, float v, int sure, unsign
     v = MfSnap(v, MfRowLo(r), MfRowHi(r), MfRowStep(r));
     if (v == MfUiVal(ui, r, row)) return 0;
     if ((r->flags & MFR_ASK) && !sure) { ui->ask = row, ui->askT = now, ui->askTo = v; return 2; }
+    g_mfRefused = 0;  // v3.97.0 ROWS
     if (r->kind == MF_SWITCH || (r->flags & MFR_ASK)) {  // one press, one word: written at once
         ui->edit.dirty = 0;
         r->set(r->arg, v, 1);
-        return 1;
+        return g_mfRefused ? -1 : 1;  // v3.97.0 ROWS
     }
     r->set(r->arg, v, 0);
+    if (g_mfRefused) return -1;  // v3.97.0 ROWS: (what was taken before it still waits for its save)
     ui->er = *r, ui->want = v, ui->got = r->get ? r->get(r->arg) : v;
     MfEditTouch(&ui->edit, row, now);
     return 1;
@@ -493,7 +503,9 @@ static int MfUiStepRow(MfUi *ui, const MfPage *p, int row, int dir, int big, int
     const float v = ui->ask0 == row ? ui->askTo : MfUiVal(ui, r, row);  // (a question goes on from the value it asked about)
     float to;
     if (r->kind == MF_SWITCH) to = dir > 0 ? 1.0f : 0.0f;
+    else if (r->kind == MF_CHOICE && (r->flags & MFR_CUSTOM) && v < 0.0f) to = dir > 0 ? 0.0f : (float)(r->count - 1);  // v3.97.0 ROWS: from "Custom": the first word, the last one
     else if (r->kind == MF_CHOICE) to = fresh ? (float)MfWrap((int)floorf(v + 0.5f) + dir, r->count) : v + (float)dir;
+    else if (r->kind == MF_BAR && (r->flags & MFR_CUSTOM) && !big && r->step > 0.0f) to = MfStepNext(v, r->lo, r->hi, r->step, dir);  // v3.97.0 JOINT
     else if (MfIsValue(r->kind)) to = big && r->big > 0.0f ? MfSnap(v, r->lo, r->hi, MfRowStep(r)) + r->big * (float)dir : MfStepBy(v, r->lo, r->hi, MfRowStep(r), dir);
     else return 0;
     if (!fresh && ((r->flags & MFR_ASK) || MfRowWhy(r))) return 0;  // (a held key on a grey row buzzes once, and never answers)
@@ -698,6 +710,7 @@ typedef struct {
     const char *note;                          // a notice (MfSay) while the menu is open
     void (*sample)(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1);  // the HUD page's picture; NULL = an empty frame
     float t;                                   // seconds, for the look's own movement
+    const char *(*wait)(const MfRow *r);       // v3.97.0 ROWS: MfRowNote; NULL = no row has one
     int (*word)(const MfRow *r, int v, unsigned *rgb);  // v3.91 LOOK: 1 = the choice's word v is a colour's name: *rgb = that colour; NULL = none is
 } MfView;
 // v3.91 LOOK: a colour as the text of its own name: lifted toward white until it reads on the window's dark ground and on the chosen row. Under a special
@@ -841,7 +854,7 @@ static void MfPaintRow(HstBatch *b, const HstLook *l, const HstFont *f, const Mf
     case MF_SWITCH: {
         const float on = v->an->u[i] == v->an->u[i] ? v->an->u[i] : 0.0f;
         MfFit(b, l, f, bx.x + 4.0f * u, ty, th, HSL_LEFT, r->label, tc, 1.0f, bx.w - 130.0f * u);
-        HstText(b, l, f, x1 - 58.0f * u, cy - HstTextMid(f, 20.0f * u), 20.0f * u, HSL_RIGHT, MfUiVal(v->ui, r, i) > 0.5f ? "On" : "Off", off ? l->textOff : on > 0.5f ? l->text : l->textDim, 1.0f);
+        HstText(b, l, f, x1 - 58.0f * u, cy - HstTextMid(f, 20.0f * u), 20.0f * u, HSL_RIGHT, (r->flags & MFR_CUSTOM) && MfUiVal(v->ui, r, i) == -1.0f ? "Custom" /* v3.97.0 ROWS */ : MfUiVal(v->ui, r, i) > 0.5f ? "On" : "Off", off ? l->textOff : on > 0.5f ? l->text : l->textDim, 1.0f);
         HstSwitch(b, l, x1 - 48.0f * u, cy - 12.0f * u, 24.0f * u, on, fo, off);
         if (off) MfMark(b, l, HSI_LOCK, x1 - 104.0f * u, cy, 16.0f * u, HstC(l, l->textOff, 1.0f));
         break; }
@@ -914,6 +927,7 @@ static void MfPaint(HstBatch *b, const HstLook *l, const HstFont *f, const MfVie
     const int nRow = p->n - p->nDial;
     const MfRow *r = MfCanFocus(p, ui->focus) ? p->rows[ui->focus] : NULL;
     const char *why = r ? MfRowWhy(r) : NULL, *s;
+    const char *const wait = r && !why && v->wait ? v->wait(r) : NULL;  // v3.97.0 ROWS
     unsigned c = l->text;
     char a1[160], a2[160];
     float x, y, w;
@@ -961,7 +975,8 @@ static void MfPaint(HstBatch *b, const HstLook *l, const HstFont *f, const MfVie
     MfSplit(f, s, h, cx1 - cx0, a1, a2, sizeof a1);
     if (a1[0]) MfFit(b, l, f, cx0, y + 4.0f * u, h, HSL_LEFT, a1, c, 1.0f, cx1 - cx0);
     w = 0.0f;
-    if (r && !why && ui->ask < 0 && !v->note && r->when < 4)
+    if (wait && ui->ask < 0 && !v->note) w = MfFit(b, l, f, cx1, y + 26.0f * u, 19.0f * u, HSL_RIGHT, wait, l->accentHi, 1.0f, (a2[0] ? 0.72f : 1.0f) * (cx1 - cx0)) + 10.0f * u;  // v3.97.0 ROWS
+    else if (r && !why && ui->ask < 0 && !v->note && r->when < 4)
         w = HstText(b, l, f, cx1, y + 26.0f * u, 19.0f * u, HSL_RIGHT, kMfWhen[r->when], r->when == MF_NOW ? l->textDim : l->accentHi, 1.0f) + 10.0f * u;
     if (a2[0]) MfFit(b, l, f, cx0, y + 25.0f * u, h, HSL_LEFT, a2, c, 1.0f, cx1 - cx0 - w);
     MfPaintCaps(b, l, f, v, cx0, g->foot.y + g->foot.h - 21.0f * u, cx1 - cx0);

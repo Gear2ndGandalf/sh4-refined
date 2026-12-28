@@ -1,0 +1,331 @@
+// perows_test.c: v3.97.0 ROWS: Playable Eileen's settings in the floating menu. The WHOLE mod is compiled in (as in menuflow_test.c: SH4Refined.ini in memory, a
+// clock of its own, the game's memory a blank block); beside it a real dsound.dll is loaded: the stand-in test\perows_dsound.c with her real table.
+//   absent, old   no such dll, or one without SH4PE_Rows: takes 0 and both tabs as in v3.96.0
+//   bad           tables that are refused: another mark, too short, a bad row
+//   all           takes in every state, order and headings, doubles, Custom, a refused set, save 0 / save 1, settle, a list that changes under the player
+//   fault1..5     get, set, why, note, settle fault: one ANOMALY line, takes 0 for the session, never called again
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static double g_clkD = 1000000.0;
+static DWORD WINAPI TestTick(void) { return (DWORD)g_clkD; }
+static HWND WINAPI TestFg(void) { return (HWND)(ULONG_PTR)1; }
+// ---- SH4Refined.ini in memory
+typedef struct { char key[96], val[160]; } IniLine;
+#define INI_N 8192
+static IniLine g_ini[INI_N];
+static unsigned g_iniT = 1; static int g_iniWrites;
+static IniLine *IniFind(const char *s, const char *k, int make)
+{
+    char t[96]; unsigned h = 5381, i;
+    if (!s || !k) return NULL;
+    _snprintf_s(t, sizeof t, _TRUNCATE, "%s/%s", s, k);
+    for (i = 0; t[i]; ++i) h = h * 33 + (unsigned char)tolower((unsigned char)t[i]);
+    for (i = h % INI_N; g_ini[i].key[0]; i = (i + 1) % INI_N) if (!_stricmp(g_ini[i].key, t)) return &g_ini[i];
+    if (!make) return NULL;
+    strcpy_s(g_ini[i].key, sizeof g_ini[i].key, t);
+    return &g_ini[i];
+}
+static int g_testRo;  // 1 = the ini is write-protected
+static BOOL WINAPI TestWpps(const char *s, const char *k, const char *v, const char *p)
+{
+    IniLine *l;
+    if (g_testRo) return SetLastError(ERROR_ACCESS_DENIED), FALSE;
+    (void)p; ++g_iniWrites; ++g_iniT;
+    l = IniFind(s, k, v != NULL);
+    if (l) { if (v) strncpy_s(l->val, sizeof l->val, v, _TRUNCATE); else strcpy_s(l->val, sizeof l->val, "\x7F"); }
+    return TRUE;
+}
+static DWORD WINAPI TestGpps(const char *s, const char *k, const char *d, char *o, DWORD n, const char *p)
+{
+    const IniLine *l = IniFind(s, k, 0);
+    (void)p; strncpy_s(o, n, l && l->val[0] != '\x7F' ? l->val : d ? d : "", _TRUNCATE);
+    return (DWORD)strlen(o);
+}
+static UINT WINAPI TestGppi(const char *s, const char *k, INT d, const char *p) { const IniLine *l = IniFind(s, k, 0); (void)p; return l && l->val[0] != '\x7F' ? (UINT)atoi(l->val) : (UINT)d; }
+static DWORD WINAPI TestGpsec(const char *s, char *o, DWORD n, const char *p) { (void)s; (void)p; if (n > 1) o[0] = o[1] = 0; return 0; }
+static BOOL WINAPI TestAttr(const char *p, GET_FILEEX_INFO_LEVELS l, void *o)
+{
+    WIN32_FILE_ATTRIBUTE_DATA *a = (WIN32_FILE_ATTRIBUTE_DATA *)o;
+    if (strcmp(p, "X:\\none\\SH4Refined.ini")) return GetFileAttributesExA(p, l, o);
+    memset(a, 0, sizeof *a), a->ftLastWriteTime.dwLowDateTime = g_iniT, a->ftLastWriteTime.dwHighDateTime = 1;
+    return TRUE;
+}
+#define GetTickCount TestTick
+#define GetForegroundWindow TestFg
+#undef WritePrivateProfileStringA
+#undef GetPrivateProfileStringA
+#undef GetPrivateProfileIntA
+#undef GetPrivateProfileSectionA
+#undef GetFileAttributesExA
+#define WritePrivateProfileStringA TestWpps
+#define GetPrivateProfileStringA TestGpps
+#define GetPrivateProfileIntA TestGppi
+#define GetPrivateProfileSectionA TestGpsec
+#define GetFileAttributesExA TestAttr
+#ifndef SRC
+#define SRC "../src/sh4windowmod.c"
+#endif
+#include SRC
+#include "perows_knobs.h"
+
+static int g_n, g_bad;
+#define CK(c, ...) do { ++g_n; if (!(c)) { ++g_bad; if (g_bad <= 40) { printf("BAD line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
+static MfUi *const U = &g_mhUi;
+static MfGeo G;
+static Knobs *K;
+static PeTable *T;
+static void (*Fresh)(void); static PeRow *(*RowOf)(int); static int (*IndexOf)(int);
+#define TAKES ((int)SH4R_Rows.takes)
+#define V(id) (K->val[IndexOf(id)])
+#define INI(id) (K->ini[IndexOf(id)])
+
+static void Frame(unsigned live, unsigned press)  // a tick of the open menu, as the game runs it: MfTick, the overlay's callback, the frame's end
+{
+    g_clkD += 1000.0 / 60;
+    PrwTick();
+    g_mhIn.live = live, g_mhIn.press |= press;
+    MhFrameC();
+    PrwTick();
+    MhGeo(&G);
+}
+static void Wait(int ms) { const double t = g_clkD + ms; while (g_clkD < t) Frame(0, 0); }
+static void Hold(int bit, int ms) { const double t = g_clkD + ms; Frame(MFB(bit), MFB(bit)); while (g_clkD < t) Frame(MFB(bit), 0); }
+static void Key(int bit) { Frame(MFB(bit), MFB(bit)); Frame(0, 0); }
+static void Page(int p) { MfUiPage(U, p, TestTick()); MfRowsFresh(); MfPageBuild(p); MhLoad(1); MhGeo(&G); MfUiFit(U, &g_mhPage, &G); Frame(0, 0); }
+static int Row(int id) { int i; for (i = 0; i < g_mhPage.n; ++i) if (g_mhPage.rows[i]->set == MrHerSet && g_mhPage.rows[i]->arg == id) return i; return -1; }
+static int Ours(const char *l) { int i; for (i = 0; i < g_mhPage.n; ++i) if (g_mhPage.rows[i]->set != MrHerSet && !strcmp(g_mhPage.rows[i]->label, l)) return i; return -1; }
+static void On(int i) { CK(i >= 0, "no such row"); if (i >= 0) U->focus = i, MfUiShow(U, &g_mhPage, &G); }
+static const char *Text(int i) { static char b[64]; MfValueText(g_mhPage.rows[i], MfUiVal(U, g_mhPage.rows[i], i), b, sizeof b); return b; }
+static int Said(const char *s) { return g_mhSayT && (int)(g_mhSayT - TestTick()) > 0 && !strcmp(g_mhSay, s); }
+static void Unsay(void) { g_mhSayT = 0; }
+static void List(char *o, size_t n)  // the open page as one line: [Heading] and ids, our rows by name
+{
+    int i; char b[64];
+    o[0] = 0;
+    for (i = 0; i < g_mhPage.n; ++i) {
+        const MfRow *r = g_mhPage.rows[i];
+        if (r->kind == MF_HEAD) sprintf_s(b, sizeof b, "[%s] ", r->label);
+        else if (r->set == MrHerSet) sprintf_s(b, sizeof b, "%d ", r->arg);
+        else sprintf_s(b, sizeof b, "%s, ", r->label);
+        strcat_s(o, n, b);
+    }
+}
+static void Is(const char *want, int line) { char b[4096]; List(b, sizeof b); ++g_n; if (strcmp(b, want)) { ++g_bad; printf("BAD line %d: the page is\n  %s\nnot\n  %s\n", line, b, want); } }
+#define PAGE(w) Is(w, __LINE__)
+#define OLD_TAB "Her Health, Her Curse, She Is Unhurt, She Is Uncursed, She Follows, Her Weapon, Her Outfit, "
+#define OLD_SET "Menu Size, Frame Rate, Difficulty, Keep Cheats, [Controls] Vibration, Lock-On Walk, Map Shortcut, Default Speed, Analog Movement, [Vision key] Toggle Vision, Vision Duration, Vision Cooldown, [Story and save] Choose Ending, Unlock Extras, Copy My Save, "
+#define LOOK "1 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 502 503 504 601 602 603 1001 [At Your Side] "
+#define TAIL "[In Scenes] 801 802 806 807 [Eileen's HUD] 301 302 303 304 305 306 307 308 309 310 [Colours] 1101 1102 1103 1104 [Room 302] 901 902 903 904 905 906 907 908 909 "
+#define NEW_TAB LOOK "Her Health, Her Curse, She Follows, Companion Outfit, 701 702 703 704 705 706 707 708 " TAIL
+
+static void Without(const char *how)  // both tabs, the rows' own data and the bottom line as in v3.96.0
+{
+    int i;
+    PrwTick();
+    CK(!TAKES && !PrwOn() && !PrwFind(1) && !PrwShown(101) && PrwGet(101) == -1.0f && !PrwSet(101, 1, 1) && PrwSettle(1), "%s: something is there", how);
+    Page(MFP_EILEEN); PAGE(OLD_TAB);
+    for (i = 0; i < g_mhPage.n; ++i) CK(g_mhPage.rows[i] == &g_mrDef[g_mrFirst[MFP_EILEEN] + i] && !(g_mhPage.rows[i]->flags & MFR_CUSTOM) && !MfRowNote(g_mhPage.rows[i]), "%s: row %d is another one", how, i);
+    CK(!strcmp(g_mhPage.rows[6]->help, "Default: the game decides. The Randomizer can overrule it."), "%s: %s", how, g_mhPage.rows[6]->help);
+    Page(MFP_SETTINGS); PAGE(OLD_SET);
+    CK(!MfRowsMoved(MFP_SETTINGS) && !MfRowsMoved(MFP_EILEEN), "%s: moved", how);
+}
+static void Takes(void)
+{
+    static int s_x; void (*const extra)(void) = (void (*)(void))g_extraTick; const int vk = g_mhVk, pad = g_mhPadHold;
+#define TK(x, back, want) do { x; PrwTick(); CK(TAKES == (want), "%s: takes %d", #x, TAKES); back; PrwTick(); CK(TAKES == 1, "%s: takes %d", #back, TAKES); } while (0)
+    (void)s_x; (void)extra;
+    T->ready = 0, g_mhOn = 0, g_mhDrawn = 0; PrwTick(); CK(!TAKES, "before Init has ended: takes %d", TAKES);
+    g_mhOn = 1; PrwTick(); CK(!TAKES, "before the first frame: takes %d", TAKES);
+    g_mhDrawn = 1; PrwTick(); CK(!TAKES && !g_prwHave, "she is not ready: takes %d", TAKES);
+    T->ready = 1; PrwTick(); CK(TAKES == 1 && g_prwN == 56, "takes %d, %d rows", TAKES, g_prwN);
+    TK(g_mhOn = 0, g_mhOn = 1, 0); TK(g_mhOff = 1, g_mhOff = 0, 0); TK(g_hstOff = 1, g_hstOff = 0, 0); TK(g_hstEnable = 0, g_hstEnable = 1, 0); TK(T->ready = 0, T->ready = 1, 0);
+    g_extraTick = NULL; TK((g_mhVk = 0, g_mhPadHold = 0), (g_mhVk = vk ? vk : VK_F8, g_mhPadHold = pad), 0); g_mhPadHold = 1; TK(g_mhVk = 0, g_mhVk = VK_F8, 1);
+    // the title, play, the pause, a scene, a door, the menu open, the title again: always reachable, always 1
+    { static const int m[][3] = { { 2, 0, 0 }, { 6, 0, 0 }, { 6, 2, 0 }, { 6, 0, 1 }, { 6, 1, 2 }, { 2, 0, 0 } }; int i;
+      for (i = 0; i < 6; ++i) { *(int *)0x1236D4C = m[i][0], *(int *)0x107BF54 = m[i][1], *(int *)0xFD5C20 = m[i][2]; PrwTick(); CK(TAKES == 1, "state %d: takes %d", i, TAKES); } }
+    *(int *)0x1236D4C = 6, *(int *)0x107BF54 = 0, *(int *)0xFD5C20 = 0;
+    CK(SH4R_Rows.magic == 0x52524853 && SH4R_Rows.version == 1 && SH4R_Rows.size == 0x10 && sizeof SH4R_Rows == 0x10, "our export");
+}
+static void Rows(void)  // every row's data against her table
+{
+    int i, n = 0;
+    Page(MFP_SETTINGS); PAGE(OLD_SET "[Cutscenes] 803 804 805 ");
+    Page(MFP_EILEEN); PAGE(NEW_TAB);
+    for (i = 0; i < g_mhPage.n; ++i) {
+        const MfRow *r = g_mhPage.rows[i]; const PeRow *p;
+        if (r->kind == MF_HEAD) { CK(strlen(r->label) <= 18 && !r->why && !r->get && MfCanFocus(&g_mhPage, i) == 0 && i + 1 < g_mhPage.n && g_mhKind[i + 1] != MF_HEAD, "heading %s", r->label); continue; }
+        if (r->set != MrHerSet) continue;
+        p = RowOf(r->arg), ++n;
+        CK(!strcmp(r->label, p->label) && r->label != p->label && !strcmp(r->help, p->help) && strlen(r->label) <= 18 && strlen(r->help) <= 60 && r->when == p->when, "%d", r->arg);
+        CK(r->kind == (p->kind == 16 ? MF_CHOICE : p->kind) && r->def == p->def && r->flags == MFR_CUSTOM && MfRowLo(r) == p->lo && MfRowHi(r) == p->hi && MfRowStep(r) == p->step, "%d: numbers", r->arg);
+        CK(r->kind != MF_BAR || (r->big >= r->step && r->big < 0.5f * (r->hi - r->lo)), "%d: big %g", r->arg, r->big);
+        CK(r->get(r->arg) == p->def, "%d: %g", r->arg, r->get(r->arg));
+        if (r->kind == MF_CHOICE) { int k; CK(r->count == p->nwords, "%d words", r->count); for (k = 0; k < r->count; ++k) CK(!strcmp(r->names[k], p->words[k]) && strlen(r->names[k]) <= 13, "%s", r->names[k]); }
+    }
+    CK(n == 52, "%d of her rows on the tab", n);
+    CK(!strcmp(MfRowWhy(g_mhPage.rows[Row(702)]), "Needs Eileen At Your Side") && !MfRowWhy(g_mhPage.rows[Row(701)]), "702 grey");
+    { const char *a = MfRowWhy(g_mhPage.rows[Row(702)]), *b = MfRowWhy(g_mhPage.rows[Row(807)]); CK(!strcmp(a, "Needs Eileen At Your Side") && !strcmp(b, "Needs Mute Henry On"), "a reason after the next one: %s, %s", a, b); }
+    CK(!MfRowNote(g_mhPage.rows[Row(1)]), "a note"); K->note = 1; CK(!strcmp(MfRowNote(g_mhPage.rows[Row(1)]), "Waits for a safe moment") && !MfRowNote(g_mhPage.rows[Ours("Her Health")]), "no note"); K->note = 0;
+}
+static void Edit(void)  // steps, a held key, the end of the edit, Custom, a refusal
+{
+    int s0, w0, i;
+    // a choice: at once live, 600 ms later in her ini
+    On(Row(102)); w0 = K->writes; Key(MFI_KR); CK(V(102) == 1 && INI(102) == 0 && K->lastSave == 0 && U->edit.dirty, "a step: live %g, ini %g", V(102), INI(102));
+    Wait(900); CK(INI(102) == 1 && K->lastSave == 1 && K->writes == w0 + 1 && !U->edit.dirty, "its end: ini %g, %d writes", INI(102), K->writes - w0);
+    // a bar with a held key: many sets with save 0, one save
+    On(Row(903)); w0 = K->writes, s0 = K->sets; V(903) = INI(903) = 282; Hold(MFI_KR, 4000); CK(V(903) == 360 && INI(903) == 282 && K->sets - s0 > 5 && K->writes == w0, "held: %g, ini %g, %d sets, %d writes", V(903), INI(903), K->sets - s0, K->writes - w0);
+    Wait(900); CK(INI(903) == 360 && K->writes == w0 + 1, "held, let go: ini %g, %d writes", INI(903), K->writes - w0);
+    Key(MFI_KL); CK(V(903) == 358, "the last step is shorter: %g", V(903)); Key(MFI_KR); CK(V(903) == 360, "%g", V(903)); Key(MFI_DEL); CK(V(903) == 322, "Reset: %g", V(903)); Wait(900);
+    // a switch is saved at once; one change greys and frees others
+    On(Row(806)); CK(MfRowWhy(g_mhPage.rows[Row(807)]) != NULL, "807"); Key(MFI_ENTER); CK(INI(806) == 1 && !MfRowWhy(g_mhPage.rows[Row(807)]), "a switch: ini %g", INI(806));
+    // leaving the page, and closing, write what waits
+    On(Row(102)); Key(MFI_KL); CK(INI(102) == 1, "ini"); On(Row(101)); Frame(0, 0); CK(INI(102) == 0, "another row was chosen: ini %g", INI(102));
+    On(Row(101)); Key(MFI_KR); MfUiDrop(U, TestTick()); CK(INI(101) == 1, "the end: ini %g", INI(101));
+    // Custom
+    i = Row(101), On(i); V(101) = INI(101) = -1; ++T->changed; Frame(0, 0); CK(!strcmp(Text(i), "Custom"), "Custom: %s", Text(i));
+    Key(MFI_KR); CK(V(101) == 0, "right from Custom: %g", V(101)); Wait(900);
+    V(101) = INI(101) = -1; Key(MFI_KL); CK(V(101) == 2, "left from Custom: %g", V(101)); Wait(900);
+    V(101) = INI(101) = -1; Key(MFI_DEL); CK(V(101) == 0, "Reset from Custom: %g", V(101)); Wait(900);
+    Key(MFI_KR); V(101) = -1, K->live[IndexOf(101)] = 0; s0 = K->sets; Wait(900); CK(K->sets == s0 && !strcmp(Text(Row(101)), "Custom") && V(101) == -1, "Custom came back by itself: %d sets", K->sets - s0);
+    V(101) = INI(101) = 0;
+    // v3.97.0 JOINT: a number typed beyond the end or between the stops goes to its neighbour, as in her window (parity_ROWS, case j_custom)
+    { static const float k[][3] = { { 8, -1, 5 }, { 8, 1, 5 }, { 4.3f, 1, 4.5f }, { 4.2f, -1, 4 }, { 4.5f, 1, 5 }, { 4.5f, -1, 4 } }; const float was = V(201); int q;
+      for (q = 0; q < 6; ++q) { On(Row(201)); V(201) = INI(201) = k[q][0], K->live[IndexOf(201)] = 0, ++T->changed; Frame(0, 0); Key(k[q][1] > 0 ? MFI_KR : MFI_KL); CK(fabsf(V(201) - k[q][2]) < 1e-4f, "typed %g, step %g: %g", k[q][0], k[q][1], V(201)); Wait(900); }
+      V(201) = INI(201) = was, ++T->changed; Frame(0, 0); }
+    i = Row(502); V(502) = INI(502) = -1; CK(!strcmp(Text(i), "Custom"), "a switch: %s", Text(i)); On(i); Key(MFI_KL); CK(V(502) == 0, "%g", V(502)); V(502) = INI(502) = 1;
+    // a refusal while stepping: nothing moves, the buzzer, the words
+    On(Row(102)), Unsay(); K->refuse = 1; g_mhSoundT = 0; Key(MFI_KR); CK(V(102) == 0 && MfUiVal(U, g_mhPage.rows[Row(102)], Row(102)) == 0 && !U->edit.dirty && Said("Not possible now."), "refused: %g, said %s", V(102), g_mhSay);
+    On(Row(502)), Unsay(); Key(MFI_ENTER); CK(V(502) == 1 && Said("It could not be saved."), "a switch refused: %g, said %s", V(502), g_mhSay);
+    // taken while stepping, refused at the save: back at what holds
+    On(Row(102)), Unsay(); K->refuse = 2; Key(MFI_KR); CK(V(102) == 1 && !g_mhSayT, "live"); Wait(700); CK(V(102) == 0 && INI(102) == 0 && Said("It could not be saved.") && !strcmp(Text(Row(102)), "Bloody"), "not saved: live %g, said %s", V(102), g_mhSay);
+    // the moment changes between the step and the save
+    Unsay(); K->refuse = 0; Key(MFI_KR); K->moment = 2; Wait(700); CK(V(102) == 0 && Said("Not right now"), "the moment: live %g, said %s", V(102), g_mhSay); K->moment = 0;
+    // a grey row takes nothing and says why in the bottom line
+    CK(K->greySets == 1, "the moment: %d", K->greySets); K->greySets = 0;
+    On(Row(702)); s0 = K->sets; Key(MFI_KR); CK(K->sets == s0 && V(702) == 0, "a grey row was asked");
+    CK(!K->badv && !K->greySets, "%d bad values, %d sets of a grey row reached her", K->badv, K->greySets);
+}
+static void Doubles(void)
+{
+    const float u = McGet(MC_HER_UNHURT);
+    (void)u;
+    V(1) = 0; ++T->changed; Page(MFP_EILEEN);   // Henry is played: hers are grey, ours rule
+    PAGE(LOOK "Her Health, Her Curse, She Is Unhurt, She Is Uncursed, She Follows, Her Weapon, Companion Outfit, 701 703 705 707 708 " TAIL);
+    V(1) = 1; ++T->changed; Page(MFP_EILEEN); PAGE(NEW_TAB);
+    g_mcV[MC_HER_UNHURT] = 1; Page(MFP_EILEEN);  // ours is on: it stays reachable
+    PAGE(LOOK "Her Health, Her Curse, She Is Unhurt, She Follows, Companion Outfit, 701 702 703 704 705 706 707 708 " TAIL);
+    On(Ours("She Is Unhurt")); g_mcV[MC_HER_UNHURT] = 0, ++T->changed; Wait(100); CK(Ours("She Is Unhurt") == U->focus, "it went away under the player");
+    K->ours[IndexOf(305)] = 1, ++T->changed; Wait(100); CK(Row(305) < 0 && Ours("She Is Unhurt") >= 0 && Ours("She Is Unhurt") == U->focus, "it went away when the list was built again"); K->ours[IndexOf(305)] = 0, ++T->changed; Wait(100);
+    Page(MFP_EILEEN); PAGE(NEW_TAB);
+    g_mcV[MC_HER_UNCURSED] = 1; Page(MFP_EILEEN); CK(Ours("She Is Uncursed") >= 0 && Row(706) >= 0, "She Is Uncursed on"); g_mcV[MC_HER_UNCURSED] = 0; Page(MFP_EILEEN);
+    // the player turns Play As while the page is open: the pairs change over, the chosen row stays the chosen row
+    On(Row(1)); Key(MFI_KL); CK(V(1) == 0 && U->focus == Row(1) && Row(702) < 0 && Ours("Her Weapon") >= 0, "Play As Henry: weapon %d", Ours("Her Weapon"));
+    Key(MFI_KR); Wait(900); CK(V(1) == 1 && INI(1) == 1 && Row(702) >= 0 && Ours("Her Weapon") < 0, "Play As Eileen");
+}
+static void Moves(void)  // a row becomes ours, and hers again, with the page open
+{
+    int s, y;
+    On(Row(306)); K->ours[IndexOf(304)] = K->ours[IndexOf(1101)] = 1; s = U->scroll, y = U->focus - s; Wait(2500);
+    CK(Row(304) < 0 && Row(1101) < 0 && U->focus == Row(306) && U->focus - U->scroll == y, "304 is ours: focus %d, 306 at %d, line %d of %d", U->focus, Row(306), U->focus - U->scroll, y);
+    K->moment = 1; Wait(2500); CK(Row(304) < 0 && !PrwShown(304) && PrwShown(306), "a scene hides what we knew"); K->moment = 0; Wait(200); CK(Row(304) < 0, "after the scene");
+    V(1) = 0, ++T->changed; Page(MFP_EILEEN); CK(Row(304) < 0, "ours, and Henry is played: her code asks for ours first"); V(1) = 1; ++T->changed;
+    K->ours[IndexOf(304)] = 0; Wait(2500); CK(Row(304) >= 0 && Row(1101) < 0, "304 is hers again");
+    K->ours[IndexOf(1101)] = 0; Wait(2500);
+    { int i; for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); CK(!strstr(g_mhPage.rows[g_mhPage.n - 1]->label, "Room 302") && Row(1104) == g_mhPage.n - 1, "a heading without rows"); for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 0; ++T->changed; Frame(0, 0); PAGE(NEW_TAB); }
+    // a change that waits for its save moves with its row
+    On(Row(306)); Key(MFI_KR); K->ours[IndexOf(301)] = 1, ++T->changed; Frame(0, 0); CK(U->edit.dirty && U->edit.row == Row(306) && !strcmp(Text(Row(306)), "Always"), "the edit's row"); Wait(900); CK(INI(306) == 1, "saved: %g", INI(306));
+    On(Row(306)); Key(MFI_KL); K->ours[IndexOf(306)] = 1, ++T->changed; K->ours[IndexOf(301)] = 0; Frame(0, 0); Wait(100); CK(Row(306) < 0 && !U->edit.dirty, "its row has gone"); K->ours[IndexOf(306)] = 0, V(306) = INI(306) = 0, ++T->changed; Frame(0, 0);
+}
+static void Settle(void)
+{
+    CK(PrwSet(101, 1, 0) == 2 && PrwSet(801, 0, 0) == 1 && INI(101) == 0 && V(101) == 1, "save 0"); CK(PrwSettle(0) == 1 && V(101) == 0 && V(801) == 1, "forgotten: %g", V(101));
+    PrwSet(101, 1, 0); CK(PrwSettle(1) == 1 && INI(101) == 1, "kept: %g", INI(101)); PrwSet(101, 0, 1);
+    PrwSet(101, 1, 0), K->refuse = 2; CK(PrwSettle(1) == 0, "the file cannot be written"); K->refuse = 0; V(101) = INI(101) = 0;
+    CK(!PrwSet(101, NAN, 1) && !PrwSet(101, -1, 1) && !PrwSet(101, 3, 1) && !PrwSet(101, 0.5f, 1) && !PrwSet(311, 1, 1) && !PrwSet(4711, 1, 1) && !PrwSet(201, INFINITY, 0) && !PrwSet(201, -1, 0) && !K->badv, "bad values: %d reached her", K->badv);
+    CK(PrwSet(201, 99, 1) == 1 && INI(201) == 5, "a bar is cut: %g", INI(201)); PrwSet(201, 4, 1);
+    CK(!PrwShown(311) && PrwFind(311) && PrwFind(311)->kind == 6 && PrwFind(101)->flags == 1 && !PrwFind(4711), "find");
+    CK(!PrwWhy(101) && !strcmp(PrwWhy(702), "Needs Eileen At Your Side") && !PrwNote(101), "why");
+    { int g, i; for (i = 0; i < 60; ++i) PrwTick(); g = PrwGen(); for (i = 0; i < 200; ++i) PrwTick(); CK(PrwGen() == g, "a new number without a change"); K->moment = 1; for (i = 0; i < 60; ++i) PrwTick(); CK(PrwGen() != g, "a reason changed without a new number"); K->moment = 0; for (i = 0; i < 60; ++i) PrwTick(); }
+}
+static void Gone(void)  // she steps back while a change waits: both tabs at once as before, nothing said
+{
+    Page(MFP_EILEEN); On(Row(306)); Key(MFI_KR); Unsay(); T->ready = 0; Frame(0, 0); CK(!TAKES && !PrwOn(), "takes %d", TAKES); PAGE(OLD_TAB); Wait(900); CK(!U->edit.dirty && !g_mhSayT, "said: %s", g_mhSay);
+    CK(!PrwSettle(1), "what waited was not saved"); Without("ready fell"); T->ready = 1; K->live[IndexOf(306)] = 0, V(306) = 0; Page(MFP_EILEEN); Frame(0, 0); PAGE(NEW_TAB);
+    On(Row(306)); g_mhOff = 1; Frame(0, 0); CK(!TAKES, "the menu is off"); g_mhOff = 0; Frame(0, 0);
+}
+static void Fault(int which)
+{
+    const LONG a = g_logAnomalies; int c, i; float m[2];
+    PrwTick(); Page(MFP_EILEEN); PAGE(NEW_TAB);
+    K->fault = which;
+    if (which == 1) CK((m[0] = PrwGet(101)) == -1, "%g", m[0]); else if (which == 2) CK(!PrwSet(101, 1, 1), "set"); else if (which == 3) CK(PrwWhy(101) != NULL, "why"); else if (which == 4) CK(!PrwNote(101), "note"); else CK(!PrwSettle(1), "settle");
+    CK(!TAKES && g_logAnomalies == a + 1, "call %d faulted: takes %d, %ld lines", which, TAKES, g_logAnomalies - a);
+    K->fault = 0, c = K->calls + K->sets + K->settles;
+    for (i = 0; i < 300; ++i) Frame(0, 0);
+    CK(!TAKES && g_logAnomalies == a + 1 && c == K->calls + K->sets + K->settles, "after it: takes %d, %ld lines, %d calls", TAKES, g_logAnomalies - a, K->calls + K->sets + K->settles - c);
+    Without("after a fault");
+}
+static void Bad(void)  // each table is looked at once, as at a start
+{
+    static const char *const kWhat[] = { "the mark", "the version", "the size", "the row size", "no rows", "a new kind", "NaN", "no words", "a letter", "an id twice" };
+    int i;
+    for (i = 0; i < 10; ++i) {
+        Fresh(), g_prwHave = g_prwN = g_prwTextN = g_prwWordN = 0;
+        switch (i) { case 0: T->magic ^= 1; break; case 1: T->version = 0; break; case 2: T->size = 0x3C; break; case 3: T->rowSize = 0x30; break; case 4: T->count = 0; break; case 5: RowOf(102)->kind = 7; break;
+                     case 6: RowOf(201)->def = NAN; break; case 7: RowOf(101)->words = NULL; break; case 8: RowOf(101)->label = "Outf\x1Ft"; break; default: RowOf(909)->id = 101; }
+        PrwTick(); CK(!TAKES && g_prwHave == -1, "%s: takes %d", kWhat[i], TAKES);
+    }
+    Without("a refused table");
+    Fresh(), g_prwHave = g_prwN = g_prwTextN = g_prwWordN = 0, T->version = 7, T->size = 0x80; PrwTick(); CK(TAKES == 1, "a later version is taken");
+}
+int main(int argc, char **argv)
+{
+    static const char *const kRun[] = { "absent", "old", "bad", "all", "fault1", "fault2", "fault3", "fault4", "fault5" };
+    const char *how; int k;
+    if (argc < 2 || strcmp(argv[1], "child")) {
+        int run, sum = 0;
+        for (run = 0; run < 9; ++run) {
+            int tries; DWORD rc = 1;
+            for (tries = 0; tries < 20; ++tries) {
+                char exe[MAX_PATH], cmd[MAX_PATH + 32]; STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi; void *m;
+                GetModuleFileNameA(NULL, exe, sizeof exe); sprintf_s(cmd, sizeof cmd, "\"%s\" child %s", exe, kRun[run]);
+                if (!CreateProcessA(exe, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) return printf("cannot start myself\n"), 1;
+                m = VirtualAllocEx(pi.hProcess, (void *)0x400000, 0x1000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+                if (!m) { TerminateProcess(pi.hProcess, 9); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); continue; }
+                ResumeThread(pi.hThread); if (WaitForSingleObject(pi.hProcess, 300000)) TerminateProcess(pi.hProcess, 8), printf("no end after 300 s\n");
+                GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); break;
+            }
+            if (rc) printf("%s: FAILED (%lu)\n", kRun[run], rc), sum = 1;
+        }
+        printf("perows_test: %s\n", sum ? "FAILED" : "9 runs ok");
+        return sum;
+    }
+    how = argv[2];
+    setvbuf(stdout, NULL, _IONBF, 0);
+    memset((void *)0x401000, 0xC3, 0x1BE000);
+    { static const BYTE z[3] = { 0x33, 0xC0, 0xC3 }; memcpy((void *)0x449DD0, z, 3); }
+    *(int *)0x1236D4C = 6; *(int *)0xFD5A84 = 2; *(int *)0xFD5A90 = 4; *(int *)0x5D524C = 1280; *(int *)0x5D5250 = 720; *(float *)0x10A0F28 = 100.0f; *(float *)0x10A0F4C = 100.0f;
+    strcpy_s(g_iniPath, sizeof g_iniPath, "X:\\none\\SH4Refined.ini"); InitializeCriticalSection(&g_gpLock); g_hwnd = (HWND)(ULONG_PTR)1;
+    for (k = 0; k < NKEYS; ++k) if (kIniKeys[k].def && kIniKeys[k].def[0]) TestWpps(kIniKeys[k].section, kIniKeys[k].key, kIniKeys[k].def, "");
+    TestWpps("Menu", "TabsSeen", "1", ""); g_hstEnable = 1;
+    CamReadIni(1), HudSetInit(); MfUiInit(U, 1, 0.5f); MfRowsInit(); g_mhVk = VK_F8, g_mhPadHold = 0;
+    if (strcmp(how, "absent")) {
+        char p[MAX_PATH]; HMODULE m;
+        GetModuleFileNameA(NULL, p, sizeof p); *strrchr(p, '\\') = 0; strcat_s(p, sizeof p, !strcmp(how, "old") ? "\\perows\\old\\dsound.dll" : "\\perows\\dsound.dll");
+        m = LoadLibraryA(p); CK(m && GetModuleHandleA("dsound.dll") == m, "no stand-in at %s", p); if (!m) return 1;
+        CK(GetProcAddress(m, "SH4PE_Patches") != NULL, "exports");
+        if (strcmp(how, "old")) K = (Knobs *)GetProcAddress(m, "K"), T = (PeTable *)GetProcAddress(m, "SH4PE_Rows"), Fresh = (void (*)(void))GetProcAddress(m, "Fresh"), RowOf = (PeRow *(*)(int))GetProcAddress(m, "RowOf"), IndexOf = (int (*)(int))GetProcAddress(m, "IndexOf"), Fresh();
+    }
+    if (!strcmp(how, "all")) Takes();
+    g_mhOn = 1, g_mhDrawn = 1; PrwTick(); MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G);
+    if (!K) { Without(how); g_clkD += 5000; Without(how); }
+    else if (!strcmp(how, "bad")) Bad();
+    else if (!strcmp(how, "all")) { Rows(); Edit(); Doubles(); Moves(); Settle(); Gone(); CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies); }
+    else Fault(how[5] - '0');
+    printf("%-7s %5d checks, %d bad\n", how, g_n, g_bad);
+    return g_bad != 0;
+}

@@ -262,6 +262,9 @@ EXTRA386U6 = [('OLW_T_HUD', 'T', 'HUD'), ('OLW_T_COLOURS', 'T', 'Colours'), ('OL
               ('OLW_HUD_GREY', 'D', 'Needs a HUD Style.'),
               ('OLW_HUDCOLOURS_BELT_GREY', 'D', 'Belt Colours is Stock.')]  # v3.91 LOOK: the two cursor rows
 EXTRA += EXTRA386U6
+# v3.97.0 OPTIONS: Player > Eileen's Back line (the folder's label and line are layout_data.py's row player / Eileen)
+EXTRA397 = [('OLW_BACK_PLAYER', 'D', 'Back to Player.')]
+EXTRA += EXTRA397
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

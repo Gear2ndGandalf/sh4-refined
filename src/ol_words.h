@@ -1000,6 +1000,22 @@
 #define OLW_PACK_CHEAT_8_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 8 */
 #define OLW_PACK_CHEAT_9_L                           "Cheat 9"  /* Custom Content > Cheats / Cheat 9 */
 #define OLW_PACK_CHEAT_9_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 9 */
+#define OLW_PEILEEN_OUTFIT_L                         "Outfit"  /* Player > Eileen / Outfit */
+#define OLW_PEILEEN_OUTFIT_D                         "What she wears."  /* Player > Eileen / Outfit */
+#define OLW_PEILEEN_BLOOD_L                          "Blood"  /* Player > Eileen / Blood */
+#define OLW_PEILEEN_BLOOD_D                          "Blood stains on her body and clothes."  /* Player > Eileen / Blood */
+#define OLW_PEILEEN_CONDITION_L                      "Condition"  /* Player > Eileen / Condition */
+#define OLW_PEILEEN_CONDITION_D                      "Her healthy or injured body and moves."  /* Player > Eileen / Condition */
+#define OLW_PEILEEN_GRACE_PERIOD_L                   "Grace Period"  /* Player > Eileen / Grace Period */
+#define OLW_PEILEEN_GRACE_PERIOD_D                   "Brief safety after a hit and during dodges."  /* Player > Eileen / Grace Period */
+#define OLW_PEILEEN_EILEEN_L                         "Eileen"  /* Player > Eileen / Eileen */
+#define OLW_PEILEEN_EILEEN_D                         "Hidden keeps her story going unseen."  /* Player > Eileen / Eileen */
+#define OLW_PEILEEN_EILEEN_IN_SCENES_L               "Eileen In Scenes"  /* Player > Eileen / Eileen In Scenes */
+#define OLW_PEILEEN_EILEEN_IN_SCENES_D               "She replaces Henry in story scenes."  /* Player > Eileen / Eileen In Scenes */
+#define OLW_PEILEEN_EILEEN_IN_ENDINGS_L              "Eileen In Endings"  /* Player > Eileen / Eileen In Endings */
+#define OLW_PEILEEN_EILEEN_IN_ENDINGS_D              "She is in the first part of the endings."  /* Player > Eileen / Eileen In Endings */
+#define OLW_PEILEEN_FITS_L                           "Fits"  /* Player > Eileen / Fits */
+#define OLW_PEILEEN_FITS_D                           "Possession fits from 25 on the ring."  /* Player > Eileen / Fits */
 #define OLW_PLAYER_MOVE_SPEED_L                      "Move Speed"  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_D                      "How fast you walk and run."  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_V_NORMAL               "Normal"  /* Gameplay > Player / Move Speed */
@@ -1036,6 +1052,16 @@
 #define OLW_PLAYER_NO_CLIP_VD_ON                     "On: through walls; stairs still carry you."  /* Gameplay > Player / No Clip / On */
 #define OLW_PLAYER_NO_CLIP_V_FLY                     "Fly"  /* Gameplay > Player / No Clip */
 #define OLW_PLAYER_NO_CLIP_VD_FLY                    "Fly: fly where the camera looks."  /* Gameplay > Player / No Clip / Fly */
+#define OLW_PLAYER_PLAY_AS_L                         "Play As"  /* Gameplay > Player / Play As */
+#define OLW_PLAYER_PLAY_AS_D                         "Who you are. The change waits for a safe moment."  /* Gameplay > Player / Play As */
+#define OLW_PLAYER_EILEEN_L                          "Eileen"  /* Gameplay > Player / Eileen */
+#define OLW_PLAYER_EILEEN_D                          "Her look, her rules and her scenes."  /* Gameplay > Player / Eileen */
+#define OLW_PLAYER_SKIP_SCENES_L                     "Skip Scenes"  /* Gameplay > Player / Skip Scenes */
+#define OLW_PLAYER_SKIP_SCENES_D                     "Skips every scene the game lets you skip."  /* Gameplay > Player / Skip Scenes */
+#define OLW_PLAYER_SKIP_MOVIES_L                     "Skip Movies"  /* Gameplay > Player / Skip Movies */
+#define OLW_PLAYER_SKIP_MOVIES_D                     "Skip Scenes also skips movies and endings."  /* Gameplay > Player / Skip Movies */
+#define OLW_PLAYER_SKIP_PEEPHOLES_L                  "Skip Peepholes"  /* Gameplay > Player / Skip Peepholes */
+#define OLW_PLAYER_SKIP_PEEPHOLES_D                  "Skip Scenes also skips the peephole views."  /* Gameplay > Player / Skip Peepholes */
 #define OLW_COMBAT_DIFFICULTY_L                      "Difficulty"  /* Gameplay > Combat / Difficulty */
 #define OLW_COMBAT_DIFFICULTY_D                      "Health and items now; enemies next room."  /* Gameplay > Combat / Difficulty */
 #define OLW_COMBAT_DIFFICULTY_V_EASY                 "Easy"  /* Gameplay > Combat / Difficulty */
@@ -1816,6 +1842,7 @@
 #define OLW_BACK_HUD                                 "Back to HUD."  /* R1 */
 #define OLW_HUD_GREY                                 "Needs a HUD Style."  /* R1 */
 #define OLW_HUDCOLOURS_BELT_GREY                     "Belt Colours is Stock."  /* R1 */
+#define OLW_BACK_PLAYER                              "Back to Player."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2814,6 +2841,22 @@
     X('D', OLW_PACK_CHEAT_8_D, "OLW_PACK_CHEAT_8_D") \
     X('L', OLW_PACK_CHEAT_9_L, "OLW_PACK_CHEAT_9_L") \
     X('D', OLW_PACK_CHEAT_9_D, "OLW_PACK_CHEAT_9_D") \
+    X('L', OLW_PEILEEN_OUTFIT_L, "OLW_PEILEEN_OUTFIT_L") \
+    X('D', OLW_PEILEEN_OUTFIT_D, "OLW_PEILEEN_OUTFIT_D") \
+    X('L', OLW_PEILEEN_BLOOD_L, "OLW_PEILEEN_BLOOD_L") \
+    X('D', OLW_PEILEEN_BLOOD_D, "OLW_PEILEEN_BLOOD_D") \
+    X('L', OLW_PEILEEN_CONDITION_L, "OLW_PEILEEN_CONDITION_L") \
+    X('D', OLW_PEILEEN_CONDITION_D, "OLW_PEILEEN_CONDITION_D") \
+    X('L', OLW_PEILEEN_GRACE_PERIOD_L, "OLW_PEILEEN_GRACE_PERIOD_L") \
+    X('D', OLW_PEILEEN_GRACE_PERIOD_D, "OLW_PEILEEN_GRACE_PERIOD_D") \
+    X('L', OLW_PEILEEN_EILEEN_L, "OLW_PEILEEN_EILEEN_L") \
+    X('D', OLW_PEILEEN_EILEEN_D, "OLW_PEILEEN_EILEEN_D") \
+    X('L', OLW_PEILEEN_EILEEN_IN_SCENES_L, "OLW_PEILEEN_EILEEN_IN_SCENES_L") \
+    X('D', OLW_PEILEEN_EILEEN_IN_SCENES_D, "OLW_PEILEEN_EILEEN_IN_SCENES_D") \
+    X('L', OLW_PEILEEN_EILEEN_IN_ENDINGS_L, "OLW_PEILEEN_EILEEN_IN_ENDINGS_L") \
+    X('D', OLW_PEILEEN_EILEEN_IN_ENDINGS_D, "OLW_PEILEEN_EILEEN_IN_ENDINGS_D") \
+    X('L', OLW_PEILEEN_FITS_L, "OLW_PEILEEN_FITS_L") \
+    X('D', OLW_PEILEEN_FITS_D, "OLW_PEILEEN_FITS_D") \
     X('L', OLW_PLAYER_MOVE_SPEED_L, "OLW_PLAYER_MOVE_SPEED_L") \
     X('D', OLW_PLAYER_MOVE_SPEED_D, "OLW_PLAYER_MOVE_SPEED_D") \
     X('V', OLW_PLAYER_MOVE_SPEED_V_NORMAL, "OLW_PLAYER_MOVE_SPEED_V_NORMAL") \
@@ -2850,6 +2893,16 @@
     X('D', OLW_PLAYER_NO_CLIP_VD_ON, "OLW_PLAYER_NO_CLIP_VD_ON") \
     X('V', OLW_PLAYER_NO_CLIP_V_FLY, "OLW_PLAYER_NO_CLIP_V_FLY") \
     X('D', OLW_PLAYER_NO_CLIP_VD_FLY, "OLW_PLAYER_NO_CLIP_VD_FLY") \
+    X('L', OLW_PLAYER_PLAY_AS_L, "OLW_PLAYER_PLAY_AS_L") \
+    X('D', OLW_PLAYER_PLAY_AS_D, "OLW_PLAYER_PLAY_AS_D") \
+    X('L', OLW_PLAYER_EILEEN_L, "OLW_PLAYER_EILEEN_L") \
+    X('D', OLW_PLAYER_EILEEN_D, "OLW_PLAYER_EILEEN_D") \
+    X('L', OLW_PLAYER_SKIP_SCENES_L, "OLW_PLAYER_SKIP_SCENES_L") \
+    X('D', OLW_PLAYER_SKIP_SCENES_D, "OLW_PLAYER_SKIP_SCENES_D") \
+    X('L', OLW_PLAYER_SKIP_MOVIES_L, "OLW_PLAYER_SKIP_MOVIES_L") \
+    X('D', OLW_PLAYER_SKIP_MOVIES_D, "OLW_PLAYER_SKIP_MOVIES_D") \
+    X('L', OLW_PLAYER_SKIP_PEEPHOLES_L, "OLW_PLAYER_SKIP_PEEPHOLES_L") \
+    X('D', OLW_PLAYER_SKIP_PEEPHOLES_D, "OLW_PLAYER_SKIP_PEEPHOLES_D") \
     X('L', OLW_COMBAT_DIFFICULTY_L, "OLW_COMBAT_DIFFICULTY_L") \
     X('D', OLW_COMBAT_DIFFICULTY_D, "OLW_COMBAT_DIFFICULTY_D") \
     X('V', OLW_COMBAT_DIFFICULTY_V_EASY, "OLW_COMBAT_DIFFICULTY_V_EASY") \
@@ -3630,6 +3683,7 @@
     X('D', OLW_BACK_HUD, "OLW_BACK_HUD") \
     X('D', OLW_HUD_GREY, "OLW_HUD_GREY") \
     X('D', OLW_HUDCOLOURS_BELT_GREY, "OLW_HUDCOLOURS_BELT_GREY") \
+    X('D', OLW_BACK_PLAYER, "OLW_BACK_PLAYER") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3705,8 +3759,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("ycontent_more", "Custom Content > More Packs", "ycontent") \
     X("pack", "Custom Content > Cheats", "ycontent") \
     X("pack_more", "More Packs > Cheats", "ycontent_more") \
-    X("presets", "Custom Content > Presets", "ycontent") \
-    X("presets_more", "Presets > More Presets", "presets") \
+    X("peileen", "Player > Eileen", "player") \
+    X("presets_more", "Gameplay > More Presets", "gameplay") \
     X("player", "Gameplay > Player", "gameplay") \
     X("combat", "Gameplay > Combat", "gameplay") \
     X("items", "Gameplay > Items", "gameplay") \
@@ -3889,10 +3943,23 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("pack", "Cheat 7", 'd', "") \
     X("pack", "Cheat 8", 'd', "") \
     X("pack", "Cheat 9", 'd', "") \
+    X("peileen", "Outfit", 'd', "") \
+    X("peileen", "Blood", 'd', "") \
+    X("peileen", "Condition", 'd', "") \
+    X("peileen", "Grace Period", 'd', "") \
+    X("peileen", "Eileen", 'd', "") \
+    X("peileen", "Eileen In Scenes", 'd', "") \
+    X("peileen", "Eileen In Endings", 'd', "") \
+    X("peileen", "Fits", 'd', "") \
     X("player", "Move Speed", 'v', "") \
     X("player", "Regeneration", 'v', "") \
     X("player", "Grab Escape", 'v', "") \
     X("player", "No Clip", 'v', "") \
+    X("player", "Play As", 'd', "") \
+    X("player", "Eileen", 'd', "peileen") \
+    X("player", "Skip Scenes", 'd', "") \
+    X("player", "Skip Movies", 'd', "") \
+    X("player", "Skip Peepholes", 'd', "") \
     X("combat", "Difficulty", 'v', "") \
     X("combat", "One-Hit Kill", 'v', "") \
     X("combat", "Dark Pact", 'v', "") \

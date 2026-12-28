@@ -1,0 +1,72 @@
+// perows_dsound.c: v3.97.0 ROWS: a stand-in for Playable Eileen's dsound.dll: SH4PE_Rows with the real table (test\data\perows_table.txt), her rules in
+// short (grey reasons, save 0 / save 1, settle, -1 = Custom) and knobs for the test. Every text it returns stands in ONE buffer that the next call
+// overwrites. Its rows are 0x40 bytes long (she may append). -DOLD: a version without the export.
+#include <windows.h>
+#include <float.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "../src/perows_fwd.h"
+#include "perows_knobs.h"
+__declspec(dllexport) int SH4PE_Patches[4];
+#ifndef OLD
+#include "out/perows_table.h"
+typedef struct { PeRow r; BYTE more[0x40 - sizeof(PeRow)]; } BigRow;
+typedef struct { DWORD magic, version, size, rowSize; int count; const BigRow *rows; volatile LONG ready, changed; float (__cdecl *get)(DWORD); int (__cdecl *set)(DWORD, float, int);
+    const char *(__cdecl *why)(DWORD); const char *(__cdecl *note)(DWORD); int (__cdecl *settle)(DWORD, int); int (__cdecl *reset)(int); const char *const *heads; int nheads; } Table;
+__declspec(dllexport) Knobs K;
+static BigRow g_row[ROWS_N];
+static char g_say[64];
+extern __declspec(dllexport) Table SH4PE_Rows;
+static int At(DWORD id) { int i; for (i = 0; i < ROWS_N; ++i) if (kRows[i].id == id) return i; return -1; }
+static float V(DWORD id) { return K.val[At(id)]; }
+static void Boom(int which) { if (K.fault == which) *(volatile int *)0 = 0; }
+static const char *Say(const char *s) { memset(g_say, 'X', sizeof g_say - 1); strcpy_s(g_say, sizeof g_say, s); return g_say; }
+static float __cdecl Get(DWORD id) { const int i = At(id); Boom(1); ++K.calls; Say("another call"); return i < 0 || !SH4PE_Rows.ready ? -1.0f : K.val[i]; }
+static const char *__cdecl Why(DWORD id)
+{
+    const int i = At(id);
+    Boom(3), ++K.calls;
+    if (i < 0) return Say("No such row");
+    if (!SH4PE_Rows.ready) return Say("Not ready");
+    if (K.moment) return Say(K.moment == 1 ? "Not during a scene" : "Not right now");
+    if (id == 1) return K.locked ? Say("Locked in the last fight") : NULL;
+    if (K.ours[i]) return Say("SH4 Refined has this setting");
+    if (V(1) == 0.0f && !(kRows[i].flags & PRF_HENRY)) return Say("Only while you play Eileen");
+    if (id == 702 && V(701) != 1.0f) return Say("Needs Eileen At Your Side");
+    if ((id == 804 || id == 805) && V(803) != 1.0f) return Say("Needs Skip Scenes On");
+    if (id == 807 && V(806) != 1.0f) return Say("Needs Mute Henry On");
+    return NULL;
+}
+static int __cdecl Set(DWORD id, float v, int save)
+{
+    const int i = At(id);
+    Boom(2), ++K.sets, K.lastId = id, K.lastV = v, K.lastSave = save;
+    if (i < 0 || !_finite(v) || v == -1.0f || (kRows[i].kind != 1 && (v != floorf(v) || v < 0 || v >= (kRows[i].kind == 2 ? 2 : kRows[i].nwords)))) { ++K.badv; return 0; }
+    if (Why(id)) { ++K.greySets; return 0; }
+    if (K.refuse && (K.refuse == 1 || save)) return 0;
+    if (save) K.ini[i] = v, K.live[i] = 0, ++K.writes; else K.live[i] = 1;
+    K.val[i] = v, ++SH4PE_Rows.changed;
+    return id == 1 || id / 100 == 1 ? 2 : 1;
+}
+static const char *__cdecl Note(DWORD id) { Boom(4), ++K.calls; return K.note && id == 1 ? Say("Waits for a safe moment") : NULL; }
+static int __cdecl Settle(DWORD id, int keep)
+{
+    int i;
+    Boom(5), ++K.settles;
+    for (i = 0; i < ROWS_N; ++i) if (K.live[i] && (!id || kRows[i].id == id)) { K.live[i] = 0; if (keep && !K.refuse) K.ini[i] = K.val[i], ++K.writes; else K.val[i] = K.ini[i]; }
+    ++SH4PE_Rows.changed;
+    return !K.refuse || !keep;
+}
+static int __cdecl Reset(int page) { (void)page; return 0; }
+__declspec(dllexport) Table SH4PE_Rows = { 0x52504853, 1, 0x40, 0x40, ROWS_N, g_row, 0, 0, Get, Set, Why, Note, Settle, Reset, kHeads, 7 };
+__declspec(dllexport) void Fresh(void)          // the table and the values as at a start
+{
+    int i;
+    memset(&K, 0, sizeof K);
+    for (i = 0; i < ROWS_N; ++i) memset(&g_row[i], 0xEE, sizeof g_row[i]), g_row[i].r = kRows[i], K.val[i] = K.ini[i] = kRows[i].def;
+    SH4PE_Rows.magic = 0x52504853, SH4PE_Rows.version = 1, SH4PE_Rows.size = 0x40, SH4PE_Rows.rowSize = 0x40, SH4PE_Rows.count = ROWS_N, SH4PE_Rows.ready = 1;
+}
+__declspec(dllexport) PeRow *RowOf(int id) { return &g_row[At((DWORD)id)].r; }
+__declspec(dllexport) int IndexOf(int id) { return At((DWORD)id); }
+#endif

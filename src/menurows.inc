@@ -1096,6 +1096,117 @@ static void MrPlaceTexts(void)  // the lines of Place, Go to Place and Go Back
     }
 }
 
+// ---------------------------------------------------------------- v3.97.0 ROWS: Playable Eileen's rows (perows.inc), the third list made at run time
+// While we show them the tab Eileen is one list: Play As, then her groups with their headings, our own rows of the tab under At Your Side; the tab Settings
+// gets the heading Cutscenes at its end. The list holds pointers, and a row's place in memory never changes (menu.inc MhRebuild counts on it).
+// Without her (PrwOn() 0) there is no list and both tabs are g_mrDef's rows as before.
+#define MR_HER_MAX (PRS_ROWS + PRG_N + 48)
+static MfRow g_mrHer[PRS_ROWS], g_mrHerHead[PRG_N], *g_mrList[2][MR_HER_MAX];
+static int g_mrListN[2], g_mrListGen[2], g_mrFresh = 1, g_mrOursOn;  // 0 = no list | PrwGen as it was built | the next build opens a page | our rows of a pair that were on then
+static void MfRowsFresh(void) { g_mrFresh = 1; }
+static int MrHerIx(int page) { return page == MFP_EILEEN ? 0 : page == MFP_SETTINGS ? 1 : -1; }
+static float MrHerGet(int id) { return PrwGet(id); }
+static const char *MrHerWhy(int id) { return PrwWhy(id); }
+static void MrHerSet(int id, float v, int save)
+{
+    const PeRow *const r = PrwFind(id);
+    const char *why;
+    if (!r || !PrsSend(r, &v)) return;          // her side has gone, or "Custom" came back meanwhile: that is never sent
+    if (PrwSet(id, v, save)) return;
+    why = PrwOn() ? PrwWhy(id) : NULL;
+    if (save && PrwOn()) PwSettle(id, 0);       // not saved: what stood without the file goes too, the row shows what holds
+    g_mfRefused = 1;
+    if (why) MfSay(why);
+    else MfSay(save ? "It could not be saved." : "Not possible now.");
+}
+static const char *MfRowNote(const MfRow *r) { return r->set == MrHerSet ? PrwNote(r->arg) : NULL; }
+static MfRow *MrHerRow(int i)
+{
+    static const MfRow zero;
+    const PeRow *const p = PwRowNo(i);
+    MfRow *const r = &g_mrHer[i];
+    *r = zero;
+    r->label = p->label, r->help = p->help, r->unit = p->unit;
+    r->page = (unsigned char)(PrsGroup(p) == PRG_CUTS ? MFP_SETTINGS : MFP_EILEEN);
+    r->kind = (unsigned char)(p->kind == PRK_BAR ? MF_BAR : p->kind == PRK_SWITCH ? MF_SWITCH : MF_CHOICE);  // (Play As, 16: a choice)
+    r->when = p->when, r->flags = MFR_CUSTOM;   // (her cheats are not MFR_CHEAT: they stay in her ini, whatever Keep Cheats says)
+    r->lo = p->lo, r->hi = p->hi, r->step = p->step, r->big = PrsBig(p), r->def = p->def < p->lo ? p->lo - 1.0f : p->def;
+    r->get = MrHerGet, r->set = MrHerSet, r->why = MrHerWhy, r->arg = (int)p->id;
+    if (r->kind == MF_CHOICE) r->names = p->words, r->count = p->nwords, r->lo = 0, r->hi = (float)(p->nwords - 1);
+    return r;
+}
+static int MrPairOurs(const MfRow *r)           // PRP_* of a row of ours that has a double, else -1
+{
+    if (r->get == McGet) return r->arg == MC_HER_UNHURT ? PRP_UNHURT : r->arg == MC_HER_UNCURSED ? PRP_UNCURSED : -1;
+    return r->get == MrGet && r->arg == MO_HERWEAPON ? PRP_WEAPON : -1;
+}
+static int MrOursOn(void)                       // which of our doubles are on (Her Weapon is one order, not a setting that stays)
+{
+    return (McGet(MC_HER_UNHURT) != 0.0f ? 1 << PRP_UNHURT : 0) | (McGet(MC_HER_UNCURSED) != 0.0f ? 1 << PRP_UNCURSED : 0);
+}
+static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it should be now; 0 = none
+{
+    static const char *const kHead[PRG_N] = { "Play As", "Her Look", "When You Play Her", "At Your Side", "In Scenes", "Eileen's HUD", "Colours", "Room 302", "Cutscenes" };
+    const int page = ix ? MFP_SETTINGS : MFP_EILEEN, own = g_mrCount[page], rows = PwRows(), on = g_mrOursOn | MrOursOn();
+    int see[PRP_N], n = 0, g, i, k, h;
+    BYTE use[PRS_ROWS];
+    if (!rows) return 0;
+    for (i = 0; i < rows; ++i) use[i] = (BYTE)PrwShown((int)PwRowNo(i)->id);  // (asks her now)
+    if (!PrwOn()) return 0;                     // (a call faulted)
+    for (k = 0; k < PRP_N; ++k) {
+        see[k] = PRP_SEE_OURS;
+        for (i = 0; i < rows; ++i)
+            if (PwRowNo(i)->id == kPrsPair[k]) see[k] = PrsPair(use[i], PwStateOf(kPrsPair[k]), on >> k & 1), use[i] = (BYTE)(use[i] && (see[k] & PRP_SEE_HERS));
+    }
+    if (ix) for (i = 0; i < own; ++i) out[n++] = &g_mrDef[g_mrFirst[page] + i];
+    for (g = 0; g < PRG_N; ++g) {
+        if ((g == PRG_CUTS) != ix) continue;
+        h = n;
+        if (g != PRG_PLAYAS) {                  // (Play As is one row and says it itself)
+            if (fill) {
+                MrListRow(&g_mrHerHead[g], page, PwHeading(PrsHeadOf(g), kHead[g]), "", 0, -1);
+                g_mrHerHead[g].why = NULL;
+            }
+            out[n++] = &g_mrHerHead[g], ++h;
+        }
+        if (g == PRG_SIDE)
+            for (i = 0; i < own; ++i) {
+                MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
+                k = MrPairOurs(r);
+                if (k < 0 || (see[k] & PRP_SEE_OURS)) out[n++] = r;
+            }
+        for (i = 0; i < rows; ++i)
+            if (use[i] && PrsGroup(PwRowNo(i)) == g) out[n++] = fill ? MrHerRow(i) : &g_mrHer[i];
+        if (n == h && g != PRG_PLAYAS) --n;     // a heading without rows
+    }
+    return n;
+}
+static void MrHerBuild(int ix)
+{
+    int i;
+    if (g_mrFresh) g_mrOursOn = 0;
+    g_mrOursOn |= MrOursOn();                   // a double of ours that is on stays there until the page is opened anew, also when it is switched off now
+    g_mrListN[ix] = MrHerList(ix, 1, g_mrList[ix]);
+    g_mrListGen[ix] = PrwGen();
+    if (ix) return;
+    for (i = 0; i < g_mrCount[MFP_EILEEN]; ++i) {  // our outfit row is the companion's, her row Outfit is the played Eileen's
+        MfRow *const r = &g_mrDef[g_mrFirst[MFP_EILEEN] + i];
+        if (r->get != MrGet || r->arg != MO_OUTFIT) continue;
+        r->label = g_mrListN[0] ? "Companion Outfit" : "Her Outfit";
+        r->help = g_mrListN[0] ? "Eileen at your side. The Randomizer can overrule it." : "Default: the game decides. The Randomizer can overrule it.";
+    }
+}
+static int MfRowsMoved(int page)
+{
+    MfRow *now[MR_HER_MAX];
+    const int ix = MrHerIx(page);
+    int n;
+    if (ix < 0 || g_mrListGen[ix] == PrwGen()) return 0;
+    n = MrHerList(ix, 0, now);
+    g_mrListGen[ix] = PrwGen();
+    return n != g_mrListN[ix] || memcmp(now, g_mrList[ix], n * sizeof now[0]) != 0;
+}
+
 // ---------------------------------------------------------------- the contract
 // v3.91 TABS: once, at the first opening after the update, the bottom line names the new tabs. [Menu] TabsSeen (hidden) keeps that it was said.
 static int g_mrTabsDone;
@@ -1193,10 +1304,13 @@ static void MfPageBuild(int page)
         if (r->get == McGet && r->arg == MC_MAG_PISTOL)  // the game's own magazine: 12 on Easy, 10 on Normal, 8 on Hard (the revolver: always 6)
             r->def = d == 1 ? 12.0f : d == 3 ? 8.0f : 10.0f;
     }
+    if (MrHerIx(page) >= 0) MrHerBuild(MrHerIx(page));  // v3.97.0 ROWS
+    g_mrFresh = 0;  // v3.97.0 ROWS
 }
 static int MfRowCount(int page)
 {
     if (page < 0 || page >= MFP_N) return 0;
+    if (MrHerIx(page) >= 0 && g_mrListN[MrHerIx(page)]) return g_mrListN[MrHerIx(page)];  // v3.97.0 ROWS
     if (page == MFP_TRAVEL && g_mrRoomsOf != g_mrWorld) MrBuildRooms();  // World was changed: its rooms at once
     return g_mrCount[page] + (page == MFP_ITEMS ? g_mrItems : page == MFP_TRAVEL ? g_mrRooms : 0);
 }
@@ -1207,8 +1321,11 @@ static const MfRow *MfRowAt(int page, int i)
     MfRow *r;
     float m;
     if (i < 0 || i >= n) return &none;
-    if (i >= g_mrCount[page]) return page == MFP_ITEMS ? &g_mrItem[i - g_mrCount[page]] : &g_mrRoom[i - g_mrCount[page]];
-    r = &g_mrDef[g_mrFirst[page] + i];
+    if (MrHerIx(page) >= 0 && g_mrListN[MrHerIx(page)]) {  // v3.97.0 ROWS
+        r = g_mrList[MrHerIx(page)][i];
+        if (r < g_mrDef || r >= g_mrDef + MR_DEFS) return r;
+    } else if (i >= g_mrCount[page]) return page == MFP_ITEMS ? &g_mrItem[i - g_mrCount[page]] : &g_mrRoom[i - g_mrCount[page]];
+    else r = &g_mrDef[g_mrFirst[page] + i];  // v3.97.0 ROWS
     if (r->get == McGet && (r->arg == MC_HEALTH || r->arg == MC_HER_HEALTH)) {  // their end is the present maximum (Full Health, difficulty)
         m = McMax(r->arg);
         r->hi = m >= 2 && m < 100000 ? m : 100.0f;

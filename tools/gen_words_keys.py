@@ -1,6 +1,7 @@
 r"""v3.95.0 KEYS (PLAN_WORDS W1): the frozen keys of every text a pack may translate, beside gen_ol_words.py.
 
 Reads   src\ol_words.h (every Options / pause text); words_trace.py's list of every other text that can reach the screen;
+        tools\words_eileen.txt, the words of Playable Eileen's settings (v3.97.0);
         tools\words_sinks.txt by hand: what the calls without a text are, and what the marks of each pattern stand for.
         A new call or pattern nobody named stops the build.
 Records tools\words_keys.txt    KEY <tab> names <tab> English   (the live keys; a key keeps its place)
@@ -110,6 +111,12 @@ def texts(root, errors):
         if s not in have:
             notice = sink in ('QsSay', 'MfSay') or s[-1:] in '.?' or len(s) > 24
             out.append((s, 'N' if notice else 'V', 'src:' + f, f))
+    for l in rows(os.path.join(root, 'tools', 'words_eileen.txt')):  # v3.97.0 ROWS: Playable Eileen's settings, drawn from her table
+        c = l.split('\t')
+        if len(c) != 3 or c[0] not in LIMIT:
+            errors.append('words_eileen.txt: bad line %r' % l)
+        elif c[2] not in {x[0] for x in out}:
+            out.append((c[2], c[0], 'src:words_eileen.txt', 'Playable Eileen, ' + c[1]))
     out = [x for x in out if has_word(x[0])]
     for s in {x[0]: 1 for x in out}:
         n = len([m for m in SPEC.findall(s) if m != '%%']) if s in marks or found.get(s, (0, 0, 0))[2] else 0

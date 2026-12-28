@@ -4626,6 +4626,18 @@ def main():
           'FLICKER: 1 hide(s)' in r and "henry's body" not in r, "v3.94.0: Eileen's body lines read and summed, Henry's untouched (%r)" % (e,))
     s, r = run(V394EB.replace('yield 15', 'yield 7'))
     check('yield 7 (bit 8 clear)' in r, 'v3.94.0: a Playable Eileen that keeps her says so')
+    on = "10:00:02.000 eileen's settings: Playable Eileen's table (version 1, 56 rows) is shown in SH4 Refined's menus\n"  # v3.97.0 ROWS
+    off = "10:00:03.000 eileen's settings: Playable Eileen's own menu shows them: the floating menu is off\n"
+    again = "10:00:04.000 eileen's settings: shown in SH4 Refined's menus again\n"
+    s, r = run(V333_END + on + off + again)
+    check(s.prw['on'][1:] == (1, 56) and len(s.prw['back']) == 1 and s.prw['again'] == 1 and "eileen's settings: 56 rows in SH4 Refined's menus since 10:00:02" in r and
+          'given back 1 time(s): the floating menu is off' in r and 'FAIL: Play' not in r, "v3.97.0: her settings in our menus (%r)" % (s.prw,))
+    s, r = run(V333_END + on + "10:00:05.000 ANOMALY: eileen's settings: Playable Eileen's why faulted (code C0000005): her own menu shows them again for this session\n")
+    check("FAIL: Playable Eileen's why faulted (code C0000005)" in r and any("eileen's settings" in str(a) for a in s.anomalies), "v3.97.0: a fault in her dll is a FAIL and an anomaly (%r)" % (s.prw,))
+    s, r = run(V333_END + "10:00:02.000 eileen's settings: Playable Eileen's table is not used (an id twice, row 101): her own menu shows them\n")
+    check('her table was refused (an id twice, row 101)' in r, "v3.97.0: a refused table (%r)" % (s.prw,))
+    s, r = run(V333_END)
+    check("eileen's settings" not in r, 'v3.97.0: no line of hers, no line')
     s, r = run(V362HY)
     check(s.eb['lines'] == 0 and "eileen's body" not in r, "v3.94.0: a log without her lines has no Eileen's body line")
     s, r = run(V362HN)

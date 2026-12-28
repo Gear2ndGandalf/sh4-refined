@@ -663,6 +663,10 @@ HY_SET = re.compile(r"^henry's body: \[Room302\] (Henry\w+) (\S+) -> (\S+) \(([^
 # v3.94.0: Eileen's first-person body (ebody.inc), drawn through Playable Eileen's sites when it gives bit 8
 EB_HOST = re.compile(r"^eileen's body: host (.+?) \((at start|asked again|[^)]*)\): SH4R_Room302 offers (\d+) .*?; Playable Eileen v(\S+): decided (\d+), yield (\d+), "
                      r"SH4PE_Room302Eileen ([^;]+); Show Body (\d)")
+PRW_ON = re.compile(r"^eileen's settings: Playable Eileen's table \(version (\d+), (\d+) rows\) is shown in SH4 Refined's menus$")  # v3.97.0 ROWS (perows.inc)
+PRW_AGAIN = "eileen's settings: shown in SH4 Refined's menus again"
+PRW_OFF = re.compile(r"^eileen's settings: Playable Eileen's own menu shows them: (.+)$")
+PRW_BAD = re.compile(r"^eileen's settings: Playable Eileen's table is not used \((.+), row (\d+)\): her own menu shows them$")
 EB_BUILT = re.compile(r"^eileen's body: built \(.*?(\d+) bones")
 EB_END = re.compile(r"^eileen's body: released \((.+?)\): draw task")
 EB_SHOW = re.compile(r"^eileen's body: (shown|hidden: (.*))$")
@@ -1828,6 +1832,7 @@ class Session:
         self.r3_anom = 0          # v3.50 R302: its ANOMALY lines
         self.r3_pehead = None     # v3.61 R3361: (ts, FirstPersonBody, HideHead) Playable Eileen's switches as last read
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
+        self.prw = {'on': None, 'back': [], 'again': 0, 'bad': None, 'fault': None}  # v3.97.0 ROWS: Playable Eileen's settings in our menus
         self.eb = {'lines': 0, 'host': None, 'built': 0, 'bones': 0, 'ends': {}, 'shown': 0, 'hidden': {}, 'hideT': None, 'quick': 0,  # v3.94.0
                    'visits': 0, 'vt': [0] * 8, 'anom': 0}
         self.hy = {'host': None, 'pe': None, 'native': None, 'built': 0, 'how': None, 'bones': None, 'ends': {}, 'rel': {},
@@ -6915,6 +6920,46 @@ class Session:
                 e['vt'][i] += int(m.group(i + 1))
         return True
 
+    def parse_prw(self, ts, msg):
+        """v3.97.0 ROWS: Playable Eileen's settings in SH4 Refined's menus (perows.inc). True = read here."""
+        p = self.prw
+        m = PRW_ON.match(msg)
+        if m:
+            p['on'] = (ts, int(m.group(1)), int(m.group(2)))
+            return True
+        if msg == PRW_AGAIN:
+            p['again'] += 1
+            return True
+        m = PRW_OFF.match(msg)
+        if m:
+            p['back'].append((ts, m.group(1)))
+            return True
+        m = PRW_BAD.match(msg)
+        if m:
+            p['bad'] = (ts, m.group(1), int(m.group(2)))
+            return True
+        return False
+
+    def prw_line(self):
+        """v3.97.0 ROWS: one line about her settings in our menus (None without any of its lines)."""
+        p = self.prw
+        if not (p['on'] or p['back'] or p['bad'] or p['fault']):
+            return None
+        line = "  eileen's settings: "
+        if p['bad']:
+            line += "her table was refused (%s, row %d) [%s]: her own menu shows them" % (p['bad'][1], p['bad'][2], p['bad'][0])
+        elif p['on']:
+            line += "%d rows in SH4 Refined's menus since %s (table version %d)" % (p['on'][2], p['on'][0], p['on'][1])
+        else:
+            line += "never shown by SH4 Refined"
+        if p['back']:
+            line += '; given back %d time(s): %s' % (len(p['back']), ', '.join('%s [%s]' % (w, t) for t, w in p['back'][:3]))
+        if p['again']:
+            line += '; shown again %d time(s)' % p['again']
+        if p['fault']:
+            line += '; FAIL: ' + p['fault']
+        return line
+
     def eb_line(self):
         """v3.94.0: the Eileen's body summary line (None without any of its lines)."""
         e = self.eb
@@ -7091,6 +7136,8 @@ class Session:
                     self.eb['anom'] += 1
                 if body.startswith("room 302: henry's body: "):  # v3.62 HY362
                     self.hy['anom'] += 1
+            if body.startswith("eileen's settings: "):  # v3.97.0 ROWS: a call into her dll faulted
+                self.prw['fault'] = body[len("eileen's settings: "):]
             if body.startswith('regeneration: '):  # v3.47 RG347
                 self.rg_anom += 1
             if EN360_ARM_SKIP.match(body):  # v3.60 EN360
@@ -8246,6 +8293,8 @@ class Session:
             return
         if msg.startswith("eileen's body: ") and self.parse_eb(ts, msg):  # v3.94.0
             return
+        if msg.startswith("eileen's settings: ") and self.parse_prw(ts, msg):  # v3.97.0 ROWS
+            return
         if msg.startswith(('room 302', 'settings: [Room302] ')):  # v3.50 R302
             if self.parse_r302(ts, msg):
                 return
@@ -8940,6 +8989,9 @@ class Session:
         if line:
             say(line)
         line = self.eb_line()  # v3.94.0: Eileen's first-person body
+        if line:
+            say(line)
+        line = self.prw_line()  # v3.97.0 ROWS: her settings in our menus
         if line:
             say(line)
         line = self.frg_line()  # v3.56 FR356: the rate guard and the final room's sites

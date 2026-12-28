@@ -682,7 +682,7 @@ PAUSE_QUICK_SAVE_D =
 WORD_QUICK_LOAD = 
 # Interface > Pause Menu / Quick Load (line, best up to 52): The newest quick save, like F9.
 PAUSE_QUICK_LOAD_D = 
-# 2 places, first Interface > Pause Menu / Eileen (value, best up to 13): Eileen
+# 4 places, first Interface > Pause Menu / Eileen (value, best up to 13): Eileen
 WORD_EILEEN = 
 # Interface > Pause Menu / Eileen (line, best up to 52): Companion Eileen's outfit, from the pause.
 PAUSE_EILEEN_D = 
@@ -1401,7 +1401,7 @@ COMBAT_DARK_PACT_VD_OFF =
 COMBAT_DARK_PACT_V_PACT = 
 # Gameplay > Combat / Dark Pact / Pact (line, best up to 52): Pact: 1.5 times the damage, both ways.
 COMBAT_DARK_PACT_VD_PACT = 
-# 2 places, first Gameplay > Combat / Dark Pact (value, best up to 13): Blood
+# 3 places, first Player > Eileen / Blood (value, best up to 13): Blood
 WORD_BLOOD = 
 # Gameplay > Combat / Dark Pact / Blood (line, best up to 52): Blood: double damage, both ways.
 COMBAT_DARK_PACT_VD_BLOOD = 
@@ -3065,3 +3065,255 @@ TEXT_YOU_GOT_THE_PISTOL =
 TEXT_THERE_S_A_TORCH_HERE_TAKE_IT = 
 # Options (notice, best up to 52): You got the Torch.
 TEXT_YOU_GOT_THE_TORCH = 
+# Options (notice, best up to 52): Not ready
+TEXT_NOT_READY = 
+# Options (notice, best up to 52): It could not be saved.
+TEXT_IT_COULD_NOT_BE_SAVED = 
+# Options (notice, best up to 52): Not possible now.
+TEXT_NOT_POSSIBLE_NOW = 
+# Gameplay > Player / Play As (label, best up to 18): Play As
+TEXT_PLAY_AS = 
+# Playable Eileen, a heading (title, best up to 28): Her Look
+TEXT_HER_LOOK = 
+# Playable Eileen, a heading (title, best up to 28): When You Play Her
+TEXT_WHEN_YOU_PLAY_HER = 
+# Playable Eileen, a heading (title, best up to 28): At Your Side
+TEXT_AT_YOUR_SIDE = 
+# Playable Eileen, a heading (title, best up to 28): In Scenes
+TEXT_IN_SCENES = 
+# Gameplay > Player / Play As (line, best up to 52): Who you are. The change waits for a safe moment.
+TEXT_WHO_YOU_ARE_THE_CHANGE_WAITS_FOR_A_SAFE_MOMENT = 
+# Playable Eileen, top / Play As (value, best up to 13): Henry
+TEXT_HENRY = 
+# Player > Eileen / Outfit (label, best up to 18): Outfit
+TEXT_OUTFIT = 
+# Player > Eileen / Outfit (line, best up to 52): What she wears.
+TEXT_WHAT_SHE_WEARS = 
+# Player > Eileen / Blood (line, best up to 52): Blood stains on her body and clothes.
+TEXT_BLOOD_STAINS_ON_HER_BODY_AND_CLOTHES = 
+# Playable Eileen, Her Look / Blood (value, best up to 13): Bloody
+TEXT_BLOODY = 
+# Player > Eileen / Condition (label, best up to 18): Condition
+TEXT_CONDITION = 
+# Player > Eileen / Condition (line, best up to 52): Her healthy or injured body and moves.
+TEXT_HER_HEALTHY_OR_INJURED_BODY_AND_MOVES = 
+# Playable Eileen, Her Look / Condition (value, best up to 13): Healthy
+TEXT_HEALTHY = 
+# Playable Eileen, Her Look / Condition (value, best up to 13): Injured
+TEXT_INJURED = 
+# Playable Eileen, Her Look / Breast Motion (label, best up to 18): Breast Motion
+TEXT_BREAST_MOTION = 
+# Playable Eileen, Her Look / Breast Motion (line, best up to 52): How far it moves. 0 stops it.
+TEXT_HOW_FAR_IT_MOVES_0_STOPS_IT = 
+# Playable Eileen, Her Look / Breast Firmness (label, best up to 18): Breast Firmness
+TEXT_BREAST_FIRMNESS = 
+# Playable Eileen, Her Look / Breast Firmness (line, best up to 52): Higher bounces faster. Lower is looser.
+TEXT_HIGHER_BOUNCES_FASTER_LOWER_IS_LOOSER = 
+# Playable Eileen, Her Look / Hair Motion (label, best up to 18): Hair Motion
+TEXT_HAIR_MOTION = 
+# Playable Eileen, Her Look / Hair Motion (line, best up to 52): How far her hair swings. 0 stops it.
+TEXT_HOW_FAR_HER_HAIR_SWINGS_0_STOPS_IT = 
+# Playable Eileen, Eileen's HUD / Style (label, best up to 18): Style
+TEXT_STYLE = 
+# Playable Eileen, Eileen's HUD / Style (line, best up to 52): Original is the stock bar. The rest restyle.
+TEXT_ORIGINAL_IS_THE_STOCK_BAR_THE_REST_RESTYLE = 
+# Playable Eileen, Eileen's HUD / Size (line, best up to 52): Size of the health plus and its ring.
+TEXT_SIZE_OF_THE_HEALTH_PLUS_AND_ITS_RING = 
+# Playable Eileen, Eileen's HUD / Opacity (line, best up to 52): How solid it looks. 100 is fully solid.
+TEXT_HOW_SOLID_IT_LOOKS_100_IS_FULLY_SOLID = 
+# Playable Eileen, Eileen's HUD / Chain Ring (label, best up to 18): Chain Ring
+TEXT_CHAIN_RING = 
+# Playable Eileen, Eileen's HUD / Chain Ring (line, best up to 52): Charging shows the ring only while charging.
+TEXT_CHARGING_SHOWS_THE_RING_ONLY_WHILE_CHARGING = 
+# Playable Eileen, Eileen's HUD / Pulse Glow (label, best up to 18): Pulse Glow
+TEXT_PULSE_GLOW = 
+# Playable Eileen, Eileen's HUD / Pulse Glow (line, best up to 52): A flash on hits and a heartbeat when low.
+TEXT_A_FLASH_ON_HITS_AND_A_HEARTBEAT_WHEN_LOW = 
+# Playable Eileen, Eileen's HUD / Regen Effect (line, best up to 52): Drips while she heals. Always never stops.
+TEXT_DRIPS_WHILE_SHE_HEALS_ALWAYS_NEVER_STOPS = 
+# Playable Eileen, Eileen's HUD / Curse Meter (line, best up to 52): The curse ring. With Curse hides it at 0.
+TEXT_THE_CURSE_RING_WITH_CURSE_HIDES_IT_AT_0 = 
+# Playable Eileen, Eileen's HUD / Meter Place (label, best up to 18): Meter Place
+TEXT_METER_PLACE = 
+# Playable Eileen, Eileen's HUD / Meter Place (line, best up to 52): Which corner the curse ring sits in.
+TEXT_WHICH_CORNER_THE_CURSE_RING_SITS_IN = 
+# Playable Eileen, Eileen's HUD / Meter Place (value, best up to 13): Top Right
+TEXT_TOP_RIGHT = 
+# Playable Eileen, Eileen's HUD / Meter Place (value, best up to 13): Top Middle
+TEXT_TOP_MIDDLE = 
+# Playable Eileen, Eileen's HUD / Meter Place (value, best up to 13): Bottom Right
+TEXT_BOTTOM_RIGHT = 
+# Playable Eileen, Eileen's HUD / Meter Place (value, best up to 13): Bottom Left
+TEXT_BOTTOM_LEFT = 
+# Playable Eileen, Eileen's HUD / Meter Size (label, best up to 18): Meter Size
+TEXT_METER_SIZE = 
+# Playable Eileen, Eileen's HUD / Meter Size (line, best up to 52): Curse ring size in percent.
+TEXT_CURSE_RING_SIZE_IN_PERCENT = 
+# Playable Eileen, Eileen's HUD / Room 302 Icon (label, best up to 18): Room 302 Icon
+TEXT_ROOM_302_ICON = 
+# Playable Eileen, Eileen's HUD / Colours (line, best up to 52): Colours of the plus and the chain ring.
+TEXT_COLOURS_OF_THE_PLUS_AND_THE_CHAIN_RING = 
+# Playable Eileen, When You Play Her / Gun Lock Range (label, best up to 18): Gun Lock Range
+TEXT_GUN_LOCK_RANGE = 
+# Playable Eileen, When You Play Her / Gun Lock Range (line, best up to 52): Gun lock on reach. 1 is stock. 4 is far.
+TEXT_GUN_LOCK_ON_REACH_1_IS_STOCK_4_IS_FAR = 
+# Playable Eileen, When You Play Her / SMG Interval (label, best up to 18): SMG Interval
+TEXT_SMG_INTERVAL = 
+# Playable Eileen, When You Play Her / SMG Interval (line, best up to 52): Time between shots when she raises the gun.
+TEXT_TIME_BETWEEN_SHOTS_WHEN_SHE_RAISES_THE_GUN = 
+# Player > Eileen / Grace Period (label, best up to 18): Grace Period
+TEXT_GRACE_PERIOD = 
+# Player > Eileen / Grace Period (line, best up to 52): Brief safety after a hit and during dodges.
+TEXT_BRIEF_SAFETY_AFTER_A_HIT_AND_DURING_DODGES = 
+# Playable Eileen, When You Play Her / Grace Period (value, best up to 13): After Hits
+TEXT_AFTER_HITS = 
+# Playable Eileen, When You Play Her / Grace Period (value, best up to 13): In Dodges
+TEXT_IN_DODGES = 
+# Playable Eileen, When You Play Her / Regen (label, best up to 18): Regen
+TEXT_REGEN = 
+# Playable Eileen, When You Play Her / Regen (line, best up to 52): She heals slowly when left unhurt.
+TEXT_SHE_HEALS_SLOWLY_WHEN_LEFT_UNHURT = 
+# Playable Eileen, When You Play Her / Regen Rate (label, best up to 18): Regen Rate
+TEXT_REGEN_RATE = 
+# Playable Eileen, When You Play Her / Regen Rate (line, best up to 52): Health healed each minute in percent.
+TEXT_HEALTH_HEALED_EACH_MINUTE_IN_PERCENT = 
+# Playable Eileen, When You Play Her / Regen Delay (label, best up to 18): Regen Delay
+TEXT_REGEN_DELAY = 
+# Playable Eileen, When You Play Her / Regen Delay (line, best up to 52): Seconds unhurt before healing starts.
+TEXT_SECONDS_UNHURT_BEFORE_HEALING_STARTS = 
+# Playable Eileen, When You Play Her / Idle Breath (label, best up to 18): Idle Breath
+TEXT_IDLE_BREATH = 
+# Playable Eileen, When You Play Her / Idle Breath (line, best up to 52): How often she breathes while standing still.
+TEXT_HOW_OFTEN_SHE_BREATHES_WHILE_STANDING_STILL = 
+# Playable Eileen, When You Play Her / Idle Breath (value, best up to 13): Often
+TEXT_OFTEN = 
+# Playable Eileen, When You Play Her / Dodge Breath (label, best up to 18): Dodge Breath
+TEXT_DODGE_BREATH = 
+# Playable Eileen, When You Play Her / Dodge Breath (line, best up to 52): A soft breath on some of her dodges.
+TEXT_A_SOFT_BREATH_ON_SOME_OF_HER_DODGES = 
+# Playable Eileen, When You Play Her / Swing Sounds (label, best up to 18): Swing Sounds
+TEXT_SWING_SOUNDS = 
+# Playable Eileen, When You Play Her / Swing Sounds (line, best up to 52): One whoosh for every swing.
+TEXT_ONE_WHOOSH_FOR_EVERY_SWING = 
+# Player > Eileen / Eileen (line, best up to 52): Hidden keeps her story going unseen.
+TEXT_HIDDEN_KEEPS_HER_STORY_GOING_UNSEEN = 
+# Playable Eileen, At Your Side / Her Weapon (label, best up to 18): Her Weapon
+TEXT_HER_WEAPON = 
+# Playable Eileen, At Your Side / Her Weapon (line, best up to 52): What she carries at your side.
+TEXT_WHAT_SHE_CARRIES_AT_YOUR_SIDE = 
+# Playable Eileen, At Your Side / Her Weapon (value, best up to 13): Bag
+TEXT_BAG = 
+# Playable Eileen, At Your Side / Her Weapon (value, best up to 13): SMG
+TEXT_SMG = 
+# Playable Eileen, At Your Side / Her Weapon (value, best up to 13): Stick
+TEXT_STICK = 
+# Playable Eileen, At Your Side / Her Weapon (value, best up to 13): Crop
+TEXT_CROP = 
+# Playable Eileen, At Your Side / Her Weapon (value, best up to 13): Chain
+TEXT_CHAIN = 
+# Playable Eileen, At Your Side / Collision (label, best up to 18): Collision
+TEXT_COLLISION = 
+# Playable Eileen, At Your Side / Collision (line, best up to 52): Eileen and Cynthia block you and make way.
+TEXT_EILEEN_AND_CYNTHIA_BLOCK_YOU_AND_MAKE_WAY = 
+# Playable Eileen, At Your Side / Collision (value, best up to 13): Pass Through
+TEXT_PASS_THROUGH = 
+# Playable Eileen, At Your Side / Invulnerable (label, best up to 18): Invulnerable
+TEXT_INVULNERABLE = 
+# Playable Eileen, At Your Side / Invulnerable (line, best up to 52): Nothing can hurt her.
+TEXT_NOTHING_CAN_HURT_HER = 
+# Playable Eileen, At Your Side / Untargetable (label, best up to 18): Untargetable
+TEXT_UNTARGETABLE = 
+# Playable Eileen, At Your Side / Untargetable (line, best up to 52): Enemies and lock on ignore her.
+TEXT_ENEMIES_AND_LOCK_ON_IGNORE_HER = 
+# Playable Eileen, At Your Side / Never Cursed (label, best up to 18): Never Cursed
+TEXT_NEVER_CURSED = 
+# Playable Eileen, At Your Side / Never Cursed (line, best up to 52): Her curse stays at zero.
+TEXT_HER_CURSE_STAYS_AT_ZERO = 
+# Playable Eileen, At Your Side / Silent (label, best up to 18): Silent
+TEXT_SILENT = 
+# Playable Eileen, At Your Side / Silent (line, best up to 52): Mutes her sounds.
+TEXT_MUTES_HER_SOUNDS = 
+# Playable Eileen, At Your Side / Skip Talk (label, best up to 18): Skip Talk
+TEXT_SKIP_TALK = 
+# Playable Eileen, At Your Side / Skip Talk (line, best up to 52): Skips her spoken lines.
+TEXT_SKIPS_HER_SPOKEN_LINES = 
+# Player > Eileen / Eileen In Scenes (label, best up to 18): Eileen In Scenes
+TEXT_EILEEN_IN_SCENES = 
+# Player > Eileen / Eileen In Scenes (line, best up to 52): She replaces Henry in story scenes.
+TEXT_SHE_REPLACES_HENRY_IN_STORY_SCENES = 
+# Player > Eileen / Eileen In Endings (label, best up to 18): Eileen In Endings
+TEXT_EILEEN_IN_ENDINGS = 
+# Player > Eileen / Eileen In Endings (line, best up to 52): She is in the first part of the endings.
+TEXT_SHE_IS_IN_THE_FIRST_PART_OF_THE_ENDINGS = 
+# Gameplay > Player / Skip Scenes (label, best up to 18): Skip Scenes
+TEXT_SKIP_SCENES = 
+# Gameplay > Player / Skip Scenes (line, best up to 52): Skips every scene the game lets you skip.
+TEXT_SKIPS_EVERY_SCENE_THE_GAME_LETS_YOU_SKIP = 
+# Gameplay > Player / Skip Movies (label, best up to 18): Skip Movies
+TEXT_SKIP_MOVIES = 
+# Gameplay > Player / Skip Movies (line, best up to 52): Skip Scenes also skips movies and endings.
+TEXT_SKIP_SCENES_ALSO_SKIPS_MOVIES_AND_ENDINGS = 
+# Gameplay > Player / Skip Peepholes (label, best up to 18): Skip Peepholes
+TEXT_SKIP_PEEPHOLES = 
+# Gameplay > Player / Skip Peepholes (line, best up to 52): Skip Scenes also skips the peephole views.
+TEXT_SKIP_SCENES_ALSO_SKIPS_THE_PEEPHOLE_VIEWS = 
+# Playable Eileen, In Scenes / Mute Henry (label, best up to 18): Mute Henry
+TEXT_MUTE_HENRY = 
+# Playable Eileen, In Scenes / Mute Henry (line, best up to 52): Lowers scene sound while Henry speaks.
+TEXT_LOWERS_SCENE_SOUND_WHILE_HENRY_SPEAKS = 
+# Playable Eileen, In Scenes / Henry Line Volume (label, best up to 18): Henry Line Volume
+TEXT_HENRY_LINE_VOLUME = 
+# Playable Eileen, In Scenes / Henry Line Volume (line, best up to 52): Scene sound while he speaks. 0 is silent.
+TEXT_SCENE_SOUND_WHILE_HE_SPEAKS_0_IS_SILENT = 
+# Playable Eileen, Room 302 / Arm Reach (label, best up to 18): Arm Reach
+TEXT_ARM_REACH = 
+# Playable Eileen, Room 302 / Arm Reach (line, best up to 52): Her hand reaches for what you use.
+TEXT_HER_HAND_REACHES_FOR_WHAT_YOU_USE = 
+# Playable Eileen, Room 302 / Look Down (line, best up to 52): How far down you can look in degrees.
+TEXT_HOW_FAR_DOWN_YOU_CAN_LOOK_IN_DEGREES = 
+# Playable Eileen, Room 302 / Look Up (line, best up to 52): How far up you can look in degrees.
+TEXT_HOW_FAR_UP_YOU_CAN_LOOK_IN_DEGREES = 
+# Playable Eileen, Room 302 / Walk Speed (line, best up to 52): Her walk in Room 302. 1 is stock speed.
+TEXT_HER_WALK_IN_ROOM_302_1_IS_STOCK_SPEED = 
+# Player > Eileen / Fits (label, best up to 18): Fits
+TEXT_FITS = 
+# Player > Eileen / Fits (line, best up to 52): Possession fits from 25 on the ring.
+TEXT_POSSESSION_FITS_FROM_25_ON_THE_RING = 
+# Playable Eileen, Colours / All (line, best up to 52): Sets the three below at once.
+TEXT_SETS_THE_THREE_BELOW_AT_ONCE = 
+# Playable Eileen, Colours / Health (line, best up to 52): The liquid inside the plus.
+TEXT_THE_LIQUID_INSIDE_THE_PLUS = 
+# Playable Eileen, Colours / Outline (line, best up to 52): The plus body and its outline.
+TEXT_THE_PLUS_BODY_AND_ITS_OUTLINE = 
+# Playable Eileen, Colours / Chain Ring (line, best up to 52): The ring that fills as a swing charges.
+TEXT_THE_RING_THAT_FILLS_AS_A_SWING_CHARGES = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Eileen At Your Side
+TEXT_NEEDS_EILEEN_AT_YOUR_SIDE = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Skip Scenes On
+TEXT_NEEDS_SKIP_SCENES_ON = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Mute Henry On
+TEXT_NEEDS_MUTE_HENRY_ON = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Reading the file
+TEXT_READING_THE_FILE = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): At the next door or load
+TEXT_AT_THE_NEXT_DOOR_OR_LOAD = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Waits for SH4 Refined
+TEXT_WAITS_FOR_SH4_REFINED = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): No file for Henry. Eileen stays
+TEXT_NO_FILE_FOR_HENRY_EILEEN_STAYS = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Not possible now. See SH4EileenWeapons.log
+TEXT_NOT_POSSIBLE_NOW_SEE_SH4EILEENWEAPONS_LOG = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Waits for a safe moment
+TEXT_WAITS_FOR_A_SAFE_MOMENT = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): No such row
+TEXT_NO_SUCH_ROW = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Locked in the last fight
+TEXT_LOCKED_IN_THE_LAST_FIGHT = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): SH4 Refined has this setting
+TEXT_SH4_REFINED_HAS_THIS_SETTING = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Only while you play Eileen
+TEXT_ONLY_WHILE_YOU_PLAY_EILEEN = 
+# Gameplay > Player / Eileen (line, best up to 52): Her look, her rules and her scenes.
+PLAYER_EILEEN_D = 
+# Options, several pages (line, best up to 52): Back to Player.
+BACK_PLAYER = 

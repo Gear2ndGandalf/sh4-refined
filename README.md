@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.96.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.97.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.96.0** repairs two things at high frame rates.
+**v3.97.0** takes the first step of joining SH4 Refined and Playable Eileen (v1.45.0 or newer; without her, nothing changes).
 
-- **Steps and dodges (without Playable Eileen):** with Lock-On Walk off, Henry steps again with his weapon raised at 60, 120 and 180 fps, and a dodge goes to the side you push.
-- **Camera Feel (with Playable Eileen):** the lean and the nod in Eileen's first-person view in Room 302 are as strong at every frame rate as at 60 fps.
+- **Floating menu, tab Eileen:** Play As, her look, her rules while you play her, how she is at your side, her scenes, her HUD and her Room 302 settings. Skipping cutscenes stands in the Settings tab.
+- **Options > Gameplay > Player:** Play As, a page with her main settings, and the three Skip rows.
+- **Her own settings window** steps aside, and comes back whenever SH4 Refined cannot show her settings. Every setting is still kept in `SH4PlayableEileen.ini`.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

@@ -21,6 +21,10 @@ import audit_keys as AK
 OUT, SRC = AK.OUT, AK.SRC
 
 
+HERS_PAGES = ('player', 'peileen')  # v3.97.0 JOIN: the pages that hold rows of Playable Eileen (peopt.inc)
+HERS = set(l.rstrip('\r\n').split('\t')[2] for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'words_eileen.txt'), encoding='utf-8') if l[0] != '#' and l.count('\t') == 2)
+
+
 def olw_strings():
     t = AK.rd(os.path.join(SRC, 'ol_words.h'))
     return set(m.group(1) for m in re.finditer(r'^#define\s+OLW_\w+\s+"((?:[^"\\]|\\.)*)"', t, re.M))
@@ -193,6 +197,9 @@ def main():
                             dis('value-list-differs-from-preset-words', p, r, 'row words %s are not preset words %s' % (sorted(rw - pw), sorted(pw)), where)
             # the dll's word table
             for t, what in [(r['name'], 'label'), (r['desc'], 'desc')] + [(x, 'value') for v in vals for x in (v['label'], v['desc'])]:
+                # v3.97.0 JOIN: the values of Playable Eileen's rows come from her table at run time: they stand in tools\words_eileen.txt
+                if what == 'value' and p['id'] in HERS_PAGES and r['name'] in HERS and t in HERS:
+                    continue
                 if t and t not in words and t != '...' and r['kind'] != 'exit':
                     dis('text-not-in-ol_words.h', p, r, '%s %r is not a string of ol_words.h' % (what, t[:70]))
 

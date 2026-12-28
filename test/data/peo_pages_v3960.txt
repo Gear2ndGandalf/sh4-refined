@@ -1,0 +1,353 @@
+page 0 rows 11 parent -1 row -1 cursor 0 table yes title #53000
+  kind 1 arg 0 src 1 op 0,1 | 10001 20001 0 40001 3 | #393217 | 70001 | blue 0
+  kind 1 arg 0 src 2 op 0,2 | 10002 20002 0 40002 3 | #393218 | 70002 | blue 0
+  kind 1 arg 0 src 3 op 0,3 | 10003 20003 0 40003 3 | #393219 | 70003 | blue 0
+  kind 1 arg 0 src 4 op 0,4 | 10004 20004 0 40004 3 | #393220 | 70004 | blue 0
+  kind 1 arg 0 src 5 op 0,5 | 10005 20005 0 40005 3 | #393221 | 70005 | blue 0
+  kind 1 arg 0 src 136 op 0,-120 | 10088 20088 0 40088 3 | #393352 | 70088 | blue 0
+  kind 1 arg 0 src 11 op 0,11 | 1000B 2000B 0 4000B 3 | #393227 | 7000B | blue 0
+  kind 4 arg 38 src 0 op -1,-1 | 2026 51EB10 0 654C54 1 | Wide Screen | Cutscenes, movies and menus on wide screens. | blue 1
+  kind 2 arg 0 src 6 op 0,6 | 10006 20006 0 40006 3 | #393222 | 70006 | blue 1
+  kind 2 arg 0 src 7 op 0,7 | 10007 20007 0 40007 3 | #393223 | 70007 | blue 1
+  kind 8 arg 0 src 0 op -1,-1 | 100A5 200A5 0 400A5 3 | #393381 | 700A5 | blue 0
+  end 0
+page 1 rows 10 parent -1 row -1 cursor 0 table yes title #53001
+  kind 1 arg 0 src 13 op 0,13 | 1000D 2000D 0 4000D 3 | #393229 | 7000D | blue 0
+  kind 1 arg 0 src 14 op 0,14 | 1000E 2000E 0 4000E 3 | #393230 | 7000E | blue 0
+  kind 1 arg 0 src 15 op 0,15 | 1000F 2000F 0 4000F 3 | #393231 | 7000F | blue 0
+  kind 1 arg 0 src 19 op 0,19 | 10013 20013 0 40013 3 | World FOV | 70013 | blue 0
+  kind 1 arg 0 src 20 op 0,20 | 10014 20014 0 40014 3 | Room 302 FOV | 70014 | blue 0
+  kind 1 arg 0 src 123 op 0,123 | 1007B 2007B 0 4007B 3 | #393339 | 7007B | blue 0
+  kind 2 arg 0 src 12 op 0,12 | 1000C 2000C 0 4000C 3 | #393228 | 7000C | blue 1
+  kind 4 arg 11 src 0 op -1,-1 | 200B 51EB10 0 654C54 1 | Camera | The shoulder camera and its steering. | blue 1
+  kind 4 arg 12 src 0 op -1,-1 | 200C 51EB10 0 654C54 1 | Room 302 | First-person look and walk in Room 302. | blue 1
+  kind 8 arg 0 src 0 op -1,-1 | 100A5 200A5 0 400A5 3 | #393381 | 700A5 | blue 0
+  end 0
+page 2 rows 10 parent -1 row -1 cursor 0 table yes title #53002
+  kind 1 arg 0 src 26 op 0,26 | 1001A 2001A 0 4001A 3 | #393242 | 7001A | blue 0
+  kind 1 arg 0 src 55 op 0,55 | 10037 20037 0 40037 3 | #393271 | 70037 | blue 0
+  kind 1 arg 0 src 28 op 0,28 | 1001C 2001C 0 4001C 3 | #393244 | 7001C | blue 0
+  kind 1 arg 0 src 29 op 0,29 | 1001D 2001D 0 4001D 3 | #393245 | 7001D | blue 0
+  kind 4 arg 27 src 0 op -1,-1 | 201B 51EB10 0 654C54 1 | HUD | Your health, rings, belt, and the enemies' bars. | blue 1
+  kind 1 arg 0 src 42 op 0,42 | 1002A 2002A 0 4002A 3 | #393258 | 7002A | blue 0
+  kind 1 arg 0 src 43 op 0,43 | 1002B 2002B 0 4002B 3 | #393259 | 7002B | blue 0
+  kind 4 arg 6 src 0 op -1,-1 | 2006 51EB10 0 654C54 1 | Subtitles | Subtitles and their look. | blue 1
+  kind 4 arg 7 src 0 op -1,-1 | 2007 51EB10 0 654C54 1 | Pause Menu | The pause Extra Menu's entries, and save banks. | blue 1
+  kind 8 arg 0 src 0 op -1,-1 | 100A5 200A5 0 400A5 3 | #393381 | 700A5 | blue 0
+  end 0
+page 3 rows 10 parent -1 row -1 cursor 0 table yes title Sound
+  kind 1 arg 0 src 8 op 0,8 | 10008 20008 0 40008 3 | #393224 | 70008 | blue 0
+  kind 1 arg 0 src 50 op 0,50 | 10032 20032 0 40032 3 | #393266 | 70032 | blue 0
+  kind 1 arg 0 src 9 op 0,9 | 10009 20009 0 40009 3 | #393225 | 70009 | blue 0
+  kind 1 arg 0 src 10 op 0,10 | 1000A 2000A 0 4000A 3 | #393226 | 7000A | blue 0
+  kind 1 arg 0 src 56 op 0,56 | 10038 20038 0 40038 3 | #393272 | 70038 | blue 0
+  kind 1 arg 0 src 51 op 0,51 | 10033 20033 0 40033 3 | #393267 | 70033 | blue 0
+  kind 1 arg 0 src 52 op 0,52 | 10034 20034 0 40034 3 | #393268 | 70034 | blue 0
+  kind 1 arg 0 src 53 op 0,53 | 10035 20035 0 40035 3 | #393269 | 70035 | blue 0
+  kind 1 arg 0 src 54 op 0,54 | 10036 20036 0 40036 3 | #393270 | 70036 | blue 0
+  kind 8 arg 0 src 0 op -1,-1 | 100 101 0 102 1 | #259 | 104 | blue 0
+  end 0
+page 4 rows 11 parent -1 row -1 cursor 0 table yes title Effects
+  kind 1 arg 0 src 57 op 0,57 | 10039 20039 0 40039 3 | #393273 | 70039 | blue 0
+  kind 1 arg 0 src 69 op 0,69 | 10045 20045 0 40045 3 | #393285 | 70045 | blue 0
+  kind 1 arg 0 src 104 op 0,104 | 10068 20068 0 40068 3 | #393320 | 70068 | blue 0
+  kind 1 arg 0 src 59 op 0,59 | 1003B 2003B 0 4003B 3 | #393275 | 7003B | blue 0
+  kind 1 arg 0 src 60 op 0,60 | 1003C 2003C 0 4003C 3 | #393276 | 7003C | blue 0
+  kind 1 arg 0 src 61 op 0,61 | 1003D 2003D 0 4003D 3 | #393277 | 7003D | blue 0
+  kind 4 arg 8 src 0 op -1,-1 | 2008 51EB10 0 654C54 1 | Film Grain | Grain over the picture. | blue 1
+  kind 4 arg 14 src 0 op -1,-1 | 200E 51EB10 0 654C54 1 | Depth of Field | Blur by distance, in play and in cutscenes. | blue 1
+  kind 4 arg 9 src 0 op -1,-1 | 2009 51EB10 0 654C54 1 | Shadows | Shadows, their edge and darkness. | blue 1
+  kind 4 arg 20 src 0 op -1,-1 | 2014 51EB10 0 654C54 1 | Environment | Fog, darkness, vision timers, cutscenes, preview. | blue 1
+  kind 8 arg 0 src 0 op -1,-1 | 100 101 0 102 1 | #259 | 104 | blue 0
+  end 0
+page 5 rows 11 parent -1 row -1 cursor 0 table yes title Gameplay
+  kind 4 arg 10 src 0 op -1,-1 | 200A 51EB10 0 654C54 1 | Player | Speed, healing, escapes and No Clip. | blue 1
+  kind 4 arg 13 src 0 op -1,-1 | 200D 51EB10 0 654C54 1 | Combat | Damage, charge, ammo, wear and the Medallion. | blue 1
+  kind 4 arg 16 src 0 op -1,-1 | 2010 51EB10 0 654C54 1 | Items | Shine, belt, stacks and discards. | blue 1
+  kind 4 arg 15 src 0 op -1,-1 | 200F 51EB10 0 654C54 1 | Enemies | How many, how they chase, when they return. | blue 1
+  kind 4 arg 18 src 0 op -1,-1 | 2012 51EB10 0 654C54 1 | Powers | Fog, trails, doubles and warps. | blue 1
+  kind 4 arg 19 src 0 op -1,-1 | 2013 51EB10 0 654C54 1 | Randomizer | Random items and enemies; drop and spawn chances. | blue 1
+  kind 4 arg 39 src 0 op -1,-1 | 2027 51EB10 0 654C54 1 | Custom Content | Your packs from Content Manager, and their cheats. | blue 1
+  kind 1 arg 0 src 32 op 0,32 | 10020 20020 0 40020 3 | #393248 | 70020 | blue 0
+  kind 1 arg 0 src 133 op 0,-123 | 10085 20085 0 40085 3 | #393349 | 70085 | blue 0
+  kind 10 arg 0 src 124 op -1,-1 | 307C 51EB10 0 act 1 | About | SH4 Refined v3.66.0. Thanks to the QA testers: | blue 0
+  kind 8 arg 0 src 0 op -1,-1 | 100 101 0 102 1 | #259 | 104 | blue 0
+  end 0
+page 6 rows 8 parent 2 row 7 cursor 0 table yes title Subtitles
+  kind 1 arg 0 src 27 op 0,27 | 524AF0 2001B 0 4001B 3 | #393243 | 1114 | blue 0
+  kind 1 arg 0 src 44 op 0,44 | 1002C 2002C 0 4002C 3 | #393260 | 7002C | blue 0
+  kind 1 arg 0 src 45 op 0,45 | 1002D 2002D 0 4002D 3 | #393261 | 7002D | blue 0
+  kind 1 arg 0 src 46 op 0,46 | 1002E 2002E 0 4002E 3 | #393262 | 7002E | blue 0
+  kind 1 arg 0 src 47 op 0,47 | 1002F 2002F 0 4002F 3 | #393263 | 7002F | blue 0
+  kind 1 arg 0 src 48 op 0,48 | 10030 20030 0 40030 3 | #393264 | 70030 | blue 0
+  kind 1 arg 0 src 49 op 0,49 | 10031 20031 0 40031 3 | #393265 | 70031 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Interface. | blue 0
+  end 0
+page 7 rows 8 parent 2 row 8 cursor 0 table yes title Pause Menu
+  kind 1 arg 0 src 35 op 0,35 | 10023 20023 0 40023 3 | #393251 | 70023 | blue 0
+  kind 1 arg 0 src 36 op 0,36 | 10024 20024 0 40024 3 | #393252 | 70024 | blue 0
+  kind 1 arg 0 src 37 op 0,37 | 10025 20025 0 40025 3 | #393253 | 70025 | blue 0
+  kind 1 arg 0 src 38 op 0,38 | 10026 20026 0 40026 3 | #393254 | 70026 | blue 0
+  kind 1 arg 0 src 39 op 0,39 | 10027 20027 0 40027 3 | #393255 | 70027 | blue 0
+  kind 1 arg 0 src 40 op 0,40 | 10028 20028 0 40028 3 | #393256 | 70028 | blue 0
+  kind 1 arg 0 src 41 op 0,41 | 10029 20029 0 40029 3 | #393257 | 70029 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Interface. | blue 0
+  end 0
+page 8 rows 7 parent 4 row 6 cursor 0 table yes title Film Grain
+  kind 1 arg 0 src 30 op 0,30 | 1001E 2001E 0 4001E 3 | #393246 | Grain on or off. | blue 0
+  kind 1 arg 0 src 64 op 0,64 | 10040 20040 0 40040 3 | Strength | 70040 | blue 0
+  kind 1 arg 0 src 65 op 0,65 | 10041 20041 0 40041 3 | #393281 | 70041 | blue 0
+  kind 1 arg 0 src 66 op 0,66 | 10042 20042 0 40042 3 | #393282 | 70042 | blue 0
+  kind 1 arg 0 src 129 op 0,-127 | 10081 20081 0 40081 3 | #393345 | 70081 | blue 0
+  kind 1 arg 0 src 130 op 0,-126 | 10082 20082 0 40082 3 | #393346 | 70082 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Effects. | blue 0
+  end 0
+page 9 rows 4 parent 4 row 8 cursor 0 table yes title Shadows
+  kind 1 arg 0 src 31 op 0,31 | 1001F 2001F 0 4001F 3 | #393247 | Real-time shadows on or off. | blue 0
+  kind 1 arg 0 src 67 op 0,67 | 10043 20043 0 40043 3 | #393283 | 70043 | blue 0
+  kind 1 arg 0 src 68 op 0,68 | 10044 20044 0 40044 3 | #393284 | 70044 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Effects. | blue 0
+  end 0
+page 10 rows 5 parent 5 row 0 cursor 0 table yes title Player
+  kind 1 arg 0 src 71 op 0,71 | 10047 20047 0 40047 3 | #393287 | 70047 | blue 0
+  kind 1 arg 0 src 72 op 0,72 | 10048 20048 0 40048 3 | #393288 | 70048 | blue 0
+  kind 1 arg 0 src 74 op 0,74 | 1004A 2004A 0 4004A 3 | #393290 | 7004A | blue 0
+  kind 1 arg 0 src 75 op 0,75 | 1004B 2004B 0 4004B 3 | #393291 | 7004B | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 11 rows 8 parent 1 row 7 cursor 0 table yes title Camera
+  kind 5 arg 0 src 21 op 0,21 | 10015 1115 0 camsw 4 | #393237 | 1116 | blue 0
+  kind 6 arg 1 src 0 op -1,-1 | 5001 5101 0 cam1 3 | Distance | 5201 | blue 0
+  kind 6 arg 2 src 0 op -1,-1 | 5002 5102 0 cam2 3 | Side | 5202 | blue 0
+  kind 6 arg 3 src 0 op -1,-1 | 5003 5103 0 cam3 3 | Height | 5203 | blue 0
+  kind 6 arg 4 src 0 op -1,-1 | 5004 5104 0 cam4 3 | Tilt Down | 5204 | blue 0
+  kind 6 arg 11 src 0 op -1,-1 | 500B 510B 0 cam11 3 | Fixed Angles | 520B | blue 0
+  kind 4 arg 21 src 0 op -1,-1 | 2015 51EB10 0 654C54 1 | Steering | Turn and tilt speed, invert, walls. | blue 1
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Controls. | blue 0
+  end 0
+page 12 rows 10 parent 1 row 8 cursor 0 table yes title Room 302
+  kind 1 arg 0 src 22 op 0,22 | 10016 20016 0 40016 3 | #393238 | 70016 | blue 0
+  kind 1 arg 0 src 23 op 0,23 | 10017 20017 0 40017 3 | #393239 | 70017 | blue 0
+  kind 1 arg 0 src 24 op 0,24 | 10018 20018 0 40018 3 | #393240 | 70018 | blue 0
+  kind 1 arg 0 src 18 op 0,18 | 10012 20012 0 40012 3 | #393234 | 70012 | blue 0
+  kind 1 arg 0 src 16 op 0,16 | 10010 20010 0 40010 3 | #393232 | 70010 | blue 0
+  kind 1 arg 0 src 17 op 0,17 | 10011 20011 0 40011 3 | #393233 | 70011 | blue 0
+  kind 1 arg 0 src 25 op 0,25 | 10019 20019 0 40019 3 | #393241 | 70019 | blue 0
+  kind 4 arg 17 src 0 op -1,-1 | 2011 51EB10 0 654C54 1 | Henry's Body | Henry's own body when you look down. | blue 1
+  kind 4 arg 25 src 0 op -1,-1 | 2019 51EB10 0 654C54 1 | Eileen's Body | Eileen's own body when you look down. | blue 1
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Controls. | blue 0
+  end 0
+page 13 rows 10 parent 5 row 1 cursor 0 table yes title Combat
+  kind 1 arg 0 src 143 op 0,-113 | 1008F 2008F 0 4008F 3 | #393359 | 7008F | blue 0
+  kind 1 arg 0 src 76 op 0,76 | 1004C 2004C 0 4004C 3 | #393292 | 7004C | blue 0
+  kind 1 arg 0 src 77 op 0,77 | 1004D 2004D 0 4004D 3 | #393293 | 7004D | blue 0
+  kind 1 arg 0 src 78 op 0,78 | 1004E 2004E 0 4004E 3 | #393294 | 7004E | blue 0
+  kind 1 arg 0 src 79 op 0,79 | 1004F 2004F 0 4004F 3 | #393295 | 7004F | blue 0
+  kind 1 arg 0 src 80 op 0,80 | 10050 20050 0 40050 3 | #393296 | 70050 | blue 0
+  kind 1 arg 0 src 121 op 0,121 | 10079 20079 0 40079 3 | #393337 | 70079 | blue 0
+  kind 1 arg 0 src 73 op 0,73 | 10049 20049 0 40049 3 | #393289 | 70049 | blue 0
+  kind 1 arg 0 src 101 op 0,101 | 10065 20065 0 40065 3 | #393317 | 70065 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 14 rows 3 parent 4 row 7 cursor 0 table yes title Depth of Field
+  kind 1 arg 0 src 62 op 0,62 | 1003E 2003E 0 4003E 3 | #393278 | 7003E | blue 0
+  kind 1 arg 0 src 63 op 0,63 | 1003F 2003F 0 4003F 3 | #393279 | 7003F | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Effects. | blue 0
+  end 0
+page 15 rows 8 parent 5 row 3 cursor 0 table yes title Enemies
+  kind 1 arg 0 src 85 op 0,85 | 10055 20055 0 40055 3 | #393301 | 70055 | blue 0
+  kind 1 arg 0 src 86 op 0,86 | 10056 20056 0 40056 3 | #393302 | 70056 | blue 0
+  kind 1 arg 0 src 87 op 0,87 | 10057 20057 0 40057 3 | #393303 | 70057 | blue 0
+  kind 1 arg 0 src 88 op 0,88 | 10058 20058 0 40058 3 | #393304 | 70058 | blue 0
+  kind 1 arg 0 src 89 op 0,89 | 10059 20059 0 40059 3 | #393305 | 70059 | blue 0
+  kind 1 arg 0 src 144 op 0,-112 | 10090 20090 0 40090 3 | #393360 | 70090 | blue 0
+  kind 1 arg 0 src 152 op 0,-104 | 10098 20098 0 40098 3 | #393368 | 70098 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 16 rows 5 parent 5 row 2 cursor 0 table yes title Items
+  kind 1 arg 0 src 81 op 0,81 | 10051 20051 0 40051 3 | #393297 | 70051 | blue 0
+  kind 1 arg 0 src 82 op 0,82 | 10052 20052 0 40052 3 | #393298 | 70052 | blue 0
+  kind 1 arg 0 src 83 op 0,83 | 10053 20053 0 40053 3 | #393299 | 70053 | blue 0
+  kind 1 arg 0 src 122 op 0,122 | 1007A 2007A 0 4007A 3 | #393338 | 7007A | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 17 rows 7 parent 12 row 7 cursor 0 table yes title Henry's Body
+  kind 1 arg 0 src 107 op 0,107 | 1006B 2006B 0 4006B 3 | #393323 | 7006B | blue 0
+  kind 1 arg 0 src 108 op 0,108 | 1006C 2006C 0 4006C 3 | #393324 | 7006C | blue 0
+  kind 1 arg 0 src 109 op 0,109 | 1006D 2006D 0 4006D 3 | #393325 | 7006D | blue 0
+  kind 1 arg 0 src 110 op 0,110 | 1006E 2006E 0 4006E 3 | #393326 | 7006E | blue 0
+  kind 1 arg 0 src 111 op 0,111 | 1006F 2006F 0 4006F 3 | #393327 | 7006F | blue 0
+  kind 1 arg 0 src 112 op 0,112 | 10070 20070 0 40070 3 | #393328 | 70070 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Room 302. | blue 0
+  end 0
+page 18 rows 6 parent 5 row 4 cursor 0 table yes title Powers
+  kind 1 arg 0 src 90 op 0,90 | 1005A 2005A 0 4005A 3 | #393306 | 7005A | blue 0
+  kind 1 arg 0 src 91 op 0,91 | 1005B 2005B 0 4005B 3 | #393307 | 7005B | blue 0
+  kind 1 arg 0 src 92 op 0,92 | 1005C 2005C 0 4005C 3 | #393308 | 7005C | blue 0
+  kind 1 arg 0 src 93 op 0,93 | 1005D 2005D 0 4005D 3 | #393309 | 7005D | blue 0
+  kind 1 arg 0 src 94 op 0,94 | 1005E 2005E 0 4005E 3 | #393310 | 7005E | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 19 rows 11 parent 5 row 5 cursor 0 table yes title Randomizer
+  kind 1 arg 0 src 95 op 0,95 | 1005F 2005F 0 4005F 3 | #393311 | 7005F | blue 0
+  kind 1 arg 0 src 96 op 0,96 | 10060 20060 0 40060 3 | #393312 | 70060 | blue 0
+  kind 1 arg 0 src 97 op 0,97 | 10061 20061 0 40061 3 | #393313 | 70061 | blue 0
+  kind 1 arg 0 src 98 op 0,98 | 10062 20062 0 40062 3 | #393314 | 70062 | blue 0
+  kind 1 arg 0 src 99 op 0,99 | 10063 20063 0 40063 3 | #393315 | 70063 | blue 0
+  kind 1 arg 0 src 100 op 0,100 | 10064 20064 0 40064 3 | #393316 | 70064 | blue 0
+  kind 1 arg 0 src 118 op 0,118 | 10076 20076 0 40076 3 | #393334 | 70076 | blue 0
+  kind 1 arg 0 src 125 op 0,125 | 1007D 2007D 0 4007D 3 | #393341 | 7007D | blue 0
+  kind 4 arg 45 src 0 op -1,-1 | 202D 51EB10 0 654C54 1 | Chances | Presets, and every drop and spawn chance. | blue 1
+  kind 10 arg 0 src 120 op -1,-1 | 3078 51EB10 0 act 1 | Roll Now | A new seed now; loads keep it until a New Game. | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 20 rows 8 parent 4 row 9 cursor 0 table yes title Environment
+  kind 4 arg 24 src 0 op -1,-1 | 2018 51EB10 0 654C54 1 | Fog | Fog: how thick, how near, its colour and light. | blue 1
+  kind 1 arg 0 src 141 op 0,-115 | 1008D 2008D 0 4008D 3 | #393357 | 7008D | blue 0
+  kind 1 arg 0 src 131 op 0,-125 | 10083 20083 0 40083 3 | #393347 | 70083 | blue 0
+  kind 1 arg 0 src 105 op 0,105 | 10069 20069 0 40069 3 | #393321 | 70069 | blue 0
+  kind 1 arg 0 src 106 op 0,106 | 1006A 2006A 0 4006A 3 | #393322 | 7006A | blue 0
+  kind 1 arg 0 src 58 op 0,58 | 1003A 2003A 0 4003A 3 | #393274 | 7003A | blue 0
+  kind 1 arg 0 src 70 op 0,70 | 10046 20046 0 40046 3 | #393286 | 70046 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Effects. | blue 0
+  end 0
+page 21 rows 10 parent 11 row 6 cursor 0 table yes title Steering
+  kind 6 arg 5 src 0 op -1,-1 | 5005 5105 0 cam5 3 | Turn Speed | 5205 | blue 0
+  kind 6 arg 6 src 0 op -1,-1 | 5006 5106 0 cam6 3 | Tilt Speed | 5206 | blue 0
+  kind 6 arg 7 src 0 op -1,-1 | 5007 5107 0 cam7 3 | Invert Turn | 5207 | blue 0
+  kind 6 arg 8 src 0 op -1,-1 | 5008 5108 0 cam8 3 | Invert Tilt | 5208 | blue 0
+  kind 1 arg 0 src 150 op 0,-106 | 10096 20096 0 40096 3 | #393366 | 70096 | blue 0
+  kind 1 arg 0 src 151 op 0,-105 | 10097 20097 0 40097 3 | #393367 | 70097 | blue 0
+  kind 6 arg 9 src 0 op -1,-1 | 5009 5109 0 cam9 3 | Wall Zoom | 5209 | blue 0
+  kind 1 arg 0 src 128 op 0,-128 | 10080 20080 0 40080 3 | #393344 | 70080 | blue 0
+  kind 6 arg 10 src 0 op -1,-1 | 500A 510A 0 cam10 3 | Wall Margin | 520A | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Camera. | blue 0
+  end 0
+page 22 rows 4 parent 27 row 9 cursor 0 table yes title Health Bars
+  kind 1 arg 0 src 33 op 0,33 | 10021 20021 0 40021 3 | #393249 | 70021 | blue 0
+  kind 1 arg 0 src 145 op 0,-111 | 10091 20091 0 40091 3 | #393361 | 70091 | blue 0
+  kind 1 arg 0 src 146 op 0,-110 | 10092 20092 0 40092 3 | #393362 | 70092 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to HUD. | blue 0
+  end 0
+page 23 rows 7 parent 45 row 2 cursor 0 table yes title Item Rarity
+  kind 12 arg 18 src 0 op -1,-1 | 4012 4001 0 act 1 | Item | 0 | blue 0
+  kind 12 arg 19 src 0 op -1,-1 | 4013 4001 0 act 1 | Rarity | 0 | blue 0
+  kind 12 arg 20 src 0 op -1,-1 | 4014 4001 0 act 1 | Share | 0 | blue 0
+  kind 12 arg 4 src 0 op -1,-1 | 4004 4001 0 act 1 | All Weapons | 0 | blue 0
+  kind 12 arg 21 src 0 op -1,-1 | 4015 4001 0 act 1 | Graph | 0 | blue 0
+  kind 12 arg 29 src 0 op -1,-1 | 401D 4001 0 act 1 | Reset This Page | 0 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Chances. | blue 0
+  end 0
+page 24 rows 9 parent 20 row 0 cursor 0 table yes title Fog
+  kind 1 arg 0 src 137 op 0,-119 | 10089 20089 0 40089 3 | #393353 | 70089 | blue 0
+  kind 1 arg 0 src 138 op 0,-118 | 1008A 2008A 0 4008A 3 | #393354 | 7008A | blue 0
+  kind 1 arg 0 src 139 op 0,-117 | 1008B 2008B 0 4008B 3 | #393355 | 7008B | blue 0
+  kind 1 arg 0 src 142 op 0,-114 | 1008E 2008E 0 4008E 3 | #393358 | 7008E | blue 0
+  kind 1 arg 0 src 140 op 0,-116 | 1008C 2008C 0 4008C 3 | #393356 | 7008C | blue 0
+  kind 1 arg 0 src 147 op 0,-109 | 10093 20093 0 40093 3 | #393363 | 70093 | blue 0
+  kind 1 arg 0 src 148 op 0,-108 | 10094 20094 0 40094 3 | #393364 | 70094 | blue 0
+  kind 1 arg 0 src 149 op 0,-107 | 10095 20095 0 40095 3 | #393365 | 70095 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Environment. | blue 0
+  end 0
+page 25 rows 6 parent 12 row 8 cursor 0 table yes title Eileen's Body
+  kind 1 arg 0 src 113 op 0,113 | 10071 20071 0 40071 3 | #393329 | 70071 | blue 0
+  kind 1 arg 0 src 114 op 0,114 | 10072 20072 0 40072 3 | #393330 | 70072 | blue 0
+  kind 1 arg 0 src 115 op 0,115 | 10073 20073 0 40073 3 | #393331 | 70073 | blue 0
+  kind 1 arg 0 src 116 op 0,116 | 10074 20074 0 40074 3 | #393332 | 70074 | blue 0
+  kind 1 arg 0 src 117 op 0,117 | 10075 20075 0 40075 3 | #393333 | 70075 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Room 302. | blue 0
+  end 0
+page 26 rows 0 parent -1 row -1 cursor 0 table no title -
+page 27 rows 11 parent 2 row 4 cursor 0 table yes title HUD
+  kind 1 arg 0 src 165 op 0,-91 | 100A5 200A5 0 400A5 3 | #393381 | 700A5 | blue 0
+  kind 1 arg 0 src 153 op 0,-103 | 10099 20099 0 40099 3 | #393369 | 70099 | blue 0
+  kind 4 arg 28 src 0 op -1,-1 | 201C 51EB10 0 654C54 1 | Colours | The colours of the plus, the ring and the belt. | blue 1
+  kind 1 arg 0 src 157 op 0,-99 | 1009D 2009D 0 4009D 3 | #393373 | 7009D | blue 0
+  kind 1 arg 0 src 158 op 0,-98 | 1009E 2009E 0 4009E 3 | #393374 | 7009E | blue 0
+  kind 1 arg 0 src 159 op 0,-97 | 1009F 2009F 0 4009F 3 | #393375 | 7009F | blue 0
+  kind 1 arg 0 src 160 op 0,-96 | 100A0 200A0 0 400A0 3 | #393376 | 700A0 | blue 0
+  kind 1 arg 0 src 34 op 0,34 | 10022 20022 0 40022 3 | #393250 | 70022 | blue 0
+  kind 1 arg 0 src 162 op 0,-94 | 100A2 200A2 0 400A2 3 | #393378 | 700A2 | blue 0
+  kind 4 arg 22 src 0 op -1,-1 | 2016 51EB10 0 654C54 1 | Health Bars | Health bars for monsters, and their look. | blue 1
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Interface. | blue 0
+  end 0
+page 28 rows 7 parent 27 row 2 cursor 0 table yes title Colours
+  kind 1 arg 0 src 154 op 0,-102 | 1009A 2009A 0 4009A 3 | #393370 | 7009A | blue 0
+  kind 1 arg 0 src 155 op 0,-101 | 1009B 2009B 0 4009B 3 | #393371 | 7009B | blue 0
+  kind 1 arg 0 src 156 op 0,-100 | 1009C 2009C 0 4009C 3 | #393372 | 7009C | blue 0
+  kind 1 arg 0 src 161 op 0,-95 | 100A1 200A1 0 400A1 3 | #393377 | 700A1 | blue 0
+  kind 1 arg 0 src 163 op 0,-93 | 100A3 200A3 0 400A3 3 | #393379 | 700A3 | blue 0
+  kind 1 arg 0 src 164 op 0,-92 | 100A4 200A4 0 400A4 3 | #393380 | 700A4 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to HUD. | blue 0
+  end 0
+page 29 rows 0 parent -1 row -1 cursor 0 table no title -
+page 30 rows 0 parent -1 row -1 cursor 0 table no title -
+page 31 rows 0 parent -1 row -1 cursor 0 table no title -
+page 32 rows 0 parent -1 row -1 cursor 0 table no title -
+page 33 rows 0 parent -1 row -1 cursor 0 table no title -
+page 34 rows 0 parent -1 row -1 cursor 0 table no title -
+page 35 rows 0 parent -1 row -1 cursor 0 table no title -
+page 36 rows 0 parent -1 row -1 cursor 0 table no title -
+page 37 rows 0 parent -1 row -1 cursor 0 table no title -
+page 38 rows 4 parent 0 row 7 cursor 0 table yes title Wide Screen
+  kind 1 arg 0 src 102 op 0,102 | 10066 20066 0 40066 3 | #393318 | 70066 | blue 0
+  kind 1 arg 0 src 134 op 0,-122 | 10086 20086 0 40086 3 | #393350 | 70086 | blue 0
+  kind 1 arg 0 src 103 op 0,103 | 10067 20067 0 40067 3 | #393319 | 70067 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Display. | blue 0
+  end 0
+page 39 rows 3 parent 5 row 6 cursor 0 table yes title Custom Content
+  kind 11 arg 0 src 0 op -1,-1 | DyIn0 DyGet0 0 DyVal0 2 | Packs | DyDs0 | blue 0 | Off (folder) | Off (folder)
+  kind 11 arg 1 src 0 op -1,-1 | DyIn1 51EB10 0 DyVal1 1 | Cheats | DyDs1 | blue 1 | #0 | #0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Gameplay. | blue 0
+  end 0
+page 40 rows 0 parent -1 row -1 cursor 0 table no title -
+page 41 rows 0 parent -1 row -1 cursor 0 table no title -
+page 42 rows 0 parent -1 row -1 cursor 0 table no title -
+page 43 rows 1 parent 39 row 1 cursor 0 table yes title Cheats
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Custom Content. | blue 0
+  end 0
+page 44 rows 0 parent -1 row -1 cursor 0 table no title -
+page 45 rows 6 parent 19 row 8 cursor 0 table yes title Chances
+  kind 12 arg 11 src 0 op -1,-1 | 400B 4001 0 act 1 | Preset | 0 | blue 0
+  kind 4 arg 46 src 0 op -1,-1 | 202E 51EB10 0 654C54 1 | Enemy Drops | What a kill leaves, how often. | blue 1
+  kind 4 arg 23 src 0 op -1,-1 | 2017 51EB10 0 654C54 1 | Item Rarity | Each item's rarity and share. | blue 1
+  kind 4 arg 47 src 0 op -1,-1 | 202F 51EB10 0 654C54 1 | Item Spawns | What a pickup spot becomes. | blue 1
+  kind 4 arg 49 src 0 op -1,-1 | 2031 51EB10 0 654C54 1 | Enemy Spawns | What a monster becomes. | blue 1
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Randomizer. | blue 0
+  end 0
+page 46 rows 7 parent 45 row 1 cursor 0 table yes title Enemy Drops
+  kind 1 arg 0 src 84 op 0,84 | 10054 20054 0 40054 3 | #393300 | 70054 | blue 0
+  kind 12 arg 5 src 0 op -1,-1 | 4005 4001 0 act 1 | Enemy | 0 | blue 0
+  kind 12 arg 6 src 0 op -1,-1 | 4006 4001 0 act 1 | Rarity | 0 | blue 0
+  kind 12 arg 7 src 0 op -1,-1 | 4007 4001 0 act 1 | Chance | 0 | blue 0
+  kind 12 arg 8 src 0 op -1,-1 | 4008 4001 0 act 1 | Graph | 0 | blue 0
+  kind 4 arg 48 src 0 op -1,-1 | 2030 51EB10 0 654C54 1 | Fine Tune | 1118 | blue 1
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Chances. | blue 0
+  end 0
+page 47 rows 6 parent 45 row 3 cursor 0 table yes title Item Spawns
+  kind 12 arg 12 src 0 op -1,-1 | 400C 4001 0 act 1 | Item | 0 | blue 0
+  kind 12 arg 13 src 0 op -1,-1 | 400D 4001 0 act 1 | Share | 0 | blue 0
+  kind 12 arg 3 src 0 op -1,-1 | 4003 4001 0 act 1 | All Weapons | 0 | blue 0
+  kind 12 arg 14 src 0 op -1,-1 | 400E 4001 0 act 1 | Graph | 0 | blue 0
+  kind 12 arg 27 src 0 op -1,-1 | 401B 4001 0 act 1 | Reset This Page | 0 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Chances. | blue 0
+  end 0
+page 48 rows 8 parent 46 row 5 cursor 0 table yes title Fine Tune
+  kind 12 arg 22 src 0 op -1,-1 | 4016 4001 0 act 1 | Enemy | 0 | blue 0
+  kind 12 arg 23 src 0 op -1,-1 | 4017 4001 0 act 1 | Item Filter | 0 | blue 0
+  kind 12 arg 9 src 0 op -1,-1 | 4009 4001 0 act 1 | Item | 0 | blue 0
+  kind 12 arg 10 src 0 op -1,-1 | 400A 4001 0 act 1 | Chance | 0 | blue 0
+  kind 12 arg 25 src 0 op -1,-1 | 4019 4001 0 act 1 | Reset Item | 0 | blue 0
+  kind 12 arg 24 src 0 op -1,-1 | 4018 4001 0 act 1 | Tuning | 0 | blue 0
+  kind 12 arg 26 src 0 op -1,-1 | 401A 4001 0 act 1 | Reset This Enemy | 0 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Enemy Drops. | blue 0
+  end 0
+page 49 rows 7 parent 45 row 4 cursor 0 table yes title Enemy Spawns
+  kind 12 arg 15 src 0 op -1,-1 | 400F 4001 0 act 1 | Enemy | 0 | blue 0
+  kind 12 arg 16 src 0 op -1,-1 | 4010 4001 0 act 1 | Share | 0 | blue 0
+  kind 12 arg 0 src 0 op -1,-1 | 4000 4001 0 act 1 | All Victims | 0 | blue 0
+  kind 1 arg 0 src 127 op 0,127 | 1007F 2007F 0 4007F 3 | #393343 | 7007F | blue 0
+  kind 12 arg 17 src 0 op -1,-1 | 4011 4001 0 act 1 | Graph | 0 | blue 0
+  kind 12 arg 28 src 0 op -1,-1 | 401C 4001 0 act 1 | Reset This Page | 0 | blue 0
+  kind 7 arg 0 src 0 op -1,-1 | 1119 101 0 102 1 | Back | Back to Chances. | blue 0
+  end 0

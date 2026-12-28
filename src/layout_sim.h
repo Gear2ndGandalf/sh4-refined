@@ -57,7 +57,7 @@ enum {
     LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, packs 1-5, More Packs, Presets, Reload Now, Back
     // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.1, LP_MAX 40 -> 43): the dynamic pages (dynrows.inc)
     LP_YC_MORE,      // 40 Your Content > More Packs (slot 1; Your Content is slot 0): packs 6-15, Back
-    LP_PRESETS,      // 41 Your Content > Presets (slot 2; Your Content is slot 0): Undo Last Preset, Save as Preset, presets 1-7, More Presets, Back
+    LP_PEILEEN,      // 41 Player > Eileen (slot 2; Player is slot 1): Playable Eileen's settings (peopt.inc)  // v3.97.0 OPTIONS (was LP_PRESETS, unused since v3.74)
     LP_PRESETS_MORE, // 42 Presets > More Presets (slot 0; Presets is slot 2): presets 8-17, Back
     // v3.74 MENU374B (NOTES_MENU374.md Part C item 2, LP_MAX 43 -> 45): a pack's own page with its cheats (dynamic slots 35 .. 44,
     // shared: the two pages are never on screen together). No folder row opens them: a pack row / Your Cheats does (OlDynOpened)
@@ -502,15 +502,21 @@ static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page
 // v3.74 PACKS374: pages 40, 41, 42 and 44 are UNUSED (their ids stay so no other page is renumbered): no row opens them
 // (OlUnusedPage), each holds only its Back row
 static const OlRowDef kOlYcMore[] = { OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
-static const OlRowDef kOlPresets[] = { OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
-static const OlRowDef kOlPresetsMore[] = { OL_BACK(OLW_BACK_PRESETS), OL_END };
+static const OlRowDef kOlPEileen[] = {  // v3.97.0 OPTIONS: Player > Eileen (page 41): dynamic slots 26 .. 33 (peopt.inc); no row and no page without Playable Eileen
+    OLDYN(26, "peileen", "Outfit"), OLDYN(27, "peileen", "Blood"), OLDYN(28, "peileen", "Condition"), OLDYN(29, "peileen", "Grace Period"),
+    OLDYN(30, "peileen", "Eileen"), OLDYN(31, "peileen", "Eileen In Scenes"), OLDYN(32, "peileen", "Eileen In Endings"), OLDYN(33, "peileen", "Fits"),
+    OL_BACK(OLW_BACK_PLAYER), OL_END };
+static const OlRowDef kOlPresetsMore[] = { OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.97.0 OPTIONS: its parent id 41 is another page now
 // v3.74 MENU374B: a pack's page (43): cheats 1-9 (slots 36 .. 44)  // v3.74 PACKS374: the active pack's; no "This Pack" row (slot 35 unused)
 #define OL_PACK_ROWS(pp) OLDYN(36, pp, "Cheat 1"), OLDYN(37, pp, "Cheat 2"), OLDYN(38, pp, "Cheat 3"),     OLDYN(39, pp, "Cheat 4"), OLDYN(40, pp, "Cheat 5"), OLDYN(41, pp, "Cheat 6"), OLDYN(42, pp, "Cheat 7"), OLDYN(43, pp, "Cheat 8"),     OLDYN(44, pp, "Cheat 9")
 static const OlRowDef kOlPack[] = { OL_PACK_ROWS("pack"), OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
 static const OlRowDef kOlPackMore[] = { OL_BACK(OLW_BACK_MORE_PACKS), OL_END };
 static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
-    OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
+    OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"),
+    OLDYN(22, "player", "Play As"), OLDYN(34, "player", "Eileen"), OLDYN(23, "player", "Skip Scenes"), OLDYN(24, "player", "Skip Movies"),  // v3.97.0 OPTIONS: only with Playable Eileen (peopt.inc)
+    OLDYN(25, "player", "Skip Peepholes"),
+    OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlCombat[] = {
     OLV(OLS_DIFF, "combat", "Difficulty"),  // v3.81 L0: row 1 (difficulty.inc; not stored)
     OLV(OLS_OHK, "combat", "One-Hit Kill"), OLV(OLS_PACT, "combat", "Dark Pact"), OLV(OLS_QC, "combat", "Quick Charge"),
@@ -644,8 +650,8 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_GAMEPLAY, OLW_T_YOUR_CONTENT, "ycontent", kOlYContent },
     // v3.73 P3 / P4: ids 40 .. 42 (the dynamic pages)
     { LP_YCONTENT, OLW_T_MORE_PACKS, "ycontent_more", kOlYcMore },
-    { LP_YCONTENT, OLW_T_PRESETS, "presets", kOlPresets },
-    { LP_PRESETS, OLW_T_MORE_PRESETS, "presets_more", kOlPresetsMore },
+    { LP_PLAYER, OLW_PLAYER_EILEEN_L, "peileen", kOlPEileen },  // v3.97.0 OPTIONS (was the unused shell presets)
+    { LP_GAMEPLAY /* v3.97.0 OPTIONS: was 41 */, OLW_T_MORE_PRESETS, "presets_more", kOlPresetsMore },
     // v3.74 MENU374B: ids 43, 44 (a pack's cheats; the title's leaf is the pack's name at run time: packrows.inc)
     { LP_YCONTENT, OLW_T_CHEATS, "pack", kOlPack },
     { LP_YC_MORE, OLW_T_CHEATS, "pack_more", kOlPackMore },
@@ -658,9 +664,9 @@ static const OlPageDef kOlPage[LP_MAX] = {
 };
 // v3.74 MENU374B: the pages opened by a dynamic row (a pack row, Your Cheats) instead of a folder row: their parent row is the
 // row that opened them (set at each opening), and no row of the parent names them
-static int OlDynOpened(int lp) { return lp == LP_YC_PACK; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
+static int OlDynOpened(int lp) { return lp == LP_YC_PACK || lp == LP_PEILEEN /* v3.97.0 OPTIONS: the Player page's folder row, slot 34 */; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
-static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 ||
+static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 ||
                                          (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
@@ -669,7 +675,7 @@ static const int kOlBuildOrder[OL_PAGES] = {
     LP_FINETUNE, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_RARITY /* v3.80 */, LP_CHANCES /* v3.78 CH378 / CH378b */,
     LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_EBODY /* v3.94.0 MENU: before Room 302 */, LP_FREE26, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,
-    LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+    LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PEILEEN /* v3.97.0 OPTIONS (was LP_PRESETS) */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 

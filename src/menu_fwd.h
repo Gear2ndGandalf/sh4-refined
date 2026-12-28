@@ -7,6 +7,8 @@
 enum { MFP_HENRY, MFP_COMBAT, MFP_ITEMS, MFP_ENEMIES, MFP_RANDOM, MFP_CAMERA, MFP_PICTURE, MFP_FOG, MFP_HUD, MFP_SOUND, MFP_TRAVEL, MFP_EILEEN, MFP_SETTINGS, MFP_N };  // v3.91 TABS: rail order, 13 icons
 enum { MF_DIAL, MF_BAR, MF_SWITCH, MF_CHOICE, MF_ITEM, MF_ACTION, MF_HEAD };      // MF_HEAD = a heading in a long list, never focused
 enum { MF_NOW, MF_ONCLOSE, MF_NEXTROOM, MF_NEXTSTART };                           // when a change works (bottom line)
+static int g_mfRefused;                        // v3.97.0 ROWS: a setter that did not take the value sets it (MfUiPut, MhFrameC)
+enum { MFR_CUSTOM = 8 };                       // v3.97.0 ROWS: -1 is a value of its own, "Custom" (Playable Eileen's rows)
 enum { MFR_CHEAT = 1, MFR_QUEUED = 2, MFR_ASK = 4 };                              // obeys Keep Cheats | runs after closing | question first
 typedef struct MfRow {
     const char *label, *help;                  // label at most 18 characters, help one line of at most 60
@@ -76,5 +78,8 @@ static void MfRowsInit(void);
 static const MfRow *MfRowAt(int page, int i);    // valid until the next MfPageBuild
 static int MfRowCount(int page);                 // dials first (at most 3), then bars, choices, switches, items
 static void MfPageBuild(int page);               // on opening a page and after a World change: builds the long lists
+static int MfRowsMoved(int page);                // v3.97.0 ROWS: 1 = the page's list is another one now (Playable Eileen's rows): build it again
+static void MfRowsFresh(void);                   // v3.97.0 ROWS: the next MfPageBuild opens a page (it is not built again under the player)
+static const char *MfRowNote(const MfRow *r);    // v3.97.0 ROWS: what a usable row waits for, in place of the "when" words; NULL = nothing
 static int MfRowAct(const MfRow *r);             // confirm on MF_ITEM / MF_ACTION: 1 = done or queued (the row closes the menu itself by MfCloseSoon)
 #endif

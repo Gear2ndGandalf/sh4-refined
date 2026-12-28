@@ -67,6 +67,7 @@ static int FcClass(int lp, int row)
     if (kind == OLK_DYN) {
         const int role = (unsigned)arg < DY_N ? g_dy[arg].role : DYR_NONE;
         if (role == DYR_PACK) return FC_C_LABEL;
+        if (role == DYR_PE) return FC_C_NONE;  // v3.97.0 OPTIONS: a value row; her folder row: the whole row (below)
         if (role == DYR_CHFOLDER) return FC_C_ROW;  // v3.74 PACKS374: the Cheats folder row: the whole row opens (as a folder)
         return role != DYR_NONE && role != DYR_PACKSW && role != DYR_CHEAT && role != DYR_PACKS ? FC_C_ROW : FC_C_NONE;  // v3.74 PACKS374: Packs is a plain value row
     }

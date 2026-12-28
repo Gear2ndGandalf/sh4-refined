@@ -339,7 +339,7 @@ WORD_QUICK_SAVE	OLW_PAUSE_QUICK_SAVE_L	Quick Save
 PAUSE_QUICK_SAVE_D	OLW_PAUSE_QUICK_SAVE_D	A quick save, like F5.
 WORD_QUICK_LOAD	OLW_PAUSE_QUICK_LOAD_L	Quick Load
 PAUSE_QUICK_LOAD_D	OLW_PAUSE_QUICK_LOAD_D	The newest quick save, like F9.
-WORD_EILEEN	OLW_PAUSE_EILEEN_L,OLW_CAM_V_PE	Eileen
+WORD_EILEEN	OLW_PAUSE_EILEEN_L,OLW_PEILEEN_EILEEN_L,OLW_PLAYER_EILEEN_L,OLW_CAM_V_PE	Eileen
 PAUSE_EILEEN_D	OLW_PAUSE_EILEEN_D	Companion Eileen's outfit, from the pause.
 PAUSE_SAVE_BANKS_L	OLW_PAUSE_SAVE_BANKS_L	Save Banks
 PAUSE_SAVE_BANKS_D	OLW_PAUSE_SAVE_BANKS_D	More save files; Q and E switch banks.
@@ -698,7 +698,7 @@ COMBAT_DARK_PACT_D	OLW_COMBAT_DARK_PACT_D	Hit harder, get hurt more.
 COMBAT_DARK_PACT_VD_OFF	OLW_COMBAT_DARK_PACT_VD_OFF	Off: normal damage both ways.
 COMBAT_DARK_PACT_V_PACT	OLW_COMBAT_DARK_PACT_V_PACT	Pact
 COMBAT_DARK_PACT_VD_PACT	OLW_COMBAT_DARK_PACT_VD_PACT	Pact: 1.5 times the damage, both ways.
-WORD_BLOOD	OLW_COMBAT_DARK_PACT_V_BLOOD,OLW_HUD_HUD_LOOK_V_BLOOD	Blood
+WORD_BLOOD	OLW_PEILEEN_BLOOD_L,OLW_COMBAT_DARK_PACT_V_BLOOD,OLW_HUD_HUD_LOOK_V_BLOOD	Blood
 COMBAT_DARK_PACT_VD_BLOOD	OLW_COMBAT_DARK_PACT_VD_BLOOD	Blood: double damage, both ways.
 COMBAT_QUICK_CHARGE_L	OLW_COMBAT_QUICK_CHARGE_L	Quick Charge
 COMBAT_QUICK_CHARGE_D	OLW_COMBAT_QUICK_CHARGE_D	Charged swings fill faster.
@@ -1507,3 +1507,129 @@ TEXT_THERE_S_A_PISTOL_HERE_TAKE_IT	src:pickscript.inc	There's a pistol here. Tak
 TEXT_YOU_GOT_THE_PISTOL	src:pickscript.inc	You got the Pistol.
 TEXT_THERE_S_A_TORCH_HERE_TAKE_IT	src:pickscript.inc	There's a torch here. Take it?
 TEXT_YOU_GOT_THE_TORCH	src:pickscript.inc	You got the Torch.
+TEXT_NOT_READY	src:perows.inc	Not ready
+TEXT_IT_COULD_NOT_BE_SAVED	src:menurows.inc	It could not be saved.
+TEXT_NOT_POSSIBLE_NOW	src:menurows.inc	Not possible now.
+TEXT_PLAY_AS	OLW_PLAYER_PLAY_AS_L	Play As
+TEXT_HER_LOOK	src:words_eileen.txt	Her Look
+TEXT_WHEN_YOU_PLAY_HER	src:words_eileen.txt	When You Play Her
+TEXT_AT_YOUR_SIDE	src:words_eileen.txt	At Your Side
+TEXT_IN_SCENES	src:words_eileen.txt	In Scenes
+TEXT_WHO_YOU_ARE_THE_CHANGE_WAITS_FOR_A_SAFE_MOMENT	OLW_PLAYER_PLAY_AS_D	Who you are. The change waits for a safe moment.
+TEXT_HENRY	src:words_eileen.txt	Henry
+TEXT_OUTFIT	OLW_PEILEEN_OUTFIT_L	Outfit
+TEXT_WHAT_SHE_WEARS	OLW_PEILEEN_OUTFIT_D	What she wears.
+TEXT_BLOOD_STAINS_ON_HER_BODY_AND_CLOTHES	OLW_PEILEEN_BLOOD_D	Blood stains on her body and clothes.
+TEXT_BLOODY	src:words_eileen.txt	Bloody
+TEXT_CONDITION	OLW_PEILEEN_CONDITION_L	Condition
+TEXT_HER_HEALTHY_OR_INJURED_BODY_AND_MOVES	OLW_PEILEEN_CONDITION_D	Her healthy or injured body and moves.
+TEXT_HEALTHY	src:words_eileen.txt	Healthy
+TEXT_INJURED	src:words_eileen.txt	Injured
+TEXT_BREAST_MOTION	src:words_eileen.txt	Breast Motion
+TEXT_HOW_FAR_IT_MOVES_0_STOPS_IT	src:words_eileen.txt	How far it moves. 0 stops it.
+TEXT_BREAST_FIRMNESS	src:words_eileen.txt	Breast Firmness
+TEXT_HIGHER_BOUNCES_FASTER_LOWER_IS_LOOSER	src:words_eileen.txt	Higher bounces faster. Lower is looser.
+TEXT_HAIR_MOTION	src:words_eileen.txt	Hair Motion
+TEXT_HOW_FAR_HER_HAIR_SWINGS_0_STOPS_IT	src:words_eileen.txt	How far her hair swings. 0 stops it.
+TEXT_STYLE	src:words_eileen.txt	Style
+TEXT_ORIGINAL_IS_THE_STOCK_BAR_THE_REST_RESTYLE	src:words_eileen.txt	Original is the stock bar. The rest restyle.
+TEXT_SIZE_OF_THE_HEALTH_PLUS_AND_ITS_RING	src:words_eileen.txt	Size of the health plus and its ring.
+TEXT_HOW_SOLID_IT_LOOKS_100_IS_FULLY_SOLID	src:words_eileen.txt	How solid it looks. 100 is fully solid.
+TEXT_CHAIN_RING	src:words_eileen.txt	Chain Ring
+TEXT_CHARGING_SHOWS_THE_RING_ONLY_WHILE_CHARGING	src:words_eileen.txt	Charging shows the ring only while charging.
+TEXT_PULSE_GLOW	src:words_eileen.txt	Pulse Glow
+TEXT_A_FLASH_ON_HITS_AND_A_HEARTBEAT_WHEN_LOW	src:words_eileen.txt	A flash on hits and a heartbeat when low.
+TEXT_DRIPS_WHILE_SHE_HEALS_ALWAYS_NEVER_STOPS	src:words_eileen.txt	Drips while she heals. Always never stops.
+TEXT_THE_CURSE_RING_WITH_CURSE_HIDES_IT_AT_0	src:words_eileen.txt	The curse ring. With Curse hides it at 0.
+TEXT_METER_PLACE	src:words_eileen.txt	Meter Place
+TEXT_WHICH_CORNER_THE_CURSE_RING_SITS_IN	src:words_eileen.txt	Which corner the curse ring sits in.
+TEXT_TOP_RIGHT	src:words_eileen.txt	Top Right
+TEXT_TOP_MIDDLE	src:words_eileen.txt	Top Middle
+TEXT_BOTTOM_RIGHT	src:words_eileen.txt	Bottom Right
+TEXT_BOTTOM_LEFT	src:words_eileen.txt	Bottom Left
+TEXT_METER_SIZE	src:words_eileen.txt	Meter Size
+TEXT_CURSE_RING_SIZE_IN_PERCENT	src:words_eileen.txt	Curse ring size in percent.
+TEXT_ROOM_302_ICON	src:words_eileen.txt	Room 302 Icon
+TEXT_COLOURS_OF_THE_PLUS_AND_THE_CHAIN_RING	src:words_eileen.txt	Colours of the plus and the chain ring.
+TEXT_GUN_LOCK_RANGE	src:words_eileen.txt	Gun Lock Range
+TEXT_GUN_LOCK_ON_REACH_1_IS_STOCK_4_IS_FAR	src:words_eileen.txt	Gun lock on reach. 1 is stock. 4 is far.
+TEXT_SMG_INTERVAL	src:words_eileen.txt	SMG Interval
+TEXT_TIME_BETWEEN_SHOTS_WHEN_SHE_RAISES_THE_GUN	src:words_eileen.txt	Time between shots when she raises the gun.
+TEXT_GRACE_PERIOD	OLW_PEILEEN_GRACE_PERIOD_L	Grace Period
+TEXT_BRIEF_SAFETY_AFTER_A_HIT_AND_DURING_DODGES	OLW_PEILEEN_GRACE_PERIOD_D	Brief safety after a hit and during dodges.
+TEXT_AFTER_HITS	src:words_eileen.txt	After Hits
+TEXT_IN_DODGES	src:words_eileen.txt	In Dodges
+TEXT_REGEN	src:words_eileen.txt	Regen
+TEXT_SHE_HEALS_SLOWLY_WHEN_LEFT_UNHURT	src:words_eileen.txt	She heals slowly when left unhurt.
+TEXT_REGEN_RATE	src:words_eileen.txt	Regen Rate
+TEXT_HEALTH_HEALED_EACH_MINUTE_IN_PERCENT	src:words_eileen.txt	Health healed each minute in percent.
+TEXT_REGEN_DELAY	src:words_eileen.txt	Regen Delay
+TEXT_SECONDS_UNHURT_BEFORE_HEALING_STARTS	src:words_eileen.txt	Seconds unhurt before healing starts.
+TEXT_IDLE_BREATH	src:words_eileen.txt	Idle Breath
+TEXT_HOW_OFTEN_SHE_BREATHES_WHILE_STANDING_STILL	src:words_eileen.txt	How often she breathes while standing still.
+TEXT_OFTEN	src:words_eileen.txt	Often
+TEXT_DODGE_BREATH	src:words_eileen.txt	Dodge Breath
+TEXT_A_SOFT_BREATH_ON_SOME_OF_HER_DODGES	src:words_eileen.txt	A soft breath on some of her dodges.
+TEXT_SWING_SOUNDS	src:words_eileen.txt	Swing Sounds
+TEXT_ONE_WHOOSH_FOR_EVERY_SWING	src:words_eileen.txt	One whoosh for every swing.
+TEXT_HIDDEN_KEEPS_HER_STORY_GOING_UNSEEN	OLW_PEILEEN_EILEEN_D	Hidden keeps her story going unseen.
+TEXT_HER_WEAPON	src:words_eileen.txt	Her Weapon
+TEXT_WHAT_SHE_CARRIES_AT_YOUR_SIDE	src:words_eileen.txt	What she carries at your side.
+TEXT_BAG	src:words_eileen.txt	Bag
+TEXT_SMG	src:words_eileen.txt	SMG
+TEXT_STICK	src:words_eileen.txt	Stick
+TEXT_CROP	src:words_eileen.txt	Crop
+TEXT_CHAIN	src:words_eileen.txt	Chain
+TEXT_COLLISION	src:words_eileen.txt	Collision
+TEXT_EILEEN_AND_CYNTHIA_BLOCK_YOU_AND_MAKE_WAY	src:words_eileen.txt	Eileen and Cynthia block you and make way.
+TEXT_PASS_THROUGH	src:words_eileen.txt	Pass Through
+TEXT_INVULNERABLE	src:words_eileen.txt	Invulnerable
+TEXT_NOTHING_CAN_HURT_HER	src:words_eileen.txt	Nothing can hurt her.
+TEXT_UNTARGETABLE	src:words_eileen.txt	Untargetable
+TEXT_ENEMIES_AND_LOCK_ON_IGNORE_HER	src:words_eileen.txt	Enemies and lock on ignore her.
+TEXT_NEVER_CURSED	src:words_eileen.txt	Never Cursed
+TEXT_HER_CURSE_STAYS_AT_ZERO	src:words_eileen.txt	Her curse stays at zero.
+TEXT_SILENT	src:words_eileen.txt	Silent
+TEXT_MUTES_HER_SOUNDS	src:words_eileen.txt	Mutes her sounds.
+TEXT_SKIP_TALK	src:words_eileen.txt	Skip Talk
+TEXT_SKIPS_HER_SPOKEN_LINES	src:words_eileen.txt	Skips her spoken lines.
+TEXT_EILEEN_IN_SCENES	OLW_PEILEEN_EILEEN_IN_SCENES_L	Eileen In Scenes
+TEXT_SHE_REPLACES_HENRY_IN_STORY_SCENES	OLW_PEILEEN_EILEEN_IN_SCENES_D	She replaces Henry in story scenes.
+TEXT_EILEEN_IN_ENDINGS	OLW_PEILEEN_EILEEN_IN_ENDINGS_L	Eileen In Endings
+TEXT_SHE_IS_IN_THE_FIRST_PART_OF_THE_ENDINGS	OLW_PEILEEN_EILEEN_IN_ENDINGS_D	She is in the first part of the endings.
+TEXT_SKIP_SCENES	OLW_PLAYER_SKIP_SCENES_L	Skip Scenes
+TEXT_SKIPS_EVERY_SCENE_THE_GAME_LETS_YOU_SKIP	OLW_PLAYER_SKIP_SCENES_D	Skips every scene the game lets you skip.
+TEXT_SKIP_MOVIES	OLW_PLAYER_SKIP_MOVIES_L	Skip Movies
+TEXT_SKIP_SCENES_ALSO_SKIPS_MOVIES_AND_ENDINGS	OLW_PLAYER_SKIP_MOVIES_D	Skip Scenes also skips movies and endings.
+TEXT_SKIP_PEEPHOLES	OLW_PLAYER_SKIP_PEEPHOLES_L	Skip Peepholes
+TEXT_SKIP_SCENES_ALSO_SKIPS_THE_PEEPHOLE_VIEWS	OLW_PLAYER_SKIP_PEEPHOLES_D	Skip Scenes also skips the peephole views.
+TEXT_MUTE_HENRY	src:words_eileen.txt	Mute Henry
+TEXT_LOWERS_SCENE_SOUND_WHILE_HENRY_SPEAKS	src:words_eileen.txt	Lowers scene sound while Henry speaks.
+TEXT_HENRY_LINE_VOLUME	src:words_eileen.txt	Henry Line Volume
+TEXT_SCENE_SOUND_WHILE_HE_SPEAKS_0_IS_SILENT	src:words_eileen.txt	Scene sound while he speaks. 0 is silent.
+TEXT_ARM_REACH	src:words_eileen.txt	Arm Reach
+TEXT_HER_HAND_REACHES_FOR_WHAT_YOU_USE	src:words_eileen.txt	Her hand reaches for what you use.
+TEXT_HOW_FAR_DOWN_YOU_CAN_LOOK_IN_DEGREES	src:words_eileen.txt	How far down you can look in degrees.
+TEXT_HOW_FAR_UP_YOU_CAN_LOOK_IN_DEGREES	src:words_eileen.txt	How far up you can look in degrees.
+TEXT_HER_WALK_IN_ROOM_302_1_IS_STOCK_SPEED	src:words_eileen.txt	Her walk in Room 302. 1 is stock speed.
+TEXT_FITS	OLW_PEILEEN_FITS_L	Fits
+TEXT_POSSESSION_FITS_FROM_25_ON_THE_RING	OLW_PEILEEN_FITS_D	Possession fits from 25 on the ring.
+TEXT_SETS_THE_THREE_BELOW_AT_ONCE	src:words_eileen.txt	Sets the three below at once.
+TEXT_THE_LIQUID_INSIDE_THE_PLUS	src:words_eileen.txt	The liquid inside the plus.
+TEXT_THE_PLUS_BODY_AND_ITS_OUTLINE	src:words_eileen.txt	The plus body and its outline.
+TEXT_THE_RING_THAT_FILLS_AS_A_SWING_CHARGES	src:words_eileen.txt	The ring that fills as a swing charges.
+TEXT_NEEDS_EILEEN_AT_YOUR_SIDE	src:words_eileen.txt	Needs Eileen At Your Side
+TEXT_NEEDS_SKIP_SCENES_ON	src:words_eileen.txt	Needs Skip Scenes On
+TEXT_NEEDS_MUTE_HENRY_ON	src:words_eileen.txt	Needs Mute Henry On
+TEXT_READING_THE_FILE	src:words_eileen.txt	Reading the file
+TEXT_AT_THE_NEXT_DOOR_OR_LOAD	src:words_eileen.txt	At the next door or load
+TEXT_WAITS_FOR_SH4_REFINED	src:words_eileen.txt	Waits for SH4 Refined
+TEXT_NO_FILE_FOR_HENRY_EILEEN_STAYS	src:words_eileen.txt	No file for Henry. Eileen stays
+TEXT_NOT_POSSIBLE_NOW_SEE_SH4EILEENWEAPONS_LOG	src:words_eileen.txt	Not possible now. See SH4EileenWeapons.log
+TEXT_WAITS_FOR_A_SAFE_MOMENT	src:words_eileen.txt	Waits for a safe moment
+TEXT_NO_SUCH_ROW	src:words_eileen.txt	No such row
+TEXT_LOCKED_IN_THE_LAST_FIGHT	src:words_eileen.txt	Locked in the last fight
+TEXT_SH4_REFINED_HAS_THIS_SETTING	src:words_eileen.txt	SH4 Refined has this setting
+TEXT_ONLY_WHILE_YOU_PLAY_EILEEN	src:words_eileen.txt	Only while you play Eileen
+PLAYER_EILEEN_D	OLW_PLAYER_EILEEN_D	Her look, her rules and her scenes.
+BACK_PLAYER	OLW_BACK_PLAYER	Back to Player.

@@ -14,9 +14,9 @@ static const BYTE kDyRole[DY_N] = {
     // v3.74 PACKS374: slot 0 Packs, slot 1 Cheats (page 39); slots 2 .. 35 are not placed on any page (pages 40 .. 42 / 44 unused)
     DYR_PACKS, DYR_CHFOLDER, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE,                                            // 0 .. 5
     DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE,          // 6 .. 15
-    DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE,                    // 16 .. 24
-    DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE,                    // 25 .. 34
-    DYR_NONE,
+    DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_PE, DYR_PE, DYR_PE,                          // 16 .. 24  // v3.97.0 OPTIONS: 22 .. 34 Playable Eileen's settings (peopt.inc)
+    DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE,                                      // 25 .. 33
+    DYR_PEFOLDER,  // 34  // v3.97.0 OPTIONS
     DYR_NONE, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT };  // 35 .. 44 pages 43 / 44 (v3.74)
 typedef char DyRolesFit[sizeof kDyRole / sizeof kDyRole[0] == DY_N ? 1 : -1];  // v3.74 MENU374B
 static BYTE g_dyTxt[DY_N][2][64];  // [slot][0 label, 1 line]: encoded game strings (DyLabelId / DyLineId)  // v3.74 MENU374B: [DY_N] = 45
@@ -120,6 +120,7 @@ static int DyRowInput(int slot)
     if (role == DYR_PACKS) return PkPacksInput(slot);       // v3.74 PACKS374: Left / Right switch the pack at once
     if (role == DYR_CHFOLDER) return PkCheatsInput(slot);   // v3.74 PACKS374: Enter / a click opens the active pack's cheats (the row code)
     if (role == DYR_CHEAT) return CpRowInput(slot);  // v3.74 MENU374B: value rows
+    if (role == DYR_PE || role == DYR_PEFOLDER) return PeoRowInput(slot);  // v3.97.0 OPTIONS
     return 0;  // v3.74 PACKS374: the pack rows, Reload Now and the preset rows are gone
 }
 
@@ -149,10 +150,14 @@ static int DyRowFill(DWORD *r, const OlRowDef *d)
     const int k = d->arg;
     if ((unsigned)k >= DY_N) return 0;
     DySetText(k, d->pn, "");
+    if (kDyRole[k] == DYR_PE) {  // v3.97.0 OPTIONS: up to eight words (peopt.inc fills the ids and the count)
+        FillRow(r, kDyIn[k], kDyGet[k], g_peoIds[k - PEO_S0], 2, DyLabelId(k), kDyDs[k]);
+        return 1;
+    }
     if (DyValueRole(kDyRole[k])) FillRow(r, kDyIn[k], kDyGet[k], g_dyValIds[k], 2, DyLabelId(k), kDyDs[k]);  // v3.74: + 35 .. 44
     else FillRow(r, kDyIn[k], (const void *)0x51EB10, g_dyValIds[k], 1, DyLabelId(k), kDyDs[k]);  // v3.73 LIVE FIX: an action
         // row has layout.inc OLK_ACTION's shape (Button Config's getter, one value): the two-value shape drew arrows on the cursor row
         // and "Yes" on a grey one
-    ++g_dyRowsBuilt;
+    if (kDyRole[k] != DYR_PEFOLDER) ++g_dyRowsBuilt;  // v3.97.0 OPTIONS: (the log's count is of the rows every player has)
     return 1;
 }

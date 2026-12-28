@@ -19,6 +19,10 @@ KR = os.environ.get('SH4_FONTDATA_KR', 'fontdata_kr.bin')
 KIND = {'value': 'v', 'combo': 'v', 'bar': 'b', 'folder': 'f', 'screen': 'f', 'action': 'a', 'back': 'p', 'exit': 'p', 'dynamic': 'v'}
 
 
+def kind_of(r):  # v3.97.0 OPTIONS: a dynamic row that opens a page is drawn as a folder (Player > Eileen)
+    return 'f' if r['kind'] == 'dynamic' and r['opens'] else KIND[r['kind']]
+
+
 def load(name, path):
     s = importlib.util.spec_from_file_location(name, path)
     m = importlib.util.module_from_spec(s)
@@ -56,11 +60,11 @@ def spec():
             continue
         out.append('P\t' + p['id'])
         for r in p['rows']:
-            out.append('R\t%s\t%s' % (KIND[r['kind']], r['name']))
+            out.append('R\t%s\t%s' % (kind_of(r), r['name']))
             vals = [v['label'] for v in r['values']]
             if r['kind'] == 'value' and not vals:  # the Chances rows whose values the game makes
                 vals = names['kCnEnemyName'] if 'Enemy' in r['name'] else names['kCnItemName'] if 'Item' in r['name'] else ['100.00 % *']
-            if KIND[r['kind']] == 'v':
+            if kind_of(r) == 'v':
                 out += ['V\t' + v for v in vals or ['On']]
             out += ['D\t' + d for d in [r['desc']] + [v['desc'] for v in r['values']] if d]
     # the pause menu (extramenu.inc pm_layout / pm_draw_body / pm_cam_draw); "*" = the game's own row

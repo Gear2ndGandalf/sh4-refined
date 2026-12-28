@@ -528,6 +528,7 @@ static void LkRowDraw(int row, int slot, const BYTE *obj, int xoff)
         __try {
             WtRowsFrame(g_slotPage[slot]);  // (also with [Options] Look=0: the weight rows' settle and the hold's fallback)
             CnFrame(g_slotPage[slot]);      // v3.78 CH378: the Chances graph (off the table pages: off)
+            PeoFrame(g_slotPage[slot]);     // v3.97.0 OPTIONS: Playable Eileen's rows: value, grey and line now
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             static LONG s_f;
             if (LogQuota(&s_f, 3)) LogAnomaly("options", "the weight rows' frame step faulted (page %d)", g_slotPage[slot]);

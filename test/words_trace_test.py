@@ -9,7 +9,7 @@ os.makedirs(os.path.join(tmp, 'src'))
 for f in os.listdir(os.path.join(root, 'src')):
     if f.endswith(('.inc', '.c', '.h')):
         shutil.copyfile(os.path.join(root, 'src', f), os.path.join(tmp, 'src', f))
-for f in ('words_keys.txt', 'words_frozen.txt', 'words_retired.txt', 'words_sinks.txt'):
+for f in ('words_keys.txt', 'words_frozen.txt', 'words_retired.txt', 'words_sinks.txt', 'words_eileen.txt'):
     shutil.copyfile(os.path.join(root, 'tools', f), os.path.join(tmp, 'tools', f))
 shutil.copyfile(os.path.join(root, 'refined_words_template.txt'), os.path.join(tmp, 'refined_words_template.txt'))
 
