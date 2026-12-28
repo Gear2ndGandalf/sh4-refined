@@ -4,6 +4,29 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.95.1 (new, not yet tested in game; the last tested version is v3.90.0)
+
+Repairs after the play of v3.94.0 and v3.95.0.
+
+**Lantern**
+- The Lantern now hangs before you instead of at your side: your face is about twice as bright, and the room stays as bright as it was. In cutscenes it hangs in the same place.
+- It keeps out of walls, weapons and other people, and follows faster when you turn.
+- The shadows from the Lantern's own light (`[ScreenEffects] LanternPass=1`) have slightly soft edges when Shadow Edge is on Soft. This needs the Direct3D 11 or 12 renderer; with the Stock renderer they stay hard.
+
+**Shadows**
+- Your shadow no longer vanishes between two lamps: where no lamp of the room reaches you or a monster, the nearest one throws the shadow. The original game has such gaps in 26 room lightings, for example in the Subway World and in Room 302. `[Shadows] GapLight=0` brings the original way back.
+
+**Low Mist**
+- No more black strips beside walls where a room has a gap, as at the ends of the Subway's corridors.
+- Mist on stairs, landings and platforms stays on its floor: no more bands on walls, patches on steps, or mist hanging in the air beside a platform.
+
+**See Through Walls**
+- The living red walls in the Subway World open too, even while they move.
+
+**Good to know**
+- With the Lantern's own light, a wall or the side of a piece of furniture that is almost exactly in line with the flame can light up a step too early.
+- Low Mist still lies on real landings of stairs, and there it can be seen from below as a small band.
+
 ## v3.95.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **Menu Words: SH4 Refined's menus in your language**

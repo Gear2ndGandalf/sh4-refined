@@ -333,11 +333,15 @@ static void FflStep(FflState *s, const FflRoom *r, const float feet[3], int cut,
 #define FFD_FLIGHT 90.0f
 #define FFD_WIDE 110.0f
 #define FFD_NARROW 200.0f        // the top of a wall, a ledge: no floor, however long (unless a stair leads to its zone or it belongs to 28 square metres)
+#define FFD_TREAD 80.0f          // v3.95.1 MIST: a stair's tread is this deep at most (the game: 60 to 80)
 #define FFD_LOW 150.0f           // a stair this high over a floor lies over its mist, not in it
 #define FFD_SOFT 80.0f           // an edge is soft over about twice this, all of it on the floor's side: over a railing and on a stair there is nothing
 #define FFD_BESIDE 120.0f
 #define FFD_LITTLE 120000.0f      // a floor with less mist than this (3.4 square metres) has none ...
 #define FFD_LITTLEUP 530000.0f    // ... nor a platform of 15 less than 1.6 m up
+#define FFD_LITTLE1 35000.0f     // v3.95.1 MIST: ... the same two where no mist past the floor's edge and behind its walls is counted
+#define FFD_LITTLEUP1 250000.0f
+#define FFD_BED 520.0f           // v3.95.1 MIST: the lowest floor: so far down there is still something under its mist (the Subway's track bed)
 #define FFD_KEEP 240.0f          // past the last floor she can walk on the mist goes on this far (furniture, a wall) ...
 #define FFD_KEEPO 0.0f            // v3.91.2 JOIN (FflField.out): in front of a void the mist ends with the floor itself; let it go on past the wall
 #define FFD_ENDO 90.0f            // as in the room, and it hangs over the void as a band. The room's own things keep the long end: furniture stands in it
@@ -365,6 +369,7 @@ typedef struct {
     FfdLayer L[FFD_LAYERS];      // the lowest first
     float gy[FFD_SIDE * FFD_SIDE];
     unsigned char m[FFD_POOL], solid[FFD_POOL / 8];  // solid: a bit a cell: the floor itself is there (a ray ends on it, mist or not)
+    unsigned char bed[FFD_POOL / 8];  // v3.95.1 MIST: ... or anything drawn that the layer lies over (the rails beside a platform): where the room ends (FogFieldLeave)
 } FflField;
 typedef struct { int n, soil, over, big; float lo, hi, sum; double y; int bins; } FfdRun;
 
@@ -612,7 +617,8 @@ static int FfdDrawn(const FfvGrid *v, const FflRoom *r, const unsigned char *k, 
 // on it (something drawn up to FFV_TALL over it): there is no collision floor under a parked car or behind it. A cell with nothing drawn at all is none
 #define FFV_TALL 450.0f
 #define FFV_UNDER 600.0f         // so far in under a thing
-static int FfdSpread(const FfvGrid *v, float y, unsigned char *st, unsigned char *far_, unsigned short *q)
+// v3.95.1 MIST: up: an upper floor of a closed room: what stands beside a lower place (st 2) is its rail or a stair's side boards, no thing on the floor
+static int FfdSpread(const FfvGrid *v, float y, unsigned char *st, unsigned char *far_, unsigned short *q, int up)
 {
     const int deep = (int)(FFV_UNDER / v->cell) < 250 ? (int)(FFV_UNDER / v->cell) : 250;
     int i, d, n = 0, some = 0;
@@ -628,6 +634,7 @@ static int FfdSpread(const FfvGrid *v, float y, unsigned char *st, unsigned char
             const int a = x + (d == 0) - (d == 1), b = z + (d == 2) - (d == 3), c = b * v->nx + a;
             if (a < 0 || b < 0 || a >= v->nx || b >= v->nz || st[c]) continue;
             if (FfvAt(v, c, y, 24.0f, 24.0f)) far_[c] = 0;
+            else if (up && ((a > 0 && st[c - 1] == 2) || (a + 1 < v->nx && st[c + 1] == 2) || (b > 0 && st[c - v->nx] == 2) || (b + 1 < v->nz && st[c + v->nx] == 2))) continue;
             else if (far_[q[i]] < deep && FfvAt(v, c, y, FFV_TALL, 0.0f)) far_[c] = (unsigned char)(far_[q[i]] + 1);
             else continue;
             st[c] = 4, q[n++] = (unsigned short)c;  // (4: no start for FfdOpen: it may lie outside the room's walls)
@@ -636,6 +643,19 @@ static int FfdSpread(const FfvGrid *v, float y, unsigned char *st, unsigned char
     for (i = 0; i < v->nx * v->nz; ++i)
         if (st[i] == 5) st[i] = some ? 0 : 1;  // (none of it is drawn, and yet it counts: the tower's storeys)
     return !some;
+}
+// v3.95.1 MIST: what only lies at an upper floor's height (st 6: a ledge, a lamp's or a machine's top) is part of that floor where it touches it. Elsewhere it is
+// none: the tops along the tiled wall of 2:8 carried a red band over the whole wall, at the height of a stair 2000 units away
+static void FfdJoin(int nx, int nz, unsigned char *st, unsigned short *q)
+{
+    int i, k, n = 0;
+    for (i = 0; i < nx * nz; ++i) if (st[i] == 1) q[n++] = (unsigned short)i;
+    for (i = 0; i < n; ++i)
+        for (k = 0; k < 4; ++k) {
+            const int x = q[i] % nx + (k == 0) - (k == 1), z = q[i] / nx + (k == 2) - (k == 3), c = z * nx + x;
+            if (x >= 0 && z >= 0 && x < nx && z < nz && st[c] == 6) st[c] = 1, q[n++] = (unsigned short)c;
+        }
+    for (i = 0; i < nx * nz; ++i) if (st[i] == 6) st[i] = 0;
 }
 static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, unsigned size)
 {
@@ -672,7 +692,7 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
     for (pass = 0; pass < 2; ++pass) {  // 2. the level places: the large ones, then those she can walk to
         memset(s_seen, 0, sizeof s_seen);
         for (i = 0; i < r->nEnt; ++i) {
-            int wide = 0, broad = 0, touch = 0, x, z;
+            int wide = 0, broad = 0, touch = 0, tread = 0, x, z;
             if (s_seen[i] || (r->e[i].sl & 127) >= 3 || s_k[i] != FFK_NONE) continue;
             n = FfdFlood(r, s_at, s_k, s_seen, s_q, i, 1, &u);
             if (!pass != (float)n * a1 >= FFL_BIG) continue;
@@ -707,7 +727,28 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
                     }
                 broad = len[0] >= need && len[1] >= need;
             }
+            // v3.95.1 MIST: in a long room the cells are larger than FFL_CELL, and b of them fit on one tread: 2:8's stair up was no stair but four landings, and
+            // one of those got a mist of its own, at its height in the whole room. So there: no landing what is that shallow between a step up and a step down
+            for (x = 0; x < 2 && pass && wide && !touch && !f->out && (float)(b - 1) * r->cell < FFD_TREAD; ++x) {
+                int lo = 1 << 20, hi = -1, up[2] = { 0, 0 }, dn[2] = { 0, 0 }, rim[2] = { 0, 0 };
+                for (j = 0; j < n; ++j) {
+                    const int c = s_at[s_q[j]], cx = c % r->nx, cz = c / r->nx, at = x ? cz : cx;
+                    lo = at < lo ? at : lo, hi = at > hi ? at : hi;
+                    for (z = 0; z < 2; ++z) {
+                        const int px = cx + (x ? 0 : z ? 1 : -1), pz = cz + (x ? z ? 1 : -1 : 0);
+                        int in = 0, u1 = 0, d1 = 0;
+                        if (px < 0 || pz < 0 || px >= r->nx || pz >= r->nz) { ++rim[z]; continue; }
+                        for (h = r->head[pz * r->nx + px]; h >= 0; h = r->e[h].next) {
+                            const float d = r->e[h].y - r->e[s_q[j]].y;
+                            in |= s_patch[h] == 0xFFFF, u1 |= d < -8.0f && d > -FFD_TREAD - 24.0f, d1 |= d > 8.0f && d < FFD_TREAD + 24.0f;
+                        }
+                        if (!in) ++rim[z], up[z] += u1, dn[z] += d1;
+                    }
+                }
+                tread |= (hi - lo) < b && ((2 * up[0] > rim[0] && 2 * dn[1] > rim[1]) || (2 * up[1] > rim[1] && 2 * dn[0] > rim[0]));
+            }
             for (j = 0; j < n; ++j) s_patch[s_q[j]] = 0;
+            if (tread) continue;
             if ((pass && !(wide && r->e[i].zone >= 0 && walk[r->e[i].zone])) || (!touch && np >= 511)) continue;
             if (!pass && r->e[i].zone >= 0) walk[r->e[i].zone] = 1;
             if (!touch) ++np, s_p[np].y = (float)(u.y / n), s_p[np].a = (float)n * a1, s_p[np].soil = (float)u.soil / (float)n, s_p[np].L = -1, s_p[np].zone = r->e[i].zone, s_p[np].thin = !broad;
@@ -767,16 +808,17 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
     // 5. the maps
     FfdGrid(r, &f->x0, &f->z0, &f->cell, &f->nx, &f->nz);
     if (f->nx > FFD_SIDE || f->nz > FFD_SIDE || f->nx * f->nz * f->n > FFD_POOL) return 0;
-    memset(f->solid, 0, sizeof f->solid);
+    memset(f->solid, 0, sizeof f->solid), memset(f->bed, 0, sizeof f->bed);
     rad = (int)(FFD_SOFT / f->cell + 0.5f), rad = rad < 1 ? 1 : rad;
     for (n = 0; n < f->n; ++n) {
         FfdLayer *l = &f->L[n];
+        int tight;  // v3.95.1 MIST: an upper floor that is drawn: its mist ends at its walls (under the open sky FFD_ENDS is short enough)
         l->at = n * f->nx * f->nz;
         for (pass = 0; pass < (l->ground ? 2 : 1); ++pass) {  // (the ground: its heights first, then what is no ground there)
             for (j = 0; j < f->nz; ++j)
                 for (i = 0; i < f->nx; ++i) {
                     const int c = j * f->nx + i, x = (int)floorf((f->x0 + ((float)i + 0.5f) * f->cell - r->x0) / r->cell), z = (int)floorf((f->z0 + ((float)j + 0.5f) * f->cell - r->z0) / r->cell);
-                    int one = 0, no = 0;
+                    int one = 0, no = 0, own = 0;
                     if (!pass || !l->ground) s_st[c] = 0;
                     if (x < 0 || z < 0 || x >= r->nx || z >= r->nz) continue;
                     for (h = r->head[z * r->nx + x]; h >= 0; h = r->e[h].next) {
@@ -785,11 +827,11 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
                         if (l->ground && !pass) {
                             if (k == FFK_GROUND && (!one || r->e[h].y > f->gy[c])) f->gy[c] = r->e[h].y, one = 1;
                         } else if (k == FFK_STAIR && t > FFL_KERB && t < FFD_LOW) no = 2;  // (the lower treads, also over a floor that goes on under them)
-                        else if (l->ground ? k == FFK_GROUND : k == FFK_FLOOR && s_p[s_patch[h]].L == n) one = 1;
+                        else if (l->ground ? k == FFK_GROUND : k == FFK_FLOOR && s_p[s_patch[h]].L == n) one = own = 1;
                         else if (fabsf(t) <= FFL_KERB) one |= k != FFK_STAIR;  // (a tread: as the nearest place beside it: the first one still has mist)
                         else if (t < FFD_LOW && k != FFK_LOOSE && !(k == FFK_FLOOR && s_p[s_patch[h]].L < 0)) no = 1;
                     }
-                    if (one && no < 2) s_st[c] = 1;
+                    if (one && no < 2) s_st[c] = own || !n || l->ground || f->out ? 1 : 6;  // (6: only at its height: FfdJoin)
                     else if (no) s_st[c] = 2;
                 }
             if (l->ground && !pass) {
@@ -797,9 +839,12 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
                 for (i = 0; i < f->nx * f->nz; ++i) s_st[i] = s_d[i] == 0.0f;
             }
         }
-        if (drawn && !l->ground) l->unseen = FfdSpread(f->vis, l->y, s_st, s_o, s_q);  // v3.93.1 MIST
+        if (n > 0 && !l->ground && !f->out) FfdJoin(f->nx, f->nz, s_st, s_q);  // v3.95.1 MIST
+        if (drawn && !l->ground) l->unseen = FfdSpread(f->vis, l->y, s_st, s_o, s_q, n > 0 && !f->out);  // v3.93.1 MIST
+        tight = drawn && !l->ground && !l->unseen && !f->out;
         for (i = 0; i < f->nx * f->nz; ++i)
-            if (s_st[i] == 1 || s_st[i] == 4) f->solid[(l->at + i) >> 3] |= 1 << ((l->at + i) & 7);
+            if (s_st[i] == 1 || s_st[i] == 4) f->solid[(l->at + i) >> 3] |= 1 << ((l->at + i) & 7), f->bed[(l->at + i) >> 3] |= 1 << ((l->at + i) & 7);
+            else if (drawn && FfvAt(f->vis, i, l->ground ? f->gy[i] : l->y, FFL_KERB, n ? FFL_KERB : FFD_BED)) f->bed[(l->at + i) >> 3] |= 1 << ((l->at + i) & 7);
         if (l->ground) memset(s_o, 0, sizeof s_o);
         else {
             FfdOpen(f, l, s_st, s_o, s_q, f->n == 1);
@@ -807,6 +852,9 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
                 if (s_st[i] == 4) s_st[i] = 1;
                 else if (!s_st[i] && s_o[i] == 3 && n > 0) s_st[i] = 2;  // (nothing there: past an upper floor's edge)
                 else if (s_st[i] == 2 && s_o[i] < 2) s_st[i] = s_o[i] ? 0 : 3, s_o[i] = s_o[i] ? 4 : 0;  // (a wall: the mist goes on up to it, and not into the stairwell behind it)
+                // v3.95.1 MIST: nor over anything else that lies behind an upper floor's walls. FFD_KEEP is for furniture, and FfdSpread knows what stands
+                // on the floor: the mist of 9:2's platform hung in the air 500 units past its rail
+                else if (!s_st[i] && s_o[i] < 2 && n > 0 && tight) s_st[i] = s_o[i] ? 0 : 3, s_o[i] = s_o[i] ? 4 : 0;
         }
         FfdFill(f->nx, f->nz, s_st, s_d, NULL);
         for (i = 0; i < f->nx * f->nz && !l->ends; ++i)
@@ -825,13 +873,24 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
             }  // (4: the wall's own cell, half of it is the other side)
         }
         if (all > (float)(f->nx * f->nz) - 0.5f) l->ends = 0, f->plain = f->n == 1 && !l->ground;  // (one level floor with walls all round it: a plane, as ever)
-        if (n > 0 && all * f->cell * f->cell < (f->L[n - 1].y - l->y < 300.0f && !l->ground ? FFD_LITTLEUP : FFD_LITTLE)) {  // so little of it: a white blob on a step: none
-            for (i = l->at; i < l->at + f->nx * f->nz; ++i) f->solid[i >> 3] &= ~(1 << (i & 7));
+        if (n > 0 && all * f->cell * f->cell < (f->L[n - 1].y - l->y < 300.0f && !l->ground ? tight ? FFD_LITTLEUP1 : FFD_LITTLEUP : tight ? FFD_LITTLE1 : FFD_LITTLE)) {  // so little of it: a white blob on a step: none
+            for (i = l->at; i < l->at + f->nx * f->nz; ++i) f->solid[i >> 3] &= ~(1 << (i & 7)), f->bed[i >> 3] &= ~(1 << (i & 7));
             for (i = 0; i < 512; ++i) s_p[i].L = s_p[i].L == n ? -1 : s_p[i].L > n ? s_p[i].L - 1 : s_p[i].L;
             for (--f->n, i = n--; i < f->n; ++i) f->L[i] = f->L[i + 1];
         }
     }
     return f->ok = 1;
+}
+static __forceinline int FfdBed(const FflField *f, const FfdLayer *l, float x, float z)  // v3.95.1 MIST: + half a cell round it (a cell counts by its middle)
+{
+    const float u = (x - f->x0) / f->cell, v = (z - f->z0) / f->cell;
+    int k;
+    for (k = 0; k < 4; ++k) {
+        const float a = u + (k & 1 ? 0.5f : -0.5f), b = v + (k & 2 ? 0.5f : -0.5f);
+        const int i = (int)a, j = (int)b, c = l->at + j * f->nx + i;
+        if (a > 0.0f && b > 0.0f && i < f->nx && j < f->nz && (f->bed[c >> 3] >> (c & 7) & 1)) return 1;
+    }
+    return 0;
 }
 static __forceinline int FfdSolid(const FflField *f, const FfdLayer *l, float x, float z)
 {

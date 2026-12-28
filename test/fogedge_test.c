@@ -379,6 +379,53 @@ static void TestWater(float p22, float p32)
     }
 }
 #endif
+#ifndef BEFORE
+// v3.95.1 MIST: the user's black strips (2:10 .. 2:12, 2:E): a corridor whose end wall leaves a gap on both sides, nothing behind it: no pixel with depth. The mist over the
+// corridor's floor stands before the gap as before the wall beside it: at the wall's two edges, row by row, over the floor's end. In a room of kFogSky and in one without a row
+static void TestGap(float p22, float p32)
+{
+    static const struct { unsigned stage, room; float wall; const char *name; } kR[3] = { { 2, 0x10, 2130, "2:10" }, { 2, 0x0E, 2130, "2:E" }, { 6, 0x0B, 2200, "6:B" } };
+    int r, den, i, x, y, k, real;
+    g_stC.n = 0, CmQuad(&g_stC, -300, -1500, 300, 1700, 0, 0);
+    CmWall(&g_stC, -300, -1500, -300, 1700, -500, 0), CmWall(&g_stC, 300, -1500, 300, 1700, -500, 0), CmWall(&g_stC, -300, 1700, 300, 1700, -500, 0);
+    g_mColl = (DWORD)(size_t)CmFile(&g_stC), g_stSkip = 0;
+    for (r = 0; r < 3; ++r) for (i = 0; i < 3; ++i) for (den = 0; den < FOGW_N; ++den) for (real = 0; real < 2; ++real) {  // (real: its own colour; else white)
+        const FogSkyT *const s = FogSkyOf(kR[r].stage, kR[r].room);
+        const float e[3] = { -60.0f + 60 * i, i == 1 ? -420.0f : -260.0f, -430 }, a[3] = { 0, 0, 1700 };
+        int most = 0, n = 0, mist = 0, sum = 0, q, c, lo[3], hi[3];
+        StCam(e, a);
+        for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+            const float u = (2 * (x + 0.5f) / W - 1) * ST_TAN * W / H, v = (2 * (y + 0.5f) / H - 1) * ST_TAN;
+            float d[3], t = 1e9f, q;
+            for (k = 0; k < 3; ++k) d[k] = u * g_stR[0][k] + v * g_stR[1][k] + g_stR[2][k];
+            q = ((d[0] > 0 ? 300 : -300) - e[0]) / d[0], t = q > 0 ? q : t, q = d[1] > 0 ? -e[1] / d[1] : 1e9f, t = q < t ? q : t, q = (1700 - e[2]) / d[2];
+            if (q > 0 && q < t) t = fabsf(e[0] + q * d[0]) < 110 ? q : 1e9f;
+            g_stCol[y][x] = 0, g_stW[y][x] = t;
+        }
+        memset(&g_fogEnd, 0, sizeof g_fogEnd);
+        if (s) g_fogEnd.w0 = s->w0, g_fogEnd.w1 = s->w1, g_fogEnd.k = g_fogEnd.dark = 1;
+#ifdef FFD_BED
+        g_fogEnd.hole = 1;
+#endif
+        g_stHoleW = s ? FOG_HOLE_ALL : kR[r].wall, g_mStage = kR[r].stage, g_mRoom = kR[r].room, g_mRoomN = 0;
+        CHECK(StFrame(FTY_LOW, den, 0, 300, 0.02f, real, p22, p32), "drawn");
+        g_mRoomN = 100, g_mStage = 3, g_mRoom = 1, g_stHoleW = FOG_HOLE_ALL;
+        for (y = 0; y < H; ++y) for (x = 1; x < W; ++x) {
+            const int g0 = g_stW[y][x - 1] > 1e8f, g1 = g_stW[y][x] > 1e8f;
+            const float w = g_stW[y][g0 ? x : x - 1], z = e[2] + w * (((2 * (x + 0.5f) / W - 1) * ST_TAN * W / H) * g_stR[0][2] + ((2 * (y + 0.5f) / H - 1) * ST_TAN) * g_stR[1][2] + g_stR[2][2]);
+            if (g0 == g1 || fabsf(z - 1700) > 25) continue;  // (the end wall's own edge, not the corridor's nearer sides)
+            q = g_fb[y][g0 ? x - 1 : x][0], c = g_fb[y][g0 ? x : x - 1][0], sum += abs(q - c);
+            for (k = -1; k < 2; ++k) if (y + k >= 0 && y + k < H) lo[k + 1] = hi[k + 1] = g_fb[y + k][g0 ? x : x - 1][0]; else lo[k + 1] = hi[k + 1] = c;  // (the wall a row higher and lower: the mist's steep upper edge)
+            k = max(q - max(max(hi[0], hi[1]), hi[2]), min(min(lo[0], lo[1]), lo[2]) - q);
+            most = max(most, k), mist = max(mist, g_fb[y][g0 ? x : x - 1][0]), ++n;
+        }
+        CHECK(n > 10 && mist > (real ? 12 : 40), "the gaps and the mist are in the picture (%d, %d)", n, mist);
+        printf("%-5s Low Mist %-6s view %d %-5s: the wall's edge to the gap beside it: %.1f levels in the mean, at most %d past the wall's own rows there (the wall at most %d)\n", kR[r].name, kFogWName[den], i, real ? "real" : "white", (float)sum / (n ? n : 1), most, mist);
+        CHECK(sum <= 3 * n && most <= 3, "%s, %s, view %d: a strip beside the wall, %.1f levels in the mean, at most %d", kR[r].name, kFogWName[den], i, (float)sum / (n ? n : 1), most);
+    }
+    memset(&g_fogEnd, 0, sizeof g_fogEnd), g_mColl = 0;
+}
+#endif
 int main(int argc, char **argv)
 {
     static float work[FOG_NOISE_N * FOG_NOISE_N];
@@ -402,7 +449,7 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "dust")) { TestDust(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.91.3 SKY: build_fogdust_test.cmd
 #ifndef BEFORE
-    if (argc == 2 && !strcmp(argv[1], "mist")) { TestBelow(p22, p32); if (!getenv("SAY")) TestWater(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.93.1 MIST: build_fogmist_test.cmd
+    if (argc == 2 && !strcmp(argv[1], "mist")) { TestGap(p22, p32); if (getenv("GAP")) return g_fail != 0; TestBelow(p22, p32); if (!getenv("SAY")) TestWater(p22, p32); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // v3.93.1 MIST: build_fogmist_test.cmd
     TestRooms();
     TestMistEnd(p22, p32);
     if (argc == 2) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // (x: these two alone)

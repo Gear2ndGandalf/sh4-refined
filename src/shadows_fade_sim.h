@@ -27,7 +27,14 @@
 #define SHF_CUTMOVE  400.0f   // a camera cut: the eye moved further than this in one picture ...
 #define SHF_CUTTURN  0.766f   // ... or turned by more than 40 degrees
 
-typedef struct { const void *src; int own; float len; union { unsigned char b[0x50]; float f[20]; int i[20]; } r; } ShfLight;  // src NULL: none; own: not in the room's list; r: the game's light record
+// v3.95.1 VANISH: the gaps of the game's lamp list: where no lamp's reach holds the figure and nothing shines from above, its nearest shadow lamp serves
+#define SHF_REACH    1.5f     // the game's own: a lamp reaches 1.5 x its range
+#ifndef SHF_GAP_DEG
+#define SHF_GAP_DEG  40.0f    // so far away the light would lie flat or come from below: it stands at least this high over the figure (degrees) ...
+#endif
+#define SHF_GAP_SOFT 600.0f   // ... from this far beyond the reach on; at the reach's end it is the lamp itself, so nothing jumps there
+
+typedef struct { const void *src; int own, gap; float len; union { unsigned char b[0x50]; float f[20]; int i[20]; } r; } ShfLight;  // src NULL: none; own: not in the room's list; r: the game's light record
 #define SHF_LDIR 4            // r.f: direction +10, place +20; r.i: type +30
 #define SHF_LPOS 8
 #define SHF_LTYPE 12
@@ -52,6 +59,7 @@ static int ShfSame(const ShfLight *a, const ShfLight *b)  // the same light one 
 {
     if (a->src != b->src) return 0;
     if (!a->src) return 1;
+    if (a->gap || b->gap) return 1;  // v3.95.1 VANISH: the same lamp, lifted a little more or less
     if (a->r.i[SHF_LTYPE] != b->r.i[SHF_LTYPE]) return 0;
     if (a->r.i[SHF_LTYPE] == 3) return ShfDist2(a->r.f + SHF_LPOS, b->r.f + SHF_LPOS) <= SHF_LMOVE * SHF_LMOVE;
     return a->r.f[SHF_LDIR] * b->r.f[SHF_LDIR] + a->r.f[SHF_LDIR + 1] * b->r.f[SHF_LDIR + 1] + a->r.f[SHF_LDIR + 2] * b->r.f[SHF_LDIR + 2] >= SHF_LTURN;
@@ -71,6 +79,18 @@ static int ShfIsCut(const float *v, const float *w)  // two views (the game's 4 
     }
     for (i = 0; i < 3; ++i) tr += (v[4 * i] * w[4 * i] + v[4 * i + 1] * w[4 * i + 1] + v[4 * i + 2] * w[4 * i + 2]) / sqrtf(q[0][i] * q[1][i]);
     return !(ShfDist2(e[0], e[1]) <= SHF_CUTMOVE * SHF_CUTMOVE) || !((tr - 1.0f) * 0.5f >= SHF_CUTTURN);
+}
+// v3.95.1 VANISH: where a lamp `beyond` its reach by so much stands for a figure at `at` (y points down). -> how far it was turned up, degrees
+static float ShfGapLift(const float at[3], const float lamp[3], float beyond, float out[3])
+{
+    const float x = lamp[0] - at[0], up = at[1] - lamp[1], z = lamp[2] - at[2], h = sqrtf(x * x + z * z), d = sqrtf(h * h + up * up);
+    const float e = atan2f(up, h), low = SHF_GAP_DEG * 0.01745329f;
+    float to = e;
+    memcpy(out, lamp, 12);
+    if (e < low) to = e + (low - e) * ShfEase(beyond / SHF_GAP_SOFT);
+    if (to <= e) return 0.0f;
+    out[0] = at[0] + (h > 0.01f ? x / h : 1.0f) * d * cosf(to), out[1] = at[1] - d * sinf(to), out[2] = at[2] + (h > 0.01f ? z / h : 0.0f) * d * cosf(to);
+    return (to - e) * 57.29578f;
 }
 static ShfFig *ShfFind(ShfTab *t, const void *who)  // its place, or a free one, or the one not drawn for the longest
 {

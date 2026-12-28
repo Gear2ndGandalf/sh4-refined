@@ -34,6 +34,11 @@ static const Site kShfUse[] = {
 static const DWORD g_shfOn1 = 0x424E86;
 static int g_drkCarryOut;     // dark.inc: v3.93.1 CHAIN: the lantern's own light pass lights this picture
 static int LanMarks(void);  // lantern.inc: figures are marked in the stencil
+typedef struct { float lamp[3], dist, reach, turned; } ShfGapSay;
+static void LanNoShadow(const BYTE *shadow, int which, int none, const ShfGapSay *gap);  // v3.95.1 VANISH: lantern.inc: the game has no shadow for the player here, for the log
+static int g_shfGapOn = 1;    // v3.95.1 VANISH: hidden [Shadows] GapLight
+static int g_shfMeant;        // ... lantern.inc LanPick settled this figure's light itself: "none" is meant then (Pitch Black, or the pass without the lamps' shadows)
+static __declspec(align(16)) BYTE g_shfGapL[0x50];  // the light the game's builder gets
 typedef struct {
     BYTE *shadow;             // the model's shadow record: +0 mesh, +4 matrices, +8 one matrix only
     float w;
@@ -70,7 +75,7 @@ static void ShfRoomSay(void)
 }
 static void ShfDie(const char *what)
 {
-    if (!g_shfOff) LogAnomaly("shadows", "%s: the shadows change their light at once for this session (the game's way)", what);
+    if (!g_shfOff) LogAnomaly("shadows", "%s: the shadows change their light at once for this session, and are gone where no lamp reaches (the game's way)", what);
     g_shfOff = 1, g_shfN = 0;
 }
 static void ShfPicture(void)  // the first figure of a picture: the clock, the room, the camera
@@ -107,6 +112,29 @@ static void ShfTake(ShfLight *l)  // the light the game (or the lantern) has jus
     l->src = p, l->own = (DWORD)(ULONG_PTR)p - SHF_ROOML >= 32u * 0xC0u, l->len = *(volatile float *)SHF_LEN;
     memcpy(l->r.b, p, sizeof l->r.b);
 }
+// v3.95.1 VANISH: the game found no light: no lamp's reach holds the figure and none shines from above. Rooms like 2:02 have such places between two lamps, and
+// the shadow was gone there. The room's nearest shadow lamp serves. A cutscene keeps what its makers set. The builder reads the light after our hook
+static int ShfGap(const float *at, ShfLight *l, ShfGapSay *say)
+{
+    const BYTE *best = NULL, *p = (const BYTE *)SHF_ROOML;
+    float d2 = 0.0f, r, len;
+    int i;
+    if (!g_shfGapOn || g_shfPhase == 1) return 0;
+    for (i = 0; i < 32; ++i, p += 0xC0) {
+        const float q = ShfDist2((const float *)p + SHF_LPOS, at);
+        if (!p[0xB8] || ((const int *)p)[SHF_LTYPE] != 3 || !(q >= 0.0f) || (best && q >= d2)) continue;
+        best = p, d2 = q;
+    }
+    if (!best) return 0;
+    r = SHF_REACH * *(const float *)(best + 0x38), len = *(const float *)(best + 0x54);
+    memset(l, 0, sizeof *l), l->src = best, l->gap = 1, l->len = fabsf(len) < 1e-4f ? 2000.0f : len;  // (0 is 2000, as the game does it)
+    memcpy(l->r.b, best, sizeof l->r.b);
+    memcpy(say->lamp, best + 4 * SHF_LPOS, 12), say->dist = sqrtf(d2), say->reach = r;
+    say->turned = ShfGapLift(at, say->lamp, say->dist - r, l->r.f + SHF_LPOS);
+    memcpy(g_shfGapL, l->r.b, sizeof g_shfGapL);
+    *(const void *volatile *)SHF_DEFL = g_shfGapL, *(volatile float *)SHF_LEN = l->len;
+    return 1;
+}
 static int ShfFigure(BYTE *shadow)  // 1 = kept for the composite; 0 = the game's own volume
 {
     const BYTE *const mesh = *(const BYTE *const *)shadow;
@@ -117,10 +145,16 @@ static int ShfFigure(BYTE *shadow)  // 1 = kept for the composite; 0 = the game'
     ShfKept *k;
     ShfFig *f;
     float w;
-    int two, ev;
+    int two, ev, none;
+    const int meant = g_shfMeant;
+    ShfGapSay say;
+    g_shfMeant = 0;
     if (*(const DWORD *)mesh != 0x0FC07000 || *(volatile int *)SHF_NOVOL) return 0;
     ShfPicture();
     ShfTake(&now);
+    none = !now.src && !meant;  // v3.95.1 VANISH
+    if (none && ShfGap(at, &now, &say)) LanNoShadow(shadow, 0, 1, &say);
+    else LanNoShadow(shadow, 0, none, NULL);
     f = ShfFind(&g_shfTab, shadow);
     two = ShfStep(f, shadow, mesh, at, g_shfTick, &now, f->tick == g_shfTick ? 0.0f : g_shfDt, (float)g_shfMs / 1000.0f, g_shfCut, &w, &ev);
     if (ev == SHF_EV_SNAP) ++g_shfSt.snaps;
@@ -137,7 +171,7 @@ static int ShfFigure(BYTE *shadow)  // 1 = kept for the composite; 0 = the game'
     memcpy(k->bone, *(void *const *)(shadow + 4), single ? 64u : 64u * (unsigned)bones);
     memcpy(k->work, (const void *)SHF_WORK, sizeof k->work);
     if (now.src) {  // the game's matrix step, for the figures behind it
-        *(const void *volatile *)SHF_LIGHT = now.src;
+        *(const void *volatile *)SHF_LIGHT = now.gap ? (const void *)g_shfGapL : now.src;
         ((int(__cdecl *)(void *))0x424A30)(shadow);
     }
     ++g_shfN;
@@ -146,7 +180,7 @@ static int ShfFigure(BYTE *shadow)  // 1 = kept for the composite; 0 = the game'
 static int __cdecl ShfVolume(BYTE *shadow)
 {
     int r = 0;
-    if (g_shfOff || g_shfIn || !g_shfMs) return 0;
+    if (g_shfOff || g_shfIn || !(g_shfMs || g_shfGapOn)) return 0;
     __try {
         r = ShfFigure(shadow);
     } __except (LhFaultSeen(GetExceptionInformation(), "a shadow's light change")) {
@@ -315,20 +349,21 @@ static void ShfInstall(void)  // after the composite's hook is in
     g_shfMs = GetPrivateProfileIntA("Shadows", "LightFade", SHF_MS_DEF, g_iniPath);
     if (g_shfMs < 0) g_shfMs = 0;
     if (g_shfMs > SHF_MS_MAX) g_shfMs = SHF_MS_MAX;
-    if (!g_shfMs) {
-        Log("shadows: [Shadows] LightFade=0: a shadow jumps when its light changes (the game's way)");
-        return;
-    }
+    g_shfGapOn = GetPrivateProfileIntA("Shadows", "GapLight", 1, g_iniPath) != 0;  // v3.95.1 VANISH
+    if (!g_shfMs) Log("shadows: [Shadows] LightFade=0: a shadow jumps when its light changes (the game's way)");
+    if (!g_shfGapOn) Log("shadows: [Shadows] GapLight=0: no shadow where no lamp of the room reaches (the game's way)");
+    if (!g_shfMs && !g_shfGapOn) return;
     for (k = 0; k < (int)(sizeof kShfUse / sizeof kShfUse[0]) && SiteOk(&kShfUse[k]); ++k) {}
     if (k < (int)(sizeof kShfUse / sizeof kShfUse[0]) || !SiteOk(&kShfSite)) {
-        LogAnomaly("shadows", "the volume code at %08lX is not the game's (another mod?): a shadow jumps when its light changes",
+        LogAnomaly("shadows", "the volume code at %08lX is not the game's (another mod?): a shadow jumps when its light changes, and is gone where no lamp reaches",
                    k < (int)(sizeof kShfUse / sizeof kShfUse[0]) ? kShfUse[k].va : kShfSite.va);
         return;
     }
     if (!PokeBranch(kShfSite.va, 0xE9, (const void *)hkShfVolume, 6)) {
-        LogAnomaly("shadows", "%08lX could not be written: a shadow jumps when its light changes", kShfSite.va);
+        LogAnomaly("shadows", "%08lX could not be written: a shadow jumps when its light changes, and is gone where no lamp reaches", kShfSite.va);
         return;
     }
     g_shfOn = 1;
-    Log("shadows: when a figure's shadow gets another light, the old shadow fades out and the new one in over %d ms (hook 00424E80)", g_shfMs);
+    if (g_shfGapOn) Log("shadows: where no lamp of the room reaches a figure, the nearest one throws its shadow (hook 00424E80)");
+    if (g_shfMs) Log("shadows: when a figure's shadow gets another light, the old shadow fades out and the new one in over %d ms (hook 00424E80)", g_shfMs);
 }

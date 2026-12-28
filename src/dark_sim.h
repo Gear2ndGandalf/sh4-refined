@@ -146,7 +146,7 @@ static float DsGlow(const DsLook *l, int own) { return own ? l->own : l->k; }
 
 // v3.91 b3: the light the player carries (the lantern): worked out once a picture by lantern.inc LanFrame, read by the rooms' shader and
 // the figures. It ADDS light at every step: colour x (1 - d^2 / r^2)^2. rgb holds strength and flicker already; on 0: there is none
-typedef struct { int on; float p[3], r, rgb[3]; } DsCarry;
+typedef struct { int on; float p[3], r, rgb[3], her; } DsCarry;  // v3.95.1 FRONT: her: its share on who carries it (0: DRB_SELF)
 // v3.91 PITCH: is it one we can draw (0: treated as none)
 static int DsCarryOk(const DsCarry *c)
 {

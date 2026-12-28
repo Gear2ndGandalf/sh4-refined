@@ -107,12 +107,52 @@ static void TestSeen(void)
     }
     F.out = 0;
 }
+// v3.95.1 MIST: an upper floor's mist lies over that floor and nowhere else (the user's 2:8 and 9:2)
+static void TestUpper(void)
+{
+    float x, z, most = 0;
+    int i;
+    F.out = 0;
+    // 2:8: a hall 12000 long (so cells of 64), a stair up of treads 80 deep, 40 high, a landing at -480; tops of things along the wall, at the height of a tread
+    Room(), M.n = 0, CmQuad(&C, -480, -6500, 420, 6100, 0, 0), MmQuad(&M, -480, -6500, 420, 6100, 0, 0);
+    for (i = 0; i < 11; ++i) CmQuad(&C, 32, -2680 + 80.0f * i, 379, -2600 + 80.0f * i, -40.0f * (i + 1), -40.0f * (i + 1)), MmQuad(&M, 32, -2680 + 80.0f * i, 379, -2600 + 80.0f * i, -40.0f * (i + 1), -40.0f * (i + 1));
+    CmQuad(&C, 32, -1800, 379, -1244, -480, -480), MmQuad(&M, 32, -1800, 379, -1244, -480, -480);
+    CmQuad(&C, 303, 640, 420, 1920, -310, -310), MmQuad(&M, 303, 640, 420, 1920, -310, -310), CmQuad(&C, 303, 3900, 420, 5070, -354, -354), MmQuad(&M, 303, 3900, 420, 5070, -354, -354);
+    MmQuad(&M, -70, -2680, 30, -1800, -700, -700);  // (the stair's side boards, up to over the landing)
+    CHECK(Seen() && F.stairs > 0, "treads of 80 in cells of %.0f are a stair (%d cells)", R.cell, F.stairs);
+    for (i = 0; i < F.n; ++i) for (z = 500; z < 5200 && F.L[i].y < -100; z += 50) most = fmaxf(most, FfdAt(&F, &F.L[i], 360, z, NULL));
+    CHECK(most == 0, "no mist in the air along the wall (%g)", most);
+    for (most = 0, i = 0; i < F.n; ++i) for (z = -2600; z < -1960 && F.L[i].y < -100; z += 40) most = fmaxf(most, FfdAt(&F, &F.L[i], 200, z, NULL));
+    CHECK(most < 0.2f, "none in pieces over the stair (%g)", most);
+    CHECK(K(-480, -20, -2300) == 0, "none on the boards beside the stair (%g)", K(-480, -20, -2300));
+    CHECK(Lay(-480) >= 0 && K(-480, 200, -1500) > 0.5f && K(0, -200, 0) == 1, "the landing (347 wide, its rims soft) and the hall have theirs (%g)", K(-480, 200, -1500));
+    // 9:2: a platform with rails as high as she is, 307 over a round hall, a stair up to it, its far end at the hall's wall
+    Room(), M.n = 0, CmQuad(&C, -2000, -1000, 2000, 3447, 0, 0), MmQuad(&M, -2000, -1000, 2000, 3447, 0, 0);
+    for (i = 0; i < 9; ++i) CmQuad(&C, -160, 1000 + 80.0f * i, 160, 1080 + 80.0f * i, -34.0f * (i + 1), -34.0f * (i + 1));
+    CmQuad(&C, -200, 1720, 200, 3447, -307, -307), MmQuad(&M, -200, 1720, 200, 3447, -307, -307);
+    CmWall(&C, -200, 1720, -200, 3447, -650, -307), CmWall(&C, 200, 1720, 200, 3447, -650, -307), CmWall(&C, -2000, 3447, 2000, 3447, -900, 0);
+    CHECK(Seen() && Lay(-307) >= 0 && K(-307, 0, 2600) > 0.95f, "the platform has its mist (%g)", K(-307, 0, 2600));
+    for (most = 0, x = 280; x < 1200; x += 40) for (z = 1500; z < 3900; z += 50) most = fmaxf(most, fmaxf(K(-307, x, z), K(-307, -x, z)));
+    CHECK(most == 0, "none in the air past its rails (%g)", most);
+    for (most = 0, x = -900; x < 900; x += 40) most = fmaxf(most, K(-307, x, 3560));
+    CHECK(most == 0, "nor behind the hall's wall (%g)", most);
+    // without rails: soft over the rim, and short
+    Room(), CmQuad(&C, -2000, -1000, 2000, 3447, 0, 0);
+    for (i = 0; i < 9; ++i) CmQuad(&C, -160, 1000 + 80.0f * i, 160, 1080 + 80.0f * i, -34.0f * (i + 1), -34.0f * (i + 1));
+    CmQuad(&C, -400, 1720, 400, 3447, -307, -307), M.n = 1, MmQuad(&M, -400, 1720, 400, 3447, -307, -307);
+    CHECK(Seen() && K(-307, 0, 2600) > 0.95f && K(-307, 480, 2600) == 0 && K(-307, 360, 2600) < 0.9f, "a rim without a rail (%g, %g)", K(-307, 360, 2600), K(-307, 480, 2600));
+    // a ledge that touches the gallery is part of it, one across the hall at its height is not
+    Room(), M.n = 0, CmQuad(&C, -900, -900, 900, 900, 0, 0), Stair(-150, 150, 100, 0, 16, 32, 50), CmQuad(&C, -900, 900, 900, 2600, -512, -512), CmQuad(&C, -900, 700, -500, 900, -540, -540), CmQuad(&C, 500, -900, 900, -600, -500, -500);
+    MmQuad(&M, -900, -900, 900, 900, 0, 0), MmQuad(&M, -900, 900, 900, 2600, -512, -512), MmQuad(&M, -900, 700, -500, 900, -540, -540), MmQuad(&M, 500, -900, 900, -600, -500, -500);
+    CHECK(Seen() && K(-512, -700, 840) > 0.7f && K(-512, 700, -750) == 0, "a ledge at the gallery, one across the hall (%g, %g)", K(-512, -700, 840), K(-512, 700, -750));
+}
 int main(void)
 {
     const float dt = 1.0f / 60.0f;
     const FflZone *z;
     int i, hz;
     TestSeen();  // v3.93.1 MIST
+    TestUpper();  // v3.95.1 MIST
     if (getenv("SEEN")) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
     // one level floor: her feet to the bit, whatever they are near it
     Room(), CmQuad(&C, -500, -500, 500, 500, 0.0095f, 0.0095f);

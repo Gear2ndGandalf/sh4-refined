@@ -943,8 +943,12 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
         DofRs(dev, 52 /*STENCILENABLE*/, 0);
     }
     if (end && holes && gr && gr->fld && gr->fldV && gr->fl.far_ > 0.0f && (lk->type == FTY_LOW || !lk->type)) parts = 2;  // v3.91.2 JOIN: Low Mist, Ground Fog: the things of the room, then the sky or the void with its own map
+    // v3.95.1 MIST: Low Mist in any closed room: a slice stands nowhere near its plan's depth there, so "no slice beyond the far wall" (FogSliceTest) left the gaps
+    // beside a wall black in the middle of the mist. They get what a wall in that place would get. (Under the open sky all as before)
+    if (g_fogEnd.hole && holes && gr && gr->fld && gr->fl.far_ > 0.0f && lk->type == FTY_LOW)
+        parts = 2, s_grV = *gr, s_grV.voidW = end ? FOG_HOLE_ALL : holeW, gr = &s_grV;
 again:
-    if (part && gr->fldV == gr->fld && s_sh.mist) FogSheetVoid(&s_sh, pl->n);
+    if (part && s_sh.mist && (gr->voidW > 0.0f || gr->fldV == gr->fld)) FogSheetVoid(&s_sh, pl->n, gr->voidW > 0.0f);
     else if (part) s_grV = *gr, s_grV.fld = gr->fldV, s_grV.sky = 1, gr = &s_grV;
     if (gr && (!part || gr->sky)) FogSheetMake(crv, gr, pl, -gr->vx / gr->vw, -gr->vy / gr->vh, (w - gr->vx) / gr->vw, (h - gr->vy) / gr->vh, lit != NULL, &s_sh);
     if (two) {  // v3.89 FB: the lamps' light on the nearest and on the farthest colour, once; each slice lies between
@@ -1011,7 +1015,7 @@ static void FogEndFrame(DWORD room, float k, int voidOk)
     static DWORD s_room;
     static float s_air;  // v3.93.1 MIST
     const FogSkyT *const s = k > 0.0f ? FogSkyOf(room >> 16, room & 0xFFFF) : NULL;
-    memset(&g_fogEnd, 0, sizeof g_fogEnd);
+    memset(&g_fogEnd, 0, sizeof g_fogEnd), g_fogEnd.hole = voidOk && !(s && s->w0 < s->w1);
     if (!s || (!(s->w0 < s->w1) && !voidOk)) return;
     __try {
         g_fogEnd.rgb = *(volatile DWORD *)0x13C5CBC & 0xFFFFFFu;

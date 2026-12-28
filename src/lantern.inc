@@ -1,7 +1,7 @@
 // ================================================================ v3.91 LANT: the lantern (Effects > Environment > Lantern, [ScreenEffects] Lantern)
-// A small flickering light at her hip while the Darkness is drawn. The rules: lantern_sim.h (test\lantern_sim_test.c); this file: her place and
+// A small flickering light before her (v3.95.1 FRONT; it was at her hip) while the Darkness is drawn. The rules: lantern_sim.h (test\lantern_sim_test.c); this file: her place and
 // build, the wall test, the shadow's three call sites, the row's hooks (test\lantern_test.c runs the game's own code with them).
-// In a cutscene (v3.91.2 LANT2): the same, at the hip of the figure that plays the player (LanLookScene).
+// In a cutscene (v3.91.2 LANT2): the same, before the figure that plays the player (LanLookScene).
 // LanFrame() fills g_drkCarry once a picture; the rooms' shader (dark.inc) and the figures (dark_body.inc) read it.
 //
 // The shadow. The game throws one shadow per figure, away from one light of its shadow list, in ModelDrawShadow 0x55C860 (ebx = the figure's model):
@@ -108,6 +108,22 @@ static const BYTE *LanFigure(void)  // v3.91.2 LANT2
     }
     return r;
 }
+// v3.95.1 FRONT: the joints of the others near her as they were drawn in the picture before: before her is where people and monsters stand, and a flame
+// inside one of them would put the whole room in its shadow. (dark_body.inc's calls round each figure come by here)
+#define LAN_SEEN 512
+static struct { LONG frame; int n; float p[LAN_SEEN][3]; } g_lanSeen = { -9 };
+static void LanSeen(const BYTE *m)
+{
+    const float *const b = *(const float *const *)(m + 0xC0);
+    const BYTE *const file = *(const BYTE *const *)(m + 0xB4);
+    int i, n;
+    if (g_lanSeen.frame != g_fxFrame) g_lanSeen.frame = g_fxFrame, g_lanSeen.n = 0;
+    if (!g_drkCarry.on || !g_lan.have || g_lan.eye || !b || !file || (n = DsI(file + 12)) > 128) return;
+    for (i = 0; i < n && g_lanSeen.n < LAN_SEEN; ++i) {
+        const float *const q = b + 16 * i + 12;
+        if (LanFin(q) && fabsf(q[0] - g_lan.feet[0]) < 250.0f && fabsf(q[2] - g_lan.feet[2]) < 250.0f && fabsf(q[1] - g_lan.feet[1] + g_lan.up) < 200.0f) memcpy(g_lanSeen.p[g_lanSeen.n++], q, 12);
+    }
+}
 static BYTE *LanHer(void) { return *(BYTE *const volatile *)(0x10A0F20 + 0x1B0); }
 static void LanLookScene(LanIn *in)  // v3.91.2 LANT2: where the scene's figure is, now
 {
@@ -132,7 +148,7 @@ static void LanLookScene(LanIn *in)  // v3.91.2 LANT2: where the scene's figure 
         if ((id != s_id || why != s_why) && LogQuota(&g_lanSceneQ, 80)) {
             const float x = in->look[0] - in->feet[0], y = in->look[1] - in->feet[1], z = in->look[2] - in->feet[2];
             if (why) LogV("lantern: cutscene %X, step %d: nobody carries it: %s", id, *(volatile int *)0x10774B4, why);
-            else LogV("lantern: cutscene %X: at the hip of the figure that plays the player (%X) at %.0f %.0f %.0f, %.0f from what the camera looks at", id, *(const int *)(g_lanFig + 0xF0),
+            else LogV("lantern: cutscene %X: before the figure that plays the player (%X) at %.0f %.0f %.0f, %.0f from what the camera looks at", id, *(const int *)(g_lanFig + 0xF0),
                       in->feet[0], in->feet[1], in->feet[2], sqrtf(x * x + y * y + z * z));
         }
         s_why = why;
@@ -200,16 +216,19 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
         }
         if (g_lanIn.live || !g_lan.have) s_scene ? LanLookScene(&g_lanIn) : LanLook(&g_lanIn);  // v3.91.2 LANT2
         g_drkCarrier = g_lanFig;
+        // v3.95.1 FRONT: in the first picture of a shot nobody knows yet where the others are; the second one sets the flame anew
+        g_lanIn.who = g_lanSeen.p, g_lanIn.whoN = g_lanIn.cut == 1 || g_lanIn.snap || g_fxFrame - g_lanSeen.frame > 2 ? 0 : g_lanSeen.n;
         LanStep(&g_lan, &g_lanIn, LanFree, NULL, &o);
-        if (g_lanIn.live) g_lanIn.cut = 0;
+        if (g_lanIn.live) g_lanIn.cut = g_lanIn.cut == 1 && s_scene ? 2 : 0;
         if (!o.on) return;
         g_drkCarry.on = 1, g_drkCarry.r = o.r;
         memcpy(g_drkCarry.p, o.p, 12), memcpy(g_drkCarry.rgb, o.rgb, 12);
+        g_drkCarry.her = g_lan.eye ? 0.0f : LAN_HER;  // v3.95.1 FRONT
         if (!g_lanS.said && g_lan.on >= 1.0f) {
             g_lanS.said = 1;
-            LogV("lantern: %s at %.0f %.0f %.0f (%s; head bone %.0f, hips %.0f apart: %.0f to the side, %.0f up, %.0f ahead, %.0f %% of the way free), reach %.0f",
-                 kLanName[g_lanIn.step], o.p[0], o.p[1], o.p[2], g_lan.eye ? "from the eye, Room 302" : "at her hip", g_lan.head, g_lan.hips, g_lan.side, g_lan.up,
-                 g_lan.ahead, 100.0f * g_lan.k, o.r);
+            LogV("lantern: %s at %.0f %.0f %.0f (%s; head bone %.0f, hips %.0f apart: %.0f to the side, %.0f up, %.0f ahead, %.0f %% of the way free%s), reach %.0f",
+                 kLanName[g_lanIn.step], o.p[0], o.p[1], o.p[2], g_lan.eye ? "from the eye, Room 302" : "before her", g_lan.head, g_lan.hips, g_lan.side, g_lan.up,
+                 g_lan.ahead, 100.0f * g_lan.k, g_lan.pick ? ", turned aside" : "", o.r);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_drkCarry.on = 0, g_lan.have = 0;  // v3.91.1: dark for this picture; the next one looks for her place anew
@@ -243,10 +262,31 @@ static void LanHand(const float p[3], float len)  // the light and the length to
     ((void(__cdecl *)(void *))0x424A20)(g_lanLight);
     ((void(__cdecl *)(float))0x4249D0)(len);
 }
+static int LanHeld(const BYTE *m, LanCap *c)  // v3.95.1 FRONT: what is in the hand: a rod through the model's box (a swing may pass through the flame)
+{
+    const BYTE *const file = m ? *(const BYTE *const *)(m + 0xB4) : NULL;
+    const float *b, *q;
+    float mid[3] = { 0, 0, 0 }, half[3];
+    int i, k, l = 0;
+    if ((ULONG_PTR)file < 0x10000 || !(b = *(const float *const *)(m + 0xC0)) || (i = DsI(file + 0x60)) <= 0) return 0;
+    q = (const float *)(file + i);
+    for (i = 0; i < 8; ++i) for (k = 0; k < 3; ++k) mid[k] += .125f * q[4 * i + k];
+    for (k = 0; k < 3; ++k) {
+        for (half[k] = 0.0f, i = 0; i < 8; ++i) if (fabsf(q[4 * i + k] - mid[k]) > half[k]) half[k] = fabsf(q[4 * i + k] - mid[k]);
+        if (half[k] > half[l]) l = k;
+    }
+    for (k = 0; k < 3; ++k) {
+        const float at = b[12 + k] + mid[0] * b[k] + mid[1] * b[4 + k] + mid[2] * b[8 + k];
+        c->a[k] = at - half[l] * b[4 * l + k], c->b[k] = at + half[l] * b[4 * l + k];
+    }
+    c->r = half[(l + 1) % 3] > half[(l + 2) % 3] ? half[(l + 1) % 3] : half[(l + 2) % 3];
+    c->r = c->r < 4.0f ? 8.0f : c->r < 16.0f ? c->r + 4.0f : 20.0f;
+    return LanFin(c->a) && LanFin(c->b) && half[l] < 200.0f;
+}
 static void LanFlame(float p[3])  // the lantern's place, clear of her limbs as they stand in this picture
 {
     static const struct { BYTE a, b; float r; } kCap[] = { { 8, 9, 40 }, { 5, 6, 30 }, { 2, 3, 30 }, { 6, 7, 28 }, { 3, 4, 28 }, { 19, 20, 22 }, { 14, 15, 22 }, { 20, 21, 20 }, { 15, 16, 20 } };
-    LanCap c[sizeof kCap / sizeof kCap[0]];
+    LanCap c[sizeof kCap / sizeof kCap[0] + 2];
     int n, i, k, q = 0;
     const float *const b = LanBones(g_lanFig ? g_lanFig : LanHer(), &n);  // v3.91.2 LANT2
     memcpy(p, g_drkCarry.p, 12);
@@ -258,6 +298,10 @@ static void LanFlame(float p[3])  // the lantern's place, clear of her limbs as 
         if (kCap[i].b == 21 || kCap[i].b == 16)  // the fingers go on past their bone
             for (k = 0; k < 3; ++k) c[q].b[k] += 1.5f * (c[q].b[k] - c[q].a[k]);
         ++q;
+    }
+    if (!g_lanFig) {  // v3.95.1 FRONT
+        q += LanHeld(*(const BYTE *const volatile *)(0x10A0F20 + 0x340), &c[q]);
+        q += LanHeld(EchoPeWeapon(), &c[q]);
     }
     LanClear(p, c, q, b + 16 * 8 + 12);
 }
@@ -318,12 +362,40 @@ static void LanMarksOut(void *dev)  // behind the composite, or at the end of a 
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
+// v3.95.1 VANISH: "her shadow was gone in some places": which place, and why. The game takes the nearest shadow lamp whose reach (1.5 x its range) holds her
+// feet, else the room's light from above; rooms like 2:02 have no light from above, and between two lamps nobody throws a shadow in
+// the stock game. With us the nearest lamp does (shadows_fade.inc ShfGap;
+// gap: which one, NULL: none). which 0: that choice; 1: the lantern's own pass could not take her down. One line where it begins, none for the same place again
+static void LanNoShadow(const BYTE *shadow, int which, int none, const ShfGapSay *gap)
+{
+    static struct { int none, said; DWORD room; float at[3]; } s_was[2] = { { 0, 0, 0xFFFFFFFFu }, { 0, 0, 0xFFFFFFFFu } };  // none: 1 a lamp serves, 2 nothing does
+    static volatile LONG s_q;
+    const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
+    const BYTE *const her = LanHer();
+    const float *const at = (const float *)0x10A0F60;
+    float x, y, z;
+    if (!her || shadow != her + 0xD4 || *(volatile int *)0xFD5C20 == 1) return;  // (play only)
+    if (!which && DrkPicture() && g_drkNow.pitch >= 0.5f) none = 0;  // (Pitch Black: the lamps are out, that is meant)
+    none = !none ? 0 : gap ? 1 : 2;
+    if (none == s_was[which].none) return;
+    s_was[which].none = none;
+    if (!none) return;
+    x = at[0] - s_was[which].at[0], y = at[1] - s_was[which].at[1], z = at[2] - s_was[which].at[2];
+    if (none == s_was[which].said && room == s_was[which].room && x * x + y * y + z * z < 500.0f * 500.0f) return;
+    s_was[which].said = none, s_was[which].room = room, memcpy(s_was[which].at, at, 12);
+    if (!LogQuota(&s_q, 40)) return;
+    if (which) LogV("shadows: room %lX:%02lX: at %.0f %.0f %.0f the player throws no shadow in the lantern's light: her figure could not be taken down", room >> 16, room & 0xFFFF, at[0], at[1], at[2]);
+    else if (gap) LogV("shadows: room %lX:%02lX: at %.0f %.0f %.0f no shadow lamp reaches the player (the game's own list): the nearest one throws the shadow, at %.0f %.0f %.0f, "
+                       "%.0f away, reach %.0f, turned up by %.0f degrees", room >> 16, room & 0xFFFF, at[0], at[1], at[2], gap->lamp[0], gap->lamp[1], gap->lamp[2], gap->dist, gap->reach, gap->turned);
+    else LogV("shadows: room %lX:%02lX: at %.0f %.0f %.0f the player throws no shadow: no shadow lamp of the room reaches here (the game's own list)%s", room >> 16, room & 0xFFFF, at[0], at[1], at[2],
+              LanSheCasts() ? "; the lantern throws one" : "");
+}
 static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 = the game's own choice
 {
     float p[3];
     LanLenBack();
     if (LpaOwed() && DrkPicture()) {  // v3.92 L6: the pass draws the lantern's shadows; this one is the lamps', and only where the game itself draws any
-        if (LanSheCasts() || !LanWho(model)) LpaFigure(model, LanWho(model), DrbPlace(model));  // v3.93.1 BODY: (was 12E73A0)
+        if (LanSheCasts() || !LanWho(model)) { const int ok = LpaFigure(model, LanWho(model), DrbPlace(model)); LanNoShadow(model + 0xD4, 1, !ok, NULL); }  /* v3.95.1 VANISH */  // v3.93.1 BODY: (was 12E73A0)
         if (LanReal() && g_drkNow.pitch < 0.5f) return 0;
         ((void(__cdecl *)(void *))0x424A20)(NULL);
         return 1;
@@ -354,6 +426,7 @@ static void __cdecl LanPick(const BYTE *model)  // 55C9DF
             LanShDie("a fault while a figure's shadow light was chosen");
         }
     }
+    g_shfMeant = r;  // v3.95.1 VANISH: ours, also where it is none
     if (!r) ((int(__cdecl *)(void))0x55D500)();
 }
 static const BYTE *__cdecl LanOpts(const BYTE *model)  // 55C8A3: her shadow with Realtime Shadow Off
@@ -490,12 +563,14 @@ static void LanRowSet(void)  // fxrows.inc: the Lantern row or the Darkness row 
     LanShApply();
     LpaApply();  // v3.92 L6
 }
+static void LsReadIni(void);  // v3.95.1 SOFT: lantern_soft.inc
 static void LanReadIni(int atInit)  // the start, and an edit of the ini outside the game (items.inc SpIniPoll)
 {
     int f = (int)GetPrivateProfileIntA("ScreenEffects", "LanternFlicker", 100, g_iniPath);
     g_lanFlick = f < 0 ? 0 : f > 100 ? 100 : f;
     g_lanShadow = GetPrivateProfileIntA("ScreenEffects", "LanternShadow", 1, g_iniPath) != 0;
     g_lpaOn = GetPrivateProfileIntA("ScreenEffects", "LanternPass", 0, g_iniPath) != 0;  // v3.92 L6
+    LsReadIni();  // v3.95.1 SOFT
     if (!atInit) FxrLanternShow();
     LanRowSet();
 }

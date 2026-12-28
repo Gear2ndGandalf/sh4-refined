@@ -64,7 +64,10 @@ static DsCarry g_lantern;
 static int g_marks, g_marksOff;  // v3.93.1 BODY: lantern.inc's part: here only counted
 static int LanWho(const BYTE *m) { (void)m; return 0; }
 static void LanMark(int spared) { g_marks += spared; }
+static void StwFigBefore(const BYTE *m) { (void)m; }  // v3.95.1 WALL2: walls_fig.inc
+static void StwFigAfter(void) {}
 static void LanMarkEnd(void) { ++g_marksOff; }
+static void LanSeen(const BYTE *m) { (void)m; }  // v3.95.1 FRONT
 static void LanFrame(void) { g_drkCarry = g_lantern; }
 
 // ---- the device

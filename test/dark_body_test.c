@@ -8,7 +8,7 @@ static int bad, n;
 static int Chk(int ok, int line, const char *what, const char *f, ...) { va_list a; ++n; if (ok || ++bad >= 30) return ok; printf("FAIL line %d: %s: ", line, what), va_start(a, f), vprintf(f, a), va_end(a), printf("\n"); return 0; }
 #define T(c, ...) Chk((c) != 0, __LINE__, #c, __VA_ARGS__)
 static float R(float a, float z) { return a + (z - a) * (float)rand() / RAND_MAX; }
-static DsLamp L(float x, float y, float z, float r, float s, int own) { DsLamp l; l.p[0] = x, l.p[1] = y, l.p[2] = z, l.r = r, l.s = s, l.own = own; return l; }
+static DsLamp L(float x, float y, float z, float r, float s, int own) { DsLamp l = { 0 }; memcpy(l.rgb, kDsCandleRgb, 12), l.p[0] = x, l.p[1] = y, l.p[2] = z, l.r = r, l.s = s, l.own = own; return l; }
 int main(void)
 {
     static const DsCarry none = { 0 };

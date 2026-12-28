@@ -106,7 +106,7 @@ static void DrbFigureOf(const DsLook *l, const DsLamp *lamp, int n, int first, i
     p[0] = feet[0], p[1] = feet[1] - DRB_MID, p[2] = feet[2];
     o->n = 0;
     o->f = DrbFactor(l, lamp, n, p);
-    k = DrbCarryPool(c, p) * (self ? DRB_SELF : 1.0f);
+    k = DrbCarryPool(c, p) * (self ? c->her > 0.0f ? c->her : DRB_SELF : 1.0f);  // v3.95.1 FRONT: + her
     if (DrbAim(c->p, c->r, c->rgb, k, p, &o->l[0])) o->n = 1, lit = k * DsMax3(c->rgb[0], c->rgb[1], c->rgb[2]);
     DrbFillOf(l, lamp, n, c, o->n, p, self, o->fill);  // v3.91.3 FILL
     for (i = first; pitch > 0.0f && i < first + count && i < n; ++i) {

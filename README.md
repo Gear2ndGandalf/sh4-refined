@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.95.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.95.1 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.95.0** lets a pack translate SH4 Refined's own menus.
+**v3.95.1** repairs what the last play showed.
 
-- **Menu Words:** Options > Interface > Menu Words offers English and every installed pack that brings a translation. It works together with any art pack and acts at once. The floating menu stays in English for now; no translation ships with this version.
-- **For translators:** a list of every text with its place and best length, and a short guide, in `SH4Refined\data\custom_example`. A half-finished translation works too.
+- **Lantern:** it hangs before you now, so your face is lit; the room stays as bright as it was. Its own shadows have slightly soft edges when Shadow Edge is on Soft.
+- **Shadows:** your shadow no longer vanishes in places that no lamp of the room reaches.
+- **Low Mist:** no more black strips beside walls, no more mist on walls, on steps or in the air beside a platform.
+- **See Through Walls:** the living red walls in the Subway World open too.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

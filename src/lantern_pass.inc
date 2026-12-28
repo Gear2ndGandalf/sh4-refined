@@ -249,6 +249,7 @@ static void LpaBufDrop(void)  // v3.93.1 PASS: they are DEFAULT: a Reset fails w
         if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: a buffer of an older Direct3D device was gone already: forgotten");
     }
 }
+static void LsDrop(void *dev);
 static void LpaDevDrop(void *dev)  // before a Reset, and when the pass goes out: nothing of ours stays with the device
 {
     const DWORD vs[2] = { g_lpaRes.vs, g_lpaRes.vsVol }, ps = g_lpaRes.ps;
@@ -257,6 +258,7 @@ static void LpaDevDrop(void *dev)  // before a Reset, and when the pass goes out
     LpaListDrop();
     LpaBufDrop(), g_lpaRes.noBuf = 0;
     g_lpaRes.dev = g_lpaRes.map = NULL, g_lpaRes.vs = g_lpaRes.vsVol = g_lpaRes.ps = 0;
+    LsDrop(same ? dev : NULL);  // v3.95.1 SOFT
     if (!same) return;  // (a new device: the old one took them along)
     if (map) ((Release_t)VT(map, VT_RELEASE))(map);
     if (vs[0]) ((SpSetDW_t)VT(dev, DRKV_DELETEVS))(dev, vs[0]);
@@ -440,6 +442,7 @@ static struct {
     float len;
     DWORD cam, off;                       // the game moves a figure's bones up to 3 units along the light before it makes the volume (against marks on the figure itself)
     Viewport8 vpWhole;
+    void *rt, *ds; int tried;                        // v3.95.1 SOFT: the game's target and depth buffer while ours is drawn into (ours to release)
     __declspec(align(16)) float work[LPA_BONES][16];
 } g_lpaKeep;
 static void LpaRs(void *dev, DWORD s, DWORD v) { const HRESULT hr = ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, s, v); if (FAILED(hr)) LpaNo(hr, "SetRenderState", "state %lu = %lu", s, v); }
@@ -489,9 +492,11 @@ static int LpaSave(void *dev)
     g_lpaKeep.vpWhole.w = (DWORD)*(volatile int *)0x5D524C, g_lpaKeep.vpWhole.h = (DWORD)*(volatile int *)0x5D5250;  // (as FxSave)
     return g_lpaKeep.saved = 1;
 }
+static int LsTargetBack(void *dev);
 static void LpaBack(void *dev)  // every way out: all as it was
 {
     int i;
+    LsTargetBack(dev);  // v3.95.1 SOFT (a fault while its target was set; else nothing)
     g_shfIn = 0;  // v3.91.3 JOIN
     if (g_lpaKeep.shadow) *(void **)(g_lpaKeep.shadow + 4) = g_lpaKeep.mtx, g_lpaKeep.shadow = NULL;
     if (!g_lpaKeep.saved) return;
@@ -578,13 +583,14 @@ static int LpaFlush(void *ctx, LpOut *o)  // a piece of the room's volume: what 
     }
     return 1;
 }
-static int LpaLight(void *dev, const LpaPart *q, const float p[3])  // one part once more. 0 = refused
+#include "lantern_soft.inc"  // v3.95.1 SOFT
+static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  // one part once more. 0 = refused. mask (v3.95.1 SOFT): into the soft edge's mask
 {
     const LpaDip_t dip = (LpaDip_t)VT(dev, LPAV_DIP);
     float c[11][4], l[4][4];
     HRESULT hr;
     int i, k;
-    if (!q->ni || q->faded == 2) return 1;
+    if (!q->ni || q->faded == 2 || (mask && q->rs[1])) return 1;  // (what can be seen through lies on something that is in the mask)
     memcpy(c, q->c, sizeof c);
     for (i = 0; i < 4; ++i) c[9][i] += LPA_NEARER * c[10][i];
     LpLightRows(q->w, p, g_drkCarry.r, l), l[3][0] = l[3][1] = l[3][2] = 1.0f, l[3][3] = 0.5f;
@@ -592,6 +598,7 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3])  // one part 
     for (i = 0; i < LPA_NRS; ++i) LpaRs(dev, kLpaPartRs[i], q->rs[i]);
     LpaRs(dev, 55 /*STENCILPASS*/, q->rs[1] ? 1 : 7);
     LpaRs(dev, 27, 1), LpaRs(dev, 19, q->rs[1] ? q->rs[2] : 2 /*ONE*/);
+    if (mask) LpaRs(dev, 55, 1), LpaRs(dev, 19, 1 /*ZERO*/), LpaRs(dev, 28, 0);
     for (i = 1; i < LPA_NTSS; ++i) if (FAILED(hr = ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, kLpaPartTss[i], q->tss[i]))) return LpaNo(hr, "SetTextureStageState", "stage 0, state %lu = %lu", kLpaPartTss[i], q->tss[i]);
     LpaTex(dev, 0, q->tex);
     if (FAILED(hr = ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, q->vb, q->stride))) return LpaNo(hr, "SetStreamSource", "a part's corners, %u bytes each", q->stride);
@@ -623,7 +630,7 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     LpOut o;
     LpCount n;
     HRESULT hr;
-    int i;
+    int i, soft;
     LanFlame(p);
     if (LanFree(NULL, g_drkCarry.p, p) < 1.0f) memcpy(p, g_drkCarry.p, 12);  // (moved out of her arm, but through a wall)
     if (!LpCamera(g_lpa.cam, eye, plane)) return 1;
@@ -646,10 +653,12 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     if (!i)  // (0 comes from LpaFlush, which has named its call already; else these words)
         return LpaNo(0, "LpVolume (no call of the device)", "%d flat pieces, %d triangles, %d sides, piece %d", n.facets, n.tris, n.sides, n.pieces);
     g_lpaSt.tris += 2 * n.tris + 2 * n.sides, g_lpaSt.sides += n.sides, g_lpaSt.facets += n.facets, g_lpaSt.pieces += n.pieces;
+    soft = LsSoft(dev, p);  // v3.95.1 SOFT: 0 also: Shadow Edge is Stock
     // the light
     FxBase(dev);
     LpaRs(dev, 7, 1), LpaRs(dev, 23, 7), LpaRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/), LpaRs(dev, 34, 0);
     LpaRs(dev, 52, 1), LpaRs(dev, 53, 1), LpaRs(dev, 54, 1), LpaRs(dev, 55, 1), LpaRs(dev, 56, 3 /*EQUAL*/), LpaRs(dev, 59, 0xFF);
+    if (soft) LpaRs(dev, 168, 7);  // (the alpha there says where the shadows lie)
     LpaTex(dev, 1, g_lpaRes.map), LpaTex(dev, 2, g_lpaRes.map);
     for (i = 0; i < 3; ++i) pc[0][i] = g_drkCarry.rgb[i] < 1.0f ? g_drkCarry.rgb[i] : 1.0f;
     pc[0][3] = 1.0f, memcpy(pc[1], white, 16);
@@ -657,7 +666,8 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vs))) return LpaNo(hr, "SetVertexShader", "the light's, %lX", g_lpaRes.vs);
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_lpaRes.ps))) return LpaNo(hr, "SetPixelShader", "the light's, %lX", g_lpaRes.ps);
     // the last part first, and an opaque one marks its pixels: where two lie in the same place only the one that is seen gets the light, once
-    for (i = g_lpa.n - 1; i >= 0; --i) if (!LpaLight(dev, &g_lpaPart[i], p)) return 0;
+    for (i = g_lpa.n - 1; i >= 0; --i) if (!LpaLight(dev, &g_lpaPart[i], p, 0)) return 0;
+    if (soft && !LsAdd(dev)) return 0;
     return !g_lpaNo.call;  // (a state or a picture that was refused on the way)
 }
 static void LpaPass(void)

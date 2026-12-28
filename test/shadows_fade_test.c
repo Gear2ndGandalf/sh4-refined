@@ -892,6 +892,97 @@ static void DarkSet(int level, float lx, float ly, float lz, int real)
     LanShApply();
     CK(g_lanShIn == 7 && LanReal() == real, "the lantern's shadow sites are in (%d), the game's own shadows: %d", g_lanShIn, LanReal());
 }
+// v3.95.1 VANISH: between the reaches of two lamps the game has no light for a shadow; the nearest lamp of the room throws it, and one line says where
+static int Said(const char *f, const char *what)
+{
+    char b[8192];
+    FILE *h;
+    size_t n;
+    int k = 0;
+    const char *p = b;
+    fflush(g_log), h = fopen(f, "rb");
+    if (!h) return -1;
+    n = fread(b, 1, sizeof b - 1, h), b[n] = 0, fclose(h);
+    while ((p = strstr(p, what)) != NULL) ++k, ++p;
+    return k;
+}
+static int Shaded(void) { int i, n = 0; for (i = 0; i < W * H; ++i) n += (int)(g_sky[i] >> 8 & 255) - Lum(i) > 20; return n; }
+static int Darkest(void) { int i, n = 0; for (i = 0; i < W * H; ++i) if (g_sky[i] >> 8 & 255) { const int d = 1000 - 1000 * Lum(i) / (int)(g_sky[i] >> 8 & 255); n = d > n ? d : n; } return n; }
+static int Off(const BYTE *a) { int i, n = 0; for (i = 0; i < W * H; ++i) n += abs(Lum(i) - a[i]) > 20; return n; }
+static void TestNoLamp(void)
+{
+    static const char f[] = "out\\shf\\nolamp.txt", kNear[] = "the nearest one throws the shadow", kNone[] = "throws no shadow: no shadow lamp";
+    static BYTE in[WMAX * HMAX];
+    const float dist = sqrtf(LX * LX + (LY + 170) * (LY + 170) + 220 * 220), edge = dist / 1.5f;
+    FILE *const was = g_log;
+    const int level = g_logLevel;
+    int i, with, k, dark;
+    g_log = fopen(f, "wb"), g_logLevel = 2;
+    CK(g_log != NULL, "a log");
+    if (!g_log) { g_log = was; return; }
+    for (i = 0; i < 32; ++i) LampOff(i);
+    Edge(1, 85), g_dark = 0, g_figs = 1, g_hide = 0, Model(0, 0, 300), Model(1, 0, 300), Camera(0, -560, -190, 0, 0.72f), D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+    F(0x10A0F60)[0] = 0, F(0x10A0F60)[1] = 0, F(0x10A0F60)[2] = 300;
+    LampAt(0, -LX, LY, 520, edge + 1), Scene(), Settle(), Run(60, 60), with = Shaded(), dark = Darkest(), Keep(in);
+    CK(with > 100 && !Said(f, kNear) && !Said(f, kNone), "a lamp reaches her: a shadow (%d), no line", with);
+    LampAt(0, -LX, LY, 520, edge - 1), Run(60, 1);
+    CK(Off(in) <= 2, "one step out of its reach the picture is the same (%d pixels differ)", Off(in));
+    Run(60, 60);
+    CK(Off(in) <= 2 && Darkest() <= dark, "... and stays so, no darker (%d, %d of %d)", Off(in), Darkest(), dark);
+    LampAt(0, -LX, LY, 520, 100), Run(60, 60);  // far beyond its reach
+    CK(Shaded() > with / 3 && Darkest() <= dark, "no lamp reaches her: the nearest one's shadow (%d of %d), as dark as inside (%d, %d)", Shaded(), with, Darkest(), dark);
+    CK(Said(f, kNear) == 1, "one line however long she stays (%d)", Said(f, kNear));
+    LampAt(0, -LX, LY, 520, 1000), Run(60, 60), LampAt(0, -LX, LY, 520, 300), Run(60, 60);
+    CK(Said(f, kNear) == 1, "in and out at the same place: not said again (%d)", Said(f, kNear));
+    // the nearest one, whichever slot; a light of another kind or an empty slot is none
+    LampAt(0, -LX, LY, 520, 1000), Run(60, 60), Keep(in);
+    LampAt(0, -3000, LY, 520, 100), LampAt(5, -LX, LY, 520, edge - 1), LampAt(6, -10, -500, 300, 1), D(0x12E5A80 + 0xC0 * 6 + 0x30) = 6, Run(60, 60);
+    CK(Off(in) <= 2, "the nearest shadow lamp, not the first (%d)", Off(in));
+    LampOff(5), LampOff(6);
+    // who else: a figure that is not the player (as before: no line)
+    D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[1], F(0x10A0F60)[0] = 3000;
+    LampAt(0, -LX, LY, 520, 1000), Run(60, 60), LampAt(0, -LX, LY, 520, 300), Run(60, 60);
+    CK(Shaded() > with / 3 && Said(f, kNear) == 1, "somebody else gets one too (%d), nothing said (%d)", Shaded(), Said(f, kNear));
+    D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+    // what stays without: a cutscene, a room without a lamp, Pitch Black, a lit room with a light from above
+    D(0xFD5C20) = 1, Run(60, 60), k = Shaded(), D(0xFD5C20) = 0;
+    CK(k == 0, "a cutscene keeps its own lights (%d)", k);
+    LampOff(0), Run(60, 60);
+    CK(Shaded() == 0 && Said(f, kNone) == 1, "a room without a shadow lamp: none (%d), said (%d)", Shaded(), Said(f, kNone));
+    LampAt(0, -LX, LY, 520, 300), DarkSet(DS_PITCH, 9000, -149, 9000, 1), g_drkCarry.on = 0, Run(60, 60), k = Shaded();
+    CK(k == 0, "Pitch Black: the lamps are out (%d)", k);
+    // Darkness between Low and Ultra with the light pass at work: the lamps' composite is the game's, in the gap as beside it
+    DarkSet(DS_HIGH, 9000, -149, 9000, 1), D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[1], g_drkCarryOut = 1;
+    LampAt(0, -LX, LY, 520, 1000), Run(60, 60), k = Shaded(), dark = Darkest(), LampAt(0, -LX, LY, 520, 300), Run(60, 60);
+    CK(k > 100 && Shaded() > k / 3 && Darkest() <= dark && Darkest() > dark - 20, "High, beside the pass: a shadow in the gap (%d of %d), as dark (%d of %d)", Shaded(), k, Darkest(), dark);
+    g_drkCarryOut = 0;
+    D(0x10A0F20 + 0x1B0) = 0, g_drkCarry.on = 0, g_lanStep = 0, g_drkLevel = g_drkTo = DS_OFF, g_drkIn = 0, g_dark = 0, memset(&g_drkNow, 0, sizeof g_drkNow), LanShApply();
+    D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+#ifdef SHF_GAP_DEG
+    LampAt(0, -LX, LY, 520, 1000), Run(60, 60), g_shfGapOn = 0, LampAt(0, -LX, LY, 520, 300), Run(60, 60);
+    CK(Shaded() == 0, "GapLight=0: the game's gaps (%d)", Shaded());
+    g_shfGapOn = 1, g_shfMs = 0, Run(60, 1);
+    CK(Shaded() > with / 3, "LightFade=0: at once (%d)", Shaded());
+    g_shfMs = SHF_MS_DEF;
+    {   // the lift: at the reach's end nothing, from SHF_GAP_SOFT on the full height, the side and the distance the lamp's own
+        static const float at[3] = { 100, -50, 200 };
+        static const float to[5][3] = { { 3100, -350, 200 }, { 100, 900, -4000 }, { -700, -500, 900 }, { 160, -2400, 240 }, { 100, 400, 200 } };
+        int n;
+        for (n = 0; n < 5; ++n) {
+            float o[3], last = 0, j, big = 0, e = 0;
+            CK(ShfGapLift(at, to[n], 0, o) == 0 && !memcmp(o, to[n], 12), "lamp %d: at the edge its own place", n);
+            for (j = 0; j <= 900; j += 10) {
+                const float t = ShfGapLift(at, to[n], j, o), h = sqrtf((o[0] - at[0]) * (o[0] - at[0]) + (o[2] - at[2]) * (o[2] - at[2]));
+                big = t - last > big ? t - last : big, last = t, e = atan2f(at[1] - o[1], h) * 57.29578f;
+                if (fabsf(sqrtf(ShfDist2(o, at)) - sqrtf(ShfDist2(to[n], at))) > 1 || (n < 3 && fabsf((o[0] - at[0]) * (to[n][2] - at[2]) - (o[2] - at[2]) * (to[n][0] - at[0])) > 1e-3f * ShfDist2(to[n], at))) big = 999;
+            }
+            CK(big < 4 && e > SHF_GAP_DEG - .1f, "lamp %d: turned up by %.1f, at most %.1f in 10 units; it stands %.1f high", n, last, big, e);
+        }
+        { float o[3]; CK(ShfGapLift(at, to[3], 900, o) == 0 && !memcmp(o, to[3], 12), "a high lamp is left alone"); }
+    }
+#endif
+    D(0x10A0F20 + 0x1B0) = 0, fclose(g_log), g_log = was, g_logLevel = level, F(0x10A0F60)[0] = F(0x10A0F60)[2] = 0;
+}
 static void FigPixels(void)  // where a figure is to be seen
 {
     static DWORD with[WMAX * HMAX];
@@ -1031,6 +1122,7 @@ int main(int argc, char **argv)
     if (argc > 3 && !strcmp(argv[2], "cost")) return Cost(argv[3]), 0;
     TestJump();
     TestS1();
+    TestNoLamp();  // v3.95.1 VANISH
     TestFigures(NULL);  // v3.93.1 BODY
     printf("shadows_fade_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;

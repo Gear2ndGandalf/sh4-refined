@@ -208,6 +208,46 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
     }
     for (j = 0; j < na; ++j) r->pit |= A[j].low && A[j].b == r->wf && !(g->fl.open >= 1.0f);
 }
+// v3.95.1 MIST: the view depth at which a ray leaves the last floor it passes over, no higher than the mist (0: it passes over none). A pixel with nothing behind it
+// (the gap between a car and the end wall of 2:10) gets what a wall there would get: all that lies over the floor in front of it, nothing of what is past its edge
+static float FogFieldLeave(const FogGroundT *g, float xr, float yr, const FogRayT *r)
+{
+    const FflField *const f = g->fld;
+    const float mx = xr * g->dx[0][0] + yr * g->dx[0][1] + g->dx[0][2], mz = xr * g->dx[1][0] + yr * g->dx[1][1] + g->dx[1][2], m = r->m;
+    const float per = sqrtf(mx * mx + mz * mz), H = g->fl.H, cell = per > 1e-6f ? f->cell / per : 1e9f;
+    float best = 0.0f;
+    int i, j, c;
+    for (i = 0; i < f->n; ++i) {
+        const FfdLayer *const l = &f->L[i];
+        const float h0 = FogFieldY(g, l) - g->c, hT = l->ground ? l->lo - g->c : h0;
+        float a, b, w, st;
+        if (m > 1e-6f) a = hT > H ? (hT - H) / m : 0.0f, b = h0 / m;
+        else if (m < -1e-6f) a = h0 < 0.0f ? h0 / m : 0.0f, b = (H - h0) / -m;
+        else a = 0.0f, b = h0 > 0.0f && hT < H ? FOG_FLD_FAR * g->s : 0.0f;
+        for (c = 0; c < 2; ++c) {  // (no farther than the map)
+            const float e = c ? g->ex[1] - f->z0 : g->ex[0] - f->x0, v = c ? mz : mx, L = (float)(c ? f->nz : f->nx) * f->cell;
+            if (fabsf(v) > 1e-6f) {
+                const float p = -e / v, q = (L - e) / v;
+                a = a > (p < q ? p : q) ? a : p < q ? p : q, b = b < (p < q ? q : p) ? b : p < q ? q : p;
+            } else if (e < 0.0f || e > L) b = -1.0f;
+        }
+        a = a > best ? a : best;
+        if (!(a < b)) continue;
+        st = (b - a) / 32.0f, st = st > 0.5f * cell ? st : 0.5f * cell;
+        for (w = b * 0.9999f; w > a; w -= st) {
+            float y;
+            if (l->ground && (FfdAt(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz, &y), y = y - g->c - m * w, y < -1.0f || y > H)) continue;
+            if (!FfdBed(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz)) continue;
+            for (j = 0; j < 4 && w < b * 0.999f; ++j) {  // (nearer to the edge)
+                st *= 0.5f;
+                if (w + st < b && FfdBed(f, l, g->ex[0] + (w + st) * mx, g->ex[1] + (w + st) * mz)) w += st;
+            }
+            best = w;
+            break;
+        }
+    }
+    return best;
+}
 // what the map's layers hide at view depth w (the table)
 static __forceinline float FogFieldHide(const FogGroundT *g, const FogRayT *r, float w)
 {

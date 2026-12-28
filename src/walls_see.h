@@ -6,6 +6,7 @@
 #define WALLS_SEE_H
 #include <math.h>
 #include <string.h>
+#include <xmmintrin.h>
 
 typedef struct { float a[3], u[3], v[3]; int id; } SeeTri;          // a corner and the two sides from it; its place in the lists (the tree moves it)
 typedef struct { float lo[3]; int at; float hi[3]; int n; } SeeNode;  // n > 0: triangles at .. at + n - 1; n = 0: the nodes at and at + 1
@@ -70,6 +71,28 @@ static int SeeSplit(SeeMesh *m)  // one node; the triangles it looked at (0: all
     m->todo[m->top++] = l->n < r->n ? d->at + 1 : d->at, m->todo[m->top++] = l->n < r->n ? d->at : d->at + 1;
     return n;
 }
+// v3.95.1 WALL2: a triangle's box, four numbers at once (the walls that are a figure move in every picture); the fourth means nothing
+static void SeeTriBox(const SeeTri *t, __m128 *lo, __m128 *hi)
+{
+    const __m128 a = _mm_setr_ps(t->a[0], t->a[1], t->a[2], 0.0f), b = _mm_add_ps(a, _mm_setr_ps(t->u[0], t->u[1], t->u[2], 0.0f)), c = _mm_add_ps(a, _mm_setr_ps(t->v[0], t->v[1], t->v[2], 0.0f));
+    *lo = _mm_min_ps(*lo, _mm_min_ps(a, _mm_min_ps(b, c))), *hi = _mm_max_ps(*hi, _mm_max_ps(a, _mm_max_ps(b, c)));
+}
+static void SeeTake3(float *o, __m128 v) { _mm_store_ss(o, v), _mm_store_ss(o + 1, _mm_shuffle_ps(v, v, 1)), _mm_store_ss(o + 2, _mm_shuffle_ps(v, v, 2)); }
+static void SeeRefit(SeeMesh *m)  // the triangles have moved a little: the same tree, its boxes anew (a node's two parts always come behind it)
+{
+    int i, j;
+    for (i = m->nn - 1; i >= 0; --i) {
+        SeeNode *const d = &m->node[i];
+        __m128 lo = _mm_set1_ps(1e30f), hi = _mm_set1_ps(-1e30f);
+        if (d->n) for (j = d->at; j < d->at + d->n; ++j) SeeTriBox(&m->tri[j], &lo, &hi);
+        else {
+            const SeeNode *const l = &m->node[d->at];
+            lo = _mm_min_ps(_mm_setr_ps(l[0].lo[0], l[0].lo[1], l[0].lo[2], 0.0f), _mm_setr_ps(l[1].lo[0], l[1].lo[1], l[1].lo[2], 0.0f));
+            hi = _mm_max_ps(_mm_setr_ps(l[0].hi[0], l[0].hi[1], l[0].hi[2], 0.0f), _mm_setr_ps(l[1].hi[0], l[1].hi[1], l[1].hi[2], 0.0f));
+        }
+        SeeTake3(d->lo, lo), SeeTake3(d->hi, hi);
+    }
+}
 enum { SEE_BAG = 32 };
 typedef struct { int n; unsigned short id[SEE_BAG]; } SeeBag;  // the groups on a line, each once
 static void SeePut(SeeBag *b, int id) { int i; for (i = 0; i < b->n; ++i) if (b->id[i] == id) return; if (b->n < SEE_BAG) b->id[b->n++] = (unsigned short)id; }
@@ -77,19 +100,20 @@ static void SeePut(SeeBag *b, int id) { int i; for (i = 0; i < b->n; ++i) if (b-
 // (of: the group of each triangle, NULL: all are group one)
 static int SeeRayBag(const SeeMesh *m, const float *p, const float *d, float t0, float t1, int any, float *t, SeeBag *bag, const unsigned short *of, int one)
 {
-    float inv[3];
+    static const __declspec(align(16)) unsigned kThree[4] = { ~0u, ~0u, ~0u, 0 };
+    const __m128 three = _mm_load_ps((const float *)kThree), at4 = _mm_setr_ps(p[0], p[1], p[2], 0.0f);
+    __m128 inv;
     int stack[SEE_STACK], top = 0, k, hit = -1;
     if (m->nn < 1) return -1;
-    for (k = 0; k < 3; ++k) inv[k] = 1.0f / (fabsf(d[k]) > 1e-12f ? d[k] : 1e-12f);
+    inv = _mm_setr_ps(1.0f / (fabsf(d[0]) > 1e-12f ? d[0] : 1e-12f), 1.0f / (fabsf(d[1]) > 1e-12f ? d[1] : 1e-12f), 1.0f / (fabsf(d[2]) > 1e-12f ? d[2] : 1e-12f), 0.0f);
     stack[top++] = 0;
     while (top) {
         const SeeNode *const n = &m->node[stack[--top]];
-        float a = t0, b = t1;
-        for (k = 0; k < 3; ++k) {
-            const float x = (n->lo[k] - p[k]) * inv[k], y = (n->hi[k] - p[k]) * inv[k], lo = x < y ? x : y, hi = x < y ? y : x;
-            if (lo > a) a = lo;
-            if (hi < b) b = hi;
-        }
+        // (v3.95.1 WALL2: the three axes at once, the same sums; the whole numbers behind lo and hi are taken out first)
+        const __m128 x = _mm_mul_ps(_mm_sub_ps(_mm_and_ps(_mm_loadu_ps(n->lo), three), at4), inv), y = _mm_mul_ps(_mm_sub_ps(_mm_and_ps(_mm_loadu_ps(n->hi), three), at4), inv);
+        const __m128 lo = _mm_min_ps(x, y), hi = _mm_max_ps(x, y);
+        const float a = _mm_cvtss_f32(_mm_max_ss(_mm_max_ss(lo, _mm_shuffle_ps(lo, lo, 1)), _mm_max_ss(_mm_shuffle_ps(lo, lo, 2), _mm_set_ss(t0))));
+        const float b = _mm_cvtss_f32(_mm_min_ss(_mm_min_ss(hi, _mm_shuffle_ps(hi, hi, 1)), _mm_min_ss(_mm_shuffle_ps(hi, hi, 2), _mm_set_ss(t1))));
         if (a > b * 1.00001f + 1e-4f) continue;
         if (n->n) {
             int i;
@@ -128,17 +152,27 @@ static int SeeRay(const SeeMesh *m, const float *p, const float *d, float t0, fl
 // A thing that is drawn with a matrix of its own (a door, a crate, a train) is a mesh in its own space.
 enum { SEE_INST = 48 };
 typedef struct { const SeeMesh *m; float lo[3], hi[3], in[12]; int id; } SeeInst;  // its box in the world; in: from the world to its own space (three rows of four); id: its group
-typedef struct { SeeMesh room; SeeInst inst[SEE_INST]; int ni; const unsigned short *of; } SeeWorld;  // of: the group of each of the room's triangles (NULL: 0)
+typedef struct { SeeMesh room; SeeInst inst[SEE_INST]; int ni; const unsigned short *of; const SeeMesh *fig; const unsigned short *figOf; } SeeWorld;  // of: the group of each of the room's triangles (NULL: 0); v3.95.1 WALL2: fig: walls that are a figure (walls_fig.h; NULL: none)
 static void SeeInto(const float *in, const float *p, float w, float *o) { int k; for (k = 0; k < 3; ++k) o[k] = in[4 * k] * p[0] + in[4 * k + 1] * p[1] + in[4 * k + 2] * p[2] + in[4 * k + 3] * w; }
 static void SeeNormal(const SeeTri *q, float *n) { n[0] = q->u[1] * q->v[2] - q->u[2] * q->v[1], n[1] = q->u[2] * q->v[0] - q->u[0] * q->v[2], n[2] = q->u[0] * q->v[1] - q->u[1] * q->v[0]; }
 // the nearest surface on p + t d, t0 < t < t1 (any = 1: some surface). *t, and its group if id is there. 0 = none
 static int SeeCast(const SeeWorld *w, const float *p, const float *d, float t0, float t1, int any, float *t, int *id)
 {
-    int i, k, got = 0, tri = SeeRay(&w->room, p, d, t0, t1, any, t);
+    int i, k, got = 0, tri;
+    if (any && w->fig && SeeRay(w->fig, p, d, t0, t1, 1, t) >= 0 && !id) return 1;  // (v3.95.1 WALL2: where walls are a figure, they are what stands in the way)
+    tri = SeeRay(&w->room, p, d, t0, t1, any, t);
     if (tri >= 0) {
         got = 1, t1 = *t;
         if (id) *id = w->of ? w->of[w->room.tri[tri].id] : 0;
         if (any) return 1;
+    }
+    if (w->fig && !(any && !id)) {
+        float at;
+        if ((tri = SeeRay(w->fig, p, d, t0, t1, any, &at)) >= 0) {
+            got = 1, *t = t1 = at;
+            if (id) *id = w->figOf[w->fig->tri[tri].id];
+            if (any) return 1;
+        }
     }
     for (i = 0; i < w->ni; ++i) {
         const SeeInst *const o = &w->inst[i];
@@ -162,6 +196,7 @@ static void SeeAll(const SeeWorld *w, const float *p, const float *d, float t0, 
     int i, k;
     float at;
     SeeRayBag(&w->room, p, d, t0, t1, 0, &at, bag, w->of, 0);
+    if (w->fig) SeeRayBag(w->fig, p, d, t0, t1, 0, &at, bag, w->figOf, 0);
     for (i = 0; i < w->ni; ++i) {
         const SeeInst *const o = &w->inst[i];
         float a = t0, b = t1, q[3], e[3];

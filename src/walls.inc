@@ -27,6 +27,7 @@
 static int DrkRoomStands(void);  // dark.inc
 static void StlFrame(void *dev, int act, int look), StlFree(void);  // v3.91.3 WALL: walls_layer.inc
 static int g_stlOn;
+static HRESULT(__stdcall *g_stwFigDip)(const BYTE *part, void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims);  // v3.95.1 WALL2: walls_fig.inc; screenfx.inc hkGvDip asks it
 
 static volatile LONG g_stwMode = STW_WIDE;  // the row
 static LONG g_stwSnapMode = STW_WIDE;       // as Options opened
@@ -336,6 +337,7 @@ static int StwDevReady(void *dev)  // 1 = this device can do it
         g_stwDev = dev, g_stwDevOk = 1;
         StwTexFree();
         StwSplitsFree();
+        StwFigIbFree();  // v3.95.1 WALL2
         StlFree();  // v3.91.3 WALL
     }
     if (!g_stwDevOk) return 0;
@@ -458,40 +460,16 @@ static void StwDrawBack(void *dev)  // every way out: all as the game had it
         g_stwKeep.ib = NULL;
     }
 }
-// 1 = the part is drawn (or nothing of it is left), 0 = the game's own draw of the whole part: nothing of ours yet, or the device refused one of our
-// pieces (what is drawn already is drawn over at the same depth; no piece is ever missing)
-static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims)
+// What stays of a part's groups (their levels: g_stwWorld.now_), from our sorted list; the rest late, or in the pattern. 1 = done; 0 = the whole part is still to be drawn
+// (v3.95.1 WALL2: a function of its own, for walls that are a figure too)
+static int StwRunsDraw(void *dev, const StwRun *run, int n, void *ib, UINT nv)
 {
     const StwDip_t dip = (StwDip_t)VT(dev, STWV_DIP);
-    StwPart *const q = g_stwPart.room;
-    const StwRun *run;
-    const StwSplit *s;
-    int i, k, all = 1, n, faint = 0;
-    memset(&g_stwKeep, 0, sizeof g_stwKeep);
-    if (!q) {  // a thing: all of it
-        if (g_stlOn) {  // v3.91.3 WALL
-            const int a = StlStays(g_stwPart.level, g_stwPart.big);
-            if (a && !g_dofHfGameHeld && StlTake(dev, type, low, nv)) StlPiece(at, prims, a);
-            return 1;
-        }
-        if (g_stwPart.level >= 255) return 1;
-        if (!StwVeil(dev, g_stwPart.lo, g_stwPart.hi, g_stwPart.level)) return 0;
-        if (SUCCEEDED(dip(dev, type, low, nv, at, prims))) return 1;
-        StwFail("the device refused a thing on its way");
-        return 0;
-    }
-    for (i = 0; i < q->runs; ++i) {
-        const int l = g_stwWorld.now_[i] = (BYTE)StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[i].group));
-        if (l < 255) all = 0;
-        else if (g_stlOn && !g_dofHfGameHeld && ShowBig(&g_stwShow, g_stwWorld.grp, q->run[i].group)) faint = 1;
-    }
-    if (all && !faint) return 1;
-    if (type != 5 || low || at) return all;
-    if (!(s = StwSplitOf(dev, q, nv, prims + 2))) return all;
-    run = s->run, n = q->runs;
+    int i, k, all = 1;
+    for (i = 0; i < n; ++i) if (g_stwWorld.now_[i] < 255) all = 0;
     if (FAILED(((DofGetIdx_t)VT(dev, STWV_GETIDX))(dev, &g_stwKeep.ib, &g_stwKeep.base))) return all;
     g_stwKeep.ib_ = 1;
-    if (FAILED(((DofSetIdx_t)VT(dev, STWV_SETIDX))(dev, s->ib, 0))) return all;
+    if (FAILED(((DofSetIdx_t)VT(dev, STWV_SETIDX))(dev, ib, 0))) return all;
     for (i = 0; i < n; i = k) {  // what stays; neighbours in one draw
         int c = 0;
         for (k = i; k < n && !g_stwWorld.now_[k]; ++k) c += run[k].n;
@@ -532,6 +510,36 @@ static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT p
     }
     return 1;
 }
+// 1 = the part is drawn (or nothing of it is left), 0 = the game's own draw of the whole part: nothing of ours yet, or the device refused one of our
+// pieces (what is drawn already is drawn over at the same depth; no piece is ever missing)
+static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims)
+{
+    StwPart *const q = g_stwPart.room;
+    const StwSplit *s;
+    int i, all = 1, faint = 0;
+    memset(&g_stwKeep, 0, sizeof g_stwKeep);
+    if (!q) {  // a thing: all of it
+        if (g_stlOn) {  // v3.91.3 WALL
+            const int a = StlStays(g_stwPart.level, g_stwPart.big);
+            if (a && !g_dofHfGameHeld && StlTake(dev, type, low, nv)) StlPiece(at, prims, a);
+            return 1;
+        }
+        if (g_stwPart.level >= 255) return 1;
+        if (!StwVeil(dev, g_stwPart.lo, g_stwPart.hi, g_stwPart.level)) return 0;
+        if (SUCCEEDED(((StwDip_t)VT(dev, STWV_DIP))(dev, type, low, nv, at, prims))) return 1;
+        StwFail("the device refused a thing on its way");
+        return 0;
+    }
+    for (i = 0; i < q->runs; ++i) {
+        const int l = g_stwWorld.now_[i] = (BYTE)StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[i].group));
+        if (l < 255) all = 0;
+        else if (g_stlOn && !g_dofHfGameHeld && ShowBig(&g_stwShow, g_stwWorld.grp, q->run[i].group)) faint = 1;
+    }
+    if (all && !faint) return 1;
+    if (type != 5 || low || at) return all;
+    if (!(s = StwSplitOf(dev, q, nv, prims + 2))) return all;
+    return StwRunsDraw(dev, s->run, q->runs, s->ib, nv);
+}
 // Both stubs: the game draws a part. The game's own draw runs outside our __try: its own faults stay the game's.
 static HRESULT __stdcall StwDip(const BYTE *part, void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims)
 {
@@ -561,6 +569,8 @@ static HRESULT __stdcall StwDip(const BYTE *part, void *dev, DWORD type, UINT lo
     }
     return done ? 0 : ((StwDip_t)VT(dev, STWV_DIP))(dev, type, low, nv, at, prims);
 }
+
+#include "walls_fig.inc"  // v3.95.1 WALL2: walls that are a figure
 
 // ---------------------------------------------------------------- "is it in sight" (Item Shine, the enemy bars, Thermal Vision's prints)
 // Those tests cast a ray from the eye. While the eye stands past a wall they start from the opening instead (her side of the wall).

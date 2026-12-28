@@ -3,7 +3,8 @@
 // 0x400000..0x1400000 is a block with the stock exe's sections in it (the program starts itself a second time to get it). A real room of the game's
 // data is drawn by the game's own map drawer 0x424830, figures of boxes throw their shadows by its own 0x55C860 / 0x424E80, and its step 0x4EF760
 // ends the shadows. Stand-ins in the exe: a part's picture 0x4232B0, the box test, the light choice, the composite 0x55F660, the draw passes behind it.
-//   lantern_pass_host_test            the checks (L6_BASE defined: only what a tree without the pass can do)
+//   lantern_pass_host_test            the checks (L6_BASE defined: only what a tree without the pass can do), in parts side by side (v3.95.1 BD04: Parts)
+//   lantern_pass_host_test part <n>  one of them; 0: all in one process, one after the other (3 minutes)
 //   lantern_pass_host_test calls     the sum of all device calls and of the pictures with the key off (to hold against another tree)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -605,31 +606,77 @@ static void Wait(void) { int i; for (i = 0; i < 400 && !(g_lpa.job && g_lpa.wait
 #include "lantern_pass_host_cases.h"
 #endif
 
+static int Child(const char *more, HANDLE out, PROCESS_INFORMATION *pi)  // this program a second time, with the game's memory set aside. out: where it writes (NULL: as we)
+{
+    int tries;
+    for (tries = 0; tries < 20; ++tries) {
+        char exe[MAX_PATH], cmd[3 * MAX_PATH];
+        STARTUPINFOA si = { sizeof si };
+        if (out) si.dwFlags = STARTF_USESTDHANDLES, si.hStdOutput = si.hStdError = out;
+        GetModuleFileNameA(NULL, exe, sizeof exe);
+        sprintf_s(cmd, sizeof cmd, "\"%s\" child%s", exe, more);
+        if (!CreateProcessA(exe, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, pi)) return printf("cannot start myself\n"), 0;
+        if (VirtualAllocEx(pi->hProcess, (void *)0x400000, 0x1000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)) return ResumeThread(pi->hThread), 1;
+        TerminateProcess(pi->hProcess, 9); CloseHandle(pi->hThread); CloseHandle(pi->hProcess);
+    }
+    return printf("the block at 0x400000 is not free\n"), 0;
+}
+#ifndef L6_BASE
+static int Parts(void)  // v3.95.1 BD04: every part in a process of its own, all at once; what they say one after the other, then the sum. One that ends early counts as failed
+{
+    static const char kLast[] = "lantern_pass_host_test: ";
+    static char text[1 << 20];
+    PROCESS_INFORMATION pi[PARTS];
+    int i, up[PARTS] = { 0 }, n = 0, bad = 0;
+    for (i = PART_START; i < PARTS; ++i) {
+        SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+        char name[40], more[40];
+        HANDLE f;
+        sprintf_s(name, sizeof name, "out\\lph\\part%d.txt", i), sprintf_s(more, sizeof more, " part %d", i);
+        f = CreateFileA(name, GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, NULL);
+        if (f == INVALID_HANDLE_VALUE) { printf("cannot write %s\n", name); continue; }
+        up[i] = Child(more, f, &pi[i]), CloseHandle(f);
+    }
+    for (i = PART_START; i < PARTS; ++i) {
+        char name[40], *t = text, *q, *last = NULL;
+        int a = 0, b = 0;
+        DWORD rc = 99;
+        FILE *h;
+        printf("part %d\n", i), text[0] = 0;
+        if (up[i]) {
+            if (WaitForSingleObject(pi[i].hProcess, 600000)) TerminateProcess(pi[i].hProcess, 98), WaitForSingleObject(pi[i].hProcess, 5000);
+            GetExitCodeProcess(pi[i].hProcess, &rc), CloseHandle(pi[i].hThread), CloseHandle(pi[i].hProcess);
+            sprintf_s(name, sizeof name, "out\\lph\\part%d.txt", i);
+            if ((h = fopen(name, "r")) != NULL) text[fread(text, 1, sizeof text - 1, h)] = 0, fclose(h);
+        }
+        while ((q = strstr(t, kLast)) != NULL) last = q, t = q + 1;
+        if (last && sscanf(last + sizeof kLast - 1, "%d checks, %d failed", &a, &b) == 2) *last = 0; else a = b = 0, last = NULL;
+        printf("%s", text), n += a, bad += b;
+        if (!last || rc != (DWORD)(b != 0)) ++n, ++bad, printf("FAILED: part %d ended with %08lX%s\n", i, rc, last ? "" : " before its end");
+        else printf("   part %d: %d checks, %d failed\n", i, a, b);
+    }
+    printf("%s%d checks, %d failed\n", kLast, n, bad);
+    return bad != 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     int i, k;
     if (argc < 2 || strcmp(argv[1], "child")) {
-        int tries;
-        for (tries = 0; tries < 20; ++tries) {
-            char exe[MAX_PATH], cmd[3 * MAX_PATH];
-            STARTUPINFOA si = { sizeof si };
-            PROCESS_INFORMATION pi;
-            DWORD rc = 1;
-            GetModuleFileNameA(NULL, exe, sizeof exe);
-            sprintf_s(cmd, sizeof cmd, "\"%s\" child", exe);
-            for (i = 1; i < argc; ++i) strcat_s(cmd, sizeof cmd, " "), strcat_s(cmd, sizeof cmd, argv[i]);
-            if (!CreateProcessA(exe, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) return printf("cannot start myself\n"), 1;
-            if (!VirtualAllocEx(pi.hProcess, (void *)0x400000, 0x1000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)) {
-                TerminateProcess(pi.hProcess, 9); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); continue;
-            }
-            ResumeThread(pi.hThread);
-            WaitForSingleObject(pi.hProcess, 600000);
-            GetExitCodeProcess(pi.hProcess, &rc);
-            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-            if (rc != 0 && rc != 1) printf("lantern_pass_host_test: the child ended with %08lX\n", rc);
-            return (int)rc;
-        }
-        return printf("the block at 0x400000 is not free\n"), 1;
+        char more[2 * MAX_PATH] = "";
+        PROCESS_INFORMATION pi;
+        DWORD rc = 1;
+#ifndef L6_BASE
+        if (argc < 2) return Parts();
+#endif
+        for (i = 1; i < argc; ++i) strcat_s(more, sizeof more, " "), strcat_s(more, sizeof more, argv[i]);
+        if (!Child(more, NULL, &pi)) return 1;
+        WaitForSingleObject(pi.hProcess, 600000);
+        GetExitCodeProcess(pi.hProcess, &rc);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        if (rc != 0 && rc != 1) printf("lantern_pass_host_test: the child ended with %08lX\n", rc);
+        return (int)rc;
     }
     setvbuf(stdout, NULL, _IONBF, 0);
     SetUnhandledExceptionFilter(Crash);
@@ -659,7 +706,7 @@ int main(int argc, char **argv)
     if (!(g_room = RoomFile("bd01"))) return printf("the game's bd01.bin is not there\n"), 1;
     D(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room;
     for (i = 0; i < 32; ++i) D(0x12E74B0 + 4 * i) = 0x80000000u | i;
-    Stand(-2521, 20, 1691, 4.29f);
+    Stand(-2461, 20, 1631, 3.44f);
     Jmp(0x4232B0 + 20, BindIn);
     MfRowsInit(), DrkInstall(), LanInstall();
     if (argc > 2 && !strcmp(argv[2], "why")) { Rows(DS_HIGH, LAN_LONG), Picture(); printf("in %d refused %d fault %d act %d gate %d play %d level %d site %d room %d lamps %d dead %d/%d\n", g_drkIn, g_drkRefused, g_drkFault, g_drkF.act, DrkGateNow(), FxGameplay(), (int)g_drkLevel, StwSiteStock(0), g_drkRoom.have, g_drkF.n, g_drkFails, g_drkVs); return 0; }
@@ -688,7 +735,7 @@ int main(int argc, char **argv)
         return 0;
     }
     g_joinOnly = argc > 2 && !strcmp(argv[2], "join");
-    Cases();
+    Cases(argc > 3 && !strcmp(argv[2], "part") ? atoi(argv[3]) : PART_ALL);
 #endif
     printf("lantern_pass_host_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;

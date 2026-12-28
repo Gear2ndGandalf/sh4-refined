@@ -86,6 +86,8 @@ static void StwSplitsFree(void)  // the lists alone: another device
     int i;
     for (i = 0; i < g_stwWorld.npt && g_stwWorld.pt; ++i) StwSplitFree(&g_stwWorld.pt[i].s[0]), StwSplitFree(&g_stwWorld.pt[i].s[1]);
 }
+static void StwFigFree(void), StwFigIbFree(void);  // v3.95.1 WALL2: walls_fig.inc
+static const SeeMesh *StwFigNow(const unsigned short **of);
 static void StwWorldDrop(void)
 {
     int i;
@@ -94,6 +96,7 @@ static void StwWorldDrop(void)
     for (i = 0; i < STW_MESHES; ++i)
         if (g_stwWorld.mesh[i].part) StwMeshFree(&g_stwWorld.mesh[i]);
     StwSplitsFree();
+    StwFigFree();  // v3.95.1 WALL2
     for (i = 0; i < g_stwWorld.npt && g_stwWorld.pt; ++i) if (g_stwWorld.pt[i].run) HeapFree(GetProcessHeap(), 0, g_stwWorld.pt[i].run);
     memset(&g_stwWorld, 0, sizeof g_stwWorld);
     if (mem) VirtualFree(mem, 0, MEM_RELEASE);
@@ -477,6 +480,7 @@ static void StwThings(void)  // the things of the picture before are asked in th
     g_stwWorld.w.ni = (DWORD)(g_fxFrame - g_stwWorld.frame) <= 3u ? g_stwWorld.n : 0;
     memcpy(g_stwWorld.w.inst, g_stwWorld.now, (size_t)g_stwWorld.w.ni * sizeof(SeeInst));
     StwObjects();
+    g_stwWorld.w.fig = StwFigNow(&g_stwWorld.w.figOf);  // v3.95.1 WALL2: ... and the walls that are a figure
     g_stwWorld.n = 0, g_stwWorld.frame = g_fxFrame;
 }
 static void StwWorldBox(const float *box, const float *m, float *lo, float *hi)  // box lo xyz ., hi xyz . through m

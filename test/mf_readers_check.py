@@ -28,6 +28,7 @@ collision.inc CoGameplay 1 pause tick
 lantern_pass.inc LpaFrame 1 window v3.92 L6: the rooms and 4EF760 are both among the nine draw steps: one phase for the picture; nothing ages
 lantern_pass.inc LpaPass 1 window v3.92 L6: notes the phase the pass ran in, for the next picture's LpaFrame
 lantern.inc LanFrame 1 window v3.91 LANT: the flame stands (no clock, place or wall test); only the row's own fade and reach act at once
+lantern.inc LanNoShadow 1 window v3.95.1 VANISH: a log line in play only (1: a cutscene has none); in a pause she stands still, nothing new to say
 dark_body.inc DrbPlace 1 window v3.93.1: a scene's figure is lit where its bones are; under the menu's living picture it reads play and takes the game's own place
 dark.inc DrkFrame 1 window a log line only
 dark_sky.inc DskWhy 1 window v3.91.3 SKY: whether the pause's photo lies there; nothing ages

@@ -145,6 +145,7 @@ static const float *DrbPlace(const BYTE *model)
     return DrbSane(s_at) ? s_at : at;
 }
 static int LanWho(const BYTE *m);                          // lantern.inc: she, or what she holds
+static void LanSeen(const BYTE *m);                       // v3.95.1 FRONT: ... others, whom the flame keeps clear of
 static void LanMark(int spared), LanMarkEnd(void);         // ... the lantern's shadow spares people
 static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
 {
@@ -156,6 +157,7 @@ static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
     if (g_drkIn != 3 || g_gvGlow || g_thMode || g_fxDipOvr || !DrkPicture()) return;
     self = DrbIsPlayer(model);
     LanMark(self || DsI(*(const BYTE *const *)(model + 0xB4) + 12) > DRB_OBJ_BONES || LanWho(model));  // v3.93.1 BODY
+    if (!self && DsI(*(const BYTE *const *)(model + 0xB4) + 12) > DRB_OBJ_BONES && !LanWho(model)) LanSeen(model);  // v3.95.1 FRONT
     if (!DrbSane(at = DrbPlace(model))) return;  // v3.93.1 BODY: (was 12E73A0)
     DrbFigureOf(&g_drkNow, g_drkF.lamp, g_drkF.n, g_drkF.lamps + g_drkF.own, g_drkF.candles, &g_drkCarry, at, self, &w);
     glow = DrbSelfLit(&g_drkNow, DsI(*(const BYTE *const *)(model + 0xB4) + 12), self, w.shine);
@@ -169,8 +171,10 @@ static void DrbBegin(const BYTE *model)  // 1 = this figure is drawn in the dark
         LogV("darkness: figures too: the player's light x %.2f, highlights x %.2f, %d light(s) of her own added, %.3f thrown back by the room", w.f, w.shine, g_drb.n, DsMax3(w.fill[0], w.fill[1], w.fill[2]));
     }
 }
+static void StwFigBefore(const BYTE *model), StwFigAfter(void);  // v3.95.1 WALL2: walls_fig.inc: walls that are a figure (whatever the Darkness does)
 static void __cdecl DrbBefore(const BYTE *model)
 {
+    StwFigBefore(model);  // v3.95.1 WALL2
     LanMarkEnd();  // v3.93.1 BODY: (as the next line)
     if (g_drb.on) {  // the last draw never came back to 55C7C9: only our own lights are still there, the game has filled in all the rest anew
         g_drb.on = g_drb.amb = g_drb.dim = 0;
@@ -185,6 +189,7 @@ static void __cdecl DrbBefore(const BYTE *model)
 }
 static void __cdecl DrbAfter(void)  // 55C7C9: was `call 429F70`
 {
+    StwFigAfter();  // v3.95.1 WALL2
     LanMarkEnd();  // v3.93.1 BODY
     if (g_drb.on) DrbTake();
     ((void(__cdecl *)(void))0x429F70)();

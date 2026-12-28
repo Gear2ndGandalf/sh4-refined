@@ -683,6 +683,7 @@ static float g_gvGlowC[5][4];                  // its constants c0..c1 (v3.26.0 
 static int g_gvGlowCN = 2;                     // v3.26.0: how many of them the bound shader reads
 static int g_gvBloodOn = 1;                    // v3.26.0 [ScreenEffects] SpiritGhost: 1 Blood (default), 0 White
 static int g_gvFaults;                         // faults in a redraw (3: the model glow is off for the session)
+static HRESULT(__stdcall *g_stwFigDip)(const BYTE *part, void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims);  // v3.95.1 WALL2: walls_fig.inc: set only while a wall that is a figure is drawn and something of it goes
 static void (__cdecl *volatile g_fxDipOvr)(void *dev);  // v3.30 ECHO: set only while echo.inc's redraw runs: its own override
 // v3.22.0 Thermal v2: the hot bodies collected this frame (0x52AEB5, the trapped Cynthia at 0x4EE376), redrawn in heat
 // colours after the world palette (ThHeatPass) through the same draw-call override in heat mode (g_thMode)
@@ -3649,7 +3650,13 @@ static __declspec(naked) void hkGvDip(void)
         cmp dword ptr [g_thMode], 0  // v3.22.0: Thermal's heat redraw
         jne ovr
         cmp dword ptr [g_fxDipOvr], 0  // v3.30 ECHO: the Echo double's redraw
+        jne ovr
+        cmp dword ptr [g_stwFigDip], 0  // v3.95.1 WALL2: a wall that is a figure: the draw is ours, with the part (ebx) before its arguments; it takes them all off
         je go
+        pop eax
+        push ebx
+        push eax
+        jmp dword ptr [g_stwFigDip]
     ovr:
         mov dword ptr [g_thPart], ebx  // v3.60 TS360: 0x4287F0's part (ebx from 0x42880D to its end; both sites are inside it)
         pushad

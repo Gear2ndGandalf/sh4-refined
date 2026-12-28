@@ -514,6 +514,7 @@ static void StTrace(int her)  // her: a figure 330 high stands at her feet
 // one drawn frame with her at z on the stair's line. type FTY_*, or FTY_CUSTOM with Ground Fog High. 1 = the layer is drawn
 static FogGroundT g_stG;
 static int g_stSkip;  // 1: everything but the drawing itself
+static float g_stHoleW = FOG_HOLE_ALL;  // v3.95.1 MIST
 static int StFrame(int ty, int den, float x, float z, float dt, int shaded, float p22, float p32)
 {
     static FogCurveT c;
@@ -543,7 +544,7 @@ static int StFrame(int ty, int den, float x, float z, float dt, int shaded, floa
         g_z[i][k] = p22 + p32 / g_stW[i][k], g_fb[i][k][0] = s & 0x100 ? 40 : s * 7 / 8, g_fb[i][k][1] = s & 0x100 ? 50 : s * 7 / 8, g_fb[i][k][2] = s & 0x100 ? 200 : s;
     }
     g_mist = ty == FTY_LOW, g_draws = 0;
-    FogDraw(&g_dev, &p, &c, &lk, NULL, NULL, FOG_HOLE_ALL, pw, NULL, gp, 0, &quads, &lq);
+    FogDraw(&g_dev, &p, &c, &lk, NULL, NULL, g_stHoleW, pw, NULL, gp, 0, &quads, &lq);
     g_mist = 0;
     return layer;
 }

@@ -129,7 +129,7 @@ static const BYTE *SplitHalf(void)  // the biggest part's triangles in two group
     g_stwShow.level[2] = 255, g_seenHalf = part;
     return part;
 }
-static void SplitDrop(void) { ORel((Obj *)g_half->s[0].ib), memset(g_stwWorld.hash, 0, sizeof g_stwWorld.hash), memset(g_half, 0, sizeof *g_half), g_stwWorld.grp = NULL, g_stwWorld.pt = NULL, ShowForget(&g_stwShow); }
+static void SplitDrop(void) { if (!g_half || !g_half->s[0].ib) return;  /* v3.95.1 BD04: no part was lit, nothing was split (said by the check before) */ ORel((Obj *)g_half->s[0].ib), memset(g_stwWorld.hash, 0, sizeof g_stwWorld.hash), memset(g_half, 0, sizeof *g_half), g_stwWorld.grp = NULL, g_stwWorld.pt = NULL, ShowForget(&g_stwShow); }
 // v3.91.3 JOIN: S1 (shadows_fade.inc) sits at the head of 0x424E80, which the pass calls with the flame as the light. S1 must neither take that for a
 // new lamp (its change would never end) nor keep the volume back (the figure would throw no shadow in the lantern's light)
 static int g_joinOnly;
@@ -151,7 +151,7 @@ static void JoinS1(void)
     memset(&g_shfSt, 0, sizeof g_shfSt), Picture(), Truth();
     CK(!g_shfN && !g_shfSt.starts && g_drkCarryOut && g_t.byFig > 50, "High with a lamp, at rest: the pass is on, S1 has nothing to do (%d, %u, %d)", g_shfN, g_shfSt.starts, g_t.byFig);
     ShfFrameEnd(), memcpy(before, g_col, sizeof before), lamp = D(0xF2A850);
-    LampAt(1, g_her[0] + 120, -300, g_her[2] + 90, 3000);  // now a real lamp, nearer than the other
+    LampAt(1, g_her[0] - 10, -300, g_her[2] - 130, 3000);  // now a real lamp, nearer than the other (v3.95.1 BD04: to both figures: between them)
     for (i = 0; i < 4; ++i) {
         Picture(), n += g_shfN, k += !Same(Col(before), Col(g_col)), g_shfN = 0, ShfFrameEnd(), Sleep(20);
         CK(StatesBack(), "in the middle of a change: every state is back");
@@ -281,7 +281,14 @@ static void Chains(void)  // the same picture on every chain, and nothing foreig
     g_chain = 1, Named(), Picture();
     CK(!g_asked47, "the state that Direct3D 9 does not have is never asked for (%d)", g_asked47);
 }
-static void Cases(void)
+// v3.95.1 BD04: the checks in parts that run side by side, each in a process of its own (lantern_pass_host_test.c Parts). Every part begins with the start
+// room's two pictures (g_old: the old way, g_off: the pass) and ends in it again. 0: all of them in one process, one after the other
+enum { PART_ALL, PART_START, PART_FAIL, PART_ROOM, PART_AT };  // the pass, its neighbours and the log; refused draws, faults, a lost device; the start room's other cases; from here on kAt[part - PART_AT]
+// (places the game lets her stand at, chosen for the flame before her: each picture has the room's shadow, a figure's and sides turned away in plenty)
+static const struct { const char *room; float x, y, z, yaw, far_; } kAt[] = { { "bd04", 3, 0, 429, 4.91f, 40000 }, { "hs01", 639, -579, 305, 5.70f, 40000 }, { "ie04", 316, -706, 1719, 4.91f, 40000 }, { "fr02", -223, -69, 1747, 2.56f, 40000 }, { "bd04", 3, 0, 429, 4.91f, 9000 } };
+#define ATS ((int)(sizeof kAt / sizeof kAt[0]))
+#define PARTS (PART_AT + ATS)
+static void Cases(int part)
 {
     unsigned h0;
     int refs, i, d0, made;
@@ -308,19 +315,25 @@ static void Cases(void)
     CK(g_comps == 1 && g_passes == 3 && g_vols == 2 && !g_ups, "the composite and the game's three steps run once, the volume is drawn both ways round, not from memory (%d %d %d %d)", g_comps, g_passes, g_vols, g_ups);
     printf("   Pitch Black, Long: %d draws with buffers (%d without the pass), %d volume draws, %d volume triangles, %d draws of the pass's own, CPU with this device %.1f ms; light %.0f (old way %.0f)\n", g_dips, d0, g_vols + g_ups, g_volTris, g_lpaSt.draws, g_lpaSt.ms, Sum(), old);
     Check("Pitch Black");
+    if (part <= PART_START) {
     g_say = 1, Truth(), g_say = 0;
     { const int f = g_figs; g_figs = 0, g_figDraw = 0, Picture(), Truth(), g_figs = f, g_figDraw = 1, Picture(), Truth(); }
     CK(g_t.lit > 500 && g_t.dark > 500 && g_t.byRoom > 100 && g_t.byFig > 100, "a picture that says something");
     CK(g_t.wrongDark <= g_t.lit / 50 && g_t.wrongLit <= g_t.dark / 50 && g_t.amount <= g_t.lit / 50 && !g_t.other, "lit where a ray from the flame gets through, dark elsewhere, by the right amount");
+    }
     memcpy(g_off, g_col, sizeof g_off);
     Picture();
     CK(Same(Col(g_off), Col(g_col)), "the next picture is the same");
+    if (part <= PART_START) {
     SetKey("LanternPass", "0"), LanReadIni(0), Picture(), Picture(), g_hashOn = 1, g_hash = 1, Picture(), g_hashOn = 0;
     CK(Same(Col(g_old), Col(g_col)) && g_hash == h0, "the key off again: the calls and the picture of before (%08X, %08X)", g_hash, h0);
     SetKey("LanternPass", "1"), LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "on again: the same picture");
     // (after the comparison of the calls: the game has two sets of buffers for the volumes in turn, and these pictures shift the turn)
     JoinS1(), Picture(), CK(Same(Col(g_off), Col(g_col)), "without S1 again: the same picture");
     Chains(), Refusals(), OwnBufs(), Restored();  // v3.93.1 PASS
+    CK(Same(Col(g_off), Col(g_col)) && Refs() == refs + (g_lpaRes.map != NULL) + OWN_BUFS, "after all that: the same picture, nothing kept from the game's things (%d, %d)", Refs(), refs);
+    }
+    if (part == PART_ALL || part == PART_FAIL) {
     // the rooms' own pass leaves the lantern out: before the pass the picture is that of Lantern Off
     { static float dark[W * H][3]; memcpy(dark, g_dark, sizeof dark), g_figDraw = 0, FxrSet(FXR_LANT, 0, 1), g_lan.on = 0; for (i = 0; i < 3; ++i) Picture(); CK(Same(Col(dark), Col(g_col)), "before the pass: the room without a lantern"); g_figDraw = 1; }
     CK(!g_lpaIn && SiteOk(&kLpaSite), "Lantern Off: the site is the game's again");
@@ -366,6 +379,8 @@ static void Cases(void)
     PpBeforeReset(), g_failMake = 1; for (i = 0; i < 3; ++i) Picture(); g_failMake = 0;
     CK(!g_drkCarryOut, "a device that makes nothing: the old way"), g_mid = 1, Check("no shader");
     g_drkFault = g_drkFails = g_lpaBad = g_lpaOff = 0, g_lpa.skip = 0, DrkApply(), LanReadIni(0), Wait(); for (i = 0; i < 80; ++i) Picture();
+    }
+    if (part == PART_ALL || part == PART_ROOM) {
     // See Through Walls: what is on its way is not lit
     {
         const BYTE *p = NULL;
@@ -405,21 +420,24 @@ static void Cases(void)
     CK(Same(Col(g_old), Col(g_col)), "the key off at the end: the picture of the start");
     CK(!g_lpa.job && !g_lpaRes.map && Refs() == refs && SiteOk(&kLpaSite), "nothing is left (%d, %d)", Refs(), refs);
     SetKey("LanternPass", "1"), LanReadIni(0), Wait();
+    }
     // other rooms, and a camera that does not see so far
     {
-        static const struct { const char *room; float x, y, z, yaw, far_; } kAt[] = { { "bd04", -1193, 0, 492, 1.51f, 40000 }, { "hs01", -138, -3, -495, 1.78f, 40000 }, { "ie04", 40, -4, 1529, 6.03f, 40000 }, { "fr02", 2130, 152, -1310, .8f, 40000 }, { "bd04", -1193, 0, 492, 1.51f, 9000 } };
         BYTE *const was = g_room;
-        for (i = 0; i < 5; ++i) {
-            BYTE *r = RoomFile(kAt[i].room);
+        for (i = 0; i < ATS; ++i) {
+            BYTE *r;
+            if (part != PART_ALL && part != PART_AT + i) continue;
+            r = RoomFile(kAt[i].room);
             if (!r) { CK(0, "%s.bin", kAt[i].room); continue; }
             g_room = r, D(0xFD6C5C) = (DWORD)(ULONG_PTR)r, D(0xFD5A94) = 10 + i, g_far = kAt[i].far_, Stand(kAt[i].x, kAt[i].y, kAt[i].z, kAt[i].yaw), g_lan.have = 0;
             Picture(), Picture(), Wait(), printf("   %s, far plane %.0f\n", kAt[i].room, g_far), Truth(), Check(kAt[i].room);
             CK(g_drkCarryOut && g_t.lit > 100 && g_t.dark > 100 && g_t.wrongDark <= g_t.lit / 25 && g_t.wrongLit <= g_t.dark / 25 && g_t.amount <= g_t.lit / 25, "%s: lit where a ray gets through", kAt[i].room);
         }
-        g_room = was, D(0xFD6C5C) = (DWORD)(ULONG_PTR)was, D(0xFD5A94) = 1, g_far = 40000, Stand(-2521, 20, 1691, 4.29f), g_lan.have = 0, Picture(), Picture(), Wait();
+        g_room = was, D(0xFD6C5C) = (DWORD)(ULONG_PTR)was, D(0xFD5A94) = 1, g_far = 40000, Stand(-2461, 20, 1631, 3.44f), g_lan.have = 0, Picture(), Picture(), Wait();
     }
     CK(Same(Col(g_off), Col(g_col)), "back in the first room"), Picture();
     SetKey("LanternPass", "0"), LanReadIni(0);
+    CK(!g_lpa.job && !g_lpaRes.map && (part == PART_ALL || part >= PART_AT || Refs() == refs) && SiteOk(&kLpaSite), "nothing is left at the end of this part (%d, %d)", Refs(), refs);  // (another room: the game has made its own buffers for it)
     // foreign bytes
     *(BYTE *)0x4EF761 ^= 1, SetKey("LanternPass", "1"), LanReadIni(0), CK(!g_lpaIn && g_lpaOff && *(BYTE *)0x4EF761 == (0x0B ^ 1), "foreign bytes: nothing patched");
     *(BYTE *)0x4EF761 ^= 1;

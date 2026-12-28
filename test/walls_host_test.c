@@ -70,6 +70,7 @@ typedef struct { float x, y, z, rhw; DWORD c; float u, v; } SpVtx;
 #include "../src/camera_sim.h"
 typedef struct { DWORD va; BYTE stock[32]; int len; const char *md5; } Site;
 static int SiteOk(const Site *s) { return !memcmp((const void *)(ULONG_PTR)s->va, s->stock, s->len); }
+static int PeHookedCallee(DWORD va, const char *who) { (void)va, (void)who; return 0; }  // v3.95.1: (walls_fig.inc asks it; nobody else's hook here)
 static int g_pokeFail, g_pokes;
 static int Poke(DWORD va, const void *b, int len) { if (g_pokeFail) return 0; ++g_pokes; memcpy((void *)(ULONG_PTR)va, b, len); FlushInstructionCache(GetCurrentProcess(), (void *)(ULONG_PTR)va, len); return 1; }
 static int PokeBranch(DWORD va, BYTE op, const void *to, int len) { BYTE b[16]; const DWORD rel = (DWORD)(ULONG_PTR)to - (va + 5); memset(b, 0x90, sizeof b), b[0] = op, memcpy(b + 1, &rel, 4); return Poke(va, b, len); }

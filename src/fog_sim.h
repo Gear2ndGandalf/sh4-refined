@@ -645,7 +645,8 @@ static const FogSkyT kFogSky[] = {
     { 8, 0x06, 3200.0f, 3200.0f }, { 8, 0x0A, 3200.0f, 3200.0f }, { 8, 0x0F, 3200.0f, 3200.0f } };
 // this frame's: w1 0 = none (a closed room, the fog Off); rgb: the sky as it is cleared, dark: the Darkness's share of a fog's colour (1:
 // none), k: how much of it is there (the fog's own coming and going)
-static struct { float w0, w1, k, dark; unsigned rgb; int sunk; float air; } g_fogEnd;  // v3.91.3 SKY: sunk: the sky has the Darkness's share already (dark_sky.inc)
+static struct { float w0, w1, k, dark; unsigned rgb; int sunk; float air; int hole; } g_fogEnd;  // v3.91.3 SKY: sunk: the sky has the Darkness's share already (dark_sky.inc)
+// v3.95.1 MIST: hole: a closed room whose walls all have their depth: a pixel without is a gap with nothing behind it (FogRayVoid; w1 may be 0)
 // v3.93.1 MIST: air: 0 .. 1, the game's drifting motes and its veil (0x437D40) are taken off the sky. They are drawn before our fog, over near, far and sky alike;
 // what goes over to the sky's colour far off loses them, the sky kept them, and so the water of 4:1F ended in a line, 4 to 9 levels from a mottled sky. So a few
 // levels are taken off the sky (no more: a lamp's glow and sparks lie there too, and stay) and its own colour is the least there: what differs from it by less
@@ -895,6 +896,7 @@ typedef struct {
     // eyeY, eyeK: the floor under the eye, how much mist lies there; tol: a floor this near floorY is hers
     const FflField *fld, *fldV;  // (JOIN: fldV: the map in front of the sky or the void, NULL: none there; sky: 1 = this is the sheet for those pixels)
     int sky;
+    float voidW;                     // v3.95.1 MIST: > 0: pixels with nothing behind them: the haze as for a wall this far off (FogRayVoid)
     float ex[2], dx[2][3], eyeY, eyeK, tol, feetY;
     float cutH;  // > 0: she is on an upper floor, this far under the eye: Low Mist's slices are shared out over it and under it apart (FogFieldShare)
     float fd, open;                  // v3.91 STAIRS (FogGroundPlace): faded out by this (0: all there); the layer has another floor under it (FogFloorT.open)
@@ -1542,6 +1544,7 @@ typedef struct {
     float k[FOG_SLICES_MAX][FOG_SH_R][FOG_SH_C];          // v3.89 FA2: its alpha x this (0 where it meets her floor, else 1)
     int mist;                                             // v3.90 FOG: k is the alpha itself, 0 .. 255 (FogMistRay) ...
     unsigned char amax[FOG_SLICES_MAX];                   // ... and this its largest on slice i (0: nothing to draw)
+    float vd[FOG_SH_R][FOG_SH_C];                         // v3.95.1 MIST (g->voidW): what is left of a pixel with nothing behind it
 } FogSheetT;
 static __forceinline float FogRayAt(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, float w)
 {
@@ -1845,12 +1848,11 @@ static void FogFieldEven(FogSheetT *s, int n)
 // v3.91.2 JOIN: the sky or the void lies behind every slice, so there only the sum counts. Shared out over all of them a slice has an alpha of
 // 1 or 2, and 8-bit blending drops that on black: dark lines at the horizon, a dark rim round a roof's mist. So one slice in FOG_VOID_1 takes it
 #define FOG_VOID_1 6
-static void FogVoidShare(int n, float *al)
+static void FogVoidPut(int n, float left, float *al)  // (v3.95.1 MIST: apart from FogVoidShare)
 {
     const int N = (n + FOG_VOID_1 - 1) / FOG_VOID_1;
-    float left = 1.0f, keep = 1.0f;
+    float keep = 1.0f;
     int i;
-    for (i = 0; i < n; ++i) left *= 1.0f - al[i] * (1.0f / 255.0f);
     for (i = 0; i < n; ++i) {
         float b;
         if (i % FOG_VOID_1) { al[i] = 0.0f; continue; }
@@ -1858,7 +1860,20 @@ static void FogVoidShare(int n, float *al)
         al[i] = b > 0.0f ? b < 255.0f ? (float)(int)b : 255.0f : 0.0f, keep *= 1.0f - al[i] * (1.0f / 255.0f), keep = keep > 1e-4f ? keep : 1e-4f;
     }
 }
-static void FogSheetVoid(FogSheetT *s, int n)  // FogVoidShare for a sheet that is made (under the open sky one map serves both: no second grid)
+static void FogVoidShare(int n, float *al)
+{
+    float left = 1.0f;
+    int i;
+    for (i = 0; i < n; ++i) left *= 1.0f - al[i] * (1.0f / 255.0f);
+    FogVoidPut(n, left, al);
+}
+// v3.95.1 MIST: what is left (1: all) of a pixel with nothing behind it in a closed room: it is hidden like a wall that stands where the ray leaves the floor
+static float FogRayVoid(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, float xf, float yf)
+{
+    const float w = FogFieldLeave(g, (2.0f * xf - 1.0f) / g->p0, (1.0f - 2.0f * yf) / g->p5, r), top = FogCurveCap(c), a = FogCurveAt(c, g->voidW);
+    return 1.0f - top + (top - (a < top ? a : top)) * (1.0f - (w > 0.0f ? FogRayHide(g, r, w) : 0.0f));
+}
+static void FogSheetVoid(FogSheetT *s, int n, int own)  // FogVoidShare for a sheet that is made (no second grid); own: + s->vd, else all of the ray (the open sky)
 {
     float al[FOG_SLICES_MAX];
     int i, r, q;
@@ -1866,7 +1881,8 @@ static void FogSheetVoid(FogSheetT *s, int n)  // FogVoidShare for a sheet that 
     for (r = 0; r < s->nr; ++r)
         for (q = 0; q < s->nc; ++q) {
             for (i = 0; i < n; ++i) al[i] = s->k[i][r][q];
-            FogVoidShare(n, al);
+            if (own) FogVoidPut(n, s->vd[r][q], al);
+            else FogVoidShare(n, al);
             for (i = 0; i < n; ++i) if ((s->k[i][r][q] = al[i]) > (float)s->amax[i]) s->amax[i] = (unsigned char)al[i];
         }
 }
@@ -1922,6 +1938,7 @@ rows:
             float iw[FOG_SLICES_MAX], k[FOG_SLICES_MAX];
             FogRayT ray;
             FogRayMake(g, s->xf[q], s->yf[r], &ray), world |= ray.fn;
+            if (s->mist && g->voidW > 0.0f) s->vd[r][q] = FogRayVoid(c, g, &ray, s->xf[q], s->yf[r]);  // v3.95.1 MIST
             FogRayWave(g, s->xf[q], s->yf[r], &ray);  // v3.89 FA2
             if (s->mist) FogMistRay(c, g, &ray, p, iw, k);  // v3.90 FOG
             if (s->mist && g->sky) FogVoidShare(p->n, k);  // v3.91.2 JOIN

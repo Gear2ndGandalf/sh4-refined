@@ -1,7 +1,7 @@
 // lantern_sim.h - v3.91 LANT: the lantern she carries while the Darkness is on, pure rules (test\lantern_sim_test.c). No Windows, no device, no
-// game address. The user's decisions (2026-12-26): a light at the hip, no object to be seen; Off / Short / Long; only with Darkness on; it goes
-// out softly in cutscenes and comes back (v3.91.2, the user: it shows in them, at the hip of the figure that plays the player); it throws her shadow (the wide wedge round her feet is wanted).
-// Units: about 188 to a metre, Y points down. The picture the user chose from has the flame 34 to the side, 30 ahead and 140 up on a figure 330 tall.
+// game address. The user's decisions: no object to be seen; before her body, so that her face is seen (2026-12-27, v3.95.1; before: at the hip); Off / Short / Long; only with Darkness on; it goes
+// out softly in cutscenes and comes back (v3.91.2, the user: it shows in them, before the figure that plays the player); it throws her shadow (the wide wedge round her feet is wanted).
+// Units: about 188 to a metre, Y points down.
 #ifndef LANTERN_SIM_H
 #define LANTERN_SIM_H
 #include <math.h>
@@ -10,17 +10,27 @@
 enum { LAN_OFF, LAN_SHORT, LAN_LONG, LAN_N };  // [ScreenEffects] Lantern
 static const char *const kLanName[LAN_N] = { "Off", "Short", "Long" };
 static const float kLanReach[LAN_N] = { 0.0f, 750.0f, 1300.0f };  // v3.91.2 LANT2: 4 and 7 metres, decided by the user (was 450, 700)
-static const float kLanGain[LAN_N] = { 0.0f, 0.801f, 0.908f };    // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
+static const float kLanGain[LAN_N] = { 0.0f, 0.92f, 0.95f };      // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
                                                                   // v3.93.1 BODY: + 3.4 %, + 1.1 % (.775, .898): the flame is further out, the floor round her stays as bright
+                                                                  // v3.95.1 FRONT: again (.801, .908): the flame hangs higher
 static const float kLanRgb[3] = { 0.92f, 0.69f, 0.54f };          // near the game's burning Torch (.89 .67 .54)
 #define LAN_FADE_S 0.5f     // on, off, into a cutscene and out of it
 #define LAN_EASE_S 0.12f    // the place follows her with this time constant
 #define LAN_BODY_S 0.25f    // ... and her measured build with this one
 #define LAN_DT_MAX 0.1f     // one picture never counts for more
-#define LAN_UP 0.485f       // of the height of her head bone (Eileen 280, Henry 292 standing): 136, 142
-#define LAN_AHEAD 70.0f       // v3.93.1 BODY (was 30), and ...
-#define LAN_SIDE 72.0f        // ... to the side (was 34), + a third of her hips: 80 Eileen, 84 Henry. So near her hip as it was, her own body kept the light from
-                              // half the room and her shadow began as wide as a wall; chosen from pictures (NOTES_BODY.md), a wall still pulls it back
+// v3.95.1 FRONT (the user: "in front of the player's body so we can see the face"): held out at arm's length before her chest (was .485, 70, 72: at the
+// left hip). Chosen from pictures and from all poses of her clips (NOTES_FRONT.md): her hands and weapons do not pass through this place, her body takes
+// no more of the room's light than it did, and the face is lit from a little below and a little from the side
+#define LAN_UP 0.77f          // of the height of her head bone (Playable Eileen 306, Henry 316 standing): 236, 243
+#define LAN_AHEAD 115.0f
+#define LAN_SIDE 37.0f        // + a third of her hips: 45 Eileen, 49 Henry
+#define LAN_FACE 1.02f        // her face, of the same height. Something before her pulls the flame back towards it, not into her chest: so it is lit from the
+                              // same angle at every distance. The game keeps walls 70 from her middle (0x5339D0), so the flame stays 56 from it at least
+#define LAN_LID 230.0f        // ... and nothing lower than 240 over her (its sphere: 70 round a point 170 up)
+#define LAN_NEAR 0.42f        // less than this of the way is free (a cutscene, somebody stands there): the flame goes round her to where there is room
+#define LAN_ROOM 0.6f         // ... so much of the way is enough there
+#define LAN_WHO 32.0f         // so far from the joints of others it stays: a light inside a body would put the whole room in shadow
+#define LAN_HER 1.0f          // she stands before the flame now and is lit by it like anybody else (dark_body_sim.h DRB_SELF: .62, for a light beside her)
 #define LAN_HEAD_DEF 285.0f
 #define LAN_HIPS_DEF 30.0f
 #define LAN_SWAY 3.0f       // the flame's place moves by this much, slowly
@@ -62,12 +72,16 @@ typedef struct {
     float flicker;                // 0 .. 1
     int looks;                    // v3.93.1 BODY: a cutscene: what its camera looks at is known ...
     float look[3];                // ... here
+    const float (*who)[3];        // v3.95.1 FRONT: the joints of others near her
+    int whoN;
 } LanIn;
 typedef struct {
     int have, eye, there;         // there: somebody carries it (in a pause: did when it began)
     float on, reach;              // the fade (linear), the reach on its way
     double clock;                 // the seconds played
     float feet[3], yaw, side, up, ahead, head, hips, k;  // k: how far the flame is out (a wall pulls it back)
+    int pick;                     // v3.95.1 FRONT: which way round her (kLanFan) ...
+    float off;                    // ... and how far it has gone, towards her free hand
     float more;                   // v3.93.1 BODY: the reach x this in a cutscene (0: not set yet)
 } LanSt;
 typedef struct { int on; float p[3], r, rgb[3]; } LanOut;
@@ -75,7 +89,8 @@ static float LanTo(float v, float to, float dt, float tau) { return to + (v - to
 static float LanArc(float a) { return a - 6.2831853f * floorf((a + 3.1415927f) / 6.2831853f); }  // -pi .. pi
 // v3.91.2 LANT2: a cutscene ---------------------------------------------------
 #define LAN_SCENE_HEAD 292.0f  // the height its place is reckoned with there (Henry's; the tracks carry his joints for both bodies)
-#define LAN_SCENE_DROP 30.0f   // so far below the hip bones is the lantern in play, for both bodies
+#define LAN_SCENE_UP 0.44f     // v3.95.1 FRONT: so far from the hip bones to the head bone is the lantern in play (was 30 below the hips)
+#define LAN_SCENE_LEAN 60.0f   // ... and it goes ahead with a head that is bent forward, at most so far
 // v3.93.1 BODY: a scene is staged for the lamps of the game: a shot may look at somebody ten steps from the player's figure, which stands behind the camera
 // (scene 2: Cynthia at 880, he 460 behind it). There the light reaches further, so that what the shot looks at lies within LAN_SHOT_AT of the reach
 #define LAN_SHOT_AHEAD 300.0f  // so far before the camera is what it looks at
@@ -94,34 +109,89 @@ static int LanNewShot(const float *was, const float *now)
     const float x = now[0] - was[0], y = now[1] - was[1], z = now[2] - was[2];
     return !(x * x + y * y + z * z < 40.0f * 40.0f && was[3] * now[3] + was[4] * now[4] + was[5] * now[5] > 0.985f);  // (10 degrees)
 }
-// where the scene's figure would stand upright so that the lantern hangs at its hip, and where it looks. b: its bones, 16 floats each (0 .. 21 are
+// where the scene's figure would stand upright so that the lantern hangs where it belongs, and where it looks. b: its bones, 16 floats each (0 .. 21 are
 // the same in all bodies). 0 = no bones to go by
 static int LanSceneBody(const float *b, LanIn *in)
 {
     static const int kLow[] = { 2, 3, 4, 5, 6, 7, 8, 11 };
     const float *const l = b + 16 * 5 + 12, *const r = b + 16 * 2 + 12;
+    const float *const h = b + 16 * 11 + 12;
     const float x = l[0] - r[0], y = l[1] - r[1], z = l[2] - r[2], hips = sqrtf(x * x + y * y + z * z);
-    float low = -1.0e6f, at;
+    float lean, low = -1.0e6f, at;
     int i;
     if (!LanFin(l) || !LanFin(r) || !(hips > 12.0f && hips < 60.0f)) return 0;
     for (i = 0; i < (int)(sizeof kLow / sizeof kLow[0]); ++i) if (b[16 * kLow[i] + 13] > low) low = b[16 * kLow[i] + 13];
-    at = 0.5f * (l[1] + r[1]) + LAN_SCENE_DROP;
+    at = 0.5f * (l[1] + r[1]);
+    if (LanFin(h) && h[1] < at) at += LAN_SCENE_UP * (h[1] - at);
     if (at > low - LAN_FLOOR) at = low - LAN_FLOOR;
     in->feet[0] = 0.5f * (l[0] + r[0]), in->feet[1] = at + LAN_UP * LAN_SCENE_HEAD, in->feet[2] = 0.5f * (l[2] + r[2]);
     if (x * x + z * z > 0.12f * hips * hips) in->yaw = atan2f(z, -x);  // (on its side: as before)
-    in->head = LAN_SCENE_HEAD, in->hips = hips, in->side = -1.0f;      // the left hip, as in play
+    lean = LanFin(h) ? (h[0] - in->feet[0]) * sinf(in->yaw) + (h[2] - in->feet[2]) * cosf(in->yaw) : 0.0f;
+    lean = lean > 0.0f ? lean < LAN_SCENE_LEAN ? lean : LAN_SCENE_LEAN : 0.0f;
+    in->feet[0] += lean * sinf(in->yaw), in->feet[2] += lean * cosf(in->yaw);
+    in->head = LAN_SCENE_HEAD, in->hips = hips, in->side = -1.0f;      // towards the left hand, as in play
     return 1;
 }
 static float LanStrength(float reach)  // for a reach on its way from Short to Long too
 {
     return kLanGain[LAN_SHORT] + (kLanGain[LAN_LONG] - kLanGain[LAN_SHORT]) * LanSat((reach - kLanReach[LAN_SHORT]) / (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]));
 }
+// v3.95.1 FRONT: the way from her to the flame -------------------------------
+static const float kLanFan[] = { 0.0f, 0.8f, 1.4f, -1.15f, -1.9f };  // straight ahead (22 degrees to the free hand); then 67, 102 degrees; 44, 87 to the other hand. Never behind her
+#define LAN_FAN ((int)(sizeof kLanFan / sizeof kLanFan[0]))
+static void LanWay(const LanSt *s, float off, float a[3], float d[3])  // a: where it begins, d: the whole way
+{
+    const float cy = cosf(s->yaw), sy = sinf(s->yaw), co = cosf(off), so = s->side < 0.0f ? -sinf(off) : sinf(off);
+    const float side = s->side * co + s->ahead * so, ahead = s->ahead * co - s->side * so;
+    d[0] = side * cy + ahead * sy, d[2] = -side * sy + ahead * cy;
+    a[0] = s->feet[0], a[1] = s->feet[1], a[2] = s->feet[2];
+    if (s->eye) d[1] = -s->up;
+    else a[1] -= LAN_FACE * s->head, d[1] = LAN_FACE * s->head - s->up;
+}
+static float LanPast(const float a[3], const float b[3], const LanIn *in)  // the share of a .. b before it comes too near to somebody
+{
+    const float d[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    float w = 1.0f;
+    int i;
+    for (i = 0; in->who && i < in->whoN && l > 1.0f; ++i) {
+        const float x = in->who[i][0] - a[0], y = in->who[i][1] - a[1], z = in->who[i][2] - a[2];
+        const float m = (x * d[0] + y * d[1] + z * d[2]) / l, q = m * m - (x * x + y * y + z * z - LAN_WHO * LAN_WHO) / l;
+        if (m > 0.0f && q > 0.0f && m - sqrtf(q) < w) w = m - sqrtf(q);  // (not a number: no)
+    }
+    return LanSat(w);
+}
+// a wall: the test goes a quarter further than the flame, so 80 % of the free way is just the share that is free
+static float LanOpen(const LanSt *s, float off, const LanIn *in, LanFreeFn fr, void *ctx)
+{
+    float a[3], d[3], b[3], w, v;
+    int i;
+    LanWay(s, off, a, d);
+    for (i = 0; i < 3; ++i) b[i] = a[i] + 1.25f * d[i];
+    v = s->eye ? 1.0f : LanPast(a, b, in);
+    // the walls level, at the flame's height: some rooms have an invisible lid 240 over the floor, and her face is over it (it cut the way in at least 11 of 231 rooms)
+    if (!s->eye) a[1] = b[1] = s->feet[1] - (s->up < LAN_LID ? s->up : LAN_LID);
+    w = fr ? LanSat(fr(ctx, a, b)) : 1.0f;
+    return v < w ? v : w;
+}
+static float LanRound(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx)  // straight ahead wherever that goes; its answer there
+{
+    const float w = LanOpen(s, 0.0f, in, fr, ctx);
+    float best;
+    int i;
+    if (s->eye || w >= (s->pick ? LAN_NEAR + 0.08f : LAN_NEAR)) { s->pick = 0; return w; }
+    if (s->pick && LanOpen(s, kLanFan[s->pick], in, fr, ctx) >= LAN_NEAR) return w;
+    for (best = w, s->pick = 0, i = 1; i < LAN_FAN && best < LAN_ROOM; ++i) {
+        const float v = LanOpen(s, kLanFan[i], in, fr, ctx);
+        if (v > best + 0.05f) best = v, s->pick = i;
+    }
+    return w;
+}
 static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *o)
 {
     const float dt = in->dt > 0.0f ? in->dt < LAN_DT_MAX ? in->dt : LAN_DT_MAX : 0.0f;
     const int step = in->step > LAN_OFF && in->step < LAN_N ? in->step : LAN_OFF;
     const int ok = in->body && LanFin(in->feet) && fabsf(in->yaw) < 1.0e4f;
-    float a[3], d[3], cy, sy, f, w;
+    float a[3], d[3], f, w;
     int i;
     memset(o, 0, sizeof *o);
     // the fade and the reach
@@ -144,31 +214,28 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
         float side, up, ahead;
         s->head = snap ? head : LanTo(s->head, head, dt, LAN_BODY_S), s->hips = snap ? hips : LanTo(s->hips, hips, dt, LAN_BODY_S);
         if (in->eye) side = 30.0f, up = -60.0f, ahead = 60.0f;                                       // from the eye
-        else side = LAN_SIDE + s->hips / 3.0f, up = LAN_UP * s->head, ahead = LAN_AHEAD;             // v3.93.1 BODY: ahead of the hip, an arm's length out
+        else side = LAN_SIDE + s->hips / 3.0f, up = LAN_UP * s->head, ahead = LAN_AHEAD;             // v3.95.1 FRONT: before her
         if (in->side < 0.0f) side = -side;
-        s->yaw = snap ? in->yaw : s->yaw + LanArc(in->yaw - s->yaw) * (1.0f - expf(-dt / LAN_EASE_S));
+        f = LanArc(in->yaw - s->yaw);  // v3.95.1 FRONT: the further she is ahead of it the quicker it comes after: a light before her must not stay behind her in a turn
+        s->yaw = snap ? in->yaw : s->yaw + f * (1.0f - expf(-dt * (1.0f + (s->eye ? 0.0f : 2.0f * f * f)) / LAN_EASE_S));
         s->side = snap ? side : LanTo(s->side, side, dt, LAN_EASE_S), s->up = snap ? up : LanTo(s->up, up, dt, LAN_EASE_S);
         s->ahead = snap ? ahead : LanTo(s->ahead, ahead, dt, LAN_EASE_S);
         memcpy(s->feet, in->feet, 12), s->eye = in->eye;
         if (in->live) s->clock += dt;
         if (snap) s->k = 1.0f;
         s->have = 1;
-        // a wall: the test goes a quarter further than the flame, so 80 % of the free way is just the share that is free
-        cy = cosf(s->yaw), sy = sinf(s->yaw);
-        d[0] = s->side * cy + s->ahead * sy, d[1] = 0.0f, d[2] = -s->side * sy + s->ahead * cy;
-        a[0] = s->feet[0], a[1] = s->feet[1] - (s->eye ? 0.0f : s->up), a[2] = s->feet[2];
-        if (s->eye) d[1] = -s->up;
-        for (i = 0; i < 3; ++i) o->p[i] = a[i] + 1.25f * d[i];
-        w = fr ? LanSat(fr(ctx, a, o->p)) : 1.0f;
+        if (snap) s->pick = 0;
+        w = LanRound(s, in, fr, ctx);  // v3.95.1 FRONT
+        s->off = snap ? kLanFan[s->pick] : LanTo(s->off, kLanFan[s->pick], dt, LAN_EASE_S);
+        if (fabsf(s->off - kLanFan[s->pick]) < 0.001f) s->off = kLanFan[s->pick];
+        if (s->off != 0.0f) w = LanOpen(s, s->off, in, fr, ctx);
         s->k = snap ? w : LanTo(s->k, w, dt, w < s->k ? 0.04f : 0.25f);
         if (s->k > 1.2f * w) s->k = 1.2f * w;  // never into the wall
         if (s->k > 1.0f) s->k = 1.0f;
     }
     if (!s->have || !(s->on > 0.0f)) return;
-    cy = cosf(s->yaw), sy = sinf(s->yaw);
-    o->p[0] = s->feet[0] + s->k * (s->side * cy + s->ahead * sy);
-    o->p[1] = s->feet[1] - (s->eye ? s->k : 1.0f) * s->up;
-    o->p[2] = s->feet[2] + s->k * (-s->side * sy + s->ahead * cy);
+    LanWay(s, s->off, a, d);
+    for (i = 0; i < 3; ++i) o->p[i] = a[i] + s->k * d[i];
     f = LanSat(in->flicker);
     for (i = 0; i < 3; ++i) o->p[i] += f * s->k * LAN_SWAY * (2.0f * LanNoise(s->clock * 0.8, 10u + (unsigned)i) - 1.0f);
     if (in->live || !(s->more >= 1.0f)) {  // v3.93.1 BODY
