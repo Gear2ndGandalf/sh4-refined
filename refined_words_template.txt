@@ -72,7 +72,7 @@ DISPLAY_FRAME_RATE_VD_180 =
 DISPLAY_FRAME_PACING_L = 
 # Display / Frame Pacing (line, best up to 52): Evens out how long each picture stays on screen.
 DISPLAY_FRAME_PACING_D = 
-# 76 places, first Display / Frame Pacing (value, best up to 13): Off
+# 78 places, first Display / Frame Pacing (value, best up to 13): Off
 WORD_OFF = 
 # Display / Frame Pacing / Off (line, best up to 52): Off: the game's own timing, as before.
 DISPLAY_FRAME_PACING_VD_OFF = 
@@ -184,7 +184,7 @@ CONTROLS_ANALOG_MOVEMENT_L =
 CONTROLS_ANALOG_MOVEMENT_D = 
 # Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
 CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
-# 36 places, first Controls / Analog Movement (value, best up to 13): On
+# 38 places, first Controls / Analog Movement (value, best up to 13): On
 WORD_ON = 
 # Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
 CONTROLS_ANALOG_MOVEMENT_VD_ON = 
@@ -3265,9 +3265,9 @@ TEXT_LOWERS_SCENE_SOUND_WHILE_HENRY_SPEAKS =
 TEXT_HENRY_LINE_VOLUME = 
 # Playable Eileen, In Scenes / Henry Line Volume (line, best up to 52): Scene sound while he speaks. 0 is silent.
 TEXT_SCENE_SOUND_WHILE_HE_SPEAKS_0_IS_SILENT = 
-# Playable Eileen, Room 302 / Arm Reach (label, best up to 18): Arm Reach
+# Room 302 > Eileen's Body / Arm Reach (label, best up to 18): Arm Reach
 TEXT_ARM_REACH = 
-# Playable Eileen, Room 302 / Arm Reach (line, best up to 52): Her hand reaches for what you use.
+# Room 302 > Eileen's Body / Arm Reach (line, best up to 52): Her hand reaches for what you use.
 TEXT_HER_HAND_REACHES_FOR_WHAT_YOU_USE = 
 # Playable Eileen, Room 302 / Look Down (line, best up to 52): How far down you can look in degrees.
 TEXT_HOW_FAR_DOWN_YOU_CAN_LOOK_IN_DEGREES = 
@@ -3317,3 +3317,23 @@ TEXT_ONLY_WHILE_YOU_PLAY_EILEEN =
 PLAYER_EILEEN_D = 
 # Options, several pages (line, best up to 52): Back to Player.
 BACK_PLAYER = 
+# Room 302 > Eileen's Body / Arm Reach / Off (line, best up to 52): Off: her hand stays down.
+EILEENBODY_ARM_REACH_VD_OFF = 
+# Room 302 > Eileen's Body / Arm Reach / On (line, best up to 52): On: she touches doors and things you use.
+EILEENBODY_ARM_REACH_VD_ON = 
+# Room 302 > Eileen's Body / Arm Reach Near (label, best up to 18): Arm Reach Near
+EILEENBODY_ARM_REACH_NEAR_L = 
+# Room 302 > Eileen's Body / Arm Reach Near (line, best up to 52): How far her hand rises near a thing.
+EILEENBODY_ARM_REACH_NEAR_D = 
+# Room 302 > Eileen's Body / Arm Reach Delay (label, best up to 18): Arm Reach Delay
+EILEENBODY_ARM_REACH_DELAY_L = 
+# Room 302 > Eileen's Body / Arm Reach Delay (line, best up to 52): Most seconds a door or menu waits for her hand.
+EILEENBODY_ARM_REACH_DELAY_D = 
+# Room 302 > Eileen's Body / Analog Walk (label, best up to 18): Analog Walk
+EILEENBODY_ANALOG_WALK_L = 
+# Room 302 > Eileen's Body / Analog Walk (line, best up to 52): Left stick walks at any angle and push.
+EILEENBODY_ANALOG_WALK_D = 
+# Room 302 > Eileen's Body / Analog Walk / Off (line, best up to 52): Off: the stick walks in 8 ways.
+EILEENBODY_ANALOG_WALK_VD_OFF = 
+# Room 302 > Eileen's Body / Analog Walk / On (line, best up to 52): On: any angle, and the push sets the pace.
+EILEENBODY_ANALOG_WALK_VD_ON = 

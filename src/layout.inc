@@ -373,6 +373,10 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_EB_EYE: *a = EyIn2; break;
     case OLS_EB_AHEAD: *a = EyIn3; break;
     case OLS_EB_FEEL: *a = EyIn4; break;
+    case OLS_EB_ARM: *a = EyIn5; break;  // v3.98.0 ARM: her reaching hand
+    case OLS_EB_ARMNEAR: *a = EyIn6; break;
+    case OLS_EB_ARMDELAY: *a = EyIn7; break;
+    case OLS_EB_PAD: *a = EyIn8; break;  // v3.98.0 MOVE
     case OLS_CUTSIDES: *a = WsSidesIn; break;  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc, the Presentation origin page)
     // v3.63.3 HW3633: OLS_HUDW (HUD Width, hudbox.inc HwIn) removed: the row is hidden
     // v3.65 RZ365A: the Randomizer round's rows (W-R's One Weapon Mode and action inputs, W-E's two cheats)

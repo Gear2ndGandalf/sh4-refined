@@ -389,6 +389,34 @@
 #define OLW_EILEENBODY_CAMERA_FEEL_V_1_5             "1.5"  /* Room 302 > Eileen's Body / Camera Feel */
 #define OLW_EILEENBODY_CAMERA_FEEL_V_1_75            "1.75"  /* Room 302 > Eileen's Body / Camera Feel */
 #define OLW_EILEENBODY_CAMERA_FEEL_V_2               "2"  /* Room 302 > Eileen's Body / Camera Feel */
+#define OLW_EILEENBODY_ARM_REACH_L                   "Arm Reach"  /* Room 302 > Eileen's Body / Arm Reach */
+#define OLW_EILEENBODY_ARM_REACH_D                   "Her hand reaches for what you use."  /* Room 302 > Eileen's Body / Arm Reach */
+#define OLW_EILEENBODY_ARM_REACH_V_OFF               "Off"  /* Room 302 > Eileen's Body / Arm Reach */
+#define OLW_EILEENBODY_ARM_REACH_VD_OFF              "Off: her hand stays down."  /* Room 302 > Eileen's Body / Arm Reach / Off */
+#define OLW_EILEENBODY_ARM_REACH_V_ON                "On"  /* Room 302 > Eileen's Body / Arm Reach */
+#define OLW_EILEENBODY_ARM_REACH_VD_ON               "On: she touches doors and things you use."  /* Room 302 > Eileen's Body / Arm Reach / On */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_L              "Arm Reach Near"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_D              "How far her hand rises near a thing."  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_V_0            "0"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_V_0_2          "0.2"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_V_0_35         "0.35"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_V_0_5          "0.5"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_V_0_75         "0.75"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_NEAR_V_1            "1"  /* Room 302 > Eileen's Body / Arm Reach Near */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_L             "Arm Reach Delay"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_D             "Most seconds a door or menu waits for her hand."  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_V_0           "0"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_V_0_2         "0.2"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_V_0_35        "0.35"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_V_0_5         "0.5"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_V_1           "1"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ARM_REACH_DELAY_V_1_5         "1.5"  /* Room 302 > Eileen's Body / Arm Reach Delay */
+#define OLW_EILEENBODY_ANALOG_WALK_L                 "Analog Walk"  /* Room 302 > Eileen's Body / Analog Walk */
+#define OLW_EILEENBODY_ANALOG_WALK_D                 "Left stick walks at any angle and push."  /* Room 302 > Eileen's Body / Analog Walk */
+#define OLW_EILEENBODY_ANALOG_WALK_V_OFF             "Off"  /* Room 302 > Eileen's Body / Analog Walk */
+#define OLW_EILEENBODY_ANALOG_WALK_VD_OFF            "Off: the stick walks in 8 ways."  /* Room 302 > Eileen's Body / Analog Walk / Off */
+#define OLW_EILEENBODY_ANALOG_WALK_V_ON              "On"  /* Room 302 > Eileen's Body / Analog Walk */
+#define OLW_EILEENBODY_ANALOG_WALK_VD_ON             "On: any angle, and the push sets the pace."  /* Room 302 > Eileen's Body / Analog Walk / On */
 #define OLW_INTERFACE_LANGUAGE_L                     "Language"  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_D                     "Language of the game's text."  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_V_ENGLISH             "English"  /* Interface / Language */
@@ -2230,6 +2258,34 @@
     X('V', OLW_EILEENBODY_CAMERA_FEEL_V_1_5, "OLW_EILEENBODY_CAMERA_FEEL_V_1_5") \
     X('V', OLW_EILEENBODY_CAMERA_FEEL_V_1_75, "OLW_EILEENBODY_CAMERA_FEEL_V_1_75") \
     X('V', OLW_EILEENBODY_CAMERA_FEEL_V_2, "OLW_EILEENBODY_CAMERA_FEEL_V_2") \
+    X('L', OLW_EILEENBODY_ARM_REACH_L, "OLW_EILEENBODY_ARM_REACH_L") \
+    X('D', OLW_EILEENBODY_ARM_REACH_D, "OLW_EILEENBODY_ARM_REACH_D") \
+    X('V', OLW_EILEENBODY_ARM_REACH_V_OFF, "OLW_EILEENBODY_ARM_REACH_V_OFF") \
+    X('D', OLW_EILEENBODY_ARM_REACH_VD_OFF, "OLW_EILEENBODY_ARM_REACH_VD_OFF") \
+    X('V', OLW_EILEENBODY_ARM_REACH_V_ON, "OLW_EILEENBODY_ARM_REACH_V_ON") \
+    X('D', OLW_EILEENBODY_ARM_REACH_VD_ON, "OLW_EILEENBODY_ARM_REACH_VD_ON") \
+    X('L', OLW_EILEENBODY_ARM_REACH_NEAR_L, "OLW_EILEENBODY_ARM_REACH_NEAR_L") \
+    X('D', OLW_EILEENBODY_ARM_REACH_NEAR_D, "OLW_EILEENBODY_ARM_REACH_NEAR_D") \
+    X('V', OLW_EILEENBODY_ARM_REACH_NEAR_V_0, "OLW_EILEENBODY_ARM_REACH_NEAR_V_0") \
+    X('V', OLW_EILEENBODY_ARM_REACH_NEAR_V_0_2, "OLW_EILEENBODY_ARM_REACH_NEAR_V_0_2") \
+    X('V', OLW_EILEENBODY_ARM_REACH_NEAR_V_0_35, "OLW_EILEENBODY_ARM_REACH_NEAR_V_0_35") \
+    X('V', OLW_EILEENBODY_ARM_REACH_NEAR_V_0_5, "OLW_EILEENBODY_ARM_REACH_NEAR_V_0_5") \
+    X('V', OLW_EILEENBODY_ARM_REACH_NEAR_V_0_75, "OLW_EILEENBODY_ARM_REACH_NEAR_V_0_75") \
+    X('V', OLW_EILEENBODY_ARM_REACH_NEAR_V_1, "OLW_EILEENBODY_ARM_REACH_NEAR_V_1") \
+    X('L', OLW_EILEENBODY_ARM_REACH_DELAY_L, "OLW_EILEENBODY_ARM_REACH_DELAY_L") \
+    X('D', OLW_EILEENBODY_ARM_REACH_DELAY_D, "OLW_EILEENBODY_ARM_REACH_DELAY_D") \
+    X('V', OLW_EILEENBODY_ARM_REACH_DELAY_V_0, "OLW_EILEENBODY_ARM_REACH_DELAY_V_0") \
+    X('V', OLW_EILEENBODY_ARM_REACH_DELAY_V_0_2, "OLW_EILEENBODY_ARM_REACH_DELAY_V_0_2") \
+    X('V', OLW_EILEENBODY_ARM_REACH_DELAY_V_0_35, "OLW_EILEENBODY_ARM_REACH_DELAY_V_0_35") \
+    X('V', OLW_EILEENBODY_ARM_REACH_DELAY_V_0_5, "OLW_EILEENBODY_ARM_REACH_DELAY_V_0_5") \
+    X('V', OLW_EILEENBODY_ARM_REACH_DELAY_V_1, "OLW_EILEENBODY_ARM_REACH_DELAY_V_1") \
+    X('V', OLW_EILEENBODY_ARM_REACH_DELAY_V_1_5, "OLW_EILEENBODY_ARM_REACH_DELAY_V_1_5") \
+    X('L', OLW_EILEENBODY_ANALOG_WALK_L, "OLW_EILEENBODY_ANALOG_WALK_L") \
+    X('D', OLW_EILEENBODY_ANALOG_WALK_D, "OLW_EILEENBODY_ANALOG_WALK_D") \
+    X('V', OLW_EILEENBODY_ANALOG_WALK_V_OFF, "OLW_EILEENBODY_ANALOG_WALK_V_OFF") \
+    X('D', OLW_EILEENBODY_ANALOG_WALK_VD_OFF, "OLW_EILEENBODY_ANALOG_WALK_VD_OFF") \
+    X('V', OLW_EILEENBODY_ANALOG_WALK_V_ON, "OLW_EILEENBODY_ANALOG_WALK_V_ON") \
+    X('D', OLW_EILEENBODY_ANALOG_WALK_VD_ON, "OLW_EILEENBODY_ANALOG_WALK_VD_ON") \
     X('L', OLW_INTERFACE_LANGUAGE_L, "OLW_INTERFACE_LANGUAGE_L") \
     X('D', OLW_INTERFACE_LANGUAGE_D, "OLW_INTERFACE_LANGUAGE_D") \
     X('V', OLW_INTERFACE_LANGUAGE_V_ENGLISH, "OLW_INTERFACE_LANGUAGE_V_ENGLISH") \
@@ -3854,6 +3910,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("eileenbody", "Eye Height", 'v', "") \
     X("eileenbody", "Camera Ahead", 'v', "") \
     X("eileenbody", "Camera Feel", 'v', "") \
+    X("eileenbody", "Arm Reach", 'v', "") \
+    X("eileenbody", "Arm Reach Near", 'v', "") \
+    X("eileenbody", "Arm Reach Delay", 'v', "") \
+    X("eileenbody", "Analog Walk", 'v', "") \
     X("interface", "Language", 'v', "") \
     X("interface", "Menu Words", 'v', "") \
     X("interface", "Health Gauge", 'v', "") \
@@ -4135,6 +4195,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_OFF, OLW_EILEENBODY_HIDE_HEAD_VD_OFF) \
     X("eileenbody", "Hide Head", OLW_EILEENBODY_HIDE_HEAD_D, OLW_EILEENBODY_HIDE_HEAD_V_ON, OLW_EILEENBODY_HIDE_HEAD_VD_ON) \
     X("eileenbody", "Eye Height", OLW_EILEENBODY_EYE_HEIGHT_D, OLW_EILEENBODY_EYE_HEIGHT_V_GAME, OLW_EILEENBODY_EYE_HEIGHT_VD_GAME) \
+    X("eileenbody", "Arm Reach", OLW_EILEENBODY_ARM_REACH_D, OLW_EILEENBODY_ARM_REACH_V_OFF, OLW_EILEENBODY_ARM_REACH_VD_OFF) \
+    X("eileenbody", "Arm Reach", OLW_EILEENBODY_ARM_REACH_D, OLW_EILEENBODY_ARM_REACH_V_ON, OLW_EILEENBODY_ARM_REACH_VD_ON) \
+    X("eileenbody", "Analog Walk", OLW_EILEENBODY_ANALOG_WALK_D, OLW_EILEENBODY_ANALOG_WALK_V_OFF, OLW_EILEENBODY_ANALOG_WALK_VD_OFF) \
+    X("eileenbody", "Analog Walk", OLW_EILEENBODY_ANALOG_WALK_D, OLW_EILEENBODY_ANALOG_WALK_V_ON, OLW_EILEENBODY_ANALOG_WALK_VD_ON) \
     X("interface", "Menu Words", OLW_INTERFACE_MENU_WORDS_D, OLW_INTERFACE_MENU_WORDS_V_ENGLISH, OLW_INTERFACE_MENU_WORDS_VD_ENGLISH) \
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS, OLW_INTERFACE_HEALTH_GAUGE_VD_ALWAYS) \
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_AUTO_HIDE, OLW_INTERFACE_HEALTH_GAUGE_VD_AUTO_HIDE) \

@@ -4638,6 +4638,38 @@ def main():
     check('her table was refused (an id twice, row 101)' in r, "v3.97.0: a refused table (%r)" % (s.prw,))
     s, r = run(V333_END)
     check("eileen's settings" not in r, 'v3.97.0: no line of hers, no line')
+    # v3.98.0 JOIN: her reaching hand and her movement (earm.inc, emove.inc), and the HUD's one new line
+    h = ("10:00:01.000 eileen's hand: SH4 Refined's (first game tick): 004F7452, 004F745B, 004F72D0, 004FFF21\n"
+         "10:00:01.001 eileen's movement: SH4 Refined's (first game tick): hook in at 0052DF2C; walk speed in the game's own factor\n"
+         "10:00:01.002 eileen's body: settings: 4 value(s) taken from SH4PlayableEileen.ini [Room302], once (her file is not changed): EileenBody 1, ArmReach 1\n")
+    h2 = ("10:00:05.000 eileen's hand: out to the thing pressed at (120, 300, -40) in room 1\n"
+          "10:00:06.000 eileen's hand: door 03 pressed: it waits for her hand\n"
+          "10:00:06.300 eileen's hand: drawn at full reach: wrist 0.4 from its goal, elbow 95 deg, hand turned 12 deg, goal 20 from the point\n"
+          "10:00:06.400 eileen's hand: the door is handed to the game after 0.40 s (the hand is out, hand 1.00)\n"
+          "10:00:08.000 eileen's hand: door 04 pressed: no wait\n"
+          "10:00:09.000 eileen's movement: the left stick (raw 20000, -15000): ahead 0.40, aside 0.60\n")
+    s, r = run(V333_END + h + h2)
+    s0, _ = run(V333_END)
+    check(s.eh['ours'][1] == 'first game tick' and s.eh['doors'] == {'it waits for her hand': 1, 'no wait': 1} and s.eh['go'] == {'the hand is out': 1} and
+          s.eh['out'] == 1 and "eileen's hand and movement: hand SH4 Refined's (first game tick) [10:00:01]; doors pressed: it waits for her hand 1, no wait 1; "
+          "waits ended: the hand is out 1; longest wait 0.40 s; reached for 1 thing(s); movement SH4 Refined's (first game tick) [10:00:01], walk speed "
+          "in the game's own factor, the left stick walked her" in r and len(s.warnings) == len(s0.warnings) and
+          len(s.anomalies) == len(s0.anomalies), 'v3.98.0: a normal visit: every line known, no warning (%r %r)' % (s.eh, list(s.warnings)[:3]))
+    s, r = run(V333_END + h + h2.replace('after 0.40 s', 'after 3.10 s'))
+    check('LONGER than Arm Reach Delay can be' in r, 'v3.98.0: a wait that did not end in time is told')
+    for a in ("room 302: eileen's hand: the tick faulted: no reaching hand and no waiting door this session",
+              "room 302: eileen's hand: Playable Eileen leaves it to SH4 Refined but a site does not hold the game's bytes: nobody's hand this session, the game's own doors",
+              "room 302: eileen's movement faulted (before the move): the game's own movement for this session",
+              "room 302: eileen's movement: Playable Eileen gives it, but 0052DF2C is another module's: the game's own movement this session"):
+        s, r = run(V333_END + '10:00:02.000 ANOMALY: %s\n' % a)
+        check(len(s.anomalies) == len(s0.anomalies) + 1 and len(s.eh['anom']) == 1 and '; FAIL: ' + a[10:] in r, 'v3.98.0: an anomaly is told: %s' % a)
+    s, r = run(V333_END + "10:00:01.000 eileen's movement: not offered to Playable Eileen (0052DF2C is not the stock call): it stays hers\n"
+                          "10:00:09.000 eileen's hand: this body has no right arm chain 12 to 16: no reach\n")
+    check(len(s.warnings) == len(s0.warnings) + 2 and "hand not SH4 Refined's; NO ARM" in r and 'NOT offered: 0052DF2C is not the stock call' in r,
+          'v3.98.0: not offered, no arm: told, and warnings (%r)' % (s.eh,))
+    s, r = run(V333_END + "10:00:00.900 hud belt: the item box's colour mixtures are not hooked: Playable Eileen keeps her selection colours\n")
+    check(len(s.warnings) == len(s0.warnings) + 1, "v3.98.0: the selection colours' hooks not in: a warning")
+    check(s0.eh_line() is None, 'v3.98.0: none of its lines, no line')
     s, r = run(V362HY)
     check(s.eb['lines'] == 0 and "eileen's body" not in r, "v3.94.0: a log without her lines has no Eileen's body line")
     s, r = run(V362HN)

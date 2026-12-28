@@ -24,6 +24,8 @@
 #include "r302_sim.h"
 #include "hbody_sim.h"  // v3.62 HY362: R3_HBODY (the offer bit), Henry's body (hbody.inc)
 #include "ebody_rows_sim.h"  // v3.94.0 MENU: EY_UI_N for the Room 302 page's table
+#include "earm_sim.h"  // v3.98.0 ARM: R3_EARM (the offer bit), her reaching hand (earm.inc)
+#include "emove_sim.h"  // v3.98.0 MOVE: R3_EMOVE (the offer bit)
 
 #define MSG_R3 (MSG_V50 + 32)  // V50 + 32 .. 63 (BRIEF_COMMON: w6's)
 enum { R3M_ROW, R3M_ROWD, R3M_ROWD_PE, R3M_TITLE, R3M_L0, R3M_D0 = R3M_L0 + R3K_N, R3M_DPE = R3M_D0 + R3K_N, R3M_DNA,
@@ -33,7 +35,10 @@ typedef char R3TextsFit[R3M_N <= 32 && MSG_R3 + 32 <= MSG_V51 ? 1 : -1];  // v3.
 enum { R3G_LOOK, R3G_WALK, R3G_N };
 
 // ---------------------------------------------------------------- state
-R3Export SH4R_Room302 = { R3X_MAGIC, R3X_VERSION, sizeof(R3Export), R302F_ALL | R3_HBODY | R3_EBODY, 0,  // v3.62 HY362: + R3_HBODY (fixed, read by Playable Eileen 1.26+ at its Init)  // v3.94.0 CORE: + R3_EBODY
+R3Export SH4R_Room302 = { R3X_MAGIC, R3X_VERSION, sizeof(R3Export), R302F_ALL | R3_HBODY | R3_EBODY  // v3.62 HY362: + R3_HBODY (fixed, read by Playable Eileen 1.26+ at its Init)  // v3.94.0 CORE: + R3_EBODY
+                            | R3_EARM  // v3.98.0 ARM: her reaching hand (earm.inc; taken back at Init when a site is not the stock one)
+                            | R3_EMOVE  // v3.98.0 MOVE: her movement (emove.inc; taken back at Init when the site is not the stock one)
+                            , 0,
                             0, 0, 0.0f, 0.0f, 0.0f, 50.0f, 25.0f, 0.0f, 1.0f };
 static volatile LONG g_r3Own[R3G_N] = { R3_OWN_NONE, R3_OWN_NONE };
 static int g_r3Decided;                     // R3Decide ran with a final answer (no group waiting)
@@ -149,6 +154,8 @@ static const char *R3PeText(char *b, size_t n)
 #include "ebody_walk_sim.h"
 #include "ebody_walk.inc"
 #include "ebody.inc"
+#include "earm.inc"  // v3.98.0 ARM: her reaching hand and the waiting door
+#include "emove.inc"  // v3.98.0 MOVE: her movement (0x52DF2C)
 
 // ---------------------------------------------------------------- the values
 static void R3Apply(void)  // after a value or owner change (game thread / the menu)
@@ -313,9 +320,14 @@ static void R3Decide(int atTick, const char *when)
         if (own == R3_OWN_WAIT) wait = 1;
         InterlockedExchange(&g_r3Own[g], own);
     }
+    EaInstall(atTick, when);  // v3.98.0 ARM: before `decided`
+    EvDecide(atTick, when);  // v3.98.0 MOVE (JOIN: before `taken`, so that it is written once)
     g_r3Decided = !wait;
     InterlockedExchange(&SH4R_Room302.taken, (g_r3Own[R3G_LOOK] == R3_OWN_REFINED ? (LONG)R302F_LOOK : 0) |
-                                             (g_r3Own[R3G_WALK] == R3_OWN_REFINED ? (LONG)R302F_WALK : 0));
+                                             (g_r3Own[R3G_WALK] == R3_OWN_REFINED ? (LONG)R302F_WALK : 0)
+                                             | EaTaken()  // v3.98.0 ARM: bit 16
+                                             | EvTaken()  // v3.98.0 MOVE: bit 32
+                                             );
     if (!wait) InterlockedExchange(&SH4R_Room302.decided, 1);
     R3Apply();
     {

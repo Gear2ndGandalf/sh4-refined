@@ -65,10 +65,7 @@ static void PvwRead(PvwSet *s, int kind, void *dev)  // hp, charge, fsK and t ar
     s->fsK = 1.0f;
     s->curse = (int)g_hb[HB_K_CURSE], s->bars = (int)g_hb[HB_K_BARS], s->list = HbxGet(HBX_PLACE) == HBP_HUD, s->opac = (float)HboPct(HbxGet(HBX_OPAC)) * 0.01f;
     s->tag = "EILEEN", memcpy(s->th, kHer, sizeof s->th);
-    if (kind == MPV_CURSE && HudOwns(HUDB_CURSE)) {        // the ring is the player's and ours (hud.inc HudCurse): her marks
-        HbPeFind();
-        if (g_hbPe) HbPeIni(), s->tag = "PLAYER", memcpy(s->th, g_hbPeTh, sizeof s->th);
-    }
+    // v3.98.0 HUD: also while the player's own ring is ours (hud.inc HudCurse): this row is companion Eileen's; the player's follows Playable Eileen's rows
     if (kind == MPV_STOCK) s->gauge = PvwGauge(dev);
     s->row = -1;                               // v3.91 LOOK: (the caller's); the belt cursor's two colours as the belt would show them
     s->cur[0] = HudRowGet(HUDR_BELT) == 1 ? HudCursorRgb(0) : HbltRgbOfPs2(HBLT_STOCK_WEAPON), s->cur[1] = HudRowGet(HUDR_BELT) == 1 ? HudCursorRgb(1) : HbltRgbOfPs2(HBLT_STOCK_ITEM);

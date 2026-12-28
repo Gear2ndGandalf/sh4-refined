@@ -71,8 +71,12 @@ static HplIn g_in;                              // what HplDraw got
 static void TestHplDraw(HstBatch *b, const HstLook *l, const HplIn *in) { g_in = *in; HplDraw(b, l, in); }
 #define HplDraw TestHplDraw
 // Playable Eileen: SH4PE_Enabled (g_peOn), SH4PE_Patches, SH4PE_HudYield
-typedef struct { DWORD magic, version; float meter; LONG latched; } HbPeCurse;
-static HbPeCurse g_curse = { 0, 2, 40.0f, 0 };
+typedef struct { DWORD magic, version; float meter; LONG latched; LONG ringMode; float ringX, ringY, ringR; LONG vanilla; float line, floatReady; } HbPeCurse;  // v3.98.0 HUD: + version 2 .. 4
+static HbPeCurse g_curse = { 0, 4, 40.0f, 0, 1, 452.0f, 42.0f, 17.0f, 1, 0.0f, 1.0f };
+static int g_iconOk = 1, g_canBelt = 12, g_handAsked;                       // v3.98.0 HUD: hudbelt.inc
+static int HbltIconOk(void) { return g_iconOk; }
+static void HbltHandReady(void *d) { (void)d; ++g_handAsked; }
+static unsigned HbltCan(void) { return (unsigned)g_canBelt; }
 static const volatile HbPeCurse *g_hbPe;
 static float g_hbPeTh[3] = { 0.35f, 0.50f, 1.0f };
 enum { HB_K_CURSE = 3 };
@@ -139,7 +143,7 @@ static void Fresh(int style)
     memset(&g_hudSt, 0, sizeof g_hudSt), memset(&g_hudM, 0, sizeof g_hudM), memset(&g_hudHide, 0, sizeof g_hudHide);
     g_hudIn = 1, g_hudOff = g_hudHeld = g_hudSilent = 0, g_hudHold = 0.0f, g_hudWas = -1, g_hudYield = NULL, g_hudPeThere = g_hudPeTried = 0, g_hudShut = 1;
     g_atlas = g_back = g_drawOk = g_play = 1, g_fault = g_vision = g_shown = g_stockFault = 0;
-    g_hst[HUDR_STYLE] = style, SH4R_Hud.ready = 1;
+    g_hst[HUDR_STYLE] = style, SH4R_Hud.ready = 1, SH4R_Hud.can = 15, g_iconOk = 1, g_hudRingPlay = 0;
     HUD_ON = 1, HUD_STORY = 4, HUD_VISIBLE = 1;
     *(int *)0xFD5C20 = 0, *(float *)0x653B8C = 0.7f, *(float *)0x108DC64 = 100.0f, *(float *)0x108DC68 = 0.0f, CFG[9] = 0;
     *(float *)(0x10A0F20 + 8) = 80.0f, *(float *)(0x10A0F20 + 0x2C) = 100.0f, *(float *)(0x10A0F20 + 0x21C) = 0.0f;
@@ -160,7 +164,7 @@ static int Frame(void)  // 1 = the word is as before afterwards
     g_gauge = g_belt = g_peRing = 0, g_seen = -1, g_in.curseOn = 0;
     ++g_fxFrame;
     HudFrame();
-    g_ourPlus = g_draws > d && g_hudSilent, g_ourRing = g_ourPlus && g_in.curseOn;
+    g_ourPlus = g_draws > d && g_hudSilent, g_ourRing = g_draws > d && g_in.curseOn && g_drawOk;  // v3.98.0 HUD: also without the plus
     __try { HudStockCall(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     HudFrameEnd();
     return HUD_VISIBLE == was;
@@ -169,7 +173,7 @@ static int Frame(void)  // 1 = the word is as before afterwards
 static void TestTable(void)
 {
     static const unsigned kWant[HUDP_N] = { 1 | 4 | 8, 1 | 4 | 8, 1, 15 }, kStock[HUDP_N] = { 4 | 8, 4 | 8, 0, 4 | 8 };
-    int pe, st, atlas, fault, gate, i;
+    int pe, st, atlas, fault, gate, i, drawn = 0;
     CHECK(HudPeKind(-1, 0, 0) == HUDP_NONE && HudPeKind(-1, 1, 0) == HUDP_OLD && HudPeKind(0, 1, 1) == HUDP_OFF && HudPeKind(1, 1, 0) == HUDP_OLD && HudPeKind(1, 1, 1) == HUDP_NEW, "the kinds");
     for (pe = 0; pe < HUDP_N; ++pe) {
         CHECK(HudOwnBits(pe, 15, 1, 1) == kWant[pe] && HudOwnBits(pe, 15, 0, 1) == kStock[pe] && HudOwnBits(pe, 15, 3, 0) == kStock[pe], "row %d of the table", pe);
@@ -183,14 +187,19 @@ static void TestTable(void)
             if (fault == 6) *(float *)(0x10A0F20 + 0x2C) = 0.0f;
             for (i = 0; i < 40; ++i) {              // (the ring fades in over some frames)
                 if (i) Sleep(0);
+                drawn = g_draws;                    // v3.98.0 HUD
                 ok &= Frame();
                 ours = open && st > 0 && atlas && !fault;
                 if (g_ourPlus != ours || g_gauge != (open && !ours) || g_belt != (gate != 1)) break;
             }
             CHECK(i == 40, "PE %d style %d atlas %d fault %d gate %d frame %d: ours %d, other gauge %d, belt %d", pe, st, atlas, fault, gate, i, g_ourPlus, g_gauge, g_belt);
             CHECK(ok, "PE %d style %d fault %d: the word is as before", pe, st, fault);
-            CHECK(g_peRing == (gate != 1 && (pe == HUDP_OLD || (pe == HUDP_NEW && !(open ? ours : HudOwns(2))))), "PE %d style %d fault %d gate %d: her curse ring %d (ours %d)", pe, st, fault, gate, g_peRing, ours);
-            CHECK(g_hudOff == (st > 0 && (fault == 1 || (fault == 2 && open && atlas))), "off after a fault only");
+            {   // v3.98.0 HUD: her ring does not ask the story bit nor the gauge's word (gates 2, 3): then ours stands without the plus. Never two, never none
+                const int can = pe == HUDP_NEW && st > 0 && atlas && !fault || (pe == HUDP_NEW && st > 0 && atlas && fault == 6 && gate > 1);
+                CHECK(g_peRing == (gate != 1 && (pe == HUDP_OLD || (pe == HUDP_NEW && !can))), "PE %d style %d fault %d gate %d: her curse ring %d (ours %d)", pe, st, fault, gate, g_peRing, can);
+                CHECK(gate == 1 || !can || (g_draws > drawn && (SH4R_Hud.owns & 2)), "PE %d style %d fault %d gate %d: ours is not there", pe, st, fault, gate);
+            }
+            CHECK(g_hudOff == (st > 0 && (fault == 1 || (fault == 2 && (open || (pe == HUDP_NEW && gate > 1)) && atlas))), "off after a fault only");
             CHECK((SH4R_Hud.owns & 3) == (!ours ? 0 : pe == HUDP_NEW ? 3 : 1) || !open, "the export says what this frame drew: %ld", SH4R_Hud.owns);
             g_hstOff = 0;
         }
@@ -202,12 +211,14 @@ static void TestTable(void)
         CHECK(g_ourRing == (pe == HUDP_NEW) && g_peRing == (pe == HUDP_OLD), "PE %d: our ring %d, hers %d", pe, g_ourRing, g_peRing);
         if (pe == HUDP_NEW) {
             CHECK(g_in.curseOn && !strcmp(g_in.curseTag, "PLAYER") && g_in.curseStage == 1 && fabsf(g_in.curse - 0.40f) < 0.001f, "her curse: stage %d %.2f", g_in.curseStage, g_in.curse);
-            g_hb[HB_K_CURSE] = HB_CMV_OFF, Frame();
-            CHECK(!g_ourRing && !g_peRing, "Curse Meter Off: none");
-            g_hb[HB_K_CURSE] = HB_CMV_WITH, g_curse.meter = 0.0f;
+            g_hb[HB_K_CURSE] = HB_CMV_OFF, Frame();  // v3.98.0 HUD: our row is companion Eileen's ring; the player's follows her own row
+            CHECK(g_ourRing, "our Curse Meter Off: hers stays");
+            g_hb[HB_K_CURSE] = HB_CMV_ON, g_curse.ringMode = 0, Frame();
+            CHECK(!g_ourRing && !g_peRing, "her Curse Meter Off: none");
+            g_curse.ringMode = 2, g_curse.meter = 0.0f;
             for (i = 0; i < 300 && (!i || g_ourRing); ++i) Sleep(10), Frame();
             CHECK(!g_ourRing, "With Curse at zero: it fades out");
-            g_hb[HB_K_CURSE] = HB_CMV_ON, g_curse.meter = 40.0f;
+            g_curse.ringMode = 1, g_curse.meter = 40.0f;
         }
     }
     // switching Playable Eileen in play, and the logs: one line a change
@@ -222,6 +233,56 @@ static void TestTable(void)
     g_yield.knows = 1;
     CHECK(!HudOwns(4) && !HudOwns(2) && HudOwns(1), "knows: only the plus");
     Pe(HUDP_NONE);
+}
+// v3.98.0 HUD: what she gives, what she gets back, and the ring from her export
+static void TestHers(void)
+{
+    static const float own[3] = { 0.35f, 0.50f, 1.0f };
+    static const struct { float v; int st; } kSt[] = { { 0, 0 }, { 24.9f, 0 }, { 25, 1 }, { 49.9f, 1 }, { 50, 2 }, { 69.9f, 2 }, { 70, 3 }, { 99, 3 }, { 100, 3 } };
+    HudCurseSrc s;
+    HudCurseNow c;
+    int i, pe, bit, n;
+    // `can` and the icon take a piece back only from a Playable Eileen who can draw it herself
+    for (pe = 0; pe < HUDP_N; ++pe) for (i = 0; i < 16; ++i) for (n = 0; n < 2; ++n) for (bit = 0; bit < 16; ++bit) {
+        const unsigned o = HudOwnCan((unsigned)i, pe, (unsigned)bit, n);
+        CHECK(o == (unsigned)(pe != HUDP_NEW ? i : i & bit & (n ? 15 : 7)), "can %d, icon %d, kind %d: %u of %d", bit, n, pe, o, i);
+    }
+    Fresh(1), Pe(HUDP_NEW), Frame();
+    CHECK((SH4R_Hud.owns & 15) == 15, "all four ours: %ld", SH4R_Hud.owns);
+    g_iconOk = 0, Frame();
+    CHECK((SH4R_Hud.owns & 15) == 7 && (SH4R_Hud.drawn & 8) == 0 && !HudOwns(8), "no hand: bit 8 is hers in the same frame: %ld", SH4R_Hud.owns);
+    g_iconOk = 1, SH4R_Hud.can = 11, Frame();
+    CHECK((SH4R_Hud.owns & 15) == 11 && !HudOwns(4), "the colours' sites are not ours: bit 4 is hers: %ld", SH4R_Hud.owns);
+    g_yield.knows = 9, SH4R_Hud.can = 15, Frame();
+    CHECK((SH4R_Hud.owns & 15) == 9 && !g_ourRing && g_peRing == 1, "v1.45.0 (knows 9): as in v3.97.0: %ld", SH4R_Hud.owns);
+    n = g_handAsked, Frame(); CHECK(g_handAsked == n + 1, "the hand is made early for her");
+    g_yield.knows = 1, n = g_handAsked, Frame(); CHECK(g_handAsked == n, "not when she keeps the icon");
+    for (pe = 0; pe < HUDP_NEW; ++pe) { Fresh(1), Pe(pe), g_iconOk = 0, SH4R_Hud.can = 0, n = g_handAsked, Frame(); CHECK((SH4R_Hud.owns & 15) == (pe == HUDP_OLD ? 1 : 13) && g_handAsked == n, "kind %d: as in v3.97.0: %ld", pe, SH4R_Hud.owns); }
+    // the export's numbers
+    memset(&s, 0, sizeof s), s.version = 4, s.mode = 1, s.x = 300, s.y = 200, s.r = 25.5f, s.vanilla = 1, s.line = 35, s.ready = 0.4f;
+    for (i = 0; i < (int)(sizeof kSt / sizeof kSt[0]); ++i) {
+        s.meter = kSt[i].v, HudCurseRead(&c, &s, own, 0, 1, 2, 3);
+        CHECK(HbCurseStage(c.v, c.th) == kSt[i].st, "stage at %.1f: %d", s.meter, HbCurseStage(c.v, c.th));
+    }
+    CHECK(c.mode == 1 && c.x == 300 && c.y == 200 && fabsf(c.size - 1.5f) < 1e-6f && fabsf(c.line - 0.35f) < 1e-6f && c.ready == 0.4f, "place, size, mark, eye");
+    s.latched = 1, s.meter = 3, HudCurseRead(&c, &s, own, 0, 1, 2, 3); CHECK(c.v == 1.0f, "latched is full"); s.latched = 0, s.meter = 40;
+    s.version = 3, HudCurseRead(&c, &s, own, 0, 1, 2, 3); CHECK(c.ready == 1.0f && c.line > 0.3f && c.th[0] == 0.25f, "version 3 has no floatReady");
+    s.vanilla = 0, HudCurseRead(&c, &s, own, 1, 1, 2, 3); CHECK(c.mode == 0, "no curse in this session: no ring");
+    s.version = 2, HudCurseRead(&c, &s, own, 0, 1, 2, 3); CHECK(c.mode == 1 && c.line == 0 && c.ready == 1 && !memcmp(c.th, own, sizeof own) && c.x == 300, "version 2: her own marks, as before");
+    s.version = 1, HudCurseRead(&c, &s, own, 2, 1, 2, 3); CHECK(c.mode == 2 && c.x == 1 && c.y == 2 && c.size == 3, "version 1: our row and place");
+    s.version = 4, s.vanilla = 1, s.x = (float)sqrt(-1.0), s.line = s.ready = s.x, HudCurseRead(&c, &s, own, 2, 1, 2, 3);
+    CHECK(c.x == 1 && c.size == 3 && c.line == 0 && c.ready == 1, "no number: our place, no mark, an open eye");
+    // ... on the screen: her place, the mark and the eye reach the drawing; the item ring's picture (phase 2) and the photo of a pause have no ring
+    Fresh(1), Pe(HUDP_NEW), g_curse.ringX = 60, g_curse.ringY = 400, g_curse.ringR = 34, g_curse.line = 20, g_curse.floatReady = 0.25f;
+    for (i = 0; i < 20; ++i) Sleep(5), Frame();
+    CHECK(g_ourRing && g_in.hid.curseX == 60 && g_in.hid.curseY == 400 && g_in.hid.curseSize == 2 && fabsf(g_in.curseLine - 0.2f) < 1e-6f && fabsf(g_in.curseRest - 0.75f) < 1e-6f && g_in.curseTh[2] == 0.70f, "drawn from her numbers");
+    HUD_VISIBLE = 0, Frame(); CHECK(g_ourRing && !g_ourPlus && !g_gauge && !g_peRing && g_in.alpha == 0.0f && g_got.n > 0, "the gauge's word 0: the ring alone, once"); HUD_VISIBLE = 1;
+    *(int *)0xFD5C20 = 2, Frame(); CHECK(g_ourPlus && !g_ourRing, "the item ring: the plus only"); *(int *)0xFD5C20 = 0;
+    *(int *)0x12E3E2C = 1, Frame(); CHECK(g_ourPlus && !g_ourRing, "a pause's photo: the plus only"); *(int *)0x12E3E2C = 0;
+    g_curse.ringX = 452, g_curse.ringY = 42, g_curse.ringR = 17, g_curse.line = 0, g_curse.floatReady = 1;
+    // Hide Gauge: a gap in the drawing brings it back asleep, as hers; the floating menu's living picture does not
+    CFG[9] = 1, *(float *)0x653B8C = 0.0f, Frame(), Sleep(300), Frame(); CHECK(!g_in.curseOn,  "after a gap: asleep");
+    Fresh(1), Pe(HUDP_NONE);
 }
 static void TestWord(void)
 {
@@ -447,7 +508,7 @@ static void TestMenu(void)
     Fresh(1), Menu(M_LIVE), *(int *)0xFD5C20 = 2, Frame();
     CHECK(!g_ourPlus, "living, but this frame is the photo: not drawn");
     // the player's curse ring (a new Playable Eileen): there at once, never put to sleep by Hide Gauge at the opening
-    Fresh(1), Pe(HUDP_NEW), g_curse.meter = 40.0f, g_hb[HB_K_CURSE] = HB_CMV_OFF, Menu(M_LIVE), Frame(), n = g_ourRing, g_hb[HB_K_CURSE] = HB_CMV_ON, Frame();
+    Fresh(1), Pe(HUDP_NEW), g_curse.meter = 40.0f, Menu(M_PLAY), Frame(), g_curse.ringMode = 0, Menu(M_LIVE), Frame(), n = g_ourRing, g_curse.ringMode = 1, Frame();
     CHECK(!n && g_ourRing && g_in.curseA > 0.2f, "Curse Meter shows at once (%.2f)", g_in.curseA);
     Pe(HUDP_NONE), Menu(M_PLAY), g_mfPhase = -1;
     // the visions: the living picture's own look, not the last frame of play's
@@ -611,8 +672,8 @@ int main(int argc, char **argv)
     GetFullPathNameA("out\\hud_test.ini", sizeof g_iniPath, g_iniPath, NULL), GetFullPathNameA("out\\hud_test_pe.ini", sizeof g_peIni, g_peIni, NULL);
     { int r; HudHidden h; for (r = 0; r < HUDR_N; ++r) g_hst[r] = kHudSetNew[r]; HudHidDefault(&h), HstHidPublish(&h); }
     if (argc > 3 && !strcmp(argv[1], "sheet")) return Sheet(argv[2], argv[3]);
-    TestTable(), TestWord(), TestValues(), TestMenu(), TestImport();
-    CHECK(SH4R_Hud.magic == 'RHUD' && SH4R_Hud.version == 1 && SH4R_Hud.size == 36, "the export: %lu bytes", SH4R_Hud.size);
+    TestTable(), TestHers(); TestWord(), TestValues(), TestMenu(), TestImport();
+    CHECK(SH4R_Hud.magic == 'RHUD' && SH4R_Hud.version == 2 && SH4R_Hud.size == 40 && (BYTE *)&SH4R_Hud.owns - (BYTE *)&SH4R_Hud == 16 && (BYTE *)&SH4R_Hud.frame - (BYTE *)&SH4R_Hud == 32, "the export: %lu bytes", SH4R_Hud.size);
     DeleteFileA(g_iniPath), DeleteFileA(g_peIni);
     printf("hud_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;

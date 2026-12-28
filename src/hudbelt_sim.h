@@ -110,6 +110,11 @@ static unsigned HbltSelMap(unsigned ps2, int byType, unsigned weaponRgb, unsigne
     if (!byType) return ps2;
     return ps2 == HBLT_STOCK_WEAPON ? HbltPs2(weaponRgb) : ps2 == HBLT_STOCK_ITEM ? HbltPs2(itemRgb) : ps2;
 }
+// v3.98.0 HUD: the seed of the cursor's bracket arms (0x50CFA0: the weapon's red with an alpha of its own)
+static unsigned HbltSeedMap(unsigned ps2, int byType, unsigned weaponRgb)
+{
+    return byType && (ps2 & 0xFFFFFFu) == (HBLT_STOCK_WEAPON & 0xFFFFFFu) ? (ps2 & 0xFF000000u) | (HbltPs2(weaponRgb) & 0xFFFFFFu) : ps2;
+}
 enum { HBLS_WEAPON, HBLS_ITEM, HBLS_OFF };
 static int HbltSelKind(unsigned ps2, unsigned weaponRgb, unsigned itemRgb)  // what the cursor stands on, from its colour now
 {

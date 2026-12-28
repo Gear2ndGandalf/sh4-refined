@@ -17,6 +17,8 @@ static const unsigned char kRepRows[] = {
     OLS_EB_EYE,  // eileenbody > Eye Height (10: Game ... 360)
     OLS_EB_AHEAD,  // eileenbody > Camera Ahead (7: 0 ... 40)
     OLS_EB_FEEL,  // eileenbody > Camera Feel (9: 0 ... 2)
+    OLS_EB_ARMNEAR,  // eileenbody > Arm Reach Near (6: 0 ... 1)
+    OLS_EB_ARMDELAY,  // eileenbody > Arm Reach Delay (6: 0 ... 1.5)
     OLS_WIDTH,  // sound > Stereo Width (4: 100 % ... 0 %)
     OLS_SPDUR,  // setup > Vision Duration (5: Off ... 60 s)
     OLS_SPCOOL,  // setup > Vision Cooldown (5: Off ... 60 s)

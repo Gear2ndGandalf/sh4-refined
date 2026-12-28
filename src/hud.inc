@@ -23,8 +23,14 @@
 #include "hud_sim.h"
 
 typedef struct { DWORD magic /* 'RHUD' */, version /* 1 */, size; volatile LONG ready /* 0 until our ini is read */;
-                 volatile LONG owns, drawn; volatile LONG style, colour; volatile DWORD frame; } SH4R_HudExport;  // bits: HUDB_*
-SH4R_HudExport SH4R_Hud = { 'RHUD', 1, sizeof(SH4R_HudExport), 0, 0, 0, 0, 0, 0 };
+                 volatile LONG owns, drawn; volatile LONG style, colour; volatile DWORD frame;
+                 volatile DWORD can; } SH4R_HudExport;  // bits: HUDB_*
+// v3.98.0 HUD: version 2 has `can` (+0x24, valid when ready is 1): the pieces this build draws as she does. She may give bits 2 and 4 only when version
+// >= 2 and the bit is in `can`: version 1 (v3.86 .. v3.97) says owns 2 / 4 as well when they are given, but draws them differently. v1.45.0
+// asks version >= 1 and size >= 0x24: nothing changes for it.
+SH4R_HudExport SH4R_Hud = { 'RHUD', 2, sizeof(SH4R_HudExport), 0, 0, 0, 0, 0, 0, 0 };
+typedef char HudNewIs3[HUDP_NEW == 3 && HUDB_BELT == 4 && HUDB_ICON == 8 ? 1 : -1];  // hudbelt.inc HbltSelHers, HbltCan
+typedef char HudExportAt24[offsetof(SH4R_HudExport, can) == 0x24 && sizeof(SH4R_HudExport) == 0x28 ? 1 : -1];
 typedef struct { DWORD magic /* 'PEHY' */, version /* 1 */, size; DWORD knows; volatile LONG yields; } SH4PE_HudYieldExport;
 
 #define HUD_VISIBLE (*(volatile LONG *)0x108DAC4)
@@ -36,6 +42,8 @@ static volatile LONG g_hudHeld, g_hudKept;  // the word is 0 because of us, and 
 static HplState g_hudSt;
 static HbMeter g_hudM;                      // the player's curse ring (PE On): as hudbars.inc's rings
 static HbHide g_hudHide;
+static int g_hudRingPlay;                   // v3.98.0 HUD: play had the HUD on in the last frame without our menu
+static float g_hudRingT;                    // v3.98.0 HUD: the ring's heartbeat where the plus is not drawn
 static HstVtx g_hudV[HST_VTX_HUD];
 static HstBatch g_hudB;
 static float g_hudHold;                     // HudFade's: the fade a held charge keeps
@@ -63,7 +71,14 @@ static int HudPe(void)    // HUDP_* now. PE may load after this dll and can be s
     return HudPeKind(TpPeOn(), g_hudPeThere, g_hudYield != NULL);
 }
 static int HudWorks(void) { return g_hudIn && !g_hudOff && g_hstEnable && !g_hstOff; }
-static unsigned HudOwnNow(int pe) { return HudOwnBits(pe, g_hudYield ? g_hudYield->knows : 0, HudRowGet(HUDR_STYLE), HudWorks()); }
+static int HbltIconOk(void);  // v3.98.0 HUD: hudbelt.inc: the icon as its row asks for it can be drawn
+static void HbltHandReady(void *dev);
+static unsigned HbltCan(void);  // HUDB_BELT / HUDB_ICON: the hooks of that piece are in, all of them
+static unsigned HudOwnNow(int pe)
+{
+    const unsigned own = HudOwnBits(pe, g_hudYield ? g_hudYield->knows : 0, HudRowGet(HUDR_STYLE), HudWorks());
+    return HudOwnCan(own, pe, SH4R_Hud.can, pe != HUDP_NEW || HbltIconOk());  // v3.98.0 HUD
+}
 static int HudOwns(int bit) { return (HudOwnNow(HudPe()) & (unsigned)bit) != 0; }  // hudbelt.inc (belt, icon), hudbars.inc (the ring)
 static int HudPlusPlace(float *x, float *y, float *scale)  // perfhud.inc: 1 = the plus is ours, and where (as her X, Y, Scale)
 {
@@ -91,27 +106,56 @@ static void HudPick(HstPick *p)
 }
 
 // ---------------------------------------------------------------- the frame
-static void HudCurse(HplIn *in, float fade, float dt, int live)  // the player's own curse (only PE has one): the rules of hudbars.inc's rings
+static int HudCurseGet(HudCurseNow *o)  // v3.98.0 HUD: her export now; 0 = there is none
 {
-    const int cm = (int)g_hb[HB_K_CURSE], hideOn = CFG[9] != 0;
+    const HudHidden *h = HudHiddenNow();
+    HudCurseSrc s;
+    HbPeFind();
+    if (!g_hbPe) return 0;
+    memset(&s, 0, sizeof s);
+    s.version = g_hbPe->version, s.meter = g_hbPe->meter, s.latched = g_hbPe->latched;
+    if (s.version >= 2) s.mode = g_hbPe->ringMode, s.x = g_hbPe->ringX, s.y = g_hbPe->ringY, s.r = g_hbPe->ringR;
+    if (s.version >= 3) s.vanilla = g_hbPe->vanilla, s.line = g_hbPe->line;
+    else HbPeIni();                                // her marks then (FitsFrom, CursedIdleFrom)
+    if (s.version >= 4) s.ready = g_hbPe->floatReady;
+    HudCurseRead(o, &s, g_hbPeTh, (int)g_hb[HB_K_CURSE], h->curseX, h->curseY, h->curseSize);
+    return 1;
+}
+static int HudRingAt(float *x, float *y, float *size)  // v3.98.0 HUD: hudbars.inc: companion Eileen's small ring stands beside this one
+{
+    const HudHidden *h = HudHiddenNow();
+    HudCurseNow c;
+    *x = h->curseX, *y = h->curseY, *size = h->curseSize;
+    if (!HudCurseGet(&c)) return 0;
+    *x = c.x, *y = c.y, *size = c.size;
+    return c.mode != 0;
+}
+// the player's own curse (only PE has one). v3.98.0 HUD: what her CrFrame draws, by her rules and at her place; the ring has a clock of its own, as hers
+static void HudCurse(HplIn *in, float fade, int stand, int live)
+{
+    static LARGE_INTEGER s_clock;
+    const float real = HudClock(&s_clock), dt = stand ? 0.0f : real;
+    const int gap = !stand && real > 0.25f, hideOn = CFG[9] != 0;  // gap: the HUD was away for a while (a pause, an event, a load)
+    HudCurseNow c;
     float v, k;
     int stage, present;
-    HbPeFind();
-    if (!cm || !g_hbPe) {
+    if (!HudCurseGet(&c) || !c.mode) {
         memset(&g_hudM, 0, sizeof g_hudM), memset(&g_hudHide, 0, sizeof g_hudHide);
         return;
     }
-    HbPeIni();                                     // her marks (FitsFrom, CursedIdleFrom)
-    v = HbClamp01(g_hbPe->latched ? 1.0f : g_hbPe->meter / 100.0f);
-    stage = HbCurseStage(v, g_hbPeTh);
-    present = HbCmvShows(cm, v);
+    v = c.v;
+    stage = HbCurseStage(v, c.th);
+    present = HudCurseShows(&c);
     HbMeterStep(&g_hudM, v, stage, present, dt);
     if (live) g_hudM.alpha = present ? 1.0f : 0.0f;  // v3.87 M2B: no time passes: Curse Meter shows at once (as hudbars.inc)
-    if (g_hudShut && hideOn) HbHideSleep(&g_hudHide);
+    if (gap && hideOn) HbHideSleep(&g_hudHide);
     k = HbHideStep(&g_hudHide, hideOn, g_hudM.woke, present && stage == 3, fade, dt);
+    g_hudRingT = fmodf(g_hudRingT + (dt < 0.1f ? dt : 0.1f), 1000.0f);
     if (!(g_hudM.alpha > 0.004f) || !(k > 0.002f)) return;
     in->curseOn = 1, in->curse = v, in->curseStage = stage;
-    memcpy(in->curseTh, g_hbPeTh, sizeof in->curseTh);
+    memcpy(in->curseTh, c.th, sizeof in->curseTh);
+    in->curseLine = c.line, in->curseRest = 1.0f - c.ready;
+    in->hid.curseX = c.x, in->hid.curseY = c.y, in->hid.curseSize = c.size;
     in->curseA = HbMeterStrengthRest(&g_hudM, HB_REST2_A) * k, in->curseLabelA = HbLabelAlpha(&g_hudM) * k;
     in->cursePulse = g_hudM.pulse, in->cursePulseUp = g_hudM.pulseUp;
     in->curseTag = "PLAYER", in->curseName = kHbStageTag[stage];
@@ -172,13 +216,15 @@ static void HudFrameC(void)
     HplIn in;
     HstLook look;
     float hp = 0.0f, ch, fsK = 1.0f;
-    int res, vision, drew = 0, on = HUD_ON || live;
+    int res, vision, drew = 0, on = HUD_ON || live, ring, ringOk = 1, willLive = 0;  // v3.98.0 HUD: + ring, ringOk, willLive
     // the frame the menu's photo is taken in: the byte is closed already and the living picture begins two frames later: no blink
-    if (!on && phase == 0 && MfOpen() && MfLiveWhyNot() == 0) on = 1;
+    if (!on && phase == 0 && MfOpen() && MfLiveWhyNot() == 0) on = willLive = 1;
     f.own = HudOwnNow(pe);
     f.open = HudGateOpen(on, HUD_STORY, HUD_VISIBLE != 0) || sample;
     f.target = f.cells = f.hpOk = 0;
-    if (f.open && (f.own & HUDB_PLUS)) {
+    if (!MfOpen()) g_hudRingPlay = phase == 0 && HUD_ON;  // v3.98.0 HUD: the ring's own gates; under our menu: when it stood before
+    ring = (f.own & HUDB_CURSE) && HudRingOpen(phase, on, *(volatile int *)0x12E3E2C == 1, sample || ((live || willLive) && g_hudRingPlay));
+    if ((f.open || ring) && (f.own & HUDB_PLUS)) {
         HudPick(&pick);
         f.cells = dev ? HstCells(dev, &pick) : 0;  // (while a new style is made: the one on screen)
         f.hpOk = HudHealth(*(const float *)(pl + 0x08), *(const float *)(pl + 0x2C), &hp);
@@ -208,7 +254,7 @@ static void HudFrameC(void)
             if (sample) in.alpha = 1.0f;           // (Hide Gauge had faded it out: its rows would change nothing one can see)
             in.squeeze = HwS(), in.shift = HwShift(HwMode(), HwS());
             in.shakeX = *(volatile int *)0x108DC54, in.shakeY = *(volatile int *)0x108DC58;
-            if (f.own & HUDB_CURSE) HudCurse(&in, fade, dt, live);
+            if (ring) HudCurse(&in, fade, stand, live);
             HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
             HplDraw(&g_hudB, &look, &in);
             if (g_hudB.lost && LogQuota(&g_hudQLost, 2))
@@ -217,7 +263,22 @@ static void HudFrameC(void)
             g_hudShut = 0;
         }
     }
+    if (ring && res == HUDW_CLOSED) {                // v3.98.0 HUD: the gauge is hidden (story bit, its visible word), her ring is not: the ring alone
+        ringOk = 0;
+        if (f.cells && f.target) {
+            HstLookMake(&look, &pick, HstVisionNow(&fsK), fsK);
+            look.cells = f.cells;
+            HplRest(&in, 1.0f, 0.0f);
+            in.alpha = 0.0f, in.secs = g_hudRingT;   // (no plus)
+            in.squeeze = HwS(), in.shift = HwShift(HwMode(), HwS());
+            HudCurse(&in, fade, stand, live);
+            HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
+            HplDraw(&g_hudB, &look, &in);
+            ringOk = HstDraw(dev, &g_hudB, &look);
+        }
+    }
     res = HudResult(res, drew);
+    if (!ringOk) f.own &= ~(unsigned)HUDB_CURSE;   // v3.98.0 HUD: she draws hers in this frame
     if (!f.open && !MfStands()) g_hudShut = 1;     // (v3.87 M2B: the menu's one frame of photo before it lives closes nothing)
     g_hudSilent = HudSilence(res);
     if (res != HUDW_OURS && res != HUDW_CLOSED) f.own &= ~(unsigned)(HUDB_PLUS | HUDB_CURSE);  // PE reads this in the same frame: she draws hers
@@ -279,6 +340,7 @@ static void HudFrameEnd(void)  // sh4windowmod.c FrameEndC, every frame from the
     const int style = HudRowGet(HUDR_STYLE), on = style > 0 && HudWorks();
     void *dev = DEV;
     if (!g_hudIn) return;
+    if (HudPe() == HUDP_NEW && (g_hudYield->knows & HUDB_ICON)) HbltHandReady(dev);  // v3.98.0 HUD: is there a hand at all: known before Room 302
     HstWant(HSU_HUD, on, style);       // also with 0: that call lets the pictures go after a while
     if (on && dev) {
         HstPick p;
@@ -374,6 +436,7 @@ static void HudInit(void)  // sh4windowmod.c Init, after GameplayInstall (g_peIn
         HudSetAll(v, NULL, 1);
     }
     g_hudIn = g_spInstalled;
+    SH4R_Hud.can = g_hudIn ? HUDB_PLUS | HUDB_CURSE | HbltCan() : 0;  // v3.98.0 HUD
     SH4R_Hud.ready = g_hudIn;
     Log("hud: Style %s (%s / %s / %s), %s; %s; %s", HudRowWord(HUDR_STYLE, HudRowGet(HUDR_STYLE)), HudRowWord(HUDR_COLOUR, HudRowGet(HUDR_COLOUR)),
         HudRowWord(HUDR_LINE, HudRowGet(HUDR_LINE)), HudRowWord(HUDR_RING, HudRowGet(HUDR_RING)),

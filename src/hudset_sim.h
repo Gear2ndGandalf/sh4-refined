@@ -163,6 +163,7 @@ static unsigned HudMixSet(HudMix *m, int r, int v)
 // ---------------------------------------------------------------- the hidden keys (no row; written only when they are not the default)
 // X, Y: the plus's corner; CurseX, CurseY: the middle of the player's curse ring. Both in the units of Playable Eileen's own keys
 // ([HUD] X / Y: 448 to the screen's height; [Curse] MeterX / MeterY: the 512 x 448 canvas), so an import copies the numbers.
+// v3.98.0 HUD: the ring follows her export's own numbers (hud_sim.h HudCurseRead); CurseX, CurseY, CurseSize hold only where it does not say them.
 enum { HUDH_X, HUDH_Y, HUDH_BRIGHT, HUDH_PULSE, HUDH_CURSEX, HUDH_CURSEY, HUDH_CURSESIZE, HUDH_WEAPON, HUDH_ITEM, HUDH_N };
 static const char *const kHudHidKey[HUDH_N] = { "X", "Y", "Brightness", "Pulse", "CurseX", "CurseY", "CurseSize", "WeaponColour", "ItemColour" };
 typedef struct { float def, lo, hi; int hex; } HudHidDef;  // in the ini's units (percent for Brightness and CurseSize)

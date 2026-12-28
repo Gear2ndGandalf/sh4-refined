@@ -4,6 +4,21 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.98.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+The second step of joining SH4 Refined and Playable Eileen.
+
+**Eileen in Room 302** (with Playable Eileen v1.45.0 or newer, while you play her)
+- Her reaching hand is SH4 Refined's now: her right hand goes out to the doors and things you use, and a door waits for it, as before.
+- Her walk is SH4 Refined's too: a soft start and stop, and the left stick at any angle and push, as before.
+- Four new rows in Options > Controls > Room 302 > Eileen's Body: Arm Reach, Arm Reach Near, Arm Reach Delay and Analog Walk. Your values from `SH4PlayableEileen.ini` are taken over once; that file is not changed. The row Arm Reach in the floating menu's Eileen tab is gone, because it stands here now.
+- If her outfit changes while a door waits for her hand, the door opens at once. Before, it waited on with the new body.
+
+**Prepared for her next version**
+- SH4 Refined can draw her curse meter and her selection colours in the belt and the item box exactly as she does. Playable Eileen v1.45.0 still draws them herself, so nothing changes yet.
+
+Without Playable Eileen, with an older version of it, or while you play Henry, nothing changes.
+
 ## v3.97.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 The first step of joining SH4 Refined and Playable Eileen.

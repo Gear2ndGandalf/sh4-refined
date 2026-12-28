@@ -11,6 +11,7 @@
 //   PE On that knows us            ours      ours           ours      ours      (each only when its bit is in PE's `knows`)
 //   an older PE On                 ours      hers           hers      hers
 //   HUD Style Stock                PE's own setting, or the game's gauge: 1 and 2 are not ours; 4 and 8 as above
+//   v3.98.0 HUD: for a PE that knows us a piece is ours only while we can draw it (HudOwnCan): else its bit leaves `owns` and she draws hers
 // "ours" for the plus against ANY of the others needs no word from PE: while the game's own HUD call runs, the gauge's "visible"
 // word [0x108DAC4] is 0; the stock gauge asks it first, and so does PE's plus. That is done only in a frame in which our own
 // plus was in charge, so there are never two gauges and never none.
@@ -44,6 +45,41 @@ static unsigned HudOwnBits(int pe, unsigned knows, int style, int works)
     else if (pe == HUDP_NEW) o |= knows & (HUDB_BELT | HUDB_ICON);
     return o;
 }
+
+// v3.98.0 HUD: the pieces she gives us are ours only while we can really draw them; else the bit leaves `owns` and hers comes back in the same
+// frame. can = SH4R_Hud.can; iconOk = the examine icon as its row asks for it can be drawn (HbltIconOk). Without her, and with an older one, nobody
+// is there to take a piece back: as before
+static unsigned HudOwnCan(unsigned own, int pe, unsigned can, int iconOk)
+{
+    return pe != HUDP_NEW ? own : own & can & (iconOk ? ~0u : ~(unsigned)HUDB_ICON);
+}
+
+// ---------------------------------------------------------------- v3.98.0 HUD: the player's curse ring as she draws it (her CrFrame)
+// Her export SH4PE_Curse, copied: version 1 the meter, 2 the ring's place, size and mode ([Curse] MeterX / MeterY / MeterSize / Meter: her rows
+// Meter Place, Meter Size, Curse Meter act through them at once, so they stay hers and live), 3 vanilla and line, 4 floatReady.
+typedef struct { unsigned version; float meter; long latched, mode; float x, y, r; long vanilla; float line, ready; } HudCurseSrc;
+typedef struct { int mode /* 0 none, 1 always, 2 with curse */; float v, th[3], line /* 0 = no mark */, ready, x, y, size; } HudCurseNow;
+static int HudIn(float v, float lo, float hi) { return v >= lo && v <= hi; }  // (no NaN)
+// ownTh = her stage marks before version 3 (FitsFrom, CursedIdleFrom, full); oldMode, x, y, size = what holds where the export does not say it
+static void HudCurseRead(HudCurseNow *o, const HudCurseSrc *s, const float ownTh[3], int oldMode, float x, float y, float size)
+{
+    static const float kTiers[3] = { 0.25f, 0.50f, 0.70f };  // the companion's (0x43E930)
+    int i;
+    o->mode = s->version >= 2 ? (int)s->mode : oldMode;
+    if (o->mode < 0 || o->mode > 2) o->mode = 1;
+    if (s->version >= 3 && s->vanilla != 1) o->mode = 0;     // no curse in this session: she draws no ring either
+    o->v = s->latched ? 1.0f : HudIn(s->meter, 0.0f, 100.0f) ? s->meter / 100.0f : s->meter > 100.0f ? 1.0f : 0.0f;
+    for (i = 0; i < 3; ++i) o->th[i] = s->version >= 3 ? kTiers[i] : ownTh[i];
+    o->line = s->version >= 3 && HudIn(s->line, 0.0f, 100.0f) ? s->line / 100.0f : 0.0f;
+    o->ready = s->version >= 4 && HudIn(s->ready, 0.0f, 1.0f) ? s->ready : 1.0f;
+    o->x = x, o->y = y, o->size = size;
+    if (s->version >= 2 && HudIn(s->x, 0.0f, 512.0f) && HudIn(s->y, 0.0f, 448.0f) && HudIn(s->r, 8.0f, 35.0f))
+        o->x = s->x, o->y = s->y, o->size = s->r / 17.0f;    // (17 x 50 .. 200 %)
+}
+static int HudCurseShows(const HudCurseNow *c) { return c->mode == 1 || (c->mode == 2 && c->v > 0.0005f); }
+// Her ring's own gates: play, the HUD switched on, not in the picture a menu freezes. It does not ask the story bit nor the gauge's visible word,
+// so it can stand where the plus does not. menu = our floating menu shows, or is about to show, its living picture
+static int HudRingOpen(int phase, int hudOn, int photo, int menu) { return phase == 0 && (menu || (hudOn && !photo)); }
 
 // ---------------------------------------------------------------- one frame
 typedef struct {

@@ -76,11 +76,32 @@ static char g_lastLog[600];
 static void Log(const char *f, ...) { va_list a; va_start(a, f); _vsnprintf_s(g_lastLog, sizeof g_lastLog, _TRUNCATE, f, a); va_end(a); ++g_logs; }
 static void LogV(const char *f, ...) { (void)f; }
 static int LogQuota(volatile LONG *n, LONG max) { return InterlockedIncrement(n) <= max; }
+static int g_pe;  // v3.98.0 HUD: hud.inc: HudPe (HUDP_*; 3 = a Playable Eileen that leaves pieces to us)
+static int HudPe(void) { return g_pe; }
 static int g_siteOk = 1, g_pokes;
+#ifdef HUDHERS_TEST                             // v3.98.0 HUD: test\hudhers_test.c runs the exe's own code: real sites, real branches
+static int SiteOk(const Site *s) { return !memcmp((const void *)(ULONG_PTR)s->va, s->stock, s->len); }
+static int g_pokeFail;                         // the n-th branch cannot be written
+static int PokeBranch(DWORD va, BYTE op, const void *to, int len)
+{
+    if (++g_pokes == g_pokeFail) return 0;
+    memset((void *)(ULONG_PTR)va, 0x90, len), *(BYTE *)(ULONG_PTR)va = op, *(DWORD *)(ULONG_PTR)(va + 1) = (DWORD)(ULONG_PTR)to - (va + 5);
+    return 1;
+}
+static void *InlineHook(DWORD va, int n, void *hook)
+{
+    static BYTE t[32];
+    memcpy(t, (void *)(ULONG_PTR)va, n), t[n] = 0xE9, *(DWORD *)(t + n + 1) = va + n - ((DWORD)(ULONG_PTR)t + n + 5);
+    { DWORD was; VirtualProtect(t, sizeof t, PAGE_EXECUTE_READWRITE, &was); }
+    PokeBranch(va, 0xE9, hook, n);
+    return t;
+}
+#else
 static int SiteOk(const Site *s) { (void)s; return g_siteOk; }
 static int PokeBranch(DWORD va, BYTE op, const void *to, int len) { (void)va; (void)op; (void)to; (void)len; ++g_pokes; return 1; }
 static DWORD __cdecl SelStock(DWORD c) { return *(volatile DWORD *)0x108D940 = c; }
 static void *InlineHook(DWORD va, int n, void *hook) { (void)va; (void)n; (void)hook; ++g_pokes; return (void *)SelStock; }
+#endif
 typedef int(__cdecl *SprDraw_t)(void *, int);
 typedef void(__cdecl *Flush_t)(int, int, int, int, int, int, int, void *, int, int, void *, int, int, int);
 static SprDraw_t g_spr40Tramp;
@@ -561,7 +582,7 @@ static void InstallTests(void)
     g_spr40Tramp = FakeSprite, g_flushTramp = FakeFlush, g_siteOk = 0, g_pokes = 0, HbltInstall();
     OK(!g_hbltIn && !g_pokes, "foreign bytes: nothing written");
     g_siteOk = 1, HbltInstall();
-    OK(g_hbltIn && g_pokes == 2, "installed");
+    OK(g_hbltIn && g_hbltSelAll && g_pokes == 5, "installed: %d", g_pokes);  // v3.98.0 HUD: + the item box's two mixtures, the bracket's seed
     g_hbltPsOrig = FakeRenderPs;
 }
 int main(int argc, char **argv)

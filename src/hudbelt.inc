@@ -92,6 +92,8 @@ static void HbltLookSet(int vision, float fsK)
 }
 static DWORD g_hbltSelIn, g_hbltSelOut;                    // v3.91 LOOK: the last colour the game asked for, and what it got: with one colour for
                                                            // both cursors only the first still tells a weapon from an item (the visions need that)
+static struct { int next, on; float t; DWORD a, b, stockA, stockB; } g_hbltMix;   // v3.98.0 HUD: the cursor on its way between two colours: next = the
+                                                           // setter's next colour is mapped already; on = the colour that stands is such a one
 static const HbltRamp *HbltRampNow(const HbltSite *s)      // NULL = the stock draw
 {
     HbltGate g;
@@ -110,6 +112,9 @@ static const HbltRamp *HbltRampNow(const HbltSite *s)      // NULL = the stock d
     if (s->ramp == HBLR_CURSOR) {                          // the colour the game set for the cursor, as a vision shows it
         const DWORD now = *(volatile DWORD *)0x108D940;    // v3.91 LOOK
         r->lo = r->mid = r->hi = HbltSelRgb(&g_hbltC.l, HbltSelKind(now == g_hbltSelOut ? g_hbltSelIn : now, HudCursorRgb(0), HudCursorRgb(1)));
+        if (g_hbltMix.on && now == g_hbltSelOut)           // v3.98.0 HUD: on its way: between the two shades of the look
+            r->lo = r->mid = r->hi = HstMix(HbltSelRgb(&g_hbltC.l, HbltSelKind(g_hbltMix.stockA, HudCursorRgb(0), HudCursorRgb(1))),
+                                            HbltSelRgb(&g_hbltC.l, HbltSelKind(g_hbltMix.stockB, HudCursorRgb(0), HudCursorRgb(1))), g_hbltMix.t);
     }
     return r;
 }
@@ -241,6 +246,19 @@ static void *HbltHandRec(void *dev)                        // NULL = no hand: th
     *(void **)((BYTE *)g_hbltRec + HBLT_REC_D3D + 0x1C) = g_hbltHandTex;
     return g_hbltRec;
 }
+// v3.98.0 HUD: for the ownership table: the examine icon can be drawn as [HUD] ExamineIcon asks for it. The eye is the game's own picture; the
+// hand needs the sprite hook ([Window] Menus43), a texture and no fault here. Not tried yet counts as yes: HbltHandReady tries before play.
+static int HbltIconOk(void) { return !HbltHandWanted(HudRowGet(HUDR_EYE), TpPeOn(), 1) || (g_spr40Tramp && !g_hbltOff && !g_hbltHandBad); }
+static void HbltHandReady(void *dev)                       // hud.inc HudFrameEnd, only for a Playable Eileen that leaves the icon to us: the hand is made
+{                                                          // from the title on, so that a failure is known before the icon is needed
+    if (!dev || g_hbltOff || g_hbltHandBad || !g_spr40Tramp || (g_hbltHandTex && dev == g_hbltHandDev)) return;
+    if (!HbltHandWanted(HudRowGet(HUDR_EYE), TpPeOn(), 1)) return;
+    __try {
+        if (((HRESULT(STDMETHODCALLTYPE *)(void *))VT(dev, 3))(dev) == 0) HbltHandRec(dev);   // (3 = TestCooperativeLevel: nothing is tried on a lost device)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        HbltFault("the examine hand", GetExceptionCode());
+    }
+}
 static void *HbltHandNow(void)
 {
     void *dev = DEV;
@@ -366,9 +384,57 @@ static HbltSelFn g_hbltSelTramp;
 static DWORD __cdecl hkHbltSel(DWORD c)
 {
     g_hbltSelIn = c;
+    g_hbltMix.on = g_hbltMix.next, g_hbltMix.next = 0;     // v3.98.0 HUD
+    if (g_hbltMix.on) return g_hbltSelTramp(g_hbltSelOut = c);   // (between two colours that are ours already)
     g_hbltSelOut = HbltSelMap(c, HudRowGet(HUDR_BELT) == 1 && HudOwns(4), HudCursorRgb(0), HudCursorRgb(1));  // v3.91 LOOK: the rows' colours
     return g_hbltSelTramp(g_hbltSelOut);
 }
+
+// v3.98.0 HUD: the three places where a stock selection colour does not go through the setter as it is. The item box's cursor on its way from slot
+// to slot (0x511D99) and its tab change (0x51214D) mix two of them with 0x5109D0 and hand the mixture to the setter: between white and blue
+// stood a brown. The four arms of the bracket are seeded with the weapon's red (0x50CFA0, its call at 0x50D056): their first frame was red.
+// Both are for the played Eileen who leaves her selection colours to us (bit 4): she has them right in the exe's constants. For Henry and with
+// an older Playable Eileen every colour passes as it is.
+static int g_hbltSelAll;                                   // the setter and these three are hooked: only then the piece can be given to us
+static int HudPe(void);                                    // hud.inc
+static int HbltSelHers(void) { return g_hbltSelAll && HudRowGet(HUDR_BELT) == 1 && HudOwns(4) && HudPe() == 3 /* HUDP_NEW (hud.inc checks the number) */; }
+static void __cdecl HbltMixEnds(DWORD from, DWORD to, float t)
+{
+    const int on = HbltSelHers();
+    g_hbltMix.stockA = from, g_hbltMix.stockB = to, g_hbltMix.t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    g_hbltMix.a = HbltSelMap(from, on, HudCursorRgb(0), HudCursorRgb(1)), g_hbltMix.b = HbltSelMap(to, on, HudCursorRgb(0), HudCursorRgb(1));
+    g_hbltMix.next = on;
+}
+static DWORD g_hbltMixFn = 0x5109D0;
+static __declspec(naked) void hkHbltMix(void)              // 511D99 / 51214D: was `call 5109D0`: edi = from, esi = to, [esp+4] = 0..1, the caller pops; eax = the colour
+{
+    __asm {
+        push esi
+        push edi
+        push dword ptr [esp+12]
+        push esi
+        push edi
+        call HbltMixEnds
+        add esp, 12
+        mov edi, g_hbltMix.a
+        mov esi, g_hbltMix.b
+        push dword ptr [esp+12]
+        call dword ptr [g_hbltMixFn]
+        add esp, 4
+        pop edi
+        pop esi
+        ret
+    }
+}
+typedef void(__cdecl *HbltSeedFn)(void *, DWORD, DWORD, DWORD, DWORD);
+static HbltSeedFn g_hbltSeedOrig = (HbltSeedFn)0x5649D0;
+static void __cdecl hkHbltSeed(void *o, DWORD a, DWORD b, DWORD c, DWORD d)   // 50D056: was `call 5649D0` (the sprite's four corner colours)
+{
+    const int on = HbltSelHers();
+    const unsigned w = HudCursorRgb(0);
+    g_hbltSeedOrig(o, HbltSeedMap(a, on, w), HbltSeedMap(b, on, w), HbltSeedMap(c, on, w), HbltSeedMap(d, on, w));
+}
+static unsigned HbltCan(void) { return (g_hbltSelAll ? 4u : 0u) | (g_spr40Tramp ? 8u : 0u); }   // hud.inc: SH4R_Hud.can
 
 // ---------------------------------------------------------------- the curse rings (hudbars.inc: HbArgb asks while HbCurse draws)
 static HstLook g_hbltRingL;
@@ -397,6 +463,18 @@ static void HbltInstall(void)
     else g_hbltIn = 1;
     if (SiteOk(&kSel)) sel = (g_hbltSelTramp = (HbltSelFn)InlineHook(0x50D110, 9, hkHbltSel)) != NULL;
     if (!sel) Log("hud belt: 0050D110 is not the stock colour setter: the belt cursor keeps the game's colours (Belt: By Type does nothing)");
+    if (sel) {                                             // v3.98.0 HUD: all three or none
+        static const Site kMix[3] = { { 0x511D99, { 0xE8, 0x32, 0xEC, 0xFF, 0xFF, 0x50 }, 6 },                    // call 5109D0 / push eax
+                                      { 0x51214D, { 0xE8, 0x7E, 0xE8, 0xFF, 0xFF, 0x83, 0xC4, 0x04 }, 8 },        // call 5109D0 / add esp,4
+                                      { 0x50D056, { 0xE8, 0x75, 0x79, 0x05, 0x00, 0x6A, 0x00 }, 7 } };            // call 5649D0 / push 0
+        static const Site kMixFn = { 0x5109D0, { 0x83, 0xEC, 0x0C, 0x33, 0xC0, 0xB9, 0x18, 0x00, 0x00, 0x00, 0x53 }, 11 };
+        int i, n = 0;
+        if (SiteOk(&kMix[0]) && SiteOk(&kMix[1]) && SiteOk(&kMix[2]) && SiteOk(&kMixFn))
+            for (; n < 3; ++n) if (!PokeBranch(kMix[n].va, 0xE8, n < 2 ? (void *)hkHbltMix : (void *)hkHbltSeed, 5)) break;
+        if (n < 3) for (i = 0; i < n; ++i) PokeBranch(kMix[i].va, 0xE8, (void *)(DWORD_PTR)(i < 2 ? 0x5109D0 : 0x5649D0), 5);
+        g_hbltSelAll = n == 3;
+        if (n < 3) Log("hud belt: the item box's colour mixtures are not hooked: Playable Eileen keeps her selection colours");
+    }
     if (g_hbltIn && sel) Log("hud belt: installed (the visions' colours for the belt, prompts and subtitles; the belt cursor's colours; the examine hand)");
 }
 typedef char HbltRoleCheck[HSR_BACK == 0 && HSR_LINE == 1 && HSR_FILL == 2 && HSR_TEXT == 3 && HSR_ALERT == 4 && HBLT_STAGE == 8 &&

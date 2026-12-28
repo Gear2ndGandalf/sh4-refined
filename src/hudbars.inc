@@ -1370,7 +1370,9 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
 // ---------------------------------------------------------------- the Curse Meter
 typedef struct { DWORD magic, version; float meter, base, floor_; LONG latched, tier, tiers;  // PE's export head
                  LONG setSeq; float setValue; LONG doneSeq; float rate; LONG recovering;  // v3.41 CM341: version 1's tail ...
-                 LONG ringOwner, ringMode, ringShown; float ringX, ringY, ringR; } HbPeCurse;  // ... version 2 (+0x34; read only then)
+                 LONG ringOwner, ringMode, ringShown; float ringX, ringY, ringR;  // ... version 2 (+0x34; read only then)
+                 LONG vanilla; float line; /* version 3 */ float floatReady; /* version 4 */ } HbPeCurse;  // v3.98.0 HUD: hud.inc HudCurseGet
+typedef char HbPeCurseV3At4C[offsetof(HbPeCurse, vanilla) == 0x4C && offsetof(HbPeCurse, floatReady) == 0x54 ? 1 : -1];  // v3.98.0 HUD
 typedef char HbPeCurseV2At34[offsetof(HbPeCurse, ringOwner) == 0x34 && offsetof(HbPeCurse, ringR) == 0x48 ? 1 : -1];  // v3.41 CM341
 static const volatile HbPeCurse *g_hbPe;
 static DWORD g_hbPeLook;
@@ -1399,11 +1401,15 @@ static void HbPeFind(void)  // Playable Eileen may load after this dll: looked f
 // v3.41 CM341: HbCurseRings' peRing this frame (hudbars_sim.h HbPeRingState), from PE's SH4PE_Curse version 2 fields
 static volatile LONG g_hbPeRingAQ;
 static int HudOwns(int bit);  // v3.86 U4: hud.inc: 2 = the player's curse ring is ours (a Playable Eileen that leaves it to us; HudCurse draws it)
+static int HudRingAt(float *x, float *y, float *size);  // v3.98.0 HUD: hud.inc: our ring of hers: 1 = it can show, and where
 static int HbPeRing(void)
 {
     const int v2 = g_hbPe && g_hbPe->version >= 2;
     const int on = g_hbPeOnFn ? g_hbPeOnFn() != 0 : 1;
-    if (HudOwns(2)) return HB_PR_SHOWN;  // v3.86 U4: companion Eileen's small ring stands beside ours
+    if (HudOwns(2)) {  // v3.86 U4: companion Eileen's small ring stands beside ours
+        float x, y, size;
+        return HudRingAt(&x, &y, &size) ? HB_PR_SHOWN : HB_PR_HIDDEN;  // v3.98.0 HUD: Never / no curse: at the main place, as while she draws it
+    }
     if (!g_hbPeOwns) return HB_PR_NONE;
     if (v2 && g_hbPe->ringOwner != 1 && LogQuota(&g_hbPeRingAQ, 3))
         LogAnomaly("curse meter", "SH4PE_DrawsPlayerCurse() = 1 but SH4PE_Curse.ringOwner = %ld (1 expected): the function decides",
@@ -1424,8 +1430,9 @@ static float HbRing2At(int peRing, float *x)
     g_hbRing2PeX = -1.0f;  // v3.63 HW363
     if (peRing == HB_PR_NONE) return HB_RING2_CY;
     if (HudOwns(2)) {  // v3.86 U4: beside our own ring (HudHidden's place; HUD Width moves both by the same way: g_hbRing2PeX stays -1)
-        const HudHidden *h = HudHiddenNow();
-        HbRing2Place(1, h->curseX, h->curseY, 17.0f * h->curseSize, x, &y);
+        float ox, oy, size;  // v3.98.0 HUD: where our ring stands (hers, or HudHidden's)
+        HudRingAt(&ox, &oy, &size);
+        HbRing2Place(1, ox, oy, 17.0f * size, x, &y);
         return y;
     }
     v2 = g_hbPe && g_hbPe->version >= 2;

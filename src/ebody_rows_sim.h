@@ -8,27 +8,38 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { EYK_BODY, EYK_HEAD, EYK_EYE, EYK_AHEAD, EYK_FEEL, EYK_FOLLOW, EYK_DOWN, EYK_NEAR, EYK_PLAYBACK, EYK_SIDESTEP, EYK_N };
-#define EY_UI_N 5  // the rows: EYK_BODY .. EYK_FEEL (the first five keys); the rest are ini only
+enum { EYK_BODY, EYK_HEAD, EYK_EYE, EYK_AHEAD, EYK_FEEL,
+       EYK_ARM, EYK_ARMNEAR, EYK_ARMDELAY,  // v3.98.0 ARM: her reaching hand (earm.inc)
+       EYK_PAD,  // v3.98.0 MOVE: Analog Walk (emove.inc)
+       EYK_FOLLOW, EYK_DOWN, EYK_NEAR, EYK_PLAYBACK, EYK_SIDESTEP, EYK_N };
+#define EY_UI_N 9  // the rows: the first keys, EYK_BODY .. EYK_PAD (v3.98.0 ARM, MOVE: 5 -> 9); the rest are ini only
+#define EY_ARM_N 6  // v3.98.0 ARM
 #define EY_EYE_N 10
 #define EY_AHEAD_N 7
 #define EY_FEEL_N 9
 static const float kEyEye[EY_EYE_N] = { 0.0f, 282.0f, 292.0f, 302.0f, 312.0f, 322.0f, 332.0f, 342.0f, 352.0f, 360.0f };  // 0 = Game
 static const float kEyAhead[EY_AHEAD_N] = { 0.0f, 5.0f, 10.0f, 15.0f, 20.0f, 30.0f, 40.0f };
 static const float kEyFeel[EY_FEEL_N] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f };
-static const int kEyCount[EY_UI_N] = { 2, 2, EY_EYE_N, EY_AHEAD_N, EY_FEEL_N };
+static const float kEyArmNear[EY_ARM_N] = { 0.0f, 0.2f, 0.35f, 0.5f, 0.75f, 1.0f }, kEyArmDelay[EY_ARM_N] = { 0.0f, 0.2f, 0.35f, 0.5f, 1.0f, 1.5f };  // v3.98.0 ARM
+static const int kEyCount[EY_UI_N] = { 2, 2, EY_EYE_N, EY_AHEAD_N, EY_FEEL_N, 2, EY_ARM_N, EY_ARM_N /* v3.98.0 ARM */, 2 /* MOVE */ };
 static const char *const kEyKey[EYK_N] = { "EileenBody", "EileenHideHead", "EileenEyeHeight", "EileenCameraAhead", "EileenFeel",
+    "ArmReach", "ArmReachNear", "ArmReachDelay",  // v3.98.0 ARM
+    "EileenPadAnalog",  // v3.98.0 MOVE
     "EileenHeadFollow", "EileenBodyDown", "EileenNearClip", "EileenWalkPlayback", "EileenSideStep" };
-static const char *const kEyPeKey[EYK_N] = { "FirstPersonBody", "HideHead", "EyeHeight", "BodyBack", "Feel", "HeadFollow",  // [Room302]
+static const char *const kEyPeKey[EYK_N] = { "FirstPersonBody", "HideHead", "EyeHeight", "BodyBack", "Feel",
+    "ArmReach", "ArmReachNear", "ArmReachDelay",  // v3.98.0 ARM
+    "PadAnalog",  // v3.98.0 MOVE
+    "HeadFollow",  // [Room302]
     "BodyDown", "NearClip", "WalkPlayback", "SideStep" };                                             // of SH4PlayableEileen.ini
-static const float kEyDefault[EYK_N] = { 1.0f, 1.0f, 322.0f, 0.0f, 1.0f, 0.75f, 0.0f, 5.0f, 1.0f, 1.0f };
+static const float kEyDefault[EYK_N] = { 1.0f, 1.0f, 322.0f, 0.0f, 1.0f, 1.0f, 0.35f, 0.5f /* v3.98.0 ARM */, 1.0f /* MOVE */, 0.75f, 0.0f, 5.0f, 1.0f, 1.0f };
 
-static int EySwitch(int k) { return k == EYK_BODY || k == EYK_HEAD || k == EYK_SIDESTEP; }
+static int EySwitch(int k) { return k == EYK_BODY || k == EYK_HEAD || k == EYK_ARM || k == EYK_SIDESTEP || k == EYK_PAD; }  // v3.98.0 ARM, MOVE
+static int EyArmKey(int k) { return k == EYK_ARM || k == EYK_ARMNEAR || k == EYK_ARMDELAY; }  // v3.98.0 ARM
 // Playable Eileen's ranges: switches 0 / 1 (anything not 0 is On); Eye Height and Near Clip: 0 or less = the game's
 static float EyClamp(int k, float v)
 {
-    static const float kLo[EYK_N] = { 0.0f, 0.0f, 200.0f, -40.0f, 0.0f, 0.0f, -40.0f, 2.0f, 0.1f, 0.0f };
-    static const float kHi[EYK_N] = { 1.0f, 1.0f, 400.0f, 80.0f, 2.0f, 1.0f, 60.0f, 50.0f, 3.0f, 1.0f };
+    static const float kLo[EYK_N] = { 0.0f, 0.0f, 200.0f, -40.0f, 0.0f, 0.0f, 0.0f, 0.0f /* v3.98.0 ARM */, 0.0f /* MOVE */, 0.0f, -40.0f, 2.0f, 0.1f, 0.0f };
+    static const float kHi[EYK_N] = { 1.0f, 1.0f, 400.0f, 80.0f, 2.0f, 1.0f, 1.0f, 1.5f /* v3.98.0 ARM */, 1.0f /* MOVE */, 1.0f, 60.0f, 50.0f, 3.0f, 1.0f };
     if (k < 0 || k >= EYK_N) return 0.0f;
     if (!(v - v == 0.0f)) return kEyDefault[k];  // NaN, infinity
     if (EySwitch(k)) return v != 0.0f ? 1.0f : 0.0f;
@@ -62,6 +73,8 @@ static float EyListVal(int k, int i)
     case EYK_EYE: return kEyEye[i];
     case EYK_AHEAD: return kEyAhead[i];
     case EYK_FEEL: return kEyFeel[i];
+    case EYK_ARMNEAR: return kEyArmNear[i];    // v3.98.0 ARM
+    case EYK_ARMDELAY: return kEyArmDelay[i];
     }
     return (float)i;  // the switches
 }

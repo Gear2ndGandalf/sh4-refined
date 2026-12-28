@@ -79,7 +79,7 @@ fog.inc FogFrame 2 window the distance fog: a changed setting shows at once
 graph.inc GraphDraw 1 pause the Options page at the frame's end
 hbody.inc HyShowHide 1 pause Room 302's player task: a tick
 hudbelt.inc HbltPhotoFilter 1 pause v3.86 U5: only under a message or Discard Broken's box, which is not up with the menu
-hud.inc HudFrameC 1 asks v3.87 M2B: window B with MfLive: the plus stays, its clock and its hits stand (MfStands); over the menu's photo (MfOpen) it is closed as in a pause
+hud.inc HudFrameC 2 asks v3.98.0 JOIN: the photo's state only for the curse ring outside our menu (HudRingOpen: under it MfLive and the ring's own word decide); v3.87 M2B: window B with MfLive: the plus stays, its clock and its hits stand (MfStands); over the menu's photo (MfOpen) it is closed as in a pause
 hud.inc HudSampleC 1 pause v3.87 M2B: the sample on the Options pages; photo state 1 only
 hudbelt.inc HbltGateRead 2 asks v3.87 M2B: after window B: MfLive = play, so a standing subtitle keeps the vision's colours; the sub-mode is the true one
 hudbars.inc HbFrameC 2 asks MfLive: the bars stay; HbClock asks MfStands

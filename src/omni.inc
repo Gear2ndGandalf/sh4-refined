@@ -47,6 +47,7 @@ static DWORD g_omIds[OM_MODES];
 static volatile long g_omCapX, g_omCapY;
 static volatile LONG g_omCapSeq;     // + 1 at every lY capture (one poll with a joystick state)
 static LONG g_omCapSeen;
+static DWORD g_omCapTick;            // v3.98.0 MOVE: GetTickCount of the last poll that had a joystick state (emove.inc)
 static const DWORD g_omAxisFn = 0x406F50;  // AxisEvent (stock, or PE's jmp to its PadAxis)
 // the self-check and the per-session diagnostics (game thread)
 static OmCheck g_omChk;
@@ -473,6 +474,7 @@ static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0
     const LONG seq = g_omCapSeq;
     const int fresh = seq != g_omCapSeen;
     const int mode = (int)g_omMode;
+    if (fresh) g_omCapTick = GetTickCount();  // v3.98.0 MOVE
     ((void(__cdecl *)(int))0x553D20)(pad);  // stock: the stick shorts -> gPad 0x1236C44..0x1236C60
     g_omCapSeen = seq;                      // (also while Off: a capture older than this frame is never used)
     PwGameTick();                           // v3.61 CT361: controller hot-plug (after the game's poll; its own __try)

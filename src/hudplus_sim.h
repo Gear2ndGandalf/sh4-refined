@@ -101,6 +101,7 @@ typedef struct {
     // the player's curse ring (fill it from HbMeter: strength, label, pulse)
     int curseOn, curseStage, cursePulseUp;            // stage 0..3
     float curse, curseTh[3], curseA, curseLabelA, cursePulse;
+    float curseLine, curseRest;                       // v3.98.0 HUD: the true curse's mark (0 = none); 0 .. 1 how far the floating attack is from ready (the eye closes)
     const char *curseTag, *curseName;                 // "PLAYER" and the stage's word; NULL = none
 } HplIn;
 
@@ -1077,10 +1078,17 @@ static void HplCurseAt(HstBatch *b, const HstLook *l, const HplIn *in, float cx,
         HstTri(b, x, y, k);
         HplArc(b, cx, cy, r0, r1, g - 0.018f, g + 0.018f, rim, rim, 1);
     }
+    if (in->curseLine > 0.004f && in->curseLine < 1.0f) {  // v3.98.0 HUD: a thin light cut through the band where the true curse is (her CrRingDraw)
+        const float g = A0 + SPAN * in->curseLine, r = r1 + 2.0f * z * px;
+        const HstCol dark = HplInk(l, 0x000000u, HSR_BACK, 0.9f * a), lit = HstC(l, l->vision == HBT_STOCK ? 0xFFF4DCu : l->vision == HBT_SKETCH ? l->text : l->hi, a);
+        HplArc(b, cx, cy, r0 - px, r, g - 0.050f, g + 0.050f, dark, dark, 1);
+        HplArc(b, cx, cy, r0 - px, r, g - 0.024f, g + 0.024f, lit, lit, 1);
+    }
     {                                                 // a dark well with an eye of the stage's colour that opens with the stage
         const unsigned ec = HstMap(l, kGlow[st], HSR_FILL);
-        const float ew = (r0 - 4.0f * z * px) * 0.85f, eh = ew * (0.18f + 0.42f * kOpen[st]);
-        const float glow = HplMin((0.45f + 0.35f * kOpen[st]) * a * (1.0f + 0.6f * beat + 0.8f * pulse), 1.0f), core = HplMin(glow * 1.4f, 1.0f);
+        const float rest = HplSat(in->curseRest), open = kOpen[st] * (1.0f - rest) - 0.28f * rest;  // v3.98.0 HUD: the floating attack rests: a closed, dim eye
+        const float ew = (r0 - 4.0f * z * px) * 0.85f, eh = ew * (0.18f + 0.42f * open);
+        const float glow = HplMin((0.45f + 0.35f * kOpen[st]) * a * (1.0f + 0.6f * beat + 0.8f * pulse), 1.0f) * (1.0f - 0.65f * rest), core = HplMin(glow * 1.4f, 1.0f);
         float x[4], y[4];
         HstCol c[4];
         HplArc(b, cx, cy, 0.0f, r0 - 2.0f * z * px, 0.0f, all, HplInk(l, 0x0C080Au, HSR_BACK, 0.80f * a), HplInk(l, 0x1A1014u, HSR_BACK, 0.80f * a), 24);
@@ -1088,6 +1096,7 @@ static void HplCurseAt(HstBatch *b, const HstLook *l, const HplIn *in, float cx,
         x[0] = x[3] = cx, x[1] = cx + ew, x[2] = cx - ew, y[0] = cy - eh, y[1] = y[2] = cy, y[3] = cy + eh;
         c[0] = c[3] = HstC(l, HplMul(ec, 0.6f, 0.0f), glow), c[1] = c[2] = 0;
         HstQuad(b, x, y, c);
+        if (eh > 0.1f * ew)                           // v3.98.0 HUD: a closed eye has no pupil (at rest 0 always true)
         HplArc(b, cx, cy, 0.0f, HplMax(eh * 0.55f, 1.5f * z * px), 0.0f, all, HstC(l, l->vision == HBT_STOCK ? HstMix(ec, 0xFFFFFFu, 0.35f) : ec, core), HstC(l, ec, 0.6f * glow), 24);
     }
     if (pulse > 0.0f) {                               // a stage crossing: a ring that swells out and fades (up warm, down cold)

@@ -253,6 +253,8 @@ enum {
     // hudset_fwd.h's HUDR_*: OLS_HUDSTYLE + r is row r
     OLS_HUDSTYLE, OLS_HUDCOLOUR, OLS_HUDLINE, OLS_HUDRING, OLS_HUDSIZE, OLS_HUDOPAC, OLS_HUDCHARGE, OLS_HUDREGEN, OLS_HUDBELT, OLS_HUDEYE,
     OLS_HUDWCUR, OLS_HUDICUR, OLS_HUDLOOK,  // v3.91 LOOK: still HUDR_*'s order
+    OLS_EB_ARM, OLS_EB_ARMNEAR, OLS_EB_ARMDELAY,  // v3.98.0 ARM: her reaching hand (ebody_rows.inc EyIn5 .. 7); at the end: no other source's number moves
+    OLS_EB_PAD,  // v3.98.0 MOVE: Analog Walk (EyIn8)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -371,6 +373,9 @@ static const OlRowDef kOlEBody[] = {  // v3.94.0 MENU: Room 302 > Eileen's Body 
     OLV(OLS_EB_BODY, "eileenbody", "Show Body"), OLV(OLS_EB_HEAD, "eileenbody", "Hide Head"),
     OLV(OLS_EB_EYE, "eileenbody", "Eye Height"), OLV(OLS_EB_AHEAD, "eileenbody", "Camera Ahead"),
     OLV(OLS_EB_FEEL, "eileenbody", "Camera Feel"),
+    OLV(OLS_EB_ARM, "eileenbody", "Arm Reach"), OLV(OLS_EB_ARMNEAR, "eileenbody", "Arm Reach Near"),  // v3.98.0 ARM
+    OLV(OLS_EB_ARMDELAY, "eileenbody", "Arm Reach Delay"),
+    OLV(OLS_EB_PAD, "eileenbody", "Analog Walk"),  // v3.98.0 MOVE
     OL_BACK(OLW_BACK_ROOM_302), OL_END };
 static const OlRowDef kOlInterface[] = {
     OLV(OLS_LANG, "interface", "Language"),

@@ -89,6 +89,8 @@ static int g_ebHostSaid = -1, g_ebFirst;
 static long g_ebSerial;                       // the last build's number
 static long g_ebLookSeen;                     // SH4R_Room302.lookTicks as last read
 static DWORD g_ebStartKey;                    // the clip key g_eb.startClip was worked out for
+static void (*g_ebArmTick)(void), (*g_ebArmEnd)(int go), (*g_ebArmDraw)(const BYTE *mdl, float *mats);  // v3.98.0 ARM: her reaching hand (earm.inc sets them when it is ours, else NULL)
+static int g_ebTicking;                       // v3.98.0 ARM: inside her afterUpdate: a body that ends there lets a waiting door go in this frame
 static int g_ebNew;                           // v3.94.0 WHOLE: the tick of a build: its input does not count yet
 
 static void EbFaulted(const char *where);
@@ -186,6 +188,7 @@ static void EbBuilt(void)
 }
 static void EbEnded(void)
 {
+    if (g_ebArmEnd) g_ebArmEnd(g_ebTicking);  // v3.98.0 ARM: no wait outlives her body
     EcReset();
     EwReset();
     EbStock();
@@ -224,8 +227,10 @@ static void EbInput(void)
     }
     // v3.94.0 WHOLE: no input on the tick of a build, whatever inOk says (after an outfit change it is 1): as in Playable Eileen's own body, whose
     // counters start afresh there, the travel decides which way she steps
-    g_eb.inOk = g_ebPe->inOk == 1 && !g_ebNew, g_ebNew = 0;
-    g_eb.inF = g_eb.inOk ? g_ebPe->inF : 0.0f, g_eb.inS = g_eb.inOk ? g_ebPe->inS : 0.0f;
+    // v3.98.0 MOVE: with bit 32 ours her inOk stays 0: the input is our own hook's (emove.inc)
+    g_eb.inOk = (g_ebMove.mine ? g_ebMove.inOk : g_ebPe->inOk) == 1 && !g_ebNew, g_ebNew = 0;
+    g_eb.inF = !g_eb.inOk ? 0.0f : g_ebMove.mine ? g_ebMove.inF : g_ebPe->inF;
+    g_eb.inS = !g_eb.inOk ? 0.0f : g_ebMove.mine ? g_ebMove.inS : g_ebPe->inS;
     g_eb.collapse = g_ebPe->collapse, g_eb.drop = g_ebPe->drop;
     // the turn of this tick's look: ours when it ran, else the game's own (Playable Eileen's FpLookRatesYielded)
     if (look != g_ebLookSeen && HyFinite(yr)) g_eb.yawRate = yr;
@@ -295,10 +300,13 @@ static int EbOurCamera(void)
 static int EbFoldDraw(float *mats, int *shifted)
 {
     float p2[2], f2[2], sx = 0.0f, sz = 0.0f;
+    int n;  // v3.98.0 ARM
     if (EcDrawn(HY_DRAWN, p2, f2)) sx = p2[0] - g_hy.baseX, sz = p2[1] - g_hy.baseZ;  // the camera drawn is newer than the pose
     HyFoldDraw(mats, g_hy.bones, sx, sz, 0, g_hy.saved, shifted);  // (the shift only)
     EwOutArm(g_hy.mdl, mats, g_hy.bones);
-    return EbHideHead() ? EcFold(mats, g_hy.bones, g_hy.fx, g_hy.fz, g_hy.saved) : 0;
+    n = EbHideHead() ? EcFold(mats, g_hy.bones, g_hy.fx, g_hy.fz, g_hy.saved) : 0;
+    if (g_ebArmDraw) g_ebArmDraw(g_hy.mdl, mats);  // v3.98.0 ARM: last, on the final matrices of this draw
+    return n;
 }
 // a redraw of ours (room302.inc R3HeadFold): the matrices as her own draw left them, the head folded into a copy
 static int EbRedrawFold(const float *mats, float *copy, unsigned n)
@@ -312,6 +320,7 @@ static int EbRedrawFold(const float *mats, float *copy, unsigned n)
 // ---------------------------------------------------------------- the table's callbacks (game thread)
 static void EbFaulted(const char *where)
 {
+    if (g_ebArmEnd) g_ebArmEnd(1), g_ebTicking = 0;  // v3.98.0 ARM
     HyFaultedOf(HY_WHO_EILEEN, where);
     InterlockedExchange(&g_ebHost, EB_HOST_NONE);
     EbStock();
@@ -335,8 +344,12 @@ static void __cdecl EbCbAfterUpdate(void)
             return;
         }
         HyTurn(HY_WHO_EILEEN);
+        g_ebTicking = 1;  // v3.98.0 ARM
         HyCoreAfterUpdate();
+        g_ebTicking = 0;
+        g_ebMove.inOk = 0;  // v3.98.0 MOVE: an input counts for one tick
         EbPublish();
+        if (g_ebArmTick) g_ebArmTick();  // v3.98.0 ARM: what her hand reaches for, after the pose
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         EbFaulted("afterUpdate");
     }
@@ -393,6 +406,7 @@ static void __cdecl EbCbRelease(int why)  // the body is gone before this return
         g_hyWho = HY_WHO_EILEEN;
         if (LogQuota(&g_hyLogRel[HY_WHO_EILEEN], 100))
             Log("eileen's body: Playable Eileen's release(%d)%s", why, g_hy.built ? "" : " (no body built: nothing to do)");
+        if (g_ebArmEnd) g_ebArmEnd(why == 2);  // v3.98.0 ARM: another outfit: a pressed door goes at once; Off and a room left: the press is forgotten
         if (g_hy.built) HyEnd(why == 1 ? HYE_RELEASE1 : why == 2 ? HYE_RELEASE2 : HYE_RELEASE3);
         EbStock();
     } __except (EXCEPTION_EXECUTE_HANDLER) {

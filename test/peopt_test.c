@@ -212,9 +212,36 @@ static char *ReadAll(const char *p)
     return b;
 }
 static char *g_gold;
+// v3.98.0 JOIN: what v3.98.0 changes in the dump of v3.96.0, exactly: page 25 (Eileen's Body) has the four rows of kEbNew, in this order, right before its
+// Back; and the stand-in of a kind 8 row is numbered from OLS_N, which was PEO_OLD_N. Nothing else: every other line is compared letter by letter.
+#define PEO_OLD_N 166
+static const int kEbNew[] = { OLS_EB_ARM, OLS_EB_ARMNEAR, OLS_EB_ARMDELAY, OLS_EB_PAD };
+#define EB_ADDED (sizeof kEbNew / sizeof kEbNew[0])
+static int StandIn(char *o, int s) { return sprintf(o, "| %X %X 0 %X 3 | #%d | %X |", 0x10000 + s, 0x20000 + s, 0x40000 + s, 0x60000 + s, 0x70000 + s); }  // (Fresh's record of the source s)
+static char *Expected(void)  // v3.96.0's dump with these changes
+{
+    static char out[420000];
+    const char *a = g_gold;
+    int n = 0, on25 = 0;
+    size_t i, len;
+    while (*a) {
+        char x[600], was[80], now[80], *q;
+        len = strcspn(a, "\n"), memcpy(x, a, len), x[len] = 0, a += len + (a[len] != 0);
+        if (!strncmp(x, "page ", 5)) {
+            on25 = !strncmp(x, "page 25 rows 6 ", 15);
+            if (on25) { n += sprintf(out + n, "page 25 rows %d %s\n", 6 + (int)EB_ADDED, x + 15); continue; }
+        }
+        if (on25 && !strncmp(x, "  kind 7 ", 9))
+            for (i = 0; i < EB_ADDED; ++i) StandIn(now, kEbNew[i]), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", kEbNew[i], (signed char)kEbNew[i], now);
+        StandIn(was, PEO_OLD_N - 1), StandIn(now, OLS_N - 1);  // (the last record)
+        if (!strncmp(x, "  kind 8 ", 9) && (q = strstr(x, was)) != NULL) { n += sprintf(out + n, "%.*s%s%s\n", (int)(q - x), x, now, q + strlen(was)); continue; }
+        n += sprintf(out + n, "%s\n", x);
+    }
+    return out;
+}
 static void Same(const char *when, int skipPlayer)  // the dump against v3.96.0's; skipPlayer: pages 10 and 41 are hers
 {
-    const char *a = g_gold, *b = Dump();
+    const char *a = Expected(), *b = Dump();
     int line = 0, skip = 0, bad = 0;
     for (;;) {
         char x[600], y[600];

@@ -36,4 +36,6 @@ typedef struct {
     int shown;            // her body was shown on the last tick
 } EbEnv;
 static EbEnv g_eb;
+// v3.98.0 MOVE: this tick's movement input when the movement is ours (emove.inc fills it); not mine: Playable Eileen's export has it (3.2)
+static struct { int mine, inOk; float inF, inS; } g_ebMove;
 #endif

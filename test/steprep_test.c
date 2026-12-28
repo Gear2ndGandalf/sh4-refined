@@ -18,7 +18,7 @@ static const char *const kPinned[][2] = {
     { "controls", "World FOV" }, { "controls", "Room 302 FOV" }, { "room302", "Look Down" }, { "room302", "Look Up" },
     { "room302", "Look Smoothing" }, { "henrybody", "Eye Height" }, { "henrybody", "Camera Ahead" }, { "henrybody", "Body Down" },
     { "henrybody", "Near Clip" }, { "eileenbody", "Eye Height" }, { "eileenbody", "Camera Ahead" },
-    { "eileenbody", "Camera Feel" },  /* v3.94.0 MENU */ { "sound", "Stereo Width" }, { "setup", "Vision Duration" }, { "setup", "Vision Cooldown" },
+    { "eileenbody", "Camera Feel" },  /* v3.94.0 MENU */ { "eileenbody", "Arm Reach Near" }, { "eileenbody", "Arm Reach Delay" },  /* v3.98.0 JOIN */ { "sound", "Stereo Width" }, { "setup", "Vision Duration" }, { "setup", "Vision Cooldown" },
     { "shadows", "Darkness" },
     { "healthbars", "Opacity" },  // v3.83 HB
     { "hud", "Size" }, { "hud", "Opacity" },  // v3.86 U6
