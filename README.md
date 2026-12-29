@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.101.1 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.102.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.101.1**: cutscenes you can see in the dark.
+**v3.102.0**: cheats that work with Playable Eileen, and one installer for both mods.
 
-**Darkness in cutscenes**
-- Cutscenes are no longer black with the Darkness row at Pitch Black. Their shots are often out of reach of your own light, so whole scenes went by with only the subtitles to see. A cutscene is now never darker than Low, also at Medium, High and Ultra. As soon as you play again, it is as dark as you chose.
+- Player Size, Endless Candles, Regeneration and the damage cheats now work with Playable Eileen.
+- The lantern lights walls that are painted almost black, and its shadows no longer flicker after a pause.
+- Voice Volume now sets how loud cutscenes and films are, and Room 302's cutscenes can have fog.
+- Move the floating menu with the right stick.
+- Put the Playable Eileen zip beside the installer and it offers to install or update her as well.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

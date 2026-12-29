@@ -206,25 +206,26 @@ static void Tex4(const Obj *t, float u, float v, int linear, int clamp, float o[
         for (k = 0; k < 4; ++k) o[k] += w * (float)(p >> (k == 3 ? 24 : 16 - 8 * k) & 255) / 255.0f;
     }
 }
-static void Ps(const DWORD *p, const float *a, float o[4])  // ps.1.1: tex, sub, mul (what the pass uses; another instruction ends the test)
+static void Ps(const DWORD *p, const float *a, float o[4])  // ps.1.1: tex, sub, mul, v3.102.0 NITE: mad, _x4 (what the pass uses; another instruction ends the test)
 {
     float r[2][4] = { { 0 } }, t[4][4] = { { 0 } };
     CK(*p == 0xFFFF0101u, "ps.1.1"); ++p;
     while (*p != 0xFFFF) {
         const DWORD op = *p & 0xFFFF, d = p[1];
-        float s[2][4];
+        float s[3][4];
+        const int ns = op == 4 ? 3 : 2, sh = 1 << (d >> 24 & 15);
         int i, k, nc = 0;
         if (op == 0x42) { const int n = (int)(d & 3); if (S.tex[n]) Tex4(S.tex[n], a[4 + 2 * n], a[5 + 2 * n], S.ts[n][16] == 2, S.ts[n][13] == 3, t[n]); p += 2; continue; }
-        if (op != 3 && op != 5) Trap(500 + op);
-        for (i = 0; i < 2; ++i) {
+        if (op != 3 && op != 5 && op != 4) Trap(500 + op);
+        for (i = 0; i < ns; ++i) {
             const DWORD q = p[2 + i], ty = q >> 28 & 7;
             const float *f = ty == 0 ? r[q & 1] : ty == 1 ? a : ty == 2 ? S.psc[q & 7] : t[q & 3];
             nc += ty == 2, memcpy(s[i], f, 16);
             CK((q & 0x0FFF0000u) == 0x00E40000u, "a source without modifiers");
         }
         CK(nc < 2, "one constant an instruction");
-        for (k = 0; k < 4; ++k) { float v = op == 3 ? s[0][k] - s[1][k] : s[0][k] * s[1][k]; if (d & 0x100000) v = v < 0 ? 0 : v > 1 ? 1 : v; r[d & 1][k] = v; }
-        p += 4;
+        for (k = 0; k < 4; ++k) { float v = (op == 3 ? s[0][k] - s[1][k] : op == 4 ? s[0][k] * s[1][k] + s[2][k] : s[0][k] * s[1][k]) * (float)sh; if (d & 0x100000) v = v < 0 ? 0 : v > 1 ? 1 : v; r[d & 1][k] = v; }
+        p += 2 + ns;
     }
     memcpy(o, r[0], 16);
 }
@@ -551,16 +552,17 @@ static void Room(void)
     S.rs[14] = 1, g_base = 0;
 }
 static int (*g_edge)(void);  // called between the figures and 0x4EF760
-static void Picture(void)
+static void World(int call)  // the world in one picture. call 0: a cutscene's steps draw it: 0x4EF760 is not among them
 {
     int i;
     Begin(), Room();
     if (g_figDraw) for (i = 0; i < g_figs; ++i) memcpy(F(0x12E73A0), F(g_mod[i] + 0x10), 12), ((void(__cdecl *)(void *))0x55C860)(g_mod[i]);
     if (g_edge) g_edge();
     memcpy(g_dark, g_col, sizeof g_dark), g_before = S;
-    ((void(__cdecl *)(void))0x4EF760)();
-    ++g_fxFrame;
+    if (call) ((void(__cdecl *)(void))0x4EF760)();
 }
+static void Ends(void) { g_fxEndPhase = *(volatile int *)0xFD5C20, ++g_fxFrame; }  // as screenfx.inc FxAfterPost
+static void Picture(void) { World(1), Ends(); }
 static void Jmp(DWORD at, const void *to) { const DWORD rel = (DWORD)(ULONG_PTR)to - (at + 5); *(BYTE *)(ULONG_PTR)at = 0xE9, memcpy((BYTE *)(ULONG_PTR)at + 1, &rel, 4); }
 static int LoadExe(void)
 {
@@ -728,6 +730,7 @@ int main(int argc, char **argv)
         if (!h || sscanf(argv[4], "%f,%f,%f", &x, &y, &z) != 3 || !(g_room = RoomFile(argv[6]))) return 1;
         D(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, Stand(x, y, z, (float)atof(argv[5]));
         Rows(DS_PITCH, LAN_LONG), Setup(DS_PITCH), g_lan.on = 1, g_lan.reach = kLanReach[LAN_LONG];
+        SetKey("LanternLift", argc > 7 ? argv[7] : "0"), LanReadIni(0);  // v3.102.0 NITE
         for (i = 0; i < 80; ++i) Picture();
         fwrite(g_col, 1, sizeof g_col, h), SetKey("LanternPass", "1"), LanReadIni(0), Wait();
         for (k = 0; k < 3; ++k) { g_figs = k, Picture(), fwrite(g_col, 1, sizeof g_col, h); if (W < 200) g_say = !k, Truth(); }

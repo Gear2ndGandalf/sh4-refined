@@ -730,7 +730,7 @@ SOUND_SFX_VOLUME_L =
 SOUND_SFX_VOLUME_D = 
 # Sound / Voice Volume (label, best up to 18): Voice Volume
 SOUND_VOICE_VOLUME_L = 
-# Sound / Voice Volume (line, best up to 52): Voices, talks and radio in play. Not cut-scenes.
+# Sound / Voice Volume (line, best up to 52): Voices, radio and cutscenes with all their sound.
 SOUND_VOICE_VOLUME_D = 
 # Sound / Voice Volume / 100 % (line, best up to 52): 100 %: voices as the game plays them.
 SOUND_VOICE_VOLUME_VD_100 = 
@@ -986,9 +986,9 @@ SETUP_VISION_COOLDOWN_VD_30_S =
 SETUP_VISION_COOLDOWN_VD_60_S = 
 # Effects > Environment / Cutscene Filter (label, best up to 18): Cutscene Filter
 SETUP_CUTSCENE_FILTER_L = 
-# Effects > Environment / Cutscene Filter (line, best up to 52): Filter and Bloom in cutscenes too.
+# Effects > Environment / Cutscene Filter (line, best up to 52): Filter, grain, lens and Bloom in cutscenes too.
 SETUP_CUTSCENE_FILTER_D = 
-# Effects > Environment / Cutscene Filter / Off (line, best up to 52): Off: only in play.
+# Effects > Environment / Cutscene Filter / Off (line, best up to 52): Off: only in play. Darkness shows in both.
 SETUP_CUTSCENE_FILTER_VD_OFF = 
 # 2 places, first Effects > Environment / Cutscene Filter / On (line, best up to 52): On: also in cutscenes.
 WORD_ON_ALSO_IN_CUTSCENES = 
@@ -2536,8 +2536,6 @@ TEXT_QUICK_SAVE_FAILED =
 TEXT_QUICK_SAVED = 
 # Quick save (notice, best up to 52): Quick loaded
 TEXT_QUICK_LOADED = 
-# Options (notice, best up to 52): Playable Eileen's own regeneration heals her now.
-TEXT_PLAYABLE_EILEEN_S_OWN_REGENERATION_HEALS_HER_NOW = 
 # Room 302 (notice, best up to 52): Playable Eileen does this for now.
 TEXT_PLAYABLE_EILEEN_DOES_THIS_FOR_NOW = 
 # Interface > Subtitles (value, best up to 13): Subtitle
@@ -3359,3 +3357,5 @@ HENRYBODY_HENRY_S_HAND_D =
 HENRYBODY_HENRY_S_HAND_VD_OFF = 
 # Room 302 > Henry's Body / Henry's Hand / On (line, best up to 52): On: he touches doors and things you use.
 HENRYBODY_HENRY_S_HAND_VD_ON = 
+# Options (notice, best up to 52): Off: only Playable Eileen's own slow healing.
+TEXT_OFF_ONLY_PLAYABLE_EILEEN_S_OWN_SLOW_HEALING = 

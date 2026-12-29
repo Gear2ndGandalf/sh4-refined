@@ -24,6 +24,7 @@
 //   patch site. At 100 the volume path returns before it reads anything (bit-identical to v3.72.2).
 //   v3.94.0 VOICE: + the streams that hold speech alone (voice_streams.h), at the streams' stub; full cut-scenes and films are one
 //   mixed track each and stay as they are.
+//   v3.102.0 VOX: + the cutscenes and films, each with its whole track, and Music Volume no longer lowers them (sndscene.inc).
 // Sites (all byte-checked, all or nothing per group with rollback, listed in SH4WM_Patches; none is one of Playable Eileen's
 // 14 sound sites, which sit at the functions' entries: these are inside the bodies past PE's resume points; no cheat-table
 // aob / assert touches them, ct_conflicts.py --span):
@@ -387,12 +388,13 @@ static int __cdecl SndVolP3DC(int db, unsigned base, unsigned pack)
 // its id at +0x12C028 is the one ApplyVolume itself compares with 0x2774 (g_sndVoiceStrOk: those bytes were checked). At 100 %
 // nothing is read. Hidden [Sound] VoiceTrace=1: one line per stream, up to 100.
 static int g_sndVoiceStrOk;
+static int g_sndSceneOn;  // v3.102.0 VOX: the game's side of the cutscenes is in (sndscene.inc)
 static int SndVoiceStrAdj(int db, const BYTE *ch)
 {
     int o, id;
     if (g_sndVoice >= 100 || !g_sndVoiceStrOk) return db;
     id = *(const int *)(ch + 0x12C028);
-    o = SndStreamVoice(db, (int)g_sndVoice, id);
+    o = SndStreamRule(db, (int)g_sndVoice, id, g_sndSceneOn);  // v3.102.0 VOX: + the cutscenes' tracks
     if (o != db) InterlockedIncrement(&g_sndC[SNC_VOICE]);
     if (g_sndVoiceTrace) {
         static int seen[100], n;
@@ -400,7 +402,7 @@ static int SndVoiceStrAdj(int db, const BYTE *ch)
         for (i = 0; i < n; ++i) if (seen[i] == id) break;
         if (i == n && n < 100) {
             seen[n++] = id;
-            Log("sound: voice trace: stream %d (%s): dB %d -> %d", id, SndIsVoiceStream(id) ? "speech" : "left alone", db, o);
+            Log("sound: voice trace: stream %d (%s): dB %d -> %d", id, g_sndSceneOn && SndIsSceneStream(id) ? "cutscene" : SndIsVoiceStream(id) ? "speech" : "left alone", db, o);  // v3.102.0 VOX
         }
     }
     return o;
@@ -1047,6 +1049,7 @@ static int SndApplySet(const SndPatch *p, int n, const char *what)
         }
     return 1;
 }
+#include "sndscene.inc"  // v3.102.0 VOX: the cutscenes' and films' volume
 // 1 = va holds a call into Playable Eileen's dsound.dll (its own sound guard at Play2D / Play3D)
 static int SndCrIntoPe(DWORD va)
 {
@@ -1181,6 +1184,7 @@ static void SndInstall(void)
         g_sndVoiceStrOk = SiteOk(&kStrId);
         Log("sound: Voice Volume: the streams that hold speech alone (0040B5E7, %d groups) %s", SND_VOICE_STREAMS_N,
             g_sndVoiceStrOk ? "in" : "NOT IN (0040B550 is not the GOG v7 code)");
+        SndSceneInstall();  // v3.102.0 VOX
     }
     if (g_sndVolOn && g_sndZeroOn) {  // v3.58 SD358: Volume 0 = silent (the hooks above; what they read is checked here)
         static const Site kZero2D = { 0x40908E, { 0xEB, 0x04, 0x8B, 0x44, 0x24, 0x10, 0x8B, 0x4C, 0x24, 0x0C, 0xC1, 0xE1, 0x06, 0x8D, 0xB4,

@@ -1623,7 +1623,10 @@ static int g_fxCopyLook = -1;  // the filter baked into the overlay copy (-1: no
 static int g_fxBackLook = -1;  // review V322-003: what this frame's backdrop shows (FxBackdropFrame, frame start)
 static LONG g_fxBackFrame = -1;
 static int FxCurLook(void) { return g_fx[FX_FILTER] > 0 ? (int)g_fx[FX_FILTER] : -1; }
-static int FxCutOff(void) { return g_fx[FX_CUT] == 1 && *(volatile int *)0xFD5C20 == 1; }  // v3.22.0 G5 (item 17)
+// v3.102.0 SC302: Room 302's windows, peepholes, the door viewer and the hole are run by the game as cutscenes (phase 1, with their short way there),
+// but the player looks for himself: they count as play. With Cutscene Filter Off the look was lost at the glass and came back behind it
+static int FxLookNow(void) { return CrViewKind(*(volatile DWORD *)0xFD5A90, FovViewNow(), *(volatile int *)0xFD5BE8 != 0) != CR_SCENE; }
+static int FxCutOff(void) { return g_fx[FX_CUT] == 1 && *(volatile int *)0xFD5C20 == 1 && !FxLookNow(); }  // v3.22.0 G5 (item 17)
 #include "thermal_sim.h"  // v3.61 TS361: ThCopyDrawnNow (here; guarded: the footprints' include below is the same header)
 static int FxSceneGate(void)
 {
@@ -2866,6 +2869,7 @@ static void FxPreviewNoise(void)
 static void PaceDiagFrame(void);  // v3.69 DF369: pacediag.inc
 static void PicFrameEnd(void);  // v3.62 DS362: pausepic.inc (a capture's shape; the pause picture's chain in the log)
 static void MfDraw(void);  // v3.86 M1: menu.inc
+static int g_fxEndPhase;  // v3.102.0 FLICK: dark.inc
 static void __cdecl FxAfterPost(void)
 {
     if (g_fxOn) {
@@ -2883,6 +2887,7 @@ static void __cdecl FxAfterPost(void)
     MfDraw();  // v3.86 M1: the floating menu, over the finished frame, under the performance overlay (menu.inc; its own __try)
     PerfFrame(1);  // v3.37 CP337: the performance overlay, over the finished frame (perfhud.inc)
     PaceDiagFrame();  // v3.70 P5: the pacing diagnostic (the game monitor scanline; reads only) and Frame Pacing Even (a hold, a deadline nudge; pacediag.inc); v3.69 DF369
+    g_fxEndPhase = *(volatile int *)0xFD5C20;  // v3.102.0 FLICK: the game's phase as this picture ends (dark.inc)
     if (InterlockedIncrement(&g_fxFrame) == -1) InterlockedExchange(&g_fxFrame, 0);  // FX-002: at the end; never -1 (FX-003)
 }
 static __declspec(naked) void hkFxAfterPost(void)

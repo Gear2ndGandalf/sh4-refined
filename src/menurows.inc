@@ -17,7 +17,7 @@ enum { MO_NC = MO(MOG_ONE, 0), MO_GT, MO_UB, MO_STACKS, MO_BELT, MO_SHINE, MO_PU
        MO_WORLD, MO_PLACE, MO_AMOUNT,
        // v3.91 ROWS: the Options rows that are now in this menu too (each through its owner's setter)
        MO_OBSCURE, MO_OBREVEAL, MO_RZINCL, MO_SPAWNSITE, MO_ONEWPN, MO_LIMITS, MO_RZOUT, MO_REROLL, MO_NTYPE, MO_NCOLOUR, MO_GAUGE,
-       MO_ICONS, MO_BARPLACE, MO_MUSIC, MO_SFX, MO_WIDTH, MO_REVERB, MO_SUBS, MO_SPEED, MO_ANALOG, MO_VISDUR, MO_VISCOOL, MO_MENUSIZE, MO_ONE_END };
+       MO_ICONS, MO_BARPLACE, MO_MUSIC, MO_SFX, MO_WIDTH, MO_REVERB, MO_SUBS, MO_SPEED, MO_ANALOG, MO_VISDUR, MO_VISCOOL, MO_MENUSIZE, MO_CUTFX /* v3.102.0 SC302 */, MO_ONE_END };
 static int MfSizeGet(void);                    // v3.91 ROWS: menu.inc: [Menu] Size in force, 0 = Auto, else 100 / 125 / 150
 static void MfSizeApply(int size, int save);   // v3.91 ROWS: menu.inc: the window at that size at once, staying under the pointer
 static const int kMrSize[4] = { 0, 100, 125, 150 };  // v3.91 ROWS: Menu Size's values; the ini holds the number
@@ -210,6 +210,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MO_REVEAL: return kFiModeName[v];
     case MO_FILTER: return kFxName[FX_FILTER][FxOrderAt(v)];
     case MO_FSTR: return kPvFsName[v];
+    case MO_CUTFX: return kFxName[FX_CUT][OfFlip(v, 2)];  // v3.102.0 SC302: v = the place: Off, On (stored: On 0, Off 1)
     case MO_NOISE: return kFxName[FX_NOISE][v];
     case MO_DOF: return kDofRowName[v];
     case MO_SHEDGE: return kShEdgeName[v];
@@ -279,6 +280,7 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     case MO_FILTER: *sect = "ScreenEffects"; *key = kFxIniKey[FX_FILTER]; return 1;
     case MO_NOISE: *sect = "ScreenEffects"; *key = kFxIniKey[FX_NOISE]; return 1;
     case MO_FSTR: *sect = "ScreenEffects"; *key = "FilterStrength"; return 1;
+    case MO_CUTFX: *sect = "ScreenEffects"; *key = kFxIniKey[FX_CUT]; return 1;  // v3.102.0 SC302
     case MO_DOF: *sect = "ScreenEffects"; *key = "DofPlay"; return 1;
     case MO_SHEDGE: *sect = "Shadows"; *key = "Edge"; return 1;
     case MO_SHDARK: *sect = "Shadows"; *key = "Darkness"; return 1;
@@ -436,6 +438,7 @@ static float MrGet(int o)
     case MO_BAROP: return (float)HboPct(HbxGet(HBX_OPAC));
     case MO_FILTER: return (float)FxOrderPos((int)g_fx[FX_FILTER]);
     case MO_FSTR: return (float)(PvFsLocked((int)g_fx[FX_FILTER]) && g_pvFsFloorOn ? PVS_ULTRA : g_pvFs);  // a special filter always draws in full
+    case MO_CUTFX: return (float)OfFlip((int)g_fx[FX_CUT], 2);  // v3.102.0 SC302
     case MO_NOISE: return (float)g_fx[FX_NOISE];
     case MO_DOF: return (float)g_dofPlay;
     case MO_SHEDGE: return (float)g_shEdge;
@@ -513,8 +516,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     const char *t;
     switch (g) {
     case MOG_GP:
-        if (i == GP_REGEN && RgRowModeNow() == RGR_PE) return;  // Playable Eileen heals her: the row is grey
-        if (i == GP_REGEN && RgRowModeNow() == RGR_OWN) {
+        if (i == GP_REGEN && RgRowModeNow() != RGR_LEGACY) {  // v3.102.0 PEC: also while Playable Eileen's own heals
             GpLock();
             RgSetLocked(v, from);
             GpUnlock();
@@ -558,6 +560,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MO_BAROP: HbxSet(HBX_OPAC, (100 - v + 5) / 10, save); return;
     case MO_FILTER: FxSet(FX_FILTER, FxOrderAt(v)); return;
     case MO_FSTR: PvFsSet(v, save); return;
+    case MO_CUTFX: FxSet(FX_CUT, OfFlip(v, 2)); return;  // v3.102.0 SC302
     case MO_NOISE: FxSet(FX_NOISE, v); return;
     case MO_DOF: DofSetRow(0, v, save); return;
     case MO_SHEDGE: ShSet(v, save); return;
@@ -706,7 +709,7 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     int ok = 1;
     switch (g) {
     case MOG_GP:
-        if (i == GP_REGEN) return RgRowModeNow() == RGR_PE ? "Playable Eileen heals her now." : NULL;
+        if (i == GP_REGEN) return NULL;  // v3.102.0 PEC: never grey (was while Playable Eileen's own heals)
         if (i == GP_ECHON && g_echoReady && MrGet(MO(MOG_GP, GP_ECHO)) == 0.0f) return MrShort(kLkReason[LKR_ECHO]);
         ok = i == GP_MOVE ? g_moveOn : i == GP_MED ? g_medOn : i == GP_OHK ? g_ohkOn : i == GP_DP ? g_dpReady : i == GP_AI ? g_aiReady :
              i == GP_ECHO || i == GP_ECHON ? g_echoReady : i == GP_FOLLOW ? g_enmFollowReady : i == GP_DROP ? g_dropReady :
@@ -739,7 +742,7 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     case MO_DISCARD: ok = DcAvail(); break;
     case MO_RZMON: ok = RmAvail(); break;
     case MO_RZITEMS: ok = RzAvail(); break;
-    case MO_FILTER: ok = g_fxOn; break;
+    case MO_FILTER: case MO_CUTFX: ok = g_fxOn; break;  // v3.102.0 SC302: + MO_CUTFX
     case MO_BAROP: return HbxBarsOff() ? OLW_HEALTHBARS_GREY : NULL;
     case MO_FSTR:
         if (!LkRuleOn(LKR_FILTER)) return MrShort(kLkReason[LKR_FILTER]);
@@ -812,7 +815,7 @@ static const char *MrActWhy(int arg)
 #define PCO(i) MO(MOG_PC, i)
 #define CAMO(i) MO(MOG_CAM, i)
 #define HUDO(i) MO(MOG_HUD, i)
-static char g_mrPlaceHelp[61], g_mrGoHelp[61], g_mrBackHelp[61];
+static char g_mrPlaceHelp[61], g_mrGoHelp[61], g_mrBackHelp[61], g_mrRegenHelp[61] = OLW_PLAYER_REGENERATION_D;  // v3.102.0 PEC: + g_mrRegenHelp
 // when = MF_ONCLOSE also stands for what is drawn, but not in the standing picture behind the menu (unit M2's verdict table): clocks that stand
 // (Death Presence, the lens, Echo Doubles, After Shock) and things the open menu hides (the haunting's tint, the belt, the icon, the curse rings).
 static const char *const kMrEnding[MCBE_N] = { "As Played", "Escape", "Mother", "Eileen's Death", "21 Sacraments" };  // v3.91 CHB
@@ -824,7 +827,7 @@ static MfRow g_mrDef[] = {
     MCR("Health", "Your health now.", MFP_HENRY, MF_BAR, MF_NOW, 0, 1, 100, 1, 10, 0, NULL, MC_HEALTH),
     MOA("Heal Now", "Fills your health.", MFP_HENRY, MF_NOW, 0, MQ_HEAL, 0),
     MCR("Full Health", "The most health you can have. Normal is 100.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 50, 500, 10, 50, 100, NULL, MC_FULL_HEALTH),
-    MOC("Regeneration", OLW_PLAYER_REGENERATION_D, MFP_HENRY, MF_NOW, GPO(GP_REGEN)),
+    MOC("Regeneration", g_mrRegenHelp, MFP_HENRY, MF_NOW, GPO(GP_REGEN)),
     MOC("Walk Speed", OLW_PLAYER_MOVE_SPEED_D, MFP_HENRY, MF_NOW, GPO(GP_MOVE)),
     MCR("Player Size", "Looks only. Normal in Room 302 and in cutscenes.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 30, 300, 5, 25, 100, "%", MC_SIZE),
     MCS("Invisible Body", "You are not drawn. Enemies still find you.", MFP_HENRY, MF_NOW, MFR_CHEAT, MC_INVISIBLE),
@@ -919,6 +922,7 @@ static MfRow g_mrDef[] = {
     MOR("Contrast", "The notch is your Options setting.", MFP_PICTURE, MF_DIAL, MF_NOW, 40, 255, 1, 10, NULL, MO_CONTRAST),
     MOC("Filter", OLW_EFFECTS_FILTER_D, MFP_PICTURE, MF_NOW, MO_FILTER),
     MOC("Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, MFP_PICTURE, MF_NOW, MO_FSTR),
+    MOS("Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, MFP_PICTURE, MF_NOW, MO_CUTFX),  // v3.102.0 SC302: the row of Effects > Environment
     MOC("Darkness", OLW_SETUP_DARKNESS_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_DARK)),
     MOC("Lantern", OLW_SETUP_LANTERN_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LANT)),  // v3.91 LANT
     MOC("Bloom", OLW_EFFECTS_BLOOM_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_BLOOM)),
@@ -1332,6 +1336,8 @@ static const MfRow *MfRowAt(int page, int i)
         r->hi = m >= 2 && m < 100000 ? m : 100.0f;
     }
     if (page == MFP_TRAVEL && r->arg == MO_PLACE && r->get == MrGet) MrPlaceTexts();
+    if (r->help == g_mrRegenHelp)  // v3.102.0 PEC: Off with Playable Eileen's own healing: the line says that hers goes on
+        MrHelp(g_mrRegenHelp, RgRowModeNow() == RGR_PE && !RgRowGet() ? RG_TXT_PE_OFF : NULL, OLW_PLAYER_REGENERATION_D);
     return r;
 }
 static int MfRowAct(const MfRow *r)

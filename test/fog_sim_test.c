@@ -1286,8 +1286,45 @@ static void TestCurve(void)
               "Complex: the second drift layer crosses the first at half its speed");
     }
 }
+// v3.102.0 SC302: Room 302: no fog in the first-person view (D12), its cutscenes from outside follow In Cutscenes
+static void TestR302(void)
+{
+    const float at[3] = { 1000.0f, 0.0f, -2000.0f }, head[3] = { 1010.0f, -300.0f, -1985.0f }, over[3] = { 1000.0f, -900.0f, -2000.0f };
+    const float edge[3] = { 1060.0f, -300.0f, -2000.0f }, out[3] = { 1061.0f, -300.0f, -2000.0f }, far_[3] = { 400.0f, -250.0f, -1500.0f };
+    float bad[3] = { 0.0f, 0.0f, 0.0f };
+    int was, phase, cut, eyes;
+    bad[0] = sqrtf(-1.0f);
+    CHECK(FogEyesShot(0, head, at) && FogEyesShot(0, over, at) && FogEyesShot(0, edge, at), "a camera at the player's place is first person");
+    CHECK(!FogEyesShot(0, out, at) && !FogEyesShot(0, far_, at), "one beside or across the room is not");
+    CHECK(FogEyesShot(1, far_, at) && FogEyesShot(0, bad, at) && FogEyesShot(0, far_, bad), "the game's own camera, and no number, are");
+    for (was = 0; was < 2; ++was)
+        for (phase = -1; phase < 4; ++phase)
+            for (cut = 0; cut < 2; ++cut)
+                for (eyes = 0; eyes < 2; ++eyes) {
+                    const int r = FogR302Step(was, 1, phase, cut, eyes);
+                    CHECK(FogR302Step(was, 0, phase, cut, eyes) == 0, "another room is never Room 302");
+                    CHECK(r == (phase == 2 ? was : phase == 1 && cut && !eyes ? 0 : 1), "Room 302: was %d phase %d cut %d eyes %d: %d", was, phase, cut, eyes, r);
+                    if (phase != 2) CHECK((FogGate(FOG_LOW, 1, FogCutPhase(cut, phase), 1, r, 1, 0, 0) == FOGG_ON) == (phase == 1 && cut && !eyes),
+                                          "drawn only in a cutscene from outside: phase %d cut %d eyes %d", phase, cut, eyes);
+                }
+}
+static void TestR302Cut(void)  // the scene's fog is whole in its first picture and gone in the first of play
+{
+    FogGateMem m;
+    float k = 0.0f, t = 0.0f;
+    int i;
+    memset(&m, 0, sizeof m), m.prev = m.live = FOGG_R302;
+    for (i = 0; i < 5; ++i) FogGateStep(&m, FOGG_R302, 1, 0, 0.016f, &k, &t);
+    CHECK(k == 0.0f, "play in Room 302: none");
+    FogGateStep(&m, FOGG_ON, 1, 1, 0.016f, &k, &t); CHECK(k == 1.0f && t == 1.0f, "a scene from outside: at once (%f %f)", k, t);
+    FogGateStep(&m, FOGG_PAUSE, 1, 2, 0.016f, &k, &t); CHECK(k == 1.0f, "its pause keeps it");
+    FogGateStep(&m, FOGG_ON, 1, 1, 0.016f, &k, &t); CHECK(k == 1.0f && t == 1.0f, "and goes on");
+    FogGateStep(&m, FOGG_R302, 1, 0, 0.016f, &k, &t); CHECK(k == 0.0f && t == 0.0f, "play again: gone at once (%f %f)", k, t);
+}
 int main(void)
 {
+    TestR302();
+    TestR302Cut();
     TestCurve();
     TestCplxAdds();
     TestGround();

@@ -74,10 +74,11 @@ static void FogFail(const char *why)
     g_fogFailed = 1, g_fogK = 0.0f, g_fogWantsFill = 0;
     Log("fog: off for this session: %s (nothing is drawn from now on; depth of field is not affected)", why);
 }
-// the special filter in use (D10): FOGX_*
+// the special filter in use (D10): FOGX_*. v3.102.0: none in a cutscene that Cutscene Filter Off leaves without a filter (Infrared Vision's lamp stood there alone:
+// nearly black), as dark.inc DrkEase
 static int FogSpecNow(void)
 {
-    const int f = g_fxOn ? (int)g_fx[FX_FILTER] : FXF_NONE;
+    const int f = g_fxOn && !FxCutOff() ? (int)g_fx[FX_FILTER] : FXF_NONE;
     return f == FXF_NV || f == FXF_NVMONO ? FOGX_NV : f == FXF_THERMAL ? FOGX_THERMAL : f == FXF_GHOST ? FOGX_SPIRIT :
            f == FXF_IRFILM ? FOGX_IR : FOGX_NONE;  // v3.81 F1: Infrared Vision (ini word "Infrared Film")
 }
@@ -467,6 +468,14 @@ static int FogPlayerShown(void)
         return 0;
     }
     return 1;
+}
+// v3.102.0 SC302: Room 302's first-person view is what this picture shows (no fog: D12); its cutscenes from outside are not (fog_sim.h FogR302Step).
+// 0x10775C8: gCutscene.noTrackCamera (0x1076CE0 + 0x8E8), set when the game's code, not the scene, moves the camera; 0xFD5AC0 + 30: the eye
+static int g_fogR302 = 1;
+static int FogR302Now(int room302, int phase)
+{
+    const int eyes = !room302 || phase != 1 || FogEyesShot(*(volatile short *)0x10775C8 != 0, (const float *)(0xFD5AC0 + 0x30), (const float *)0x10A0F60);
+    return g_fogR302 = FogR302Step(g_fogR302, room302, phase, g_fogCutscenes != 0, eyes);
 }
 // sin of the camera's pitch from the game's view matrix 0xF4E720 (fog_sim.h FogCamAngles; a fault or no usable matrix: 0, level)
 static float FogSinPitchNow(void)
@@ -1034,7 +1043,7 @@ static void FogFrame(void *dev)
 {
     const int lv = FogRowGet(0);
     const int ty = FogTyOn(lv);  // v3.89 FB: one of the seven kinds of fog (else Off or Custom, the old rows' fog)
-    int phase, play, capture, roomDrawn, r302, gate, gpu, spec, quads = 0, gateLv, cplx, gphase;
+    int phase, play, capture, roomDrawn, r302, fp302, gate, gpu, spec, quads = 0, gateLv, cplx, gphase;
     DWORD room;
     float dt, pw = 0.0f, fig[2][2], specK = 1.0f;
     int figOk = 0, playerOk = 0, sketch = 0;
@@ -1047,13 +1056,14 @@ static void FogFrame(void *dev)
     spec = FogSpecNow();
     cplx = !ty && FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
     gateLv = FogGateLevel(lv != FTY_OFF ? FOG_LOW : FOG_OFF, spec);  // v3.81 F1: Infrared Vision's lamp draws with the Fog row Off too
-    if (g_fxOn && g_fx[FX_FILTER] == FXF_SKETCH && gateLv != FOG_OFF) {  // v3.83 FL (E2): no Refined fog under Memo Sketch (Simple
+    if (g_fxOn && g_fx[FX_FILTER] == FXF_SKETCH && gateLv != FOG_OFF && !FxCutOff()) {  // v3.83 FL (E2): no Refined fog under Memo Sketch (Simple
         static int s_skLogged;  // or Complex), as if the Fog row were Off: far edges exist for its edge passes to find (the fog
         if (!s_skLogged++)      // flattened everything past its start to one tone: no line); the Fog rows keep their values
             Log("fog: Memo Sketch draws: no fog under it (its edge passes need the far walls' steps; the Fog rows keep their values)");
         gateLv = FOG_OFF, sketch = 1;
     }
     g_fogWantsFill = 0;
+    fp302 = FogR302Now(DofIsRoom302(*(volatile int *)0xFD5A90), *(volatile int *)0xFD5C20);  // v3.102.0 SC302 (with fog Off too: a pause may switch it on)
     if (g_fxFrame - g_fogGmFrame > FOG_GAP_N) FogGateNone(&g_fogGm, FOGG_NOTPLAY);  // v3.88 G: a load or a movie lay between
     g_fogGmFrame = g_fxFrame;
     if (gateLv == FOG_OFF || g_fogFailed) {  // Off: nothing read, nothing drawn (depth of field exactly as v3.79)
@@ -1076,7 +1086,7 @@ static void FogFrame(void *dev)
     }
     gpu = BgGpuLevel();
     gphase = FogCutPhase(g_fogCutscenes, phase);  // v3.84 CPLX: In Cutscenes On: a cut-scene (phase 1) is drawn as play
-    gate = FogGateSpirit(FogGate(gateLv, play, gphase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed),
+    gate = FogGateSpirit(FogGate(gateLv, play, gphase, roomDrawn, fp302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed),
                          spec == FOGX_SPIRIT && !cplx && !ty);  // v3.81 F2: Complex's layers draw under Spirit Vision (BUILD_PLAN 3)
     if (gate == FOGG_SPIRIT && !g_fogSpiritSeen) {  // v3.80 E4b: once a session (as depth of field's DF359 line)
         g_fogSpiritSeen = 1;
@@ -1097,7 +1107,7 @@ static void FogFrame(void *dev)
             float figc[2][2];
             memcpy(figc, fig, sizeof figc);
             DofProbeStep(dev, room, pw, figc, figOk, &vp, "fog");
-            gate = FogGateSpirit(FogGate(gateLv, play, gphase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed), 0);
+            gate = FogGateSpirit(FogGate(gateLv, play, gphase, roomDrawn, fp302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed), 0);
             gate = FogGateGuess(&g_fogGm, gate, gpu < BGG_OFF && FogRoomGuess(&g_fogRooms, g_fogRoomMem), g_fogK);  // v3.88 G
         }
     }

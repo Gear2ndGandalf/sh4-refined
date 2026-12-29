@@ -75,6 +75,7 @@ static int g_pokeFail, g_pokes;
 static int Poke(DWORD va, const void *b, int len) { if (g_pokeFail) return 0; ++g_pokes; memcpy((void *)(ULONG_PTR)va, b, len); FlushInstructionCache(GetCurrentProcess(), (void *)(ULONG_PTR)va, len); return 1; }
 static int PokeBranch(DWORD va, BYTE op, const void *to, int len) { BYTE b[16]; const DWORD rel = (DWORD)(ULONG_PTR)to - (va + 5); memset(b, 0x90, sizeof b), b[0] = op, memcpy(b + 1, &rel, 4); return Poke(va, b, len); }
 static volatile LONG g_fxFrame = 5;
+static int g_fxEndPhase;  // v3.102.0 FLICK
 static LONG g_dofPlay;
 static int g_dofOn = 1, g_dofFailed, g_dofHfGameHeld, g_look, g_ours = 1, g_frameMode, g_iniFallback, g_snapOn, g_camFault, g_camOpenAir, g_camPitPass, g_rowGrey, g_stepTo = -1;
 static CamCfg g_cam;

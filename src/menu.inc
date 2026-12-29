@@ -30,6 +30,10 @@ typedef int(__cdecl *MhFn0)(void);
 typedef int(__cdecl *MhFn1)(int);
 
 static int g_mhOn, g_mhOff;                    // installed; off for the session after a fault
+static MfStick g_mhStick;                      // v3.102.0 STICK: the right stick (menu_sim.h)
+static int g_mhPlaceDirty;                     // v3.102.0 STICK: the stick moved the window, the file does not have the place yet
+static void MhPlaceFlush(void);
+static LARGE_INTEGER g_mhMoveT, g_mhMoveF;     // v3.102.0 STICK: the last step's clock (GetTickCount is too coarse for smooth motion)
 static int g_mhVk, g_mhPadHold, g_mhSize;      // g_mhSize 0 = by the picture's height (menu_sim.h MfSizeNow)
 static MfSt g_mhSt;
 static MfUi g_mhUi;
@@ -223,6 +227,7 @@ static void MhBegin(unsigned now)  // the game took the overlay: the page as it 
     memset(&g_mhIn, 0, sizeof g_mhIn);
     g_mhWheel = 0, g_mhCloseSoon = 0, g_mhLive = 0, g_mhFrontWas = 1, g_mhMute.on = 0;
     g_mhOpenT = g_mhDrawT = g_mhStepT = now, g_mhMouseT = now - 5000;
+    QueryPerformanceFrequency(&g_mhMoveF), QueryPerformanceCounter(&g_mhMoveT);  // v3.102.0 STICK
     MfUiDrop(&g_mhUi, now);
     MfRowsFresh();  // v3.97.0 ROWS
     MfPageBuild(g_mhUi.page);
@@ -303,6 +308,7 @@ static void MhTick(unsigned now)
     case MFC_FORGET:
         MfLiveLeave();
         MfUiDrop(&g_mhUi, now);
+        MhPlaceFlush();                        // v3.102.0 STICK
         MhMuteStart(now);
         LogAnomaly("floating menu", "its overlay ended by another path (sub-mode %d)", MH_SUB);
         break;
@@ -358,8 +364,10 @@ static unsigned MhDown(const BYTE *in)
         if (g_omCapX < -600 && labs(g_omCapX) > labs(g_omCapY)) d |= MFB(MFI_SL);  // (a slanted push moves the focus, it does not change a value)
         if (g_omCapX > 600 && labs(g_omCapX) > labs(g_omCapY)) d |= MFB(MFI_SR);
     }
-    if (held & MH_ACT(0x11)) d |= MFB(MFI_GOK);
-    if (held & MH_ACT(1)) d |= MFB(MFI_GBACK);
+    if (!(*(void *const *)(in + 0xC) && in[0x180 + 11])) {  // v3.102.0 STICK: RS Click only puts the window back, whatever the game has on it
+        if (held & MH_ACT(0x11)) d |= MFB(MFI_GOK);
+        if (held & MH_ACT(1)) d |= MFB(MFI_GBACK);
+    }
     if (MH_MOUSE[9]) d |= MFB(MFI_ML);
     if (MH_MOUSE[10]) d |= MFB(MFI_MR);
     if (MH_MOUSE[11]) d |= MFB(MFI_MM);
@@ -369,6 +377,28 @@ static void MhBlankPad(void)                   // held, let go, repeat, both dir
 {
     int i;
     for (i = 0; i < 13; ++i) MH_PAD[i] = 0;    // 0x1236C30 .. 0x1236C60
+}
+// v3.102.0 STICK: the right stick's raw axes (+-1000, lRx / lRy, where the game's own look reads it). The pad is the one stick that is physically
+// on the right: with swapped sticks the game walks by it, the menu's rows stay on the left one. 0 = not read.
+static int MhRightStick(const BYTE *in, long *x, long *y)
+{
+    LONG js[0x110 / 4];                        // DIJOYSTATE2
+    void **const dev = *(void **const *)(in + 0xC);
+    if (!dev) return 0;
+    memset(js, 0, sizeof js);
+    if (FAILED(((HRESULT(__stdcall *)(void *, DWORD, void *))(*(void ***)dev)[9])(dev, sizeof js, js))) return 0;
+    *x = js[3], *y = js[4];
+    return OmRawOk(*x, *y);
+}
+static void MhStickPoll(const BYTE *in)
+{
+    long rx = 0, ry = 0;
+    float x = 0.0f, y = 0.0f;
+    const int has = MhRightStick(in, &rx, &ry), pushed = has && OmLookMap(rx, ry, OM_LOOK_DZ, &x, &y);
+    const int down = *(void *const *)(in + 0xC) && in[0x180 + 11];  // RS Click (buttoncfg.inc's order)
+    if (MfStickStep(&g_mhStick, has, pushed, x, y, down)) g_mhIn.home = 1;
+    g_mhIn.sx = g_mhStick.x, g_mhIn.sy = g_mhStick.y;
+    if (g_mhStick.x != 0.0f || g_mhStick.y != 0.0f) g_mhIsPad = 1, g_mhMouseOn = 0;
 }
 static void MhPoll(void)
 {
@@ -383,6 +413,7 @@ static void MhPoll(void)
     back = front && (down & MFB(MFI_BACK)) != 0;
     if (st != MFS_OPEN) {
         MfKeysDead(&g_mhKeys);                 // whatever is down when it opens does nothing in it until it was let go
+        MfStickDead(&g_mhStick);               // v3.102.0 STICK
         if (g_mhMute.on) {                     // the closing press: the game sees nothing before it was let go
             g_mhMuteBy &= down & ~MFB_STICK;
             if (now - g_mhMuteT0 >= MH_MUTE_MS) {
@@ -410,6 +441,7 @@ static void MhPoll(void)
     // ---- open: the controls for MhFrame's next step, nothing for the game
     if (!front) {
         MfKeysDead(&g_mhKeys);
+        MfStickDead(&g_mhStick);               // v3.102.0 STICK
         memset(&g_mhIn, 0, sizeof g_mhIn);
         MhBlankPad();
         return;
@@ -427,6 +459,7 @@ static void MhPoll(void)
     if (press & MFB_PAD) g_mhIsPad = 1, g_mhMouseOn = 0;
     if (press & MFB_KEYS) g_mhIsPad = 0, g_mhMouseOn = 0;
     if (now - g_mhMouseT > 3000 && !(live & MFB_MOUSE)) g_mhMouseOn = 0;
+    MhStickPoll(in);                           // v3.102.0 STICK
     g_mhIn.mouse = g_mhMouseOn;
     MhBlankPad();                              // (the mouse block stays: the game hides its pointer by itself after 180 still frames)
 }
@@ -449,6 +482,25 @@ static void MhIniPut(const char *key, int v)
     sprintf_s(s, sizeof s, "%d", v);
     if (!g_iniFallback && !WritePrivateProfileStringA("Menu", key, s, g_iniPath)) Log("floating menu: [Menu] %s could not be saved (error %lu)", key, GetLastError());
 }
+static void MhPlacePut(void) { MhIniPut("PosX", (int)(g_mhUi.px * 1000.0f + 0.5f)), MhIniPut("PosY", (int)(g_mhUi.py * 1000.0f + 0.5f)); }
+static void MhPlaceFlush(void) { if (g_mhPlaceDirty) g_mhPlaceDirty = 0, MhPlacePut(); }  // v3.102.0 STICK
+// v3.102.0 STICK: each step of the open menu. The file is written when the stick is let go, not while it moves
+static void MhStickStep(const MfInput *in, MfGeo *g, unsigned now)
+{
+    LARGE_INTEGER t;
+    float dt;
+    QueryPerformanceCounter(&t);
+    dt = g_mhMoveF.QuadPart > 0 ? (float)((double)(t.QuadPart - g_mhMoveT.QuadPart) / (double)g_mhMoveF.QuadPart) : 0.0f;
+    g_mhMoveT = t;
+    if (g_mhUi.grab || g_mhUi.hide) return;    // a drag has the window; a hidden one stays
+    if (in->home) {
+        g_mhUi.px = MF_POSX_DEF / 1000.0f, g_mhUi.py = MF_POSY_DEF / 1000.0f, g_mhPlaceDirty = 1;
+        MhPlaceFlush();
+        MhSound(0x9C40, now, 0);
+    } else if (MfStickMove(g, (int)FxW(), (int)FxH(), in->sx, in->sy, dt, &g_mhUi.px, &g_mhUi.py)) g_mhPlaceDirty = 1;
+    else if (in->sx == 0.0f && in->sy == 0.0f) MhPlaceFlush();
+    MhGeo(g);                                  // the pointer is tested against the window where it stands now
+}
 // v3.91 ROWS: the Menu Size row (menurows.inc). While the pointer is over the window it grows or shrinks about the pointer (as far as the
 // picture lets it); the place then is saved with the size.
 static int MfSizeGet(void) { return g_mhSize; }
@@ -465,7 +517,7 @@ static void MfSizeApply(int size, int save)
     }
     if (!save) return;
     MhIniPut("Size", size);
-    if (s_moved) s_moved = 0, MhIniPut("PosX", (int)(g_mhUi.px * 1000.0f + 0.5f)), MhIniPut("PosY", (int)(g_mhUi.py * 1000.0f + 0.5f));
+    if (s_moved) s_moved = 0, MhPlacePut();
 }
 // v3.97.0 ROWS: the open page's list is built again. A row is known by its place in memory, so the chosen one, the one that is being changed or dragged
 // and the one that asks stay the same rows wherever they stand now
@@ -507,12 +559,13 @@ static void MhFrameC(void)
     }
     MhFreeze();                                // v3.91.2 MTEXT
     in = g_mhIn;
-    g_mhIn.press = 0, g_mhIn.wheel = g_mhIn.moved = 0;
+    g_mhIn.press = 0, g_mhIn.wheel = g_mhIn.moved = g_mhIn.home = 0;
     if (!front) {
-        if (g_mhFrontWas) MfUiDrop(&g_mhUi, now);
+        if (g_mhFrontWas) MfUiDrop(&g_mhUi, now), MhPlaceFlush();
         g_mhFrontWas = 0, g_mhStepT = now;
     } else if (MhGeo(&g)) {
         g_mhFrontWas = 1;
+        MhStickStep(&in, &g, now);              // v3.102.0 STICK
         ev = MfUiStep(&g_mhUi, &g, &g_mhPage, &in, (int)FxW(), (int)FxH(), now);
         if (ev & MFE_ACT) {
             const MfRow *const r = g_mhPage.rows[g_mhUi.act];
@@ -535,7 +588,7 @@ static void MhFrameC(void)
             if (MhGeo(&g)) MfUiFit(&g_mhUi, &g_mhPage, &g);
             if (!(ev & MFE_PAGE)) g_mhUi.ask = ask < g_mhPage.n ? ask : -1;
         }
-        if (ev & MFE_PLACE) MhIniPut("PosX", (int)(g_mhUi.px * 1000.0f + 0.5f)), MhIniPut("PosY", (int)(g_mhUi.py * 1000.0f + 0.5f));
+        if (ev & MFE_PLACE) g_mhPlaceDirty = 0, MhPlacePut();
         if ((ev & (MFE_S_DENY | MFE_ACT)) == MFE_S_DENY && g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n) {  // v3.88 T: a press on a grey action: the log says why
             const MfRow *const r = g_mhPage.rows[g_mhUi.focus];
             if (r->kind == MF_ACTION || r->kind == MF_ITEM) McDenied(r->arg >> 16, MrIdxOf(r->arg), NULL);
@@ -550,6 +603,7 @@ static void MhFrameC(void)
     if (ev & MFE_CLOSE) MhSound(0x9C42, now, 0);
     g_mhCloseSoon = 0;
     MfUiDrop(&g_mhUi, now);                    // writes what is changed
+    MhPlaceFlush();                            // v3.102.0 STICK
     MfStLeave(&g_mhSt);
     MhMuteStart(now);
     if (g_mhText) {                            // v3.91.2 MTEXT: MhTextBack at the next tick: in this one the press is still there
@@ -577,6 +631,7 @@ static void MhCaps(MfView *v)
     const int fam = g_padFam > 0 && g_padFam < PADFAM_N ? g_padFam : 1;
     int i;
     for (i = 0; i < MFK_N; ++i) v->cap[i] = g_mhIsPad ? kPadBtn[fam][kBtn[i]] : kKeyWord[i];
+    v->move = g_mhIsPad ? "R Stick" : NULL;    // v3.102.0 STICK
 }
 // v3.90 HUD: the HUD's own look for a sample: HUD Style and its colours, under the filter the window wears
 static void MhHudLook(const HstLook *l, float opacity, HstLook *o)
@@ -685,6 +740,12 @@ static void MfSayDraw(int above)               // quicksave.inc QsFrame: the not
 }
 
 // ================================================================ install (Init, after every other module: their keys are known)
+static float MhPlaceIni(const char *key, int def)  // v3.102.0 STICK: a value that is not a number is the default, not the left / top edge
+{
+    char s[32];
+    IniStr("Menu", key, s, sizeof s);
+    return MfPlaceRead(s, def);
+}
 static void MfInstall(void)
 {
     static const Site kSite[] = {
@@ -707,7 +768,7 @@ static void MfInstall(void)
     g_mhVk = QsKey(key, _stricmp(key, "Off") ? VK_F8 : 0);
     g_mhPadHold = IniInt("Menu", "PadHold") != 0;
     g_mhSize = MfSizeSet(IniInt("Menu", "Size"));
-    MfUiInit(&g_mhUi, MfClamp((float)IniInt("Menu", "PosX") / 1000.0f, 0.0f, 1.0f), MfClamp((float)IniInt("Menu", "PosY") / 1000.0f, 0.0f, 1.0f));
+    MfUiInit(&g_mhUi, MhPlaceIni("PosX", MF_POSX_DEF), MhPlaceIni("PosY", MF_POSY_DEF));  // v3.102.0 STICK
     keep = IniInt("Menu", "KeepCheats");
     for (i = 0; i < (int)(sizeof kSite / sizeof kSite[0]) && !why; ++i)
         if (!SiteOk(&kSite[i])) why = "the game's overlay code is not the stock one";

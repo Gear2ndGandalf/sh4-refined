@@ -368,4 +368,26 @@ static void LpLightRows(const float world[3][4], const float p[3], float r, floa
         o[i][3] += 0.5f - p[i] * 0.5f / r;
     }
 }
+
+// ---------------------------------------------------------------- v3.102.0 NITE: the lantern on a painted shadow
+// The game paints most of a room's shadows into its pictures: Room 302 at the start of the game (rl00g) has half its surface at 24 of 255 or below, under
+// a baked light of 195. Light x picture stays black there, however near the flame. So for the lantern's light alone the picture's dark values are lifted:
+//   t' = t + g t (1 - t / LP_KNEE)^2 below LP_KNEE, t above it
+// Black stays black and what is dark keeps its pattern (there it is t x (1 + g)), from the knee on nothing changes. Level or rising everywhere up to g = 3.
+#define LP_KNEE 0.5f
+#define LP_LIFT_DEF 1.5f      // g (hidden [ScreenEffects] LanternLift; 0: as before v3.102.0)
+#define LP_LIFT_MAX 3.0f
+static float LpLiftOf(float asked) { return asked >= 0.0f ? asked < LP_LIFT_MAX ? asked : LP_LIFT_MAX : asked < 0.0f ? 0.0f : LP_LIFT_DEF; }  // (not a number: as made)
+// The nightmare at the start of the game (stage 1: living room rl00g = variant 26, bedroom rl01d = variant 30, shown while no story flag is set) is painted so
+// dark that the lift of the other rooms leaves half of the picture black, and 3 takes the dirt off ordinary walls (play test 2026-12-28): twice as much there.
+static float LpLiftIn(float g, int stage, int variant) { return stage == 1 && (variant == 26 || variant == 30) ? LpLiftOf(2.0f * g) : g; }
+static float LpLift(float t, float g) { const float d = t < LP_KNEE ? 1.0f - t / LP_KNEE : 0.0f; return t + g * t * d * d; }
+static unsigned LpMapLeft(int x, int y) { return 0xFFFFFFFFu - LpMapTexel(x, y); }  // what the first picture leaves of the light: 1 - it, alpha 1 (saves the shader an instruction)
+// the shader's two constants: c0 g / (16 knee^2) (its two _x4 give it back; alpha 0: the part's own alpha stays), c1 the knee
+static void LpLiftConsts(float g, float c[2][4])
+{
+    int i;
+    for (i = 0; i < 3; ++i) c[0][i] = g / (16.0f * LP_KNEE * LP_KNEE), c[1][i] = LP_KNEE;
+    c[0][3] = c[1][3] = 0.0f;
+}
 #endif

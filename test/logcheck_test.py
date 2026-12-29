@@ -876,6 +876,15 @@ V347RN = V333_END + """10:00:00.100 regeneration: 0052D1D0 (PlayerHealAmount) is
 10:00:05.000 regeneration: faulted (code C0000005): Refined's regeneration is off for this session (0.0 HP healed)
 """
 
+# v3.102.0 PEC: a chosen speed on top of Playable Eileen's own
+RG_WHO_TOP = "SH4 Refined on top of Playable Eileen's own (the chosen speed in all)"
+V3102RG = V333_END + """10:00:00.100 regeneration: Playable Eileen loaded with SH4PE_RegenActive (v1.23.2+): Refined heals Henry (SH4PE_Enabled 0) and Eileen while her own regeneration is off; while hers is in charge a chosen speed tops it up
+10:00:00.101 """ + RG_INSTALL % ('in', 'x1', '15', '30', RG_WHO_TOP) + """
+10:01:00.000 [v] regeneration: heals Eileen from 120.0 / 200 HP (x1: 0.500 HP a second)
+10:01:20.000 [v] regeneration: stops: Playable Eileen's own is as fast (130.0 / 200 HP, +10.0 HP in 20.0 s)
+10:02:00.000 regeneration: who heals: Playable Eileen's own regeneration (Refined's is Off) (Refined's Regen Off, RegenDelay 30 s)
+"""
+
 
 # v3.40 SH340: Shadow Edge's lines (shadows.inc)
 V340S = V333_END + """10:00:00.100 shadows: hooks in place (the composite's draw 0055FE43, the device reset 00402E0D); Edge Soft; Soft 3.0 px / Softer 6.0 px at 720 lines, scaled with the height; preview on (the page backdrop 0x526A53)
@@ -4239,6 +4248,10 @@ def main():
           "([Gameplay] read again) [10:05:20]; RegenDelay read again 20 s [10:05:10]; 4 healing run(s) (Eileen 1, Henry 3), +92.3 HP "
           "in the ended ones; stopped by: hurt 1, near a ghost aura 1, full 1 (hits 12.3 HP); 1 still running at the end of the log; "
           "Life Steal heals directly [10:01:20]; 1 ANOMALY line(s)" in r, 'v3.47: the Regeneration summary line')
+    s, r = run(V3102RG)  # v3.102.0 PEC
+    check(s.rg == ('in', 'x1', 15.0, 30, RG_WHO_TOP) and s.rg_pe == 'with' and [w[1] for w in s.rg_who] == ["Playable Eileen's own regeneration (Refined's is Off)"] and
+          s.rg_runs == {'Eileen': 1} and s.rg_stops == {"Playable Eileen's own is as fast": 1},
+          'v3.102.0: Regeneration on top of Playable Eileen (%r %r %r %r)' % (s.rg, s.rg_who, s.rg_runs, s.rg_stops))
     s, r = run(V347RN)  # v3.47 MERGE: w4 RG347's V347N renamed (w1 CT347 has a V347N)
     check(s.rg == ('OFF', 'x2', 30.0, 30, "nobody (Refined's regeneration is not installed)") and s.rg_pe == 'without' and
           s.rg_not == ['0052D1D0 (PlayerHealAmount) is not the stock code'] and

@@ -587,5 +587,40 @@ static int SndStreamVoice(int dB, int pct, int id)
     return SndIsVoiceStream(id) ? SndVoiceDb(dB, pct) : dB;
 #endif
 }
+// ---------------------------------------------------------------- v3.102.0 VOX: Voice Volume rules the cutscenes and films
+// The game gives a cutscene's track and the spoken streams from 30000 up a volume of their own ([0x13CDBD8]), but sets it to the
+// Music Volume (0x56D3A0). Two halves, both or neither (g_sndSceneOn): for a cutscene's sound the game reads 1.0 in its place
+// (sndscene.inc), and the streams' hook lowers that cutscene's stream by Voice Volume. A film is played at Music Volume squared
+// (0x521110): its volume is worked out here. At Voice Volume 100 both are as loud as the game plays them with its default options.
+static int SndInRanges(const SndIdRange *r, int n, int v)
+{
+    int i;
+    for (i = 0; i < n && v >= r[i].lo; ++i)
+        if (v <= r[i].hi) return 1;
+    return 0;
+}
+static int SndIsSceneStream(int id)  // the channel's id
+{
+    return id >= SND_WORLD_PACKS || SndInRanges(kSndSceneTalks, SND_SCENE_TALKS_N, id);
+}
+static int SndIsSceneSound(int sound)  // the game's own number of a stream sound (its stream record, 0x568760's argument)
+{
+    if (sound > 0 && sound < 10000) return 1;
+    return sound >= 30000 && sound < 40000 && SndInRanges(kSndSceneTalks, SND_SCENE_TALKS_N, sound - 30000);
+}
+// what the streams' hook does; scenes = the game's side is in (else v3.94.0's rule: speech alone)
+static int SndStreamRule(int dB, int pct, int id, int scenes)
+{
+    if (pct >= 100) return dB;
+    return scenes && SndIsSceneStream(id) ? SndVoiceDb(dB, pct) : SndStreamVoice(dB, pct, id);
+}
+static int SndFilmRuled(int film) { return film >= 0 && film < SND_FILMS && kSndFilmVoice[film]; }
+static int SndFilmStep(int fading, float level)  // 0 .. 127, rounded as the game does (0x56C960) with Music Volume out of it
+{
+    const float x = (fading ? level : 1.0f) * 127.0f - 0.49f;
+    const int v = x <= 0.0f ? 0 : (int)(x + 0.5f);
+    return v > 127 ? 127 : v;
+}
+static int SndFilmDb(int tenths, int pct) { return SndVoiceDb(tenths * 10, pct); }  // tenths = the game's table 0x69CA18 at that step
 
 #endif

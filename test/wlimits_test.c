@@ -566,6 +566,54 @@ static void TestFix2(void)
         }
     }
 }
+// v3.102.0 REV: the Revolver's lines before Richard's death
+static void TestRevLines(void)
+{
+    static __declspec(align(4)) unsigned char our[RZ_REV_N][96];
+    const char *path = "message_item_msg_b.bin";
+    static unsigned char f[0x8000];
+    int bank, id, lang, flag, bad = 0, n[2], line;
+    size_t got = 0;
+    FILE *h = NULL;
+    for (bank = 0; bank <= 13; ++bank) for (id = 0; id <= 0x3FF; ++id) for (lang = 0; lang <= 6; ++lang) for (flag = 0; flag <= 1; ++flag) {
+        const int want = bank == 1 && lang == 1 && !flag && (id == 0x2B || id == 0x2C) ? id - 0x2B : -1;
+        bad += RzRevLine(bank, id, lang, flag) != want;
+    }
+    CHECK(!bad, "REV: only bank 1, ids 2B / 2C, English, flag 38F clear (%d wrong)", bad);
+    for (line = 0; line < 2; ++line) n[line] = RzRevMsg(our[line], 96, line);
+    CHECK(n[0] > 0 && n[1] > 0 && !RzRevMsg(our[0], 40, 0) && !RzRevMsg(our[1], 16, 1), "REV: both messages fit 96 bytes; too small = 0");
+    if (fopen_s(&h, path, "rb") || !h) { printf("SKIP: REV stock marks, no %s\n", path); return; }
+    got = fread(f, 1, sizeof f, h);
+    fclose(h);
+    for (line = 0; line < 2; ++line) {  // the stock message 2B / 2C: the same marks in the same order (pages, colour, ask, trailers)
+        const unsigned char *t = f + 16, *s, *e, *p[2];
+        unsigned m[2][32];
+        int c[2] = { 0, 0 }, w, i;
+        CHECK(got > 16 && f[4] == 16, "REV: the container");
+        s = t + 2 * (t[2 * (0x2B + line + 1)] | t[2 * (0x2B + line + 1) + 1] << 8);
+        e = t + 2 * (t[2 * (0x2B + line + 2)] | t[2 * (0x2B + line + 2) + 1] << 8);
+        p[0] = s, p[1] = our[line];
+        for (w = 0; w < 2; ++w) {  // walk the pages as the game does: codes FFxx, then the word-aligned trailer
+            const unsigned char *q = p[w], *end = w ? our[line] + n[line] : e;
+            unsigned tr = 0;
+            while (q + 2 <= end && c[w] < 30 && !(tr & 0x8000)) {
+                m[w][c[w]++] = q[0] | q[1] << 8;  // 00 80
+                for (q += 2; q < end; ) {
+                    if (*q < 0xE0) { ++q; continue; }
+                    m[w][c[w]++] = q[0] << 8 | q[1];
+                    q += 2;
+                    if (q[-2] == 0xFF && q[-1] == 0xFF) break;
+                }
+                q = p[w] + ((q - p[w] + 1) & ~1);
+                tr = q[0] | q[1] << 8, q += 2;
+                m[w][c[w]++] = tr;
+            }
+        }
+        for (i = 0; i < c[0] && i < c[1] && m[0][i] == m[1][i]; ++i) {}
+        CHECK(c[0] == c[1] && i == c[0] && c[0] >= 5, "REV: message 1:%02X has the stock marks (%d / %d, first differing %d)", 0x2B + line, c[0], c[1], i);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *exe = argc > 1 ? argv[1] : "sh4.exe";
@@ -573,6 +621,7 @@ int main(int argc, char **argv)
     (void)rc;
     TestLimitsText();
     TestLimitsMasks();
+    TestRevLines();  // v3.102.0 REV
     TestLimitsScan();
     TestLimitsPlans();
     TestLimitsNets();

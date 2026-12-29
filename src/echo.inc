@@ -73,6 +73,7 @@
 //     solid 2 s with no strike of hers, Shadow Copy shadows disagreeing 2 s, and a see-through shadow drawn opaque or
 //     drawn unlike the others for 2 s (EchoCalmLog, EchoDisagreeCheck, EchoOpCheck); trace: each shadow's state a second.
 #include "echo_sim.h"
+static volatile float g_mcSize;  // v3.102.0: menucheat.inc (Player Size: 1 = 100 %)
 
 #define ECHO_SIDE_D      120.0f   // beside her
 #define ECHO_MIN_D       60.0f    // a wall may shrink it to this, then the other side, then a fade
@@ -1504,7 +1505,7 @@ static void EchoTickC(void)
                     LogV("echo: her body %p: feet to head bone %.0f u (the sprite sizes x %.2f, a 160 u figure = 1; same-floor tolerance %.0f u)",
                          s_hFile, h, EchoClampF(h, 120.0f, 420.0f) / 160.0f, EchoFloorTol(g_ec.herH));
                 }
-            } else if ((!_finite(h) || h >= 420.0f) && LogQuota(&s_hBad, 3)) {  // (under 80: lying down, knocked down: normal)
+            } else if ((!_finite(h) || h >= 420.0f * (g_mcSize > 1.0f ? g_mcSize : 1.0f)) && LogQuota(&s_hBad, 3)) {  // (under 80: lying down, knocked down: normal; v3.102.0: Player Size makes her taller)
                 LogAnomaly("echo", "her height from the bones is %.1f u (feet bones 7 / 4 to head bone 11; expected 80-420): kept %.0f u", h, g_ec.herH);
             }
         }

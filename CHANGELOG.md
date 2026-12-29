@@ -4,6 +4,33 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.102.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Cheats with Playable Eileen**
+- Player Size, Endless Candles and Regeneration now work with Playable Eileen too, On or Off. Before, their rows were grey while she was installed.
+- Player Size also sizes her hair, her clothes and the weapon in her hand. In Room 302 and in cutscenes everyone has the normal size, as before. It changes the looks only: reach and hits stay the same.
+- Regeneration works beside her own slow healing. You get the faster of the two, never both added up. Off leaves only hers, and the line below the row says so.
+- One-Hit Kill, Damage Dealt, Dark Pact and Life Steal now count for the shots of her submachine gun.
+
+**Lantern and Darkness**
+- The lantern now also lights the parts of a wall that are painted almost black, most of all in the nightmare at the start in Room 302. This belongs to the lantern with shadows (`LanternPass=1`). New key `[ScreenEffects] LanternLift` (0 to 3, default 1.5; 0 = as before). In that nightmare it counts twice.
+- The lantern's shadows no longer flicker for one picture when you leave the pause menu, the inventory, the map or a text, when you open the floating menu, or after a cutscene.
+- See Through Walls: an opened wall stays open behind the pause menu.
+
+**Cutscenes**
+- Voice Volume now sets how loud cutscenes and films are, with all their sound: speech, music and noises are one track there. Before, they followed Music Volume. Only two films that hold nothing but music, one of them the credits, still follow Music Volume.
+- Fog now also shows in Room 302's cutscenes when In Cutscenes is On.
+- Cutscene Filter is now in the floating menu too (Picture), and its line says what it covers. With it Off, a look through Room 302's windows, peephole or wall hole keeps your filter. Also with it Off, cutscenes are no longer nearly black with Infrared Vision, or greyer than normal with Thermal and the night visions.
+
+**Floating menu**
+- Move the menu with the right stick. It stays inside the picture and remembers its place. Click the right stick to put it back.
+
+**Revolver**
+- The two texts when you find the Revolver before Richard's scene no longer give the scene away. After it, the game's own text is back.
+
+**Installing**
+- One installer for both mods: put the Playable Eileen zip beside SH4 Refined's installer, and it offers to install or update her as well. Without her zip it works as before.
+
 ## v3.101.1 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **Darkness in cutscenes**

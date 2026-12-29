@@ -844,6 +844,24 @@ static void TestVoiceStreams(void)
                 prev = o;
             }
         }
+    // v3.102.0 VOX: with the cutscenes' sites in: speech alone as before, every world pack and the talks' tracks too, the rest never
+    {
+        static const int scene[] = { 191, 202, 204, 209, 212, 258, 20000, 20042, 40102, 60029, 100077, 100079, 110079, 200055, 200079, 0x7FFFFFFF };
+        static const int own[] = { -1, 0, 8, 46, 57, 60, 61, 190, 194, 197, 203, 210, 213, 249, 250, 259, 260, 10042, 10100, 10109, 10112, 10216, 19999, (int)0x80000000 };
+        for (pct = 0; pct <= 100; pct += 5) {
+            for (i = 0; i < (int)(sizeof scene / sizeof scene[0]); ++i)
+                CHECK(SndStreamRule(-1398, pct, scene[i], 1) == SndVoiceDb(-1398, pct) && SndStreamRule(-1398, pct, scene[i], 0) == SndStreamVoice(-1398, pct, scene[i]),
+                      "scene stream %d at %d %%", scene[i], pct);
+            for (i = 0; i < (int)(sizeof own / sizeof own[0]); ++i)
+                CHECK(SndStreamRule(-1398, pct, own[i], 1) == -1398, "stream %d is no scene's and no speech, but %d %% changed it", own[i], pct);
+            for (i = 0; i < (int)(sizeof in / sizeof in[0]); ++i)
+                CHECK(SndStreamRule(-1398, pct, in[i], 1) == SndVoiceDb(-1398, pct), "speech %d at %d %%", in[i], pct);
+        }
+        for (i = 0; i < SND_SCENE_TALKS_N; ++i)
+            CHECK(kSndSceneTalks[i].lo <= kSndSceneTalks[i].hi && (!i || kSndSceneTalks[i].lo > kSndSceneTalks[i - 1].hi), "talk group %d", i);
+        CHECK(SndFilmStep(0, 0.0f) == 127 && SndFilmStep(1, 1.0f) == 127 && SndFilmStep(1, 0.0f) == 0 && SndFilmStep(1, -1.0f) == 0 && SndFilmStep(1, 9.0f) == 127, "a film's step");
+        CHECK(SndFilmDb(0, 100) == 0 && SndFilmDb(0, 50) == -602 && SndFilmDb(0, 0) == SND_VOL_MIN && SndFilmDb(-960, 100) == -9600, "a film's volume");
+    }
     // the game's own 0 is silence before Voice Volume is asked, and stays it
     CHECK(SndZeroStream(-9600, -9600, SndGameAtt2D(-9600)) == SND_VOL_MIN && SndStreamVoice(SND_VOL_MIN, 50, 195) == SND_VOL_MIN, "the game's 0");
 }

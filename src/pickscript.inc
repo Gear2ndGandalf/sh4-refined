@@ -48,6 +48,22 @@ static const BYTE *PsWlText(int id)
     const int i = id - PS_WL_ID0, j = id - PS_WL2_ID0;
     return g_psWlTxt[i >= 0 && i < PS_WL_N ? i : j >= 0 && j < PS_WL2_N ? PS_WL_N + j : 0];
 }
+// v3.102.0 REV: the Revolver's two messages (rando_sim.h RzRevLine / RzRevMsg), made once at PsInstall
+static __declspec(align(4)) BYTE g_psRevTxt[RZ_REV_N][96];
+static int g_psRevOk, g_psRevSaid;
+static const BYTE *__cdecl PsRevMsg(int id)  // hkMsgLookup, bank 1: NULL = the stock path
+{
+    int line;
+    if (!g_psRevOk || (id != 0x2B && id != 0x2C)) return NULL;
+    line = RzRevLine(1, id, ((int(__cdecl *)(void))0x413CA0)(),  // the Options' language byte (words.inc WD_GAME_LANG)
+                     (*(volatile const BYTE *)(0x13D80A0 + 0x38F / 8) & (1 << (0x38F & 7))) != 0);  // gStoryFlags (ENM_FLAG)
+    if (line < 0) return NULL;
+    if (!g_psRevSaid) {
+        g_psRevSaid = 1;
+        Log("revolver lines: Richard is alive (flag 38F clear): neutral pickup text for message 1:%02X (first use this session)", id);
+    }
+    return g_psRevTxt[line];
+}
 static void PsWlTexts(void)
 {
     Encode(g_psWlTxt[0], 64, OLW_RANDO_WEAPON_LIMITS_V_SAFE);
@@ -115,6 +131,7 @@ static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
     memset(g_psScript, 0, sizeof g_psScript);
     g_psReady = 0, g_psN = 0, g_psRefined = 0;
     PsWlTexts();  // v3.69 P4 (before every early return: the Weapon Limits row's words)
+    g_psRevOk = RzRevMsg(g_psRevTxt[0], 96, 0) && RzRevMsg(g_psRevTxt[1], 96, 1);  // v3.102.0 REV (needs only the message hook)
     if (!SiteOk(&kFn)) {
         Log("pickup scripts: 004F4790 (ItemGetPickupScript, 50 bytes) is not the stock code (another mod?): no hook; Richard's "
             "Revolver, the Spade, the Rusty Axe, the Pickaxe and the Chainsaw keep no pickup script (never a drop, never at a "

@@ -143,7 +143,7 @@ static const char *const kWhere[MFP_N] = {
     "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
     "Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|New Seed",  // v3.91 ROWS
     "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
-    "Brightness|Contrast|Filter|Filter Strength|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength",  // v3.91 ROWS
+    "Brightness|Contrast|Filter|Filter Strength|Cutscene Filter|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength",  // v3.91 ROWS
     "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
     "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
     "Music Volume|SFX Volume|Voice Volume|Sound Output|Night Mode|Stereo Width|Room Reverb|[Subtitles]|Subtitles|Subtitle Size|Subtitle Colour|Subtitle Edge|Subtitle Box",  // v3.91 ROWS
@@ -170,7 +170,7 @@ static void TestWhere(void)
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 173, "%d rows", rows);  // v3.100.0 FOCUS: + Focus Radius
+    CK(rows == 174, "%d rows", rows);  // v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen
@@ -491,6 +491,33 @@ static void TestRest(void)
 #endif
 }
 #ifdef MCP_MAXLEN  // unit M4's real code is in: its ranges, normal values and questions
+// v3.102.0 PEC: Regeneration in the three states beside Playable Eileen: never grey, one value in both menus, and Off says whose healing goes on
+static int f_peAct, f_peOn;
+static int __cdecl FakeActive(void) { return f_peAct; }
+static int __cdecl FakeOn(void) { return f_peOn; }
+static void TestRegenPe(void)
+{
+    static const char kOff[] = "Off: only Playable Eileen's own slow healing.";
+    const int ready = g_rgReady;
+    int st, v;
+    g_rgReady = 1;
+    for (st = 0; st < 4; ++st) {  // 0 no Playable Eileen, 1 loaded and Off, 2 On with her own healing, 3 On without it
+        g_rgPe = st ? (HMODULE)1 : NULL;
+        g_rgPeActive = st ? FakeActive : NULL, g_rgPeEnabled = st ? FakeOn : NULL;
+        f_peAct = st == 2, f_peOn = st >= 2;
+        for (v = 3; v >= 0; --v) {
+            const MfRow *r = Find(MFP_HENRY, "Regeneration");
+            CK(r && !r->why(r->arg), "Regeneration grey in state %d", st);
+            if (!r) return;
+            r->set(r->arg, (float)v, 0);
+            CK((int)r->get(r->arg) == v && g_rgLevel == v && GpGet2() == v, "Regeneration, state %d: set %d, menu %d, Options %d", st, v, (int)r->get(r->arg), GpGet2());
+            r = Find(MFP_HENRY, "Regeneration");
+            CK(!strcmp(r->help, st == 2 && !v ? kOff : OLW_PLAYER_REGENERATION_D), "Regeneration, state %d, value %d: the line says %s", st, v, r->help);
+            CK(GpDesc2() == (st == 2 && !v ? MSG_RG0 + RGT_PE : MSG_RG0 + RGT_D0 + v), "Regeneration, state %d, value %d: the Options line", st, v);
+        }
+    }
+    g_rgPe = NULL, g_rgPeActive = g_rgPeEnabled = NULL, g_rgReady = ready;
+}
 static void TestM4(void)
 {
     int p, i, n = 0;
@@ -615,6 +642,7 @@ int main(int argc, char **argv)
     printf("unit M4\n"); TestM4();
 #endif
     printf("rest\n"); TestRest(); TestPlayer();
+    printf("regeneration with Playable Eileen\n"); TestRegenPe();  // v3.102.0 PEC
     printf("F7\n"); TestShotKey();
     for (k = 0; k < MR_DEFS; ++k) CK(g_mrDef[k].kind != MF_CHOICE || g_mrDef[k].names, "%s: no room for its words", g_mrDef[k].label);
     TestPages();  // and once more after everything was turned

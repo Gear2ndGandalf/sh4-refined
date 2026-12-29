@@ -1,6 +1,9 @@
 // v3.99.0 VOICE: which cutscenes Voice Volume may lower (src\voice_streams.h), asked of the game's own tables in the stock exe.
 // Every scene has ONE sound stream. The scenes below were decoded and looked at (staging\v399in\NOTES_VOICE.md): 18 hold speech and
-// silence only, 52 hold speech over music, steps or room noise in the same track. The first must be lowered, the others never.
+// silence only, 52 hold speech over music, steps or room noise in the same track. Speech alone (SndStreamVoice, v3.94.0's rule and the
+// fallback) must lower the first and never the others.
+// v3.102.0 VOX: with the cutscenes' sites in (SndStreamRule, scenes = 1) EVERY scene's stream is lowered, and the game's number of its
+// sound is one that Music Volume is taken out of (SndIsSceneSound): both or neither, for every stream sound there is.
 // The id of a scene's stream is worked out as the game does it: CutsceneGetSoundId 0x509810 (an in-world scene: the table
 // 0x650A90, else the entry behind the scene's track, table 0x650640), SndStreamSplitId 0x56C330, SoundBankIdLookupB 0x40C990.
 // Usage: out\scenevoice_test.exe [path of the stock sh4.exe] (default SH4Decomp orig\sh4.exe)
@@ -35,6 +38,8 @@ static const int kAlone[] = { 83, 86, 300, 301, 302, 304, 305, 306, 308, 309, 31
 // speech over music, steps or room noise in one track
 static const int kMixed[] = { 1, 2, 3, 5, 6, 8, 12, 14, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 35, 36, 37, 39, 41, 42, 44,
                               45, 49, 50, 52, 54, 57, 58, 59, 61, 63, 65, 69, 72, 73, 74, 75, 76, 77, 79, 101, 315, 317 };
+
+static int WorldRow(int id) { int k; for (k = 0; S16(0x650A90 + 8 * k); ++k) if (S16(0x650A90 + 8 * k) == id) return k; return -1; }  // v3.102.0 VOX
 
 int main(int argc, char **argv)
 {
@@ -76,12 +81,33 @@ int main(int argc, char **argv)
                 CHECK(SndStreamVoice(-1000, pct, in) == -1000 && (world < 0 || SndStreamVoice(-1000, pct, world) == -1000),
                       "scene %d is not speech alone, but %d %% lowers its stream %d", id, pct, in);
         }
+        // v3.102.0 VOX: every scene's stream with the sites in; the number the game starts it by (0x568760's argument)
+        {
+            const int snd = world >= 0 && id != 315 ? (int)U32(0x650A90 + 8 * WorldRow(id) + 4) : S16(0x650640 + 6 * i + 2) + 1;
+            CHECK(SndIsSceneStream(in) && SndIsSceneSound(snd), "scene %d: stream %d %d, sound %d %d", id, in, SndIsSceneStream(in), snd, SndIsSceneSound(snd));
+            for (pct = 0; pct <= 100; pct += 10)
+                CHECK(SndStreamRule(-1000, pct, in, 1) == SndVoiceDb(-1000, pct) && SndStreamRule(-1000, pct, in, 0) == SndStreamVoice(-1000, pct, in),
+                      "scene %d, stream %d at %d %%", id, in, pct);
+        }
         if (IN(kMixed, id)) ++mixed;
         if (sub[id]) CHECK(IN(kAlone, id) != IN(kMixed, id), "scene %d has lines and was not judged", id);
     }
     CHECK(scenes == 182 && alone == 18 && mixed == 52, "%d scenes (182), %d of speech alone (18), %d mixed (52)", scenes, alone, mixed);
     // Playable Eileen's own packs (e2.sh4: scene 0x46, e4.sh4: scene 0x55; mixed tracks): a name the game does not know = base 200000
     for (i = 0; i < 400; ++i) CHECK(SndStreamVoice(-1000, 0, kBase[0] + i) == -1000, "entry %d of a foreign pack was lowered", i);
+    // v3.102.0 VOX: the two halves agree: a sound above 9999 that is no scene's keeps the game's volume, and its stream is no scene's
+    for (i = 10000; i < 40000; ++i) {
+        int talk = 0;
+        for (k = 0; S16(0x650A90 + 8 * k); ++k) if ((int)U32(0x650A90 + 8 * k + 4) == i) talk = 1;
+        CHECK(SndIsSceneSound(i) == talk, "sound %d: %d, by the table of the talks %d", i, SndIsSceneSound(i), talk);
+        if (i >= 30000) CHECK(SndIsSceneStream(i - 30000) == talk, "bgm.sh4 entry %d: %d, not %d", i - 30000, SndIsSceneStream(i - 30000), talk);
+    }
+    for (i = 0; i < 400; ++i) CHECK(!SndIsSceneStream(10000 + i) && SndIsSceneStream(kBase[0] + i), "se.sh4 / Playable Eileen's pack, entry %d", i);
+    CHECK(!SndIsSceneSound(0) && !SndIsSceneSound(-1) && !SndIsSceneSound(40000) && !SndIsSceneStream(0) && !SndIsSceneStream(-1), "no sound");
+    // the films: subtitled speech (the table 0x654780: the film is the low 7 bits of a line) means Voice Volume
+    for (i = 0; (Data(0x654780 + 8 * i)[0] & 0x7F) != 0x7F && i < 100; ++i)
+        CHECK(SndFilmRuled(Data(0x654780 + 8 * i)[0] & 0x7F), "film %d has lines and stays with Music Volume", Data(0x654780 + 8 * i)[0] & 0x7F);
+    CHECK(i == 53, "%d lines in the films (53)", i);
     printf("scenevoice_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

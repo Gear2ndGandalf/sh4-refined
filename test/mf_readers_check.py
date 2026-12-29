@@ -26,7 +26,6 @@ bindguard.inc BgForceTick 2 pause tick
 bodymask.inc BmMarkFrame 1 asks MfLive: the HUD byte is closed, the bars stay
 collision.inc CoGameplay 1 pause tick
 lantern_pass.inc LpaFrame 1 window v3.92 L6: the rooms and 4EF760 are both among the nine draw steps: one phase for the picture; nothing ages
-lantern_pass.inc LpaPass 1 window v3.92 L6: notes the phase the pass ran in, for the next picture's LpaFrame
 lantern.inc LanFrame 1 window v3.91 LANT: the flame stands (no clock, place or wall test); only the row's own fade and reach act at once
 lantern.inc LanNoShadow 1 window v3.95.1 VANISH: a log line in play only (1: a cutscene has none); in a pause she stands still, nothing new to say
 dark_body.inc DrbPlace 1 window v3.93.1: a scene's figure is lit where its bones are; under the menu's living picture it reads play and takes the game's own place
@@ -76,7 +75,7 @@ fadein.inc FiDrawFrame 1 window Fade In's draws (their clock asks: FiClockTick)
 fadein.inc FiTick 1 pause tick: the hold stands
 fadein.inc FiPass2Draw 1 window Fade In's draws (their clock asks: FiClockTick)
 fog.inc FogFloorStep 1 window v3.91 STAIRS: only a cut-scene matters to it (1), a pause reads as play; the fog's change to another floor runs on the real clock, nothing of the world ages
-fog.inc FogFrame 2 window the distance fog: a changed setting shows at once
+fog.inc FogFrame 3 window the distance fog: a changed setting shows at once; v3.102.0 SC302: the third read is Room 302's first-person rule, which holds what it decided while an overlay stands (phase 2) and reads as play (no fog there) in the living picture
 graph.inc GraphDraw 1 pause the Options page at the frame's end
 hbody.inc HyShowHide 1 pause Room 302's player task: a tick
 hudbelt.inc HbltPhotoFilter 1 pause v3.86 U5: only under a message or Discard Broken's box, which is not up with the menu
@@ -97,6 +96,7 @@ obscure.inc ObHides 1 window the ghosts' see-through draw
 omni.inc OmGate 1 pause the input poll
 omni.inc OmGateLog 1 pause the input poll
 pacediag.inc FpcPlay 2 asks MfLive: a living frame is paced as play (it runs at the frame's end)
+screenfx.inc FxAfterPost 1 pause v3.102.0 FLICK: notes the phase the picture ended with, after the windows are closed: 2 behind the living picture too, where the users' frame counts go on
 pausepic.inc PicFrameEnd 1 pause frame end; photo state 1 only
 perfhud.inc PerfDrawC 1 pause frame end; photo state 1 only
 pickup.inc PkTick 1 pause tick

@@ -353,8 +353,46 @@ static void Exe(const char *path)
         T(strstr(src, "0x62BD08") == NULL);  // the pointer is menulive.inc's
     } else printf("(src\\menu.inc is not there yet: its bytes were not compared)\n");
 }
+static void Stick(void)  // v3.102.0 STICK: the right stick moves the window
+{
+    static const int kR[9][2] = { {640,480},{800,600},{1280,720},{1920,1080},{1920,1200},{2560,1440},{2560,1080},{3840,2160},{3840,1080} }, kHz[5] = { 30, 60, 90, 144, 240 };
+    MfStick s;
+    MfGeo g;
+    float px, py, ref;
+    int i, j, k, z, d;
+    MfStickDead(&s);
+    T(!MfStickStep(&s, 1, 1, 1, 0, 1) && s.x == 0);                       // held at the opening: push and click do nothing
+    T(!MfStickStep(&s, 1, 0, 0, 0, 0) && s.armed);
+    T(MfStickStep(&s, 1, 1, 0.5f, -0.25f, 1) && s.x == 0.5f && s.y == -0.25f);
+    T(!MfStickStep(&s, 1, 1, 0.5f, 0, 1) && !MfStickStep(&s, 0, 0, 0, 0, 0) && s.x == 0 && !s.armed);
+    T(!MfStickStep(&s, 1, 1, 1, 1, 0) && s.x == 0);                        // read again: centred first
+    for (i = 0; i < 9; ++i) for (z = 100; z <= 150; z += 25) for (d = 0; d <= 3; d += 3) {
+        const int W = kR[i][0], H = kR[i][1];
+        const float m = MF_EDGE * H / 720.0f;
+        for (k = 0; k < 4; ++k) {                                          // every corner: never out of the picture
+            px = py = 0.5f;
+            for (j = 0; j < 2000; ++j) MfLayout(W, H, z, px, py, d, &g), MfStickMove(&g, W, H, k & 1 ? 1.0f : -1.0f, k & 2 ? 1.0f : -1.0f, 1.0f / 60, &px, &py);
+            MfLayout(W, H, z, px, py, d, &g);
+            T(px >= 0 && px <= 1 && py >= 0 && py <= 1 && g.win.x >= 0 && g.win.y >= 0 && g.win.x + g.win.w <= W + 0.5f && g.win.y + g.win.h <= H + 0.5f);
+            T(px == (k & 1 ? 1.0f : 0.0f) && ((float)H - 2 * m - g.win.h <= 1.0f ? py == 0.5f : py == (k & 2 ? 1.0f : 0.0f)));
+        }
+        for (ref = 0, k = 0; k < 5; ++k) {                                 // the same way in a quarter second at every frame rate
+            const int steps = kHz[k] / 6;
+            px = 0.0f, py = 0.5f, MfLayout(W, H, z, px, py, d, &g);
+            for (j = 0; j < steps; ++j) MfStickMove(&g, W, H, 0.5f, 0, (1.0f / 6) / steps, &px, &py);
+            px *= (float)W - 2 * m - g.win.w;
+            if (!k) ref = px; else T(fabsf(px - ref) < 0.05f);
+            T(fabsf(px - (float)H / 12) < 0.05f || (float)W - 2 * m - g.win.w < H / 12.0f);
+        }
+    }
+    MfLayout(1280, 720, 100, 0.5f, 0.5f, 0, &g);
+    px = py = 0.5f; T(!MfStickMove(&g, 1280, 720, 0, 0, 0.016f, &px, &py) && !MfStickMove(&g, 1280, 720, 1, 1, 0, &px, &py) && !MfStickMove(&g, 1280, 720, 1, 1, -1, &px, &py) && px == 0.5f);
+    ref = px = 0.0f; MfStickMove(&g, 1280, 720, 1, 0, 5.0f, &px, &py); MfStickMove(&g, 1280, 720, 1, 0, 0.1f, &ref, &py); T(px == ref);  // a hitch
+    T(MfPlaceRead("250", 500) == 0.25f && MfPlaceRead("", 500) == 0.5f && MfPlaceRead("x", 1000) == 1.0f && MfPlaceRead("7x", 500) == 0.5f && MfPlaceRead("-3", 500) == 0 && MfPlaceRead("999999999999", 500) == 1.0f);
+}
 int main(int c, char **v)
 {
+    Stick();
     Draft(); Machine(); Focus(); Questions(); Dead(); Long(); Values();
     printf("pure: %d checks, %d bad\n", n, bad);
     Exe(c > 1 ? v[1] : "sh4.exe");

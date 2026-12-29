@@ -163,7 +163,7 @@ static void PvvBeginC(void *dev)
     QueryPerformanceFrequency(&qf), QueryPerformanceCounter(&t0);
     PvvFree();
     g_pvv.frame = g_fxFrame, g_pvv.dev = dev, g_pvv.f7 = f7;
-    g_pvv.fogHere = FogGate(FOG_HIGH, play, FogCutPhase(g_fogCutscenes, phase), *(volatile int *)0xFD6C78 != 0, DofIsRoom302(stage), probe, 0, g_fogFailed) == FOGG_ON;
+    g_pvv.fogHere = FogGate(FOG_HIGH, play, FogCutPhase(g_fogCutscenes, phase), *(volatile int *)0xFD6C78 != 0, FogR302Now(DofIsRoom302(stage), phase), probe, 0, g_fogFailed) == FOGG_ON;
     if (!g_pvOn) { g_pvv.why = PVVN_OFF; return; }
     if (!ShKeepTargets(ShVaMarginMb())) { g_pvv.why = PVVN_MEM; return; }
     g_pvv.why = PVVN_SURF;

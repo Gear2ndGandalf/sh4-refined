@@ -10,7 +10,9 @@
 // Who heals (regen_sim.h RgWho, looked up by name in dsound.dll, every tick from cached pointers):
 //   - no Playable Eileen, or PE with SH4PE_RegenActive() == 0 (Henry: SH4PE_Enabled() == 0; or Eileen with PE's own
 //     regeneration off): SH4 Refined, at [Gameplay] Regen (Off / x1 / x1.25 / x2) after [Gameplay] RegenDelay s unhurt;
-//   - SH4PE_RegenActive() == 1: Playable Eileen's own; Refined does not heal; its row is grey and shows Off;
+//   - SH4PE_RegenActive() == 1: Playable Eileen's own; v3.102.0 PEC: a chosen speed tops hers up to it (RgTopUp: never both added, never slower than
+//     hers), after [Gameplay] RegenDelay s unhurt, through the game's own heal path (PcHeal), which her BlockOtherRegen counts as a game heal;
+//     Off = hers alone (was: the row grey and Off);
 //   - PE without SH4PE_RegenActive (before v1.23.2): v3.46's behaviour (the row is PE's ini front end; Refined does not
 //     heal: an older PE's BlockOtherRegen would put Refined's rises back inside its wait).
 // Its own aura check: the game's aura sums of this player frame (PlayerFrameUpdate 0x539030 -> HauntingSumAuraStrength
@@ -25,6 +27,7 @@ static int g_qsLoading;  // quicksave.inc (a tentative definition: the same obje
 enum { RGT_D0, RGT_PE = RGT_D0 + RG_LEVELS, RGT_NA, RGT_N };
 typedef char RgTextsFit[RGT_N <= MSG_SB0 - MSG_RG0 ? 1 : -1];
 static BYTE g_txtRg[RGT_N][64];
+#define RG_TXT_PE_OFF "Off: only Playable Eileen's own slow healing."  // v3.102.0 PEC: both menus
 static const BYTE *RgText(int id)
 {
     const int i = id - MSG_RG0;
@@ -62,7 +65,7 @@ static void RgPeLook(int force)
     g_rgPe = ds;
     if (g_rgPeActive)
         Log("regeneration: Playable Eileen loaded with SH4PE_RegenActive (v1.23.2+): Refined heals Henry (SH4PE_Enabled 0) "
-            "and Eileen while her own regeneration is off; while hers is in charge Refined's row is grey Off%s",
+            "and Eileen while her own regeneration is off; while hers is in charge a chosen speed tops it up%s",
             g_rgPeEnabled ? "" : " (no SH4PE_Enabled: the player is taken as Henry)");
     else
         Log("regeneration: Playable Eileen loaded without SH4PE_RegenActive (before v1.23.2): the Regeneration row stays its "
@@ -115,7 +118,7 @@ static void RgTexts(void)
         else strcpy_s(d, sizeof d, kLine[v]);
         Encode(g_txtRg[RGT_D0 + v], sizeof g_txtRg[0], d);
     }
-    Encode(g_txtRg[RGT_PE], sizeof g_txtRg[0], "Playable Eileen's own regeneration heals her now.");
+    Encode(g_txtRg[RGT_PE], sizeof g_txtRg[0], RG_TXT_PE_OFF);
     Encode(g_txtRg[RGT_NA], sizeof g_txtRg[0], OLW_NA_GAME);
 }
 static int RgSeed(const char *key, const char *val, const char *why)  // v3.47 RG347 inspection 2: 1 = written
@@ -223,18 +226,8 @@ static int RgRowGet(void)
 static int RgRowDesc(void)
 {
     if (!g_rgReady) return MSG_RG0 + RGT_NA;
+    if (!RgRowGet() && RgRowModeNow() == RGR_PE) return MSG_RG0 + RGT_PE;  // v3.102.0 PEC (RgRowGrey, RgValueIdGreyed and RgRowDescPe are gone with the grey)
     return MSG_RG0 + RGT_D0 + RgRowGet();
-}
-static int RgRowDescPe(void) { return MSG_RG0 + RGT_PE; }
-// sh4windowmod.c RowLabelC / RowValueC: the row and its value grey while Playable Eileen's own regeneration heals
-static int RgRowGrey(int page, int row)  // v3.54 OL34: by the row's origin page and row
-{
-    return page == OP_PLAYER && row >= 0 && row < g_gpPlayerN && g_gpPlayerRow[row] == GP_REGEN &&
-           RgRowModeNow() == RGR_PE;
-}
-static int RgValueIdGreyed(int id)
-{
-    return id >= (int)g_gpIds[GP_REGEN][0] && id <= (int)g_gpIds[GP_REGEN][GP_VMAX - 1] && RgRowModeNow() == RGR_PE;
 }
 // snapshot / changed / discard / ini re-read (gameplay.inc, under GpLock)
 static void RgSnapshot(void) { g_rgSnap = g_rgLevel; }
@@ -281,7 +274,7 @@ static int RgBusy(void)
     if (*(volatile const int *)0x10A1C34 == 0x0A) return 1;          // dead (PlayerDamage 0x52D0B0)
     return *(volatile const int *)0xECB1B4 != 0 || *(volatile const int *)0xFD5A74 != 0 || g_qsLoading;  // a movie, a load
 }
-static const char *RgBody(int who) { return who == RGW_EILEEN ? "Eileen" : "Henry"; }
+static const char *RgBody(int who) { return who == RGW_EILEEN || who == RGW_TOPUP ? "Eileen" : "Henry"; }
 static void RgTickC(void)
 {
     const DWORD now = GetTickCount();
@@ -311,12 +304,14 @@ static void RgTickC(void)
     in.aura = *(volatile const float *)0x10A3320 > 0.0f || *(volatile const float *)0x10A2EE0 > 0.0f;
     in.r302 = stage == 1 && !(*(volatile const BYTE *)0x13D8143 & 0x80);
     in.dt = RgDt(*(volatile const int *)0x5D5248);
-    in.perSec = who == RGW_HENRY || who == RGW_EILEEN ? RgPerSec(level, mx) : 0.0f;
+    in.perSec = who == RGW_HENRY || who == RGW_EILEEN || who == RGW_TOPUP ? RgPerSec(level, mx) : 0.0f;
+    in.topUp = who == RGW_TOPUP;  // v3.102.0 PEC
     in.delay = (float)g_rgDelay;
     add = RgStep(&g_rg, &in, &st, &lost);
     if (add > 0.0f) {
         float after;
-        ((void(__cdecl *)(int, float))0x52D1D0)(0, add);  // PlayerHealAmount(slot 0, amount): HP += amount, capped at max
+        if (in.topUp) PcHeal(add);  // v3.102.0 PEC: as Life Steal: her guard counts it as a heal of the game
+        else ((void(__cdecl *)(int, float))0x52D1D0)(0, add);  // PlayerHealAmount(slot 0, amount): HP += amount, capped at max
         after = *(volatile const float *)(RG_P + 0x08);
         RgNoteHp(&g_rg, after);
         if (after > hp) g_rgHealed += after - hp;

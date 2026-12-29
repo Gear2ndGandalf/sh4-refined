@@ -206,6 +206,7 @@ static float g_secs = 10.0f;
 // v3.89 FB: the four rows as dof.inc keeps them; Rows() below still speaks v3.88's words (they become Custom, as FogMigrate does)
 static volatile LONG g_fogRow[4], g_fogCol, g_fogCeil;
 static int g_fogCutscenes;  // (pvlive_host.h)
+static int FogR302Now(int room302, int phase) { return FogR302Step(0, room302, phase, g_fogCutscenes, 0); }  // v3.102.0 SC302 (fog.inc: a camera from outside)
 static void *g_fogTyNoise;
 static int g_fogTyKey, g_fogTyBad;
 static void Log(const char *f, ...);

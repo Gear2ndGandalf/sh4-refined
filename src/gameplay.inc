@@ -114,14 +114,13 @@ static void OmTexts(void);
 static void OmFillRow(DWORD *r);
 static void OmInstall(void);
 // v3.47 RG347: Refined's own Regeneration (regen.inc, included in sh4windowmod.c after omni.inc): the Regeneration row
-// answers by its mode (regen_sim.h RGR_*): Refined's own value ([Gameplay] Regen), grey Off while Playable Eileen's own
-// regeneration heals (SH4PE_RegenActive() == 1), or v3.46's front end for PE's ini keys (a PE without that export)
+// answers by its mode (regen_sim.h RGR_*): Refined's own value ([Gameplay] Regen; v3.102.0 PEC: on top of Playable
+// Eileen's own while that heals, SH4PE_RegenActive() == 1), or v3.46's front end for PE's ini keys (a PE without that export)
 #include "regen_sim.h"
 static int RgRowModeNow(void);
 static int RgRowIn(void);
 static int RgRowGet(void);
 static int RgRowDesc(void);
-static int RgRowDescPe(void);
 static void RgSnapshot(void);
 static int RgChanged(void);
 static int RgRowChanged(void);
@@ -589,13 +588,12 @@ static int GpInput(int k)
 }
 static int __cdecl GpIn0(BYTE *cfg, int count) { (void)cfg; (void)count; return GpInput(0); }
 static int __cdecl GpIn1(BYTE *cfg, int count) { (void)cfg; (void)count; return GpInput(1); }
-static int __cdecl GpIn2(BYTE *cfg, int count)  // v3.47 RG347: by the row's mode (RGR_PE: inert, grey Off)
+static int __cdecl GpIn2(BYTE *cfg, int count)  // v3.47 RG347: by the row's mode  // v3.102.0 PEC: RGR_PE is a row like any other (was inert, grey Off)
 {
-    const int m = RgRowModeNow();
     (void)cfg;
     (void)count;
-    if (m == RGR_OWN) return RgRowIn();
-    return m == RGR_LEGACY && g_peLoaded && !g_regenLock ? GpInput(2) : 0;
+    if (RgRowModeNow() != RGR_LEGACY) return RgRowIn();
+    return g_peLoaded && !g_regenLock ? GpInput(2) : 0;
 }
 static int __cdecl GpIn3(BYTE *cfg, int count) { (void)cfg; (void)count; return GpInput(3); }
 static int __cdecl GpIn4(BYTE *cfg, int count) { (void)cfg; (void)count; return GpInput(4); }
@@ -608,10 +606,9 @@ static int __cdecl GpInDrop(BYTE *cfg, int count) { (void)cfg; (void)count; retu
 static int __cdecl GpInRevive(BYTE *cfg, int count) { (void)cfg; (void)count; return GpInput(GP_REVIVE); }  // v3.30 EN330
 static int __cdecl GpGet0(void) { return (int)g_gp[0]; }
 static int __cdecl GpGet1(void) { return (int)g_gp[1]; }
-static int __cdecl GpGet2(void)  // v3.47 RG347: Refined's value, Off while PE's own heals, else PE's ini value (v3.46)
+static int __cdecl GpGet2(void)  // v3.47 RG347: Refined's value, for an older PE its ini value (v3.46)
 {
-    const int m = RgRowModeNow();
-    return m == RGR_OWN ? RgRowGet() : m == RGR_PE ? 0 : (int)g_gp[2];
+    return RgRowModeNow() == RGR_LEGACY ? (int)g_gp[2] : RgRowGet();  // v3.102.0 PEC
 }
 static int __cdecl GpGet3(void) { return (int)g_gp[3]; }
 static int __cdecl GpGet4(void) { return (int)g_gp[4]; }
@@ -626,8 +623,7 @@ static int __cdecl GpDesc0(void) { return g_gp[GP_MOVE] == 3 ? MSG_V53 + OLT_MS_
 static int __cdecl GpDesc1(void) { return MSG_GP0 + GPM_D0 + 1; }
 static int __cdecl GpDesc2(void)  // v3.47 RG347: by the row's mode
 {
-    const int m = RgRowModeNow();
-    return m == RGR_OWN ? RgRowDesc() : m == RGR_PE ? RgRowDescPe() : MSG_GP0 + GPM_D0 + 2;
+    return RgRowModeNow() == RGR_LEGACY ? MSG_GP0 + GPM_D0 + 2 : RgRowDesc();  // v3.102.0 PEC
 }
 static int __cdecl GpDesc3(void) { return g_gp[GP_OHK] ? MSG_V53 + OLT_OHK_VD_ON : MSG_GP0 + GPM_D0 + 3; }  // v3.53 OL1: On's own line
 static int g_dpReady;  // deathpresence.inc: the feature is installed (else the row says it is unavailable)
@@ -1219,7 +1215,7 @@ static int GpLongValW(int page, int row)
 
 // One-Hit Kill (re_cheats2.md 1-2): 0x44F605 in EnemyReceiveHit 0x44F410, the only place a hit record is made, right
 // before the damage is stored (rec+0x2C). A record whose attack is the player's attack object 0x10A4FE0 (swings, stomps,
-// guns; Playable Eileen's weapons use it too) gets at least (hp + hp_max) x 4 + 1 (handlers scale damage by 0.25 at
+// guns; Playable Eileen's weapons use it too, her submachine gun apart: PcHerGun, v3.102.0 PEC) gets at least (hp + hp_max) x 4 + 1 (handlers scale damage by 0.25 at
 // most), so the game's own death path runs. Ghosts (0x0B-0x0F, 0x11) then go down by their stock HP <= 0 rule (~30 s);
 // Walter / the Conjoined Bodies (type 0x10) and the Wall boss (type 5, placement mode 8) keep the stock damage.
 static const DWORD g_ohkBack = 0x44F60D;
@@ -1257,12 +1253,35 @@ static DWORD __cdecl OhkDamage(BYTE *task, const float *hp, DWORD dmgBits, const
     }
     return out;
 }
+// v3.102.0 PEC: the shots of Playable Eileen's submachine gun hit with the attack object of the weapon companion Eileen holds (0xFCE5C0, 0x445490
+// puts it at the weapon's +104h), so One-Hit Kill, Damage Dealt, Dark Pact and Life Steal passed them by. 1 = such a hit is the player's: the
+// weapon hangs on the player's body (a companion's own keeps the game's numbers)
+#define PC_HER_ATTACK 0xFCE5C0
+static BYTE *EchoPeWeapon(void);  // echo.inc
+static int __cdecl PcHerGun(const void *atk)
+{
+    __try {
+        return atk == (const void *)PC_HER_ATTACK && EchoPeWeapon() != NULL;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
 static __declspec(naked) void hkOhk(void)  // jmp from 0x44F605; esi record, edi attack, [esp+1Ch] damage, [esp+20h] HP block
 {
     __asm {
         mov ecx, [esp + 1Ch]         // the replaced instruction
         cmp edi, 10A4FE0h
+        je mine
+        cmp edi, PC_HER_ATTACK       // v3.102.0 PEC
         jne back
+        push ecx
+        push edi
+        call PcHerGun                // (eax, edx: the game sets both anew before it reads them, 0x44F610 / 0x44F61E)
+        add esp, 4
+        pop ecx
+        test eax, eax
+        je back
+    mine:
         push edi                     // attack
         push ecx                     // damage bits
         push dword ptr [esp + 28h]   // the HP block ([esp+20h] at the site, 8 bytes pushed)

@@ -244,9 +244,10 @@ static void OwnBufs(void)  // the volume lies in two buffers of our own; without
     CK(!g_locks && !g_vols && g_ups == 2, "a second piece goes from memory (%d, %d, %d)", g_locks, g_vols, g_ups), g_lpaNo.call = NULL;
     // another device: the old one's are given back, too
     {
-        Obj *const map = g_lpaRes.map;  // (not given back there: it went with its device)
+        Obj *const map = g_lpaRes.map, *const left = g_lpaRes.left;  // (not given back there: they went with their device)
         k = Refs(), n = OWN_BUFS, LpaDevDrop((void *)&k), CK(n == 2 && !OWN_BUFS && Refs() == k - n, "another device: none of them stays alive (%d, %d)", Refs(), k);
         if (map) ORel(map);
+        if (left) ORel(left);  // v3.102.0 NITE
     }
     Picture(), Picture(), Wait(), g_lpaQ = 0;
 #endif
@@ -283,7 +284,180 @@ static void Chains(void)  // the same picture on every chain, and nothing foreig
 }
 // v3.95.1 BD04: the checks in parts that run side by side, each in a process of its own (lantern_pass_host_test.c Parts). Every part begins with the start
 // room's two pictures (g_old: the old way, g_off: the pass) and ends in it again. 0: all of them in one process, one after the other
-enum { PART_ALL, PART_START, PART_FAIL, PART_ROOM, PART_AT };  // the pass, its neighbours and the log; refused draws, faults, a lost device; the start room's other cases; from here on kAt[part - PART_AT]
+// v3.102.0 NITE: the lift of dark pictures ([ScreenEffects] LanternLift). Every picture of the test one flat grey: dark ones, and two above the knee
+static float g_flat[W * H][3];
+static void Lift(void)
+{
+    static const BYTE kGrey[8] = { 0, 10, 24, 40, 64, 100, 140, 220 };
+    static const char *const kG[] = { "0.5", "1.5", "3" };
+    static const LONG kF[] = { FXF_GHOST, FXF_SKETCH, FXF_RUST };
+    static BYTE keep[8][4 * 256];
+    int i, k, j, at, why, turn, bad = 0, n[8] = { 0 };
+    const LONG f0 = g_fx[FX_FILTER];
+    float most = 0;
+    SetKey("LanternLift", ""), LanReadIni(0), CK(g_lpaLift == LP_LIFT_DEF, "as made"), Wait(), CK(LpaLiftNow() == LP_LIFT_DEF && g_lpaRes.psLift && g_lpaRes.left, "the lift is on");
+    {   // the nightmare at the start: the game's own RoomGetVariant (0x4F6EB0) says which files stand there; twice, until the intro (story flag 0x5E0) is through
+        BYTE f[0x140]; const DWORD st = D(0xFD5A90), rm = D(0xFD5A94);
+        memcpy(f, (void *)0x13D80A0, sizeof f), memset((void *)0x13D80A0, 0, sizeof f), D(0xFD5A90) = 1, D(0xFD5A94) = 1;
+        CK(LpaLiftNow() == 2 * LP_LIFT_DEF, "the living room at the start: twice"), D(0xFD5A94) = 2, CK(LpaLiftNow() == 2 * LP_LIFT_DEF, "the bedroom at the start: twice");
+        D(0xFD5A94) = 3, CK(LpaLiftNow() == LP_LIFT_DEF, "the bathroom: as everywhere"), D(0xFD5A94) = 1;
+        ((BYTE *)0x13D80A0)[0x5E0 / 8] |= 1 << (0x5E0 & 7), CK(LpaLiftNow() == LP_LIFT_DEF, "after the intro: as everywhere"), D(0xFD5A94) = 2, CK(LpaLiftNow() == LP_LIFT_DEF, "the bedroom too");
+        memcpy((void *)0x13D80A0, f, sizeof f), D(0xFD5A90) = st, D(0xFD5A94) = rm;
+    }
+    SetKey("LanternLift", "0"), LanReadIni(0), Picture();
+    for (i = 0; i < W * H; ++i) for (k = 0; k < 3; ++k) most = fabsf(g_col[i][k] - g_off[i][k]) > most ? fabsf(g_col[i][k] - g_off[i][k]) : most;
+    CK(most < .5f / 255, "bright pictures: the same light with the lift and without (%f)", most);
+    {   // the forms GOG's translator is known to take (v0 beside them: the light's first shader has it too)
+        PsTok c[sizeof kLpaPsLift / sizeof kLpaPsLift[0]];
+        const char *w = "";
+        for (i = 0; i < (int)(sizeof c / sizeof c[0]); ++i) c[i] = kLpaPsLift[i] == 0x90E40000u ? S_R(1) : kLpaPsLift[i];
+        k = PsLint(c, (int)(sizeof c / sizeof c[0]), &j, &w), CK(!k, "the shader's instruction %d: %s", j, w);
+    }
+    for (i = 0; i < 8; ++i) memcpy(keep[i], g_tx[i]->mem, sizeof keep[i]);
+    for (turn = 0; turn < 8; ++turn) {  // every picture has every grey once
+    SetKey("LanternLift", "0"), LanReadIni(0);
+    for (i = 0; i < 8; ++i) for (k = 0; k < 256; ++k) ((DWORD *)g_tx[i]->mem)[k] = 0xFF000000u | kGrey[(i + turn) & 7] * 0x010101u;
+    Picture(), memcpy(g_flat, g_col, sizeof g_flat), Check("dark pictures, no lift");
+    for (j = 0; j < 3; ++j) {
+        const float g = (float)atof(kG[j]);
+        SetKey("LanternLift", kG[j]), LanReadIni(0), Picture(), Check("dark pictures, lifted");
+        for (i = 0; i < W * H; ++i) {
+            const float t = g_al[i][0], a = g_flat[i][0] - g_dark[i][0], b = g_col[i][0] - g_dark[i][0];
+            if (g_soft[i]) continue;
+            for (k = 0; k < 8 && fabsf(t * 255 - kGrey[k]) > .1f; ++k) {}
+            if (k < 8 && a > .002f) n[k] += !j;
+            if (fabsf(b - (t > 0 ? a * LpLift(t, g) / t : 0)) > .5f / 255 || (k == 0 && b != 0) || (k > 5 && fabsf(a - b) > .5f / 255) || b < a - 1e-6f || g_col[i][0] > 1) ++bad;
+        }
+    }
+    }
+    CK(!bad, "each pixel's light is lifted by the rule: black stays black, above the knee nothing changes (%d wrong)", bad);
+    for (i = 1, at = 0; i < 6; ++i) at += n[i] > 20;
+    CK(at == 5 && n[6] > 20 && n[7] > 20, "every grey in the light in the light (%d %d %d %d %d %d %d)", n[1], n[2], n[3], n[4], n[5], n[6], n[7]);
+    printf("   the lift: pixels in the light by grey 10: %d, 24: %d, 40: %d, 64: %d, 100: %d, 140: %d, 220: %d; %d wrong\n", n[1], n[2], n[3], n[4], n[5], n[6], n[7], bad);
+    for (i = 0; i < 3; ++i) InterlockedExchange(&g_fx[FX_FILTER], kF[i]), Picture(), CK(!g_drkCarryOut || Same(Col(g_flat), Col(g_col)), "filter %ld: the picture it had", kF[i]), CK(LpaLiftNow() == 0, "no lift under it");
+    InterlockedExchange(&g_fx[FX_FILTER], f0);
+    LpaLiftDrop(DEV), g_failMake = 1, Picture(), g_failMake = 0, why = g_lpaRes.noLift, Picture();
+    CK(why && g_drkCarryOut && !g_lpaBad && !g_lpaRes.left && !g_lpaRes.psLift && Same(Col(g_flat), Col(g_col)), "refused: the light as it was, nothing counted (%d)", why), Check("no lift shader");
+    for (i = 0; i < 8; ++i) memcpy(g_tx[i]->mem, keep[i], sizeof keep[i]);
+    LpaLiftDrop(DEV), SetKey("LanternLift", ""), LanReadIni(0), Picture(), Picture(), CK(Same(Col(g_off), Col(g_col)), "as made again: the picture of the start");
+}
+// ---------------------------------------------------------------- v3.102.0 FLICK: the pictures round a menu, one by one
+// The game's order (gameloop.c 4EF980, menu_submode.c 4F9110, sys_render.c 55ABF0 / 55AE20): the picture in which a menu is asked for is one of play, and its photo is
+// taken at its end, behind the pass; then phase 2: the photo, no world; the first picture behind it is one of play again. The floating menu: one photo, then the living
+// picture (phase 2, but phase 0 while the nine steps draw), up to and with the picture in which it closes.
+// p play, a play with the photo taken at its end, f a photo (nobody asks the darkness), x a photo under a text or the floating menu (the scene pass asks it),
+// l the living picture, b play in which an event begins a cutscene, s a cutscene, e the picture in which it ends (phase 0 before its rooms are drawn)
+static float g_offDark[W * H][3];
+static int g_mnRef;  // the pictures' references stand
+static int ToScene(void) { D(0xFD5C20) = 1; return 0; }
+static void Clock(double s) { g_fxQb.QuadPart -= (LONGLONG)(s * (double)g_fxQf.QuadPart); }
+static void One(char k)
+{
+    static MlLens out;
+    D(0x107BF54) = k == 'f' ? 2 : k == 'x' || k == 'l' ? 1 : 0, D(0x107BF5C) = 0x50A5A0, D(0x12E3E2C) = k == 'a' ? 1 : k == 'f' || k == 'x' ? 2 : 0;
+    D(0xFD5C20) = strchr("fxl", k) ? 2 : k == 's' ? 1 : 0;
+    if (k == 'f') Begin();
+    else if (k == 'x') Begin(), DrkPitch();
+    else if (k == 'l') {
+        g_mfL.state = ML_IN, CK(MlAIn(&g_mfL, ML_PHASE, *ML_PHOTO) && !D(0xFD5C20), "the living picture's window"), World(1), MlAOut(&g_mfL, 1);
+        CK(D(0xFD5C20) == 2, "the pause's phase is back"), g_mfL = out;
+    } else {
+        if (k == 'b') g_edge = ToScene;
+        World(k != 's' && k != 'e'), g_edge = NULL;
+    }
+}
+static void Menu(const char *name, const char *way, int fps)
+{
+    int i, comps, lit;
+    for (i = 0; way[i]; ++i) {
+        const char k = way[i];
+        const LanSt was = g_lan;
+        const float at[3] = { g_drkCarry.p[0], g_drkCarry.p[1], g_drkCarry.p[2] };
+        const int who = g_lanIn.whoN, back = i && strchr("fx", way[i - 1]) && strchr("pal", k);  // the first picture behind a photo
+        comps = g_comps, lit = g_lpaSt.pictures, g_lpaSt.draws = 0;
+        Clock(1.0 / fps), One(k);
+        if (strchr("pabl", k)) {
+            CK(g_drkCarryOut && g_lpa.due == -1 && !g_lpa.miss, "%s, %d a second, picture %d of %s: the pass lights it", name, fps, i, way);
+            CK(g_comps == comps + 1 && (g_lpaSt.pictures == lit + 1 || (lit == 299 && !g_lpaSt.pictures)), "%s, %d a second, picture %d of %s: the light is drawn once (%d, %d)", name, fps, i, way, g_comps - comps, g_lpaSt.pictures - lit);
+            if (g_mnRef) CK(Same(Col(g_offDark), Col(g_dark)) && Same(Col(g_off), Col(g_col)), "%s, %d a second, picture %d of %s: the same picture as in play (light %.0f, in play %.0f)", name, fps, i, way, Sum() - DarkSum(), g_mnRef * 1.0);
+            if (back) CK(g_lan.clock == was.clock && !memcmp(at, g_drkCarry.p, 12) && g_lanIn.whoN == who, "%s, %d a second, picture %d of %s: the flame is where it was before the photo (%f, %d of %d others)", name, fps, i, way,
+                         g_lan.clock - was.clock, g_lanIn.whoN, who);
+            else if (i && strchr("pal", way[i - 1])) CK(g_lan.clock > was.clock, "%s, %d a second, picture %d of %s: and it goes on", name, fps, i, way);
+        } else if (strchr("se", k)) CK(!g_drkCarryOut && g_lpaSt.pictures == lit && g_lpa.due == -1, "%s, %d a second, picture %d of %s: a cutscene's steps: the old way", name, fps, i, way);
+        else CK((k == 'f' || !g_drkCarryOut) && !LpaOwed() && g_lpaSt.pictures == lit && g_lpa.due == -1 && g_comps == comps, "%s, %d a second, picture %d of %s: a photo: nothing is drawn", name, fps, i, way);
+        Ends();
+    }
+}
+static void NewRoom(void) { D(0xFD5A94) = 2, Picture(), D(0xFD5A94) = 1, Picture(); }
+static int Ready(void) { return g_lpa.job && g_lpa.wait < 0 && g_lpa.job->state == 1; }
+static void Menus(void)
+{
+    static const struct { const char *name, *way; } kWay[] = {
+        { "pause, and back", "ppaffffffffppp" }, { "pause, and back at once", "ppafppp" }, { "pause twice", "ppafffpafffpp" }, { "inventory, map, Options over the pause", "ppaffffffffffffffffffpp" },
+        { "examine text, box", "ppaxxxxxxxxppp" }, { "floating menu", "ppaxllllllllppp" }, { "floating menu, closed on its photo", "ppaxppp" }, { "floating menu, a text over it", "ppaxlllxxxxxppp" },
+        { "floating menu, a text over it, and back to it", "ppaxlllxxxxxlllppp" }, { "cutscene", "ppbsssssseppp" }, { "cutscene behind a pause", "ppaffffpbssseppp" }, { "a text in a cutscene", "ppbssxxxxssseppp" } };
+    static const int kFps[] = { 30, 60, 144, 240 };
+    int i, k, n;
+    for (i = 0; i < 80; ++i) Clock(.05), Picture();
+    memcpy(g_offDark, g_dark, sizeof g_dark), CK(Same(Col(g_off), Col(g_col)) && g_drkCarryOut, "the picture of play"), g_mnRef = (int)(Sum() - DarkSum());
+    for (k = 0; k < 4; ++k) for (i = 0; i < (int)(sizeof kWay / sizeof kWay[0]); ++i) {
+        Menu(kWay[i].name, kWay[i].way, kFps[k]);
+        for (n = 0; n < 6; ++n) Clock(.1), Picture();  // (what a cutscene moved is back)
+    }
+    // the flame flickers: the first picture behind a photo has the flame of the last one of play
+    g_mnRef = 0, g_lanFlick = 100; for (i = 0; i < 6; ++i) Clock(.05), Picture();
+    for (k = 0; k < 4; ++k) for (i = 0; i < 9; ++i) Menu(kWay[i].name, kWay[i].way, kFps[k]);
+    g_lanFlick = 0; for (i = 0; i < 80; ++i) Clock(.05), Picture();
+    CK(Same(Col(g_off), Col(g_col)), "without flicker: the picture of play again");
+    // a room that becomes ready in the very picture in which a menu is asked for, under its photo, and in the living picture
+    for (k = 0; k < 8; ++k) {
+        static const char *const kIn[] = { "affffppp", "axllllppp" };
+        const char *const way = kIn[k & 1];
+        int old = 0, on = 0, first = 0;
+        NewRoom();
+        if (k < 4) for (i = 0; i < 400 && !Ready(); ++i) Sleep(2), Picture();     // ready after this picture: the next one, the menu's, is its first
+        else for (i = 0; i < 400 && g_lpa.wait >= 0; ++i) Picture();               // on its way: the menu's picture is the old way (or not: the thread is quick)
+        for (i = 0; way[i]; ++i) {
+            const int lit = g_lpaSt.pictures;
+            Clock(1.0 / 60), One(way[i]);
+            if (k >= 4 && way[i] == 'a') first = g_drkCarryOut;
+            if (k >= 4 && way[i] != 'a') for (n = 0; n < 400 && strchr("fx", way[i]) && !Ready(); ++n) Sleep(2);
+            if (strchr("pal", way[i])) {
+                if (g_drkCarryOut) ++on, CK((g_lpaSt.pictures == lit + 1 || lit == 299) && Same(Col(g_off), Col(g_col)), "a room gets ready, %d: picture %d of %s has the light once, by the pass", k, i, way);
+                else ++old, CK(g_lpaSt.pictures == lit && Same(Col(g_dark), Col(g_col)) && !on, "a room gets ready, %d: picture %d of %s has it once, the old way, and never after the pass", k, i, way);
+            }
+            Ends();
+        }
+        CK(k < 4 ? !old : old <= 1 && old == !first, "a room gets ready, %d: %d picture(s) the old way, %d by the pass", k, old, on);
+    }
+    // Darkness on its way from one step to the next when the game is paused
+    InterlockedExchange(&g_drkLevel, DS_HIGH); for (i = 0; i < 12; ++i) Clock(.1), Picture();
+    InterlockedExchange(&g_drkLevel, DS_PITCH), Picture(), Clock(.1), Picture();
+    {
+        const float t = g_drkT;
+        CK(t > 0 && t < 1, "on its way (%f)", t);
+        for (i = 0; i < 6; ++i) Clock(1), One(i ? 'f' : 'a'), Ends();
+        CK(g_drkT >= 1, "(a second is enough for it: %f)", g_drkT);  // (the picture of the photo itself was a second long)
+        InterlockedExchange(&g_drkLevel, DS_HIGH), Picture(), Clock(.1), One('a'), Ends();
+    }
+    {
+        const float t = g_drkT;
+        CK(t > 0 && t < 1, "on its way (%f)", t);
+        for (i = 0; i < 6; ++i) Clock(1), One('f'), Ends();
+        Clock(.1), One('p'), CK(g_drkT == t && g_drkCarryOut, "the first picture behind the pause is as dark as the last one before it (%f, %f)", g_drkT, t), Ends();
+        Clock(.1), Picture(), CK(g_drkT > t, "then it goes on");
+    }
+    InterlockedExchange(&g_drkLevel, DS_PITCH); for (i = 0; i < 80; ++i) Clock(.05), Picture();
+    CK(Same(Col(g_off), Col(g_col)), "Pitch Black again");
+    // should the call ever fail to come: one picture, then the old way until it has come again
+    World(0), CK(g_drkCarryOut && g_lpa.due != -1, "left to the pass, and the call does not come"), Ends();
+    World(0), CK(!g_drkCarryOut && g_lpa.miss, "the next one: the old way"), Ends();
+    World(1), CK(!g_drkCarryOut && Same(Col(g_dark), Col(g_col)), "it comes again: still the old way"), Ends();
+    Picture(), CK(g_drkCarryOut && !g_lpa.miss && g_lpa.due == -1 && Same(Col(g_off), Col(g_col)), "then the pass, and all is forgotten");
+    One('a'), Ends(), One('f'), Ends(), One('p'), CK(g_drkCarryOut, "also behind a menu"), Ends();
+}
+
+enum { PART_ALL, PART_START, PART_FAIL, PART_ROOM, PART_MENU, PART_AT };  // the pass, its neighbours and the log; refused draws, faults, a lost device; the start room's other cases; v3.102.0 FLICK: menus; from here on kAt[part - PART_AT]
 // (places the game lets her stand at, chosen for the flame before her: each picture has the room's shadow, a figure's and sides turned away in plenty)
 static const struct { const char *room; float x, y, z, yaw, far_; } kAt[] = { { "bd04", 3, 0, 429, 4.91f, 40000 }, { "hs01", 639, -579, 305, 5.70f, 40000 }, { "ie04", 316, -706, 1719, 4.91f, 40000 }, { "fr02", -223, -69, 1747, 2.56f, 40000 }, { "bd04", 3, 0, 429, 4.91f, 9000 } };
 #define ATS ((int)(sizeof kAt / sizeof kAt[0]))
@@ -330,8 +504,9 @@ static void Cases(int part)
     SetKey("LanternPass", "1"), LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "on again: the same picture");
     // (after the comparison of the calls: the game has two sets of buffers for the volumes in turn, and these pictures shift the turn)
     JoinS1(), Picture(), CK(Same(Col(g_off), Col(g_col)), "without S1 again: the same picture");
+    Lift();  // v3.102.0 NITE
     Chains(), Refusals(), OwnBufs(), Restored();  // v3.93.1 PASS
-    CK(Same(Col(g_off), Col(g_col)) && Refs() == refs + (g_lpaRes.map != NULL) + OWN_BUFS, "after all that: the same picture, nothing kept from the game's things (%d, %d)", Refs(), refs);
+    CK(Same(Col(g_off), Col(g_col)) && Refs() == refs + (g_lpaRes.map != NULL) + (g_lpaRes.left != NULL) + OWN_BUFS, "after all that: the same picture, nothing kept from the game's things (%d, %d)", Refs(), refs);
     }
     if (part == PART_ALL || part == PART_FAIL) {
     // the rooms' own pass leaves the lantern out: before the pass the picture is that of Lantern Off
@@ -366,20 +541,21 @@ static void Cases(int part)
         Picture(), CK(Same(Col(g_old), Col(g_col)), "a fault: the old picture after it");
     }
     g_lpa.skip = 0, g_lpaBad = 0, Picture(), Picture(), g_armGet = 5, g_edge = Arm, Picture(), g_edge = NULL, g_failGet = 0, g_mid = 1, Check("a refused question");
-    CK(Refs() == refs + (g_lpaRes.map != NULL) + OWN_BUFS, "nothing kept from the game's things (%d, %d)", Refs(), refs);
+    CK(Refs() == refs + (g_lpaRes.map != NULL) + (g_lpaRes.left != NULL) + OWN_BUFS, "nothing kept from the game's things (%d, %d)", Refs(), refs);
     // three times: for good
     g_lpaBad = 2, g_lpa.skip = 0, Picture(), Picture(), g_armFail = 14, g_edge = Arm, Picture(), g_edge = NULL, g_failDraw = 0;
     CK(g_lpaOff, "the third refusal: off for the session"), Picture(), CK(Same(Col(g_old), Col(g_col)), "the old picture");
     LanReadIni(0), CK(!g_lpaIn && SiteOk(&kLpaSite), "and the site is given back at the next change");
     g_lpaOff = g_lpaBad = 0, LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "(on again for the test)");
     // a lost device and its reset
-    PpBeforeReset(); CK(!g_lpaRes.map && !g_lpaRes.vs && !g_lpaRes.ps && !OWN_BUFS && Refs() <= refs, "before a reset nothing of ours is left (%d, %d)", Refs(), refs);
+    PpBeforeReset(); CK(!g_lpaRes.map && !g_lpaRes.left && !g_lpaRes.psLift && !g_lpaRes.vs && !g_lpaRes.ps && !OWN_BUFS && Refs() <= refs, "before a reset nothing of ours is left (%d, %d)", Refs(), refs);
     g_lost = 1, Picture(), g_lost = 0, g_drkFails = 0; for (i = 0; i < 80; ++i) Picture();
     CK(g_drkCarryOut && !g_lpaOff && Same(Col(g_off), Col(g_col)), "after it: the pass again (%d)", g_drkCarryOut);
     PpBeforeReset(), g_failMake = 1; for (i = 0; i < 3; ++i) Picture(); g_failMake = 0;
     CK(!g_drkCarryOut, "a device that makes nothing: the old way"), g_mid = 1, Check("no shader");
     g_drkFault = g_drkFails = g_lpaBad = g_lpaOff = 0, g_lpa.skip = 0, DrkApply(), LanReadIni(0), Wait(); for (i = 0; i < 80; ++i) Picture();
     }
+    if (part == PART_ALL || part == PART_MENU) Menus();  // v3.102.0 FLICK
     if (part == PART_ALL || part == PART_ROOM) {
     // See Through Walls: what is on its way is not lit
     {
@@ -408,7 +584,7 @@ static void Cases(int part)
     // visions, cutscenes, another view
     InterlockedExchange(&g_drkLevel, DS_HIGH), D(0xFD5C20) = 1, Picture(); CK(!g_drkCarryOut, "a cutscene begins: the old way at once"), g_mid = 1, Check("cutscene");
     D(0xFD5C20) = 0, Picture(), Picture(), Picture(), CK(g_drkCarryOut, "and play again");
-    g_fxFrame += 5, Picture(), CK(!g_drkCarryOut, "pictures in which our call did not come: the old way"), Picture(), CK(g_drkCarryOut, "then on");
+    g_fxFrame += 5, Picture(), CK(g_drkCarryOut, "pictures without the world lay between: the pass at once (v3.102.0 FLICK; it was the old way for one picture)"), Picture(), CK(g_drkCarryOut, "then on");
     D(0x1236D50) = 1, Picture(), CK(!g_drkCarryOut && !g_drkF.act, "the darkness lifted (as in Thermal, Night Vision, Night Mono): no pass"), g_mid = 1, Check("lifted"), D(0x1236D50) = 2, Picture(), Picture();
     // another room while the old one is made ready, many times
     for (i = 0; i < 12; ++i) D(0xFD5A94) = 1 + (i & 1), Picture(), Picture();

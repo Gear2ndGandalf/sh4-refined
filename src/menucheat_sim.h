@@ -60,6 +60,16 @@ static void McScaleMats(float *m, int n, float k, const float *feet)
         for (j = 0; j < 3; ++j) m[12 + j] = (m[12 + j] - feet[j]) * k + feet[j];
     }
 }
+// v3.102.0 PEC: Player Size in front of Playable Eileen's hook. The five bytes at va as a call: where it goes, 0 = no call
+static unsigned long McCallTo(const unsigned char *b, unsigned long va)
+{
+    return b[0] == 0xE8 ? (va + 5 + (b[1] | (unsigned long)b[2] << 8 | (unsigned long)b[3] << 16 | (unsigned long)b[4] << 24)) & 0xFFFFFFFFul : 0;
+}
+#define MC_BUILD_STOCK 0x418440ul  // the game's own bone build
+static int McSizeNextOk(unsigned long to, unsigned long lo, unsigned long hi)  // it may be chained: the game's, or inside her dll [lo, hi)
+{
+    return to == MC_BUILD_STOCK || (lo && to >= lo && to < hi);
+}
 
 // ---------------------------------------------------------------- patch sets
 #define MCP_MAXLEN 16

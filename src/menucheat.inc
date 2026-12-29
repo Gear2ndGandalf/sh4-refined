@@ -29,7 +29,7 @@ static const char *const kMfWorld[12] = { "", "Room 302", "Subway World", "Fores
 #define MC_B(a) (*(volatile BYTE *)(a))
 #define MC_BODY (*(BYTE *volatile *)0x10A10D0)    // Henry's model, his weapon's
 #define MC_WEAP (*(BYTE *volatile *)0x10A1260)
-static const char kMcFault[] = "Stopped after an error", kMcOther[] = "Used by another mod", kMcPe[] = "Playable Eileen does this",
+static const char kMcFault[] = "Stopped after an error", kMcOther[] = "Used by another mod",
                   kMcNoGame[] = "Not in a game", kMcHere[] = "Not here", kMcNow[] = "Not right now", kMcHer[] = "Eileen is not here",
                   kMcBoss[] = "Not in a boss fight";
 
@@ -214,21 +214,22 @@ static void __cdecl McRunTask(BYTE *task, void(__cdecl *fn)(void *))
     }
 }
 
-// Henry's Size: hbody.inc HyNatBuildMats, right after the game built a model's bones
+// Henry's Size: hbody.inc HyNatBuildMats, right after the game built a model's bones; v3.102.0 PEC: with Playable Eileen McSizeBuild below. The bones
+// counted are the skeleton's: those the build has just made anew (more than that would grow with every draw)
+static BYTE *McInvPeOf(const BYTE *task);
 static void McSizeMats(void *skel, float *mats)
 {
     const float k = g_mcSize;
-    BYTE *b[2];
+    BYTE *b[4];
     int i, n;
     if (k == 1.0f || g_mcFault || !mats || MC_I(0xFD5A90) == 1 || MC_I(0xFD5C20) == 1) return;  // not in Room 302, not in cut-scenes
     __try {
         b[0] = MC_BODY, b[1] = MC_WEAP;
         if (!McPtr(b[0])) return;
-        for (i = 0; i < 2; ++i) {
-            const BYTE *d;
+        b[2] = McInvPeOf(g_shfDrawT), b[3] = McInvPeOf((const BYTE *)MC_I(0xFCE5B0));  // v3.102.0 PEC: Playable Eileen's own weapon in the player's hand
+        for (i = 0; i < 4; ++i) {
             if (!McPtr(b[i]) || skel != *(void **)(b[i] + 0xE0) || mats != *(float **)(b[i] + 0xC0)) continue;
-            d = *(const BYTE **)(b[i] + 0xB4);
-            n = McPtr(d) ? *(const int *)(d + 0x0C) : 0;
+            n = *(const int *)((const BYTE *)skel + 0x14);
             if (n >= 1 && n <= 256) McScaleMats(mats, n, k, (const float *)(b[0] + 0x10));
             return;
         }
@@ -236,6 +237,36 @@ static void McSizeMats(void *skel, float *mats)
         g_mcSize = 1.0f;
         if (LogQuota(&g_mcQLog, 20)) LogAnomaly("menu", "Henry's Size faulted: off for the session");
     }
+}
+// v3.102.0 PEC: with Playable Eileen loaded the bone build's call 0x55C794 is hers: a gate of her own dll (On: the build, then her cutscene body, springs and
+// hair; Off: the game's, in Room 302 with Henry's first-person body). Ours goes in front of whatever stands there and calls it first, so everything of
+// hers is in the bones that are sized. She writes that call once, in her DllMain, and never looks at it again (On / Off changes a pointer in
+// her dll). It goes in the first time the row leaves 100 % and stays; at 100 % it only passes on. No other place of hers is touched
+static DWORD g_mcSizeNext;  // where the call went before ours, 0 = not in
+static int g_mcSizeBad;     // some other mod's there: the row is grey
+static void __cdecl McSizeBuild(void *skel, float *mats)
+{
+    ((void(__cdecl *)(void *, float *))(ULONG_PTR)g_mcSizeNext)(skel, mats);
+    McSizeMats(skel, mats);
+}
+static int McSizeHook(void)  // 1 = in, 0 = refused, 2 = later (her start is not through)
+{
+    static const Site kAfter = { 0x55C799, { 0x83, 0xC4, 0x08 }, 3 };  // add esp, 8
+    DWORD lo, hi, to;
+    if (!g_r3Pe || g_mcSizeBad) return 0;
+    if (g_mcSizeNext) return 1;
+    if (!g_r3Decided) return 2;
+    CamModRange(g_r3Pe, &lo, &hi);
+    to = McCallTo((const BYTE *)0x55C794, 0x55C794);
+    g_mcSizeBad = !SiteOk(&kAfter) || !McSizeNextOk(to, lo, hi);
+    if (!g_mcSizeBad) {
+        g_mcSizeNext = to;
+        g_mcSizeBad = !PokeBranch(0x55C794, 0xE8, McSizeBuild, 5);
+        if (g_mcSizeBad) g_mcSizeNext = 0;
+    }
+    if (g_mcSizeBad) LogAnomaly("menu", "Player Size: the bone build's call 0055C794 goes to %08lX, not to the game or Playable Eileen: the row stays off", to);
+    else Log("menu: Player Size: in front of the bone build 0055C794 (it goes on to %08lX, %s)", to, to == MC_BUILD_STOCK ? "the game's" : "Playable Eileen's");
+    return !g_mcSizeBad;
 }
 
 static float McSpeedFactor(void)  // menus, scenes, loading and the front end always run at the normal speed
@@ -378,7 +409,7 @@ static void McPicture(int i, int allowed)
 }
 static void McPictures(void)
 {
-    const int ok = MC_I(0x1236D4C) == 6 && !g_mcFault && !PvFsSpecial(FxCurLook());  // Thermal, Spirit, the night visions: the game's own
+    const int ok = MC_I(0x1236D4C) == 6 && !g_mcFault && (!PvFsSpecial(FxCurLook()) || FxCutOff());  // Thermal, Spirit, the night visions: the game's own (v3.102.0: not in a cutscene that Cutscene Filter Off leaves without them)
     if (MC_I(0x1236D4C) == 6 && MC_I(0xFD5C20) == 2 && !MfOpen()) return;  // the game's own menus (its Options show its own levels)
     McPicture(0, ok);
     McPicture(1, ok);
@@ -420,16 +451,15 @@ static int McApply(int id, float v)
     case MC_ATTACK: g_mcAtk = McPct(v); return McSetOn(MP_ATTACK, on);
     case MC_SPEED: g_mcSpd = McPct(v); return 1;  // the Governor's next frame end takes it
     case MC_SIZE:
-        if (on && !g_hyNative) {
-            if (g_r3Pe) return 0;
-            if (g_hyHost == HY_HOST_WAIT) return 2;
-            if (g_hyHost == HY_HOST_PE || !HyNativeInstall("Henry's Size")) return 0;
+        if (on) {  // v3.102.0 PEC: + Playable Eileen (was refused)
+            const int in = g_r3Pe ? McSizeHook() : g_hyNative ? 1 : g_hyHost == HY_HOST_WAIT ? 2 : HyNativeInstall("Henry's Size");
+            if (in != 1) return in;
         }
         g_mcSize = McPct(v);
         return 1;
     case MC_INVISIBLE: if (!on) McInvisible(0); return 1;
     case MC_E_HEALING: return McSetOn(MP_HEAL, on);
-    case MC_E_CANDLES: return on && g_r3Pe ? 0 : McSetOn(MP_CANDLE, on);
+    case MC_E_CANDLES: return McSetOn(MP_CANDLE, on);  // v3.102.0 PEC: Playable Eileen has none of its two sites (was refused with her)
     case MC_E_SWORDS: return McSetOn(MP_SWORD, on);
     case MC_NO_STEAL: return McSetOn(MP_STEAL, on);
     case MC_MAG_PISTOL: case MC_MAG_REVOLVER:
@@ -514,13 +544,12 @@ static const char *McWhyC(int id)
     case MC_ATTACK: return McSetWhy(MP_ATTACK);
     case MC_SPEED: return g_rateHooks ? NULL : kMcOther;
     case MC_SIZE:
-        if (g_r3Pe || g_hyHost == HY_HOST_PE) return kMcPe;
-        if (!g_hyNative && g_hyNativeTried) return kMcOther;
-        if (g_hyHost == HY_HOST_WAIT) return kMcNow;
+        if (g_r3Pe ? g_mcSizeBad : !g_hyNative && g_hyNativeTried) return kMcOther;  // v3.102.0 PEC
+        if (g_r3Pe ? !g_r3Decided : g_hyHost == HY_HOST_WAIT) return kMcNow;
         return MC_I(0xFD5A90) == 1 ? "Not in Room 302" : NULL;
     case MC_INVISIBLE: return McInGame() ? NULL : kMcNoGame;
     case MC_E_HEALING: return McSetWhy(MP_HEAL);
-    case MC_E_CANDLES: return g_r3Pe ? kMcPe : McSetWhy(MP_CANDLE);
+    case MC_E_CANDLES: return McSetWhy(MP_CANDLE);
     case MC_E_SWORDS: return McSetWhy(MP_SWORD);
     case MC_NO_STEAL: return McSetWhy(MP_STEAL);
     case MC_MAG_PISTOL: return McSetWhy(MP_MAGP);

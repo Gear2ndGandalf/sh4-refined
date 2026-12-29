@@ -363,7 +363,7 @@ SOUND_MUSIC_VOLUME_D	OLW_SOUND_MUSIC_VOLUME_D	Music volume.
 SOUND_SFX_VOLUME_L	OLW_SOUND_SFX_VOLUME_L	SFX Volume
 SOUND_SFX_VOLUME_D	OLW_SOUND_SFX_VOLUME_D	Sound effects volume.
 SOUND_VOICE_VOLUME_L	OLW_SOUND_VOICE_VOLUME_L	Voice Volume
-SOUND_VOICE_VOLUME_D	OLW_SOUND_VOICE_VOLUME_D	Voices, talks and radio in play. Not cut-scenes.
+SOUND_VOICE_VOLUME_D	OLW_SOUND_VOICE_VOLUME_D	Voices, radio and cutscenes with all their sound.
 SOUND_VOICE_VOLUME_VD_100	OLW_SOUND_VOICE_VOLUME_VD_100	100 %: voices as the game plays them.
 SOUND_ROOM_REVERB_L	OLW_SOUND_ROOM_REVERB_L	Room Reverb
 SOUND_ROOM_REVERB_D	OLW_SOUND_ROOM_REVERB_D	The game's own room echo, off in the PC port.
@@ -491,8 +491,8 @@ SETUP_VISION_COOLDOWN_VD_10_S	OLW_SETUP_VISION_COOLDOWN_VD_10_S	10 s: from when 
 SETUP_VISION_COOLDOWN_VD_30_S	OLW_SETUP_VISION_COOLDOWN_VD_30_S	30 s: from when the vision ends.
 SETUP_VISION_COOLDOWN_VD_60_S	OLW_SETUP_VISION_COOLDOWN_VD_60_S	60 s: from when the vision ends.
 SETUP_CUTSCENE_FILTER_L	OLW_SETUP_CUTSCENE_FILTER_L	Cutscene Filter
-SETUP_CUTSCENE_FILTER_D	OLW_SETUP_CUTSCENE_FILTER_D	Filter and Bloom in cutscenes too.
-SETUP_CUTSCENE_FILTER_VD_OFF	OLW_SETUP_CUTSCENE_FILTER_VD_OFF	Off: only in play.
+SETUP_CUTSCENE_FILTER_D	OLW_SETUP_CUTSCENE_FILTER_D	Filter, grain, lens and Bloom in cutscenes too.
+SETUP_CUTSCENE_FILTER_VD_OFF	OLW_SETUP_CUTSCENE_FILTER_VD_OFF	Off: only in play. Darkness shows in both.
 WORD_ON_ALSO_IN_CUTSCENES	OLW_SETUP_CUTSCENE_FILTER_VD_ON,OLW_FOG_IN_CUTSCENES_VD_ON	On: also in cutscenes.
 SETUP_PREVIEW_L	OLW_SETUP_PREVIEW_L	Preview
 SETUP_PREVIEW_D	OLW_SETUP_PREVIEW_D	What the Effects pages show behind them.
@@ -1259,7 +1259,6 @@ TEXT_QUICK_SAVE_NOT_POSSIBLE_HERE	src:quicksave.inc	Quick save not possible here
 TEXT_QUICK_SAVE_FAILED	src:quicksave.inc	Quick save failed
 TEXT_QUICK_SAVED	src:quicksave.inc	Quick saved
 TEXT_QUICK_LOADED	src:quicksave.inc	Quick loaded
-TEXT_PLAYABLE_EILEEN_S_OWN_REGENERATION_HEALS_HER_NOW	src:regen.inc	Playable Eileen's own regeneration heals her now.
 TEXT_PLAYABLE_EILEEN_DOES_THIS_FOR_NOW	src:room302.inc	Playable Eileen does this for now.
 TEXT_SUBTITLE	src:subtitles.inc	Subtitle
 TEXT_SUBTITLES_LOOK	src:subtitles.inc	Subtitles look
@@ -1654,3 +1653,4 @@ HENRYBODY_HENRY_S_HAND_L	OLW_HENRYBODY_HENRY_S_HAND_L	Henry's Hand
 HENRYBODY_HENRY_S_HAND_D	OLW_HENRYBODY_HENRY_S_HAND_D	Reaches for what you use. Doors wait for it.
 HENRYBODY_HENRY_S_HAND_VD_OFF	OLW_HENRYBODY_HENRY_S_HAND_VD_OFF	Off: his hand stays down.
 HENRYBODY_HENRY_S_HAND_VD_ON	OLW_HENRYBODY_HENRY_S_HAND_VD_ON	On: he touches doors and things you use.
+TEXT_OFF_ONLY_PLAYABLE_EILEEN_S_OWN_SLOW_HEALING	src:regen.inc	Off: only Playable Eileen's own slow healing.

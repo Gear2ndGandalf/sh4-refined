@@ -1,9 +1,9 @@
-# version=3.101.1
-# SH4 Refined package manifest (assemble31011.py, layout 2). path = where the file goes in the game folder; the file sits in
+# version=3.102.0
+# SH4 Refined package manifest (assemble3102.py, layout 2). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,DDE28D64AF166B4963BAED6A4D8CF8D2,4743680,core
+winmm.dll,5D8724F3E5EA184E280E6975A8992811,4753920,core
 SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
@@ -71,7 +71,7 @@ SH4Refined\data\dgVoodoo\d3d11fd_rt16.conf,C7E9253A95A07A1466306F417978204A,2161
 SH4Refined\data\dgVoodoo\d3d12.conf,67FDE0CF1FA6E95EFB53F0F398540F4E,21601,renderer
 SH4Refined\data\dgVoodoo\passthru.conf,C500F5C9E089D915288AD20FF89CD68A,21608,renderer
 SH4Refined\data\dgVoodoo\manifest.csv,D652F8F8E5E09D90CC049D581DA21D47,1205,renderer
-SH4Refined\Tools\Update-SH4Refined.ps1,B772A9FD3E9005E50C9200A5813C0BA2,22586,core
+SH4Refined\Tools\Update-SH4Refined.ps1,9E5C1A83E78E52104C031CE8A9D93D41,23783,core
 SH4Refined\data\custom_example\README.txt,D4167B4CD2C38F2863E1047DE914760E,15822,core
 SH4Refined\data\custom_example\load_order_example.txt,728EAC293B426F50B15D9DBA069E3218,639,core
-SH4Refined\data\custom_example\refined_words_template.txt,15872C04AC2B2D96CC3695DBE68E408A,184520,core
+SH4Refined\data\custom_example\refined_words_template.txt,F13AB99C9747333E3BEA80123189AC0E,184549,core

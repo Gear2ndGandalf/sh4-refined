@@ -210,11 +210,16 @@ static int DrkGateNow(void)  // 0 = drawn as the game draws it; else 1. Play and
     }
     return 0;
 }
+// v3.102.0 FLICK: the game's phase as the picture before ended (screenfx.inc FxAfterPost). 2 before a picture of the world: a menu lay over it (a photo, or the living
+// picture); 1 with phase 0 now: the picture in which a cutscene ends, drawn on by the scene's own steps
+static int g_fxEndPhase;
 static void DrkEase(void)
 {
-    const float now = FxSecs(), dt = g_drkClock < 0.0f ? 0.0f : now - g_drkClock;
+    static LONG s_at;
+    const int photo = g_fxEndPhase == 2 && g_fxFrame - s_at > 1;  // v3.102.0 FLICK: the first picture behind a photo is the next one of play: the change goes on where it stood
+    const float now = FxSecs(), dt = g_drkClock < 0.0f || photo ? 0.0f : now - g_drkClock;
     const int scene = DsSceneNow(g_drkScene, *(volatile int *)0xFD5C20), to = DsSceneStep(DsLevel((int)g_drkLevel), scene);
-    g_drkClock = now;
+    g_drkClock = now, s_at = g_fxFrame;
     if (scene != g_drkScene) {  // v3.101.1 SCENE: into it and out of it is a cut: at once
         g_drkScene = scene;
         if (to != g_drkTo) {

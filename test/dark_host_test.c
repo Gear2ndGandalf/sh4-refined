@@ -667,6 +667,16 @@ int main(void)
             }
             T((int)k == g_draws && streets == g_drkRoom.view && streets >= 4 && !dim, "the street in the window: %d parts, %d vertices not at the lamps' share", streets, dim);
         }
+        for (j = 1; j <= 10; j += 9) {  // v3.102.0 SC302: Room 302's own cutscenes (stage 1 and 0x0A): dark at most as Low, whatever Cutscene Filter says
+            M(0xFD5A90) = (DWORD)j, Picture(), Picture();
+            for (g_cutOff = 0; g_cutOff < 2; ++g_cutOff) {
+                M(0xFD5C20) = 1, Picture(), T(!memcmp(&g_drkNow, &kDsLook[DS_LOW], sizeof(DsLook)) && g_drkF.ours == g_draws, "stage %d, Cutscene Filter %d: a cutscene at Low", (int)j, !g_cutOff);
+                g_filter = DK_F_THERMAL, Picture(), T(g_cutOff ? g_drkF.ours == g_draws : !memcmp(g_refOut, g_out, 12 * (size_t)g_outN), "stage %d, Cutscene Filter %d: under Thermal Vision", (int)j, !g_cutOff), g_filter = 0;
+                M(0xFD5C20) = 0, Picture(), T(!memcmp(&g_drkNow, &kDsLook[DS_ULTRA], sizeof(DsLook)) && g_drkF.ours == g_draws, "stage %d: play again", (int)j);
+            }
+            g_cutOff = 0;
+        }
+        M(0xFD5A90) = 1, Picture(), Picture();
         for (i = 0; i < 7; ++i) { float *s = MF(0x12E4280 + 0xC0 * i); s[0] = 1, s[8] = 300 + 100.0f * i, s[9] = -300, s[10] = 0, *(int *)(s + 12) = 3, s[14] = 900, ((BYTE *)s)[0xB8] = 1; }
         Picture(), T(g_drkF.lamps == 7 && g_drkF.windows == 2 && g_drkF.most == 8, "seven lamps and two windows: eight pools for a part that spans the flat, not four (%d)", g_drkF.most);
         for (i = 0; i < 7; ++i) ((BYTE *)MF(0x12E4280 + 0xC0 * i))[0xB8] = 0;

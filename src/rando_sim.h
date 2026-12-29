@@ -1359,6 +1359,41 @@ static int RzMsgBytes(unsigned char *out, int n, const char *s, int yn)
     out[k++] = 0xFF, out[k++] = 0xFF;
     return k;
 }
+// v3.102.0 REV: the Revolver's pickup lines before Richard's death (flag 0x38F clear). The stock script 0x619868 asks
+// message 1:2B (two pages: a line, then the Yes / No question) and says 1:2C; the game's own line again once he is dead.
+// -1 = the stock line; 0 = our 1:2B, 1 = our 1:2C. English only (language 1, message_item_msg_b.bin)
+#define RZ_REV_N 2
+static int RzRevLine(int bank, int id, int lang, int flag38F)
+{
+    if (bank != 1 || lang != 1 || flag38F) return -1;
+    return id == 0x2B ? 0 : id == 0x2C ? 1 : -1;
+}
+// one page at out + k: 00 80, the text ('{' = the item-name colour FF 01, '}' = FF 00), end = FF F6 (Yes / No, default No) or 0,
+// FF FF, a pad to an even offset, then the page's trailer word (0x1000 = a page follows, 0x9000 = the last). -1 = does not fit
+static int RzRevPage(unsigned char *out, int n, int k, const char *s, int ask, unsigned trailer)
+{
+    int len = 0;
+    while (s[len]) ++len;
+    if (k < 0 || k + 2 + 2 * len + 7 > n) return -1;
+    out[k++] = 0x00, out[k++] = 0x80;
+    for (; *s; ++s) {
+        if (*s == '{' || *s == '}') out[k++] = 0xFF, out[k++] = *s == '{' ? 0x01 : 0x00;
+        else out[k++] = *s == ' ' ? 0 : (unsigned char)(0x100 - (unsigned char)*s);
+    }
+    if (ask) out[k++] = 0xFF, out[k++] = 0xF6;
+    out[k++] = 0xFF, out[k++] = 0xFF;
+    if (k & 1) out[k++] = 0;
+    out[k++] = (unsigned char)trailer, out[k++] = (unsigned char)(trailer >> 8);
+    return k;
+}
+// the message of line 0 / 1; out must be 2-byte aligned (the game reads the trailer as a word). Bytes written, 0 = does not fit
+static int RzRevMsg(unsigned char *out, int n, int line)
+{
+    int k;
+    if (line == 1) k = RzRevPage(out, n, 0, "You got the {Revolver}.", 0, 0x9000u);
+    else k = RzRevPage(out, n, RzRevPage(out, n, 0, "There's a revolver here.", 0, 0x1000u), "Take the revolver?", 1, 0x9000u);
+    return k > 0 ? k : 0;
+}
 // which visit's script a room start belongs to (gRoomScripts[room] against the scans): 0 / 1, -1 = neither
 static int RzVisitOfRoom(const RzScan *v0, const RzScan *v1, int room, unsigned start)
 {

@@ -36,7 +36,17 @@ static int SiteOk(const Site *s) { return !memcmp((void *)(ULONG_PTR)s->va, s->s
 static HMODULE g_exe = (HMODULE)0x400000; static char g_iniPath[8]; static int g_iniFallback, g_qsLoading, g_qsReq, g_qsTickOn = 1, g_omReady = 1, g_qsSaveVk = VK_F5, g_qsLoadVk = VK_F9, g_fxKeyVk, g_skVk, g_padFam = 1;
 static long g_omCapX, g_omCapY; static int g_enabled = 1;
 static int IniInt(const char *s, const char *k) { (void)s; return !strcmp(k, "Enabled") ? g_enabled : !strcmp(k, "PadHold") ? 1 : !strcmp(k, "Size") ? 100 : !strcmp(k, "PosX") ? 1000 : !strcmp(k, "PosY") ? 500 : 0; }
-static void IniStr(const char *s, const char *k, char *o, DWORD c) { (void)s, (void)k; strcpy_s(o, c, "F8"); }
+static const char *g_iniX, *g_iniY;  // v3.102.0 STICK: what the file holds for PosX / PosY (NULL = the defaults)
+static void IniStr(const char *s, const char *k, char *o, DWORD c) { (void)s; strcpy_s(o, c, !strcmp(k, "PosX") ? (g_iniX ? g_iniX : "1000") : !strcmp(k, "PosY") ? (g_iniY ? g_iniY : "500") : "F8"); }
+// v3.102.0 STICK: the game's joystick: GetDeviceState (slot 9) gives lRx / lRy; the step's clock follows the test's
+#include "../src/omni_sim.h"
+static long g_rx, g_ry; static int g_padFails;
+static HRESULT __stdcall PadState(void *d, DWORD n, void *p) { (void)d, (void)n; if (g_padFails) return E_FAIL; ((LONG *)p)[3] = g_rx, ((LONG *)p)[4] = g_ry; return 0; }
+static void *g_padVt[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, (void *)PadState }, *g_padObj[1] = { g_padVt };
+static BOOL FakeQpc(LARGE_INTEGER *t) { t->QuadPart = g_now; return 1; }
+static BOOL FakeQpf(LARGE_INTEGER *t) { t->QuadPart = 1000; return 1; }
+#define QueryPerformanceCounter FakeQpc
+#define QueryPerformanceFrequency FakeQpf
 static int QsKey(const char *s, int d) { return s[0] == 'F' ? VK_F1 + atoi(s + 1) - 1 : d; }
 static int InFront(void) { return g_front; }
 static const char *QsGuardPassing(void) { return M(0x137F98C) ? "fading" : NULL; }
@@ -228,7 +238,7 @@ static int Up(void) { return MfOpen() && M(0x107BF54) == 1 && M(0xFD5C20) == 2 &
 static void Fresh(void)
 {
     memset(g_in, 0, sizeof g_in), memset(g_keyVk, 0, sizeof g_keyVk);
-    *(void **)(g_in + 0xC) = g_in, g_front = g_drawOk = 1, g_mlNow = g_refuse = g_deny = g_boom = g_bridge = g_anom = 0, g_omCapX = g_omCapY = 0, g_mhOff = 0;
+    *(void **)(g_in + 0xC) = g_padObj, g_rx = g_ry = 0, g_padFails = 0, g_front = g_drawOk = 1, g_mlNow = g_refuse = g_deny = g_boom = g_bridge = g_anom = 0, g_omCapX = g_omCapY = 0, g_mhOff = 0;
     G_Reset(), M(0x1236D4C) = 6, M(0x1236D50) = 2, M(0x1236D54) = 1, M(0x107BF50) = 1, M(0xFD5C20) = M(0x12E3E2C) = 0, M(0xFD5AA0) = M(0xFD5A74) = M(0xECB1B4) = M(0x137F98C) = M(0xFD5C28) = 0;
     *(float *)0x10A0F28 = 100, M(0x108000C) = -1, G_Hud(), g_mhSt.st = MFS_CLOSED, g_mhMute.on = 0, g_mhSayT = 0, g_mhUi.page = 0, g_mhUi.focus = 0, g_val[0] = 100, g_val[1] = 50, g_val[3] = 0;
     Tick(4);
@@ -359,6 +369,36 @@ static void TextHost(void)
     TxFresh(); TxOverlay(0x571130, 0, 1, 3, 5); g_mhSay[0] = 0; F8(2); T(!MfOpen() && !strcmp(g_mhSay, "Close the other menu first") && M(0x107BF5C) == 0x571130);
     TxFresh(); g_txOn = 0; M(0x107BF50) = 1, M(0x10A1914) = 0;
 }
+static void StickHost(void)  // v3.102.0 STICK: the right stick moves the window, its click puts it back, the place is saved on letting go
+{
+    MfGeo g;
+    float px, x0;
+    int w, i;
+    Fresh(); F8(2); Tick(3); T(Up()); g_mhUi.px = 0.5f, g_mhUi.py = 0.5f;
+    w = g_iniW; g_rx = 150, g_ry = -100; Tick(60); T(g_mhUi.px == 0.5f && g_mhUi.py == 0.5f && g_iniW == w);  // the dead zone
+    g_rx = 1000, g_ry = 0; Tick(10); T(g_mhUi.px > 0.5f && g_mhUi.py == 0.5f && g_iniW == w && g_mhIsPad);      // moving: nothing written yet
+    x0 = g_mhUi.px; MhGeo(&g); T(g.win.x + g.win.w <= g_w && !M(0x1236C30) && !M(0x1236C54));
+    g_rx = 0; Tick(2); T(g_iniW == w + 2 && !strcmp(g_iniKey, "PosY"));                                           // let go: the place is in the file
+    Tick(30); T(g_iniW == w + 2 && g_mhUi.px >= x0);
+    g_rx = -1000, g_ry = -1000; Tick(600); T(g_mhUi.px == 0.0f && g_mhUi.py == 0.0f); MhGeo(&g); T(g.win.x >= 0 && g.win.y >= 0);  // the edges
+    g_rx = 1000, g_ry = 1000; Tick(900); T(g_mhUi.px == 1.0f && g_mhUi.py == 1.0f); MhGeo(&g); T(g.win.x + g.win.w <= g_w + 0.5f && g.win.y + g.win.h <= g_h + 0.5f);
+    g_rx = g_ry = 0; Tick(2); g_mhUi.px = 0.2f, g_mhUi.py = 0.2f; w = g_iniW; i = g_mhUi.focus;
+    Pad(11, 1); Tick(2); Pad(11, 0); Tick(2); T(Up() && g_mhUi.px == 1.0f && g_mhUi.py == 0.5f && g_iniW == w + 2 && g_mhUi.focus == i);  // RS Click
+    g_mhUi.px = 0.5f; g_padFails = 1, g_rx = 1000; Tick(20); T(g_mhUi.px == 0.5f); g_padFails = 0; Tick(20); T(g_mhUi.px == 0.5f);  // not read: centred first
+    g_rx = 0; Tick(2); g_rx = -1000; Tick(5); T(g_mhUi.px < 0.5f);
+    px = g_mhUi.px, g_front = 0; Tick(10); T(g_mhUi.px == px); g_front = 1; Tick(10); T(g_mhUi.px == px);           // another window: held does nothing
+    g_rx = 0; Tick(2); g_mhUi.px = 0.5f, g_mhUi.grab = MFH_SCROLL, g_mlNow = 1, g_rx = -1000; Tick(5); T(g_mhUi.px == 0.5f); g_mlNow = 0; Tick(5); T(g_mhUi.px < 0.5f);  // a drag holds it
+    g_rx = 0; Tick(2); Pad(2, 1); Tick(2); px = g_mhUi.px, g_rx = -1000; Tick(5); T(g_mhUi.hide && g_mhUi.px == px); Pad(2, 0);                              // hidden: stays
+    g_rx = 0; Tick(3);
+    w = g_iniW; g_rx = 1000; Tick(4); Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play() && g_iniW == w + 2);          // closed while pushed: saved
+    px = g_mhUi.px; F8(2); Tick(20); T(Up() && g_mhUi.px == px); g_rx = 0; Tick(2); g_rx = 1000; Tick(5); T(g_mhUi.px > px || px == 1.0f);  // held at the opening
+    g_rx = 0; Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play());
+    Fresh(); Pad(11, 1); F8(2); Tick(3); g_mhUi.px = 0.3f; Tick(3); T(Up() && g_mhUi.px == 0.3f); Pad(11, 0); Tick(2); Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play());  // held click
+    // read back at the next start; a broken value is the default
+    { static const struct { const char *x, *y; float px, py; } k[] = { { "250", "750", 0.25f, 0.75f }, { "junk", "", 1.0f, 0.5f }, { "-5", "99999", 0.0f, 1.0f }, { "12x", " 40 ", 1.0f, 0.04f } };
+      for (i = 0; i < 4; ++i) { g_iniX = k[i].x, g_iniY = k[i].y, MfInstall(); T(fabsf(g_mhUi.px - k[i].px) < 1e-4f && fabsf(g_mhUi.py - k[i].py) < 1e-4f); }
+      g_iniX = g_iniY = NULL, MfInstall(); }
+}
 int main(void)
 {
     DWORD o; int i, k, l;
@@ -442,6 +482,7 @@ int main(void)
     }
     g_hudV[HUDR_STYLE] = 1;
     { float h, c; int r, seen = 0; for (i = 0; i < 1000; ++i) { MfSampleAt((float)i * 0.01f, &h, &c, &r); T(h >= 0.5f && h <= 0.85f && c >= 0 && c <= 1); seen |= (c == 1) | (r != 0) << 1; } T(seen == 3); }
+    StickHost();  // v3.102.0 STICK
     PvHost();  // v3.88 P: menupv_host.h
     TextHost();  // v3.91.2 MTEXT
     FlatWindow();  // v3.90 HUD

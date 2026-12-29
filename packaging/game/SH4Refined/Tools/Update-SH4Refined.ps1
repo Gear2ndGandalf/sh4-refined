@@ -34,6 +34,7 @@ $MaxBytes = 600MB
 $GogRegKey = 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\1141086411'
 $GogDefaultDir = 'C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4'
 $script:Game = $null
+$script:StartDir = $PSScriptRoot      # v3.102.0: the folder the updater was started from
 $script:LogFile = $null
 $script:ConsoleLines = 0
 $script:WhatIfMode = [bool]$WhatIfPreference
@@ -306,6 +307,22 @@ function Invoke-PackageInstaller([string]$InstallerPath) {
     Say 'Running the new package''s installer ...'
     Write-Log "running installer $InstallerPath"
     $argv = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $InstallerPath, '-GameDir', $script:Game, '-Update')
+    if ($script:NonInteractive) { $argv = @('-NonInteractive') + $argv }
+    # v3.102.0: a Playable Eileen package may lie where the updater was started. An older package's installer (-Repair) has
+    # no -AlsoLookIn and is not given it.
+    if ($script:StartDir -and (Select-String -LiteralPath $InstallerPath -SimpleMatch '[string]$AlsoLookIn' -Quiet)) {
+        $argv += @('-AlsoLookIn', $script:StartDir)
+        $lies = @(Get-ChildItem -LiteralPath $script:StartDir -Filter 'Playable*Eileen*' -ErrorAction SilentlyContinue)
+        if ($lies.Count -and -not $script:NonInteractive) {
+            # its questions must be seen: the installer writes to this window itself (its own report is its log)
+            $line = ($argv | ForEach-Object { if ($_ -match '\s') { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' } else { $_ } }) -join ' '
+            $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $line -NoNewWindow -PassThru
+            $null = $p.Handle
+            $p.WaitForExit()
+            Write-Log "installer exit code $($p.ExitCode)"
+            return $p.ExitCode
+        }
+    }
     $out = @(& powershell.exe @argv 2>&1 | ForEach-Object { [string]$_ })
     $code = $LASTEXITCODE
     foreach ($l in $out) { Write-Log ("  installer: " + $l) }

@@ -190,11 +190,17 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
 {
     static float s_clock = -1.0f;
     static int s_scene;
+    static LONG s_drawn;
     LanOut o;
     const float now = FxSecs();
     const int phase = *(volatile int *)0xFD5C20;
     g_lanFig = g_drkCarrier = NULL;  // v3.91.2 LANT2
     if (g_lanFault) return;
+    if (phase != 2) {  // v3.102.0 FLICK: behind a menu's photo the world goes on where it stood: no time has passed for the flame, and the others are where they were
+        const LONG stood = g_fxEndPhase == 2 ? g_fxFrame - s_drawn - 1 : 0;
+        if (stood > 0) g_lanSeen.frame += stood, s_clock = now;
+        s_drawn = g_fxFrame;
+    }
     if (g_drkDayOver) g_lanIn.cut = 1, g_drkDayOver = 0;  // v3.99.0 JOIN: at once whole and at its place, as after a cut
     g_lanIn.dt = s_clock < 0.0f ? 0.0f : now - s_clock, s_clock = now;
     __try {
@@ -603,6 +609,7 @@ static void LanRowSet(void)  // fxrows.inc: the Lantern row or the Darkness row 
     LpaApply();  // v3.92 L6
 }
 static void LsReadIni(void);  // v3.95.1 SOFT: lantern_soft.inc
+static void LpaReadLift(void);  // v3.102.0 NITE: lantern_pass.inc
 static void LanReadIni(int atInit)  // the start, and an edit of the ini outside the game (items.inc SpIniPoll)
 {
     int f = (int)GetPrivateProfileIntA("ScreenEffects", "LanternFlicker", 100, g_iniPath);
@@ -610,6 +617,7 @@ static void LanReadIni(int atInit)  // the start, and an edit of the ini outside
     g_lanShadow = GetPrivateProfileIntA("ScreenEffects", "LanternShadow", 1, g_iniPath) != 0;
     g_lpaOn = GetPrivateProfileIntA("ScreenEffects", "LanternPass", 0, g_iniPath) != 0;  // v3.92 L6
     LsReadIni();  // v3.95.1 SOFT
+    LpaReadLift();  // v3.102.0 NITE
     if (!atInit) FxrLanternShow();
     LanRowSet();
 }

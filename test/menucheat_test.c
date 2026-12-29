@@ -180,6 +180,12 @@ int main(int argc, char **argv)
         CK(m[0] == 2 && m[5] == 2 && m[10] == 2 && m[15] == 1 && m[3] == 0 && m[12] == 100 && m[13] == 50 && m[14] == -20);
         CK(m[28] == 120 && m[29] == -150 && m[30] == -20 && m[31] == 1);
     }
+    {   // v3.102.0 PEC: Player Size with Playable Eileen: where the bone build's call goes, and what may be chained
+        static const unsigned char st[5] = { 0xE8, 0xA7, 0xBC, 0xEB, 0xFF }, up[5] = { 0xE8, 0x00, 0x00, 0x00, 0x10 }, no[5] = { 0xE9, 0xA7, 0xBC, 0xEB, 0xFF };
+        CK(McCallTo(st, 0x55C794) == MC_BUILD_STOCK && McCallTo(up, 0x55C794) == 0x1055C799 && McCallTo(no, 0x55C794) == 0);
+        CK(McSizeNextOk(MC_BUILD_STOCK, 0, 0) && McSizeNextOk(0x10001000, 0x10000000, 0x10100000) && McSizeNextOk(0x10000000, 0x10000000, 0x10100000));
+        CK(!McSizeNextOk(0x10100000, 0x10000000, 0x10100000) && !McSizeNextOk(0x0FFFFFFF, 0x10000000, 0x10100000) && !McSizeNextOk(0, 0, 0x10100000) && !McSizeNextOk(0x418441, 0, 0));
+    }
     // guards
     CK(McHenryFree(0, 0, 0, 0, 0) && McHenryFree(2, 0, 0, 0, 0) && !McHenryFree(3, 0, 0, 0, 0) && !McHenryFree(-1, 0, 0, 0, 0) && !McHenryFree(0, 1, 0, 0, 0) &&
        !McHenryFree(0, 0, 1, 0, 0) && !McHenryFree(0, 0, 0, 1, 0) && !McHenryFree(0, 0, 0, 0, 1));

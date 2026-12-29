@@ -226,6 +226,41 @@ static void MfPlaceOf(int W, int H, const MfGeo *g, float x, float y, float *px,
     if (fx > 1.0f && x == x) *px = MfClamp((x - m) / fx, 0, 1);  // (no free way: the old place stays for another resolution)
     if (fy > 1.0f && y == y) *py = MfClamp((y - m) / fy, 0, 1);
 }
+// v3.102.0 STICK: the right stick moves the window over the picture; its click puts it back where a new install has it
+#define MF_POSX_DEF 1000
+#define MF_POSY_DEF 500
+#define MF_MOVE_SPEED 1.0f  // at a full push: picture heights a second, at every frame rate
+typedef struct { int armed, click; float x, y; } MfStick;  // armed: seen centred; click: the click was down; x, y: the push that counts
+static void MfStickDead(MfStick *s) { s->armed = 0, s->click = 1, s->x = s->y = 0.0f; }  // closed, another window in front: held things do nothing
+// has: the axes were read; pushed: outside the dead zone, x, y = the push 0..1 beyond it. 1 = the click went down now. An axis that was never seen
+// centred moves nothing (held since the opening; a pad that has a trigger on these axes)
+static int MfStickStep(MfStick *s, int has, int pushed, float x, float y, int down)
+{
+    const int click = down && !s->click;
+    s->click = down;
+    if (!has) s->armed = 0;
+    else if (!pushed) s->armed = 1;
+    s->x = s->armed && has && pushed ? x : 0.0f, s->y = s->armed && has && pushed ? y : 0.0f;
+    return click;
+}
+static int MfStickMove(const MfGeo *g, int W, int H, float x, float y, float dt, float *px, float *py)  // dt in seconds; 1 = the place changed
+{
+    const float m = MF_EDGE * (float)H / 720.0f, fx = (float)W - 2 * m - g->win.w, fy = (float)H - 2 * m - g->win.h;
+    const float way = MF_MOVE_SPEED * (float)H * MfClamp(dt, 0.0f, 0.1f), was = *px, wasY = *py;  // (a hitch moves a tenth of a second at most)
+    if (!(dt > 0.0f)) return 0;
+    if (fx > 1.0f && x == x && x != 0.0f) *px = MfClamp(*px + x * way / fx, 0, 1);
+    if (fy > 1.0f && y == y && y != 0.0f) *py = MfClamp(*py + y * way / fy, 0, 1);
+    return *px != was || *py != wasY;
+}
+static float MfPlaceRead(const char *s, int def)  // [Menu] PosX / PosY, 0..1000, as 0..1; not a number = the default
+{
+    char *end;
+    long v = strtol(s, &end, 10);
+    if (end == s) v = def;
+    while (*end == ' ' || *end == '\t') ++end;
+    if (*end) v = def;
+    return (float)(v < 0 ? 0 : v > 1000 ? 1000 : v) / 1000.0f;
+}
 static int MfIn(const MfBox *b, float x, float y) { return x >= b->x && x < b->x + b->w && y >= b->y && y < b->y + b->h; }
 static void MfDialBox(const MfGeo *g, int i, int n, MfBox *o)
 {
@@ -386,7 +421,7 @@ static int MfWheelTurn(int *rest, int raw)  // DirectInput's counts (120 a notch
 
 // ================================================================ 6. the controller
 typedef struct { const MfRow *const *rows; const unsigned char *kind; int n, nDial; } MfPage;  // kind[n]; rows 0 .. nDial - 1 are the dials
-typedef struct { unsigned live, press; float mx, my; int moved, wheel, mouse; } MfInput;        // since the last step; mx, my in pixels; mouse = it is in use
+typedef struct { unsigned live, press; float mx, my; int moved, wheel, mouse; float sx, sy; int home; } MfInput;  // since the last step; mx, my in pixels; mouse = it is in use; v3.102.0 STICK: sx, sy, home
 enum { MFE_CLOSE = 1, MFE_PAGE = 2, MFE_PLACE = 4, MFE_ACT = 8, MFE_LIST = 16, MFE_S_MOVE = 32, MFE_S_SET = 64, MFE_S_OK = 128, MFE_S_DENY = 256 };
 #define MF_ASK_MS 300u    // a double click does not answer its own question
 typedef struct {
@@ -708,6 +743,7 @@ typedef struct {
     const MfGeo *g; const MfPage *p; const MfUi *ui; const MfAnim *an;
     const char *cap[MFK_N];                    // the words on the key caps: the pad's after pad input, else the keyboard's
     const char *note;                          // a notice (MfSay) while the menu is open
+    const char *move;                          // v3.102.0 STICK: the word on the cap that moves the window; NULL = no pad in use
     void (*sample)(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1);  // the HUD page's picture; NULL = an empty frame
     float t;                                   // seconds, for the look's own movement
     const char *(*wait)(const MfRow *r);       // v3.97.0 ROWS: MfRowNote; NULL = no row has one
@@ -893,12 +929,13 @@ static float MfPaintCaps(HstBatch *b, const HstLook *l, const HstFont *f, const 
 {
     const MfUi *ui = v->ui;
     const int k = MfCanFocus(v->p, ui->focus) ? v->p->kind[ui->focus] : MF_HEAD, val = MfIsValue(k) || k == MF_SWITCH || k == MF_CHOICE;
-    struct { const char *a, *c, *t; } d[4];
+    struct { const char *a, *c, *t; } d[5];
     float u = v->g->u, w = 0.0f, z = 1.0f;
     int i, n = 0, pass;
     if (k != MF_HEAD) d[n].a = v->cap[MFK_OK], d[n].c = NULL, d[n++].t = ui->ask >= 0 ? "Yes" : val ? "Change" : "Select";
     if (val) d[n].a = v->cap[MFK_RESET], d[n].c = NULL, d[n++].t = "Reset";
     d[n].a = v->cap[MFK_PREV], d[n].c = v->cap[MFK_NEXT], d[n++].t = "Page";
+    if (v->move && ui->ask < 0) d[n].a = v->move, d[n].c = NULL, d[n++].t = "Move";  // v3.102.0 STICK
     d[n].a = v->cap[MFK_CLOSE], d[n].c = NULL, d[n++].t = ui->ask >= 0 ? "No" : "Close";
     for (pass = 0; pass < 2; ++pass) {  // measured first: the pad's and the keyboard's words differ in length
         const float kh = 21.0f * u * z, h = 20.0f * u * z;

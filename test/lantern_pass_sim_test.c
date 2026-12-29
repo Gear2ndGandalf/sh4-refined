@@ -144,6 +144,39 @@ int main(void)
         }
         CK(most < .003f, "x^2 + z^2 (%f)", most);
     }
+    {   // v3.102.0 NITE: the lift of a picture's dark values
+        static const float gs[] = { 0, .5f, 1, LP_LIFT_DEF, 2, LP_LIFT_MAX };
+        int g, t, bad = 0;
+        for (g = 0; g < 6; ++g) {
+            float was = -1, gain = 1e9f;
+            for (t = 0; t <= 25500; ++t) {
+                const float a = t / 25500.0f, b = LpLift(a, gs[g]);
+                bad += b < was - 1e-7f || b > 1 || b < a || (!g && b != a) || (a >= LP_KNEE && b != a) || (g && a > 0 && a < LP_KNEE - .001f && !(b > a));  // level or rising, never above white, only lighter, only below the knee
+                if (a > .001f) bad += b / a > gain + 1e-5f, gain = b / a;  // the darker the more
+                was = b;
+            }
+            CK(LpLift(0, gs[g]) == 0 && LpLift(1, gs[g]) == 1, "black stays black, white white"), CK(fabsf(LpLift(.004f, gs[g]) / .004f - 1 - gs[g]) < .02f * (1 + gs[g]), "near black x (1 + g)");
+        }
+        CK(!bad, "the lift (%d places wrong)", bad);
+        CK(LpLiftIn(1.5f, 1, 26) == 3 && LpLiftIn(1.5f, 1, 30) == 3 && LpLiftIn(1, 1, 26) == 2 && LpLiftIn(2.5f, 1, 26) == LP_LIFT_MAX && LpLiftIn(0, 1, 26) == 0, "the nightmare at the start: twice");
+        CK(LpLiftIn(1.5f, 1, 1) == 1.5f && LpLiftIn(1.5f, 1, 2) == 1.5f && LpLiftIn(1.5f, 1, 0) == 1.5f && LpLiftIn(1.5f, 5, 26) == 1.5f && LpLiftIn(1.5f, 0x0A, 30) == 1.5f, "every other room: as asked");
+        CK(LpLiftOf(-1) == 0 && LpLiftOf(0) == 0 && LpLiftOf(9) == LP_LIFT_MAX && LpLiftOf(1.25f) == 1.25f && LpLiftOf((float)atof("nan")) >= 0, "what the ini may say");
+        for (i = bad = 0; i < LP_MAP * LP_MAP; ++i) {
+            const unsigned a = LpMapTexel(i % LP_MAP, i / LP_MAP), b = LpMapLeft(i % LP_MAP, i / LP_MAP);
+            bad += b >> 24 != 255 || (a & 255) + (b & 255) != 255 || (b >> 8 & 255) != (b & 255) || (b >> 16 & 255) != (b & 255);
+        }
+        CK(!bad, "what the first picture leaves (%d)", bad);
+        {   // the shader's own steps
+            float c[2][4], most = 0;
+            LpLiftConsts(LP_LIFT_MAX, c), CK(c[0][0] <= 1 && c[1][0] <= 1 && c[0][3] == 0 && c[1][3] == 0, "constants a ps.1.1 may have");
+            for (g = 0; g < 6; ++g) for (LpLiftConsts(gs[g], c), t = 0; t < 256; ++t) {
+                const float a = t / 255.0f; float r = c[1][0] - a;
+                r = r < 0 ? 0 : r, r = 4 * r * r, r = 4 * r * c[0][0], r = a * r + a;
+                if (fabsf(r - LpLift(a, gs[g])) > most) most = fabsf(r - LpLift(a, gs[g]));
+            }
+            CK(most < 1e-5f, "the shader's steps give the rule (%f)", most);
+        }
+    }
     printf("lantern_pass_sim_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;
 }

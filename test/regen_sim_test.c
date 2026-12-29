@@ -252,7 +252,8 @@ static void TestWho(void)
     CHECK(RgWho(0, 1, 0, 0, 0, 0, 0) == RGW_NA, "not installed: nobody");
     CHECK(RgWho(1, 2, 1, 1, 0, 1, 0) == RGW_HENRY, "PE Off (Henry): Refined heals Henry");
     CHECK(RgWho(1, 2, 1, 1, 0, 1, 1) == RGW_EILEEN, "PE On, its regen off: Refined heals Eileen");
-    CHECK(RgWho(1, 2, 1, 1, 1, 1, 1) == RGW_PE && RgWho(0, 0, 1, 1, 1, 1, 1) == RGW_PE, "PE's regen in charge: PE (whatever Refined's value)");
+    CHECK(RgWho(1, 0, 1, 1, 1, 1, 1) == RGW_PE && RgWho(0, 0, 1, 1, 1, 1, 1) == RGW_PE && RgWho(0, 2, 1, 1, 1, 1, 1) == RGW_PE, "PE's regen in charge, Off or not installed: PE alone");
+    CHECK(RgWho(1, 1, 1, 1, 1, 1, 1) == RGW_TOPUP && RgWho(1, 3, 1, 1, 1, 1, 1) == RGW_TOPUP, "v3.102.0 PEC: PE's regen in charge and a chosen speed: on top of hers");
     CHECK(RgWho(1, 2, 1, 0, 0, 1, 1) == RGW_LEGACY && RgWho(1, 2, 1, 0, 0, 0, 0) == RGW_LEGACY, "PE without SH4PE_RegenActive: v3.46 (PE heals)");
     CHECK(RgWho(1, 2, 1, 1, 0, 0, 0) == RGW_HENRY, "PE with RegenActive but no SH4PE_Enabled: taken as Henry");
     CHECK(RgRowMode(0, 0, 0) == RGR_OWN && RgRowMode(1, 1, 0) == RGR_OWN && RgRowMode(1, 1, 1) == RGR_PE && RgRowMode(1, 0, 0) == RGR_LEGACY &&
@@ -277,6 +278,135 @@ static void TestRun(void)
     CHECK(kRgStateName[RGS_RESET] && kRgWhoName[RGW_LEGACY] && !strcmp(kRgLevelName[2], "x1.25"), "names");
 }
 
+// ---- v3.102.0 PEC: beside Playable Eileen: a small model of her RegenGameFrame (SH4EileenWeapons.cpp: delta, gain, credit, wait), run behind our tick
+// in every pass as the game does (0x4EF982 ours, 0x4EF987 hers), and what a heal through her wrapper (RegenHealAmt) notes
+typedef struct { double clock, hurtAt; float last, credit, gain; int undone; } Hers;
+typedef struct { float rate, delay; int block, r302, aura, direct; } HersCfg;  // direct: our heal past her wrapper (only to show why it is not done)
+static void HersFrame(Hers *h, const HersCfg *c, float *hpp, float mx, float dt)
+{
+    const float gain = h->gain, delta = *hpp - h->last, perSec = mx * c->rate / 6000.0f;
+    int waiting;
+    float hp = *hpp;
+    h->gain = 0;
+    h->clock += dt;
+    waiting = h->clock - h->hurtAt < (double)c->delay;
+    if (delta < -0.01f) h->hurtAt = h->clock, waiting = 1, h->credit = 0;
+    else if (delta > gain + 0.0005f && c->block && hp > 0) {
+        const float other = delta - gain;
+        if (other <= 0.02f * mx) {
+            if (waiting || c->aura) hp = h->last + gain, *hpp = hp, ++h->undone;
+            else h->credit = h->credit + other > perSec * 3 ? perSec * 3 : h->credit + other;
+        }
+    }
+    if (perSec > 0 && !waiting && !c->aura && hp > 0 && !c->r302 && hp < mx) {
+        float add = perSec * dt;
+        const float use = h->credit < add ? h->credit : add;
+        h->credit -= use, add -= use;
+        if (add > 0) hp = hp + add < mx ? hp + add : mx, *hpp = hp;
+    }
+    h->last = hp;
+}
+// both side by side for `secs`; returns the health gained
+static float Both(RgState *s, Hers *h, const HersCfg *c, float *hp, float mx, int level, float ourDelay, int rate, double secs)
+{
+    const float from = *hp;
+    int i, st;
+    float lost;
+    for (i = 0; i < (int)(secs * rate + 0.5); ++i) {
+        RgIn in = In(*hp, mx, level, rate);
+        float add;
+        in.delay = ourDelay, in.topUp = 1, in.aura = c->aura;
+        add = RgStep(s, &in, &st, &lost);
+        if (add > 0) {
+            const float b = *hp;
+            *hp = *hp + add > mx ? mx : *hp + add;
+            if (!c->direct) h->gain += *hp - b;  // RgNoteGameHeal
+            RgNoteHp(s, *hp);
+        }
+        HersFrame(h, c, hp, mx, in.dt);
+    }
+    return *hp - from;
+}
+static void BothStart(RgState *s, Hers *h, const HersCfg *c, float *hp, float mx, int rate, int hurt)
+{
+    int st;
+    float lost;
+    RgIn in = In(*hp, mx, 0, rate);
+    memset(h, 0, sizeof *h);
+    h->hurtAt = -1e9, h->last = *hp;
+    RgReset(s);
+    RgStep(s, &in, &st, &lost);
+    if (hurt) *hp -= 10;  // a hit in the next pass
+    (void)c;
+}
+static int Near(float a, float b, float tol) { return fabs(a - b) <= tol; }
+static void TestTopUp(void)
+{
+    static const int kFps[] = { 30, 60, 120, 180 };
+    static const float kHers[] = { 5, 15, 40 };  // her default, her cap, an old version's
+    int f, b, l, r, k;
+    for (f = 0; f < 4; ++f) for (b = 0; b < 2; ++b) for (l = 0; l <= 3; ++l) for (r = 0; r < 3; ++r) for (k = 0; k < 2; ++k) {
+        const int fps = kFps[f];
+        const float mx = k ? 200.0f : 100.0f, own = RgPerSec(l, mx) * 60, hers = mx * kHers[r] / 100, most = own > hers ? own : hers;
+        HersCfg c = { 0 };
+        RgState s;
+        Hers h;
+        float hp = mx * 0.2f, g;
+        c.rate = kHers[r], c.delay = 60, c.block = b;
+        // free: a minute gives the larger of the two, never the sum
+        BothStart(&s, &h, &c, &hp, mx, fps, 0);
+        g = Both(&s, &h, &c, &hp, mx, l, 30, fps, 60);
+        CHECK(Near(g, most, most * 0.01f) && !h.undone, "free, %d fps, block %d, level %d, hers %.0f %%, max %.0f: %.3f, not %.3f", fps, b, l, kHers[r], mx, g, most);
+        // after a hit: nothing for our 30 s, then the chosen speed until her 60 s are over, then the larger of the two
+        hp = mx * 0.3f + 10;
+        BothStart(&s, &h, &c, &hp, mx, fps, 1);
+        g = Both(&s, &h, &c, &hp, mx, l, 30, fps, 29.9);
+        CHECK(g == 0, "our wait: +%.4f", g);
+        g = Both(&s, &h, &c, &hp, mx, l, 30, fps, 0.2);
+        g = Both(&s, &h, &c, &hp, mx, l, 30, fps, 29.7);
+        CHECK(Near(g, own * 29.7f / 60, own * 0.01f) && !h.undone, "between the waits, %d fps, block %d, level %d: +%.3f, not %.3f (put back %d)", fps, b, l, g, own * 29.7f / 60, h.undone);
+        g = Both(&s, &h, &c, &hp, mx, l, 30, fps, 0.4);
+        g = Both(&s, &h, &c, &hp, mx, l, 30, fps, 30);
+        CHECK(Near(g, most / 2, most * 0.01f) && !h.undone, "after both, %d fps, block %d, level %d, hers %.0f %%: +%.3f, not %.3f", fps, b, l, kHers[r], g, most / 2);
+    }
+    {   // hers silent (Regen=0's rate, Room 302's second half): the chosen speed; a ghost's aura: nobody; full: stays full; ours the longer wait: hers alone till then
+        HersCfg c = { 0 };
+        RgState s;
+        Hers h;
+        float hp = 20, g;
+        c.rate = 5, c.delay = 60, c.block = 1, c.r302 = 1;
+        BothStart(&s, &h, &c, &hp, 100, 60, 0);
+        g = Both(&s, &h, &c, &hp, 100, 1, 30, 60, 60);
+        CHECK(Near(g, 15, 0.1f), "hers silent: %.3f", g);
+        c.r302 = 0, c.aura = 1, hp = 20;
+        BothStart(&s, &h, &c, &hp, 100, 60, 0);
+        CHECK(Both(&s, &h, &c, &hp, 100, 3, 30, 60, 60) == 0, "an aura: nobody heals");
+        c.aura = 0, hp = 99;
+        BothStart(&s, &h, &c, &hp, 100, 60, 0);
+        Both(&s, &h, &c, &hp, 100, 3, 30, 60, 60);
+        CHECK(hp == 100, "full: %.4f", hp);
+        c.delay = 30, hp = 40;
+        BothStart(&s, &h, &c, &hp, 100, 60, 1);
+        Both(&s, &h, &c, &hp, 100, 1, 60, 60, 30.5);
+        g = Both(&s, &h, &c, &hp, 100, 1, 60, 60, 29);
+        CHECK(Near(g, 5 * 29.0f / 60, 0.05f), "our wait the longer one: hers alone, %.3f", g);
+        // a drink in between is nobody's regeneration: it stays whole and takes nothing away
+        c.delay = 60, hp = 20;
+        BothStart(&s, &h, &c, &hp, 100, 60, 0);
+        g = Both(&s, &h, &c, &hp, 100, 1, 30, 60, 30);
+        hp += 25, h.gain += 25;
+        g += Both(&s, &h, &c, &hp, 100, 1, 30, 60, 30);
+        CHECK(Near(g, 15, 0.1f) && Near(hp, 60, 0.1f), "a drink: %.3f, %.3f", g, hp);
+        // why the way of the game's heal: past it her guard puts the rise back inside her wait
+        c.direct = 1, hp = 60;
+        BothStart(&s, &h, &c, &hp, 100, 60, 1);
+        g = Both(&s, &h, &c, &hp, 100, 1, 30, 60, 58);
+        CHECK(g < 0.01f && h.undone > 1000, "a direct rise is put back: %.3f, %d", g, h.undone);
+    }
+    CHECK(RgTopUp(1, 0, 100, 1) == 1 && RgTopUp(1, -5, 100, 1) == 1 && RgTopUp(1, 50, 100, 1) == 1 && RgTopUp(0.5f, 0.2f, 100, 1) == 0.3f && RgTopUp(0.1f, 0.2f, 100, 1) == 0,
+          "the difference, never below 0");
+}
+
 int main(void)
 {
     TestParse();
@@ -285,6 +415,7 @@ int main(void)
     TestDelay();
     TestGates();
     TestWho();
+    TestTopUp();  // v3.102.0 PEC
     TestRun();
     printf("regen_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

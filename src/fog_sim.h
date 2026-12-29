@@ -227,13 +227,13 @@ static float FogStepLuma(const FogPlanT *p, unsigned rgb, float wall)
 }
 
 // ---------------------------------------------------------------- the colour
-// the world tints (PROPOSAL P5): by gGame.stage [0xFD5A90]. 1 / 0x0A are Room 302 (no fog in its first-person play, D12:
+// the world tints (PROPOSAL P5): by gGame.stage [0xFD5A90]. 1 / 0x0A are Room 302 (no fog in its first-person play, D12; v3.102.0 SC302: its cutscenes with In Cutscenes On:
 // the tint is never drawn there; kept for completeness), 2 Subway, 3 Forest, 4 Water Prison, 5 Building, 6 Apartment,
 // 7 Hospital; any other stage (8 and up: not mapped yet) neutral grey.
 static unsigned FogWorldRgb(unsigned stage)
 {
     switch (stage) {
-    case 1: case 0x0A: return 0x6E6E6Eu;  // Room 302: almost none (never drawn: D12)
+    case 1: case 0x0A: return 0x6E6E6Eu;  // Room 302: almost none (its cutscenes only: D12, v3.102.0 SC302)
     case 2: return 0x5A4A38u;             // Subway: dirty brown
     case 3: return 0x8A9686u;             // Forest: pale grey-green
     case 4: return 0x6E7A70u;             // Water Prison: grey-green
@@ -1121,6 +1121,22 @@ static __forceinline float FogRayHide(const FogGroundT *g, const FogRayT *r, flo
 #define FOG_CUT_TOP_K 0.75f           // a lighter fog in cut-scenes
 // the phase the gate is asked with (FogGate): a cut-scene reads as play when In Cutscenes is On
 static int FogCutPhase(int cutOn, int phase) { return cutOn && phase == 1 ? 0 : phase; }
+// v3.102.0 SC302: Room 302 has no fog in its first-person view (D12), but that rule also took its cutscenes, whatever In Cutscenes said. A shot from
+// outside follows In Cutscenes now as in every room. Still first person: a camera the game sets itself (the way to a peephole, codeCam) and one
+// at the player's place, at: a head's width beside it (level distance; the player is 170 tall). A place that is no number counts as first person
+#define FOG_EYES_R 60.0f
+static int FogEyesShot(int codeCam, const float eye[3], const float at[3])
+{
+    const float x = eye[0] - at[0], z = eye[2] - at[2];
+    return codeCam || !(x * x + z * z > FOG_EYES_R * FOG_EYES_R);
+}
+// FogGate's room302; was: the last picture's, kept while an overlay stands (phase 2: the fog of the scene behind it stands too)
+static int FogR302Step(int was, int room302, int phase, int cutOn, int eyes)
+{
+    if (!room302) return 0;
+    if (phase == 2) return was;
+    return !(phase == 1 && cutOn && !eyes);
+}
 // the cut-scene blend t, 0..1: towards 1 in a cut-scene drawn with fog, towards 0 otherwise (dt clamped as FogEase)
 static float FogCutEase(float t, int inCut, float dt)
 {

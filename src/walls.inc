@@ -226,7 +226,7 @@ static void StwFrame(void *dev, const BYTE *cam, const float *m)  // m: world ->
         dt = hz > 0 ? (float)((double)(now - g_stwT) / (double)hz) : 0.0f;
         g_stwT = now;
         if (blocked) ++g_stwRoomFrames;
-        if ((DWORD)(g_fxFrame - g_stwF.on) > 5u) ShowForget(&g_stwShow);  // the view was away
+        if ((DWORD)(g_fxFrame - g_stwF.on) > 5u && g_fxEndPhase != 2) ShowForget(&g_stwShow);  // the view was away (v3.102.0 FLICK: behind a menu's photo it was not: an opened wall stays open)
         g_stwF.on = g_fxFrame;
     }
     g_stwF.vp[0] = (float)vp.x, g_stwF.vp[1] = (float)vp.y, g_stwF.vp[2] = (float)vp.w, g_stwF.vp[3] = (float)vp.h;

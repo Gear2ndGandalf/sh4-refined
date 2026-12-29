@@ -1,4 +1,4 @@
-SH4 Refined v3.101.1 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.102.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -23,6 +23,17 @@ shortcut, custom\, Tools\, data\, logs\). Nothing of yours is deleted or replace
 SH4Refined\data\install\layout.txt.
 If you have a newer SH4 Texture Studio or Content Manager installed than this package carries, the installer keeps yours;
 add -ReplaceTools to force this package's version (your data is never touched either way).
+
+PLAYABLE EILEEN (optional, a separate mod that is not in this package)
+If you have its zip (Playable-Eileen-v....zip), put it beside the unpacked SH4 Refined folder, unopened, and run
+Install SH4 Refined.cmd as usual. It asks "Install it too?"; answer y and it goes in right after SH4 Refined. If
+something is wrong with the zip, or its part of the installation fails, SH4 Refined is installed all the same and the
+window says what happened. An update works the same way: put the newer zip there and run the installer again.
+Her sharper skins need texture replacement (Pack=1 under [Textures] in SH4Refined\SH4Refined.ini). A new install has it
+on by itself; if your settings have it off, the installer asks. Removing her leaves it on: without pictures it does
+nothing, and you can set Pack=0 again with the game closed.
+To remove it: the uninstaller of SH4 Refined asks "Remove Playable Eileen too?". Answer n and it stays in the game.
+Without questions: Install SH4 Refined.cmd -WithEileen, or -NoEileen to leave it out.
 
 By hand instead: copy everything inside files\"Game folder files" into the Silent Hill 4 folder (the one with
 SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from files\"Optional - Renderer (dgVoodoo2)". Copy its
@@ -65,7 +76,7 @@ The same hash means your copy is identical to the published one. It cannot prove
 prove where a file came from without a signature. The source and the other versions are on the releases page:
 https://github.com/Gear2ndGandalf/sh4-refined/releases
 
-winmm.dll md5: DDE28D64AF166B4963BAED6A4D8CF8D2
+winmm.dll md5: 5D8724F3E5EA184E280E6975A8992811
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

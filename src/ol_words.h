@@ -604,7 +604,7 @@
 #define OLW_SOUND_SFX_VOLUME_L                       "SFX Volume"  /* Sound / SFX Volume */
 #define OLW_SOUND_SFX_VOLUME_D                       "Sound effects volume."  /* Sound / SFX Volume */
 #define OLW_SOUND_VOICE_VOLUME_L                     "Voice Volume"  /* Sound / Voice Volume */
-#define OLW_SOUND_VOICE_VOLUME_D                     "Voices, talks and radio in play. Not cut-scenes."  /* Sound / Voice Volume */
+#define OLW_SOUND_VOICE_VOLUME_D                     "Voices, radio and cutscenes with all their sound."  /* Sound / Voice Volume */
 #define OLW_SOUND_VOICE_VOLUME_VD_100                "100 %: voices as the game plays them."  /* Sound / Voice Volume / 100 % */
 #define OLW_SOUND_ROOM_REVERB_L                      "Room Reverb"  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_D                      "The game's own room echo, off in the PC port."  /* Sound / Room Reverb */
@@ -773,9 +773,9 @@
 #define OLW_SETUP_VISION_COOLDOWN_V_60_S             "60 s"  /* Effects > Environment / Vision Cooldown */
 #define OLW_SETUP_VISION_COOLDOWN_VD_60_S            "60 s: from when the vision ends."  /* Effects > Environment / Vision Cooldown / 60 s */
 #define OLW_SETUP_CUTSCENE_FILTER_L                  "Cutscene Filter"  /* Effects > Environment / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_D                  "Filter and Bloom in cutscenes too."  /* Effects > Environment / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_D                  "Filter, grain, lens and Bloom in cutscenes too."  /* Effects > Environment / Cutscene Filter */
 #define OLW_SETUP_CUTSCENE_FILTER_V_OFF              "Off"  /* Effects > Environment / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_VD_OFF             "Off: only in play."  /* Effects > Environment / Cutscene Filter / Off */
+#define OLW_SETUP_CUTSCENE_FILTER_VD_OFF             "Off: only in play. Darkness shows in both."  /* Effects > Environment / Cutscene Filter / Off */
 #define OLW_SETUP_CUTSCENE_FILTER_V_ON               "On"  /* Effects > Environment / Cutscene Filter */
 #define OLW_SETUP_CUTSCENE_FILTER_VD_ON              "On: also in cutscenes."  /* Effects > Environment / Cutscene Filter / On */
 #define OLW_SETUP_PREVIEW_L                          "Preview"  /* Effects > Environment / Preview */

@@ -33,4 +33,21 @@ static const SndIdRange kSndVoiceStreams[] = {  // sorted, no overlap (test\soun
 };
 #define SND_VOICE_STREAMS_N ((int)(sizeof kSndVoiceStreams / sizeof kSndVoiceStreams[0]))
 
+// v3.102.0 VOX: a CUTSCENE's one track follows Voice Volume as a whole, music and noises with it (the user, 2026-12-28), and no
+// longer Music Volume (sndscene.inc). Every cutscene, also one without subtitles: no lines does not mean no voices (scenes 83 and
+// 86, film 10), and two cutscenes in a row must not jump in loudness.
+//   full scenes: an entry of the world's own pack, the game's sound numbers below 10000 = stream ids from 20000 up (only a scene
+//   asks for one); the talks in the rooms: the rows of the game's table 0x650A90, all of them bgm.sh4 entries (the game's 30000 +
+//   the entry). test\scenevoice_test.c compares both with the stock exe's tables.
+#define SND_WORLD_PACKS 20000  // stream ids from here up: a world's own pack (SoundGetDemoBankOffset 0x40C300)
+static const SndIdRange kSndSceneTalks[] = {  // bgm.sh4 entries, sorted, no overlap
+    { 191, 193 }, { 195, 196 }, { 198, 202 }, { 204, 209 }, { 211, 212 }, { 258, 258 },
+};
+#define SND_SCENE_TALKS_N ((int)(sizeof kSndSceneTalks / sizeof kSndSceneTalks[0]))
+// The films movie\m_NN.pac, by number: 1 = Voice Volume. 2 .. 5 (the endings) have subtitled speech. The others were judged by a
+// spectrogram, nobody listened: 0, 10 and 13 show voices without subtitles; 7, 8, 9, 11 and 12 show noises and go with the
+// cutscenes; 1 and 6 (the credits) show music alone and stay with Music Volume.
+#define SND_FILMS 14
+static const unsigned char kSndFilmVoice[SND_FILMS] = { 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1 };
+
 #endif

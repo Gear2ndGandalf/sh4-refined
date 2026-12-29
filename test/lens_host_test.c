@@ -384,6 +384,38 @@ static void TestFrames(void)
     CK(g_draws, "in a cutscene");
     g_fx[FX_CUT] = 1, Frame(16);
     CK(!g_draws, "a cutscene with Cutscene Filter Off");
+    // v3.102.0 SC302: Room 302 (stage 1 and 0x0A): its cutscenes follow the row as every other; its own looks (window, peephole, door viewer, hole) are play
+    {
+        static const DWORD kLook[] = { 0x69843C, 0x698468, 0x61B6B8, 0x61B86C, 0x61B790 };
+        static DWORD node[3], inst[1];
+        int st, k, f;
+        for (st = 1; st <= 10; st += 9) {
+            D(0xFD5A90) = st, D(0xFD5C20) = 1;
+            for (f = 0; f < FXF_N; ++f) {  // every Filter: the same gate
+                g_fx[FX_FILTER] = f;
+                g_fx[FX_CUT] = 0; CK(!FxCutOff(), "stage %d filter %d: On", st, f);
+                g_fx[FX_CUT] = 1; CK(FxCutOff(), "stage %d filter %d: Off", st, f);
+            }
+            g_fx[FX_FILTER] = 0;
+            g_fx[FX_CUT] = 0, Frame(16); CK(g_draws, "stage %d: a cutscene, On", st);
+            g_fx[FX_CUT] = 1, Frame(16); CK(!g_draws, "stage %d: a cutscene, Off", st);
+            D(0xFD5BE8) = 1, Frame(16); CK(!!g_draws == (st == 1), "stage %d: a peephole, Off", st); D(0xFD5BE8) = 0;
+            node[2] = (DWORD)(ULONG_PTR)inst, D(0xFD1990) = (DWORD)(ULONG_PTR)node;
+            for (k = 0; k < 5; ++k) { inst[0] = kLook[k], Frame(16); CK(!!g_draws == (st == 1), "stage %d: look %06lX, Off", st, kLook[k]); }
+            inst[0] = 0x61CBF4, Frame(16); CK(!g_draws, "stage %d: no look: The hole is blocked", st);
+            D(0xFD1990) = 0;
+            // the fog's side of it: the game's memory as FogFrame reads it
+            g_fogCutscenes = 1, FL(0x10A0F60) = 0, FL(0x10A0F68) = 0, FL(0xFD5AF0) = 500, FL(0xFD5AF8) = 0, *(short *)0x10775C8 = 0;
+            CK(!FogR302Now(DofIsRoom302(st), 1), "stage %d: a cutscene from outside has fog", st);
+            CK(!FogR302Now(DofIsRoom302(st), 2), "stage %d: its pause keeps it", st);
+            CK(FogR302Now(DofIsRoom302(st), 0) && FogR302Now(DofIsRoom302(st), 2), "stage %d: play has none, nor its pause", st);
+            *(short *)0x10775C8 = 1; CK(FogR302Now(DofIsRoom302(st), 1), "stage %d: the way to a peephole", st); *(short *)0x10775C8 = 0;
+            FL(0xFD5AF0) = 20; CK(FogR302Now(DofIsRoom302(st), 1), "stage %d: through the eyes", st);
+            FL(0xFD5AF0) = 500, g_fogCutscenes = 0; CK(FogR302Now(DofIsRoom302(st), 1), "stage %d: In Cutscenes Off", st);
+        }
+        CK(!FogR302Now(DofIsRoom302(5), 0), "another room");
+        D(0xFD5A90) = 5, FL(0xFD5AF0) = 0, D(0xFD5C20) = 1;
+    }
     g_fx[FX_CUT] = 0, D(0xFD5C20) = 0;
     g_fx[FX_FILTER] = FXF_GHOST, Frame(16);
     CK(!g_draws, "not in Spirit Vision");

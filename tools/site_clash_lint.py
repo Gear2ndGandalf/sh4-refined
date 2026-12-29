@@ -37,6 +37,8 @@ ALLOW = {
                                              {'Init': r'EnemiesInstall\(\);.*PoolsInstall\(\);'}),
     (0x52DCC6, 0x52DF78, 'R3InstallLook'): ('one feature: R3LookSiteState asks whose bytes are there, R3InstallLook writes them',
                                             {'R3LookSiteState': r'kR3LookSites'}),
+    (0x55C794, 0x55C798, 'McSizeHook'): ('v3.102.0: never both: HyNativeInstall only without Playable Eileen, McSizeHook (it chains her call) only with her',
+                                         {'HyNativeInstall': r'if \(g_hyNativeTried \|\| g_r3Pe\) return 0;', 'McSizeHook': r'if \(!g_r3Pe \|\| g_mcSizeBad\) return 0;'}),
     (0x564210, 0x564214, 'SaveBanksInstall'): ('only called, not patched: our own hook there is accepted before the stock check',
                                                {'SaveBanksInstall': EMOUR}),
     (0x565CB0, 0x565CB7, 'ExtraInstall'): ('only called, not patched: our own hook there is accepted before the stock check',

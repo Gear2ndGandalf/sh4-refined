@@ -80,37 +80,52 @@ static float RgDt(int rate)
 }
 
 // ---------------------------------------------------------------- who heals (regen.inc RgWho)
-enum { RGW_NA, RGW_OFF, RGW_HENRY, RGW_EILEEN, RGW_PE, RGW_LEGACY, RGW_N };
+enum { RGW_NA, RGW_OFF, RGW_HENRY, RGW_EILEEN, RGW_PE, RGW_LEGACY, RGW_TOPUP, RGW_N };  // v3.102.0 PEC: + RGW_TOPUP
 static const char *const kRgWhoName[RGW_N] = {
     "nobody (Refined's regeneration is not installed)", "nobody (Regeneration Off)", "SH4 Refined (Henry)",
     "SH4 Refined (Eileen: Playable Eileen's own regeneration is off)",
-    "Playable Eileen's own regeneration (Refined's row grey, Off)",
-    "Playable Eileen (before v1.23.2: no SH4PE_RegenActive; the row is its ini front end, Refined does not heal)" };
+    "Playable Eileen's own regeneration (Refined's is Off)",
+    "Playable Eileen (before v1.23.2: no SH4PE_RegenActive; the row is its ini front end, Refined does not heal)",
+    "SH4 Refined on top of Playable Eileen's own (the chosen speed in all)" };
 // pe: dsound.dll with SH4PE_Patches is loaded; hasActive / active: SH4PE_RegenActive exported / its value; hasEnabled /
 // enabled: SH4PE_Enabled exported / its value (1 = Eileen); ready: Refined's regeneration is installed
 static int RgWho(int ready, int level, int pe, int hasActive, int active, int hasEnabled, int enabled)
 {
     if (pe && !hasActive) return RGW_LEGACY;
-    if (pe && active) return RGW_PE;
+    if (pe && active) return ready && level > 0 ? RGW_TOPUP : RGW_PE;  // v3.102.0 PEC: a chosen speed tops hers up (was: hers alone)
     if (!ready) return RGW_NA;
     if (level <= 0) return RGW_OFF;
     return pe && hasEnabled && enabled ? RGW_EILEEN : RGW_HENRY;
 }
-// the row's mode: 0 Refined's own (its value, its ini key), 1 grey Off (PE's own heals), 2 PE's ini front end (v3.46)
+// the row's mode: 0 Refined's own (its value, its ini key), 1 the same with PE's own healing beside it (Off = hers alone, and the line says so;
+// v3.102.0 PEC, was grey Off), 2 PE's ini front end (v3.46)
 enum { RGR_OWN, RGR_PE, RGR_LEGACY };
 static int RgRowMode(int pe, int hasActive, int active)
 {
     if (pe && !hasActive) return RGR_LEGACY;
     return pe && active ? RGR_PE : RGR_OWN;
 }
-// Life Steal's heal: 1 = through the game's own heal path (0x534B98's target: Playable Eileen's RegenHealAmt), because
+// Life Steal's heal (v3.102.0 PEC: and the top-up): 1 = through the game's own heal path (0x534B98's target: Playable Eileen's RegenHealAmt), because
 // PE's BlockOtherRegen acts now and would put a direct rise back inside its wait; 0 = 0x52D1D0 directly
 static int RgStealViaGame(int pe, int hasActive, int active) { return pe && (!hasActive || active); }
 
+// v3.102.0 PEC: on top of PE's own: what is missing to the chosen speed. Hers is not worked out from her ini (her limits changed from version to
+// version, and her wait and her guards are her own): it is the rise of the health since our last heal. She heals once in every pass of the game's
+// loop, right behind our tick, so the rise of one tick is hers of that tick, and the two together make the chosen speed; hers alone when it is as fast.
+// A bigger rise (a drink, a kit, Life Steal, a set value) is not hers and takes nothing away. RG_HERS_MAX: the fastest she ever could, 50 % a minute
+#define RG_HERS_MAX 50.0f
+static float RgTopUp(float want, float rise, float mx, float dt)
+{
+    const float most = mx * RG_HERS_MAX / 6000.0f * dt * 1.5f;
+    if (!(rise > 0.0f) || rise > most) return want;
+    return want > rise ? want - rise : 0.0f;
+}
+
 // ---------------------------------------------------------------- the tick
-enum { RGS_OFF, RGS_HEAL, RGS_FULL, RGS_WAIT, RGS_AURA, RGS_R302, RGS_BUSY, RGS_DEAD, RGS_PAUSED, RGS_RESET, RGS_N };
+enum { RGS_OFF, RGS_HEAL, RGS_FULL, RGS_WAIT, RGS_AURA, RGS_R302, RGS_BUSY, RGS_DEAD, RGS_PAUSED, RGS_RESET, RGS_HERS, RGS_N };  // v3.102.0 PEC: + RGS_HERS
 static const char *const kRgStateName[RGS_N] = { "off", "healing", "full", "hurt", "near a ghost aura",
-                                                 "Room 302's own heal", "busy", "no health", "paused", "a door or load" };
+                                                 "Room 302's own heal", "busy", "no health", "paused", "a door or load",
+                                                 "Playable Eileen's own is as fast" };
 typedef struct {
     double clock;      // gameplay seconds (unpaused ticks with a valid sample)
     double hurtAt;     // clock at the last HP loss
@@ -129,6 +144,7 @@ typedef struct {
     float dt;          // this tick's seconds (RgDt)
     float perSec;      // HP a second Refined may heal now (0 = Refined does not heal: Off, PE's own, older PE)
     float delay;       // RegenDelay seconds
+    int topUp;         // v3.102.0 PEC: PE's own heals too: only what is missing to perSec
 } RgIn;
 static void RgReset(RgState *s)
 {
@@ -174,8 +190,9 @@ static float RgStep(RgState *s, const RgIn *in, int *state, float *lost)
     else if (!(hp < mx)) *state = RGS_FULL;
     else {
         add = in->perSec * dt;
+        if (in->topUp) add = RgTopUp(add, delta, mx, dt);  // v3.102.0 PEC
         if (hp + add > mx) add = mx - hp;
-        *state = add > 0.0f ? RGS_HEAL : RGS_FULL;
+        *state = add > 0.0f ? RGS_HEAL : in->topUp ? RGS_HERS : RGS_FULL;
         if (!(add > 0.0f)) add = 0.0f;
     }
     s->lastHp = hp + add;

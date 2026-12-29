@@ -2,3 +2,4 @@
 #   retired KEY why it is gone
 #   renamed OLD NEW                  (a key should never be renamed; only to mend a mistake before a release)
 #   reworded KEY<tab>new English     (a notice whose words changed: the key and the old translations stay)
+retired TEXT_PLAYABLE_EILEEN_S_OWN_REGENERATION_HEALS_HER_NOW v3.102.0: the row is no longer grey with Playable Eileen; its Off line has a key of its own

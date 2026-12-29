@@ -68,15 +68,16 @@ static struct {
     const BYTE *model[2];
     DWORD room, sig;
     int got, wait, said;                  // which models are copied (bits); pictures since the first; its line is logged
-    LONG frame, passed;                   // the picture the list below is of; the last one in which our call at 0x4EF760 ran ...
-    int phase, skip;                      // ... and the game's phase then; pictures to go the old way after a refusal
+    LONG frame, passed, due;              // the picture the list below is of; the last one in which our call at 0x4EF760 ran; v3.102.0 FLICK: one that waits for it (-1: none)
+    int miss, skip;                       // v3.102.0 FLICK: it waited in vain; pictures to go the old way after a refusal
     int n, figs, camera, left;            // left: parts that could not be written down
     float cam[4][4];
     Viewport8 vp;
-} g_lpa = { NULL, { NULL, NULL }, 0, 0, 0, 0, 0, -1, -9 };
+} g_lpa = { NULL, { NULL, NULL }, 0, 0, 0, 0, 0, -1, -9, -1 };
 static LpaPart g_lpaPart[LPA_PARTS];
 static __declspec(align(16)) LpaFig g_lpaFig[LPA_FIGS];
-static struct { void *dev, *map; DWORD vs, vsVol, ps; float *v; unsigned short *ix; void *vb, *ib; int noBuf; } g_lpaRes;  // vb, ib: v3.93.1 PASS: the volume's, dynamic; noBuf: this device gives none
+static struct { void *dev, *map; DWORD vs, vsVol, ps; float *v; unsigned short *ix; void *vb, *ib; int noBuf; void *left; DWORD psLift; int noLift; } g_lpaRes;  // vb, ib: v3.93.1 PASS: the volume's, dynamic; noBuf: this device gives none; v3.102.0 NITE: left, psLift, noLift: the same for the lift
+static float g_lpaLift = LP_LIFT_DEF;     // v3.102.0 NITE: hidden [ScreenEffects] LanternLift
 static struct { int pictures, parts, draws, tris, sides, facets, figs, pieces; double ms, msMax; } g_lpaSt;  // this room's
 
 static const DWORD kLpaPs[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
@@ -86,6 +87,17 @@ static const DWORD kLpaPs[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
     I_MUL, D_R(0), S_R(0), S_C(0),                  // the lantern's colour
     I_MUL, D_R(1), S_T(0), 0x90E40000u,             // the part's picture x v0 (white, the corner's own alpha)
     I_MUL, D_R(0), S_R(0), S_R(1), PS_END };
+// v3.102.0 NITE: the same with the picture's dark values lifted (lantern_pass_sim.h LpLift). The lantern's colour comes in v0; stage 1 holds LpMapLeft. Eight
+// instructions, all there are; no 1-x: GOG's translator does not know it (post_sim.h PsLint)
+static const DWORD kLpaPsLift[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
+    I_SUB, D_R(0) | D_SAT, S_T(1), S_T(2),          // 1 - d^2 / r^2; alpha 1
+    I_MUL, D_R(0), S_R(0), S_R(0),
+    I_MUL, D_R(0), S_R(0), S_T(0),                  // x the part's picture
+    I_MUL, D_R(0), S_R(0), 0x90E40000u,             // x the lantern's colour, the corner's own alpha
+    I_SUB, D_R(1) | D_SAT, S_C(1), S_T(0),          // how far the picture lies below the knee; alpha 0
+    I_MUL, D_R(1) | D_X4, S_R(1), S_R(1),
+    I_MUL, D_R(1) | D_X4, S_R(1), S_C(0),
+    I_MAD, D_R(0), S_R(0), S_R(1), S_R(0), PS_END };
 #define LPA_CC(n, s) DS_T_SRC(2, n, s)
 #define LPA_POS(c, o) DS_DP4, DS_RD(0, DS_MX), DS_V(0, DS_XYZW), LPA_CC(c, DS_XYZW), DS_DP4, DS_RD(0, DS_MY), DS_V(0, DS_XYZW), LPA_CC((c) + 1, DS_XYZW), \
     DS_DP4, DS_RD(0, DS_MZ), DS_V(0, DS_XYZW), LPA_CC((c) + 2, DS_XYZW), DS_DP4, DS_RD(0, DS_MW), DS_V(0, DS_XYZW), LPA_CC((c) + 3, DS_XYZW)
@@ -98,7 +110,7 @@ static const DWORD kLpaVs[] = { 0xFFFE0101u, LPA_AXIS(DS_MX, 0), LPA_AXIS(DS_MY,
     6 /*RCP*/, DS_RD(2, DS_MX), DS_R(0, DS_W), 5 /*MUL*/, DS_RD(2, DS_MX), DS_R(2, DS_X), LPA_CC(4, DS_Y), 2 /*ADD*/, DS_RD(2, DS_MX), DS_R(2, DS_X), LPA_CC(4, DS_X),
     DS_MAX, DS_RD(2, DS_MX), DS_R(2, DS_X), LPA_CC(0, DS_W), DS_MIN, DS_T_DST(4, 1, DS_MX), DS_R(2, DS_X), LPA_CC(1, DS_W),
     DS_MOV, DS_T_DST(6, 0, DS_MALL), DS_V(2, DS_XYZW), DS_MOV, DS_T_DST(6, 1, DS_MALL), DS_R(1, 0xF8 /*xzww*/), DS_MOV, DS_T_DST(6, 2, DS_MALL), DS_R(1, 0xFD /*ywww*/),
-    DS_MOV, DS_OD0(DS_MXYZ), LPA_CC(LPA_C + 3, DS_X), DS_MOV, DS_OD0(DS_MW), DS_V(1, DS_W), DS_MOV, DS_T_DST(4, 0, DS_MALL), DS_R(0, DS_XYZW), 0x0000FFFFu };
+    DS_MOV, DS_OD0(DS_MXYZ), LPA_CC(LPA_C + 3, DS_XYZW) /* v3.102.0 NITE: a colour (was .x) */, DS_MOV, DS_OD0(DS_MW), DS_V(1, DS_W), DS_MOV, DS_T_DST(4, 0, DS_MALL), DS_R(0, DS_XYZW), 0x0000FFFFu };
 static const DWORD kLpaVsVol[] = { 0xFFFE0101u, LPA_POS(LPA_C, 0), DS_MOV, DS_OD0(DS_MALL), LPA_CC(LPA_C + 4, DS_XYZW), DS_MOV, DS_T_DST(4, 0, DS_MALL), DS_R(0, DS_XYZW), 0x0000FFFFu };
 static const DWORD kLpaDecl[] = { 0x20000000, 0x40020000, 0x40040001, 0x40010002, 0xFFFFFFFF }, kLpaDeclVol[] = { 0x20000000, 0x40020000, 0xFFFFFFFF };
 
@@ -250,6 +262,14 @@ static void LpaBufDrop(void)  // v3.93.1 PASS: they are DEFAULT: a Reset fails w
     }
 }
 static void LsDrop(void *dev);
+static void LpaLiftDrop(void *dev)  // v3.102.0 NITE; dev NULL: their device is gone
+{
+    void *const left = g_lpaRes.left;
+    const DWORD ps = g_lpaRes.psLift;
+    g_lpaRes.left = NULL, g_lpaRes.psLift = 0, g_lpaRes.noLift = 0;
+    if (dev && left) ((Release_t)VT(left, VT_RELEASE))(left);
+    if (dev && ps) ((SpSetDW_t)VT(dev, LPAV_DELETEPS))(dev, ps);
+}
 static void LpaDevDrop(void *dev)  // before a Reset, and when the pass goes out: nothing of ours stays with the device
 {
     const DWORD vs[2] = { g_lpaRes.vs, g_lpaRes.vsVol }, ps = g_lpaRes.ps;
@@ -259,6 +279,7 @@ static void LpaDevDrop(void *dev)  // before a Reset, and when the pass goes out
     LpaBufDrop(), g_lpaRes.noBuf = 0;
     g_lpaRes.dev = g_lpaRes.map = NULL, g_lpaRes.vs = g_lpaRes.vsVol = g_lpaRes.ps = 0;
     LsDrop(same ? dev : NULL);  // v3.95.1 SOFT
+    LpaLiftDrop(same ? dev : NULL);  // v3.102.0 NITE
     if (!same) return;  // (a new device: the old one took them along)
     if (map) ((Release_t)VT(map, VT_RELEASE))(map);
     if (vs[0]) ((SpSetDW_t)VT(dev, DRKV_DELETEVS))(dev, vs[0]);
@@ -296,6 +317,34 @@ static void LpaFail(const char *what)  // refused, but nothing broken: the old w
     if (++g_lpaBad >= LPA_BADMAX) LpaDie(what);
     else if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: %s (%d of %d): lit the old way for a second", what, g_lpaBad, LPA_BADMAX);
 }
+// v3.102.0 NITE: how much the lantern lifts the pictures' dark values in this picture. Spirit Vision, Memo Sketch and Otherworld Rust draw lines from the
+// picture's own steps of light: they get the picture they had. (Thermal, Infrared, Night Vision and Night Mono: no darkness there and so no lantern.)
+static float LpaLiftNow(void)
+{
+    const LONG f = g_fx[FX_FILTER];
+    return g_lpaRes.psLift && g_lpaRes.left && f != FXF_GHOST && f != FXF_SKETCH && f != FXF_RUST
+               ? LpLiftIn(g_lpaLift, *(volatile int *)0xFD5A90, *(volatile int *)0xFD5A90 == 1 ? ((int(__cdecl *)(void))0x4F6EB0)() : 0)  // RoomGetVariant: reads only
+               : 0.0f;
+}
+static void LpaLiftMake(void *dev)  // refused: the light as it was, one line in the log
+{
+    struct { int pitch; BYTE *bits; } lr;
+    HRESULT hr;
+    int x, y;
+    if (!(g_lpaLift > 0.0f) || g_lpaRes.psLift || g_lpaRes.noLift) return;
+    if (FAILED(hr = ((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, LP_MAP, LP_MAP, 1, 0, 21, 1 /*MANAGED*/, &g_lpaRes.left)) || !g_lpaRes.left) { g_lpaRes.left = NULL; goto no; }
+    if (FAILED(hr = ((SpLock_t)VT(g_lpaRes.left, 16))(g_lpaRes.left, 0, &lr, NULL, 0))) goto no;
+    for (y = 0; y < LP_MAP; ++y)
+        for (x = 0; x < LP_MAP; ++x) ((DWORD *)(lr.bits + y * lr.pitch))[x] = LpMapLeft(x, y);
+    ((SpUnlock_t)VT(g_lpaRes.left, 17))(g_lpaRes.left, 0);
+    if (FAILED(hr = ((FxCreatePs_t)VT(dev, FXV_CREATEPS))(dev, kLpaPsLift, &g_lpaRes.psLift))) { g_lpaRes.psLift = 0; goto no; }
+    return;
+no:
+    LpaLiftDrop(dev);
+    if (DrkLost(dev)) return;  // (it comes back)
+    g_lpaRes.noLift = 1;
+    if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: the shader for dark pictures was refused (%08lX): painted shadows stay as dark as before", hr);
+}
 static int LpaMake(void *dev)
 {
     struct { int pitch; BYTE *bits; } lr;
@@ -303,7 +352,7 @@ static int LpaMake(void *dev)
     void *ds = NULL;
     HRESULT hr;
     int x, y;
-    if (g_lpaRes.dev == dev && g_lpaRes.map) return 1;
+    if (g_lpaRes.dev == dev && g_lpaRes.map) return LpaLiftMake(dev), 1;
     LpaDevDrop(NULL);
     if (!g_lpaRes.v && !(g_lpaRes.v = (float *)malloc(12 * LP_VB))) return LpaDie("no memory for the volumes"), 0;
     if (!g_lpaRes.ix && !(g_lpaRes.ix = (unsigned short *)malloc(2 * LP_IB))) return LpaDie("no memory for the volumes"), 0;
@@ -325,6 +374,7 @@ static int LpaMake(void *dev)
     if (FAILED(hr = ((DrkCreate_t)VT(dev, DRKV_CREATEVS))(dev, kLpaDecl, kLpaVs, &g_lpaRes.vs, 0))) { g_lpaRes.vs = 0, LpaNo(hr, "CreateVertexShader", "the light"); goto no; }
     if (FAILED(hr = ((DrkCreate_t)VT(dev, DRKV_CREATEVS))(dev, kLpaDeclVol, kLpaVsVol, &g_lpaRes.vsVol, 0))) { g_lpaRes.vsVol = 0, LpaNo(hr, "CreateVertexShader", "the volume"); goto no; }
     if (FAILED(hr = ((FxCreatePs_t)VT(dev, FXV_CREATEPS))(dev, kLpaPs, &g_lpaRes.ps))) { g_lpaRes.ps = 0, LpaNo(hr, "CreatePixelShader", "the light"); goto no; }
+    LpaLiftMake(dev);
     return 1;
 no:
     LpaDevDrop(dev);
@@ -348,6 +398,10 @@ static int LpaFrame(void *dev)
     const int phase = *(volatile int *)0xFD5C20;
     LpaListDrop();
     g_lpa.frame = g_fxFrame, g_lpaNo.call = NULL;
+    if (g_lpa.due != -1) {  // v3.102.0 FLICK (never seen)
+        g_lpa.due = -1, g_lpa.miss = 1;
+        if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: the game's shadows did not come in a picture of play: the old way until they do");
+    }
     if (g_lpaOff || !g_lpaIn) return 0;
     if (g_lpa.job && !LpaSameRoom()) LpaRoomDrop();
     LpaRoomStart();
@@ -357,8 +411,13 @@ static int LpaFrame(void *dev)
         if (LogQuota(&g_lpaRoomQ, 200)) Log("lantern: light pass: stage %lX room %lX: its %d triangles could not be made ready: lit the old way here", g_lpa.room >> 16, g_lpa.room & 0xFFFF, g_lpa.job->n);
     }
     if (!DsCarryOk(&g_drkCarry) || !g_lpa.job || g_lpa.wait >= 0 || g_lpa.job->state != 1 || !g_lpa.job->ok) return 0;
-    if (g_lanIn.scene || phase != g_lpa.phase || g_fxFrame - g_lpa.passed > 1) return 0;  // (our call did not come in the picture before: a cutscene, a view of a menu)
+    // v3.102.0 FLICK: does our call come in this picture? It stands in play's list of steps, which the game runs to its end in every picture of phase 0: also in the first
+    // one behind a menu's photo, and in the first living picture of the floating menu (menulive.inc shows phase 0 while it draws). Until v3.101.1 the picture before had to
+    // have had it, and just these two were lit the old way: one picture without shadows. It is not in a cutscene's list, and that one draws on in the picture in which the
+    // scene ends, with phase 0 already. Should the call fail to come all the same, the old rule holds until it has come again
+    if (g_lanIn.scene || phase != 0 || g_fxEndPhase == 1 || (g_lpa.miss && g_fxFrame - g_lpa.passed > 1)) return 0;
     if (DrkLost(dev) || !LpaMake(dev)) return 0;
+    if (g_lpa.passed != g_fxFrame) g_lpa.due = g_fxFrame;
     if (!g_lpa.said) {
         const LpaJob *const j = g_lpa.job;
         g_lpa.said = 1;
@@ -594,6 +653,7 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  //
     memcpy(c, q->c, sizeof c);
     for (i = 0; i < 4; ++i) c[9][i] += LPA_NEARER * c[10][i];
     LpLightRows(q->w, p, g_drkCarry.r, l), l[3][0] = l[3][1] = l[3][2] = 1.0f, l[3][3] = 0.5f;
+    if (LpaLiftNow() > 0.0f) for (i = 0; i < 3; ++i) l[3][i] = g_drkCarry.rgb[i] < 1.0f ? g_drkCarry.rgb[i] : 1.0f;  // v3.102.0 NITE: (kLpaPsLift)
     if (FAILED(hr = ((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, 0, c, 11)) || FAILED(hr = ((DrkConst_t)VT(dev, DRKV_SETVSC))(dev, LPA_C, l, 4))) return LpaNo(hr, "SetVertexShaderConstant", "a part's");
     for (i = 0; i < LPA_NRS; ++i) LpaRs(dev, kLpaPartRs[i], q->rs[i]);
     LpaRs(dev, 55 /*STENCILPASS*/, q->rs[1] ? 1 : 7);
@@ -626,6 +686,7 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  //
 static int LpaDraw(void *dev)  // 0 = the device refused something
 {
     static const float white[4] = { 1, 1, 1, 1 };
+    const float lift = LpaLiftNow();  // v3.102.0 NITE
     float p[3], eye[3], plane[20], c[5][4], pc[2][4];
     LpOut o;
     LpCount n;
@@ -659,12 +720,13 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     LpaRs(dev, 7, 1), LpaRs(dev, 23, 7), LpaRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/), LpaRs(dev, 34, 0);
     LpaRs(dev, 52, 1), LpaRs(dev, 53, 1), LpaRs(dev, 54, 1), LpaRs(dev, 55, 1), LpaRs(dev, 56, 3 /*EQUAL*/), LpaRs(dev, 59, 0xFF);
     if (soft) LpaRs(dev, 168, 7);  // (the alpha there says where the shadows lie)
-    LpaTex(dev, 1, g_lpaRes.map), LpaTex(dev, 2, g_lpaRes.map);
+    LpaTex(dev, 1, lift > 0.0f ? g_lpaRes.left : g_lpaRes.map), LpaTex(dev, 2, g_lpaRes.map);
     for (i = 0; i < 3; ++i) pc[0][i] = g_drkCarry.rgb[i] < 1.0f ? g_drkCarry.rgb[i] : 1.0f;
     pc[0][3] = 1.0f, memcpy(pc[1], white, 16);
+    if (lift > 0.0f) LpLiftConsts(lift, pc);
     if (FAILED(hr = ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, pc, 2))) return LpaNo(hr, "SetPixelShaderConstant", "c0, 2 of them");
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vs))) return LpaNo(hr, "SetVertexShader", "the light's, %lX", g_lpaRes.vs);
-    if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_lpaRes.ps))) return LpaNo(hr, "SetPixelShader", "the light's, %lX", g_lpaRes.ps);
+    if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, lift > 0.0f ? g_lpaRes.psLift : g_lpaRes.ps))) return LpaNo(hr, "SetPixelShader", "the light's, %lX", lift > 0.0f ? g_lpaRes.psLift : g_lpaRes.ps);
     // the last part first, and an opaque one marks its pixels: where two lie in the same place only the one that is seen gets the light, once
     for (i = g_lpa.n - 1; i >= 0; --i) if (!LpaLight(dev, &g_lpaPart[i], p, 0)) return 0;
     if (soft && !LsAdd(dev)) return 0;
@@ -676,7 +738,8 @@ static void LpaPass(void)
     const int owed = LpaOwed();
     LARGE_INTEGER a, z, f;
     int r = -1;
-    g_lpa.passed = g_fxFrame, g_lpa.phase = *(volatile int *)0xFD5C20;
+    g_lpa.passed = g_fxFrame;
+    if (g_lpa.due == g_fxFrame) g_lpa.due = -1, g_lpa.miss = 0;  // v3.102.0 FLICK
     if (!owed || !dev || g_drkFault || !g_drkF.act) return;
     QueryPerformanceCounter(&a);
     __try {
@@ -724,6 +787,12 @@ static int LpaOurs(void)
     const BYTE *const p = (const BYTE *)0x4EF760;
     return p[0] == 0xE8 && *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)LpaAfter - 0x4EF765u;
 }
+static void LpaReadLift(void)  // v3.102.0 NITE: lantern.inc LanReadIni
+{
+    char b[16];
+    GetPrivateProfileStringA("ScreenEffects", "LanternLift", "", b, sizeof b, g_iniPath);
+    g_lpaLift = b[0] ? LpLiftOf((float)atof(b)) : LP_LIFT_DEF;
+}
 static void LpaApply(void)  // lantern.inc LanRowSet: the key, the Lantern row or the Darkness row changed
 {
     const int want = g_lpaOn && !g_lpaOff && !g_lanFault && g_drkLevel != DS_OFF && g_lanStep != LAN_OFF;
@@ -749,5 +818,5 @@ static void LpaApply(void)  // lantern.inc LanRowSet: the key, the Lantern row o
     }
     g_lpaIn = 1, g_lpa.passed = -9, g_lpa.skip = 0;
     g_drkLpFrame = LpaFrame, g_drkLpPart = LpaPartSeen, g_drkLpDrop = LpaReset, g_stwFaded = LpaFaded;
-    if (LogQuota(&g_lpaQ, 20)) Log("lantern: its own light pass is on ([ScreenEffects] LanternPass=1): light per pixel, shadows of walls and figures");
+    if (LogQuota(&g_lpaQ, 20)) Log("lantern: its own light pass is on ([ScreenEffects] LanternPass=1): light per pixel, shadows of walls and figures; dark pictures lifted by %.2f (LanternLift; twice in the nightmare at the start)", g_lpaLift);
 }
