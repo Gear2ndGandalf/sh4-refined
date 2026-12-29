@@ -40,12 +40,13 @@ import layout_data as L  # noqa: E402
 MAX = {'L': 18, 'V': 13, 'D': 52, 'T': 28, 'S': 52}  # label, value, description, title, an added sentence (PLAN section 3)
 # v3.59 TV359: one named value at 14 (Effects > Filter "Thermal Vision"; tools\valbox_check.py: the Effects box takes it at
 # every Menu Font); every other value keeps 13 (gen_layout.py MAX_VALUE_EXC, test\ol_words_test.c MaxFor)
-MAX_EXC = {'OLW_EFFECTS_FILTER_V_THERMAL_VISION': 14,  # v3.59 TV359
+MAX_EXC = {'OLW_RANDO_RANDOM_SOUNDS_V_ENEMIES_AND_WORLD': 17,  # v3.106.0 SFX: the floating menu's word (tools\valbox_check.py)
+           'OLW_EFFECTS_FILTER_V_THERMAL_VISION': 14,  # v3.59 TV359
            'OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION': 14,  # v3.80: the same word on the same page (the same value box)
            'OLW_EFFECTS_FILTER_V_INFRARED_VISION': 15,  # v3.81 L0: Infrared Film is renamed Infrared Vision (a special vision)
            'OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION': 15,
-           'OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY': 15,  # v3.82 FT: the user's word (Fine Tune > Tuning); the Chances box holds item names of 18
-           'OLW_ENEMYSPAWNS_ALL_VICTIMS_D': 78}  # v3.81 L0: the user's wording (names the five story ghosts); G1 gives it room
+           # 'OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY': 15 (gone in v3.106.0),  # v3.82 FT: the user's word (Fine Tune > Tuning); the Chances box holds item names of 18
+           }  # v3.81 L0: the user's wording (names the five story ghosts); G1 gives it room
 # PLAN section 3: delayed settings end with "Next room.". The plan's Randomizer value lines drop it "to stay one line";
 # every one of them still fits 52 with it, so R1 keeps the delay on screen: the _VDT_ / _DT variants (lint-checked)
 TAG = ' Next room.'
@@ -108,6 +109,7 @@ EXTRA = [
     ('OLW_FADEIN_V_VORTEX', 'D', 'Portal: fade in; ghosts rise from a blood portal.'),
     ('OLW_TELEPORT_ON_CD', 'D', 'On: behind the enemy you face, %g seconds apart.'),  # v3.57 OLP1
     ('OLW_RANDO_CT', 'D', "Off: the cheat table's randomizer is on."),
+    ('OLW_RANDO_USED_BY_MOD', 'D', 'Used by another mod.'),  # v3.106.0 SFX: the floating menu's reason, on the Randomizer page
     ('OLW_PP_NOT_FILTER', 'D', 'Not with this Filter.'),
     ('OLW_PP_NOT_SPIRIT', 'D', 'Not with Spirit Vision.'),
     ('OLW_PP_NORESET', 'D', "Not available: the game's reset code is not stock."),
@@ -220,13 +222,13 @@ EXTRA += EXTRA373
 EXTRA374 = [('OLW_T_CHEATS', 'T', 'Cheats'), ('OLW_BACK_MORE_PACKS', 'D', 'Back to More Packs.')]
 EXTRA += EXTRA374
 # v3.78 CH378: the three Chances pages' titles (look.inc draws "Parent > Page"), their Back lines and Enemy Drops' grey reason
-EXTRA378 = [('OLW_T_CHANCES', 'T', 'Chances'), ('OLW_T_ITEM_SPAWNS', 'T', 'Item Spawns'), ('OLW_T_ENEMY_SPAWNS', 'T', 'Enemy Spawns'), ('OLW_T_ENEMY_DROPS', 'T', 'Enemy Drops'), ('OLW_T_FINE_TUNE', 'T', 'Fine Tune'),
-            ('OLW_BACK_CHANCES', 'D', 'Back to Chances.'), ('OLW_BACK_ENEMY_DROPS', 'D', 'Back to Enemy Drops.'),
+EXTRA378 = [('OLW_T_CHANCES', 'T', 'Chances'), ('OLW_T_WORLD_ITEMS', 'T', 'World Items'), ('OLW_T_ENEMY_SPAWNS', 'T', 'Enemy Spawns'), ('OLW_T_ITEM_DROPS', 'T', 'Item Drops'),
+            ('OLW_BACK_CHANCES', 'D', 'Back to Chances.'),
             ('OLW_DROPS_COMMON_GREY', 'D', 'Never dies.')]
 EXTRA += EXTRA378
 # v3.80 L0: titles of the pages the v3.80 layout adds (look.inc draws "Parent > Page"): Chances > Item Rarity (id 23), Effects > Setup
 # (id 20) and the 15 unused ids 22, 24 .. 37 (Back-only shells; no row opens them)
-EXTRA380 = [('OLW_T_ITEM_RARITY', 'T', 'Item Rarity'), ('OLW_T_SETUP', 'T', 'Environment'), ('OLW_T_UNUSED', 'T', 'Unused')]
+EXTRA380 = [('OLW_T_SETUP', 'T', 'Environment'), ('OLW_T_UNUSED', 'T', 'Unused')]
 EXTRA += EXTRA380
 # v3.80 E4: the fog rows' grey reason (Fog Density / Colour / Scatter while Fog is Off, dof.inc FogRowDesc) and Fog's line where the
 # room's depth probe turned the fog off (GAPS_380 G10: 'Not available in this room.')
@@ -240,9 +242,6 @@ EXTRA391DARK = [('OLW_DARK_NOPOST', 'D', 'PostEffects=0 in SH4Refined.ini.'),
 EXTRA += EXTRA391DARK
 EXTRA393LENS = [('OLW_LENS_FIRST', 'D', 'Needs Lens Effect on.')]  # v3.93 LENS: Lens Strength's grey reason
 EXTRA += EXTRA393LENS
-# v3.80 G2: Enemy Drops' Chance grey reason when the picked rarity holds no item (the rows Common / Uncommon / Rare are gone)
-EXTRA380G2 = [('OLW_DROPS_CHANCE_GREY', 'D', 'No item has this rarity.')]
-EXTRA += EXTRA380G2
 # v3.83 FL (E1): Filter Strength's line while one of the six special filters is chosen (locked to Ultra, preview.inc PvFsDesc;
 # replaces OLW_FS_FLOOR_HIGH's use, which stays listed)
 EXTRA383FL = [('OLW_FS_LOCKED_ULTRA', 'D', 'Ultra: locked for this special filter.')]
@@ -268,6 +267,40 @@ EXTRA += EXTRA386U6
 # v3.97.0 OPTIONS: Player > Eileen's Back line (the folder's label and line are layout_data.py's row player / Eileen)
 EXTRA397 = [('OLW_BACK_PLAYER', 'D', 'Back to Player.')]
 EXTRA += EXTRA397
+# v3.106.0 CHP: the lines of Item Drops, World Items and Enemy Spawns (chances.inc CnRowDesc) and the words of the window beside their rows
+# (chpfill_sim.h; the window's small letters are capitals). %s of a chance is "7.35 %"
+EXTRA3106 = [
+    ('OLW_CHP_RATE_OFF', 'D', 'Drop Rate is Off.'), ('OLW_CHP_NEVER_DIES', 'D', 'Never dies.'),
+    ('OLW_CHP_ALONE', 'D', 'Nothing else has a chance: raise another first.'),
+    ('OLW_CHP_OWNED_W', 'D', "You own it: it won't appear."),
+    ('OLW_CHP_LEAVES_A', 'D', 'How often a %s leaves it.'), ('OLW_CHP_LEAVES', 'D', 'How often %s leaves it.'),
+    ('OLW_CHP_LEAVES_ALL', 'D', 'The average of all enemies that can die.'),
+    ('OLW_CHP_HAND', 'D', '* = set by hand. Reset This Item clears it.'),
+    ('OLW_CHP_TAKEN', 'D', '%s taken from nothing. The others stay.'), ('OLW_CHP_GIVEN', 'D', '%s goes back to nothing. The others stay.'),
+    ('OLW_CHP_USED_UP', 'D', 'Nothing is used up: the others shrink evenly.'),
+    ('OLW_CHP_FACTOR', 'D', 'Every enemy changed by the same factor.'),
+    ('OLW_CHP_TOP_RATE', 'D', '%s is the most at Drop Rate %s.'), ('OLW_CHP_TOP', 'D', 'It cannot go higher.'),
+    ('OLW_CHP_SHARE_TOP', 'D', 'The most there is: the others keep a little.'),
+    ('OLW_CHP_REST_ITEMS', 'D', 'The other %d items share the rest: %s.'), ('OLW_CHP_REST_ENEMIES', 'D', 'The other %d enemies share the rest: %s.'),
+    ('OLW_CHP_HERS', 'D', 'It comes on top: the other items stay.'),
+    ('OLW_CHP_KEEP_1', 'D', '1 enemy keeps the chance you set.'), ('OLW_CHP_KEEP_N', 'D', '%d enemies keep the chance you set.'),
+    ('OLW_CHP_CLASS_OVER', 'D', 'No room: an enemy would pass 100 %.'),
+    ('OLW_CHP_NO_RESET', 'D', 'Already at its default.'),
+    ('OLW_CHP_NAME_ASK', 'D', 'Type a name. Enter keeps it, Esc leaves it.'),  # renaming an own preset on the Save Preset row
+    ('OLW_CHP_NAME_SAVED', 'D', 'Saved. Type a name: Enter keeps it, Esc skips it.'),
+    ('OLW_CHP_RENAMED', 'D', 'It is now called %s.'), ('OLW_CHP_NOT_RENAMED', 'D', 'Not renamed: nothing changed. See the log.'),
+    ('OLW_CHP_RESET_ASK', 'D', 'Press Enter again to reset this page.'), ('OLW_CHP_RESET_DONE', 'D', 'This page is back to its defaults.'),
+    ('OLW_CHPW_HEAD_ENEMY', 'T', 'WHAT %s LEAVES'), ('OLW_CHPW_HEAD_KILL', 'T', 'WHAT A KILL LEAVES'),
+    ('OLW_CHPW_HEAD_PICKUP', 'T', 'WHAT A PICKUP BECOMES'), ('OLW_CHPW_HEAD_SPAWN', 'T', 'WHAT AN ENEMY BECOMES'),
+    ('OLW_CHPW_KILLS', 'T', '1 in %s kills'), ('OLW_CHPW_PICKUPS', 'T', '1 in %s pickups'), ('OLW_CHPW_ENEMIES', 'T', '1 in %s enemies'),
+    ('OLW_CHPW_EVERY_KILL', 'T', 'Every kill'), ('OLW_CHPW_EVERY_PICKUP', 'T', 'Every pickup'), ('OLW_CHPW_EVERY_ENEMY', 'T', 'Every enemy'),
+    ('OLW_CHPW_NEVER', 'T', 'Never'),
+    ('OLW_CHPW_COMMON', 'T', 'COMMON'), ('OLW_CHPW_UNCOMMON', 'T', 'UNCOMMON'), ('OLW_CHPW_RARE', 'T', 'RARE'),
+    ('OLW_CHPW_LEGENDARY', 'T', 'LEGENDARY'), ('OLW_CHPW_MYTHIC', 'T', 'MYTHIC'), ('OLW_CHPW_ANY_KILL', 'T', 'ANY KILL'),
+    ('OLW_CHPW_NOTHING', 'T', 'NOTHING'), ('OLW_CHPW_EILEENS', 'T', "EILEEN'S, ON TOP"), ('OLW_CHPW_ALL_WEAPONS', 'T', 'ALL WEAPONS'),
+    ('OLW_CHPW_MONSTERS', 'T', 'MONSTERS'), ('OLW_CHPW_VICTIMS', 'T', 'VICTIMS'), ('OLW_CHPW_STORY_GHOSTS', 'T', 'STORY GHOSTS'),
+    ('OLW_CHPW_RATIO', 'T', 'MONSTERS : VICTIMS')]
+EXTRA += EXTRA3106
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

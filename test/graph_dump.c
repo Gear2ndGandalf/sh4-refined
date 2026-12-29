@@ -1,5 +1,5 @@
 // v3.78 GR378: prints the geometry of src/graph_sim.h for the real default tables as plain text (tools\render_graph.py draws it).
-// graph_dump [textScale]   (default 1; the panel is 300 x 240 units, the matrix 560 x 230, the compact one 170 x 250)
+// graph_dump [textScale]   (default 1; the panel is 300 x 240 units, the compact one 170 x 250)
 //   FONT <char code> <7 row bytes>      the 5 x 7 font of perfhud_sim.h, once
 //   CASE <sheet> <style name> <w> <h>   a graph starts (coordinates are local to its panel: 0, 0 = its top-left)
 //   T x0 y0 x1 y1 x2 y2 AARRGGBB        a triangle
@@ -27,7 +27,7 @@ static const char *const kEnemyName[WT_N_ENEMIES] = {
     "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia", "Jasper",
     "Andrew", "Richard", "Walter"
 };
-static const char *const kStyleName[GR_STYLES + 1] = { "bars", "pie", "strip", "tiles", "odds", "table" };
+#define STYLE_NAME(s) ((s) == GR_TABLE ? "table" : "pie")   // (v3.106.0 CHP: the only two)
 
 static GrTri g_tri[GR_MAX_TRI];
 static GrLabel g_lab[GR_MAX_LABEL];
@@ -39,7 +39,7 @@ static int g_scale = 1;
 // draw with the rarity palette; every other sheet keeps the standard one (the compare against v3.84.1's dump: all of those byte-equal)
 static int RaritySheet(const char *sheet)
 {
-    return !strncmp(sheet, "g2_enemy_drops", 14) || !strncmp(sheet, "g2_item_rarity", 14) || !strncmp(sheet, "ft_", 3) || !strncmp(sheet, "ds_pair_", 8);
+    return !strncmp(sheet, "g2_enemy_drops", 14) || !strncmp(sheet, "g2_item_rarity", 14) || !strncmp(sheet, "ft_", 3);
 }
 static void Emit(const char *sheet, const GrIn *in0)
 {
@@ -49,7 +49,7 @@ static void Emit(const char *sheet, const GrIn *in0)
     if (RaritySheet(sheet)) in1.pal = GR_PAL_RARITY;
     g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
     GrBuild(in, &g_o);
-    printf("CASE %s %s %d %d\n", sheet, kStyleName[in->style], (int)in->w, (int)in->h);
+    printf("CASE %s %s %d %d\n", sheet, STYLE_NAME(in->style), (int)in->w, (int)in->h);
     for (i = 0; i < g_o.nTri; ++i)
         printf("T %.2f %.2f %.2f %.2f %.2f %.2f %08X\n", g_tri[i].x[0], g_tri[i].y[0], g_tri[i].x[1], g_tri[i].y[1], g_tri[i].x[2],
                g_tri[i].y[2], g_tri[i].c);
@@ -69,7 +69,7 @@ static void EmitSnap(const char *sheet, const GrIn *in, float f)
     g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
     GrBuild(in, &g_o);
     n = GrToPixels(&g_o, &m, g_snapV, GR_MAX_VTX, &lost);
-    printf("CASE %s %s %d %d\nSNAP %.4f\n", sheet, kStyleName[in->style], (int)in->w, (int)in->h, f);
+    printf("CASE %s %s %d %d\nSNAP %.4f\n", sheet, STYLE_NAME(in->style), (int)in->w, (int)in->h, f);
     for (i = 0; i + 3 <= n; i += 3)
         printf("T %.2f %.2f %.2f %.2f %.2f %.2f %08X\n", g_snapV[i].x + 0.5f, g_snapV[i].y + 0.5f, g_snapV[i + 1].x + 0.5f, g_snapV[i + 1].y + 0.5f,
                g_snapV[i + 2].x + 0.5f, g_snapV[i + 2].y + 0.5f, g_snapV[i].c);
@@ -133,24 +133,22 @@ static void DropSet(GrIn *in, const char *title, const double *v, double rest, i
     in->n = WT_N_ITEMS, in->sel = sel, in->rest = rest, in->title = title, in->scale = g_scale;
     { int g; for (g = 0; g < GR_GROUPS; ++g) in->groupName[g] = kCnBandName[g]; }  // v3.80 G2: six groups (D6)
     in->restName = "No Drop";
-    in->selRow = in->selCol = -1;
     for (i = 0; i < WT_N_ITEMS; ++i) {
         in->e[i].v = v[i], in->e[i].group = CnGraphGroup(kWtItems[i].drop), in->e[i].name = kItemName[i];
     }
 }
 static void Sheet(const char *sheet, const GrIn *base, float w, float h)
 {
-    int s;
-    for (s = 0; s < GR_STYLES; ++s) {
+    {
         g_in = *base;
-        g_in.style = s, g_in.x = 0.0f, g_in.y = 0.0f, g_in.w = w, g_in.h = h;
+        g_in.style = GR_PIE, g_in.x = 0.0f, g_in.y = 0.0f, g_in.w = w, g_in.h = h;
         Emit(sheet, &g_in);
     }
 }
 
 int main(int argc, char **argv)
 {
-    static GrIn hum, wal, itm, enm, mtx;
+    static GrIn hum, wal, itm, enm;
     double v[WT_N_ITEMS], c, u, r;
     int i, k;
     if (argc > 1) g_scale = atoi(argv[1]);
@@ -174,7 +172,6 @@ int main(int argc, char **argv)
     memset(&itm, 0, sizeof itm);
     itm.n = WT_N_ITEMS, itm.sel = 12, itm.title = "Item Spawns: what a pickup spot becomes", itm.scale = g_scale;
     itm.groupName[0] = "Supplies", itm.groupName[1] = "Melee", itm.groupName[2] = "Long", itm.groupName[3] = "Short", itm.groupName[4] = "Other";
-    itm.selRow = itm.selCol = -1;
     for (i = 0; i < WT_N_ITEMS; ++i) {
         itm.e[i].v = (double)kWtDefItems[i] / 100.0, itm.e[i].group = kWtItems[i].group, itm.e[i].name = kItemName[i];
         if (kWtItems[i].flags & WTF_NEVER_PLACE) itm.e[i].flags |= GR_DIM;   // cannot appear in a pickup spot
@@ -183,16 +180,15 @@ int main(int argc, char **argv)
     memset(&enm, 0, sizeof enm);
     enm.n = WT_N_ENEMIES, enm.sel = 5, enm.title = "Enemy Spawns: what a monster becomes", enm.scale = g_scale;
     enm.groupName[0] = "Monsters", enm.groupName[1] = "Victims", enm.groupName[2] = "Story Ghosts";
-    enm.selRow = enm.selCol = -1;
     for (i = 0; i < WT_N_ENEMIES; ++i) enm.e[i].v = (double)kWtDefEnemies[i] / 100.0, enm.e[i].group = kWtEnemies[i].group, enm.e[i].name = kEnemyName[i];
     if (argc > 2 && !strcmp(argv[2], "table")) {
         EmitTables();
         return 0;
     }
     if (argc > 2 && !strcmp(argv[2], "snap")) {
-        for (i = 0; i < GR_STYLES; ++i) {
+        {
             g_in = wal;
-            g_in.style = i, g_in.x = g_in.y = 0.0f, g_in.w = 440.0f, g_in.h = 176.0f;
+            g_in.style = GR_PIE, g_in.x = g_in.y = 0.0f, g_in.w = 440.0f, g_in.h = 176.0f;
             EmitSnap("snap_drops_walter", &g_in, 2.41f);
         }
         return 0;
@@ -206,17 +202,6 @@ int main(int argc, char **argv)
     Sheet("wide_item_spawns", &itm, 440.0f, 176.0f);
     Sheet("wide_enemy_spawns", &enm, 440.0f, 176.0f);
     Sheet("compact_hummer", &hum, 170.0f, 250.0f);   // the width that is left beside the rows at 4:3
-    // the matrix: 21 enemies x 34 items, the default table
-    DropSet(&mtx, "Enemy Drops: the whole table", v, 0.0, -1);
-    mtx.style = GR_TILES, mtx.x = 0.0f, mtx.y = 0.0f, mtx.w = 560.0f, mtx.h = 230.0f;
-    mtx.rows = WT_N_ENEMIES, mtx.cols = WT_N_ITEMS, mtx.selRow = 5, mtx.selCol = 2;
-    for (i = 0; i < WT_N_ENEMIES; ++i) {
-        mtx.rowName[i] = kEnemyName[i];
-        ClassOf(i, &c, &u, &r);
-        DropRow(c, u, r, v);
-        for (k = 0; k < WT_N_ITEMS; ++k) mtx.m[i][k] = v[k];
-    }
-    Emit("tiles_matrix", &mtx);
     {   // v3.80 G2: the three graphs as the pages draw them at 7 rows (440 x 160 units: y 256 .. 416), straight from the real inputs
         static DtTable t;
         static GrIn g2;
@@ -224,43 +209,27 @@ int main(int argc, char **argv)
         unsigned sh[WT_N_MAX];
         memcpy(sh, kWtDefSupply, sizeof(unsigned) * WT_N_SUPPLY);
         DtInit(&t);
-        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
+        CnFillGraph(&g2, &t, 0, 2, GR_PIE, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         Sheet("g2_enemy_drops_default", &g2, 440.0f, 160.0f);
         // an allocation that uses all six groups: Kit Legendary, Sword of Obedience Mythic, Pitching Wedge Rare, Steel Pipe Common
         DtSetRar(&t, 2, WTD_LEGENDARY), DtSetRar(&t, 8, WTD_MYTHIC), DtSetRar(&t, 26, WTD_RARE), DtSetRar(&t, 9, WTD_COMMON);
         for (i = 0; i < WT_N_ENEMIES; ++i)
             if (kDtRowClass[i] != DTK_NONE) t.num[i][DTG_LEGENDARY] = 1500, t.num[i][DTG_MYTHIC] = 200;
-        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
+        CnFillGraph(&g2, &t, 0, 2, GR_PIE, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         Sheet("g2_enemy_drops", &g2, 440.0f, 160.0f);
-        CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
+        CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_PIE, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
         Sheet("g2_item_rarity", &g2, 440.0f, 160.0f);
         DtResetRar(&t);
-        CnFillRarityGraph(&g2, &t, sh, 1, 9, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
+        CnFillRarityGraph(&g2, &t, sh, 1, 9, GR_PIE, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
         Sheet("g2_item_rarity_default", &g2, 440.0f, 160.0f);
         Sheet("g2_item_spawns", &itm, 440.0f, 160.0f);
         // v3.82 FT: Fine Tune at 8 rows (Enemy, Item Filter, Item, Chance, Reset Item, Tuning, Reset This Enemy, Back): y 278 .. 416 = 440 x 138 units
         DtInit(&t);
-        CnFillGraph(&g2, &t, 3, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
+        CnFillGraph(&g2, &t, 3, 2, GR_PIE, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
         Sheet("ft_fine_tune_default", &g2, 440.0f, 138.0f);
         t.cell[3][8] = 2500, t.cell[3][1] = 300;  // the Sword and the Ampoule set by hand (the * marks)
-        CnFillGraph(&g2, &t, 3, 8, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
+        CnFillGraph(&g2, &t, 3, 8, GR_PIE, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
         Sheet("ft_fine_tune_hand", &g2, 440.0f, 138.0f);
-        {   // v3.83 DS (R3): the pie pair as Enemy Drops (no picked item) and Item Rarity (a picked item) draw it, at x1 and at x0.25 (No Drop 93.75 %)
-            static const float mult[2] = { 1.0f, 0.25f };
-            static const char *const nm[2][2] = { { "ds_pair_drops_x1", "ds_pair_rarity_x1" }, { "ds_pair_drops_x025", "ds_pair_rarity_x025" } };
-            int m;
-            DtInit(&t);
-            for (m = 0; m < 2; ++m) {
-                CnFillGraph(&g2, &t, 0, -1, GR_PIE, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, mult[m]);
-                g2.pair = 1;
-                Emit(nm[m][0], &g2);
-                CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_PIE, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, mult[m]);
-                g2.pair = 1;
-                Emit(nm[m][1], &g2);
-            }
-        }
     }
-    mtx.w = 440.0f, mtx.h = 176.0f;   // the wide panel: names shortened by the cut, row pitch 7 units
-    Emit("wide_tiles_matrix", &mtx);
     return 0;
 }

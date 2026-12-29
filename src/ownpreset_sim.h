@@ -72,6 +72,10 @@ static int OpsCheck(const char *text, size_t len, PsFile *pf)  // 1 = a preset t
 }
 // [Preset] Name=: letters, digits, space, "." and "-" (what the menu's and the table's fonts both have), other characters dropped, cut to
 // OPS_NAME_MAX. Returns its length; 0 = no name (the slot's own "My Preset N" is shown).
+static int OpsNameTakes(const char *name, size_t n, unsigned c)  // v3.106.0 CHP: 1 = c may stand behind the n characters of name (the file's reader and the typing ask it)
+{
+    return n < OPS_NAME_MAX && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || (c == ' ' && n && name[n - 1] != ' '));
+}
 static int OpsName(const char *text, size_t len, char *out, size_t cap)
 {
     size_t pos = 0, n = 0;
@@ -83,8 +87,7 @@ static int OpsName(const char *text, size_t len, char *out, size_t cap)
     while (PsNextLine(text, len, &pos, line, sizeof line)) {
         if (PsClassify(line, sect, sizeof sect, &key, &val) != 2 || PsICmp(sect, "Preset") || PsICmp(key, "Name")) continue;
         for (; *val && n < OPS_NAME_MAX && n + 1 < cap; ++val) {
-            const char c = *val;
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || (c == ' ' && n && out[n - 1] != ' ')) out[n++] = c;
+            if (OpsNameTakes(out, n, (unsigned char)*val)) out[n++] = *val;
         }
         while (n && out[n - 1] == ' ') --n;
         out[n] = 0;
@@ -92,6 +95,73 @@ static int OpsName(const char *text, size_t len, char *out, size_t cap)
     }
     return (int)n;
 }
+// v3.106.0 CHP: the text with another [Preset] Name ("" = none): only the value behind the Name= that OpsName reads changes. A text without that line gets
+// it as the first line of [Preset]; one without the section gets both at its end. Returns the length, -1 = no room.
+static int OpsRename(const char *text, size_t len, const char *name, char *out, size_t cap)
+{
+    size_t pos = 0, at = 0, end = 0, n = 0, k;
+    char line[PS_LINE_BUF], sect[64] = "", add[OPS_NAME_MAX + 32], *key, *val;
+    int have = 0;  // 1 [Preset] is there (at = behind its line), 2 its Name= (at .. end = the value)
+    if (len >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) pos = 3;
+    while (have < 2) {
+        const size_t from = pos;
+        int kind;
+        if (!PsNextLine(text, len, &pos, line, sizeof line)) break;
+        kind = PsClassify(line, sect, sizeof sect, &key, &val);
+        if (kind == 1 && !have && !PsICmp(sect, "Preset")) have = 1, at = end = pos;
+        if (kind != 2 || PsICmp(sect, "Preset") || PsICmp(key, "Name")) continue;
+        for (have = 2, at = from; text[at] != '='; ++at) {}
+        for (++at, end = pos; end > at && (text[end - 1] == '\n' || text[end - 1] == '\r' || PsIsBlank(text[end - 1])); --end) {}
+        while (at < end && PsIsBlank(text[at])) ++at;
+    }
+    if (have == 2) _snprintf_s(add, sizeof add, _TRUNCATE, "%s", name);
+    else if (!name[0]) add[0] = 0, at = end = len;
+    else {
+        const char *nl;
+        int cut;  // the line before has no end of its own
+        if (!have) at = end = len;
+        nl = at >= 2 && text[at - 1] == '\n' && text[at - 2] != '\r' ? "\n" : "\r\n", cut = at > 0 && text[at - 1] != '\n';
+        _snprintf_s(add, sizeof add, _TRUNCATE, "%s%s%sName=%s%s", cut ? nl : "", have ? "" : "[Preset]", have ? "" : nl, name, nl);
+    }
+    k = strlen(add);
+    if (at + k + (len - end) >= cap) return -1;
+    memcpy(out, text, at), n = at;
+    memcpy(out + n, add, k), n += k;
+    memcpy(out + n, text + end, len - end), n += len - end;
+    out[n] = 0;
+    return (int)n;
+}
+// ---------------------------------------------------------------- v3.106.0 CHP: typing a name (the Save Preset row; chances.inc gives it the window's key messages)
+typedef struct { int on, slot, n, fresh; char s[OPS_NAME_MAX + 1]; } OpsEdit;  // fresh = the slot's own "My Preset N" stands there: the first letter takes its place
+enum { OPE_NONE, OPE_TYPED, OPE_REFUSED, OPE_KEEP, OPE_LEAVE };
+static void OpsEditStart(OpsEdit *e, int slot, const char *name, const char *own)
+{
+    memset(e, 0, sizeof *e);
+    e->on = 1, e->slot = slot, e->fresh = !name[0];
+    _snprintf_s(e->s, sizeof e->s, _TRUNCATE, "%s", name[0] ? name : own);
+    e->n = (int)strlen(e->s);
+}
+static int OpsEditChar(OpsEdit *e, unsigned c)  // WM_CHAR: a character of the player's own keyboard layout
+{
+    if (!e->on || c < 0x20 || c == 0x7F) return OPE_NONE;  // (Enter, Esc and Backspace come as keys; Ctrl + a letter is nothing)
+    if (!OpsNameTakes(e->s, e->fresh ? 0 : (size_t)e->n, c)) return OPE_REFUSED;
+    if (e->fresh) e->fresh = 0, e->n = 0;
+    e->s[e->n++] = (char)c, e->s[e->n] = 0;
+    return OPE_TYPED;
+}
+static int OpsEditKey(OpsEdit *e, unsigned vk, int repeat)  // WM_KEYDOWN; a held Enter or Esc from before is no answer
+{
+    if (!e->on) return OPE_NONE;
+    if (vk == 0x08) {
+        if (!e->n) return repeat ? OPE_NONE : OPE_REFUSED;
+        e->s[--e->n] = 0, e->fresh = 0;
+        return OPE_TYPED;
+    }
+    if (repeat || (vk != 0x0D && vk != 0x1B)) return OPE_NONE;
+    while (e->n && e->s[e->n - 1] == ' ') e->s[--e->n] = 0;
+    return vk == 0x0D ? OPE_KEEP : OPE_LEAVE;
+}
+static const char *OpsEditName(const OpsEdit *e, const char *own) { return strcmp(e->s, own) ? e->s : ""; }  // what the file gets ("My Preset N" itself = no name)
 // the file's text. val[k] per kPkKeys index (NULL = the key is not written; every value was checked: one the parser would refuse makes the
 // save fail), fine = "Enemy.Item=value\0 ... \0" (NULL = none), name = the kept [Preset] Name or "". -1 = no text.
 static int OpsText(const char *const *val, const char *fine, const char *name, char *out, size_t cap)
@@ -138,13 +208,15 @@ static int OpsProve(const char *text, size_t len, const char *const *val, const 
     while (fine && fine[fl]) fl += strlen(fine + fl) + 1;
     return fl == (size_t)pf->fineLen && (!fl || !memcmp(fine, pf->fine, fl));
 }
-// the Save Preset row's line: what the slot holds (52 characters at most)
-static void OpsSlotLine(int state, int y, int mo, int d, int h, int mi, char *b, size_t n)
+// the Save Preset row's line: what the slot holds (52 characters at most). v3.106.0 CHP: f2 = it can be renamed; name = its own name or ""
+static void OpsSlotLine(int state, const char *name, int f2, int y, int mo, int d, int h, int mi, char *b, size_t n)
 {
     static const char *const kMon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
     const int m = mo >= 1 && mo <= 12 ? mo - 1 : 0;
     if (state == OPS_EMPTY) _snprintf_s(b, n, _TRUNCATE, "Empty. Enter saves what is set now.");
     else if (state == OPS_BAD) _snprintf_s(b, n, _TRUNCATE, "This file can't be read. Enter replaces it.");
+    else if (f2 && name[0]) _snprintf_s(b, n, _TRUNCATE, "%s: saved %s %d, %d. F2: rename.", name, kMon[m], d, y);  // (words_sim.h: six marks at most)
+    else if (f2) _snprintf_s(b, n, _TRUNCATE, "Saved %s %d, %d, %d:%02d %s. F2: rename.", kMon[m], d, y, h % 12 ? h % 12 : 12, mi, h < 12 ? "AM" : "PM");
     else _snprintf_s(b, n, _TRUNCATE, "Saved %s %d, %d, %d:%02d %s. Enter replaces it.", kMon[m], d, y, h % 12 ? h % 12 : 12, mi, h < 12 ? "AM" : "PM");
 }
 // ---------------------------------------------------------------- the Preset row's list: 0 .. nBuilt - 1 the built-in ones, nBuilt + k = slot k,

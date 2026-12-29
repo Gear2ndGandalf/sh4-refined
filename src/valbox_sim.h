@@ -73,6 +73,31 @@ static void VbxMake(VbxBox *b, float widestVal, float widestLabel)
     b->need = need;
     b->fits = r - l >= need;
 }
+// v3.106.0 CHP: the three pages with the window on their right (chpwin_sim.h: from x 365): the right arrow stands at x 354 .. 362 and the box grows to the
+// left only, down to the widest label of the page's VALUE rows (the resets and Back have no arrows beside them). One px of air is enough there:
+// "Sword of Obedience" (198 px) then stands beside "Drop Rate". A value that is still too wide is drawn with closer letters (valbox.inc VbxValueX).
+#define VBX_WIN_R (-10)
+#define VBX_WIN_PAD 1
+#define VBX_WIN_GAP 1
+static void VbxMakeWin(VbxBox *b, float widestVal, float widestLabel)
+{
+    const int need = (widestVal > 0.0f ? VbxCeilI(widestVal) : 0) + 2 * VBX_WIN_PAD;
+    const int lmin = VbxCeilI((float)VBX_LABEL_X + (widestLabel > 0.0f ? widestLabel : 0.0f)) - VBX_X0 + VBX_WIN_GAP + VBX_ARROW_W;
+    b->r = VBX_WIN_R;
+    b->l = VBX_WIN_R - (need > VBX_SPAN0 ? need : VBX_SPAN0);
+    if (b->l < lmin) b->l = lmin;
+    b->move = VBX_L0 - b->l;
+    b->shift = (b->r - b->l) - VBX_SPAN0;
+    b->need = need;
+    b->fits = b->r - b->l >= need;
+}
+// the letter spacing (font units, sp = the normal one) at which a value of w px and n letters fits `room` px; never under 1
+static float VbxTightSp(float w, int n, float sp, float room)
+{
+    float s = sp;
+    if (w > room && n > 1) s = sp - (w - room) * 1.25f / (float)(n - 1);
+    return s < 1.0f ? 1.0f : s;
+}
 // the stock box (the switch off, or nothing measured)
 static void VbxStock(VbxBox *b) { VbxMake(b, 0.0f, 0.0f); }
 

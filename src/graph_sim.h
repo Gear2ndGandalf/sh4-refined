@@ -1,4 +1,5 @@
-// v3.78 GR378: the five graph styles of the Chances pages (staging\v378\PLAN_RANDOMIZER_378.md section 6) as pure geometry.
+// v3.78 GR378: the graphs of the Chances pages as pure geometry. v3.106.0 CHP: the pie and the table; bars, strip, tiles, odds and the second
+// pie are gone (no page shows them; the page Item Drops draws its own pies with GrPieDisc, chpwin_sim.h).
 // No Windows, no game memory, no drawing: GrBuild turns a list of values into coloured triangles and small text labels inside
 // a rectangle; a later unit draws them (untextured triangles as hudbars.inc HbQuad / perfhud.inc, text as perfhud_sim.h's
 // 5 x 7 font). test\graph_sim_test.c checks it; test\graph_dump.c + tools\render_graph.py turn it into pictures.
@@ -18,26 +19,17 @@
 #include <string.h>
 #include "perfhud_sim.h"
 
-#define GR_BARS 0
-#define GR_PIE 1
-#define GR_STRIP 2
-#define GR_TILES 3
-#define GR_ODDS 4
-#define GR_STYLES 5          // the styles the Graph rows offer
-#define GR_TABLE 5           // v3.80 G3: the preset overview (LAYOUT_380 section 4); NOT a Graph row value, so GR_STYLES stays 5
+#define GR_PIE 1             // (0 and 2 .. 4 were bars, strip, tiles and odds up to v3.105.0)
+#define GR_TABLE 5           // v3.80 G3: the preset overview (LAYOUT_380 section 4)
 #define GR_TABLE_LINES 12    // its lines (v3.85 PS: was 8; twelve fit only at single size)
 
 #define GR_MAX_IN 64         // entries
 #define GR_GROUPS 6          // group ids 0 .. 5
-#define GR_MAX_ROWS 26       // the matrix (Tiles): rows x columns
-#define GR_MAX_COLS 39     // v3.105.0 EILEEN WPN: was 34
-#define GR_MAX_TRI 2304      // v3.105.0 EILEEN WPN: was 2048. Worst case: 26 x 39 tiles = 1014 quads = 2028 triangles + the panel, frames, markers (about 30)
-#define GR_MAX_LABEL 40      // worst case: the matrix's 26 row names + title + picked line + legend (about 6)
+#define GR_MAX_TRI 2304      // far more than a pie of 64 slices or the table needs (the tile matrix set it)
+#define GR_MAX_LABEL 40      // worst case: the table, 12 lines of three + its title and heads
 #define GR_LABEL_CHARS 70    // a label's text (v3.84 RM item 10: was 47; Enemy Drops' title "Tough Sniffer  C 23.854 U 1.042 ..." is up to 59; the box holds about 71; text[71])
 #define GR_DIM 1             // cannot appear now: drawn at a third of the brightness
-#define GR_HAND 2            // set by hand: a dot over its bar (v3.81 G3: and a bright outline round it, Bars)
-#define GR_SECTS 4           // v3.81 G3: Bars' section headers
-#define GR_ODDS_LINES 8      // entry lines of the Odds list around the picked one (the rest line comes on top)
+#define GR_HAND 2            // set by hand (the table: the line changes)
 #define GR_PI 3.14159265358979f
 // a bounded printf: cuts instead of calling the invalid-parameter handler (names come from outside)
 #define GrPrintf(dst, n, ...) _snprintf_s((dst), (size_t)(n), _TRUNCATE, __VA_ARGS__)
@@ -50,11 +42,11 @@ typedef struct {
 } GrEntry;
 
 typedef struct {
-    int style;               // GR_BARS .. GR_ODDS
+    int style;               // GR_PIE or GR_TABLE
     int n;                   // entries, 0 .. 64 (more = cut to 64)
-    GrEntry e[GR_MAX_IN];    // matrix mode: the COLUMNS' group / name / flags (e[c] for column c)
+    GrEntry e[GR_MAX_IN];
     int sel;                 // the picked entry, -1 none (out of range = none)
-    double rest;             // the "no drop" part (percent; 0 = none): Pie / Strip draw it dark grey, Odds lists it
+    double rest;             // the "no drop" part (percent; 0 = none): the pie draws it dark grey
     const char *restName;    // NULL = "NO DROP"
     const char *title;       // NULL = none
     const char *groupName[GR_GROUPS];  // NULL = that group has no legend entry
@@ -62,25 +54,15 @@ typedef struct {
     // v3.80 G3, GR_TABLE only: n lines (name = the line name, group = its marker colour, GR_HAND = it changes, GR_DIM = it stays);
     // cellA = the NOW text, cellB = the text after the change (NULL = one cell); head = the two column names. Cells: 9 characters.
     const char *cellA[GR_MAX_IN], *cellB[GR_MAX_IN], *head[2];
-    // v3.81 G3, GR_BARS only: nSect (0 .. GR_SECTS) section headers under the floor: sect[k] starts at entry sectAt[k] (ascending) and runs to
-    // the next one; a thin divider marks each start after the first
-    const char *sect[GR_SECTS];
-    int sectAt[GR_SECTS], nSect;
     int rev;                 // the caller's revision of those texts: they are pointers, and GraphSet (graph.inc) rebuilds only when the input differs byte for byte
-    int pair;                // v3.83 DS (R3), GR_PIE only: 1 = a second, drops-only pie beside the first (GrPie2; Item Rarity, Enemy Drops)
     int pal;                 // v3.85 COL: GR_PAL_STD (0, every other page) or GR_PAL_RARITY: the five rarity colours + a darker No Drop (Item Rarity, Enemy Drops, Fine Tune)
     float x, y, w, h;        // the rectangle (pixels)
     int scale;               // the text's font pixel size: 1, 2 or 3
-    // Tiles in matrix mode (rows > 0 and cols > 0): rows x cols percents; selRow / selCol the picked cell (-1 none)
-    int rows, cols, selRow, selCol;
-    const char *rowName[GR_MAX_ROWS];
-    double m[GR_MAX_ROWS][GR_MAX_COLS];
 } GrIn;
 
 typedef struct { float x[3], y[3]; unsigned c; short ent; } GrTri;   // ent: the entry it belongs to (n = the rest), -1 = decoration
 typedef struct { char text[GR_LABEL_CHARS + 1]; float x, y; int scale; unsigned c; } GrLabel;  // (x, y) = the top-left
-// where an entry sits (hit tests, the tests): bars / strip / tiles a rectangle; pie its angles (radians, 0 = 12 o'clock,
-// clockwise) and a rectangle round the slice
+// where an entry sits (hit tests, the tests): its angles (radians, 0 = 12 o'clock, clockwise) and a rectangle round the slice
 typedef struct { float x0, y0, x1, y1; float a0, a1; } GrEnt;
 
 typedef struct {
@@ -93,13 +75,6 @@ typedef struct {
     double gsum[GR_GROUPS];            // the group totals (percent)
     double total;                      // sum of the values + rest
     float px0, py0, px1, py1;          // the plot area the style used
-    float barH;                        // Bars: the height of the tallest bar
-    int cols, rowsShown;               // Tiles: the grid
-    // v3.83 DS (R3), the pie pair (pair = 1 only when both pies were drawn): ent = the first pie (with the rest) as always, ent2 the
-    // second (drops only, ent2[n] unused); pieR / pieCx / pieCy / pieCapY the layout (GrPie2Layout), legX the legend's left edge
-    int pair, pieCap;
-    GrEnt ent2[GR_MAX_IN + 1];
-    float pieR, pieCx[2], pieCy, pieCapY, legX;
 } GrOut;
 
 // ---------------------------------------------------------------- colours (0xAARRGGBB)
@@ -110,8 +85,6 @@ typedef struct {
 #define GR_TEXT2  0xFFA8A8B8u        // the unpicked Odds lines
 #define GR_TEXTD  0xFF686878u        // dim entries' text
 #define GR_PICK   0xFFFFFFFFu
-#define GR_HOLD   0xFFFFF0A0u        // the hand-set dot, the matrix cell frame
-#define GR_ROWFR  0xFFB8B8D0u        // the matrix row frame
 // per group: orange, sky blue, pink, green, yellow, lavender (an Okabe-Ito like set: apart for the common colour blindnesses)
 static const unsigned kGrGroup[GR_GROUPS] = { 0xFFF0A030u, 0xFF4CB4F0u, 0xFFE06AAEu, 0xFF74C858u, 0xFFF0E050u, 0xFFA890F0u };
 // v3.85 COL (the user's words): Common white, Uncommon green, Rare blue, Legendary yellow, Mythic purple; group 3 (Weapons, the by-share class,
@@ -337,27 +310,11 @@ static int GrItems(const GrIn *in, const double *gs, const int *gcount, int show
     }
     return n;
 }
-// the items in rows (swatch, text, 4u gap), wrapping at maxW; returns the height used
-static float GrLegendRow(GrCtx *c, const GrItem *it, int n, float x, float y, float maxW)
-{
-    const int u = c->u;
-    float cx = x, cy = y;
-    int i;
-    for (i = 0; i < n; ++i) {
-        const float w = (float)(6 * u) + GrTextW(it[i].t, u);
-        if (cx > x && cx + w > x + maxW) cx = x, cy += (float)(PERF_LINE_H * u);
-        GrQuad(c, cx, cy, cx + (float)(5 * u), cy + (float)(7 * u), it[i].c, -1);
-        GrText(c, it[i].t, cx + (float)(7 * u), cy, GR_TEXT, x + maxW - cx - (float)(7 * u));
-        cx += w + (float)(5 * u);
-    }
-    return n ? cy + (float)(PERF_LINE_H * u) - y : 0.0f;
-}
 // the picked entry's line: "NAME  3.82 %  1 IN 26", at most maxChars characters: the NAME is cut first (with ".."), the numbers stay.
-// name2 (matrix: the column) is joined as "NAME / NAME2", cut first
-static void GrPickedLine(char *dst, int n, const char *name, const char *name2, double v, int maxChars)
+static void GrPickedLine(char *dst, int n, const char *name, double v, int maxChars)
 {
-    char p[32], q[32], tail[72], head[GR_LABEL_CHARS + 1], h2[GR_LABEL_CHARS + 1];
-    int avail, l1;
+    char p[32], q[32], tail[72], head[GR_LABEL_CHARS + 1];
+    int avail;
     GrFormatPct(v, p, sizeof p);
     GrFormatOdds(v, q, sizeof q);
     GrPrintf(tail, sizeof tail, "  %s  %s", p, q);
@@ -370,14 +327,6 @@ static void GrPickedLine(char *dst, int n, const char *name, const char *name2, 
     }
     if (avail < 1) avail = 1;
     GrFit(head, name && name[0] ? name : "-", avail);
-    if (name2) {
-        l1 = (int)strlen(head);
-        GrFit(h2, name && name[0] ? name : "-", avail > 13 ? avail / 2 : avail);
-        l1 = (int)strlen(h2);
-        GrFit(head, name2[0] ? name2 : "-", avail - l1 - 3 > 3 ? avail - l1 - 3 : 3);
-        GrPrintf(dst, (size_t)n, "%s / %s%s", h2, head, tail);
-        return;
-    }
     GrPrintf(dst, (size_t)n, "%s%s", head, tail);
 }
 // the brightness of an entry's colour: dim = a third, the picked one lifted toward white
@@ -397,56 +346,6 @@ typedef struct {
     int gcount[GR_GROUPS];
     double sum, rest, vmax;
 } GrWork;
-
-static void GrBars(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float py0, float px1, float py1)
-{
-    GrOut *o = c->o;
-    const int u = w->u;
-    const int nSect = in->nSect < 0 ? 0 : in->nSect > GR_SECTS ? GR_SECTS : in->nSect;
-    const float dotRow = (float)(5 * u), markRow = (float)(6 * u) + (nSect ? (float)(8 * u) : 0.0f);   // v3.81 G3: + the header row
-    const float base = py1 - markRow, hmax = base - (py0 + dotRow);
-    const float slot = (px1 - px0) / (float)w->n, gap = slot >= 4.0f ? 1.0f : 0.0f;
-    int i;
-    if (!(hmax > 4.0f)) return;
-    o->barH = hmax;
-    GrQuad(c, px0, base, px1, base + 1.0f, GR_REST, -1);   // the floor line
-    for (i = 0; i < w->n; ++i) {
-        const float x0 = px0 + slot * (float)i + gap * 0.5f, x1 = px0 + slot * (float)(i + 1) - gap * 0.5f;
-        float h = (float)(w->v[i] / w->vmax) * hmax;
-        const int pk = i == w->sel;
-        const unsigned col = GrEntryRgb(GrPalRgb(in, w->grp[i]), in->e[i].flags, pk);
-        o->ent[i].x0 = x0, o->ent[i].x1 = x1, o->ent[i].y0 = o->ent[i].y1 = base;
-        if (w->v[i] > 0.0 && h < 2.0f) h = 2.0f;   // a non-zero bar is always seen
-        if (h > 0.0f) {
-            GrQuad(c, x0, base - h, x1, base, col, i);
-            o->ent[i].y0 = base - h;
-        } else {
-            GrQuad(c, x0, base - 1.0f, x1, base, GrScale(GrPalRgb(in, w->grp[i]), 0.33f), -1);   // a zero: its slot is marked
-        }
-        if (in->e[i].flags & GR_HAND) {
-            const float mx = 0.5f * (x0 + x1), t = h > 0.0f ? base - h : base;
-            GrQuad(c, mx - 1.5f, t - 4.0f, mx + 1.5f, t - 1.0f, GR_HOLD, -1);
-            {   // v3.81 G3: a bright outline round the bar (at least 3 high: a zero bar's slot too)
-                const float yt = base - (h > 3.0f ? h : 3.0f) - 1.0f, yb = base + 1.0f;
-                GrQuad(c, x0 - 1.0f, yt, x1 + 1.0f, yt + 1.0f, GR_HOLD, -1);
-                GrQuad(c, x0 - 1.0f, yb - 1.0f, x1 + 1.0f, yb, GR_HOLD, -1);
-                GrQuad(c, x0 - 1.0f, yt, x0, yb, GR_HOLD, -1);
-                GrQuad(c, x1, yt, x1 + 1.0f, yb, GR_HOLD, -1);
-            }
-        }
-        if (pk) {   // the marker: a triangle under the bar's foot
-            const float mx = 0.5f * (x0 + x1), hh = (float)(4 * u);
-            GrTriAdd(c, mx, base + 2.0f, mx + hh, base + 2.0f + hh, mx - hh, base + 2.0f + hh, GR_PICK, -1);
-        }
-    }
-    for (i = 0; i < nSect; ++i) {   // v3.81 G3: the section headers (HEAL / AMMO / ..) in the row under the floor, a divider where one starts
-        const int a = in->sectAt[i] < 0 ? 0 : in->sectAt[i] > w->n ? w->n : in->sectAt[i];
-        const int b = i + 1 < nSect ? (in->sectAt[i + 1] > w->n ? w->n : in->sectAt[i + 1]) : w->n;
-        const float xa = px0 + slot * (float)a, xb = px0 + slot * (float)b, ty = py1 - (float)(7 * u);
-        if (a > 0) GrQuad(c, xa, base + 1.0f, xa + 1.0f, py1, GR_REST, -1);
-        if (b > a && in->sect[i]) GrText(c, in->sect[i], xa + 2.0f, ty, GR_TEXT2, xb - xa - 3.0f);
-    }
-}
 
 static void GrPie(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, float px0, float py0, float px1, float py1)
 {
@@ -517,47 +416,8 @@ static void GrPie(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, f
     }
 }
 
-// ---------------------------------------------------------------- v3.83 DS (R3): the drops-only second pie (Item Rarity, Enemy Drops)
-// Pie 1 = what GrPie shows (the entries + the rest, grey); pie 2 = the same entries without the rest, rescaled to the whole circle, so
-// the split between the items reads when the rest (No Drop) is 75 % or more. Side by side in the same rectangle, one shared legend at
-// the right (GrPie's text: the group totals with the rest), a caption under each pie when a text row still leaves R >= GR_PIE2_CAPMIN.
-// No room for two (R < GR_PIE2_RMIN, the legend taller than the plot) or nothing for pie 2 (every value 0): GrPie, the one pie, as
-// before. (GrBuild already shows "NO DROP 100 %" as text when every value is 0, so pie 2 is never an empty ring: it is absent.)
-#define GR_PIE_MARGIN 10.0f    // round each pie: the pulled-out slice (4) + the pointer (6), as GrPie's R -= pull + 6
+// ---------------------------------------------------------------- one disc for the page Item Drops (chpwin_sim.h)
 #define GR_PIE_REACH 11.5f     // the farthest any of a pie's triangles gets from its centre (pull 4 + the pointer's base at R + 7, half 3 wide)
-#define GR_PIE2_RMIN 20.0f     // a smaller pair: the one pie instead
-#define GR_PIE2_CAPMIN 40.0f   // the captions cost a text row: shown only when R stays >= this (v3.84 RM: 50 -> 40 so Fine Tune's smaller pair (R about 41) keeps them)
-#define GR_PIE2_CAP1 "OVERVIEW"    // under pie 1 (the rest included)
-#define GR_PIE2_CAP2 "ZOOMED VIEW"  // under pie 2
-typedef struct { float R, cx[2], cy, capY, lx, ly, lw; int caption, ok; } GrPie2L;
-// the pair's layout in the plot area (px0..px1, py0..py1); lw = the legend's widest line, ni its lines (10u each)
-static GrPie2L GrPie2Layout(float px0, float py0, float px1, float py1, int u, float lw, int ni)
-{
-    GrPie2L L;
-    const float W = px1 - px0, H = py1 - py0, M = GR_PIE_MARGIN, gap = (float)(6 * u), lgap = (float)(12 * u), capH = (float)(9 * u);
-    const float legH = (float)(ni * 10 * u);
-    float Rw, Rc, Rn, R, blockH, top;
-    memset(&L, 0, sizeof L);
-    if (!(W > 0.0f) || !(H > 0.0f) || u < 1 || ni < 0) return L;
-    if (!(lw >= 0.0f)) lw = 0.0f;
-    if (lw > 0.40f * W) lw = 0.40f * W;   // a long legend line is cut (GrText) rather than the pies shrunk
-    if (legH > H) return L;
-    Rw = 0.25f * (W - lw - lgap - gap) - M;
-    Rc = 0.5f * (H - capH) - M, Rn = 0.5f * H - M;
-    R = Rc < Rw ? Rc : Rw, L.caption = 1;
-    if (!(R >= GR_PIE2_CAPMIN)) R = Rn < Rw ? Rn : Rw, L.caption = 0;
-    if (!(R >= GR_PIE2_RMIN)) return L;
-    blockH = 2.0f * (R + M) + (L.caption ? capH : 0.0f);
-    top = py0 + 0.5f * (H - blockH);
-    L.R = R, L.cy = top + M + R;
-    L.cx[0] = px0 + M + R, L.cx[1] = L.cx[0] + 2.0f * (R + M) + gap;
-    L.capY = L.cy + R + M + (float)(2 * u);   // the text's top: 7u tall, ends at the block's bottom
-    L.lx = L.cx[1] + R + M + lgap, L.lw = px1 - L.lx;
-    if (L.lw > lw) L.lw = lw;
-    L.ly = GrClampF(L.cy - (float)(ni * 5 * u) + (float)u, py0, py1 - legH);
-    L.ok = 1;
-    return L;
-}
 // the angles of the n values (+ the rest when withRest) on one disc: a0[k] .. a1[k] radians from 12 o'clock, clockwise, k = 0 .. n
 // (n = the rest). Double sums; the last non-zero slice ends at exactly 2 pi (no gap, no overlap: each a1 is the next a0). Returns the
 // non-zero slices; 0 (total 0 / NaN) = nothing, every angle 0: no divide by zero.
@@ -618,223 +478,6 @@ static void GrPieDisc(GrCtx *c, const GrIn *in, const GrWork *w, float cx, float
         }
     }
 }
-static void GrPie2(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, float px0, float py0, float px1, float py1)
-{
-    GrOut *o = c->o;
-    const int u = w->u;
-    GrItem it[GR_GROUPS + 1];
-    GrPie2L L;
-    float lw = 0.0f;
-    int ni, i, j;
-    ni = GrItems(in, gs, w->gcount, 1, w->rest, it);
-    for (i = 0; i < ni; ++i) {
-        const float tw = (float)(7 * u) + GrTextW(it[i].t, u);
-        if (tw > lw) lw = tw;
-    }
-    L = GrPie2Layout(px0, py0, px1, py1, u, lw, ni);
-    if (!L.ok || !(w->sum > 0.0)) {   // no room for two, or nothing for the second: the one pie
-        GrPie(c, in, w, gs, px0, py0, px1, py1);
-        return;
-    }
-    o->pair = 1, o->pieCap = L.caption, o->pieR = L.R, o->pieCx[0] = L.cx[0], o->pieCx[1] = L.cx[1], o->pieCy = L.cy, o->pieCapY = L.capY, o->legX = L.lx;
-    GrPieDisc(c, in, w, L.cx[0], L.cy, L.R, 1, o->ent);
-    GrPieDisc(c, in, w, L.cx[1], L.cy, L.R, 0, o->ent2);
-    if (L.caption) {
-        for (j = 0; j < 2; ++j) {
-            const char *t = j ? GR_PIE2_CAP2 : GR_PIE2_CAP1;
-            const float half = L.R + GR_PIE_MARGIN, tw = GrTextW(t, u);
-            GrText(c, t, L.cx[j] - (tw < 2.0f * half ? 0.5f * tw : half), L.capY, GR_TEXT2, 2.0f * half);
-        }
-    }
-    for (i = 0; i < ni; ++i) {   // the shared legend
-        const float y = L.ly + (float)(i * 10 * u);
-        GrQuad(c, L.lx, y, L.lx + (float)(5 * u), y + (float)(7 * u), it[i].c, -1);
-        GrText(c, it[i].t, L.lx + (float)(7 * u), y, GR_TEXT, L.lw - (float)(7 * u));
-    }
-}
-
-// one band of segments between top and bot over px0 .. px1: the values / total of the width, the rest (withRest) at the end; tag:
-// the band owns the entries' rectangles and tags (the zoom band under it is decoration); the picked one gets a bracket over it
-static void GrBand(GrCtx *c, const GrIn *in, const GrWork *w, float top, float bot, float px0, float px1, double total, int withRest, int tag)
-{
-    GrOut *o = c->o;
-    const int u = w->u;
-    double cum = 0.0;
-    float prev = px0;
-    int k;
-    for (k = 0; k <= w->n; ++k) {   // k == n: the rest
-        const double val = k < w->n ? w->v[k] : withRest ? w->rest : 0.0;
-        const float x1 = k == w->n ? (withRest ? px1 : prev) : px0 + (float)((cum + val) / total) * (px1 - px0);
-        const int pk = k == w->sel && k < w->n;
-        cum += val;
-        if (tag) o->ent[k].x0 = prev, o->ent[k].x1 = x1, o->ent[k].y0 = top, o->ent[k].y1 = bot;
-        if (x1 > prev && val > 0.0) {
-            const unsigned col = k >= w->n ? GrRestRgb(in) : GrEntryRgb(GrScale(GrPalRgb(in, w->grp[k]), (w->par[k] & 1) ? 0.80f : 1.0f), in->e[k].flags, pk);
-            GrQuad(c, prev, top, x1, bot, col, tag ? k : -1);
-        }
-        if (pk) {   // the bracket over the segment (at least 4 wide)
-            float b0 = prev, b1 = x1 > prev + 4.0f ? x1 : prev + 4.0f;
-            const float t = (float)u * 1.5f > 1.5f ? (float)u * 1.5f : 1.5f;
-            if (b1 > px1) b0 -= b1 - px1, b1 = px1;
-            GrQuad(c, b0, top - (float)(5 * u), b1, top - (float)(5 * u) + t, GR_PICK, -1);
-            GrQuad(c, b0, top - (float)(5 * u), b0 + t, top - 1.0f, GR_PICK, -1);
-            GrQuad(c, b1 - t, top - (float)(5 * u), b1, top - 1.0f, GR_PICK, -1);
-        }
-        prev = x1;
-    }
-}
-// the 100 % band; with a rest, a second band under it with the items alone stretched to the width (they are a thin slice of the first)
-static void GrStrip(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, float px0, float py0, float px1, float py1)
-{
-    const int u = w->u;
-    const double total = w->sum + w->rest;
-    const int zoom = w->rest > 0.0 && w->sum > 0.0;
-    const float bh = GrClampF(0.2f * (py1 - py0), 8.0f, (float)(30 * u));
-    const float need = (float)(6 * u) + bh + (zoom ? (float)(3 * u) + (float)(9 * u) + (float)(6 * u) + bh : 0.0f) + (float)(6 * u + 18 * u);
-    const float slack = py1 - py0 - need;
-    const float top = py0 + (float)(6 * u) + 0.3f * (slack > 0.0f ? slack : 0.0f), bot = top + bh;
-    float y = bot;
-    GrItem it[GR_GROUPS + 1];
-    int ni;
-    GrBand(c, in, w, top, bot, px0, px1, total, 1, 1);
-    GrQuad(c, px0, bot, px1, bot + 1.0f, GR_TRACK, -1);
-    if (zoom) {
-        const float t2 = bot + (float)(3 * u) + (float)(9 * u) + (float)(6 * u);
-        GrText(c, "ZOOMED VIEW", px0, bot + (float)(3 * u), GR_TEXT2, px1 - px0);
-        GrBand(c, in, w, t2, t2 + bh, px0, px1, w->sum, 0, 0);
-        y = t2 + bh;
-    }
-    ni = GrItems(in, gs, w->gcount, 1, w->rest, it);   // the group totals under the band(s)
-    GrLegendRow(c, it, ni, px0, y + (float)(6 * u), px1 - px0);
-}
-
-// the ramp: 0 = the empty tile; a value 3 decades under the largest is still 0.18 above it (log, so 0.0125 differs from 0)
-static float GrRamp(double v, double vmax)
-{
-    float t;
-    if (!(v > 0.0) || !(vmax > 0.0)) return 0.0f;
-    t = (float)(log10(v / vmax) + 3.0) / 3.0f;
-    t = GrClampF(t, 0.0f, 1.0f);
-    return 0.18f + 0.82f * t;
-}
-static unsigned GrTileRgb(unsigned base, unsigned flags, double v, double vmax, int picked)
-{
-    const float t = GrRamp(v, vmax);
-    unsigned col = GrMix(GR_TRACK, base, t > 0.0f ? t : 0.07f);   // a zero keeps a faint tint of its group
-    if (flags & GR_DIM) col = GrScale(col, 0.45f);
-    if (picked) col = GrMix(col, GR_PICK, 0.30f);
-    return col;
-}
-
-static void GrTilesList(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float py0, float px1, float py1)
-{
-    GrOut *o = c->o;
-    const float pw = px1 - px0, ph = py1 - py0;
-    int cols, rows, bc = 1, i;
-    float best = 0.0f, t, gap;
-    for (cols = 1; cols <= w->n; ++cols) {
-        const int r = (w->n + cols - 1) / cols;
-        const float s = pw / (float)cols < ph / (float)r ? pw / (float)cols : ph / (float)r;
-        if (s > best + 0.01f) best = s, bc = cols;
-    }
-    cols = bc, rows = (w->n + cols - 1) / cols, t = best;
-    gap = t >= 6.0f ? 2.0f : t >= 3.0f ? 1.0f : 0.0f;
-    o->cols = cols, o->rowsShown = rows;
-    for (i = 0; i < w->n; ++i) {
-        const float x0 = px0 + t * (float)(i % cols), y0 = py0 + t * (float)(i / cols);
-        const int pk = i == w->sel;
-        GrQuad(c, x0 + gap * 0.5f, y0 + gap * 0.5f, x0 + t - gap * 0.5f, y0 + t - gap * 0.5f, GrTileRgb(GrPalRgb(in, w->grp[i]), in->e[i].flags, w->v[i], w->vmax, pk), i);
-        o->ent[i].x0 = x0 + gap * 0.5f, o->ent[i].y0 = y0 + gap * 0.5f, o->ent[i].x1 = x0 + t - gap * 0.5f, o->ent[i].y1 = y0 + t - gap * 0.5f;
-    }
-    if (w->sel >= 0) {
-        const GrEnt *e = &o->ent[w->sel];
-        GrFrame(c, e->x0, e->y0, e->x1, e->y1, (float)w->u * 1.5f > 2.0f ? (float)w->u * 1.5f : 2.0f, GR_PICK);
-    }
-}
-
-static void GrTilesMatrix(GrCtx *c, const GrIn *in, const GrWork *w, int rows, int cols, float px0, float py0, float px1, float py1)
-{
-    GrOut *o = c->o;
-    const int u = w->u;
-    double vmax = 0.0;
-    int r, k, showAll;
-    float lw = 0.0f, cw, rh, gap, fw;
-    const int ncap = (py1 - py0) / (float)rows < (float)(9 * u) ? 12 : 18;   // tight rows: names of 12 characters ("TOUGH SNIFF..")
-    for (r = 0; r < rows; ++r) {
-        const char *nm = in->rowName[r];
-        const int len = nm ? (int)strlen(nm) : 0;
-        const float tw = (float)((len > ncap ? ncap : len) * PERF_ADV * u);
-        if (tw > lw) lw = tw;
-        for (k = 0; k < cols; ++k) {
-            const double v = GrSane(in->m[r][k]);
-            if (v > vmax) vmax = v;
-        }
-    }
-    rh = (py1 - py0) / (float)rows;
-    showAll = rh >= (float)(7 * u) + 0.4f;   // a row of 7.4 holds a 7 high name (the wide panel's 21 rows)
-    if (!showAll) lw = (float)(ncap * PERF_ADV * u) < 0.3f * (px1 - px0) ? (float)(ncap * PERF_ADV * u) : 0.3f * (px1 - px0);
-    if (lw > 0.35f * (px1 - px0)) lw = 0.35f * (px1 - px0);
-    lw += (float)(2 * u);
-    cw = (px1 - px0 - lw) / (float)cols;
-    gap = cw >= 4.0f && rh >= 4.0f ? 1.0f : 0.0f;
-    fw = (float)u * 1.5f > 1.5f ? (float)u * 1.5f : 1.5f;
-    o->cols = cols, o->rowsShown = rows;
-    for (r = 0; r < rows; ++r) {
-        const float y0 = py0 + rh * (float)r;
-        const int pr = r == in->selRow;
-        if (in->rowName[r] && (showAll || pr))
-            GrText(c, in->rowName[r], px0, y0 + 0.5f * (rh - (float)(7 * u)), pr ? GR_PICK : GR_TEXT2, lw - (float)(2 * u));
-        for (k = 0; k < cols; ++k) {
-            const float x0 = px0 + lw + cw * (float)k;
-            const unsigned fl = k < in->n ? in->e[k].flags : 0u;
-            const int grp = k < in->n ? in->e[k].group : 0;
-            GrQuad(c, x0 + gap * 0.5f, y0 + gap * 0.5f, x0 + cw - gap * 0.5f, y0 + rh - gap * 0.5f,
-                   GrTileRgb(GrPalRgb(in, grp), fl, GrSane(in->m[r][k]), vmax, 0), -1);
-        }
-    }
-    if (in->selRow >= 0 && in->selRow < rows)
-        GrFrame(c, px0 + lw, py0 + rh * (float)in->selRow, px1, py0 + rh * (float)(in->selRow + 1), fw, GR_ROWFR);
-    if (in->selRow >= 0 && in->selRow < rows && in->selCol >= 0 && in->selCol < cols)
-        GrFrame(c, px0 + lw + cw * (float)in->selCol, py0 + rh * (float)in->selRow, px0 + lw + cw * (float)(in->selCol + 1),
-                py0 + rh * (float)(in->selRow + 1), fw * 1.2f, GR_HOLD);
-}
-
-static void GrOdds(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float py0, float px1, float py1)
-{
-    const int u = w->u;
-    const int avail0 = GrCharsFor(u, px1 - px0 - (float)(8 * u)), avail = avail0 > GR_LABEL_CHARS ? GR_LABEL_CHARS : avail0;   // a line is one label: 47 at most
-    const float room = (py1 - py0) / (float)(GR_ODDS_LINES + 1);   // the lines spread over the plot (at least 11u apart, at most 20u)
-    const float pitch = room < (float)(11 * u) ? (float)(11 * u) : room > (float)(20 * u) ? (float)(20 * u) : room;
-    int first = w->sel >= 0 ? w->sel - 3 : 0, last, i, nameCh;
-    float y = py0;
-    char p[32], q[32], line[96], nm[GR_LABEL_CHARS + 1];
-    if (first + GR_ODDS_LINES > w->n) first = w->n - GR_ODDS_LINES;
-    if (first < 0) first = 0;
-    last = first + GR_ODDS_LINES < w->n ? first + GR_ODDS_LINES : w->n;
-    nameCh = avail - 2 - 7 - 2 - 12;   // name, 2 apart, "100.00 %" (7 + the %), 2 apart, "1 IN 99999999"
-    if (nameCh < 6) nameCh = avail - 2 - 7;
-    for (i = first; i <= last; ++i) {   // i == last: the rest line (when there is one)
-        const int isRest = i == last;
-        const int pk = !isRest && i == w->sel;
-        const double v = isRest ? w->rest : w->v[i];
-        unsigned sw, tc;
-        if (isRest && !(w->rest > 0.0)) break;
-        if (y + (float)(7 * u) > py1) break;
-        GrFormatPct(v, p, sizeof p);
-        GrFormatOdds(v, q, sizeof q);
-        GrFit(nm, isRest ? (in->restName ? in->restName : "NO DROP") : in->e[i].name ? in->e[i].name : "-", nameCh > 0 ? nameCh : 1);
-        if (nameCh >= 6 && avail >= nameCh + 2 + 8 + 2 + 12 - 1)
-            GrPrintf(line, sizeof line, "%-*s  %7s  %s", nameCh, nm, p, q);
-        else
-            GrPrintf(line, sizeof line, "%-*s  %s", nameCh > 0 ? nameCh : 1, nm, p);
-        sw = isRest ? GrRestRgb(in) : GrEntryRgb(GrPalRgb(in, w->grp[i]), in->e[i].flags, pk);
-        tc = pk ? GR_PICK : (!isRest && (in->e[i].flags & GR_DIM)) ? GR_TEXTD : GR_TEXT2;
-        if (pk) GrQuad(c, px0, y - 2.0f, px1, y + (float)(7 * u) + 2.0f, 0xFF30304Au, -1);
-        GrQuad(c, px0 + 1.0f, y, px0 + 1.0f + (float)(5 * u), y + (float)(7 * u), sw, isRest ? w->n : i);
-        GrText(c, line, px0 + (float)(8 * u), y, tc, px1 - px0 - (float)(8 * u));
-        y += pitch;
-    }
-}
 
 // ---------------------------------------------------------------- v3.80 G3: the preset overview (GR_TABLE)
 // LAYOUT_380 section 4. A title, two column heads and up to eight lines at the text scale u (2: advance 12, pitch 18). Columns (in
@@ -847,6 +490,7 @@ static void GrOdds(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float p
 #define GR_TBL_ARROW 162
 #define GR_TBL_NAME_CHARS 14
 #define GR_TBL_CELL_CHARS 9
+#define GR_TBL_HEAD_CHARS 13
 static void GrTable(GrCtx *c, const GrIn *in, int u)
 {
     GrOut *o = c->o;
@@ -861,7 +505,10 @@ static void GrTable(GrCtx *c, const GrIn *in, int u)
     if (in->title && in->title[0]) GrText(c, in->title, x + (float)(4 * u), ly, GR_TEXT, 0.0f);
     ly += pitch;
     if (in->head[0]) GrText(c, in->head[0], x + (float)(GR_TBL_A * u), ly, GR_TEXT2, (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
-    if (in->head[1]) GrText(c, in->head[1], x + (float)((GR_TBL_ARROW + 2 * PERF_ADV) * u), ly, GR_TEXT2, (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
+    if (in->head[1]) {  // v3.106.0 CHP: a preset's own name has up to 13 letters: the head may be that long where the rectangle has the room (at single size)
+        const float hx = x + (float)((GR_TBL_ARROW + 2 * PERF_ADV) * u), whole = (float)(GR_TBL_HEAD_CHARS * PERF_ADV * u - u);
+        GrText(c, in->head[1], hx, ly, GR_TEXT2, hx + whole <= c->x1 ? whole : (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
+    }
     ly += pitch;
     for (i = 0; i < n; ++i, ly += pitch) {
         const int changed = (in->e[i].flags & GR_HAND) != 0, dim = (in->e[i].flags & GR_DIM) != 0 && !changed;
@@ -886,18 +533,14 @@ static void GrBuild(const GrIn *in, GrOut *o)
 {
     GrCtx cx;
     GrWork w;
-    GrItem it[GR_GROUPS + 1];
     char buf[96];
     float x, y, rw, rh, pad, top, bot, px0, py0, px1, py1;
-    int u, i, matrix, rows = 0, cols = 0, empty;
-    double msum = 0.0;
+    int u, i, empty;
     o->nTri = o->nLab = o->overflow = o->nEnt = 0;
-    o->empty = 1, o->total = 0.0, o->barH = 0.0f, o->cols = o->rowsShown = 0;
+    o->empty = 1, o->total = 0.0;
     o->px0 = o->py0 = o->px1 = o->py1 = 0.0f;
     memset(o->gsum, 0, sizeof o->gsum);
     memset(o->ent, 0, sizeof o->ent);
-    memset(o->ent2, 0, sizeof o->ent2);  // v3.83 DS
-    o->pair = o->pieCap = 0, o->pieR = o->pieCx[0] = o->pieCx[1] = o->pieCy = o->pieCapY = o->legX = 0.0f;
     if (!in || !o->tri || !o->lab) return;
     x = in->x, y = in->y, rw = in->w, rh = in->h;
     if (!(x == x) || !(y == y) || !(rw == rw) || !(rh == rh) || !(rw > 0.0f) || !(rh > 0.0f)) return;   // no rectangle: nothing
@@ -918,8 +561,6 @@ static void GrBuild(const GrIn *in, GrOut *o)
     w.n = in->n < 0 ? 0 : in->n > GR_MAX_IN ? GR_MAX_IN : in->n;
     w.sel = in->sel >= 0 && in->sel < w.n ? in->sel : -1;
     w.rest = GrSane(in->rest);
-    matrix = in->style == GR_TILES && in->rows > 0 && in->cols > 0;
-    if (matrix) rows = in->rows > GR_MAX_ROWS ? GR_MAX_ROWS : in->rows, cols = in->cols > GR_MAX_COLS ? GR_MAX_COLS : in->cols;
     for (i = 0; i < w.n; ++i) {
         const int g = in->e[i].group < 0 || in->e[i].group >= GR_GROUPS ? 0 : in->e[i].group;
         w.v[i] = GrSane(in->e[i].v), w.grp[i] = g, w.par[i] = w.gcount[g]++;
@@ -927,33 +568,19 @@ static void GrBuild(const GrIn *in, GrOut *o)
         o->gsum[g] += w.v[i];
         if (w.v[i] > w.vmax) w.vmax = w.v[i];
     }
-    if (matrix) {
-        int r, k;
-        memset(w.gcount, 0, sizeof w.gcount);
-        for (k = 0; k < cols && k < w.n; ++k) ++w.gcount[w.grp[k]];
-        for (r = 0; r < rows; ++r)
-            for (k = 0; k < cols; ++k) msum += GrSane(in->m[r][k]);
-    }
     o->total = w.sum + w.rest;
     o->nEnt = w.n + 1;
-    empty = matrix ? !(msum > 0.0) : !(w.sum > 0.0);
+    empty = !(w.sum > 0.0);
     o->empty = empty;
 
     top = y + pad;
-    if (in->title && in->title[0] && !(matrix && (rh - 2.0f * pad - (float)(10 * u) - (float)(PERF_LINE_H * u)) / (float)rows < (float)(7 * u) + 1.5f)) {   // (a tight matrix has no title row: the picked line names the cell)
-        if (matrix || !GrRarityTitle(&cx, in, in->title, x + pad, top, rw - 2.0f * pad)) GrText(&cx, in->title, x + pad, top, GR_TEXT, rw - 2.0f * pad);
+    if (in->title && in->title[0]) {
+        if (!GrRarityTitle(&cx, in, in->title, x + pad, top, rw - 2.0f * pad)) GrText(&cx, in->title, x + pad, top, GR_TEXT, rw - 2.0f * pad);
         top += (float)(PERF_LINE_H * u);
     }
     bot = y + rh - pad;
-    if (!matrix && w.sel >= 0) {
-        GrPickedLine(buf, sizeof buf, in->e[w.sel].name, NULL, w.v[w.sel], GrCharsFor(u, rw - 2.0f * pad));
-        bot -= (float)(7 * u);
-        GrText(&cx, buf, x + pad, bot, GR_PICK, rw - 2.0f * pad);
-        bot -= (float)(3 * u);
-    } else if (matrix && in->selRow >= 0 && in->selRow < rows && in->selCol >= 0 && in->selCol < cols) {
-        const char *rn = in->rowName[in->selRow], *cn = in->selCol < w.n ? in->e[in->selCol].name : NULL;
-        const double v = GrSane(in->m[in->selRow][in->selCol]);
-        GrPickedLine(buf, sizeof buf, rn, cn ? cn : "-", v, GrCharsFor(u, rw - 2.0f * pad));
+    if (w.sel >= 0) {
+        GrPickedLine(buf, sizeof buf, in->e[w.sel].name, w.v[w.sel], GrCharsFor(u, rw - 2.0f * pad));
         bot -= (float)(7 * u);
         GrText(&cx, buf, x + pad, bot, GR_PICK, rw - 2.0f * pad);
         bot -= (float)(3 * u);
@@ -961,7 +588,7 @@ static void GrBuild(const GrIn *in, GrOut *o)
     px0 = x + pad, px1 = x + rw - pad, py0 = top + (float)u, py1 = bot;
     o->px0 = px0, o->py0 = py0, o->px1 = px1, o->py1 = py1;
     if (empty) {
-        if (!matrix && w.n > 0 && w.rest > 0.0) {   // v3.78 GR378-R1: entries, every value 0, with a rest (an enemy that drops nothing): the rest as text, no geometry
+        if (w.n > 0 && w.rest > 0.0) {   // v3.78 GR378-R1: entries, every value 0, with a rest (an enemy that drops nothing): the rest as text, no geometry
             char p[32];
             GrFormatPct(w.rest, p, sizeof p);
             GrPrintf(buf, sizeof buf, "%s %s", in->restName ? in->restName : "NO DROP", p);
@@ -972,42 +599,7 @@ static void GrBuild(const GrIn *in, GrOut *o)
         return;
     }
     if (!(py1 - py0 > (float)(12 * u)) || !(px1 - px0 > (float)(12 * u))) return;
-    switch (in->style) {
-    case GR_BARS: {   // the legend in the title's row's place (above the bars), the largest value at the right
-        const int ni = GrItems(in, o->gsum, w.gcount, 0, 0.0, it);
-        char p[32];
-        float lh, tw;
-        GrFormatPct(w.vmax, p, sizeof p);
-        GrPrintf(buf, sizeof buf, "TOP %s", p);
-        tw = GrTextW(buf, u);
-        lh = GrLegendRow(&cx, it, ni, px0, py0, px1 - px0 - tw - (float)(6 * u));
-        GrText(&cx, buf, px1 - tw, py0, GR_TEXT2, 0.0f);
-        if (lh < (float)(PERF_LINE_H * u)) lh = (float)(PERF_LINE_H * u);
-        GrBars(&cx, in, &w, px0, py0 + lh + (float)(2 * u), px1, py1);
-        break;
-    }
-    case GR_PIE:
-        if (in->pair) GrPie2(&cx, in, &w, o->gsum, px0, py0, px1, py1);  // v3.83 DS (R3): + the drops-only pie (falls back to this one pie)
-        else GrPie(&cx, in, &w, o->gsum, px0, py0, px1, py1);
-        break;
-    case GR_STRIP:
-        GrStrip(&cx, in, &w, o->gsum, px0, py0, px1, py1);
-        break;
-    case GR_TILES:
-        if (matrix) {
-            GrTilesMatrix(&cx, in, &w, rows, cols, px0, py0, px1, py1);
-        } else {
-            const int ni = GrItems(in, o->gsum, w.gcount, 0, 0.0, it);
-            const float lh = GrLegendRow(&cx, it, ni, px0, py0, px1 - px0);
-            GrTilesList(&cx, in, &w, px0, py0 + lh + (float)(2 * u), px1, py1);
-        }
-        break;
-    case GR_ODDS:
-        GrOdds(&cx, in, &w, px0, py0, px1, py1);
-        break;
-    default:
-        break;
-    }
+    if (in->style == GR_PIE) GrPie(&cx, in, &w, o->gsum, px0, py0, px1, py1);
 }
 
 // ---------------------------------------------------------------- v3.78 GR378 (S2b): canvas units -> back buffer pixels

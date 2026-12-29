@@ -26,7 +26,7 @@ import zlib
 
 BG = (46, 42, 54)       # stand-in for the menu backdrop under the panel
 SHEET_BG = (20, 20, 26)
-ORDER = ["bars", "pie", "strip", "tiles", "odds", "table"]
+ORDER = ["pie", "table"]   # (v3.106.0 CHP: the only two)
 
 
 class Canvas:

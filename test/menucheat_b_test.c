@@ -2,7 +2,9 @@
 // the unit touches (read only from orig\sh4.exe); the save tests use real files in the folder given to the script.
 #include "../src/sh4windowmod.c"
 
-static int g_bad, g_n, g_hudCalls;
+static int g_bad, g_n, g_hudCalls, g_toldWorld;
+static const int kFile[9] = { -1, -1, 6, 4, 0, 5, 1, 2, 1 };  // seqN.pac by world, as 0x4114D0 loads it
+static void __fastcall ToldWorld(BYTE *mgr) { g_toldWorld = *(int *)(mgr + 0x7DC510); }
 #define CK(c) (++g_n, (c) ? 0 : (++g_bad, printf("FAIL line %d: %s\n", __LINE__, #c)))
 #define I(a) (*(volatile int *)(a))
 #define F(a) (*(volatile float *)(a))
@@ -235,26 +237,120 @@ static void Bytes(void)
     McbSet(MCB_MUSIC, 1, 1);
     for (k = 0, i = 0; k < 7; ++k) {
         const unsigned w = *(unsigned *)B(0x69CC28 + k * 0x48);
+        int own[16];
         CK(w >= 2 && w <= 8 && w != kMcbWorld[k] && !(i & 1 << w));
         i |= 1 << w;
-        CK(!memcmp(B(0x69CC28 + k * 0x48 + 4), table + k * 0x48 + 4, 0x44));
+        CK(!memcmp(B(0x69CC28 + k * 0x48 + 4), table + k * 0x48 + 4, 4));
+        McbMusicGroups(k, (int)w, own);  // v3.106.0 SFX: the layers go to the groups its new world turns on
+        CK(!memcmp(B(0x69CC28 + k * 0x48 + 8), own, sizeof own));
+        McbMusicGroups(k, (int)kMcbWorld[k], own);
+        CK(!memcmp(table + k * 0x48 + 8, own, sizeof own));  // in its own world: the game's own row
+    }
+    CK(McPatchState(g_mcbLoadCall, 1, McRd) == MCP_OURS);  // v3.106.0 SFX: the file goes with the piece
+    // v3.106.0 SFX: a world's load, by the game's own SoundSetStage 0x412340 (the loader itself is a stand-in that notes the world it is told)
+    for (v = 1; v <= 11; ++v) {
+        static BYTE mgr[0x7E21B0];
+        const int row = McbMusicRow(g_mcbDeal, v);
+        g_toldWorld = 0;
+        ((void(__fastcall *)(BYTE *, int, int))0x412340)(mgr, 0, v);
+        CK(g_toldWorld == (row < 0 ? v : (int)kMcbWorld[row]) && *(int *)(mgr + 0x7DC510) == v);
+        if (row >= 0) CK(McbMusicFile(row) == kFile[g_toldWorld] && ((int(__cdecl *)(int))0x56C0E0)(v) == 43000 + row);  // the file in memory fits the piece asked for
     }
     CK(McbGet(MCB_MUSIC) == 1 && McbWhy(MCB_MUSIC) == NULL);
     for (s = 12346; s < 12360; ++s) g_rzSeed = (LONG)s, McbTick(), CK(McbWhy(MCB_MUSIC) == NULL && McbGet(MCB_MUSIC) == 1);
     McbSet(MCB_MUSIC, 0, 1);
-    CK(!memcmp(B(0x69CC28), table, sizeof table));
+    CK(!memcmp(B(0x69CC28), table, sizeof table) && !memcmp(B(0x41234A), PRISTINE(0x41234A), 5) && g_mcbMusicAsk);
+    g_mcbMusicAsk = 0;
     for (s = 1; s < 20000; ++s) {
         unsigned long d[7];
         unsigned seen = 0;
         McbMusicDeal(s * 2654435761u, d);
         for (k = 0; k < 7 && d[k] != kMcbWorld[k]; ++k) seen |= 1u << d[k];
         if (k != 7 || seen != 0x1FC) { CK(!"a deal is no derangement"); break; }
+        for (k = 0; k < 7; ++k) {  // v3.106.0 SFX: never its own piece under another number, and no world that would stay silent
+            int own[16], j, g;
+            McbMusicGroups(k, (int)d[k], own);
+            if (!McbMusicFits(k, (int)d[k])) { CK(!"a piece that does not fit its world"); break; }
+            for (g = 0; g < kMcbNeed[d[k] - 2].need; ++g) {
+                for (j = 1; j <= McbMusicLayers(k) && own[j] != kMcbNeed[d[k] - 2].g[g]; ++j) {}
+                if (j > McbMusicLayers(k)) { CK(!"a group of the world has no layer"); break; }
+            }
+            if (own[0] != -1 || own[15] != 0 || own[McbMusicLayers(k) + 1] != -1) { CK(!"a layer that is not there"); break; }
+        }
+    }
+    CK(s == 20000);
+    {
+        static const unsigned long kSafe[7] = { 6, 4, 8, 2, 5, 3, 7 };
+        for (k = 0; k < 7; ++k) CK(McbMusicFits(k, (int)kSafe[k]));
     }
     B(0x69CC28 + 0x48 * 3)[0] = 9;
     CK(McbWhy(MCB_MUSIC) != NULL);
     McbSet(MCB_MUSIC, 1, 1);
     CK(McbGet(MCB_MUSIC) == 0 && *(unsigned *)B(0x69CC28) == 4);
     ExeSite(0x69CC28, sizeof table);
+    B(0x41234B)[0] ^= 1;  // v3.106.0 SFX: another mod at the call: grey, nothing written
+    CK(McbWhy(MCB_MUSIC) != NULL);
+    McbSet(MCB_MUSIC, 1, 1);
+    CK(McbGet(MCB_MUSIC) == 0 && !memcmp(B(0x69CC28), table, sizeof table));
+    ExeSite(0x41234A, 5);
+    // v3.106.0 SFX: Random Sounds over the exe's own list
+    CK(McbWhy(MCB_SOUNDS) == NULL && SnrState() == 0);
+    for (v = 1; v < SNR_N; ++v) {
+        static BYTE first[39852], now[39852];
+        g_rzSeed = 777;
+        McbSet(MCB_SOUNDS, (float)v, 1);
+        CK(McbGet(MCB_SOUNDS) == v && SnrState() == 1 && McbWhy(MCB_SOUNDS) == NULL && memcmp(B(SNR_AT), PRISTINE(SNR_AT), sizeof now));
+        for (k = 0, i = 0; k < SNR_ROWS; ++k) i += *(int *)B(SNR_AT + k * 108) != *(int *)PRISTINE(SNR_AT + k * 108);
+        CK(!i);  // the ids stay
+        memcpy(first, B(SNR_AT), sizeof first);
+        McbTick(), McbTick();
+        CK(!memcmp(first, B(SNR_AT), sizeof first));
+        g_rzSeed = 778, McbTick();
+        CK(SnrState() == 1 && memcmp(first, B(SNR_AT), sizeof first));  // New Seed: another deal
+        McbSet(MCB_SOUNDS, (float)(3 - v), 1), McbSet(MCB_SOUNDS, (float)v, 1);
+        g_rzSeed = 777, McbTick();
+        CK(!memcmp(first, B(SNR_AT), sizeof first));  // the same seed: the same deal, also after a change of the value
+        McbSet(MCB_SOUNDS, 0, 1);
+        CK(SnrState() == 0 && !memcmp(B(SNR_AT), PRISTINE(SNR_AT), sizeof now));
+    }
+    McbSet(MCB_SOUNDS, 1, 1), McbEnd();
+    CK(!memcmp(B(SNR_AT), PRISTINE(SNR_AT), 39852));
+    g_mcbV[MCB_SOUNDS] = 0;
+    McbSet(MCB_SOUNDS, 1, 1);  // another mod writes a row of ours meanwhile: that row is left to it, the others go back
+    for (k = 368; g_snrFrom[k] == k; --k) {}
+    B(SNR_AT + k * 108 + 4)[0] ^= 0x55, i = B(SNR_AT + k * 108 + 4)[0];
+    CK(McbWhy(MCB_SOUNDS) != NULL);
+    McbSet(MCB_SOUNDS, 0, 1);
+    CK(B(SNR_AT + k * 108 + 4)[0] == i && !memcmp(B(SNR_AT), PRISTINE(SNR_AT), k * 108) && McbWhy(MCB_SOUNDS) != NULL);
+    McbSet(MCB_SOUNDS, 2, 1);  // not the game's list: nothing is written
+    CK(McbGet(MCB_SOUNDS) == 0 && !memcmp(B(SNR_AT), PRISTINE(SNR_AT), k * 108));
+    ExeSite(SNR_AT, 39852);
+    CK(McbWhy(MCB_SOUNDS) == NULL);
+    // v3.106.0 SFX: the Randomizer page's rows and the floating menu's rows are one setting: value, ini, effect
+    {
+        static const DWORD kAt[4] = { 0x5542C0, 0x4F84A0, 0x405490, 0x56CC40 };  // StepValue's game calls: pad, key, two mouse / sound
+        BYTE keep[4][8];
+        BYTE *const pad = B(0x5542C0);
+        g_rzSeed = 777;
+        for (k = 0; k < 4; ++k) memcpy(keep[k], B(kAt[k]), 8), memcpy(B(kAt[k]), "\x31\xC0\xC3", 3);  // xor eax, eax; ret
+        pad[0] = 0xB8, pad[1] = 8, pad[2] = pad[3] = pad[4] = 0, pad[5] = 0xC3;  // mov eax, 8 (Right); ret
+        I(0x1092214) = I(0x1092218) = 0;
+        McbOlSnapshot(), g_snapOn = 1;
+        McbOlSoundsIn(NULL, 0);
+        CK(McbGet(MCB_SOUNDS) == 1 && McbOlSoundsGet() == 1 && SnrState() == 1);
+        CK(g_iniFallback || GetPrivateProfileIntA("Menu", "RandomSounds", -1, g_iniPath) == 1);
+        CK(McbOlRowChanged(1) && !McbOlRowChanged(0));
+        McbSet(MCB_SOUNDS, 2, 1);  // the floating menu's row
+        CK(McbOlSoundsGet() == 2);
+        McbOlMusicIn(NULL, 0);
+        CK(McbGet(MCB_MUSIC) == 1 && McbOlMusicGet() == 1 && *(unsigned *)B(0x69CC28) != 0 && McbOlRowChanged(0));
+        CK(g_iniFallback || GetPrivateProfileIntA("Menu", "RandomMusic", -1, g_iniPath) == 1);
+        McbOlDiscard();  // No at the exit
+        CK(McbGet(MCB_MUSIC) == 0 && McbGet(MCB_SOUNDS) == 0 && SnrState() == 0 && !memcmp(B(0x69CC28), table, sizeof table));
+        CK(g_iniFallback || GetPrivateProfileIntA("Menu", "RandomSounds", -1, g_iniPath) == 0);
+        g_snapOn = 0;
+        for (k = 0; k < 4; ++k) memcpy(B(kAt[k]), keep[k], 8);
+    }
     // Safe Room 302: the game's Damage Taken factor
     for (i = 0; i < 2; ++i) {
         McbSet(MCB_SAFE302, (float)i, 1);
@@ -361,6 +457,11 @@ int main(int argc, char **argv)
     memcpy((void *)0x5B7000, PRISTINE(0x5B7000), 0x1E000);   // .rdata
     memcpy((void *)0x5D5000, PRISTINE(0x5D5000), 0x200000);  // the start of .data (the music table)
     ExeSite(0x44C6A0, 16), ExeSite(0x547380, 16), ExeSite(0x4F5530, 0x3B);
+    ExeSite(0x412340, 0x12), ExeSite(0x56C0E0, 0x40);  // v3.106.0 SFX: SoundSetStage, the piece of a world
+    {
+        const DWORD rel = (DWORD)(ULONG_PTR)ToldWorld - 0x4114D5;
+        B(0x4114D0)[0] = 0xE9, memcpy(B(0x4114D1), &rel, 4);
+    }
     memcpy((void *)0x4F7640, "\x33\xC0\xC3", 3);  // difficulty: Easy
     memcpy((void *)0x56F540, "\x33\xC0\xC3", 3);  // no clear data
     I(0x1236D4C) = 6, I(0xFD5A90) = 4, F(0x10A0F28) = 80.0f;

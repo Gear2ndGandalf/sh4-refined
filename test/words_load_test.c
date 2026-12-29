@@ -66,7 +66,6 @@ static void CheReload(const char *why) { (void)why; }  // v3.69 P5: cheats.inc (
 #define MSG_A 0x7001
 #define LP_MAX 50
 static int g_snapOn = 1, g_checks, g_fails, g_forgets, g_strips, g_lang = 1, g_faultRead, g_step, g_ol4n;
-static float g_vbxCnW;
 static BYTE g_txt[8][300], g_ol4[8][300];
 static const char *g_ol4s[8];
 static void Encode(BYTE *out, size_t n, const char *s);
@@ -167,11 +166,11 @@ int main(void)
     WdRowIn(NULL, 0);
     WdRowIn(NULL, 0);
     CHECK(!strcmp(Ini(), "Polish") && WdChanged() && Is(WdMsg(MSG_V65 + 90), "Polski") && ENG(1));
-    g_forgets = g_strips = 0, g_vbxCnW = 7.0f;
+    g_forgets = g_strips = 0;
     WdFrameEnd();
     CHECK(Is(WdMsg(MSG_A), "Proporcje") && Is(WdMsg(MSG_A + 1), "Wyl.") && ENG(2) && !strcmp(WdWord("Off"), "Wyl."));
     CHECK(Is(MsgText(MSG_A), "Aspect Ratio") && WdBytes(WdMsg(MSG_A)) == WdMsg(MSG_A));  // MsgText keeps the English; no text twice
-    CHECK(g_forgets == LP_MAX && g_strips == 1 && g_vbxCnW < 0 && Lines("2 of ") == 1 && Lines("1 unknown") == 1);
+    CHECK(g_forgets == LP_MAX && g_strips == 1 && Lines("2 of ") == 1 && Lines("1 unknown") == 1);
     CHECK(!strcmp(g_ol4s[WdRowDesc()], OLW_INTERFACE_MENU_WORDS_D));
 
     // ---- v3.95.0 TEXTS: a filled text on the screen follows the row and a pack switch; the texts without a key are said once, at the swap

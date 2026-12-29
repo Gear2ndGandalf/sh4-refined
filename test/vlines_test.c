@@ -144,7 +144,7 @@ static const struct { const char *row, *why; } kExempt[] = {
     { "OLW_HUDCOLOURS_WEAPON_CURSOR_V_", "v3.91 LOOK: the same six, White and Blue (Own has a line)" },
     { "OLW_HUDCOLOURS_ITEM_CURSOR_V_", "v3.91 LOOK: the same" },
     { "OLW_DROPS_RARITY_V_", "v3.80 L0: unit G2 decides whether the rarity words get a line each" },
-    { "OLW_RARITY_RARITY_V_", "v3.84 RM item 11: the line under the Rarity row is dynamic (\"Set [Item] to [Rarity] class.\")" },
+    { "OLW_ITEMSPAWNS_RARITY_V_", "v3.106.0 CHP: the line under the Rarity rows is made of what is set (chances.inc CnRowDesc)" },
     // v3.64 OL364: OA1-8 (the user chose it, 2026-11-30): the colour lines that only repeated the value are gone; the row's
     // line ("Text colour.", "The grain's colour. ...", "The colour of all blood.") names what the value is. Exempt by name below
     // v3.56 MERGE: the Randomizer page (RI356 / RE356) and Enemies Return (ER356) are built: no longer exempt
@@ -161,7 +161,8 @@ static const char *const kNoLine[] = {
     "OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN", "OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE", "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK",
     // v3.103.0 CH: Save Preset: the line under the row is made of what the slot holds (chances.inc CnRowDesc)
     "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_1", "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_2", "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_3",
-    "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4", "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5" };
+    "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4", "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5",
+    "OLW_DROPS_ENEMY_V_ALL_ENEMIES" };  // v3.106.0 CHP: the picker keeps its row's line
 #define NOLINE_N ((int)(sizeof kNoLine / sizeof kNoLine[0]))
 
 static int Has(const char *name)

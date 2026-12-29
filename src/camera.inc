@@ -1242,6 +1242,7 @@ static void CamSnapshot(void)
     CamReadPeEnable();
     g_cmSnapOn = g_cmOn, g_cmSnapSens = g_cmSens;  // v3.84 MC
     StwSnapshot();  // v3.89 W
+    McbOlSnapshot();  // v3.106.0 SFX
 }
 static int CamRowChanged(int row)
 {
@@ -1252,13 +1253,14 @@ static int CamChanged(void)
     int r;
     for (r = 0; r < CAMR_N; ++r)
         if (CamRowChanged(r)) return 1;
-    return CmRowChanged(0) || CmRowChanged(1) || StwRowChanged();  // v3.84 MC  // v3.89 W: + See Through Walls
+    return CmRowChanged(0) || CmRowChanged(1) || StwRowChanged() || McbOlRowChanged(0) || McbOlRowChanged(1);  // v3.84 MC  // v3.89 W: + See Through Walls  // v3.106.0 SFX
 }
 static void CamDiscard(void)
 {
     int r;
     if (g_snapOn) CmSet(0, (int)g_cmSnapOn, "Options: No at the exit"), CmSet(1, (int)g_cmSnapSens, "Options: No at the exit");  // v3.84 MC
     StwDiscard();  // v3.89 W
+    McbOlDiscard();  // v3.106.0 SFX
     if (!g_snapOn || !CamOurs()) return;
     for (r = 0; r < CAMR_N; ++r)
         if (strcmp(g_camSnap[r], g_camTxt[kCamRowKey[r]])) CamWriteKey(kCamRowKey[r], g_camSnap[r]);

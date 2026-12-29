@@ -125,6 +125,8 @@ static int __cdecl GetNone(void) { return -1; }
 #include "../src/valbox_sim.h"
 static const VbxBox *g_vbxRow;
 #include "../src/words_sim.h"
+#define VBX_HOST_SPACING  // v3.106.0 CHP
+static float DescSpacing0(void) { return g_spP; }
 #include "../src/valbox.inc"
 static float LabelW(const BYTE *s) { return WfWidth(s, g_fontP[0], g_spP, 64); }
 #include "../src/words.inc"
@@ -273,17 +275,23 @@ static void CheckAll(const char *what, int *cutL, int *cutV)
                 CHECK(d.l == l0 && d.r == r0 && d.r + VBX_ARROW_W <= 508 && d.l <= 344, "%s: page %d row %d value %d: arrows %d %d", what, lp, i, v, d.l, d.r);
                 w = LabelW(d.label), k = Dots(d.label, whole);
                 CHECK(k >= 0 && (!k || k >= 6), "%s: page %d row %d: label cut badly (%d letters)", what, lp, i, k);
-                CHECK(VBX_LABEL_X + w <= (r->kind == 'v' || r->kind == 'b' ? d.l - VBX_LABEL_GAP : r->kind == 'p' ? 500 : d.l + 20 - VBX_LABEL_GAP) + 0.01f,
+                CHECK(VBX_LABEL_X + w <= (r->kind == 'v' || r->kind == 'b' ? d.l - (VbxWinPage(lp) ? VBX_WIN_GAP : VBX_LABEL_GAP) /* v3.106.0 CHP */ : r->kind == 'p' ? 500 : VbxWinPage(lp) ? 364 /* an action row has no value and no arrows: up to the window */ : d.l + 20 - VBX_LABEL_GAP) + 0.01f,
                       "%s: page %d row %d: the label ends at %.1f, the left arrow stands at %d", what, lp, i, VBX_LABEL_X + w, d.l);
                 if (!v) *cutL += k > 0;
                 if (!d.value) continue;
                 w = LabelW(d.value), k = Dots(d.value, WdBytes(MsgText((int)r->v[v])));
                 CHECK(k >= 0 && (!k || k >= 6), "%s: page %d row %d value %d: cut badly (%d letters)", what, lp, i, v, k);
-                CHECK(d.x >= d.l + VBX_ARROW_W + VBX_PAD - 1 && d.x + w <= d.r - VBX_PAD + 1.01f, "%s: page %d row %d value %d: %.1f px at %d, arrows %d %d", what, lp, i, v, w, d.x, d.l, d.r);
+                if (VbxWinPage(lp)) CHECK(d.x >= d.l + VBX_ARROW_W + VBX_WIN_PAD - 1 && d.x + (w < d.r - d.l - VBX_ARROW_W ? w : 0) <= d.r - VBX_WIN_PAD + 1.01f, "%s: window page %d row %d value %d: %.1f px at %d, arrows %d %d", what, lp, i, v, w, d.x, d.l, d.r);
+                else CHECK(d.x >= d.l + VBX_ARROW_W + VBX_PAD - 1 && d.x + w <= d.r - VBX_PAD + 1.01f, "%s: page %d row %d value %d: %.1f px at %d, arrows %d %d", what, lp, i, v, w, d.x, d.l, d.r);
                 *cutV += k > 0;
             }
         }
     }
+}
+static void PageBox(VbxBox *b, int lp)  // v3.106.0 CHP: the pages with the window at the right have a box of their own
+{
+    if (VbxWinPage(lp)) VbxMakeWin(b, g_vbxWidest[lp], g_vbxLabel[lp]);
+    else VbxMake(b, g_vbxWidest[lp], g_vbxLabel[lp]);
 }
 static void CheckEnglish(void)
 {
@@ -295,10 +303,12 @@ static void CheckEnglish(void)
                 Drawn d;
                 VbxBox b;
                 DrawRow(lp, i, v, &d);
-                VbxMake(&b, g_vbxWidest[lp], g_vbxLabel[lp]);
+                PageBox(&b, lp);
                 CHECK(!memcmp(&b, &g_vbxBox[lp], sizeof b), "English: page %d has another box", lp);
                 CHECK(d.label == MsgText(g_pg[lp].r[i].label) && (!d.value || d.value == MsgText((int)g_pg[lp].r[i].v[v])), "English: page %d row %d: another pointer", lp, i);
-                if (d.value) CHECK(d.x == VbxTextX(&b, VBX_X0 - b.move, LabelW(d.value)), "English: page %d row %d: the value's x", lp, i);
+                if (d.value && VbxWinPage(lp) && LabelW(d.value) > b.r - b.l - 2 * VBX_WIN_PAD)  // (the one name wider than the room is drawn with closer letters: it fills the room)
+                    CHECK(abs(d.x - (VBX_X0 + b.l + VBX_WIN_PAD)) <= 1, "English: page %d row %d: a wide value starts at %d", lp, i, d.x);
+                else if (d.value) CHECK(d.x == VbxTextX(&b, VBX_X0 - b.move, LabelW(d.value)), "English: page %d row %d: the value's x", lp, i);
             }
     CHECK(g_wfCuts == was && !g_wfId && !g_wfValId, "English: a cut was made");
 }
@@ -669,7 +679,7 @@ int main(int argc, char **argv)
             memcpy(held, d.label, 32);
             Words(NULL, 0);
             DrawRow(lp, r, 0, &e);
-            VbxMake(&b, g_vbxWidest[lp], g_vbxLabel[lp]);
+            PageBox(&b, lp);
             bad += e.label != MsgText(g_pg[lp].r[r].label) || memcmp(&b, &g_vbxBox[lp], sizeof b) || memcmp(held, d.label, 32);
         }
         CHECK(!bad, "%d of 1000 swaps went wrong", bad);
@@ -684,7 +694,7 @@ int main(int argc, char **argv)
         Encode(other, sizeof other, "A name of a device with many more letters than the page has room for");
         g_txt[kl] = label, Encode(label, sizeof label, "A label that is much too long for the page");
         VbxForget(lp), DrawRow(lp, 1, 0, &d);
-        VbxMake(&b, g_vbxWidest[lp], g_vbxLabel[lp]);
+        PageBox(&b, lp);
         CHECK(!b.fits && !memcmp(&b, &g_vbxBox[lp], sizeof b) && d.value == other && d.label == label && g_wfCuts == cuts, "English: a wide value is not drawn as in v3.94.0");
         g_txt[k] = was, g_txt[kl] = wasL, VbxForget(lp);
     }

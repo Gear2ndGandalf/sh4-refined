@@ -479,6 +479,8 @@ static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0
     g_omCapSeen = seq;                      // (also while Off: a capture older than this frame is never used)
     PwGameTick();                           // v3.61 CT361: controller hot-plug (after the game's poll; its own __try)
     BgMenuTick();                           // v3.66 IN366: the menu guard (menus only; also while Off; its own __try)
+    CnTypePoll();                           // v3.106.0 CHP: while a preset's name is typed the game gets no key, pad or mouse (chances.inc); after the menu
+                                            // guard, which writes its fixed menu keys (Enter, Esc, Q, E, the arrows) into the same words
     CmPoll();                               // v3.84 MC: the Mouse Camera sums this poll's counts (camera.inc; its own __try)
     MfPoll();                               // v3.86 M1: the floating menu's input, after the mouse's sum (menu.inc; its own __try)
     if (!mode || g_omFault) {               // Off: nothing written, no device call

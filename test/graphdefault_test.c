@@ -1,5 +1,6 @@
-// v3.84 RM (item 4): native test of src/chances_sim.h's Graph-key words: Pie is the default of every chart page; a missing key and the stored
-// word Bars both read as Pie; a deliberately chosen bar chart is stored as Strips; the other words are kept; the writer/reader round trip.
+// v3.106.0 CHP: native test of "one kind of chart": the pie. (Was v3.84 RM item 4: the words of the four Graph keys, their default and their round
+// trip; the rows and the keys are gone.) No source reads or writes the four keys any more, and no preset sets them, so a line left in an old ini
+// changes nothing; the fillers the window uses still give a pie.
 // Build and run: test\build_graphdefault_test.cmd (cl /O2 x86, as build.cmd).
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,23 +9,32 @@
 
 static int g_fail, g_checks;
 #define CHECK(c) do { ++g_checks; if (!(c)) { ++g_fail; if (g_fail <= 40) printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
-
+static char g_file[4 << 20];
+static int Holds(const char *path, const char *word)  // -1 = no such file
+{
+    FILE *f = fopen(path, "rb");
+    size_t n;
+    if (!f) return -1;
+    n = fread(g_file, 1, sizeof g_file - 1, f), g_file[n] = 0;
+    fclose(f);
+    return n > 1000 && strstr(g_file, word) != NULL;
+}
 int main(void)
 {
-    int st;
-    static const char *const kOld[] = { "Bars", "bars", "BARS", "", "Banana", "Pies", " Pie" };
-    unsigned i;
-    CHECK(GR_STYLES == 5 && GR_PIE == 1 && GR_BARS == 0);
-    CHECK(CnStyleFromIni(NULL) == GR_PIE);                          // a key never written (an ini made before v3.78 / v3.80): Pie
-    CHECK(CnStyleFromIni("Bars") == GR_PIE);                        // the stored old default (also what a chosen Bars wrote before v3.84): Pie
-    CHECK(CnStyleFromIni("bars") == GR_PIE && CnStyleFromIni("") == GR_PIE && CnStyleFromIni("Banana") == GR_PIE);
-    CHECK(CnStyleFromIni("Strips") == GR_BARS && CnStyleFromIni("strips") == GR_BARS);  // the deliberate bar chart
-    CHECK(CnStyleFromIni("Pie") == GR_PIE && CnStyleFromIni("Strip") == GR_STRIP && CnStyleFromIni("Tiles") == GR_TILES && CnStyleFromIni("Odds") == GR_ODDS);
-    for (i = 0; i < sizeof kOld / sizeof kOld[0]; ++i) CHECK(CnStyleFromIni(kOld[i]) == GR_PIE || !_stricmp(kOld[i], "Strips"));
-    for (st = 0; st < GR_STYLES; ++st) CHECK(CnStyleFromIni(CnIniStyleWord(st)) == st);  // writer -> reader round trip for every style
-    CHECK(!strcmp(CnIniStyleWord(GR_BARS), "Strips") && !strcmp(CnIniStyleWord(GR_PIE), "Pie"));
-    CHECK(strcmp(CnIniStyleWord(GR_BARS), "Bars") != 0);            // Bars is never written again (it would read back as Pie)
-    CHECK(!strcmp(CnIniStyleWord(-1), "Pie") && !strcmp(CnIniStyleWord(99), "Pie"));  // out of range: the default
+    static const char *const kKey[] = { "GraphDrops", "GraphItems", "GraphEnemies", "GraphRarity" };
+    static const char *const kSrc[] = { "../src/sh4windowmod.c", "../src/chances.inc", "../src/randomizer.inc", "../src/wtstore.inc", "../src/chances_sim.h", "../src/chances_presets.h",
+                                        "../src/layout_sim.h", "../src/wtrows.inc" };
+    static GrIn g;
+    DtTable t;
+    unsigned i, k;
+    char title[96];
+    for (i = 0; i < sizeof kSrc / sizeof kSrc[0]; ++i)
+        for (k = 0; k < 4; ++k) CHECK(Holds(kSrc[i], kKey[k]) == 0);
+    CHECK(Holds("../src/chances.inc", "ChpFillDrops") == 1);  // (the search finds what is there)
+    CHECK(GR_PIE == 1);
+    DtInit(&t);
+    CnFillRarityGraph(&g, &t, kWtDefSupply, 1, 5, GR_PIE, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
+    CHECK(g.style == GR_PIE && g.n == WT_N_ITEMS && g.sel == 5);
     printf("graphdefault_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

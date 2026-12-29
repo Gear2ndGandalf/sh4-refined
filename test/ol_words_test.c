@@ -47,6 +47,7 @@ static int MaxFor(char kind, const char *name, const char *s)
     if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_THERMAL_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION")) && !strcmp(s, "Thermal Vision")) return 14;  // v3.80 L0: the second 14-letter value (Toggle Vision)
     if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_INFRARED_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION")) && !strcmp(s, "Infrared Vision")) return 15;  // v3.81 L0
     if (kind == 'V' && !strcmp(name, "OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY") && !strcmp(s, "Paste to Family")) return 15;  // v3.82 FT
+    if (kind == 'V' && !strcmp(name, "OLW_RANDO_RANDOM_SOUNDS_V_ENEMIES_AND_WORLD") && !strcmp(s, "Enemies and World")) return 17;  // v3.106.0 SFX
     if (kind == 'D' && !strcmp(name, "OLW_ENEMYSPAWNS_ALL_VICTIMS_D")) return 78;  // v3.81 L0: the user's wording (names the five story ghosts)
     return Max(kind);
 }
@@ -181,7 +182,7 @@ static void TestMaps(void)
                 if (k != j) CHECK(strcmp(show, OlShow(mi->map, mi->ini[k])) != 0, "%s: %s and %s show alike", mi->where, mi->ini[j], mi->ini[k]);
         }
     }
-    covered[OLM_RARITY_RARITY] = 1;  // v3.80 L0: unit G2 (the Rarity words) adds its ini table (E1's Toggle Vision table is above)
+    covered[OLM_DROPS_RARITY] = 1; covered[OLM_ITEMSPAWNS_RARITY] = 1;  // v3.80 L0: unit G2 (the Rarity words) adds its ini table (E1's Toggle Vision table is above)
     for (i = 0; i < SKV_N; ++i) {  // v3.80 E1: the screen words of spiritkey_sim.h are the layout's words
         static const char *const kLay[SKV_N] = { OLW_EFFECTS_TOGGLE_VISION_V_OFF, OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION,
                                                  OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO, OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION,
@@ -324,7 +325,7 @@ static void TestIniWords(void)
               !strcmp(OlIni(OLM_SETUP_VISION_COOLDOWN, OLW_SETUP_VISION_COOLDOWN_V_5_S), "5"), "Duration / Cooldown keep the seconds as ini words");
         CHECK(!strcmp(OLW_HUD_CURSE_METER_VD_WITH_CURSE, "With Curse: only while Eileen is cursed.") && !strstr(OLW_HUD_CURSE_METER_VD_ALWAYS, " her ") &&
               !strcmp(OLW_HUD_CURSE_METER_D, "A ring for Eileen's curse."), "Curse Meter says Eileen, not her (v3.63.3 QA issue 2)");  // v3.86 U6: on the HUD page
-        CHECK(!strcmp(OLW_T_SETUP, "Environment") && !strcmp(OLW_T_ITEM_RARITY, "Item Rarity") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "v3.80 L0: the Setup and Item Rarity titles");
+        CHECK(!strcmp(OLW_T_SETUP, "Environment") && !strcmp(OLW_T_ITEM_DROPS, "Item Drops") && !strcmp(OLW_T_WORLD_ITEMS, "World Items") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "v3.80 L0: the Setup and Item Rarity titles");
     }
     printf("ini words: Quick Charge, Turn or Strafe, Reroll, Reveal Method, Strength, Thermal Vision checked\n");  // v3.59 TV359
 }
@@ -391,10 +392,10 @@ static void TestV365(void)
         "Needs the Gum Head crash fix.", "At least one must stay above 0 %.", "Out in One Weapon games.", "Not placed anywhere yet." };
     // v3.80 L0: the weight rows are gone (OL_PLAN_WROWS removed); the reasons are still composed with the Chances Share lines
     typedef struct { const char *page, *name, *line; } WRow;
-    static const WRow kW[] = { { "chances", "Share", OLW_ITEMSPAWNS_SHARE_D }, { "chances", "Share", OLW_ENEMYSPAWNS_SHARE_D },
-                               { "chances", "All Weapons", OLW_ITEMSPAWNS_ALL_WEAPONS_D }, { "chances", "All Victims", OLW_ENEMYSPAWNS_ALL_VICTIMS_D } };
+    static const WRow kW[] = { { "chances", "Chance", OLW_ITEMSPAWNS_CHANCE_D }, { "chances", "Chance", OLW_ENEMYSPAWNS_CHANCE_D },  // v3.106.0 CHP: (were Share, All Weapons, All Victims)
+                               { "chances", "Item", OLW_ITEMSPAWNS_ITEM_D }, { "chances", "Enemy", OLW_ENEMYSPAWNS_ENEMY_D } };
     static const char *const kDeps[] = { OLW_RANDO_INCLUDE_ROOM_VD_OFF, OLW_RANDO_INCLUDE_ROOM_VD_ON, OLW_RANDO_CHANCES_D,
-                                         OLW_CHANCES_ENEMY_DROPS_D, OLW_CHANCES_ITEM_RARITY_D };
+                                         OLW_CHANCES_ITEM_DROPS_D, OLW_CHANCES_WORLD_ITEMS_D };
     const int nw = (int)(sizeof kW / sizeof kW[0]);
     int w, i, worst = 0;
     char o[160];  // v3.65 FIX3 E1

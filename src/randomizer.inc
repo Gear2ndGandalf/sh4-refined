@@ -227,14 +227,14 @@ static void RzTexts(void)
     Encode(g_txtRz[RZM_DP0 + 1], 64, OLW_RANDO_REROLL_VD_BY_WORLD);  // v3.49 RZ349: items and monsters  // v3.57 OLP1: the id
     Encode(g_txtRz[RZM_DP0 + 2], 64, OLW_RANDO_REROLL_VD_BY_ROOM);   // v3.57 OLP1: the id (was _REROLL_VISITS_)
     // v3.65 RZ365R: One Weapon Mode, Roll Now (MSG_V65 + 32 ..; v3.77.1: no Roll Weights texts)
-    Encode(g_txtRzV[RZV_OW_L], 64, OLW_RANDO_ONE_WEAPON_MODE_L);
-    Encode(g_txtRzV[RZV_OW_D], 64, OLW_RANDO_ONE_WEAPON_MODE_D);
+    Encode(g_txtRzV[RZV_OW_L], 64, OLW_CHANCES_ONE_WEAPON_MODE_L);
+    Encode(g_txtRzV[RZV_OW_D], 64, OLW_CHANCES_ONE_WEAPON_MODE_D);
     for (k = 0; k < 2; ++k) {
         Encode(g_txtRzV[RZV_OW_V0 + k], 64, kRzKeepName[k]);
         g_rzIdsOneWpn[k] = RZ_V65_BASE + RZV_OW_V0 + k;
     }
-    Encode(g_txtRzV[RZV_OW_D0], 64, OLW_RANDO_ONE_WEAPON_MODE_VD_OFF);
-    Encode(g_txtRzV[RZV_OW_D0 + 1], 64, OLW_RANDO_ONE_WEAPON_MODE_VD_ON);
+    Encode(g_txtRzV[RZV_OW_D0], 64, OLW_CHANCES_ONE_WEAPON_MODE_VD_OFF);
+    Encode(g_txtRzV[RZV_OW_D0 + 1], 64, OLW_CHANCES_ONE_WEAPON_MODE_VD_ON);
     Encode(g_txtRzV[RZV_RN_L], 64, OLW_RANDO_ROLL_NOW_L);
     Encode(g_txtRzV[RZV_RN_D], 64, OLW_RANDO_ROLL_NOW_D);
     RzlTexts();  // v3.49 RZ349L
@@ -441,7 +441,6 @@ static void RzRetireSpecials(void)
     }
 }
 // v3.65 RZ365R: the hidden keys (never written; read at the start and by the poll)  // v3.75 R1: + SeedPinned (the dll writes it with the seed)
-static void CnReadIni(void);  // chances.inc (v3.78 CH378)
 static void CnLeave(void);    // chances.inc (v3.78 CH378)
 static void RzReadHidden(int start)
 {
@@ -469,7 +468,6 @@ static void RzReadHidden(int start)
     if (bad && start) Log("randomizer: [Randomizer] SeedPinned \"%s\" is not 0 or 1: 0 (a load brings back the save's seed)", b);
     if (v != (int)g_rzSeedPin && !start) Log("randomizer: [Randomizer] SeedPinned read again: %d", v);
     InterlockedExchange(&g_rzSeedPin, (LONG)v);
-    CnReadIni();  // v3.78 CH378: [Randomizer] GraphDrops (chances.inc)
 }
 static void RzReadIni(void)
 {

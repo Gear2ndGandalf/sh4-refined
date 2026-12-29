@@ -60,28 +60,9 @@ static float VbxCandW(const char *s)
     Encode(b, sizeof b, WdWord(s));  // v3.95.0 LOAD
     return LabelW(b);
 }
-// the Chances family (Chances, Enemy Drops, Fine Tune, Item Rarity, Item Spawns, Enemy Spawns) shares one box: its arrows stand at
-// the same x on all six pages (the widest of every Chances candidate: an item name, "100.00 % *")
-static int VbxChancesPage(int lp)
-{
-    return lp == LP_CHANCES || lp == LP_DROPS || lp == LP_ITEMSP || lp == LP_FINETUNE || lp == LP_ENEMYSP || lp == LP_RARITY;
-}
-static float g_vbxCnW = -1.0f;  // v3.95.0 LOAD: measured again when the menu words change (words.inc)
-static float VbxChancesWidest(void)
-{
-    int arg, i;
-    if (g_vbxCnW >= 0.0f) return g_vbxCnW;
-    g_vbxCnW = 0.0f;
-    for (arg = 0; arg < CNR_VALN; ++arg)
-        for (i = 0; i < CN_CAND_MAX; ++i) {  // v3.82 FT: 64 -> 640 (Fine Tune's Enemy row: 21 names + 16 short names x 34 counts)
-            const char *t = CnArgCandidate(arg, i);
-            float w;
-            if (!t) break;
-            w = VbxCandW(t);
-            if (w > g_vbxCnW) g_vbxCnW = w;
-        }
-    return g_vbxCnW;
-}
+// v3.106.0 CHP: the pages with the window on their right (chances.inc): their box ends before it (valbox_sim.h VbxMakeWin)
+static int VbxWinPage(int lp) { return lp == LP_DROPS || lp == LP_ITEMSP || lp == LP_ENEMYSP; }
+static float g_vbxTight;  // the letter spacing of the value being drawn (font units; 0 = the normal one): sh4windowmod.c RowValueC
 
 // a row's widest value (0 = no value to measure: a bar, a folder, an empty table); *nv = its values
 static float VbxRowWidest(int lp, int row, int *nv)
@@ -139,10 +120,12 @@ static void VbxBoxMake(int lp)
     int i;
     g_vbxCuts[lp] = 0;
     if (!WdOn()) {
-        VbxMake(&g_vbxBox[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
+        if (VbxWinPage(lp)) VbxMakeWin(&g_vbxBox[lp], g_vbxWidest[lp], g_vbxLabel[lp]);  // v3.106.0 CHP
+        else VbxMake(&g_vbxBox[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
         return;
     }
-    WfPage(&g_vbxBox[lp], &g_vbxRooms[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
+    if (VbxWinPage(lp)) WfPageWin(&g_vbxBox[lp], &g_vbxRooms[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
+    else WfPage(&g_vbxBox[lp], &g_vbxRooms[lp], g_vbxWidest[lp], g_vbxLabel[lp]);
     for (i = 0; i < g_lpCount[lp] && i < 64; ++i) {
         const DWORD id = g_lpTable[lp][7 * i + 5];
         const int room = id ? WfLabelRoom(&g_vbxRooms[lp], VbxRowKind(lp, i)) : 0;
@@ -161,17 +144,14 @@ static void VbxMeasure(int lp)
     for (i = 0; i < n && i < 64; ++i) {
         int nv;
         float w;
-        if (t[7 * i + 5]) {
+        const float v = VbxRowWidest(lp, i, &nv);
+        if (t[7 * i + 5] && (nv || !VbxWinPage(lp))) {  // (v3.106.0 CHP: beside the window only the value rows' labels stand next to an arrow)
             w = LabelW(VbxText(t[7 * i + 5]));
             if (w > wl) wl = w;
         }
-        w = VbxRowWidest(lp, i, &nv);
+        w = v;
         if (nv) ++rows, vals += nv;
         if (w > wv) wv = w;
-    }
-    if (VbxChancesPage(lp)) {  // v3.81 G2: one box for the six Chances pages (the arrows at the same x on every one)
-        const float fw = VbxChancesWidest();
-        if (fw > wv) wv = fw;
     }
     g_vbxWidest[lp] = wv;
     g_vbxLabel[lp] = wl;
@@ -238,10 +218,18 @@ static void VbxRowNote(int slot)
     g_vbxBarShift = b && g_vbxBarOn ? (DWORD)b->shift : 0;
 }
 
+#ifndef VBX_HOST_SPACING  // (a test without the game's memory gives its own)
+static float DescSpacing0(void)  // the game's letter spacing now (0x1261C20; 2.5)
+{
+    const float sp = *(volatile float *)0x1261C20;
+    return sp >= 0.0f && sp < 20.0f ? sp : 2.5f;
+}
+#endif
 // 0x525802 (hkRowValue): the x the value text is drawn at; x = the column (X0 - move, with the slide offset)
 static int __cdecl VbxValueX(int id, int x)
 {
     const VbxBox *b = g_vbxRow;
+    g_vbxTight = 0.0f;
     if (!b || !id) return x;
     g_wfValId = 0;  // v3.95.0 FIT: measured whole
     __try {
@@ -264,6 +252,14 @@ static int __cdecl VbxValueX(int id, int x)
         if ((unsigned)lp < LP_MAX && b == &g_vbxBox[lp] && WdOn() && id >= MSG_BASE && id < MSG_END && w > (float)g_vbxRooms[lp].value) {  // v3.95.0 FIT
             const BYTE *c = WfCutOf(s, g_vbxRooms[lp].value, &w);
             if (c) g_wfVal = c, g_wfValId = id;
+        }
+        if ((unsigned)lp < LP_MAX && b == &g_vbxBox[lp] && VbxWinPage(lp) && w > (float)(b->r - b->l - 2 * VBX_WIN_PAD)) {  // v3.106.0 CHP: "Thief Gum Head" beside "Ghosts Appear"
+            const float sp = DescSpacing0();
+            int n = 0;
+            const BYTE *q = g_wfValId ? g_wfVal : s;
+            for (q += q[0] == 0x00 && q[1] == 0x80 ? 2 : 0; q[n] != 0xFF && n < 64; ++n) {}
+            g_vbxTight = VbxTightSp(w, n, sp, (float)(b->r - b->l - 2 * VBX_WIN_PAD));
+            w -= (sp - g_vbxTight) * (float)(n > 1 ? n - 1 : 0) / 1.25f;
         }
         return VbxTextX(b, x, w);
     } __except (EXCEPTION_EXECUTE_HANDLER) {

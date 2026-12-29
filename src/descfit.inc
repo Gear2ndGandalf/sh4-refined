@@ -34,17 +34,15 @@ static float DescRowsBottom(void)
 // v3.81 G1: what the description may not climb above: the rows' bottom, and on the Chances table pages the graph's / table's bottom
 // (CN_GRAPH_BOTTOM 416): a long text then shortens in its one line (DescFit's "...") instead of lifting into the graph. The text panels
 // (DescRowsBottom) keep the rows' bottom.
-// Enemy Spawns alone keeps room for two lines (its All Victims and Any Time lines are 1056 and 533 px): its graph ends at 392 (CN_GRAPH_BOTTOM_ES).
-#define CN_GRAPH_BOTTOM_ES 392.0f
+// v3.106.0 CHP: Enemy Spawns too (its window ends at 415; its texts fit one line now).
 static float DescFitRowsBottom(void)
 {
     const float r = DescRowsBottom();
-    if (g_olOn && g_lpage == LP_ENEMYSP) return r < CN_GRAPH_BOTTOM_ES ? CN_GRAPH_BOTTOM_ES : r;
     return g_olOn && OlTablePage(g_lpage) && r < 416.0f ? 416.0f : r;
 }
 // Nothing of the description below this: the canvas bottom, or on the Subtitle Style page the top of its preview line
 // (subtitles.inc SubPreview: font 0, bottom at y 424, up to 1.3 x 30 px with the Huge size, and its box).
-// v3.78 CH378: the Chances table pages (Enemy Drops, Fine Tune) draw the graph under their rows, so their description sits one line
+// v3.78 CH378: the Chances pages draw the preset table under their rows / the window beside them, so their description sits one line
 // lower (OL_TABLE_DESC_SHIFT: y 420, one line; the canvas ends at 448)
 static int DescShift(void) { return g_olOn && OlTablePage(g_lpage) ? OL_TABLE_DESC_SHIFT : 0; }
 static float DescFloor(void)

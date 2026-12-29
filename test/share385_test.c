@@ -359,39 +359,17 @@ static double MaxRaw(const DtTable *t, const unsigned *s)
     }
     return m;
 }
-static void TestGroupClamp(void)
+static void TestGroupClamp(void)  // v3.106.0 CHP: (the All Weapons row and its step CnGroupStepFit are gone; what a loaded list may hold is still checked)
 {
-    unsigned s[WT_N_MAX], u[WT_N_MAX], keep[WT_N_MAX], fr[WT_N_MAX];
-    const WtMask G = CnGroupMask(CNG_RWEAPON);
-    int k, w = -1, refused = 0, moved = 0, overOk = 1, undoOk = 1, crossOk = 1, r, rf;
-    double freeMax = 0;
-    for (k = 0; k < WT_N_ITEMS && w < 0; ++k) if (G >> k & 1u) w = k;
+    unsigned u[WT_N_MAX];
+    int w = 9;  // Steel Pipe
     DtInit(&g_fitT);
     g_fitT.num[16][4] = 30000;  // Cynthia: Mythic 30 %
-    Say("group clamp: a weapon of the All Weapons group moved to Mythic (its part then grows with its share)", w >= 0 && DtSetRar(&g_fitT, w, WTD_MYTHIC) == WTD_MYTHIC);
-    memcpy(s, kWtDefSupply, sizeof s), memcpy(u, s, sizeof u);
-    Say("group clamp: the start fits (every row <= 100 %)", MaxRaw(&g_fitT, s) <= 1.0 + 1e-9);
-    for (k = 0; k < 80; ++k) {  // +2.5 % a step on All Weapons, with the clamp (s) and, from the same shares, without it (fr)
-        memcpy(keep, s, sizeof keep), memcpy(fr, s, sizeof fr);
-        rf = CnGroupStepFit(fr, WT_SUPPLY, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), G, 250, NULL, 1);
-        r = CnGroupStepFit(s, WT_SUPPLY, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), G, 250, TestFitFn, 1);
-        if (r == WTE_MOVED) ++moved, overOk &= MaxRaw(&g_fitT, s) <= 1.0 + 1e-9;
-        else {
-            if (r == WTE_CLAMP && rf == WTE_MOVED) refused = 1, crossOk = MaxRaw(&g_fitT, fr) > 1.0 + 1e-9;  // the clamp, not the range's end
-            undoOk &= !memcmp(keep, s, sizeof keep);
-            break;
-        }
-    }
-    for (k = 0; k < 80; ++k) CnGroupStepFit(u, WT_SUPPLY, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), G, 250, NULL, 1);
-    freeMax = MaxRaw(&g_fitT, u);
-    printf("group clamp: %d step(s) taken, then refused by the clamp %d; without the clamp the max row reaches %.1f %%\n", moved, refused, freeMax * 100.0);
-    Say("group clamp: rising All Weapons is refused (WTE_CLAMP) at the step that would pass 100 %, before any row passes it; the refused step leaves the shares byte for byte",
-        refused && moved > 0 && overOk && undoOk && crossOk);
-    Say("group clamp: without the check the same steps pass 100 % (the test bites)", freeMax > 1.0 + 1e-9);
-    memcpy(s, kWtDefSupply, sizeof s);
-    Say("group clamp: a lowering step stands; a list other than Supply is never checked",
-        CnGroupStepFit(s, WT_SUPPLY, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), G, -250, TestFitFn, 1) == WTE_MOVED &&
-        (memcpy(u, kWtDefItems, sizeof u), CnGroupStepFit(u, WT_ITEMS, WtListN(WT_ITEMS), WT_ALL(WT_N_ITEMS), CnGroupMask(CNG_WEAPON), 5000, TestFitFn, 1) == WTE_MOVED));
+    Say("group clamp: a weapon moved to Mythic (its part then grows with its share)", DtSetRar(&g_fitT, w, WTD_MYTHIC) == WTD_MYTHIC);
+    memcpy(u, kWtDefSupply, sizeof u);
+    Say("group clamp: the start fits (every row <= 100 %)", MaxRaw(&g_fitT, u) <= 1.0 + 1e-9 && TestFitFn(u, u, 1));
+    u[w] += 9000;
+    Say("group clamp: a hand-set list with that weapon's share up by 90 % passes 100 %, and DtSharesFit says so", MaxRaw(&g_fitT, u) > 1.0 + 1e-9 && !TestFitFn(kWtDefSupply, u, 1));
     // preset / pack loads are outside the edit clamp: a hand-set list may read past 100 %; the roll's DtNominal scales it back to 100 %
     {
         double p[DT_CELLS], raw, sc, sum = 0;

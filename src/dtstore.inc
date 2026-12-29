@@ -17,6 +17,7 @@
 #define DT_SECT_T_BYTES 4096        // 26 lines of about 40 bytes
 #define DT_SECT_F_BYTES 40960       // up to 26 x 34 cells of about 24 bytes
 #define DT_SECT_R_BYTES 4096        // v3.80 G1: [DropRarity], at most 34 lines of about 30 bytes
+#include "chpages_sim.h"  // v3.106.0 CHP
 static DtTable g_dtT;               // stored (GpLock)
 static DtTable g_dtSnap;            // as Options opened (the yellow mark, "No" at the exit)
 static DtTable g_dtFile;            // as last read from / written to the file
@@ -340,29 +341,72 @@ static void DtEditResetRow(int row)
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
 }
-// v3.82 FT: Fine Tune's Paste: the clip on every row of rows[0 .. n-1], ONE locked edit (one DtEditCommon: the same settle, user mark, serial,
-// snapshot / "No" cover as a hand edit). Returns the rows that changed; *clamped (may be NULL) = the values that did not go in as they were.
-static int DtEditPaste(const DtClip *clip, const int *rows, int n, int *clamped)
-{
-    unsigned s[WT_N_MAX];
-    int flags, i, changed = 0, cl = 0;
-    memset(s, 0, sizeof s);
-    flags = WtSupplyShares(s);
-    GpLock();
-    for (i = 0; i < n; ++i) {
-        int c1 = 0;
-        if (DtPasteRow(&g_dtT, rows[i], clip, s, (flags & WTP_TILT) != 0, &c1) > 0) ++changed;
-        cl += c1;
-    }
-    if (changed) DtEditCommon();  // (DtPasteRow set dirty)
-    GpUnlock();
-    if (clamped) *clamped = cl;
-    return changed;
-}
 static void DtEditResetAll(void)
 {
     GpLock();
     DtResetAll(&g_dtT);
+    if (g_dtT.dirty) DtEditCommon();
+    GpUnlock();
+}
+// v3.106.0 CHP: the edits of Item Drops and World Items (the rules: chpages_sim.h), ONE locked edit each. A step that does not move the shown number the
+// asked way is not kept (nothing is written, nothing gets its *).
+static int DtEditChance(int row, int item, int milli, float mult, int dir)  // milli at the Drop Rate in use; row -1 = All Enemies. Returns the chance now, -1 = bad
+{
+    unsigned s[WT_N_MAX];
+    DtTable t;
+    int tilt, was, r;
+    memset(s, 0, sizeof s);
+    tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
+    GpLock();
+    t = g_dtT;
+    was = row < 0 ? ChpDropAll(&t, item, s, tilt, mult) : ChpDropNow(&t, row, item, s, tilt, mult);
+    r = row < 0 ? ChpSetDropAll(&t, item, milli, s, tilt, mult) : ChpSetDrop(&t, row, item, milli, s, tilt, mult);
+    if (r >= 0 && (dir > 0 ? (r + 5) / 10 > (was + 5) / 10 : (r + 5) / 10 < (was + 5) / 10)) {  // (a press that the row's two decimals would not show is none)
+        g_dtT = t;
+        DtEditCommon();
+    } else if (r >= 0) {
+        r = was;
+    }
+    GpUnlock();
+    return r;
+}
+static int DtResetItemOn(DtTable *t, int item)  // Item Drops > Reset This Item on t; returns 1 when something is another number
+{
+    const DtTable was = *t;
+    unsigned s[WT_N_MAX];
+    int tilt;
+    memset(s, 0, sizeof s);
+    tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
+    WtCopy(WT_SUPPLY, s);  // (the stored shares: Eileen's five count with theirs also while hers are out of the drops)
+    ChpResetItem(t, item, s, tilt);
+    return !DtSameData(t, &was);
+}
+static int DtEditResetItem(int item)
+{
+    DtTable t;
+    int r;
+    GpLock();
+    t = g_dtT;
+    r = DtResetItemOn(&t, item);
+    if (r) {
+        g_dtT = t;
+        DtEditCommon();
+    }
+    GpUnlock();
+    return r;
+}
+static void DtEditRarBack(int item)  // World Items > Reset This Item: the default rarity alone (no clamp: DtNominal scales a full row down)
+{
+    GpLock();
+    if (item >= 0 && item < DT_CELLS) DtSetRar(&g_dtT, item, kWtItems[item].drop);
+    if (g_dtT.dirty) DtEditCommon();
+    GpUnlock();
+}
+static void DtEditResetPage(void)  // Item Drops > Reset This Page: the five numbers, the hand-set chances and the rarities
+{
+    GpLock();
+    DtResetAll(&g_dtT);
+    DtResetRar(&g_dtT);
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
 }

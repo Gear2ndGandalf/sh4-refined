@@ -818,6 +818,7 @@ static const char *MrActWhy(int arg)
 static char g_mrPlaceHelp[61], g_mrGoHelp[61], g_mrBackHelp[61], g_mrRegenHelp[61] = OLW_PLAYER_REGENERATION_D;  // v3.102.0 PEC: + g_mrRegenHelp
 // when = MF_ONCLOSE also stands for what is drawn, but not in the standing picture behind the menu (unit M2's verdict table): clocks that stand
 // (Death Presence, the lens, Echo Doubles, After Shock) and things the open menu hides (the haunting's tint, the belt, the icon, the curse rings).
+static const char *const kMrSounds[SNR_N] = { "Off", "Enemies and World", "Everything" };  // v3.106.0 SFX
 static const char *const kMrEnding[MCBE_N] = { "As Played", "Escape", "Mother", "Eileen's Death", "21 Sacraments" };  // v3.91 CHB
 static MfRow g_mrDef[] = {
     // Henry
@@ -886,11 +887,12 @@ static MfRow g_mrDef[] = {
     MOC("Random Enemies", "Other enemies than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZMON),
     MOS("Room 302 Items", OLW_RANDO_INCLUDE_ROOM_D, MFP_RANDOM, MF_NEXTROOM, MO_RZINCL),  // v3.91 ROWS
     MOS("Spawn Site", OLW_RANDO_SPAWN_SITE_D, MFP_RANDOM, MF_NEXTROOM, MO_SPAWNSITE),  // v3.91 ROWS
-    MOS("One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, MFP_RANDOM, MF_NEXTROOM, MO_ONEWPN),  // v3.91 ROWS
-    MOC("Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, MFP_RANDOM, MF_NEXTROOM, MO_LIMITS),  // v3.91 ROWS
+    MOS("One Weapon Mode", OLW_CHANCES_ONE_WEAPON_MODE_D, MFP_RANDOM, MF_NEXTROOM, MO_ONEWPN),  // v3.91 ROWS
+    MOC("Weapon Limits", OLW_CHANCES_WEAPON_LIMITS_D, MFP_RANDOM, MF_NEXTROOM, MO_LIMITS),  // v3.91 ROWS
     MOC("Random Outfit", OLW_RANDO_EILEEN_OUTFIT_D, MFP_RANDOM, MF_NEXTROOM, MO_RZOUT),  // v3.91 ROWS
     MOC("Reroll", OLW_RANDO_REROLL_D, MFP_RANDOM, MF_NEXTROOM, MO_REROLL),  // v3.91 ROWS
-    MBS("Random Music", "Each world plays another world's music.", MFP_RANDOM, MF_NEXTROOM, MCB_MUSIC),  // v3.91 CHB
+    MBS("Random Music", "Each world plays another world's music.", MFP_RANDOM, MF_ONCLOSE, MCB_MUSIC),  // v3.91 CHB; v3.106.0 SFX: this world's music changes too
+    { "Random Sounds", "Enemies and things sound like others of their kind.", MFP_RANDOM, MF_CHOICE, MF_NOW, MFR_CHEAT, 0, SNR_N - 1, 1, 1, 0, NULL, McbGet, McbSet, McbWhy, MCB_SOUNDS, kMrSounds, SNR_N, 0, 0 },  // v3.106.0 SFX
     MOA("New Seed", "Mixes the random items and enemies anew.", MFP_RANDOM, MF_NEXTROOM, 0, MRA_SEED, 0),
     // Camera
     MOR("Distance", OLW_CAMERA_DISTANCE_D, MFP_CAMERA, MF_DIAL, MF_NOW, 0, 2000, 25, 100, NULL, CAMO(CAMK_DISTANCE)),

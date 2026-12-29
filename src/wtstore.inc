@@ -397,6 +397,34 @@ static int WtEdit(int list, int i, int points)  // v3.68 A368: `points` are tent
     GpUnlock();
     return r;
 }
+// v3.106.0 CHP: a whole list put in place by the Chances pages (a step of World Items / Enemy Spawns, a class change, a reset): the same bookkeeping
+// as WtEdit (written WT_SETTLE_MS later, yellow against the Options-open snapshot, covered by "No" at the exit). 1 = it was another list.
+static int WtEditList(int list, const unsigned *s)
+{
+    const int n = WtListN(list);
+    int r = 0;
+    if (!n || !s) return 0;
+    GpLock();
+    if (memcmp(g_wtS[list], s, sizeof(unsigned) * (size_t)n)) {
+        memcpy(g_wtS[list], s, sizeof(unsigned) * (size_t)n);
+        g_wtRefList = -1, g_wtRefI = -1;
+        InterlockedIncrement(&g_wtSerial[list]);
+        g_wtDirty[list] = 1;
+        g_wtDue[list] = GetTickCount() + WT_SETTLE_MS;
+        g_wtUser[list] = 1;
+        ++g_wtEdits[list];
+        r = 1;
+    }
+    GpUnlock();
+    return r;
+}
+static void WtCopy(int list, unsigned *s)  // the stored list
+{
+    memset(s, 0, sizeof(unsigned) * WT_N_MAX);
+    GpLock();
+    memcpy(s, g_wtS[list], sizeof(unsigned) * (size_t)WtListN(list));
+    GpUnlock();
+}
 static int WtRowChanged(int list, int i)
 {
     if (!g_snapOn || !WtListOk(list) || i < 0 || i >= WtListN(list)) return 0;

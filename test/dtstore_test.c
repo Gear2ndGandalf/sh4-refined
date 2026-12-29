@@ -26,6 +26,7 @@ static void Log(const char *f, ...)
 }
 static void LogAnomaly(const char *w, const char *f, ...) { (void)w; (void)f; }
 static int WtSupplyShares(unsigned *s) { (void)s; return 0; }
+static void WtCopy(int l, unsigned *s) { (void)l; memset(s, 0, sizeof(unsigned) * WT_N_MAX); }  // v3.106.0 CHP: (dtstore.inc DtResetItemOn)
 #include "../src/dtstore.inc"
 
 static int g_fail, g_n;

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <ctype.h>
 static int g_fail, g_n, g_quiet;
 #define CHECK(c) do { ++g_n; if (!(c)) { ++g_fail; if (g_fail < 50) printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 // the ini writes, one of which can be made to fail (g_failAt = its number from now, 0 = none; g_failAll = every one from there)
@@ -37,6 +38,7 @@ static void LogAnomaly(const char *w, const char *f, ...) { (void)w; (void)f; }
 static unsigned g_wtS[WT_LISTS][WT_N_MAX];
 static int g_wtDirty[WT_LISTS], g_wtUnsaved[WT_LISTS];
 static int WtSupplyShares(unsigned *s) { memcpy(s, g_wtS[WT_SUPPLY], sizeof(unsigned) * WT_N_SUPPLY); return WTP_TILT; }
+static void WtCopy(int l, unsigned *s) { memcpy(s, g_wtS[l], sizeof g_wtS[l]); }  // v3.106.0 CHP: (dtstore.inc DtResetItemOn)
 #include "../src/dtstore.inc"
 static void WtRead(void)  // the share lists as the game reads them
 {
@@ -420,12 +422,17 @@ static void TestLines(void)
     for (k = 0; k < 3; ++k)
         for (m = 1; m <= 12; ++m)
             for (h = 0; h < 24; ++h) {
-                OpsSlotLine(k, 2026, m, 28, h, 59, b, sizeof b);
-                if (strlen(b) > w) w = strlen(b);
+                int q;
+                for (q = 0; q < 4; ++q) {
+                    OpsSlotLine(k, q & 1 ? "MMMMMMMMMMMMM" : "", q >> 1, 2026, m, 28, h, 59, b, sizeof b);
+                    if (strlen(b) > w) w = strlen(b);
+                    CHECK((strstr(b, "F2: rename.") != NULL) == (k == OPS_OK && q >> 1));  // only where a preset is, and where F2 works
+                }
             }
     CHECK(w <= PS_LINE_MAX);
-    OpsSlotLine(OPS_OK, 2026, 12, 28, 0, 5, b, sizeof b); CHECK(!strcmp(b, "Saved Dec 28, 2026, 12:05 AM. Enter replaces it."));
-    OpsSlotLine(OPS_OK, 2026, 12, 28, 22, 40, b, sizeof b); CHECK(!strcmp(b, "Saved Dec 28, 2026, 10:40 PM. Enter replaces it."));
+    OpsSlotLine(OPS_OK, "", 0, 2026, 12, 28, 0, 5, b, sizeof b); CHECK(!strcmp(b, "Saved Dec 28, 2026, 12:05 AM. Enter replaces it."));
+    OpsSlotLine(OPS_OK, "", 1, 2026, 12, 28, 22, 40, b, sizeof b); CHECK(!strcmp(b, "Saved Dec 28, 2026, 10:40 PM. F2: rename."));
+    OpsSlotLine(OPS_OK, "Fog Run", 1, 2026, 12, 28, 22, 40, b, sizeof b); CHECK(!strcmp(b, "Fog Run: saved Dec 28, 2026. F2: rename."));
     CHECK(strlen("Press Enter again to replace .") + OPS_NAME_MAX <= PS_LINE_MAX && strlen(" could not be loaded. See the log.") + OPS_NAME_MAX <= PS_LINE_MAX);
     // the scope's words are the table's: chances_sim.h's eight switches
     for (k = 0; k < CN_RZ_N; ++k) {
@@ -445,6 +452,145 @@ static void TestLines(void)
         CHECK(id == 0 && seen == ((1 << CN_PRESET_N) - 1 | m << CN_PRESET_N));
     }
 }
+// ---------------------------------------------------------------- v3.106.0 CHP: typing a name, the file change
+static void Type(OpsEdit *e, const char *s) { for (; *s; ++s) OpsEditChar(e, (unsigned char)*s); }
+static void TestTyping(void)
+{
+    OpsEdit e;
+    unsigned c;
+    int i, k;
+    memset(&e, 0, sizeof e);
+    CHECK(OpsEditChar(&e, 'a') == OPE_NONE && OpsEditKey(&e, 0x0D, 0) == OPE_NONE && !e.n);  // nothing is typed: nothing happens
+    OpsEditStart(&e, 2, "", "My Preset 3");
+    CHECK(e.on && e.slot == 2 && !strcmp(e.s, "My Preset 3") && !*OpsEditName(&e, "My Preset 3"));  // Enter at once: still no name
+    CHECK(OpsEditKey(&e, 0x0D, 1) == OPE_NONE && OpsEditKey(&e, 0x0D, 0) == OPE_KEEP);        // the Enter still held from the save is no answer
+    CHECK(OpsEditKey(&e, 0x1B, 1) == OPE_NONE && OpsEditKey(&e, 0x1B, 0) == OPE_LEAVE);
+    CHECK(OpsEditChar(&e, ' ') == OPE_REFUSED && OpsEditChar(&e, 0xE4) == OPE_REFUSED && !strcmp(e.s, "My Preset 3"));
+    Type(&e, "Fog"); CHECK(!strcmp(e.s, "Fog"));                                             // the first letter takes the place of "My Preset 3"
+    Type(&e, "  Run "); CHECK(!strcmp(e.s, "Fog Run "));                                     // one space at a time
+    CHECK(OpsEditKey(&e, 0x0D, 0) == OPE_KEEP && !strcmp(OpsEditName(&e, "My Preset 3"), "Fog Run"));
+    OpsEditStart(&e, 0, "", "My Preset 1");
+    CHECK(OpsEditKey(&e, 0x08, 0) == OPE_TYPED && !strcmp(e.s, "My Preset "));               // Backspace keeps the rest
+    Type(&e, "X"); CHECK(!strcmp(e.s, "My Preset X"));
+    OpsEditStart(&e, 0, "Night", "My Preset 1");
+    Type(&e, " 2"); CHECK(!strcmp(e.s, "Night 2"));                                          // a name of its own is gone on with
+    for (i = 0; i < 7; ++i) CHECK(OpsEditKey(&e, 0x08, i > 0) == OPE_TYPED);
+    CHECK(!e.n && OpsEditKey(&e, 0x08, 0) == OPE_REFUSED && OpsEditKey(&e, 0x08, 1) == OPE_NONE && !*OpsEditName(&e, "My Preset 1"));
+    Type(&e, "ABCDEFGHIJKLMNOP"); CHECK(!strcmp(e.s, "ABCDEFGHIJKLM") && OpsEditChar(&e, 'N') == OPE_REFUSED);
+    for (c = 0; c < 256; ++c) {                                                              // every character of a code page
+        const int ok = c < 0x80 && (isalnum((int)c) || c == '.' || c == '-');
+        OpsEditStart(&e, 0, "A", "My Preset 1");
+        k = OpsEditChar(&e, c);
+        CHECK(k == (ok || c == ' ' ? OPE_TYPED : c < 0x20 || c == 0x7F ? OPE_NONE : OPE_REFUSED) && e.n == 1 + (k == OPE_TYPED));
+    }
+    for (c = 0; c < 256; ++c)                                                                // F keys, arrows, letters as keys: nothing
+        if (c != 0x08 && c != 0x0D && c != 0x1B) CHECK(OpsEditKey(&e, c, 0) == OPE_NONE);
+    for (i = 0; i < 200000; ++i) {                                                           // anything typed is a name the file gives back
+        char t[64], b[OPS_NAME_MAX + 1];
+        const char *nm;
+        if (i % 20 == 0) OpsEditStart(&e, 1, "", "My Preset 2");
+        if (Rnd() % 6 == 0) OpsEditKey(&e, 8, 0);
+        else OpsEditChar(&e, Rnd() % 3 ? "ab Z9.-  "[Rnd() % 9] : Rnd() % 256);
+        if (i % 20 != 19) continue;
+        OpsEditKey(&e, 0x0D, 0), nm = OpsEditName(&e, "My Preset 2");
+        sprintf(t, "[Preset]\r\nName=%s\r\n", nm);
+        OpsName(t, strlen(t), b, sizeof b);
+        if (strcmp(b, nm)) { CHECK(!"the typed name does not read back"); printf("   \"%s\" \"%s\"\n", nm, b); break; }
+    }
+}
+static int Ren(const char *a, const char *name, const char *want)
+{
+    char o[400], b[OPS_NAME_MAX + 1];
+    const int n = OpsRename(a, strlen(a), name, o, sizeof o);
+    if (n != (int)strlen(want) || strcmp(o, want)) { printf("   got \"%s\"\n", o); return 0; }
+    OpsName(o, (size_t)n, b, sizeof b);
+    return !strcmp(b, name);
+}
+static void TestRename(void)
+{
+    static char a[PS_FILE_MAX + 100], b[PS_FILE_MAX + 100], o[PS_FILE_MAX + 100];
+    char p[MAX_PATH], t[MAX_PATH];
+    WIN32_FILE_ATTRIBUTE_DATA d0, d1;
+    size_t n, m;
+    int i, rev;
+    CHECK(Ren("; a\r\n[Preset]\r\nName=Old one\r\nEnds=1\r\n", "New", "; a\r\n[Preset]\r\nName=New\r\nEnds=1\r\n"));
+    CHECK(Ren("[preset]\n  name =\t Old one  \nx=1", "New", "[preset]\n  name =\t New  \nx=1"));           // blanks, case and line ends stay
+    CHECK(Ren("[Preset]\r\nName=\r\nEnds=1\r\n", "New", "[Preset]\r\nName=New\r\nEnds=1\r\n"));
+    CHECK(Ren("[Preset]\r\nName=Old\r\nEnds=1\r\n", "", "[Preset]\r\nName=\r\nEnds=1\r\n"));
+    CHECK(Ren("[Preset]\r\nEnds=1\r\n", "New", "[Preset]\r\nName=New\r\nEnds=1\r\n"));
+    CHECK(Ren("[Preset]\r\nEnds=1\r\n", "", "[Preset]\r\nEnds=1\r\n"));
+    CHECK(Ren("[Preset]\nEnds=1\n", "New", "[Preset]\nName=New\nEnds=1\n"));                          // the file's own line ends
+    CHECK(Ren("[Preset]", "New", "[Preset]\r\nName=New\r\n"));
+    CHECK(Ren("[Gameplay]\r\nName=x\r\nEnemyCopies=x3", "New", "[Gameplay]\r\nName=x\r\nEnemyCopies=x3\r\n[Preset]\r\nName=New\r\n"));
+    CHECK(Ren("[Gameplay]\nEnemyCopies=x3\n", "New", "[Gameplay]\nEnemyCopies=x3\n[Preset]\nName=New\n"));
+    CHECK(Ren("\xEF\xBB\xBF[Preset]\r\nName=Hard  *Mode*, by a friend\r\n[A]\r\nName=y\r\n", "New", "\xEF\xBB\xBF[Preset]\r\nName=New\r\n[A]\r\nName=y\r\n"));
+    CHECK(Ren("[Preset]\r\nEnds=1\r\n[A]\r\nk=1\r\n[Preset]\r\nName=Old\r\nName=Older\r\n", "New", "[Preset]\r\nEnds=1\r\n[A]\r\nk=1\r\n[Preset]\r\nName=New\r\nName=Older\r\n"));
+    CHECK(OpsRename("[Preset]\r\nName=A\r\n", 18, "BB", o, 18) == -1 && OpsRename("[Preset]\r\nName=A\r\n", 18, "BB", o, 20) == 19);
+    // the real file: only the one line differs, byte for byte, its date stays, a load of it sets what it set before
+    RandomIni(0);
+    Path(2, p), DeleteFileA(p), OpsScan();
+    CHECK(OpsNameSet(2, "Fog") == 0 && GetFileAttributesA(p) == INVALID_FILE_ATTRIBUTES);    // an empty slot has nothing to rename
+    CHECK(OpsSave(2) == 1);
+    {   // (a date of its own: yesterday)
+        HANDLE h = CreateFileA(p, FILE_WRITE_ATTRIBUTES, 0, NULL, OPEN_EXISTING, 0, NULL);
+        FILETIME ft = { 0x12345678, 31060000 };
+        CHECK(SetFileTime(h, NULL, NULL, &ft)); CloseHandle(h);
+    }
+    n = GetFile(p, a, sizeof a), GetFileAttributesExA(p, GetFileExInfoStandard, &d0);
+    rev = g_opsRev;
+    CHECK(OpsNameSet(2, "Fog Run 2.0-b") == 1 && !strcmp(g_ops[2].name, "Fog Run 2.0-b") && g_opsRev != rev);
+    m = GetFile(p, b, sizeof b), GetFileAttributesExA(p, GetFileExInfoStandard, &d1);
+    CHECK(m == n + 20 && !memcmp(&d0.ftLastWriteTime, &d1.ftLastWriteTime, sizeof(FILETIME)));
+    {
+        const char *q = strstr(b, "Name=Fog Run 2.0-b\r\n");
+        CHECK(q && !strncmp(q - 10, "[Preset]\r\n", 10) && !memcmp(a, b, q - b) && !strcmp(q + 20, a + (q - b)));
+    }
+    OpsPath(2, t, sizeof t, 1);
+    CHECK(GetFileAttributesA(t) == INVALID_FILE_ATTRIBUTES);
+    CHECK(OpsNameSet(2, "Fog Run 2.0-b") == 2);                                              // the same name: nothing written
+    CHECK(OpsNameSet(2, "") == 1 && !g_ops[2].name[0]);
+    Dump(g_all[0]);
+    CHECK(OpsLoad(2) == 1);
+    Dump(g_all[1]);
+    CHECK(Same());
+    CHECK(OpsNameSet(2, "Kept") == 1 && OpsSave(2) == 1 && !strcmp(g_ops[2].name, "Kept"));  // saving again keeps it
+    CHECK(OpsSave(3) == 1 && OpsNameSet(3, "Kept") == 1);                                    // two of the same name
+    CHECK(!strcmp(g_ops[2].name, g_ops[3].name));
+    // refused: nothing changes on the disk
+    n = GetFile(p, a, sizeof a);
+    SetFileAttributesA(p, FILE_ATTRIBUTE_READONLY);
+    CHECK(OpsNameSet(2, "No") == 0 && GetFile(p, b, sizeof b) == n && !memcmp(a, b, n) && GetFileAttributesA(t) == INVALID_FILE_ATTRIBUTES);
+    SetFileAttributesA(p, FILE_ATTRIBUTE_NORMAL);
+    PutFile(p, a, n / 2);                                                                    // cut short behind the page's back: it cannot be used, so not renamed
+    CHECK(OpsNameSet(2, "No") == 0 && g_ops[2].state == OPS_BAD && GetFile(p, b, sizeof b) == n / 2 && !memcmp(a, b, n / 2));
+    memcpy(b, a, n), memset(b + n, ' ', 65535 - n);
+    PutFile(p, b, 65535), OpsScan(); CHECK(g_ops[2].state == OPS_OK);
+    CHECK(OpsNameSet(2, "Kept longer") == 0 && GetFile(p, o, sizeof o) == 65535 && !memcmp(o, b, 65535));   // no room for a longer one
+    CHECK(OpsNameSet(-1, "x") == 0 && OpsNameSet(OPS_N, "x") == 0);
+    DeleteFileA(p), Path(3, p), DeleteFileA(p), OpsScan();
+    // the table: a name of thirteen letters stands whole in the column's head and in the title, inside the rectangle
+    {
+        static GrTri tri[GR_MAX_TRI];
+        static GrLabel lab[GR_MAX_LABEL];
+        static CnDiff df;
+        GrOut g;
+        GrIn in;
+        char title[64];
+        int head = 0, whole = 0;
+        memset(&g, 0, sizeof g);
+        g.tri = tri, g.triCap = GR_MAX_TRI, g.lab = lab, g.labCap = GR_MAX_LABEL;
+        CnFillTable(&in, &df, 0, "WWWWWWWWWWWWW", CN_TABLE_X, 278.0f, CN_TABLE_W, 138.0f, title, sizeof title, 1);
+        GrBuild(&in, &g);
+        for (i = 0; i < g.nLab; ++i) {
+            CHECK(lab[i].x >= CN_TABLE_X && lab[i].x + GrTextW(lab[i].text, lab[i].scale) <= CN_TABLE_X + CN_TABLE_W);
+            head += !strcmp(lab[i].text, "WWWWWWWWWWWWW"), whole += strstr(lab[i].text, "WWWWWWWWWWWWW ") != NULL;
+        }
+        CHECK(head == 1 && whole == 1 && !g.overflow);
+        in.scale = 2, in.h = 300.0f;                                                         // twice the size: nine letters, as before
+        GrBuild(&in, &g);
+        for (i = 0; i < g.nLab; ++i) CHECK(lab[i].x + GrTextW(lab[i].text, lab[i].scale) <= CN_TABLE_X + CN_TABLE_W + 0.5f);
+    }
+}
 int main(int argc, char **argv)
 {
     InitializeCriticalSection(&g_cs);
@@ -455,7 +601,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
     { DWORD t0 = GetTickCount();
 #define RUN(f) f(), printf("  %-14s %6lu ms, %d failed\n", #f, GetTickCount() - t0, g_fail)
-    RUN(TestLines), RUN(TestExact), RUN(TestMissing), RUN(TestWaiting), RUN(TestSaveFails), RUN(TestBroken), RUN(TestRound), RUN(TestLoadFails); }
+    RUN(TestTyping), RUN(TestLines), RUN(TestExact), RUN(TestRename), RUN(TestMissing), RUN(TestWaiting), RUN(TestSaveFails), RUN(TestBroken), RUN(TestRound), RUN(TestLoadFails); }
     printf("ownpreset: %d checks, %d failed\n", g_n, g_fail);
     return g_fail != 0;
 }

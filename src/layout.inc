@@ -415,6 +415,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_LANTERN: *a = FxrIn5; break;   // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc)
     case OLS_MOUSECAM: *a = CmIn0; break;   // v3.84 MC: Controls > Camera > Steering > Mouse Camera / Sensitivity (camera.inc)
     case OLS_MOUSESENS: *a = CmIn1; break;
+    case OLS_RZ_MUSIC: *a = McbOlMusicIn; break;  // v3.106.0 SFX
+    case OLS_RZ_SOUNDS: *a = McbOlSoundsIn; break;
     case OLS_SEETHRU: *a = StwIn; break;     // v3.89 W: Controls > Camera > Steering > See Through Walls (walls.inc)
     case OLS_HUDSTYLE: *a = HstIn0; break;  // v3.86 U6: Interface > HUD, HUD > Colours (hudset.inc; no origin page)
     case OLS_HUDCOLOUR: *a = HstIn1; break;
@@ -468,6 +470,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_LANTERN: FxrFillRow(FXR_LANT, r, label); return 1;  // v3.91 LANT
     case OLS_MOUSECAM: CmFillRow(0, r, label); return 1;   // v3.84 MC (camera.inc)
     case OLS_MOUSESENS: CmFillRow(1, r, label); return 1;
+    case OLS_RZ_MUSIC: case OLS_RZ_SOUNDS: McbOlFillRow(s == OLS_RZ_SOUNDS, r, label); return 1;  // v3.106.0 SFX
     case OLS_SEETHRU: StwFillRow(r, label); return 1;       // v3.89 W (walls.inc)
     case OLS_HUDSTYLE: case OLS_HUDCOLOUR: case OLS_HUDLINE: case OLS_HUDRING: case OLS_HUDSIZE: HstFillRow(s - OLS_HUDSTYLE, r, label); return 1;  // v3.86 U6 (hudset.inc; the order of HUDR_*)
     case OLS_HUDOPAC: case OLS_HUDCHARGE: case OLS_HUDREGEN: case OLS_HUDBELT: case OLS_HUDEYE: HstFillRow(s - OLS_HUDSTYLE, r, label); return 1;
@@ -513,6 +516,7 @@ static int OlSrcChanged(int s)
     case OLS_LANTERN: return FxrRowChanged(FXR_LANT);  // v3.91 LANT
     case OLS_MOUSECAM: return CmRowChanged(0);   // v3.84 MC
     case OLS_MOUSESENS: return CmRowChanged(1);
+    case OLS_RZ_MUSIC: case OLS_RZ_SOUNDS: return McbOlRowChanged(s == OLS_RZ_SOUNDS);  // v3.106.0 SFX
     case OLS_SEETHRU: return StwRowChanged();     // v3.89 W
     case OLS_HUDSTYLE: case OLS_HUDCOLOUR: case OLS_HUDLINE: case OLS_HUDRING: case OLS_HUDSIZE: return HstRowChanged(s - OLS_HUDSTYLE);  // v3.86 U6 (hudset.inc)
     case OLS_HUDOPAC: case OLS_HUDCHARGE: case OLS_HUDREGEN: case OLS_HUDBELT: case OLS_HUDEYE: return HstRowChanged(s - OLS_HUDSTYLE);
@@ -608,7 +612,6 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
             }
             FillRow(r, OlOpenFn(arg), (const void *)0x51EB10, (const DWORD *)0x654C54, 1, Ol4Add(d->label),
                     d->desc ? OlFixDesc(d->desc) : (const void *)R3DescFolder);  // (a copy of Button Config's shape: value-less, "Press")
-            if (arg == LP_FINETUNE) r[6] = (DWORD)(ULONG_PTR)CnDsFine;  // v3.78 CH378: its line says how many items are set by hand
             ++g_olFolders;
             break;
         case OLK_CHANCE:  // v3.78 CH378: a Chances row (chances.inc)

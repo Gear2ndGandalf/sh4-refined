@@ -116,11 +116,18 @@ static int OpsUnsaved(void)  // a changed number is not in the ini (its write fa
     GpUnlock();
     return u;
 }
+static int OpsPut(int k, const char *text, int n)  // the whole file: a temp file, then swapped. 1 = written
+{
+    char p[MAX_PATH], t[MAX_PATH], d[MAX_PATH];
+    if (!OpsPath(k, p, sizeof p, 0) || !OpsPath(k, t, sizeof t, 1)) return 0;
+    if (!PsOwnDir(d, sizeof d) || !PsEnsureDir(d) || !PsEnsureParent(p)) return 0;
+    return PsWriteFile(p, t, text, (DWORD)n, 1) == 1;
+}
 static int OpsSave(int k)  // 1 = written; 0 = nothing changed on the disk (logged)
 {
     static const char *val[PK_N];
     static char fine[PS_FINE_MAX], text[PS_FILE_MAX];
-    char p[MAX_PATH], t[MAX_PATH];
+    char p[MAX_PATH];
     int n;
     if (k < 0 || k >= OPS_N) return 0;
     WtFlush(1);  // the waiting edits of the Chances pages are written first
@@ -135,14 +142,9 @@ static int OpsSave(int k)  // 1 = written; 0 = nothing changed on the disk (logg
         Log("presets: My Preset %d not saved: its text does not read back", k + 1);
         return 0;
     }
-    if (!OpsPath(k, p, sizeof p, 0) || !OpsPath(k, t, sizeof t, 1)) return 0;
-    {
-        char d[MAX_PATH];
-        if (!PsOwnDir(d, sizeof d) || !PsEnsureDir(d) || !PsEnsureParent(p)) return 0;
-    }
-    if (PsWriteFile(p, t, text, (DWORD)n, 1) != 1) return 0;
+    if (!OpsPut(k, text, n)) return 0;
     OpsScan();
-    if (g_ops[k].state != OPS_OK) return 0;
+    if (g_ops[k].state != OPS_OK || !OpsPath(k, p, sizeof p, 0)) return 0;
     Log("presets: saved %s (%d bytes)", CuRel(p), n);
     return 1;
 }
@@ -153,4 +155,36 @@ static int OpsLoad(int k)  // 1 = loaded, -1 = not (nothing is changed then: PsA
     _snprintf_s(lab, sizeof lab, _TRUNCATE, "My Preset %d", k + 1);
     _snprintf_s(what, sizeof what, _TRUNCATE, "the preset \"%s\"", lab);
     return PsApplyBack(lab, what, g_ops[k].text, g_ops[k].len, 1);
+}
+// v3.106.0 CHP: slot k gets another name ("" = none). The file is read again first; only its [Preset] Name= changes, and it keeps its date (the row's line
+// says when the preset was saved). 1 = written, 2 = that is its name already, 0 = nothing changed on the disk (logged)
+static int OpsNameSet(int k, const char *name)
+{
+    static char text[PS_FILE_MAX];
+    char p[MAX_PATH], back[OPS_NAME_MAX + 1];
+    WCHAR w[MAX_PATH];
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    HANDLE h;
+    int n, dated;
+    if (k < 0 || k >= OPS_N) return 0;
+    OpsReadSlot(k);
+    ++g_opsRev;
+    n = g_ops[k].state == OPS_OK ? OpsRename(g_ops[k].text, g_ops[k].len, name, text, sizeof text) : -1;
+    if (n < 0 || !OpsCheck(text, (size_t)n, &g_opsPf) || (OpsName(text, (size_t)n, back, sizeof back), strcmp(back, name))) {
+        Log("presets: My Preset %d not renamed: %s", k + 1, g_ops[k].state != OPS_OK ? "its file cannot be used" : "its text does not read back");
+        return 0;
+    }
+    if ((DWORD)n == g_ops[k].len && !memcmp(text, g_ops[k].text, (size_t)n)) return 2;
+    if (!OpsPath(k, p, sizeof p, 0)) return 0;
+    dated = U8W(p, w, MAX_PATH) && GetFileAttributesExW(w, GetFileExInfoStandard, &a);
+    if (!OpsPut(k, text, n)) return 0;
+    if (dated && (h = CreateFileW(w, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL)) != INVALID_HANDLE_VALUE) {
+        SetFileTime(h, NULL, NULL, &a.ftLastWriteTime);
+        CloseHandle(h);
+    }
+    OpsReadSlot(k);
+    ++g_opsRev;
+    if (g_ops[k].state != OPS_OK || strcmp(g_ops[k].name, name)) return 0;
+    Log("presets: %s is now called \"%s\"", CuRel(p), name);
+    return 1;
 }

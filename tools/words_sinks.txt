@@ -5,6 +5,7 @@
 #   hidden  never drawn                                                        menu    drawn by the floating menu: v3.95.0 leaves it English (* * = the whole file)
 # marks, pattern, a letter for each % mark (w a menu word, l one in small letters, x anything else), what the translator reads
 cheats_sim.h	CheReason	"ok"	hidden	a cheat that works gives no reason
+chpwin.inc	ChpWinSet	g_chpwIn.odds[sizeof g_chpwIn.odds-1]=0	hidden	v3.106.0 CHP: the zero at the end, no text
 about_sim.h	AboutBuild	v=plan+strlen(plan)	looked	About's line: the plan's own line with the version put in
 buttoncfg.inc	PadMakeTexts	s	name	the pad's button names
 gameplay.inc	GpTexts	tolower((unsigned char)lower[i])	looked	the colour again in small letters (the pattern's mark l)
@@ -68,7 +69,6 @@ marks	SH4 Refined v%s. Thanks to the QA testers: %s	xx	1 the version, 2 the test
 marks	Display %d	x	a number
 marks	Seed %lu	x	a number
 marks	Seed %lu, new each New Game	x	a number
-marks	Press Enter again to reset %s.	w	the enemy (a menu word)
 marks	Press Enter again to load %s.	w	the preset (a menu word)
 marks	%s loaded: %d settings changed.	wx	1 the preset (a menu word), 2 a number
 marks	%s loaded: nothing changed.	w	the preset (a menu word)
@@ -77,24 +77,21 @@ marks	Press Enter again to save %s.	w	the preset (a menu word)
 marks	Press Enter again to replace %s.	w	the preset (a menu word)
 marks	Saved as %s.	w	the preset (a menu word)
 marks	Saved %s %d, %d, %d:%02d %s. Enter replaces it.	wxxxxw	1 the month (three letters), 2 the day, 3 the year, 4 and 5 the time, 6 AM or PM
+marks	Saved %s %d, %d, %d:%02d %s. F2: rename.	wxxxxw	1 the month (three letters), 2 the day, 3 the year, 4 and 5 the time, 6 AM or PM
+marks	%s: saved %s %d, %d. F2: rename.	xwxx	1 the name the player gave the preset, 2 the month (three letters), 3 the day, 4 the year
+marks	It is now called %s.	w	the preset (a menu word)
 marks	%s: %d of %d.	wxx	1 the rarity (a menu word), 2 the item's place, 3 how many items have that rarity
-marks	%d set by hand. Press to edit this enemy's items.	x	a number
-marks	Copied %s's tuning.	w	the enemy (a menu word)
-marks	Enter again: paste to the %d %s enemies.	xw	1 a number, 2 the kind of enemy (a menu word)
-marks	Enter again: replaces %d hand-set chance.	x	the number 1
-marks	Enter again: replaces %d hand-set chances.	x	a number
-marks	Pasted on %s; %d trimmed.	wx	1 the enemy (a menu word), 2 a number
-marks	Pasted on %s.	w	the enemy (a menu word)
-marks	Pasted on %d %s enemies; %d trimmed.	xwx	1 a number, 2 the kind of enemy (a menu word), 3 a number
-marks	Pasted on %d %s enemies.	xw	1 a number, 2 the kind of enemy (a menu word)
 marks	Set %s to %s class.	ww	1 the item, 2 the class (menu words)
-marks	At x%g: it never drops here.	x	the drop rate
-marks	Per kill: %s, 1 in %ld.%s	xxw	1 a percentage, 2 a number, 3 nothing or the sentence "* = yours."
-marks	At x%g: %s per kill, 1 in %ld.%s	xxxw	1 the drop rate, 2 a percentage, 3 a number, 4 nothing or the sentence "* = yours."
-marks	%s (%d set)	wx	1 the enemy (a menu word), 2 a number
-marks	%d items set by hand.	x	a number
 marks	%d more cheats	x	a number
 marks	%d more: switch them in Content Manager.	x	a number
 marks	Copied: %s	x	a file name
 marks	Place %d: %.48s	xw	1 a number, 2 the place
 marks	Place %d is empty.	x	a number
+marks	How often a %s leaves it.	w	the enemy (a menu word)
+marks	How often %s leaves it.	w	the enemy (a menu word)
+marks	%s taken from nothing. The others stay.	x	a percentage
+marks	%s goes back to nothing. The others stay.	x	a percentage
+marks	%s is the most at Drop Rate %s.	xx	1 a percentage, 2 the drop rate
+marks	The other %d items share the rest: %s.	xx	1 a number, 2 a percentage
+marks	The other %d enemies share the rest: %s.	xx	1 a number, 2 a percentage
+marks	%d enemies keep the chance you set.	x	a number

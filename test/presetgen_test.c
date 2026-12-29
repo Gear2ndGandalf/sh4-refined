@@ -68,27 +68,6 @@ static int IsVictim(const char *k) { return !strncmp(k, "Victim", 6); }
 
 // ---------------------------------------------------------------- building the values
 static unsigned GroupBp(const unsigned *s, int n, WtMask G) { return CnGroupSum(s, n, WT_ALL(n), G); }
-// move the groups G[0..k) to targets[0..k) (bp of the list) with the hub's own share-row step; the groups move each other a little,
-// so go round until none is off (at most 300 rounds)
-static unsigned FitGroups(unsigned *s, int n, const WtMask *G, const unsigned *target, int k)
-{
-    int it, j, moved;
-    unsigned worst = 0;
-    for (it = 0; it < 300; ++it) {
-        moved = 0;
-        for (j = 0; j < k; ++j) {
-            const int d = (int)target[j] - (int)GroupBp(s, n, G[j]);
-            if (d && CnGroupStep(s, n, WT_ALL(n), G[j], d) == WTE_MOVED) moved = 1;
-        }
-        if (!moved) break;
-    }
-    for (j = 0; j < k; ++j) {
-        const int d = (int)target[j] - (int)GroupBp(s, n, G[j]);
-        const unsigned a = (unsigned)(d < 0 ? -d : d);
-        if (a > worst) worst = a;
-    }
-    return worst;
-}
 static unsigned Pct(unsigned v, unsigned pct) { return (unsigned)(((unsigned long long)v * pct + 50u) / 100u); }  // v x pct %, rounded
 static void Tilt(const unsigned *def, unsigned *out, unsigned hx, unsigned ax)  // healing x hx %, ammo x ax %, the list kept at 10000
 {

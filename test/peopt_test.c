@@ -254,6 +254,8 @@ static char *Expected(void)  // v3.96.0's dump with these changes
     }
     return out;
 }
+// v3.106.0 CHP: the Randomizer, Chances and the pages under it are new (chpwalk_test, layout_sim_test have them): left out of the comparison, by number
+static int NewPage(const char *s) { int lp; return sscanf(s, "page %d ", &lp) == 1 && (lp == LP_RANDO || lp == LP_FREE23 || (lp >= LP_CHANCES && lp <= LP_ENEMYSP)); }
 static void Same(const char *when, int skipPlayer)  // the dump against v3.96.0's; skipPlayer: pages 10 and 41 are hers
 {
     const char *a = Expected(), *b = Dump();
@@ -261,7 +263,7 @@ static void Same(const char *when, int skipPlayer)  // the dump against v3.96.0'
     for (;;) {
         char x[600], y[600];
         size_t n;
-        if (!strncmp(a, "page 10 ", 8) || !strncmp(a, "page 41 ", 8)) skip = skipPlayer; else if (!strncmp(a, "page ", 5)) skip = 0;
+        if (!strncmp(a, "page 10 ", 8) || !strncmp(a, "page 41 ", 8)) skip = skipPlayer; else if (!strncmp(a, "page ", 5)) skip = NewPage(a);
         if (skip) {
             while (*a) { a = strchr(a, '\n') + 1; if (!strncmp(a, "page ", 5)) break; }
             while (*b) { b = strchr(b, '\n') + 1; if (!strncmp(b, "page ", 5)) break; }

@@ -295,6 +295,7 @@ static int LkRowGrey(int slot, int row)
     if (HstLkGrey(g_slotPage[slot], row)) return 1;  // v3.86 U6: the HUD rows that need a HUD Style (hudset.inc)
     if (CmLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 MC: Steering > Mouse Camera / Mouse Sensitivity (camera.inc)
     if (StwLkGrey(g_slotPage[slot], row)) return 1;  // v3.89 W: Steering > See Through Walls (walls.inc)
+    if (McbOlLkGrey(g_slotPage[slot], row)) return 1;  // v3.106.0 SFX: Random Music / Random Sounds refused (menucheat_b.inc)
     if (ObLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 OB: Enemies > Seen in Visions while Obscure Victims is Off (obscure.inc)
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);
@@ -332,7 +333,6 @@ static int LkGrey65(const char *reason, DWORD own, int fallback)
 // layout_data.py's v3.65 DEPS (L365-1, L365-4): Include Room and Item Types > with Items Off, Enemy Types > with Enemies Off,
 // Supply Weights > with Supply Drops Off. Known by their input (W-R's Include Room record; the folders' OlOpen thunks), thunked
 // as LkDecorate does the older rows: inert while grey (a press buzzes; the value is kept), the reason first in the line
-static int __cdecl OlOpen23(BYTE *c, int k);  // layout.inc: Items > Supply Weights
 static int __cdecl OlOpen47(BYTE *c, int k);  // v3.80 G2: Chances > Item Spawns (was Randomizer > Item Types)
 static int __cdecl OlOpen49(BYTE *c, int k);  // v3.80 G2: Chances > Enemy Spawns (was Randomizer > Enemy Types)
 static int WtRowGrey(int arg);         // wtrows.inc (included by layout.inc, after this file)
@@ -342,10 +342,10 @@ static void CnFrame(int lp);           // chances.inc: once a frame, row 0 of th
 static void CnLeave(void);             // chances.inc: a new Options opening
 static void WtLeave(void);             // wtrows.inc: settle a weight edit (a new Options opening)
 // v3.69: LK65_CHEATS = Gameplay > Your Content > Your Cheats (modrows.inc ChRowIn), grey "Needs Your Content on." while Your Content is Off (DEPS)
-enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_SWEIGHTS, LK65_CHEATS, LK65_PACING, LK65_N };  // v3.70 fix 2 (audit D7): LK65_PACING = Display > Frame Pacing (pacediag.inc), grey at 30 fps / FrameMode 1
-static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen47, OlOpen49, OlOpen23, ChRowIn, FpcRowIn };  // v3.80 G2: LK65_ITYPES / LK65_ETYPES = the Item / Enemy Spawns folders (Items / Enemies Off), LK65_SWEIGHTS = the Item Rarity folder (Drop Rate Off)
-static const int kLk65Why[LK65_N] = { WTW_ITEMS_OFF, WTW_ITEMS_OFF, WTW_ENEMIES_OFF, WTW_SUPPLY_OFF, 0, 0 };  // weights_sim.h's reasons (Your Cheats: its own text id, CH_GREY_ID)
-static const char *const kLk65Reason[LK65_N] = { OLW_WTW_ITEMS_OFF, OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_YCONTENT_YOUR_CHEATS_GREY, OLW_DISPLAY_FRAME_PACING_GREY };
+enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_CHEATS, LK65_PACING, LK65_N };  // v3.70 fix 2 (audit D7): LK65_PACING = Display > Frame Pacing (pacediag.inc), grey at 30 fps / FrameMode 1
+static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen47, OlOpen49, ChRowIn, FpcRowIn };  // v3.80 G2: LK65_ITYPES / LK65_ETYPES = the World Items / Enemy Spawns folders (Items / Enemies Off); v3.106.0 CHP: Item Drops is never grey
+static const int kLk65Why[LK65_N] = { WTW_ITEMS_OFF, WTW_ITEMS_OFF, WTW_ENEMIES_OFF, 0, 0 };  // weights_sim.h's reasons (Your Cheats: its own text id, CH_GREY_ID)
+static const char *const kLk65Reason[LK65_N] = { OLW_WTW_ITEMS_OFF, OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_YCONTENT_YOUR_CHEATS_GREY, OLW_DISPLAY_FRAME_PACING_GREY };
 static DWORD g_lk65OwnDesc[LK65_N];
 static LONG g_lk65Q[LK65_N];
 static int Lk65On(int k)  // 1 = the row's switch is on (the row is live)
@@ -353,7 +353,6 @@ static int Lk65On(int k)  // 1 = the row's switch is on (the row is live)
     switch (k) {
     case LK65_INCL: case LK65_ITYPES: return RzGetItems() != 0;  // Items: Same World / All Worlds (row 0 = Off)
     case LK65_ETYPES: return RmGetMon() != 0;                    // Enemies: Same World / All Worlds (row 0 = Off)
-    case LK65_SWEIGHTS: return g_gp[GP_DROP] != 0;               // Supply Drops: Rare / Normal / Abundant
     case LK65_CHEATS: return g_cuEnabled != 0;                   // v3.69: Your Content On
     case LK65_PACING: return FpcRowLive();                       // v3.70 fix 2 (audit D7): above 30 fps, FrameMode 0
     }
@@ -382,9 +381,9 @@ static int Lk65Desc(int k)
 #define LK65_THUNK(k) \
     static int __cdecl Lk65In##k(BYTE *c, int n) { return Lk65In(k, c, n); } \
     static int __cdecl Lk65Ds##k(void) { return Lk65Desc(k); }
-LK65_THUNK(0) LK65_THUNK(1) LK65_THUNK(2) LK65_THUNK(3) LK65_THUNK(4) LK65_THUNK(5)
-static const LkInFn kLk65ThunkIn[LK65_N] = { Lk65In0, Lk65In1, Lk65In2, Lk65In3, Lk65In4, Lk65In5 };
-static const LkDescFn kLk65ThunkDesc[LK65_N] = { Lk65Ds0, Lk65Ds1, Lk65Ds2, Lk65Ds3, Lk65Ds4, Lk65Ds5 };
+LK65_THUNK(0) LK65_THUNK(1) LK65_THUNK(2) LK65_THUNK(3) LK65_THUNK(4)
+static const LkInFn kLk65ThunkIn[LK65_N] = { Lk65In0, Lk65In1, Lk65In2, Lk65In3, Lk65In4 };
+static const LkDescFn kLk65ThunkDesc[LK65_N] = { Lk65Ds0, Lk65Ds1, Lk65Ds2, Lk65Ds3, Lk65Ds4 };
 static int Lk65OfRow(int page, int row)  // -1 = not one of them (or not decorated)
 {
     const DWORD *r;

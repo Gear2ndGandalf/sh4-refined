@@ -112,23 +112,23 @@ static void Patterns(void)
         OK(!EnglishIn(WdText(&g_t, b), ""));
     }
     // exact words; the word in small letters; the marks' kinds
-    Load("TEXT_BLOOD = %s: Blut ist %s.\nTEXT_PASTED_ON = Auf %s.\nTEXT_PASTED_ON_TRIMMED = Auf %s, %d weg.\n"
+    Load("TEXT_BLOOD = %s: Blut ist %s.\nTEXT_LOADED_NOTHING_CHANGED = Auf %s.\nTEXT_LOADED_SETTINGS_CHANGED = Auf %s, %d weg.\n"
          "TEXT_HUMMER = Brummer\nSNDDEV_NEXT = %s! Beim n\xC3\xA4" "chsten Start.\n");
     OK(!g_t.count.unknown);
-    OK(Both("Pasted on Hummer.", "Auf Brummer.") && Both("Pasted on Hummer; 3 trimmed.", "Auf Brummer, 3 weg."));
+    OK(Both("Hummer loaded: nothing changed.", "Auf Brummer.") && Both("Hummer loaded: 3 settings changed.", "Auf Brummer, 3 weg."));
     OK(Both("Hummer: Next start.", "Hummer! Beim n\xE4" "chsten Start."));  // a sound device named like a menu word keeps its name
     OK(Both("Hummer: hummer blood.", "Brummer: Blut ist brummer."));
     OK(Same("Set Hummer to Rare class."));  // the pattern itself has no translation: nothing of it changes
     // a wrong mark in the file: the English pattern
-    Load("TEXT_PASTED_ON = Auf %d.\nTEXT_BLOOD = %s Blut.\nTEXT_HUMMER = Brummer\n");
-    OK(g_t.count.marks == 2 && Same("Pasted on Hummer.") && Same("Hummer: hummer blood."));
+    Load("TEXT_LOADED_NOTHING_CHANGED = Auf %d.\nTEXT_BLOOD = %s Blut.\nTEXT_HUMMER = Brummer\n");
+    OK(g_t.count.marks == 2 && Same("Hummer loaded: nothing changed.") && Same("Hummer: hummer blood."));
 }
 
 static void Glued(void)
 {
     char s[300], want[300];
     const char *f7 = " Press F7 in play for a new preview.";
-    Load("EFFECTS_FILTER_VD_SEPIA = Braun.\nFILTER_F7 = Dr\xC3\xBC" "ck F%d.\nTEXT_HUMMER = Brummer\nTEXT_DROP_RATE_OFF_NO_DROPS = Nichts.\nWORD_OFF = Aus\n");
+    Load("EFFECTS_FILTER_VD_SEPIA = Braun.\nFILTER_F7 = Dr\xC3\xBC" "ck F%d.\nTEXT_HUMMER = Brummer\nDISPLAY_FRAME_PACING_VD_OFF = Nichts.\nWORD_OFF = Aus\n");
     OK(g_t.count.used == 5);
     sprintf(s, "%s%s", OLW_EFFECTS_FILTER_VD_SEPIA, f7);
     OK(Both(s, "Braun. Dr\xFC" "ck F7."));                       // halves
@@ -139,8 +139,8 @@ static void Glued(void)
     OK(Same(s));
     OK(Both("Hummer: Off", "Brummer: Aus") && Both("Hummer, Off", "Brummer, Aus"));
     // whole before halves
-    Load("TEXT_DROP_RATE_OFF_NO_DROPS = Ganz.\nDROPS_DROP_RATE_L = Rate\nWORD_OFF = Aus\n");
-    OK(Both("Drop Rate Off: no drops.", "Ganz."));
+    Load("DISPLAY_FRAME_PACING_VD_OFF = Ganz.\nDROPS_DROP_RATE_L = Rate\nWORD_OFF = Aus\n");
+    OK(Both("Off: the game's own timing, as before.", "Ganz."));
     // the reason of a grey row, then its line, which look.inc read through the door already
     Load("TEXT_NEEDS_SHADOWS_ON = Braucht Schatten.\nSHADOWS_DARKNESS_D = Wie dunkel. Mehr dazu: 100 %.\nWORD_OFF = Aus\n");
     OK(Both("Needs Shadows on. Wie dunkel.", "Braucht Schatten. Wie dunkel."));
@@ -203,7 +203,7 @@ static void NoKeys(void)
         memcpy(big, "Pasted on ", 10);
         OK(WdText(&g_t, big) == big);
         big[240] = 0;
-        Load("TEXT_PASTED_ON = %s %s\n");
+        Load("TEXT_LOADED_NOTHING_CHANGED = %s %s\n");
         OK(WdText(&g_t, big) == big);
     }
 }

@@ -297,7 +297,6 @@ static void WdMeasureAgain(void)  // what keeps a width or a drawn name over fra
     int lp;
     WfForget();  // v3.95.0 FIT: wordfit.inc
     for (lp = 0; lp < LP_MAX; ++lp) VbxForget(lp);
-    g_vbxCnW = -1.0f;    // valbox.inc: the Chances pages' shared box
     LkWordsChanged();    // look.inc: the page strip's names
 }
 static void WdSwap(WdTable *t)

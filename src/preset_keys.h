@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 320
+#define PK_N 322
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -145,6 +145,8 @@ static const PkKey kPkKeys[PK_N] = {
     { "Input", "OmniMove", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Input", "Vibration", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|", 0, 0 },
     { "Items", "Shine", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
+    { "Menu", "RandomMusic", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "Menu", "RandomSounds", PKV_ENUM, PK_NEXT_START, "|Off|Enemies and World|Everything|", 0, 0 },
     { "Randomizer", "EileenOutfit", PKV_ENUM, PK_LIVE, "|Off|Random|", 0, 0 },
     { "Randomizer", "Enemies", PKV_ENUM, PK_LIVE, "|Off|Same World|All Worlds|", 0, 0 },
     { "Randomizer", "IncludeRoom", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },

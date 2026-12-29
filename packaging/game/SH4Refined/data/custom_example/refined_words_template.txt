@@ -72,7 +72,7 @@ DISPLAY_FRAME_RATE_VD_180 =
 DISPLAY_FRAME_PACING_L = 
 # Display / Frame Pacing (line, best up to 52): Evens out how long each picture stays on screen.
 DISPLAY_FRAME_PACING_D = 
-# 79 places, first Display / Frame Pacing (value, best up to 13): Off
+# 81 places, first Display / Frame Pacing (value, best up to 13): Off
 WORD_OFF = 
 # Display / Frame Pacing / Off (line, best up to 52): Off: the game's own timing, as before.
 DISPLAY_FRAME_PACING_VD_OFF = 
@@ -184,7 +184,7 @@ CONTROLS_ANALOG_MOVEMENT_L =
 CONTROLS_ANALOG_MOVEMENT_D = 
 # Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
 CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
-# 39 places, first Controls / Analog Movement (value, best up to 13): On
+# 40 places, first Controls / Analog Movement (value, best up to 13): On
 WORD_ON = 
 # Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
 CONTROLS_ANALOG_MOVEMENT_VD_ON = 
@@ -1623,7 +1623,7 @@ POWERS_ECHO_DOUBLES_L =
 POWERS_ECHO_DOUBLES_D = 
 # Gameplay > Powers / Echo Doubles / Off (line, best up to 52): Off: no doubles.
 POWERS_ECHO_DOUBLES_VD_OFF = 
-# 2 places, first Gameplay > Powers / Echo Doubles (value, best up to 13): Copy
+# Gameplay > Powers / Echo Doubles (value, best up to 13): Copy
 WORD_COPY = 
 # Gameplay > Powers / Echo Doubles / Copy (line, best up to 52): Copy: they repeat your moves a moment later.
 POWERS_ECHO_DOUBLES_VD_COPY = 
@@ -1703,23 +1703,23 @@ RANDO_REROLL_VD_OFF =
 RANDO_REROLL_VD_BY_WORLD = 
 # Gameplay > Randomizer / Reroll / By Room (line, best up to 52): By Room: new shares and a new draw each room.
 RANDO_REROLL_VD_BY_ROOM = 
-# Gameplay > Randomizer / One Weapon Mode (label, best up to 18): One Weapon Mode
+# Randomizer > Chances / One Weapon Mode (label, best up to 18): One Weapon Mode
 RANDO_ONE_WEAPON_MODE_L = 
-# Gameplay > Randomizer / One Weapon Mode (line, best up to 52): Random weapons in One Weapon games.
+# Randomizer > Chances / One Weapon Mode (line, best up to 52): Random weapons in One Weapon games.
 RANDO_ONE_WEAPON_MODE_D = 
-# Gameplay > Randomizer / One Weapon Mode / Off (line, best up to 52): Off: One Weapon games get no random weapons.
+# Randomizer > Chances / One Weapon Mode / Off (line, best up to 52): Off: One Weapon games get no random weapons.
 RANDO_ONE_WEAPON_MODE_VD_OFF = 
-# Gameplay > Randomizer / One Weapon Mode / On (line, best up to 52): On: One Weapon games get random weapons too.
+# Randomizer > Chances / One Weapon Mode / On (line, best up to 52): On: One Weapon games get random weapons too.
 RANDO_ONE_WEAPON_MODE_VD_ON = 
-# Gameplay > Randomizer / Weapon Limits (label, best up to 18): Weapon Limits
+# Randomizer > Chances / Weapon Limits (label, best up to 18): Weapon Limits
 RANDO_WEAPON_LIMITS_L = 
-# Gameplay > Randomizer / Weapon Limits (line, best up to 52): Keeps each weapon to places where it works.
+# Randomizer > Chances / Weapon Limits (line, best up to 52): Keeps each weapon to places where it works.
 RANDO_WEAPON_LIMITS_D = 
-# Gameplay > Randomizer / Weapon Limits / Off (line, best up to 52): Off: every weapon, anywhere; some may not work.
+# Randomizer > Chances / Weapon Limits / Off (line, best up to 52): Off: every weapon, anywhere; some may not work.
 RANDO_WEAPON_LIMITS_VD_OFF = 
-# Gameplay > Randomizer / Weapon Limits (value, best up to 13): Safe
+# Randomizer > Chances / Weapon Limits (value, best up to 13): Safe
 RANDO_WEAPON_LIMITS_V_SAFE = 
-# Gameplay > Randomizer / Weapon Limits / Safe (line, best up to 52): Safe: only weapons that work where they land.
+# Randomizer > Chances / Weapon Limits / Safe (line, best up to 52): Safe: only weapons that work where they land.
 RANDO_WEAPON_LIMITS_VD_SAFE = 
 # 2 places, first Gameplay > Randomizer / Chances (label, best up to 18): Chances
 WORD_CHANCES = 
@@ -1753,7 +1753,7 @@ HEALTHBARS_OPACITY_VD_100 =
 HEALTHBARS_PLACEMENT_L = 
 # HUD > Health Bars / Placement (line, best up to 52): Where the bars are drawn.
 HEALTHBARS_PLACEMENT_D = 
-# 4 places, first HUD > Health Bars / Placement (value, best up to 13): Enemy
+# 3 places, first HUD > Health Bars / Placement (value, best up to 13): Enemy
 WORD_ENEMY = 
 # HUD > Health Bars / Placement / Enemy (line, best up to 52): Enemy: over each monster.
 HEALTHBARS_PLACEMENT_VD_ENEMY = 
@@ -1937,182 +1937,60 @@ CHANCES_PRESET_VD_BRUTAL =
 CHANCES_PRESET_V_NIGHTMARE = 
 # Randomizer > Chances / Preset / Nightmare (line, best up to 52): Nightmare: x4 random foes, mostly ghosts; 1 in 16.
 CHANCES_PRESET_VD_NIGHTMARE = 
-# 2 places, first Randomizer > Chances / Enemy Drops (label, best up to 18): Enemy Drops
-WORD_ENEMY_DROPS = 
-# Randomizer > Chances / Enemy Drops (line, best up to 52): What a kill leaves, how often.
+# Randomizer > Chances / Item Drops (line, best up to 52): What a kill leaves, how often.
 CHANCES_ENEMY_DROPS_D = 
-# 2 places, first Randomizer > Chances / Item Rarity (label, best up to 18): Item Rarity
-WORD_ITEM_RARITY = 
-# Randomizer > Chances / Item Rarity (line, best up to 52): Each item's rarity and share.
-CHANCES_ITEM_RARITY_D = 
-# 2 places, first Randomizer > Chances / Item Spawns (label, best up to 18): Item Spawns
-WORD_ITEM_SPAWNS = 
-# Randomizer > Chances / Item Spawns (line, best up to 52): What a pickup spot becomes.
+# Randomizer > Chances / World Items (line, best up to 52): What a pickup spot becomes.
 CHANCES_ITEM_SPAWNS_D = 
 # 2 places, first Randomizer > Chances / Enemy Spawns (label, best up to 18): Enemy Spawns
 WORD_ENEMY_SPAWNS = 
 # Randomizer > Chances / Enemy Spawns (line, best up to 52): What a monster becomes.
 CHANCES_ENEMY_SPAWNS_D = 
-# Chances > Enemy Drops / Drop Rate (label, best up to 18): Drop Rate
+# Chances > Item Drops / Drop Rate (label, best up to 18): Drop Rate
 DROPS_DROP_RATE_L = 
-# Chances > Enemy Drops / Drop Rate (line, best up to 52): Whether kills leave items.
+# Chances > Item Drops / Drop Rate (line, best up to 52): Whether kills leave items.
 DROPS_DROP_RATE_D = 
-# Chances > Enemy Drops / Drop Rate / Off (line, best up to 52): Off: kills leave nothing.
+# Chances > Item Drops / Drop Rate / Off (line, best up to 52): Off: kills leave nothing.
 DROPS_DROP_RATE_VD_OFF = 
-# Chances > Enemy Drops / Drop Rate / x0.25 (line, best up to 52): x0.25: a quarter of the chances here.
+# Chances > Item Drops / Drop Rate / x0.25 (line, best up to 52): x0.25: a quarter of the chances here.
 DROPS_DROP_RATE_VD_X0_25 = 
-# Chances > Enemy Drops / Drop Rate / x0.5 (line, best up to 52): x0.5: half the chances here.
+# Chances > Item Drops / Drop Rate / x0.5 (line, best up to 52): x0.5: half the chances here.
 DROPS_DROP_RATE_VD_X0_5 = 
-# Chances > Enemy Drops / Drop Rate / x1 (line, best up to 52): x1: the chances as set here.
+# Chances > Item Drops / Drop Rate / x1 (line, best up to 52): x1: the chances as set here.
 DROPS_DROP_RATE_VD_X1 = 
-# Chances > Enemy Drops / Drop Rate / x2 (line, best up to 52): x2: twice the chances here.
+# Chances > Item Drops / Drop Rate / x2 (line, best up to 52): x2: twice the chances here.
 DROPS_DROP_RATE_VD_X2 = 
-# Chances > Enemy Drops / Enemy (line, best up to 52): The enemy whose drops you edit.
+# Chances > Item Drops / Enemy (line, best up to 52): The enemy whose drops you set.
 DROPS_ENEMY_D = 
-# 2 places, first Chances > Enemy Drops / Rarity (label, best up to 18): Rarity
+# 2 places, first Chances > Item Drops / Rarity (label, best up to 18): Rarity
 WORD_RARITY = 
-# Chances > Enemy Drops / Rarity (line, best up to 52): Which rarity's chance you edit.
+# Chances > Item Drops / Rarity (line, best up to 52): How rare it is, here and in World Items.
 DROPS_RARITY_D = 
-# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Common
+# 2 places, first Chances > Item Drops / Rarity (value, best up to 13): Common
 WORD_COMMON = 
-# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Uncommon
+# 2 places, first Chances > Item Drops / Rarity (value, best up to 13): Uncommon
 WORD_UNCOMMON = 
-# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Rare
+# 2 places, first Chances > Item Drops / Rarity (value, best up to 13): Rare
 WORD_RARE = 
-# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Legendary
+# 2 places, first Chances > Item Drops / Rarity (value, best up to 13): Legendary
 WORD_LEGENDARY = 
-# 2 places, first Chances > Enemy Drops / Rarity (value, best up to 13): Mythic
+# 2 places, first Chances > Item Drops / Rarity (value, best up to 13): Mythic
 WORD_MYTHIC = 
-# 2 places, first Chances > Enemy Drops / Chance (label, best up to 18): Chance
+# 3 places, first Chances > Item Drops / Chance (label, best up to 18): Chance
 WORD_CHANCE = 
-# Chances > Enemy Drops / Chance (line, best up to 52): This enemy's chance per kill.
+# Chances > Item Drops / Chance (line, best up to 52): How often a kill leaves it. * = set by hand.
 DROPS_CHANCE_D = 
-# 4 places, first Chances > Enemy Drops / Graph (label, best up to 18): Graph
-WORD_GRAPH = 
-# Chances > Enemy Drops / Graph (line, best up to 52): How the drops are drawn.
-DROPS_GRAPH_D = 
-# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Bars
-WORD_BARS = 
-# 3 places, first Chances > Enemy Drops / Graph / Bars (line, best up to 52): Bars: one bar for each item.
-WORD_BARS_ONE_BAR_FOR_EACH_ITEM = 
-# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Pie
-WORD_PIE = 
-# Chances > Enemy Drops / Graph / Pie (line, best up to 52): Pie: slices of its drops.
-DROPS_GRAPH_VD_PIE = 
-# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Strip
-WORD_STRIP = 
-# Chances > Enemy Drops / Graph / Strip (line, best up to 52): Strip: the drops in one strip.
-DROPS_GRAPH_VD_STRIP = 
-# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Tiles
-WORD_TILES = 
-# Chances > Enemy Drops / Graph / Tiles (line, best up to 52): Tiles: a grid of everything.
-DROPS_GRAPH_VD_TILES = 
-# 4 places, first Chances > Enemy Drops / Graph (value, best up to 13): Odds
-WORD_ODDS = 
-# Chances > Enemy Drops / Graph / Odds (line, best up to 52): Odds: a list of one kill in N.
-DROPS_GRAPH_VD_ODDS = 
-# 2 places, first Chances > Enemy Drops / Fine Tune (label, best up to 18): Fine Tune
-WORD_FINE_TUNE = 
-# Chances > Enemy Drops / Fine Tune (line, best up to 52): Pin single items. Beats Rarity and Drops.
-DROPS_FINE_TUNE_D = 
-# Enemy Drops > Fine Tune / Enemy (line, best up to 52): The enemy to tune. Enemy Drops picks it too.
-FINETUNE_ENEMY_D = 
-# Enemy Drops > Fine Tune / Item Filter (label, best up to 18): Item Filter
-FINETUNE_ITEM_FILTER_L = 
-# Enemy Drops > Fine Tune / Item Filter (line, best up to 52): Which items the Item row steps through.
-FINETUNE_ITEM_FILTER_D = 
-# Enemy Drops > Fine Tune / Item Filter (value, best up to 13): All Items
-FINETUNE_ITEM_FILTER_V_ALL_ITEMS = 
-# Enemy Drops > Fine Tune / Item Filter / All Items (line, best up to 52): All Items: all 34 items.
-FINETUNE_ITEM_FILTER_VD_ALL_ITEMS = 
-# Enemy Drops > Fine Tune / Item Filter (value, best up to 13): Can Drop
-FINETUNE_ITEM_FILTER_V_CAN_DROP = 
-# Enemy Drops > Fine Tune / Item Filter / Can Drop (line, best up to 52): Can Drop: only items that can drop now.
-FINETUNE_ITEM_FILTER_VD_CAN_DROP = 
-# Enemy Drops > Fine Tune / Item Filter (value, best up to 13): Can't Drop
-FINETUNE_ITEM_FILTER_V_CAN_T_DROP = 
-# Enemy Drops > Fine Tune / Item Filter / Can't Drop (line, best up to 52): Can't Drop: only items that can't drop now.
-FINETUNE_ITEM_FILTER_VD_CAN_T_DROP = 
-# 3 places, first Enemy Drops > Fine Tune / Item (label, best up to 18): Item
+# 2 places, first Chances > Item Drops / Item (label, best up to 18): Item
 WORD_ITEM = 
-# Enemy Drops > Fine Tune / Item (line, best up to 52): The item to pin.
-FINETUNE_ITEM_D = 
-# Enemy Drops > Fine Tune / Chance (line, best up to 52): Its chance per kill, over rarity. * = yours.
-FINETUNE_CHANCE_D = 
-# Enemy Drops > Fine Tune / Reset Item (label, best up to 18): Reset Item
-FINETUNE_RESET_ITEM_L = 
-# Enemy Drops > Fine Tune / Reset Item (line, best up to 52): Back to its rarity's chance for this enemy.
-FINETUNE_RESET_ITEM_D = 
-# Enemy Drops > Fine Tune / Tuning (label, best up to 18): Tuning
-FINETUNE_TUNING_L = 
-# Enemy Drops > Fine Tune / Tuning (line, best up to 52): Copy this enemy's tuning, paste it elsewhere.
-FINETUNE_TUNING_D = 
-# Enemy Drops > Fine Tune / Tuning / Copy (line, best up to 52): Copy: Enter keeps this enemy's tuning.
-FINETUNE_TUNING_VD_COPY = 
-# Enemy Drops > Fine Tune / Tuning (value, best up to 13): Paste Here
-FINETUNE_TUNING_V_PASTE_HERE = 
-# Enemy Drops > Fine Tune / Tuning / Paste Here (line, best up to 52): Paste Here: Enter gives it to this enemy.
-FINETUNE_TUNING_VD_PASTE_HERE = 
-# Enemy Drops > Fine Tune / Tuning (value, best up to 15): Paste to Family
-FINETUNE_TUNING_V_PASTE_TO_FAMILY = 
-# Enemy Drops > Fine Tune / Tuning / Paste to Family (line, best up to 52): Paste to Family: Enter twice, to its class.
-FINETUNE_TUNING_VD_PASTE_TO_FAMILY = 
-# Enemy Drops > Fine Tune / Reset This Enemy (label, best up to 18): Reset This Enemy
-FINETUNE_RESET_THIS_ENEMY_L = 
-# Enemy Drops > Fine Tune / Reset This Enemy (line, best up to 52): All its numbers and chances to default. Asks twice.
-FINETUNE_RESET_THIS_ENEMY_D = 
-# Chances > Item Rarity / Item (line, best up to 52): The item you edit.
-RARITY_ITEM_D = 
-# Chances > Item Rarity / Rarity (line, best up to 52): Which enemy chance drops it.
-RARITY_RARITY_D = 
-# Chances > Item Rarity / Rarity (value, best up to 13): Any Kill
+# 2 places, first Chances > Item Drops / Rarity (value, best up to 13): Any Kill
 RARITY_RARITY_V_ANY_KILL = 
-# 3 places, first Chances > Item Rarity / Share (label, best up to 18): Share
-WORD_SHARE = 
-# Chances > Item Rarity / Share (line, best up to 52): Its part of its rarity's chance per kill.
-RARITY_SHARE_D = 
-# 2 places, first Chances > Item Rarity / All Weapons (label, best up to 18): All Weapons
-WORD_ALL_WEAPONS = 
-# Chances > Item Rarity / All Weapons (line, best up to 52): The weapons' chance per average kill, together.
-RARITY_ALL_WEAPONS_D = 
-# Chances > Item Rarity / Graph (line, best up to 52): How the items are drawn.
-RARITY_GRAPH_D = 
-# Chances > Item Rarity / Graph / Pie (line, best up to 52): Pie: all enemies averaged. One enemy: Enemy Drops.
-RARITY_GRAPH_VD_PIE = 
-# Chances > Item Rarity / Graph / Strip (line, best up to 52): Strip: all drops in one strip.
-RARITY_GRAPH_VD_STRIP = 
-# 2 places, first Chances > Item Rarity / Graph / Tiles (line, best up to 52): Tiles: one tile for each item.
-WORD_TILES_ONE_TILE_FOR_EACH_ITEM = 
-# Chances > Item Rarity / Graph / Odds (line, best up to 52): Odds: a list of one drop in N.
-RARITY_GRAPH_VD_ODDS = 
-# 3 places, first Chances > Item Rarity / Reset This Page (label, best up to 18): Reset This Page
+# 3 places, first Chances > Item Drops / Reset This Page (label, best up to 18): Reset This Page
 WORD_RESET_THIS_PAGE = 
-# Chances > Item Rarity / Reset This Page (line, best up to 52): Back to the default rarities.
-RARITY_RESET_THIS_PAGE_D = 
-# Chances > Item Spawns / Item (line, best up to 52): The item whose share you edit.
+# 2 places, first Chances > Item Drops / Item (line, best up to 52): The item you set.
 ITEMSPAWNS_ITEM_D = 
-# Chances > Item Spawns / Share (line, best up to 52): Its share of every item picked.
-ITEMSPAWNS_SHARE_D = 
-# Chances > Item Spawns / All Weapons (line, best up to 52): The 25 weapons' part, together.
-ITEMSPAWNS_ALL_WEAPONS_D = 
-# 2 places, first Chances > Item Spawns / Graph (line, best up to 52): How the shares are drawn.
-WORD_HOW_THE_SHARES_ARE_DRAWN = 
-# 2 places, first Chances > Item Spawns / Graph / Pie (line, best up to 52): Pie: slices of the list.
-WORD_PIE_SLICES_OF_THE_LIST = 
-# 2 places, first Chances > Item Spawns / Graph / Strip (line, best up to 52): Strip: shares in one strip.
-WORD_STRIP_SHARES_IN_ONE_STRIP = 
-# 2 places, first Chances > Item Spawns / Graph / Odds (line, best up to 52): Odds: a list of one pick in N.
-WORD_ODDS_A_LIST_OF_ONE_PICK_IN_N = 
-# 2 places, first Chances > Item Spawns / Reset This Page (line, best up to 52): Back to the default shares.
+# Chances > World Items / Reset This Page (line, best up to 52): Every item back to default. Asks first.
 WORD_BACK_TO_THE_DEFAULT_SHARES = 
-# Chances > Enemy Spawns / Enemy (line, best up to 52): The enemy whose share you edit.
+# Chances > Enemy Spawns / Enemy (line, best up to 52): The enemy you set.
 ENEMYSPAWNS_ENEMY_D = 
-# Chances > Enemy Spawns / Share (line, best up to 52): Its share of every spawn.
-ENEMYSPAWNS_SHARE_D = 
-# Chances > Enemy Spawns / All Victims (label, best up to 18): All Victims
-ENEMYSPAWNS_ALL_VICTIMS_L = 
-# Chances > Enemy Spawns / All Victims (line, best up to 78): Victims' part of all spawns, with Cynthia, Jasper, Andrew, Richard and Walter.
-ENEMYSPAWNS_ALL_VICTIMS_D = 
 # Chances > Enemy Spawns / Ghosts Appear (label, best up to 18): Ghosts Appear
 ENEMYSPAWNS_GHOSTS_APPEAR_L = 
 # Chances > Enemy Spawns / Ghosts Appear (line, best up to 52): When these ghosts can appear.
@@ -2125,10 +2003,6 @@ ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY =
 ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME = 
 # Chances > Enemy Spawns / Ghosts Appear / Any Time (line, best up to 52): Any Time: also before they die, Andrew too.
 ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME = 
-# Chances > Enemy Spawns / Graph / Bars (line, best up to 52): Bars: one bar for each enemy.
-ENEMYSPAWNS_GRAPH_VD_BARS = 
-# Chances > Enemy Spawns / Graph / Tiles (line, best up to 52): Tiles: one tile for each enemy.
-ENEMYSPAWNS_GRAPH_VD_TILES = 
 # Options, several pages (title, best up to 28): Display
 T_DISPLAY = 
 # Options, several pages (title, best up to 28): Controls
@@ -2398,9 +2272,7 @@ DY_OFF_FOLDER =
 BACK_MORE_PACKS = 
 # Options, several pages (line, best up to 52): Back to Chances.
 BACK_CHANCES = 
-# Options, several pages (line, best up to 52): Back to Enemy Drops.
-BACK_ENEMY_DROPS = 
-# Options, several pages (line, best up to 52): Never dies.
+# 2 places, first Options, several pages (line, best up to 52): Never dies.
 DROPS_COMMON_GREY = 
 # Options, several pages (title, best up to 28): Unused
 T_UNUSED = 
@@ -2416,8 +2288,6 @@ DARK_NOPOST =
 DARK_FIRST = 
 # Options, several pages (line, best up to 52): Needs Lens Effect on.
 LENS_FIRST = 
-# Options, several pages (line, best up to 52): No item has this rarity.
-DROPS_CHANCE_GREY = 
 # Options, several pages (line, best up to 52): Ultra: locked for this special filter.
 FS_LOCKED_ULTRA = 
 # Options, several pages (line, best up to 52): Needs Health Bars on.
@@ -2434,10 +2304,6 @@ BACK_HUD =
 HUD_GREY = 
 # Options, several pages (line, best up to 52): Belt Colours is Stock.
 HUDCOLOURS_BELT_GREY = 
-# Randomizer > Chances (notice, best up to 52): Its part of every drop.
-TEXT_ITS_PART_OF_EVERY_DROP = 
-# Randomizer > Chances (notice, best up to 52): Its part of its rarity's drops.
-TEXT_ITS_PART_OF_ITS_RARITY_S_DROPS = 
 # Pause menu (notice, best up to 52): No quick save
 WORD_NO_QUICK_SAVE = 
 # Pause menu (notice, best up to 52): Quick load not possible here
@@ -2843,43 +2709,15 @@ TEXT_STUN_GUN =
 TEXT_BUG_SPRAY = 
 # Randomizer > Chances (value, best up to 13): Torch
 TEXT_TORCH = 
-# Randomizer > Chances (value, best up to 13): %s (%d set)
-#   the marks: 1 the enemy (a menu word), 2 a number
-TEXT_SET = 
 # Randomizer > Chances (notice, best up to 52): Chances reset to the new defaults; old ini kept.
 TEXT_CHANCES_RESET_TO_THE_NEW_DEFAULTS_OLD_INI_KEPT = 
 # Randomizer > Chances (notice, best up to 52): Set %s to %s class.
 #   the marks: 1 the item, 2 the class (menu words)
 TEXT_SET_TO_CLASS = 
-# Randomizer > Chances (notice, best up to 52): No items set by hand.
-TEXT_NO_ITEMS_SET_BY_HAND = 
-# Randomizer > Chances (notice, best up to 52): 1 item set by hand.
-TEXT_1_ITEM_SET_BY_HAND = 
-# Randomizer > Chances (notice, best up to 52): %d items set by hand.
-#   the marks: a number
-TEXT_ITEMS_SET_BY_HAND = 
-# Randomizer > Chances (notice, best up to 52): Press Enter again to reset %s.
-#   the marks: the enemy (a menu word)
-TEXT_PRESS_ENTER_AGAIN_TO_RESET = 
-# Randomizer > Chances (notice, best up to 52): Drop Rate Off: no drops.
-TEXT_DROP_RATE_OFF_NO_DROPS = 
-# Randomizer > Chances (notice, best up to 52): At x%g: it never drops here.
-#   the marks: the drop rate
-TEXT_AT_X_IT_NEVER_DROPS_HERE = 
-# Randomizer > Chances (notice, best up to 52): Per kill: %s, 1 in %ld.%s
-#   the marks: 1 a percentage, 2 a number, 3 nothing or the sentence "* = yours."
-TEXT_PER_KILL_1_IN = 
-# Randomizer > Chances (notice, best up to 52): * = yours.
-TEXT_YOURS = 
-# Randomizer > Chances (notice, best up to 52): At x%g: %s per kill, 1 in %ld.%s
-#   the marks: 1 the drop rate, 2 a percentage, 3 a number, 4 nothing or the sentence "* = yours."
-TEXT_AT_X_PER_KILL_1_IN = 
 # Randomizer > Chances (notice, best up to 52): Items is Off: switch it on.
 TEXT_ITEMS_IS_OFF_SWITCH_IT_ON = 
 # Randomizer > Chances (notice, best up to 52): Enemies is Off: switch it on.
 TEXT_ENEMIES_IS_OFF_SWITCH_IT_ON = 
-# Randomizer > Chances (notice, best up to 52): Drop Rate Off: see Enemy Drops.
-TEXT_DROP_RATE_OFF_SEE_ENEMY_DROPS = 
 # Randomizer > Chances (notice, best up to 52): You own it: it won't drop.
 TEXT_YOU_OWN_IT_IT_WON_T_DROP = 
 # Randomizer > Chances (notice, best up to 52): No script: set Limits to Off.
@@ -2888,39 +2726,6 @@ TEXT_NO_SCRIPT_SET_LIMITS_TO_OFF =
 TEXT_ONE_WEAPON_GAME_TURN_MODE_ON = 
 # Randomizer > Chances (notice, best up to 52): Not loaded: try another room.
 TEXT_NOT_LOADED_TRY_ANOTHER_ROOM = 
-# Randomizer > Chances (notice, best up to 52): Copied %s's tuning.
-#   the marks: the enemy (a menu word)
-TEXT_COPIED_S_TUNING = 
-# Randomizer > Chances (notice, best up to 52): Enter again: paste to the %d %s enemies.
-#   the marks: 1 a number, 2 the kind of enemy (a menu word)
-TEXT_ENTER_AGAIN_PASTE_TO_THE_ENEMIES = 
-# Randomizer > Chances (value, best up to 13): Ghost
-TEXT_GHOST = 
-# Randomizer > Chances (value, best up to 13): Named
-TEXT_NAMED = 
-# Randomizer > Chances (notice, best up to 52): Enter again: replaces %d hand-set chance.
-#   the marks: the number 1
-TEXT_ENTER_AGAIN_REPLACES_HAND_SET_CHANCE = 
-# Randomizer > Chances (notice, best up to 52): Enter again: replaces %d hand-set chances.
-#   the marks: a number
-TEXT_ENTER_AGAIN_REPLACES_HAND_SET_CHANCES = 
-# Randomizer > Chances (notice, best up to 52): Nothing changed: already the same.
-TEXT_NOTHING_CHANGED_ALREADY_THE_SAME = 
-# Randomizer > Chances (notice, best up to 52): Pasted on %s; %d trimmed.
-#   the marks: 1 the enemy (a menu word), 2 a number
-TEXT_PASTED_ON_TRIMMED = 
-# Randomizer > Chances (notice, best up to 52): Pasted on %s.
-#   the marks: the enemy (a menu word)
-TEXT_PASTED_ON = 
-# Randomizer > Chances (notice, best up to 52): Pasted on %d %s enemies; %d trimmed.
-#   the marks: 1 a number, 2 the kind of enemy (a menu word), 3 a number
-TEXT_PASTED_ON_ENEMIES_TRIMMED = 
-# Randomizer > Chances (notice, best up to 52): Pasted on %d %s enemies.
-#   the marks: 1 a number, 2 the kind of enemy (a menu word)
-TEXT_PASTED_ON_ENEMIES = 
-# Randomizer > Chances (notice, best up to 52): %d set by hand. Press to edit this enemy's items.
-#   the marks: a number
-TEXT_SET_BY_HAND_PRESS_TO_EDIT_THIS_ENEMY_S_ITEMS = 
 # Randomizer > Chances (notice, best up to 52): Press Enter again to load %s.
 #   the marks: the preset (a menu word)
 TEXT_PRESS_ENTER_AGAIN_TO_LOAD = 
@@ -3029,16 +2834,6 @@ TEXT_DISPLAY =
 # Options (value, best up to 13): Page %d
 #   the marks: a number
 TEXT_PAGE = 
-# Randomizer > Chances (notice, best up to 52): Not set by hand: nothing to reset.
-TEXT_NOT_SET_BY_HAND_NOTHING_TO_RESET = 
-# Randomizer > Chances (notice, best up to 52): No item passes the filter.
-TEXT_NO_ITEM_PASSES_THE_FILTER = 
-# Randomizer > Chances (notice, best up to 52): Nothing copied yet.
-TEXT_NOTHING_COPIED_YET = 
-# Randomizer > Chances (notice, best up to 52): Same enemy: nothing to paste.
-TEXT_SAME_ENEMY_NOTHING_TO_PASTE = 
-# Randomizer > Chances (notice, best up to 52): No family.
-TEXT_NO_FAMILY = 
 # Options (notice, best up to 52): Needs Film Grain on.
 TEXT_NEEDS_FILM_GRAIN_ON = 
 # Options, several pages (line, best up to 52): Needs Depth of Field on.
@@ -3524,3 +3319,166 @@ TEXT_SUBMACHINE_GUN =
 TEXT_NIGHTSTICK = 
 # Randomizer > Chances (value, best up to 13): Riding Crop
 TEXT_RIDING_CROP = 
+# 2 places, first Randomizer > Chances / Item Drops (label, best up to 18): Item Drops
+WORD_ITEM_DROPS = 
+# 2 places, first Randomizer > Chances / World Items (label, best up to 18): World Items
+WORD_WORLD_ITEMS = 
+# Chances > Item Drops / Enemy (value, best up to 13): All Enemies
+DROPS_ENEMY_V_ALL_ENEMIES = 
+# 2 places, first Chances > Item Drops / Reset This Item (label, best up to 18): Reset This Item
+WORD_RESET_THIS_ITEM = 
+# Chances > Item Drops / Reset This Item (line, best up to 52): Its default rarity, its hand-set chances cleared.
+DROPS_RESET_THIS_ITEM_D = 
+# Chances > Item Drops / Reset This Page (line, best up to 52): Every item and enemy back to default. Asks first.
+DROPS_RESET_THIS_PAGE_D = 
+# Chances > World Items / Rarity (line, best up to 52): How rare it is, here and in Item Drops.
+ITEMSPAWNS_RARITY_D = 
+# Chances > World Items / Chance (line, best up to 52): How often a pickup becomes this item.
+ITEMSPAWNS_CHANCE_D = 
+# Chances > World Items / Reset This Item (line, best up to 52): Its default rarity and chance.
+ITEMSPAWNS_RESET_THIS_ITEM_D = 
+# Chances > Enemy Spawns / Chance (line, best up to 52): How often an enemy becomes this one.
+ENEMYSPAWNS_CHANCE_D = 
+# Chances > Enemy Spawns / Reset This Page (line, best up to 52): Every enemy back to default. Asks first.
+ENEMYSPAWNS_RESET_THIS_PAGE_D = 
+# Options, several pages (line, best up to 52): Drop Rate is Off.
+CHP_RATE_OFF = 
+# Options, several pages (line, best up to 52): Nothing else has a chance: raise another first.
+CHP_ALONE = 
+# Options, several pages (line, best up to 52): How often a %s leaves it.
+#   the marks: the enemy (a menu word)
+CHP_LEAVES_A = 
+# Options, several pages (line, best up to 52): How often %s leaves it.
+#   the marks: the enemy (a menu word)
+CHP_LEAVES = 
+# Options, several pages (line, best up to 52): The average of all enemies that can die.
+CHP_LEAVES_ALL = 
+# Options, several pages (line, best up to 52): * = set by hand. Reset This Item clears it.
+CHP_HAND = 
+# Options, several pages (line, best up to 52): %s taken from nothing. The others stay.
+#   the marks: a percentage
+CHP_TAKEN = 
+# Options, several pages (line, best up to 52): %s goes back to nothing. The others stay.
+#   the marks: a percentage
+CHP_GIVEN = 
+# Options, several pages (line, best up to 52): Nothing is used up: the others shrink evenly.
+CHP_USED_UP = 
+# Options, several pages (line, best up to 52): Every enemy changed by the same factor.
+CHP_FACTOR = 
+# Options, several pages (line, best up to 52): %s is the most at Drop Rate %s.
+#   the marks: 1 a percentage, 2 the drop rate
+CHP_TOP_RATE = 
+# Options, several pages (line, best up to 52): It cannot go higher.
+CHP_TOP = 
+# Options, several pages (line, best up to 52): The most there is: the others keep a little.
+CHP_SHARE_TOP = 
+# Options, several pages (line, best up to 52): The other %d items share the rest: %s.
+#   the marks: 1 a number, 2 a percentage
+CHP_REST_ITEMS = 
+# Options, several pages (line, best up to 52): The other %d enemies share the rest: %s.
+#   the marks: 1 a number, 2 a percentage
+CHP_REST_ENEMIES = 
+# Options, several pages (line, best up to 52): It comes on top: the other items stay.
+CHP_HERS = 
+# Options, several pages (line, best up to 52): 1 enemy keeps the chance you set.
+CHP_KEEP_1 = 
+# Options, several pages (line, best up to 52): %d enemies keep the chance you set.
+#   the marks: a number
+CHP_KEEP_N = 
+# Options, several pages (line, best up to 52): No room: an enemy would pass 100 %.
+CHP_CLASS_OVER = 
+# Options, several pages (line, best up to 52): Already at its default.
+CHP_NO_RESET = 
+# Options, several pages (line, best up to 52): Press Enter again to reset this page.
+CHP_RESET_ASK = 
+# Options, several pages (line, best up to 52): This page is back to its defaults.
+CHP_RESET_DONE = 
+# Options, several pages (title, best up to 28): WHAT %s LEAVES
+CHPW_HEAD_ENEMY = 
+# Options, several pages (title, best up to 28): WHAT A KILL LEAVES
+CHPW_HEAD_KILL = 
+# Options, several pages (title, best up to 28): WHAT A PICKUP BECOMES
+CHPW_HEAD_PICKUP = 
+# Options, several pages (title, best up to 28): WHAT AN ENEMY BECOMES
+CHPW_HEAD_SPAWN = 
+# Options, several pages (title, best up to 28): 1 in %s kills
+CHPW_KILLS = 
+# Options, several pages (title, best up to 28): 1 in %s pickups
+CHPW_PICKUPS = 
+# Options, several pages (title, best up to 28): 1 in %s enemies
+CHPW_ENEMIES = 
+# Options, several pages (title, best up to 28): Every kill
+CHPW_EVERY_KILL = 
+# Options, several pages (title, best up to 28): Every pickup
+CHPW_EVERY_PICKUP = 
+# Options, several pages (title, best up to 28): Every enemy
+CHPW_EVERY_ENEMY = 
+# Options, several pages (title, best up to 28): Never
+CHPW_NEVER = 
+# Options, several pages (title, best up to 28): COMMON
+CHPW_COMMON = 
+# Options, several pages (title, best up to 28): UNCOMMON
+CHPW_UNCOMMON = 
+# Options, several pages (title, best up to 28): RARE
+CHPW_RARE = 
+# Options, several pages (title, best up to 28): LEGENDARY
+CHPW_LEGENDARY = 
+# Options, several pages (title, best up to 28): MYTHIC
+CHPW_MYTHIC = 
+# Options, several pages (title, best up to 28): ANY KILL
+CHPW_ANY_KILL = 
+# Options, several pages (title, best up to 28): NOTHING
+CHPW_NOTHING = 
+# Options, several pages (title, best up to 28): EILEEN'S, ON TOP
+CHPW_EILEENS = 
+# Options, several pages (title, best up to 28): ALL WEAPONS
+CHPW_ALL_WEAPONS = 
+# Options, several pages (title, best up to 28): MONSTERS
+CHPW_MONSTERS = 
+# Options, several pages (title, best up to 28): VICTIMS
+CHPW_VICTIMS = 
+# Options, several pages (title, best up to 28): STORY GHOSTS
+CHPW_STORY_GHOSTS = 
+# Options, several pages (title, best up to 28): MONSTERS : VICTIMS
+CHPW_RATIO = 
+# Options, several pages (line, best up to 52): You own it: it won't appear.
+CHP_OWNED_W = 
+# Options, several pages (line, best up to 52): Type a name. Enter keeps it, Esc leaves it.
+CHP_NAME_ASK = 
+# Options, several pages (line, best up to 52): Saved. Type a name: Enter keeps it, Esc skips it.
+CHP_NAME_SAVED = 
+# Options, several pages (line, best up to 52): It is now called %s.
+#   the marks: the preset (a menu word)
+CHP_RENAMED = 
+# Options, several pages (line, best up to 52): Not renamed: nothing changed. See the log.
+CHP_NOT_RENAMED = 
+# Options (notice, best up to 52): %s: saved %s %d, %d. F2: rename.
+#   the marks: 1 the name the player gave the preset, 2 the month (three letters), 3 the day, 4 the year
+TEXT_SAVED_F2_RENAME = 
+# Options (notice, best up to 52): Saved %s %d, %d, %d:%02d %s. F2: rename.
+#   the marks: 1 the month (three letters), 2 the day, 3 the year, 4 and 5 the time, 6 AM or PM
+TEXT_SAVED_F2_RENAME_2 = 
+# Gameplay > Randomizer / Random Music (label, best up to 18): Random Music
+RANDO_RANDOM_MUSIC_L = 
+# Gameplay > Randomizer / Random Music (line, best up to 52): Each world plays another world's music.
+RANDO_RANDOM_MUSIC_D = 
+# Gameplay > Randomizer / Random Music / Off (line, best up to 52): Off: each world plays its own music.
+RANDO_RANDOM_MUSIC_VD_OFF = 
+# Gameplay > Randomizer / Random Music / On (line, best up to 52): On: another world's music. Room 302 keeps its own.
+RANDO_RANDOM_MUSIC_VD_ON = 
+# Gameplay > Randomizer / Random Sounds (label, best up to 18): Random Sounds
+RANDO_RANDOM_SOUNDS_L = 
+# Gameplay > Randomizer / Random Sounds (line, best up to 52): Enemies and things sound like others of their kind.
+RANDO_RANDOM_SOUNDS_D = 
+# Gameplay > Randomizer / Random Sounds / Off (line, best up to 52): Off: the game's own sounds.
+RANDO_RANDOM_SOUNDS_VD_OFF = 
+# Gameplay > Randomizer / Random Sounds (value, best up to 17): Enemies and World
+RANDO_RANDOM_SOUNDS_V_ENEMIES_AND_WORLD = 
+# Gameplay > Randomizer / Random Sounds / Enemies and World (line, best up to 52): Enemies and World: like their kind. Speech stays.
+RANDO_RANDOM_SOUNDS_VD_ENEMIES_AND_WORLD = 
+# Gameplay > Randomizer / Random Sounds (value, best up to 13): Everything
+RANDO_RANDOM_SOUNDS_V_EVERYTHING = 
+# Gameplay > Randomizer / Random Sounds / Everything (line, best up to 52): Everything: also Henry's voice, steps and menus.
+RANDO_RANDOM_SOUNDS_VD_EVERYTHING = 
+# Options, several pages (line, best up to 52): Used by another mod.
+RANDO_USED_BY_MOD = 

@@ -139,6 +139,8 @@
 [Input] OmniMove
 [Input] Vibration
 [Items] Shine
+[Menu] RandomMusic
+[Menu] RandomSounds
 [Randomizer] EileenOutfit
 [Randomizer] Enemies
 [Randomizer] IncludeRoom

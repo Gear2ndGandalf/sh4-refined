@@ -95,26 +95,18 @@ def find_layout():
     raise SystemExit('layout_data.py not found above ' + ROOT)
 
 
-CHANCES_PAGES = ('chances', 'drops', 'finetune', 'rarity', 'itemspawns', 'enemyspawns')  # v3.81 G2: one shared box (valbox.inc VbxChancesPage)
+CHANCES_PAGES = ('drops', 'itemspawns', 'enemyspawns')  # v3.106.0 CHP: the pages with the window at the right (valbox.inc VbxWinPage); each page has its own arrows
+WIN_LIMIT = -10  # valbox_sim.h VBX_WIN_R: the box of a window page ends here (from the column middle), its right arrow stops short of the window
 
 
 def chances_candidates():
-    """v3.81 G2: every text a Chances value row can show (chances.inc CnArgCandidate): the 21 enemy names, the 34 item names, the widest
-    number ("100.00 % *"); the styles / rarity words / presets are in the plan's value lists already."""
+    """v3.81 G2: every text a Chances value row can show (chances.inc CnArgCandidate): the 21 enemy names, the item names, the widest
+    number ("100.00 % *"); the rarity words / presets are in the plan's value lists already."""
     t = open(os.path.join(ROOT, 'src', 'chances_sim.h'), encoding='utf-8', errors='replace').read()
     out = ['100.00 % *']
     for name in ('kCnEnemyName', 'kCnItemName'):
         m = re.search(name + r'\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S)
         out += re.findall(r'"([^"]+)"', m.group(1)) if m else []
-    # v3.84 RM (item 5): Fine Tune's Item value is the name alone now (no "Ampoule - Rare" candidates)
-    # v3.82 FT: Fine Tune's Enemy value "Hummer (3 set)": every name of at most CN_ENEMY_SET_NAME characters x every count 1 .. 34 (the digits differ in width)
-    mn = re.search(r'#define CN_ENEMY_SET_NAME (\d+)', t)
-    short = int(mn.group(1)) if mn else 10
-    enemies = re.findall(r'"([^"]+)"', re.search(r'kCnEnemyName\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S).group(1))
-    for n in enemies:
-        if len(n) <= short:
-            out += ['%s (%d set)' % (n, k) for k in range(1, 35)]
-    out += ['All Items', 'Can Drop', "Can't Drop", 'Copy', 'Paste Here', 'Paste to Family']  # Item Filter / Tuning values
     return out
 
 

@@ -77,6 +77,8 @@ fadein.inc FiPass2Draw 1 window Fade In's draws (their clock asks: FiClockTick)
 fog.inc FogFloorStep 1 window v3.91 STAIRS: only a cut-scene matters to it (1), a pause reads as play; the fog's change to another floor runs on the real clock, nothing of the world ages
 fog.inc FogFrame 3 window the distance fog: a changed setting shows at once; v3.102.0 SC302: the third read is Room 302's first-person rule, which holds what it decided while an overlay stands (phase 2) and reads as play (no fog there) in the living picture
 graph.inc GraphDraw 1 pause the Options page at the frame's end
+chpics.inc - 1 pause the Options page at the frame's end: the pictures beside the rows (v3.106.0)
+chpwin.inc ChpwDraw 1 pause v3.106.0 CHP: the Options page at the frame's end, as the graph
 hbody.inc HyShowHide 1 pause Room 302's player task: a tick
 hudbelt.inc HbltPhotoFilter 1 pause v3.86 U5: only under a message or Discard Broken's box, which is not up with the menu
 hud.inc HudFrameC 2 asks v3.98.0 JOIN: the photo's state only for the curse ring outside our menu (HudRingOpen: under it MfLive and the ring's own word decide); v3.87 M2B: window B with MfLive: the plus stays, its clock and its hits stand (MfStands); over the menu's photo (MfOpen) it is closed as in a pause

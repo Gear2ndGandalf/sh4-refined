@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.105.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.106.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.105.0** puts Playable Eileen's own weapons into the item randomizer. New, not yet tested in game.
-- Her bag, gun, nightstick, riding crop and chain can lie anywhere, each at least once in a game (while you play as Eileen; needs Playable Eileen v1.53.0 or newer, which comes out next).
-- The places where the game lays her weapons join in: anything may lie there. Enemies can drop her weapons too, very rarely.
-- Content packs can move things in the rooms; switching the pack off puts everything back.
+**v3.106.0** brings new Chances pages, a repaired Random Music and Random Sounds. New, not yet tested in game.
+- Three new Chances pages (Item Drops, World Items, Enemy Spawns) with a picture, "1 in N" and a pie chart that follows every change.
+- Random Music works now: each world really plays another world's music.
+- New: Random Sounds shuffles sounds among their own kind.
+- Your own presets can be renamed (F2 on Save Preset).
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

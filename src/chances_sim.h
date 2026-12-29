@@ -1,7 +1,7 @@
 // v3.78 CH378 (staging\v378\PLAN_RANDOMIZER_378.md section 5): the Chances pages, pure (no game memory, no Windows).
-//  - the four share rows' group step (CnGroupStep: one record, two rows: the weights lists are the only store),
+//  - v3.106.0 CHP: (the four share rows' group step is gone; the weights lists are the only store),
 //  - the picker / number steps (CnWrap, CnStepVal) and their texts (CnFmtPct),
-//  - the graph's input (CnFillGraph: GrIn of graph_sim.h from a drop table row, or the whole table as a matrix),
+//  - the graph's input (CnFillGraph: GrIn of graph_sim.h from a drop table row),
 //  - the Options names of the 34 items and 21 enemies (the plan's names; the test checks the keys against weights_sim.h).
 // Included by chances.inc (layout.inc) and by test\chances_test.c. Needs weights_sim.h, droptable_sim.h, graph_sim.h.
 #ifndef CHANCES_SIM_H
@@ -13,10 +13,7 @@
 #include "ownpreset_sim.h"  // v3.103.0 CH: the player's own presets in the Preset row's list
 #include "preset_sim.h"  // v3.80 G3: the overview parses a preset through the same PsParse a load uses
 
-enum { CNG_GHOST, CNG_HEAL, CNG_AMMO, CNG_WEAPON, CNG_RWEAPON, CNG_N };  // v3.80 G2: CNG_RWEAPON = Item Rarity's All Weapons (the same 25 weapons, in the Supply Weights list)
-#define CN_SHARE_BP 50   // a share row's step: 0.5 % of the list
-#define CN_NUM_STEP 50   // an Enemy Drops number's step: 0.05 % (thousandths of a percent)
-#define CN_CELL_STEP 10  // Fine Tune's step: 0.01 %
+enum { CNG_GHOST, CNG_HEAL, CNG_AMMO, CNG_WEAPON, CNG_N };  // the groups the preset table names
 #define CN_WHITESTOOL 9  // the Enemy Types entry that never dies
 
 static const char *const kCnItemName[WT_N_ITEMS] = {
@@ -36,10 +33,7 @@ static int CnGraphGroup(int rar)  // an item's rarity (WTD_*) -> its graph group
 {
     return rar == WTD_WEAPON ? 3 : rar == WTD_LEGENDARY ? 4 : rar == WTD_MYTHIC ? 5 : rar;
 }
-#define CN_PICK_N 5  // Enemy Drops' Rarity picker: Common, Uncommon, Rare, Legendary, Mythic (= WTD_COMMON .. WTD_MYTHIC; not stored)
 
-// the list a share row edits, and its members' mask
-static int CnGroupList(int g) { return g == CNG_GHOST ? WT_ENEMIES : g == CNG_RWEAPON ? WT_SUPPLY : WT_ITEMS; }
 static WtMask CnGroupMask(int g)
 {
     WtMask m = 0;
@@ -51,7 +45,7 @@ static WtMask CnGroupMask(int g)
         m = WT_BIT(0) | WT_BIT(1) | WT_BIT(2);  // Drink, Ampoule, Kit
     } else if (g == CNG_AMMO) {
         m = WT_BIT(3) | WT_BIT(4) | WT_BIT(5);  // PistolAmmo, RevolverAmmo, SilverAmmo
-    } else if (g == CNG_WEAPON || g == CNG_RWEAPON) {
+    } else if (g == CNG_WEAPON) {
         for (i = 0; i < WT_N_ITEMS; ++i)
             if (kWtItems[i].flags & WTF_WEAPON) m |= WT_BIT(i);
     }
@@ -67,91 +61,9 @@ static unsigned CnGroupSum(const unsigned *s, int n, WtMask E, WtMask G)
         if (G >> i & 1u) sum += e[i];
     return sum;
 }
-// One step of deltaBp (signed) on the group's effective share. s = the stored shares (edited in place), E = the eligible
-// entries, G = the group (only members in E count). The members keep their own ratios, the other eligible entries refit by
-// theirs (each on entry keeps >= 1 bp, zeros stay zero); an all-zero group takes a rise evenly over its eligible members. The
-// entries outside E never change and the sum over E stays what it was. Returns WTE_MOVED / WTE_GREY (no eligible member) /
-// WTE_CLAMP (the end of the range: nothing moved) / WTE_BAD.
-static int CnGroupStep(unsigned *s, int n, WtMask E, WtMask G, int deltaBp)
-{
-    unsigned e[64], part[64], out[64], F = 0, gs = 0, target, nzG = 0, nzO = 0, restBp;
-    unsigned long long w[64];
-    long tl;
-    int j, anyOn;
-    if (n <= 0 || n > 64 || !deltaBp) return WTE_BAD;
-    G &= E;
-    if (!G) return WTE_GREY;
-    for (j = 0; j < n; ++j)
-        if (E >> j & 1u) F += s[j];
-    anyOn = WtEffective(s, n, E, e);
-    for (j = 0; j < n; ++j) {
-        if (!(E >> j & 1u) || !anyOn) continue;
-        if (G >> j & 1u) gs += e[j], nzG += e[j] != 0;
-        else nzO += e[j] != 0;
-    }
-    if (deltaBp < 0 && (!gs || !nzO)) return WTE_CLAMP;  // nothing to lower, or nothing else on to take the freed share
-    tl = (long)gs + (long)deltaBp;
-    target = tl <= 0 ? 0u : (unsigned)tl;
-    if (target > WT_TOTAL - nzO) target = WT_TOTAL - nzO;  // every other on entry keeps >= 1 bp
-    if (target == gs) return WTE_CLAMP;
-    restBp = WT_TOTAL - target;
-    for (j = 0; j < n; ++j) out[j] = 0;
-    for (j = 0; j < n; ++j) w[j] = (G >> j & 1u) ? (gs ? e[j] : 1u) : 0;  // the group: its ratios (all zero: evenly)
-    if (target) {
-        if (gs && target < nzG) WtApportion64(target, w, n, part);
-        else WtApportionMin1(target, w, n, part);
-        for (j = 0; j < n; ++j) out[j] += (G >> j & 1u) ? part[j] : 0;
-    }
-    for (j = 0; j < n; ++j) w[j] = (E >> j & 1u) && !(G >> j & 1u) && anyOn ? e[j] : 0;  // the others: their ratios
-    if (restBp && nzO) {
-        WtApportionMin1(restBp, w, n, part);
-        for (j = 0; j < n; ++j) out[j] += (E >> j & 1u) && !(G >> j & 1u) ? part[j] : 0;
-    }
-    // stored shares: the new effective values scaled to F (what the eligible entries held), the others untouched
-    for (j = 0; j < n; ++j) w[j] = (E >> j & 1u) ? out[j] : 0;
-    WtApportionMin1(F ? F : WT_TOTAL, w, n, part);
-    for (j = 0; j < n; ++j)
-        if (E >> j & 1u) s[j] = part[j];
-    return WTE_MOVED;
-}
-// v3.85 fix 1 (Codex pass 1, finding 1): the group step of a share row WITH the 100 % clamp. Only the Supply list feeds the drop rows
-// (CnGroupList: All Weapons on Item Rarity); for it fits(old, new, tilt) decides (the game: dtstore.inc DtShareStepFits, the same check
-// as the Supply Weights page's WtEdit; the tests: DtSharesFit on a test table). A refused step is undone byte for byte and returns
-// WTE_CLAMP (CnStep returns 0: the row buzzes). The Item Types / Enemy Types lists (Healing, Ammo, Weapons, Ghosts) are not drop rows.
-typedef int (*CnFitFn)(const unsigned *sOld, const unsigned *sNew, int tilt);
-static int CnGroupStepFit(unsigned *s, int list, int n, WtMask E, WtMask G, int deltaBp, CnFitFn fits, int tilt)
-{
-    unsigned before[64];
-    int r;
-    if (n <= 0 || n > 64) return WTE_BAD;
-    memset(before, 0, sizeof before);
-    memcpy(before, s, sizeof(unsigned) * (size_t)n);
-    r = CnGroupStep(s, n, E, G, deltaBp);
-    if (r == WTE_MOVED && list == WT_SUPPLY && fits && !fits(before, s, tilt)) {
-        memcpy(s, before, sizeof(unsigned) * (size_t)n);
-        r = WTE_CLAMP;
-    }
-    return r;
-}
 
 // ---------------------------------------------------------------- pickers and numbers
 static int CnWrap(int i, int dir, int n) { return n <= 0 ? 0 : ((i + dir) % n + n) % n; }
-// thousandths of a percent: the value `ticks` steps of `unit` from cur in direction dir, on the grid of the unit (a value off the
-// grid first lands on it), kept in 0 .. DT_MAX
-static int CnStepVal(int cur, int dir, int ticks, int unit)
-{
-    long v;
-    if (unit <= 0 || ticks <= 0 || !dir) return cur;
-    if (dir > 0) v = ((long)cur / unit + ticks) * unit;
-    else v = (((long)cur + unit - 1) / unit - ticks) * unit;
-    return v < 0 ? 0 : v > DT_MAX ? DT_MAX : (int)v;
-}
-// v3.79 R1: the key -> step decision of the number rows. WtRepStep returns a SIGNED count of tenths (Left = negative), CnStepVal wants the
-// direction in `dir` and a MAGNITUDE in `ticks`; passing the signed count on made Left a no-op (buzzer). CnTicks is the magnitude; CnStepSigned
-// is what CnStep does for a number row (cur -> the next value), CnShareBp the signed basis points of one group-share step.
-static int CnTicks(int pts) { return pts < 0 ? -pts : pts; }
-static int CnStepSigned(int cur, int dir, int pts, int unit) { return CnStepVal(cur, dir, CnTicks(pts), unit); }
-static int CnShareBp(int dir, int pts) { return dir * CN_SHARE_BP * CnTicks(pts); }  // v3.83 RZ: pts = the hold's steps of 0.5 % (was: 5 steps once the tenths reached 50)
 // "11.45 %" / "6.00 % *" (two decimals; thousandths of a percent in)
 static void CnFmtPct(int v, int star, char *buf, size_t n)
 {
@@ -188,14 +100,6 @@ static void CnFmtNums(const DtTable *t, int row, char *buf, size_t n)
     if (row < 0 || row >= WT_N_ENEMIES) row = 0;
     for (g = 0; g < DTG_N; ++g) CnFmtNum(t->num[row][g], b[g], sizeof b[g]);
     _snprintf_s(buf, n, _TRUNCATE, "%s  %c %s %c %s %c %s %c %s %c %s", kCnEnemyName[row], kL[0], b[0], kL[1], b[1], kL[2], b[2], kL[3], b[3], kL[4], b[4]);  // v3.84 RM (item 10): one space between pairs (-4 characters)
-}
-// does any item with a share above 0 hold rarity g (WTD_*)? s = the 34 stored supply shares. Chance on Enemy Drops greys without one.
-static int CnRarHeld(const DtTable *t, const unsigned *s, int g)
-{
-    int i;
-    for (i = 0; i < DT_CELLS; ++i)
-        if (s[i] > 0 && DtRar(t->rar, i) == g) return 1;
-    return 0;
 }
 // Item Rarity's Rarity row: the values an item offers (a weapon six, a supply five) and one step (dir +-1, wrapping)
 static int CnRarCount(int item) { return item >= 0 && item < WT_N_ITEMS && (kWtItems[item].flags & WTF_WEAPON) ? WTD_N : WTD_N - 1; }
@@ -238,8 +142,7 @@ static void CnRarWhereLine(const DtTable *t, int item, const char *word, char *b
 
 // ---------------------------------------------------------------- the graph's input
 // The picked enemy's 34 item chances on Normal (DtNominal at mult 1, every item eligible): groups = the drop bands, GR_HAND on
-// hand-set cells, rest = no item, title "<Enemy>  C 11.45  U 0.5  R 0.05  L 0  M 0" (v3.80 G2). style Tiles = the matrix
-// of the 21 enemies x 34 items with the picked enemy's row (and the picked item's column when sel >= 0) lit.
+// hand-set cells, rest = no item, title "<Enemy>  C 11.45  U 0.5  R 0.05  L 0  M 0" (v3.80 G2). sel = the picked item (-1 none).
 // x, y, w, h = the rectangle in canvas units. title = a caller buffer that stays valid (static).
 // v3.81 G1: mult = the Drop Rate's factor (kDropRates[].mult: Off 0, Very Rare 0.25, Rare 0.5, Normal 1, Abundant 2) the game's roll uses; the title says "(x2)"
 // when it is not 1 and "Drop Rate Off: no drops" at 0; with every weapon share 0 the Weapons legend says where to set them.
@@ -261,159 +164,23 @@ static void CnMultSuffix(char *title, size_t titleN, float mult)
     _snprintf_s(b, sizeof b, _TRUNCATE, " (x%g)", (double)mult);
     _snprintf_s(title + l, titleN - l, _TRUNCATE, "%s", b);
 }
-// v3.84 RM (item 4): the ini words of the Graph rows. Pie is the default of every chart page. A missing key and the stored word Bars (written by
-// v3.78 to v3.83 for the untouched default AND for a chosen bar chart: not told apart) both read as Pie; a deliberately chosen bar chart is stored
-// as the new word Strips. Strip, Tiles, Odds and Pie are kept as written. Nothing in an existing ini is rewritten until the player changes the row.
-static const char *const kCnIniStyleWord[GR_STYLES] = { "Strips", "Pie", "Strip", "Tiles", "Odds" };  // index = GR_BARS .. GR_ODDS
-static int CnStyleFromIni(const char *w)  // an ini word (or NULL = key missing) -> GR_*; Bars, empty, unknown: Pie
-{
-    int i;
-    if (!w) return GR_PIE;
-    for (i = 0; i < GR_STYLES; ++i)
-        if (!_stricmp(w, kCnIniStyleWord[i])) return i;
-    return GR_PIE;
-}
-static const char *CnIniStyleWord(int st) { return kCnIniStyleWord[(unsigned)st < GR_STYLES ? st : GR_PIE]; }
-// v3.84 RM (item 5): Fine Tune's Item value is the item's name alone (the "Ampoule - Rare" suffix is gone; the line under the row says the rarity)
+// v3.84 RM (item 5): the Item value is the item's name alone (the "Ampoule - Rare" suffix is gone; the line under the row says the rarity)
 // v3.84 RM (item 11): Item Rarity's Rarity row line: "Set Torch to Any Kill class." (longest: 4 + 18 + 4 + 9 + 7 = 42 characters, at most 52)
 static void CnRarityLine(const char *item, const char *word, char *b, size_t n)
 {
     _snprintf_s(b, n, _TRUNCATE, "Set %s to %s class.", item ? item : "", word ? word : "");
 }
-// v3.81 G3: Fine Tune's Chance line (<= 52): the chance per kill at the Drop Rate in use. pct = percent at that rate (DtNominal at mult * 100)
-static void CnChanceLine(double pct, float mult, int hand, char *b, size_t n)
-{
-    char a[24];
-    long odds;
-    if (mult <= 0.0f) {
-        _snprintf_s(b, n, _TRUNCATE, "Drop Rate Off: no drops.");
-        return;
-    }
-    if (!(pct > 0.0)) {
-        _snprintf_s(b, n, _TRUNCATE, "At x%g: it never drops here.", (double)mult);
-        return;
-    }
-    if (pct > 100.0) pct = 100.0;
-    CnFmtPct((int)(pct * 1000.0 + 0.5), 0, a, sizeof a);
-    odds = (long)(100.0 / pct + 0.5);
-    if (odds < 1) odds = 1;
-    if (mult == 1.0f) _snprintf_s(b, n, _TRUNCATE, "Per kill: %s, 1 in %ld.%s", a, odds, hand ? " * = yours." : "");
-    else _snprintf_s(b, n, _TRUNCATE, "At x%g: %s per kill, 1 in %ld.%s", (double)mult, a, odds, hand ? " * = yours." : "");
-}
 // v3.81 G3: the two-press confirm of Reset This Enemy: the same arm / gap rules as the Preset row (CnPresetArmFrame / CnPresetEnterAct)
 #define CN_RESET_ARM_MS 6000
-// v3.81 G3: the hold's ramp on Fine Tune's Chance (0.01 % a step is 10 000 steps for the range): the tick count x5 after 1.2 s, x25 after 2.5 s.
-// v3.83 RZ: no longer used by CnRowInput (the ramp is holdrep_sim.h's HrDue, in the row's own step, capped after); kept for its test.
-static int CnCellRamp(unsigned heldMs) { return heldMs >= 2500u ? 25 : heldMs >= 1200u ? 5 : 1; }
 
-// ---------------------------------------------------------------- v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning rows (all pure)
-// Item Filter (not stored): All Items / Can Drop / Can't Drop (v3.84 RM; was Set by Hand). Can Drop = the item is not grey on the weight rows' reasons (WtGreyWhy(WT_SUPPLY, i) == 0)
-// AND its chance for this enemy is above 0. Can't Drop = every other item. The masks are built by chances.inc (CnFilterMasks) from the
-// game's state; everything below works on them.
-enum { CNF_ALL, CNF_CAN, CNF_CANT, CNF_N };  // v3.84 RM (item 7): Set by Hand became Can't Drop
-enum { CNT_COPY, CNT_PASTE, CNT_FAMILY, CNT_N };  // the Tuning row's values (an action on Enter)
-static int CnFilterPass(int f, int i, WtMask can, WtMask hand)
-{
-    if (i < 0 || i >= WT_N_ITEMS) return 0;
-    if (f == CNF_CAN) return (int)(can >> i & 1u);
-    if (f == CNF_CANT) return !(can >> i & 1u);  // v3.84 RM: the exact complement of Can Drop over the 34 items (hand is unused now)
-    return 1;
-}
-// the next passing item from cur in direction dir (+1 / -1), wrapping over the 34; the item itself comes last (it is returned when it is the
-// only one that passes). -1 = no item passes (the caller keeps cur and refuses the step).
-static int CnFilterNext(int f, int cur, int dir, WtMask can, WtMask hand)
-{
-    int k;
-    if (cur < 0 || cur >= WT_N_ITEMS) cur = 0;
-    if (dir != -1) dir = 1;
-    for (k = 1; k <= WT_N_ITEMS; ++k) {
-        const int j = CnWrap(cur + dir * k, 0, WT_N_ITEMS);
-        if (CnFilterPass(f, j, can, hand)) return j;
-    }
-    return -1;
-}
-// the item to show after the filter or the enemy changed: cur when it passes, else the next passing item forward; cur when none passes
-static int CnFilterSettle(int f, int cur, WtMask can, WtMask hand)
-{
-    int n;
-    if (CnFilterPass(f, cur, can, hand)) return cur;
-    n = CnFilterNext(f, cur, 1, can, hand);
-    return n < 0 ? cur : n;
-}
-// v3.82 fix FT-01: the operations that change the shown enemy's chances. A Chance edit keeps the item (the player is still holding the
-// edit); Reset Item, Reset This Enemy and a paste settle it at once
-enum { CNOP_CHANCE, CNOP_RESET_ITEM, CNOP_RESET_ENEMY, CNOP_PASTE_HERE, CNOP_PASTE_FAMILY };
-static int CnFilterAfterOp(int op, int f, int cur, WtMask can, WtMask hand)
-{
-    return op == CNOP_CHANCE ? cur : CnFilterSettle(f, cur, can, hand);
-}
-// the masks from the 34 items' reasons (why[i] = WtGreyWhy(WT_SUPPLY, i), 0 = live), their chances at this enemy (p[i], any unit) and the
-// enemy's cells
-static void CnFilterMasks(const DtTable *t, int row, const int *why, const double *p, WtMask *can, WtMask *hand)
-{
-    int i;
-    *can = 0, *hand = 0;
-    for (i = 0; i < WT_N_ITEMS; ++i) {
-        if (!why[i] && p[i] > 0.0) *can |= WT_BIT(i);
-        if (row >= 0 && row < DT_ROWS && t->cell[row][i] >= 0) *hand |= WT_BIT(i);
-    }
-}
-// the Enemy row's value: "Hummer (3 set)" when the name is at most CN_ENEMY_SET_NAME characters and the enemy has items set by hand, else the
-// name alone (every name fits the Chances arrow room; with the count the 16 short names still do: tools\valbox_check.py)
-#define CN_ENEMY_SET_NAME 10
-static void CnEnemyValueText(const char *name, int nSet, char *b, size_t n)
-{
-    if (name && nSet > 0 && strlen(name) <= (size_t)CN_ENEMY_SET_NAME) _snprintf_s(b, n, _TRUNCATE, "%s (%d set)", name, nSet);
-    else _snprintf_s(b, n, _TRUNCATE, "%s", name ? name : "");
-}
-// the Enemy row's line: how many items this enemy has set by hand
-static void CnEnemyLine(int nSet, char *b, size_t n)
-{
-    if (nSet <= 0) _snprintf_s(b, n, _TRUNCATE, "No items set by hand.");
-    else if (nSet == 1) _snprintf_s(b, n, _TRUNCATE, "1 item set by hand.");
-    else _snprintf_s(b, n, _TRUNCATE, "%d items set by hand.", nSet);
-}
-// the Tuning row: why the shown value cannot act now (0 = it can; the row dims, the line says it). clipSrc = the copied enemy (-1 none), row =
-// the enemy shown, nFamily = DtFamilyRows(row, ...). Copy always can.
-#define CN_TUNE_OK 0
-#define CN_TUNE_NO_CLIP 1
-#define CN_TUNE_SAME 2
-#define CN_TUNE_NO_FAMILY 3
-static int CnTuneWhy(int value, int clipSrc, int row, int nFamily)
-{
-    if (value == CNT_COPY) return CN_TUNE_OK;
-    if (clipSrc < 0) return CN_TUNE_NO_CLIP;
-    if (value == CNT_PASTE && clipSrc == row) return CN_TUNE_SAME;
-    if (value == CNT_FAMILY && nFamily < 2) return CN_TUNE_NO_FAMILY;
-    return CN_TUNE_OK;
-}
-// the two-press confirm of a paste (the Preset row's rules: CnPresetArmFrame / CnPresetEnterAct). The arm key names the enemy and the value, so
-// another enemy or value starts over: 0 = no arm. A paste here needs the second press only when it would overwrite hand-set cells; to the family always.
-static int CnTuneKey(int row, int value) { return 1 + row * CNT_N + value; }
-static int CnTuneNeedsConfirm(int value, int loses) { return value == CNT_FAMILY || (value == CNT_PASTE && loses > 0); }
 
-// v3.81 G3: the 34 items in four sections under the bars: healing (Drink, Ampoule, Kit), ammo (three), charms and tools (Candle, Medallion,
-// Sword), then every weapon (the first WTF_WEAPON entry starts it). The list order is fixed (kWtItems), the three supply sections are 3 each.
-static void CnSetSections(GrIn *g)
-{
-    int i, w0 = 0;
-    for (i = 0; i < WT_N_ITEMS; ++i)
-        if (kWtItems[i].flags & WTF_WEAPON) {
-            w0 = i;
-            break;
-        }
-    if (w0 < 9) return;  // (the order changed: no headers rather than wrong ones)
-    g->nSect = 4;
-    g->sect[0] = "HEAL", g->sect[1] = "AMMO", g->sect[2] = "CHARMS", g->sect[3] = "WEAPONS";
-    g->sectAt[0] = 0, g->sectAt[1] = 3, g->sectAt[2] = 6, g->sectAt[3] = w0;
-}
 // v3.85 CAL2 (NOTES_SH "Not covered"): elig = the items that can drop now, the SAME mask Item Rarity uses (WtShownCache.E; WT_ALL = every item): an
-// item outside it shows 0 and dim (bars / pie / tiles alike) and its part is in No Drop, as the game roll gives it. CnFillGraph = every item eligible.
+// item outside it shows 0 and dim and its part is in No Drop, as the game roll gives it. CnFillGraph = every item eligible.
 static void CnFillGraphE(GrIn *g, const DtTable *t, int row, int sel, int style, const unsigned *s, int tilt, WtMask elig, float x, float y, float w,
                          float h, char *title, size_t titleN, float mult)
 {
     double p[DT_CELLS], any;
-    int i, r;
+    int i;
     memset(g, 0, sizeof *g);
     if (row < 0 || row >= WT_N_ENEMIES) row = 0;
     g->style = style;
@@ -424,7 +191,6 @@ static void CnFillGraphE(GrIn *g, const DtTable *t, int row, int sel, int style,
         if (!(elig >> i & 1u)) any -= p[i], p[i] = 0.0;  // v3.85 CAL2: an item that cannot drop now: its part is No Drop
     if (any < 0.0) any = 0.0;
     g->n = DT_CELLS;
-    if (style == GR_BARS) CnSetSections(g);  // v3.81 G3
     if (s && CnWeaponSharesZero(s)) g->groupName[3] = "Weapons: set on Item Rarity";  // v3.81 G1 (8)
     for (i = 0; i < DT_CELLS; ++i) {
         g->e[i].v = p[i] * 100.0;
@@ -453,19 +219,7 @@ static void CnFillGraphE(GrIn *g, const DtTable *t, int row, int sel, int style,
         CnMultSuffix(title, titleN, mult);
         g->title = title;
     }
-    if (style == GR_TILES) {  // the matrix: every enemy of the page against every item
-        g->rows = WT_N_ENEMIES, g->cols = DT_CELLS, g->selRow = row, g->selCol = sel;
-        for (r = 0; r < WT_N_ENEMIES; ++r) {
-            double q[DT_CELLS];
-            DtNominal(t, mult, r, s, tilt, q);
-            for (i = 0; i < DT_CELLS; ++i)
-                if (!(elig >> i & 1u)) q[i] = 0.0;
-            g->rowName[r] = kCnEnemyName[r];
-            for (i = 0; i < DT_CELLS; ++i) g->m[r][i] = q[i] * 100.0;
-        }
-    } else {
-        g->sel = sel;
-    }
+    g->sel = sel;
 }
 static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, const unsigned *s, int tilt, float x, float y, float w,
                         float h, char *title, size_t titleN, float mult)
@@ -474,7 +228,7 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
 }
 // ---------------------------------------------------------------- v3.80 G2: Item Rarity's graph
 // Every item coloured by its rarity (the stored allocation), its size = its part of an average kill's drops: DtNominal at mult 1 averaged over
-// the enemies that can drop (a row with a class). sel = the picked item (-1 none). Tiles = the list mode (no matrix). title = static buffer.
+// the enemies that can drop (a row with a class). sel = the picked item (-1 none). title = static buffer.
 // v3.85 SH (PLAN_385 answer 10): elig = the items that can drop now (the menu's mask, WtShownCache.E; WT_ALL = all): an item outside it
 // shows 0 and dim, and its part is in No Drop (the game roll, DropDecideP, gives it to No Drop too). The per-item line under the graph
 // reads the same values. CnFillRarityGraph = every item eligible (the tests' and graph_dump's form).
@@ -523,7 +277,7 @@ static void CnRarityGraphOrder(GrIn *g, const DtTable *t)
 {
     GrEntry e[DT_CELLS];
     int o[WT_N_ITEMS], i, sel = -1;
-    if (g->n != DT_CELLS || g->rows) return;
+    if (g->n != DT_CELLS) return;
     memcpy(e, g->e, sizeof e);
     CnRarOrder(t, -1, 0, o);
     for (i = 0; i < DT_CELLS; ++i) {
@@ -548,48 +302,16 @@ static double CnWeaponsAvg(const DtTable *t, const unsigned *s, int tilt, WtMask
     }
     return rows ? sum / rows * 100.0 : 0.0;
 }
-// ---------------------------------------------------------------- v3.78 CH378b: Item Spawns / Enemy Spawns
-// The list's shares as a graph: the values are the shown tenths (WtShownCache.t: percent of the list x 10) as percents, the groups the
-// five item pages (Supplies, Melee, Long Clubs, Short Clubs, Others) / the three enemy groups (Monsters, Victims, Story Ghosts),
-// GR_DIM on the entries the menu greys now (not in E), sel = the picked entry, no rest. Tiles = list mode (rows 0).
-// list = WT_ITEMS or WT_ENEMIES; tenths[n]; title = a string that stays valid (static).
-static const char *const kCnItemGroupName[WTG_N] = { "Supplies", "Melee", "Long Clubs", "Short Clubs", "Others" };
-static const char *const kCnEnemyGroupName[WTEG_N] = { "Monsters", "Victims", "Story Ghosts" };
-static void CnFillSpawnGraph(GrIn *g, int list, const unsigned *tenths, WtMask E, int sel, int style, float x, float y, float w, float h,
-                             const char *title)
-{
-    const int n = list == WT_ENEMIES ? WT_N_ENEMIES : WT_N_ITEMS;
-    int i;
-    memset(g, 0, sizeof *g);
-    g->style = style;
-    g->x = x, g->y = y, g->w = w, g->h = h, g->scale = 1;
-    if (list == WT_ENEMIES) {
-        for (i = 0; i < WTEG_N; ++i) g->groupName[i] = kCnEnemyGroupName[i];
-    } else {
-        for (i = 0; i < WTG_N; ++i) g->groupName[i] = kCnItemGroupName[i];
-    }
-    g->n = n;
-    for (i = 0; i < n; ++i) {
-        g->e[i].v = (double)tenths[i] / 10.0;
-        g->e[i].group = list == WT_ENEMIES ? kWtEnemies[i].group : kWtItems[i].group;
-        g->e[i].flags = (E >> i & 1u) ? 0u : GR_DIM;
-        g->e[i].name = list == WT_ENEMIES ? kCnEnemyName[i] : kCnItemName[i];
-    }
-    g->sel = sel >= 0 && sel < n ? sel : -1;
-    g->rest = 0.0;
-    g->title = title;
-}
-
 // ---------------------------------------------------------------- v3.80 G3: the preset overview (LAYOUT_380 section 4)
 // CnSet = the settings a preset can change, as the game holds them. CnPresetApply(cur, pf) = what they would be after the load: it
 // goes through the SAME parse the load uses (PsParse's PsFile: its key whitelist, DtParseSections, DtParseRarity, WtParse), and
 // only overlays the file's keys on cur (a key the file does not carry keeps cur's value, as the ini does). CnSetDiff compares two sets
 // into the twelve lines (v3.85 PS: + VICTIMS, DOOR CHASE, PURSUIT, DIFFICULTY). Cells are at most 9 characters (graph_sim.h GrTable); a list
 // line shows "-" under NOW.
-enum { CNP_RATE, CNP_DROPS, CNP_RARITY, CNP_ISPAWN, CNP_ESPAWN, CNP_VICT, CNP_COPIES, CNP_FOLLOW, CNP_PURSUIT, CNP_REVIVE, CNP_DIFF, CNP_RANDO, CNP_N };
-static const char *const kCnPLine[CNP_N] = { "DROP RATE", "ENEMY DROPS", "ITEM RARITY", "ITEM SPAWNS", "ENEMY SPAWNS", "VICTIMS", "EXTRA ENEMIES",
+enum { CNP_RATE, CNP_DROPS, CNP_RARITY, CNP_ISPAWN, CNP_ESPAWN, CNP_COPIES, CNP_FOLLOW, CNP_PURSUIT, CNP_REVIVE, CNP_DIFF, CNP_RANDO, CNP_N };
+static const char *const kCnPLine[CNP_N] = { "DROP RATE", "ITEM DROPS", "ITEM RARITY", "WORLD ITEMS", "ENEMY SPAWNS", "EXTRA ENEMIES",
                                              "DOOR CHASE", "PURSUIT", "ENEMIES RETURN", "DIFFICULTY", "RANDOMIZER" };
-static const int kCnPGroup[CNP_N] = { 4, 0, 5, 3, 2, 2, 2, 2, 2, 2, 4, 1 };  // the marker colours (graph groups)
+static const int kCnPGroup[CNP_N] = { 4, 0, 5, 3, 2, 2, 2, 2, 2, 4, 1 };  // the marker colours (graph groups)
 #define CN_RZ_N 8
 static const char *const kCnRzKey[CN_RZ_N] = { "Items", "IncludeRoom", "Enemies", "SpawnSite", "Reroll", "OneWeaponWeapons", "WeaponLimits", "StoryGhosts" };
 static const char *const kCnRzDef[CN_RZ_N] = { "Off", "Off", "Off", "Off", "Off", "Off", "Off", "0" };  // the v3.79 new-install defaults
@@ -817,7 +539,7 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
     L = &d->line[CNP_RATE];  // DROP RATE
     CnCellOfLevel(a->supply, L->a, sizeof L->a), CnCellOfLevel(b->supply, L->b, sizeof L->b);
     L->changed = !CnWordEq(a->supply, b->supply);
-    L = &d->line[CNP_DROPS];  // ENEMY DROPS: the mean chance per kill; N BY HAND when only Fine Tune cells differ
+    L = &d->line[CNP_DROPS];  // ITEM DROPS: the mean chance per kill; N BY HAND when only Fine Tune cells differ
     {
         const double ma = CnMeanAny(&a->dt, a->sS, a->tilt, 1.0f), mb = CnMeanAny(&b->dt, b->sS, b->tilt, 1.0f);  // (at Normal: the Drop Rate line shows the rate)
         int numDiff = 0, ha = CnHandCount(&a->dt), hb = CnHandCount(&b->dt), cellDiff = 0;
@@ -847,40 +569,42 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
             strcpy_s(L->a, sizeof L->a, wa), strcpy_s(L->b, sizeof L->b, wb);
         }
     }
-    for (g = 0; g < 2; ++g) {  // ITEM SPAWNS, ENEMY SPAWNS: the group that moves most and its share
-        static const int kG[2][3] = { { CNG_HEAL, CNG_AMMO, CNG_WEAPON }, { CNG_GHOST, -1, -1 } };
-        static const char *const kN[2][3] = { { "HEAL", "AMMO", "WEAP" }, { "VICT", "", "" } };  // v3.81 G1: All Ghosts -> All Victims
-        const int list = g ? WT_ENEMIES : WT_ITEMS, n = WtListN(list);
-        const unsigned *sa = g ? a->sE : a->sI, *sb = g ? b->sE : b->sI;
-        unsigned best = 0, ba = 0, bb = 0;
-        int bi = -1, j;
-        L = &d->line[g ? CNP_ESPAWN : CNP_ISPAWN];
-        for (i = 0, cnt = 0; i < n; ++i) cnt += sa[i] != sb[i];
-        L->changed = cnt > 0;
-        if (!L->changed) {  // v3.81 G1: the real value in both columns: the weapons' share of the items, the victims' share of the enemies
-            // v3.105.0 EILEEN WPN: Henry's list alone (a preset does not carry hers): the same numbers whoever is played
-            const unsigned v = CnGroupSum(sa, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[g][g ? 0 : 2]));
-            CnShareCell(L->a, sizeof L->a, kN[g][g ? 0 : 2], v), strcpy_s(L->b, sizeof L->b, L->a);
-            continue;
-        }
-        for (j = 0; j < 3 && kG[g][j] >= 0; ++j) {
-            const unsigned x = CnGroupSum(sa, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[g][j])), y = CnGroupSum(sb, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[g][j]));
-            const unsigned dl = x > y ? x - y : y - x;
-            if (dl > best) best = dl, bi = j, ba = x, bb = y;
-        }
-        if (bi >= 0) {
-            CnShareCell(L->a, sizeof L->a, kN[g][bi], ba), CnShareCell(L->b, sizeof L->b, kN[g][bi], bb);
-        } else {
-            strcpy_s(L->a, sizeof L->a, "-");
-            _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ITEMS", cnt);
-        }
-    }
-    L = &d->line[CNP_VICT];  // v3.85 PS: VICTIMS: the six victims' and five story ghosts' share of the enemy list
-    {
+    {  // v3.106.0 CHP: ENEMY SPAWNS: monsters and victims (story ghosts count as victims), in whole percent: "60 M 40 V"
         const WtMask gm = CnGroupMask(CNG_GHOST);
         const unsigned va = CnGroupSum(a->sE, WT_N_ENEMIES, WT_ALL(WT_N_ENEMIES), gm), vb = CnGroupSum(b->sE, WT_N_ENEMIES, WT_ALL(WT_N_ENEMIES), gm);
-        _snprintf_s(L->a, sizeof L->a, _TRUNCATE, "%.3g %%", va / 100.0), _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%.3g %%", vb / 100.0);
-        L->changed = va != vb;
+        const unsigned pa = (va + 50) / 100, pb = (vb + 50) / 100;
+        L = &d->line[CNP_ESPAWN];
+        for (i = 0, cnt = 0; i < WT_N_ENEMIES; ++i) cnt += a->sE[i] != b->sE[i];
+        L->changed = cnt > 0;
+        _snprintf_s(L->a, sizeof L->a, _TRUNCATE, "%u M %u V", 100 - pa, pa), _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%u M %u V", 100 - pb, pb);
+        if (cnt && pa == pb) strcpy_s(L->a, sizeof L->a, "-"), _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d CHANGE", cnt);  // (enemies, not items; 9 characters)
+    }
+    {  // WORLD ITEMS: the group that moves most and its share
+        static const int kG[3] = { CNG_HEAL, CNG_AMMO, CNG_WEAPON };
+        static const char *const kN[3] = { "HEAL", "AMMO", "WEAP" };
+        const unsigned *sa = a->sI, *sb = b->sI;
+        const int n = WtListN(WT_ITEMS);
+        unsigned best = 0, ba = 0, bb = 0;
+        int bi = -1, j;
+        L = &d->line[CNP_ISPAWN];
+        for (i = 0, cnt = 0; i < n; ++i) cnt += sa[i] != sb[i];
+        L->changed = cnt > 0;
+        if (!L->changed) {  // v3.81 G1: the real value in both columns: the weapons' share of the items
+            // v3.105.0 EILEEN WPN: Henry's list alone (a preset does not carry hers): the same numbers whoever is played
+            CnShareCell(L->a, sizeof L->a, kN[2], CnGroupSum(sa, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[2]))), strcpy_s(L->b, sizeof L->b, L->a);
+        } else {
+            for (j = 0; j < 3; ++j) {
+                const unsigned x = CnGroupSum(sa, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[j])), y = CnGroupSum(sb, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[j]));
+                const unsigned dl = x > y ? x - y : y - x;
+                if (dl > best) best = dl, bi = j, ba = x, bb = y;
+            }
+            if (bi >= 0) {
+                CnShareCell(L->a, sizeof L->a, kN[bi], ba), CnShareCell(L->b, sizeof L->b, kN[bi], bb);
+            } else {
+                strcpy_s(L->a, sizeof L->a, "-");
+                _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ITEMS", cnt);
+            }
+        }
     }
     L = &d->line[CNP_COPIES];
     CnUpper(a->copies, L->a, sizeof L->a), CnUpper(b->copies, L->b, sizeof L->b);

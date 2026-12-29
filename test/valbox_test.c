@@ -242,8 +242,22 @@ static void PauseCam(void)
     printf("pause Camera page: 300 pages, one > x each (the old rule moved it on %d)\n", moved);
 }
 
+static void WinPages(void)  // v3.106.0 CHP: the box of a page with the window at its right: it ends before the window, grows to the left, never into the labels
+{
+    int w, l;
+    for (l = 0; l <= 200; l += 4)
+        for (w = 0; w <= 260; ++w) {
+            VbxBox b;
+            const int lmin = VbxCeilI((float)VBX_LABEL_X + (float)l) - VBX_X0 + VBX_WIN_GAP + VBX_ARROW_W;
+            VbxMakeWin(&b, (float)w + 0.5f, (float)l);
+            CHECK(b.r == VBX_WIN_R && b.l >= lmin, "window box w %d l %d: %d .. %d (from %d)", w, l, b.l, b.r, lmin);
+            CHECK(b.fits == (b.r - b.l >= w + 1 + 2 * VBX_WIN_PAD), "window box w %d l %d: fits %d in %d", w, l, b.fits, b.r - b.l);
+            CHECK(VBX_X0 + b.r + VBX_ARROW_W <= 364, "window box: the right arrow stays left of the window");
+        }
+}
 int main(void)
 {
+    WinPages();
     Fixed();
     PauseCam();
     Synthetic();

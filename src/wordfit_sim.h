@@ -79,11 +79,31 @@ static int WfCut(const unsigned char *s, const unsigned char *font, float sp, fl
 }
 
 // ---- the page's box and its two rooms (canvas px)
-typedef struct { int label, value; } WfRooms;
+typedef struct { int label, value, plain; } WfRooms;  // plain = a label with nothing beside it
 static void WfRoomsOf(const VbxBox *b, WfRooms *r)
 {
     r->label = VBX_X0 + b->l - VBX_ARROW_W - VBX_LABEL_GAP - VBX_LABEL_X;
     r->value = b->r - b->l - 2 * VBX_PAD;
+    r->plain = WF_PLAIN;
+}
+// v3.106.0 CHP: a page with the window on its right (valbox_sim.h VbxMakeWin): the values keep the room they need, up to 200 px (the longest English one),
+// the labels the rest; a label with nothing beside it ends before the window
+#define WF_WIN_VALUE 200
+static void WfPageWin(VbxBox *b, WfRooms *r, float widestVal, float widestLabel)
+{
+    const int all = VBX_X0 + VBX_WIN_R - VBX_ARROW_W - VBX_WIN_GAP - VBX_LABEL_X;
+    VbxMakeWin(b, widestVal, widestLabel);
+    if (!b->fits) {
+        const int l = VbxCeilI(widestLabel), v = VbxCeilI(widestVal) + 2 * VBX_WIN_PAD, vmin = v < WF_WIN_VALUE ? v : WF_WIN_VALUE;
+        const int room = all - l > vmin ? all - l : vmin;
+        b->l = b->r - room;
+        b->move = VBX_L0 - b->l;
+        b->shift = (b->r - b->l) - VBX_SPAN0;
+        b->fits = v <= room;
+    }
+    r->label = VBX_X0 + b->l - VBX_ARROW_W - VBX_WIN_GAP - VBX_LABEL_X;
+    r->value = b->r - b->l - 2 * VBX_WIN_PAD;
+    r->plain = VBX_X0 + VBX_WIN_R - VBX_LABEL_X;
 }
 static void WfPage(VbxBox *b, WfRooms *r, float widestVal, float widestLabel)
 {
@@ -101,7 +121,7 @@ static void WfPage(VbxBox *b, WfRooms *r, float widestVal, float widestLabel)
 }
 // a row's label room: its value and arrow beside it, the blue triangle / "Press" (where the values start: 20 px on), or nothing
 enum { WF_VALUE_ROW, WF_FOLDER_ROW, WF_PLAIN_ROW };
-static int WfLabelRoom(const WfRooms *r, int kind) { return kind == WF_VALUE_ROW ? r->label : kind == WF_FOLDER_ROW ? r->label + 20 : WF_PLAIN; }
+static int WfLabelRoom(const WfRooms *r, int kind) { return kind == WF_VALUE_ROW ? r->label : kind == WF_FOLDER_ROW ? r->label + 20 : r->plain; }
 
 // ---- the pause list, the Extra Menu and its Camera page (extramenu.inc pm_text): x and the alignment give the room
 // (the limits of tools\pause_cam_layout.py: centred lines x 16 .. 496, labels from x 8, values to x 500)

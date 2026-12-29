@@ -50,15 +50,50 @@ static int GraphMap(GrMap *m, float w, float h, float S)
     return 1;
 }
 
+// v3.106.0 CHP: one list of untextured triangles with the page's fade (a256 of 256) over the back buffer, every state put back: the graph and the
+// window of the Chances pages (chpwin.inc). 1 = drawn, 0 = not now (nothing to draw, not the back buffer), -1 = it faulted
+static int GraphBatch(void *dev, const GrVtx *v, int nv, int a256)
+{
+    static GrVtx s_fv[GR_BATCH_VTX];  // v3.79 R2: one batch with the fade applied
+    FxSaved sv;
+    int faulted = 0, b;
+    if (nv < 3 || !FxOnBackBuffer(dev) || !FxSave(dev, &sv, 0)) return 0;
+    __try {
+        FxBase(dev);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+        for (b = 0; b < nv; b += GR_BATCH_VTX) {
+            const int n = nv - b < GR_BATCH_VTX ? nv - b : GR_BATCH_VTX;
+            const GrVtx *src = &v[b];
+            if (a256 < 256) GrScaleAlpha(s_fv, src, n, a256), src = s_fv;  // v3.79 R2
+            ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), src, sizeof(SpVtx));
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        faulted = 1;
+    }
+    __try {
+        FxRestore(dev, &sv);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        faulted = 1;
+    }
+    return faulted ? -1 : 1;
+}
+
 static void GraphDraw(void)
 {
     void *const dev = DEV;
     const float W = FxW(), H = FxH(), S = SH4WM_Scale2D();
     static int s_logged;
     GrMap map;
-    FxSaved sv;
-    int faulted = 0, b, a256;
-    static GrVtx s_fv[GR_BATCH_VTX];  // v3.79 R2: one batch with the fade applied
+    int faulted, a256;
     if (!GrShown(g_grOn, g_grLp, g_lpage) || g_grDead || !dev || !GraphMap(&map, W, H, S)) return;  // v3.79 R2: the page it was built for
     if (*(volatile int *)0x12E3E2C == 1) return;  // the pause picture is copied now: not drawn into it (as PerfDrawC)
     if (g_grDirty || g_grKey[0] != W || g_grKey[1] != H || g_grKey[2] != S) {
@@ -79,34 +114,9 @@ static void GraphDraw(void)
     }
     a256 = GrFadeA256(*(volatile int *)0x137F98C);  // v3.79 R2: the page fades in and out with the game's global fade ([0x137F98C], 0 .. 0x80)
     if (a256 <= 0) return;
-    if (g_grNv < 3 || !FxOnBackBuffer(dev) || !FxSave(dev, &sv, 0)) return;
-    __try {
-        FxBase(dev);
-        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
-        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
-        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
-        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
-        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
-        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
-        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
-        for (b = 0; b < g_grNv; b += GR_BATCH_VTX) {
-            const int n = g_grNv - b < GR_BATCH_VTX ? g_grNv - b : GR_BATCH_VTX;
-            const GrVtx *src = &g_grV[b];
-            if (a256 < 256) GrScaleAlpha(s_fv, src, n, a256), src = s_fv;  // v3.79 R2
-            ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), src, sizeof(SpVtx));
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        faulted = 1;
-    }
-    __try {
-        FxRestore(dev, &sv);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        faulted = 1;
-    }
-    if (faulted) {
+    faulted = GraphBatch(dev, g_grV, g_grNv, a256);  // v3.106.0 CHP: the drawing itself is a function of its own
+    if (!faulted) return;
+    if (faulted < 0) {
         g_grDead = 1, g_grOn = 0;
         LogAnomaly("graph", "the graph draw faulted: no graph for the rest of the session (the pages keep their rows)");
         return;
@@ -114,8 +124,10 @@ static void GraphDraw(void)
     ++g_grFrames;
 }
 // called from hkFxPageFrame (screenfx.inc), after FxBackdropFilter and its panels
+static void ChpWinDrawC(void);  // v3.106.0 CHP: chpwin.inc
 static void __cdecl GraphDrawC(void)
 {
+    ChpWinDrawC();  // v3.106.0 CHP: the window of Item Drops, World Items, Enemy Spawns: the same place, the same way (no page shows both)
     __try {
         GraphDraw();
     } __except (EXCEPTION_EXECUTE_HANDLER) {  // the setup above the guarded draw (the build, the device query)

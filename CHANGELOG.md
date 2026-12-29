@@ -4,6 +4,24 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.106.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+**Randomizer: new Chances pages**
+- Three pages instead of the old lists: Item Drops (what enemies leave), World Items (what lies in the rooms) and Enemy Spawns (which enemies appear).
+- Beside the rows stands a window with a picture of the item or enemy you are setting, how often it comes ("1 in 38 kills") and a pie chart of everything else. It follows every change at once, and small arrows show what went up or down.
+- On Item Drops you pick an item, set its rarity, pick an enemy (or all of them) and set the chance directly. What you add is taken from "nothing", so the other items keep their chances. On World Items and Enemy Spawns the others share the rest.
+- Steps of 0.5 %, finer below 1 %. Reset This Item and Reset This Page put the defaults back.
+- Gone: Fine Tune, copy and paste, the steps for all weapons and all victims, and the other chart styles. Your saved chances and presets stay as they are.
+- One Weapon Mode and Weapon Limits moved from Randomizer to Chances.
+- Your own presets can be renamed: F2 on Save Preset, type the name, Enter.
+
+**Random Music works now**
+- In the versions before, most worlds had no music at all while Random Music was On. Now each world really plays another world's music, and switching it or rolling a new seed changes the music at once.
+
+**New: Random Sounds**
+- Enemies and things sound like others of their kind. "Everything" also takes Henry's voice, steps and the menus. Spoken lines stay, and so do Playable Eileen's voice and weapons.
+- Both are in the floating menu and on Options > Gameplay > Randomizer.
+
 ## v3.105.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Playable Eileen: her own weapons in the item randomizer**

@@ -100,7 +100,7 @@ static void TestTree(int moves)
             { 12, "room302", 1 }, { 13, "combat", 5 }, { 14, "dof", 4 } /* v3.58 PV358 */, { 15, "enemies", 5 }, { 16, "items", 5 }, { 18, "powers", 5 }, { 19, "rando", 5 },
             { 21, "steering", 11 }, { 17, "henrybody", 12 } /* v3.62 HY362 */, { 20, "setup", 4 } /* v3.80 L0: Effects > Setup */,
             // v3.80 L0: Chances > Item Rarity, and the 15 unused ids (Back only; LAYOUT_380 section 2)
-            { 23, "rarity", 45 }, { 22, "healthbars", 27 } /* v3.83 HB; v3.86 U6: under HUD (was Interface, 2) */, { 24, "fog", 20 } /* v3.84 PAGE: Environment > Fog */, { 25, "eileenbody", 12 } /* v3.94.0 MENU */, { 26, "free26", 5 }, { 27, "hud", 2 } /* v3.86 U6: Interface > HUD */,
+            { 23, "free23", 5 } /* v3.106.0 CHP: was Item Rarity */, { 22, "healthbars", 27 } /* v3.83 HB; v3.86 U6: under HUD (was Interface, 2) */, { 24, "fog", 20 } /* v3.84 PAGE: Environment > Fog */, { 25, "eileenbody", 12 } /* v3.94.0 MENU */, { 26, "free26", 5 }, { 27, "hud", 2 } /* v3.86 U6: Interface > HUD */,
             { 28, "hudcolours", 27 } /* v3.86 U6: HUD > Colours */, { 29, "free29", 5 }, { 30, "free30", 5 }, { 31, "free31", 5 }, { 32, "free32", 5 }, { 33, "free33", 5 },
             { 34, "free34", 5 }, { 35, "free35", 5 }, { 36, "free36", 5 }, { 37, "free37", 5 },
             // v3.69: the Options Layout session's v369 layout (Display > Wide Screen, Gameplay > Your Content)
@@ -110,7 +110,7 @@ static void TestTree(int moves)
             // v3.74 MENU374B: a pack's cheats (opened by the pack rows / Your Cheats, no folder row)
             { 43, "pack", 39 }, { 44, "pack_more", 40 },
             // v3.78 CH378: the Chances pages
-            { 45, "chances", 19 }, { 46, "drops", 45 }, { 47, "itemspawns", 45 }, { 48, "finetune", 46 }, { 49, "enemyspawns", 45 } };
+            { 45, "chances", 19 }, { 46, "drops", 45 }, { 47, "itemspawns", 45 }, { 48, "free48", 5 } /* v3.106.0 CHP: was Fine Tune */, { 49, "enemyspawns", 45 } };
         for (i = 0; i < (int)(sizeof kIds / sizeof kIds[0]); ++i)
             CHECK(kOlPage[kIds[i].id].plan && !strcmp(kOlPage[kIds[i].id].plan, kIds[i].plan) && kOlPage[kIds[i].id].parent == kIds[i].parent,
                   "page %d is %s under %d (PLAN section 6)", kIds[i].id, kIds[i].plan, kIds[i].parent);
@@ -340,7 +340,7 @@ static void TestDyn(int moves)
         }
     }
     for (k = 0; k < DY_N; ++k) CHECK(used[k] == (k <= 1 || k >= 36 || (k >= 22 && k <= 34) /* v3.97.0 OPTIONS */ ? 1 : 0), "moves %d: dynamic slot %d placed %d time(s)", moves, k, used[k]);  // v3.74 PACKS374: 0, 1, 36 .. 44 once
-    for (lp = 0; lp < LP_MAX; ++lp) CHECK(OlDynOpened(lp) == (lp == LP_YC_PACK || lp == LP_PEILEEN /* v3.97.0 OPTIONS */) && (!OlDynOpened(lp) || OL_DYN_PAGE(lp)) && OlUnusedPage(lp) == (lp == LP_YC_MORE || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 || (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL /* v3.86 U6 */)),  /* v3.83 HB: 22 is Health Bars; v3.84 PAGE: 24 is Fog */
+    for (lp = 0; lp < LP_MAX; ++lp) CHECK(OlDynOpened(lp) == (lp == LP_YC_PACK || lp == LP_PEILEEN /* v3.97.0 OPTIONS */) && (!OlDynOpened(lp) || OL_DYN_PAGE(lp)) && OlUnusedPage(lp) == (lp == LP_YC_MORE || lp == LP_FREE23 || lp == LP_FREE48 /* v3.106.0 CHP */ || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 || (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL /* v3.86 U6 */)),  /* v3.83 HB: 22 is Health Bars; v3.84 PAGE: 24 is Fog */
                                           "page %d: opened by a dynamic row only if 43; unused only if 40, 41, 42, 44 (v3.74 PACKS374) or 22, 24 .. 37 (v3.80 L0)", lp);
     // the title-range catch (CONTRACT 1.2 item 11): look.inc LkText and sh4windowmod.c MsgText answer MSG_V66 + k as a page
     // title only for k 124 / 125 (pages 38 / 39). Never 126 (modrows.inc CH_GREY_ID, Your Cheats' grey line), 127, or 128
@@ -493,17 +493,16 @@ static const Interim54 kV354[] = {
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "enemies/Obscure Victims", "enemies/Seen in Visions", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)  // v3.83 OV: + Obscure Victims
     { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport", "+" } },  // v3.80 L0: - the Spirit Key folder
     { LP_RANDO, { "rando/Items", "rando/Include Room", "rando/Enemies", "rando/Spawn Site",
-                  "rando/Eileen Outfit", "rando/Reroll", "rando/One Weapon Mode", "rando/Weapon Limits" /* v3.80 L0: from Item Types / Supply Weights */, "rando/Chances" /* v3.78 CH378 */, "rando/Roll Now", "+" } },  // v3.80 L0: - Item Types, Enemy Types
+                  "rando/Eileen Outfit", "rando/Reroll", "rando/Random Music", "rando/Random Sounds" /* v3.106.0 SFX */, "rando/Chances" /* v3.78 CH378 */, "rando/Roll Now", "+" } },  // v3.80 L0: - Item Types, Enemy Types
     // v3.69: the two new folder pages (the same in both layouts)
     { LP_WIDESCREEN, { "widescreen/Cutscenes", "widescreen/Movies", "widescreen/Menus", "+" } },
     { LP_YCONTENT, { "ycontent/Packs", "ycontent/Cheats", "+" } },  // v3.74 PACKS374: Custom Content (dynamic rows)
     // v3.74 PACKS374: 40, 41, 42 and 44 unused (only their Back row)
-    { LP_CHANCES, { "chances/Preset", "chances/Save Preset" /* v3.103.0 CH */, "chances/Enemy Drops", "chances/Item Rarity", "chances/Item Spawns", "chances/Enemy Spawns", "+" } },  // v3.78 CH378; v3.80 L0: - the four shares, + Item Rarity
-    { LP_DROPS, { "drops/Drop Rate", "drops/Enemy", "drops/Rarity", "drops/Chance", "drops/Graph", "drops/Fine Tune", "+" } },  // v3.80 G2: Rarity + Chance (were Common / Uncommon / Rare)
-    { LP_ITEMSP, { "itemspawns/Item", "itemspawns/Share", "itemspawns/All Weapons", "itemspawns/Graph", "itemspawns/Reset This Page", "+" } },  // v3.78 CH378b
-    { LP_ENEMYSP, { "enemyspawns/Enemy", "enemyspawns/Share", "enemyspawns/All Victims", "enemyspawns/Ghosts Appear", "enemyspawns/Graph", "enemyspawns/Reset This Page", "+" } },
-    { LP_FINETUNE, { "finetune/Enemy", "finetune/Item Filter", "finetune/Item", "finetune/Chance", "finetune/Reset Item", "finetune/Tuning", "finetune/Reset This Enemy", "+" } },  // v3.82 FT: + Enemy, Item Filter, Tuning
-    { LP_RARITY, { "rarity/Item", "rarity/Rarity", "rarity/Share", "rarity/All Weapons", "rarity/Graph", "rarity/Reset This Page", "+" } },  // v3.80 G2
+    { LP_CHANCES, { "chances/Preset", "chances/Save Preset", "chances/Item Drops", "chances/World Items", "chances/Enemy Spawns", "chances/One Weapon Mode", "chances/Weapon Limits", "+" } },  // v3.106.0 CHP
+    { LP_DROPS, { "drops/Drop Rate", "drops/Item", "drops/Rarity", "drops/Enemy", "drops/Chance", "drops/Reset This Item", "drops/Reset This Page", "+" } },  // v3.106.0 CHP
+    { LP_ITEMSP, { "itemspawns/Item", "itemspawns/Rarity", "itemspawns/Chance", "itemspawns/Reset This Item", "itemspawns/Reset This Page", "+" } },  // v3.106.0 CHP
+    { LP_ENEMYSP, { "enemyspawns/Enemy", "enemyspawns/Chance", "enemyspawns/Ghosts Appear", "enemyspawns/Reset This Page", "+" } },  // v3.106.0 CHP
+    { LP_FREE48, { "+" } }, { LP_FREE23, { "+" } },  // v3.106.0 CHP: Fine Tune and Item Rarity went, their slots are reserves
     { LP_YC_MORE, { "+" } },
     { LP_PEILEEN, { "peileen/Outfit", "peileen/Blood", "peileen/Condition", "peileen/Grace Period", "peileen/Eileen", "peileen/Eileen In Scenes",
                     "peileen/Eileen In Endings", "peileen/Fits", "+" } },  // v3.97.0 OPTIONS (was LP_PRESETS, unused)
@@ -555,34 +554,38 @@ static void TestWeights(void)
         }
     // v3.80 L0: the plan's totals (LAYOUT_380: 50 pages, 247 rows of the plan's data; the live count differs by the Back / Exit rows and the rows G2 adds)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
-    CHECK(NPP == 50 && rows == 310, "the plan: %d pages, %d live rows (want 50 / 310 (v3.103.0 CH: +1, Save Preset; v3.100.0 JOIN: FOCUS and HENRY, one row each; v3.100.0 HENRY: +1, Henry's Hand; v3.98.0 MOVE: +1, Analog Walk; v3.98.0 ARM: +3, her reaching hand; v3.97.0 OPTIONS: +13, Playable Eileen; v3.95.0 LOAD: +1 row, Menu Words; v3.94.0 MENU: +6, Eileen's Body (5 rows + Back + its folder, the free25 shell -1); v3.93 LENS: +2 rows, Lens Effect, Lens Strength; v3.91 LANT: +1 row, Lantern; v3.91 LOOK: +3 rows; v3.89 W: +1 row, See Through Walls; v3.86 U6: +12 rows: HUD 10, Colours 5, Interface -1, two shells -2; v3.84 OB: +1 row, Seen in Visions; v3.84 MC: +2 rows, Steering 7 -> 9; v3.84 PAGE: +4 rows: Environment -4, Fog +9, the free24 shell -1; v3.83 OV: +1 row; v3.83 HB: +3 rows, the Health Bars page; v3.82 FT: +3 rows; v3.81 L0: +3 rows): 247 plan rows + 15 Back rows of the shells - Back / Exit rows)", NPP, rows);
-    CHECK(OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 10 && OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 5 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 11 &&
+    CHECK(NPP == 50 && rows == 297, "the plan: %d pages, %d live rows (want 50 / 297 (v3.106.0 SFX: +2, Random Music, Random Sounds; v3.106.0 CHP: -15, the Chances pages rebuilt; v3.103.0 CH: +1, Save Preset; v3.100.0 JOIN: FOCUS and HENRY, one row each; v3.100.0 HENRY: +1, Henry's Hand; v3.98.0 MOVE: +1, Analog Walk; v3.98.0 ARM: +3, her reaching hand; v3.97.0 OPTIONS: +13, Playable Eileen; v3.95.0 LOAD: +1 row, Menu Words; v3.94.0 MENU: +6, Eileen's Body (5 rows + Back + its folder, the free25 shell -1); v3.93 LENS: +2 rows, Lens Effect, Lens Strength; v3.91 LANT: +1 row, Lantern; v3.91 LOOK: +3 rows; v3.89 W: +1 row, See Through Walls; v3.86 U6: +12 rows: HUD 10, Colours 5, Interface -1, two shells -2; v3.84 OB: +1 row, Seen in Visions; v3.84 MC: +2 rows, Steering 7 -> 9; v3.84 PAGE: +4 rows: Environment -4, Fog +9, the free24 shell -1; v3.83 OV: +1 row; v3.83 HB: +3 rows, the Health Bars page; v3.82 FT: +3 rows; v3.81 L0: +3 rows): 247 plan rows + 15 Back rows of the shells - Back / Exit rows)", NPP, rows);
+    CHECK(OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 10 && OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 5 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 11 /* v3.106.0 CHP: two rows moved to Chances; SFX: + Random Music, Random Sounds */ &&
           OlRowCount(kOlPage[LP_EFFECTS].rows, 1) == 11 && OlRowCount(kOlPage[LP_FXSETUP].rows, 1) == 8 /* v3.91 LANT: + Lantern */ && OlRowCount(kOlPage[LP_FOG].rows, 1) == 9,
           "Combat 10, Items 5, Randomizer 11, Effects 11, Environment 7 (v3.84 PAGE: was 11), Fog 9 rows");
     for (lp = LP_N; lp < LP_MAX; ++lp)  // the walk to the top (look.inc LkTopOf, layout_sim.h OlTopOf): 4 hops allowed
         CHECK(OlTopOf(lp) >= 0, "page %d reaches a top page within 4 hops", lp);
-    CHECK(OlTopOf(LP_RARITY) == LP_GAMEPLAY && OlTopOf(LP_FXSETUP) == LP_EFFECTS && OlTopOf(LP_FREE37) == LP_GAMEPLAY,
-          "Item Rarity is Gameplay's (Randomizer > Chances > Item Rarity: three hops), Setup is Effects'");
+    CHECK(OlTopOf(LP_ITEMSP) == LP_GAMEPLAY && OlTopOf(LP_FXSETUP) == LP_EFFECTS && OlTopOf(LP_FREE37) == LP_GAMEPLAY,
+          "World Items is Gameplay's (Randomizer > Chances > World Items: three hops), Setup is Effects'");
     printf("the plan %d pages / %d live rows\n", NPP, rows);
 }
 
-// v3.80 G2: the Chances pages' rows (Enemy Drops' Rarity + Chance, Item Rarity's six, the folders that grey)
+// v3.106.0 CHP: the Chances pages' rows (was v3.80 G2: Enemy Drops, Item Rarity's six, Fine Tune)
 static void TestChancesG2(void)
 {
-    static const int kRarity[] = { CNR_RITEM, CNR_RRARITY, CNR_RSHARE, CNR_RWEAPON, CNR_RGRAPH, CNR_RRESET };
-    static const int kDrops[] = { -2, CNR_ENEMY, CNR_DRARITY, CNR_DCHANCE, CNR_GRAPH, -3 };  // -2 = Drop Rate (OLK_VALUE), -3 = the Fine Tune folder
+    static const struct { int lp, n, row[8]; } kPg[3] = {  // -2 = Drop Rate, -4 = Ghosts Appear (OLK_VALUE)
+        { LP_DROPS, 7, { -2, CNR_DITEM, CNR_DRARITY, CNR_DENEMY, CNR_DCHANCE, CNR_DRESETI, CNR_DRESETP } },
+        { LP_ITEMSP, 5, { CNR_WITEM, CNR_WRARITY, CNR_WCHANCE, CNR_WRESETI, CNR_WRESETP } },
+        { LP_ENEMYSP, 4, { CNR_EENEMY, CNR_ECHANCE, -4, CNR_ERESETP } },
+    };
     int moves, lp, r, i, seen[CNR_N];
     const OlRowDef *d;
     for (moves = 0; moves < 2; ++moves) {
-        for (r = 0; r < 6; ++r) {
-            d = ROW(LP_RARITY, r);
-            CHECK(d && d->kind == OLK_CHANCE && d->arg == kRarity[r], "moves %d: Item Rarity row %d is the plan's (arg %d)", moves, r, d ? d->arg : -1);
-            d = ROW(LP_DROPS, r);
-            CHECK(d && ((kDrops[r] == -2 && d->kind == OLK_VALUE && d->src == OLS_DROPS) || (kDrops[r] == -3 && d->kind == OLK_FOLDER && d->arg == LP_FINETUNE) ||
-                        (kDrops[r] >= 0 && d->kind == OLK_CHANCE && d->arg == kDrops[r])), "moves %d: Enemy Drops row %d is the plan's", moves, r);
+        for (i = 0; i < 3; ++i) {
+            for (r = 0; r < kPg[i].n; ++r) {
+                const int want = kPg[i].row[r];
+                d = ROW(kPg[i].lp, r);
+                CHECK(d && ((want == -2 && d->kind == OLK_VALUE && d->src == OLS_DROPS) || (want == -4 && d->kind == OLK_VALUE) || (want >= 0 && d->kind == OLK_CHANCE && d->arg == want)),
+                      "moves %d: page %d row %d is the plan's (arg %d)", moves, kPg[i].lp, r, d ? d->arg : -1);
+            }
+            d = ROW(kPg[i].lp, r);
+            CHECK(d && d->kind == OLK_BACK && !ROW(kPg[i].lp, r + 1), "moves %d: page %d ends with Back", moves, kPg[i].lp);
         }
-        d = ROW(LP_RARITY, 6);
-        CHECK(d && d->kind == OLK_BACK && !ROW(LP_RARITY, 7), "moves %d: Item Rarity ends with Back", moves);
         for (lp = 0; lp < LP_MAX; ++lp) {  // every Chances row: a valid arg, once per page; value rows have a text id, actions do not
             memset(seen, 0, sizeof seen);
             for (r = 0; (d = ROW(lp, r)) != 0; ++r) {
@@ -593,13 +596,14 @@ static void TestChancesG2(void)
             }
         }
     }
-    CHECK(OlTablePage(LP_RARITY) && OlTablePage(LP_DROPS) && OlPitchFor(LP_RARITY, 7) == 22, "Item Rarity is a table page (pitch 22, the graph below)");
-    CHECK(CNR_VALN == CNR_SAVEP + 1 && CNR_SAVEP == CNR_TUNING + 1 && CNR_TUNING == CNR_RGRAPH + 3 && CNR_FOLLOW == CNR_VALN && CNR_N == 31, "the value rows come first (v3.82 FT: 25, the last three Fine Tune's Enemy, Item Filter, Tuning), then the five actions");
+    CHECK(OlTablePage(LP_ITEMSP) && OlTablePage(LP_DROPS) && OlTablePage(LP_ENEMYSP) && OlTablePage(LP_CHANCES) && OlPitchFor(LP_ITEMSP, 6) == 22, "the four are table pages (pitch 22)");
+    CHECK(OlRowCount(kOlPage[LP_FREE23].rows, 1) == 1 && OlRowCount(kOlPage[LP_FREE48].rows, 1) == 1 && !OlTablePage(LP_FREE23) && !OlTablePage(LP_FREE48), "the two reserves are empty");
+    CHECK(CNR_VALN == 11 && CNR_ECHANCE == CNR_VALN - 1 && CNR_DRESETI == CNR_VALN && CNR_ERESETP == CNR_N - 1 && CNR_N == 16, "the value rows come first, then the five actions");
     CHECK(CN_V65_VAL0 >= V65_LABEL0 && CN_V65_VAL0 + CNR_VALN <= V65_LABEL0 + 55 && CN_V65_VAL0 + CNR_VALN <= 150, "the Chances value texts sit in G2's V65 range 96 .. 150");
     // the three folders that grey (look.inc LK65: Items Off, Enemies Off, Drop Rate Off) are the Chances page's rows
-    for (i = 0, r = 0; (d = ROW(LP_CHANCES, r)) != 0; ++r) i += d->kind == OLK_FOLDER && (d->arg == LP_ITEMSP || d->arg == LP_ENEMYSP || d->arg == LP_RARITY);
-    CHECK(i == 3, "Chances holds the Item Spawns, Enemy Spawns and Item Rarity folders (%d)", i);
-    CHECK(ROW(LP_CHANCES, 1)->arg == CNR_SAVEP && ROW(LP_CHANCES, 2)->arg == LP_DROPS && ROW(LP_CHANCES, 3)->arg == LP_RARITY, "Enemy Drops and Item Rarity come first (never grey / Drop Rate)");
+    for (i = 0, r = 0; (d = ROW(LP_CHANCES, r)) != 0; ++r) i += d->kind == OLK_FOLDER && (d->arg == LP_ITEMSP || d->arg == LP_ENEMYSP || d->arg == LP_DROPS);
+    CHECK(i == 3, "Chances holds the Item Drops, World Items and Enemy Spawns folders (%d)", i);
+    CHECK(ROW(LP_CHANCES, 1)->arg == CNR_SAVEP && ROW(LP_CHANCES, 2)->arg == LP_DROPS && ROW(LP_CHANCES, 3)->arg == LP_ITEMSP && ROW(LP_CHANCES, 4)->arg == LP_ENEMYSP, "Item Drops, World Items, Enemy Spawns follow Save Preset");
 }
 
 // v3.75 Z: a grey row buzzes once per press (V-D1-N01 / D1-03): the page input calls the row every frame of a hold, so the buzz asks the
@@ -641,7 +645,7 @@ int main(void)
         CHECK(OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->arg == LP_YCONTENT &&
               OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7)->src == OLS_LOGDETAIL,
               "v3.68 C: StockMoves=0: the two rows after Randomizer (Blood Colour on Interface)");
-        CHECK(OLS_HB_HAND == OLS_N - 1 /* v3.100.0 HENRY */ && OLS_DOFRAD == OLS_N - 2 /* v3.100.0 JOIN */ && OLS_EB_PAD == OLS_N - 3 /* v3.98.0 MOVE */ && OLS_EB_ARMDELAY == OLS_N - 4 /* v3.98.0 ARM: her hand after them */ && OLS_HUDLOOK == OLS_EB_ARM - 1 && OLS_HUDSTYLE + HUDR_LOOK == OLS_HUDLOOK && OLS_HUDSTYLE + HUDR_WCUR == OLS_HUDWCUR /* v3.91 LOOK: + 3 */ && OLS_HUDSTYLE == OLS_EB_ARM - 13 && OLS_HUDEYE == OLS_EB_ARM - 4 && OLS_HUDSTYLE + HUDR_OPAC == OLS_HUDOPAC && OLS_HUDSTYLE + HUDR_BELT == OLS_HUDBELT /* v3.86 U6: the order of HUDR_* */ && OLS_OBREVEAL == OLS_EB_ARM - 14 /* v3.84 OB */ && OLS_MOUSESENS == OLS_EB_ARM - 15 && OLS_MOUSECAM == OLS_EB_ARM - 16 /* v3.84 MC */ && OLS_FOGCUT == OLS_EB_ARM - 17 && OLS_FOGGROUND == OLS_EB_ARM - 18 && OLS_FOGWISP == OLS_EB_ARM - 19 /* v3.84 PAGE */ && OLS_HBPLACE == OLS_EB_ARM - 20 && OLS_HBOPAC == OLS_EB_ARM - 21 && OLS_OBSCURE == OLS_EB_ARM - 22 && OLS_DIFF == OLS_EB_ARM - 23 && OLS_FOGSTYLE == OLS_EB_ARM - 24 && OLS_DARK == OLS_EB_ARM - 25 && OLS_FOGSCAT == OLS_EB_ARM - 26 && OLS_PACING == OLS_EB_ARM - 30 && OLS_CHEATS == OLS_EB_ARM - 31 && OLS_MOVIES == OLS_EB_ARM - 32 && OLS_LOGDETAIL == OLS_EB_ARM - 33 && OLS_CUSTOM == OLS_EB_ARM - 34,  /* v3.83 HB: + Opacity, Placement */ /* v3.83 OV: + Obscure Victims */  // v3.81 L0: + Darkness, Fog Style, Difficulty
+        CHECK(OLS_RZ_SOUNDS == OLS_N - 1 && OLS_RZ_MUSIC == OLS_N - 2 /* v3.106.0 SFX */ && OLS_HB_HAND == OLS_N - 3 /* v3.100.0 HENRY */ && OLS_DOFRAD == OLS_N - 4 /* v3.100.0 JOIN */ && OLS_EB_PAD == OLS_N - 5 /* v3.98.0 MOVE */ && OLS_EB_ARMDELAY == OLS_N - 6 /* v3.98.0 ARM: her hand after them */ && OLS_HUDLOOK == OLS_EB_ARM - 1 && OLS_HUDSTYLE + HUDR_LOOK == OLS_HUDLOOK && OLS_HUDSTYLE + HUDR_WCUR == OLS_HUDWCUR /* v3.91 LOOK: + 3 */ && OLS_HUDSTYLE == OLS_EB_ARM - 13 && OLS_HUDEYE == OLS_EB_ARM - 4 && OLS_HUDSTYLE + HUDR_OPAC == OLS_HUDOPAC && OLS_HUDSTYLE + HUDR_BELT == OLS_HUDBELT /* v3.86 U6: the order of HUDR_* */ && OLS_OBREVEAL == OLS_EB_ARM - 14 /* v3.84 OB */ && OLS_MOUSESENS == OLS_EB_ARM - 15 && OLS_MOUSECAM == OLS_EB_ARM - 16 /* v3.84 MC */ && OLS_FOGCUT == OLS_EB_ARM - 17 && OLS_FOGGROUND == OLS_EB_ARM - 18 && OLS_FOGWISP == OLS_EB_ARM - 19 /* v3.84 PAGE */ && OLS_HBPLACE == OLS_EB_ARM - 20 && OLS_HBOPAC == OLS_EB_ARM - 21 && OLS_OBSCURE == OLS_EB_ARM - 22 && OLS_DIFF == OLS_EB_ARM - 23 && OLS_FOGSTYLE == OLS_EB_ARM - 24 && OLS_DARK == OLS_EB_ARM - 25 && OLS_FOGSCAT == OLS_EB_ARM - 26 && OLS_PACING == OLS_EB_ARM - 30 && OLS_CHEATS == OLS_EB_ARM - 31 && OLS_MOVIES == OLS_EB_ARM - 32 && OLS_LOGDETAIL == OLS_EB_ARM - 33 && OLS_CUSTOM == OLS_EB_ARM - 34,  /* v3.83 HB: + Opacity, Placement */ /* v3.83 OV: + Obscure Victims */  // v3.81 L0: + Darkness, Fog Style, Difficulty
               "v3.68 C / v3.69 P1, P5 / v3.70 P5: the five sources are the last (Your Content, Log Detail, Movies, Your Cheats, Frame Pacing)");
     }
     {   // v3.69: Gameplay > Your Content is a folder (page 39) holding the switch, Your Cheats and Back; Display > Wide Screen (page 38)
@@ -683,10 +687,12 @@ int main(void)
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
+        // v3.106.0 CHP: Randomizer (19) 11 -> 9, Chances (45) 7 -> 8, Item Drops (46) 7 -> 8, Enemy Spawns (49) 7 -> 5; Item Rarity (23) and Fine Tune (48) are empty reserves
+        // v3.106.0 SFX: Randomizer (19) 9 -> 11 (+ Random Music, Random Sounds)
         static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10 /* v3.86 U6: - Health Bars >, Curse Meter, + HUD >; v3.95.0 LOAD: + Menu Words */, 10 /* v3.73 P1: Sound + Voice Volume */, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 7 /* v3.93 LENS: + Lens Effect, Lens Strength */, 4, 10 /* v3.97.0 OPTIONS */, 8, 10 /* v3.94.0 MENU */, 10 /* v3.80 L0: + Medallion; v3.81 L0: + Difficulty */, 4 /* v3.83 EN: the fog rows moved to Environment; v3.100.0 JOIN: FOCUS, + Focus Radius */, 8 /* v3.84 OB: + Seen in Visions; v3.83 OV: Enemies + Obscure Victims */, 5 /* v3.80 L0: Items */, 8 /* v3.100.0 HENRY: 7 + Henry's Hand */, 6 /* v3.80 L0: Powers */, 11, 8 /* v3.91 LANT: + Lantern */ /* v3.84 PAGE: Environment: the Fog folder + 5 rows + Back (v3.83 EN: 11 with the five fog rows) */, 10 /* v3.84 MC: Steering + Mouse Camera, Mouse Sensitivity; v3.89 W: + See Through Walls */,
-                                            4 /* v3.83 HB: 22 Health Bars (3 rows + Back) */, 7 /* v3.80 G2: 22 unused, 23 Item Rarity (6 rows + Back), 24 .. 37 unused */, 9 /* v3.84 PAGE: 24 is the Fog page (8 rows + Back) */, 10 /* v3.94.0 MENU: 6; v3.98.0 ARM: + the hand, 3; MOVE: + Analog Walk */, 1, 11 /* v3.86 U6: 27 HUD; v3.91 LOOK: + HUD Look */, 7 /* v3.86 U6: 28 HUD > Colours; v3.91 LOOK: + the two cursors */, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 9 /* v3.97.0 OPTIONS */, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 7 /* v3.103.0 CH: + Save Preset */ /* v3.80 L0: Preset, 4 folders, Back */, 7 /* v3.80 G2: Drop Rate, Enemy, Rarity, Chance, Graph, Fine Tune, Back */, 6 /* v3.80 L0: + All Weapons */, 8 /* Fine Tune (48); v3.82 FT: + Enemy, Item Filter, Tuning */, 7 /* v3.80 L0: + All Ghosts, Ghosts Appear */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+                                            4 /* v3.83 HB: 22 Health Bars (3 rows + Back) */, 1 /* v3.80 G2: 22 unused, 23 Item Rarity (6 rows + Back), 24 .. 37 unused */, 9 /* v3.84 PAGE: 24 is the Fog page (8 rows + Back) */, 10 /* v3.94.0 MENU: 6; v3.98.0 ARM: + the hand, 3; MOVE: + Analog Walk */, 1, 11 /* v3.86 U6: 27 HUD; v3.91 LOOK: + HUD Look */, 7 /* v3.86 U6: 28 HUD > Colours; v3.91 LOOK: + the two cursors */, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 9 /* v3.97.0 OPTIONS */, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 8 /* v3.103.0 CH: + Save Preset */ /* v3.80 L0: Preset, 4 folders, Back */, 8 /* v3.80 G2: Drop Rate, Enemy, Rarity, Chance, Graph, Fine Tune, Back */, 6 /* v3.80 L0: + All Weapons */, 1 /* Fine Tune (48); v3.82 FT: + Enemy, Item Filter, Tuning */, 5 /* v3.80 L0: + All Ghosts, Ghosts Appear */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
         static const int kV354N[LP_MAX] = { 11, 10, 11 /* v3.86 U6: - Health Bars >, Curse Meter, + HUD >; v3.95.0 LOAD: + Menu Words */, 10 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing; v3.73 P1: + Voice Volume */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 6 /* v3.93 LENS */, 3, 10 /* v3.97.0 OPTIONS */, 11 /* v3.66 IN366: Camera + Map Shortcut */, 7 /* v3.94.0 MENU */, 10 /* v3.80 L0: + Medallion; v3.81 L0: + Difficulty */, 4 /* v3.83 EN: the fog rows moved to Environment; v3.100.0 JOIN: FOCUS, + Focus Radius */, 8 /* v3.84 OB: + Seen in Visions; v3.83 OV: Enemies + Obscure Victims */, 5 /* v3.80 L0: Items */, 8 /* v3.100.0 HENRY: 7 + Henry's Hand */, 6 /* v3.80 L0: Powers */, 11, 8 /* v3.91 LANT: + Lantern */ /* v3.84 PAGE: Environment: the Fog folder + 5 rows + Back (v3.83 EN: 11 with the five fog rows) */, 10 /* v3.84 MC: Steering + Mouse Camera, Mouse Sensitivity; v3.89 W: + See Through Walls */,
-                                            4 /* v3.83 HB: 22 Health Bars (3 rows + Back) */, 7 /* v3.80 G2: 22 unused, 23 Item Rarity (6 rows + Back), 24 .. 37 unused */, 9 /* v3.84 PAGE: 24 is the Fog page (8 rows + Back) */, 10 /* v3.94.0 MENU: 6; v3.98.0 ARM: + the hand, 3; MOVE: + Analog Walk */, 1, 11 /* v3.86 U6: 27 HUD; v3.91 LOOK: + HUD Look */, 7 /* v3.86 U6: 28 HUD > Colours; v3.91 LOOK: + the two cursors */, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 9 /* v3.97.0 OPTIONS */, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 7 /* v3.103.0 CH: + Save Preset */ /* v3.80 L0: Preset, 4 folders, Back */, 7 /* v3.80 G2: Drop Rate, Enemy, Rarity, Chance, Graph, Fine Tune, Back */, 6 /* v3.80 L0: + All Weapons */, 8 /* Fine Tune (48); v3.82 FT: + Enemy, Item Filter, Tuning */, 7 /* v3.80 L0: + All Ghosts, Ghosts Appear */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+                                            4 /* v3.83 HB: 22 Health Bars (3 rows + Back) */, 1 /* v3.80 G2: 22 unused, 23 Item Rarity (6 rows + Back), 24 .. 37 unused */, 9 /* v3.84 PAGE: 24 is the Fog page (8 rows + Back) */, 10 /* v3.94.0 MENU: 6; v3.98.0 ARM: + the hand, 3; MOVE: + Analog Walk */, 1, 11 /* v3.86 U6: 27 HUD; v3.91 LOOK: + HUD Look */, 7 /* v3.86 U6: 28 HUD > Colours; v3.91 LOOK: + the two cursors */, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 9 /* v3.97.0 OPTIONS */, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 8 /* v3.103.0 CH: + Save Preset */ /* v3.80 L0: Preset, 4 folders, Back */, 8 /* v3.80 G2: Drop Rate, Enemy, Rarity, Chance, Graph, Fine Tune, Back */, 6 /* v3.80 L0: + All Weapons */, 1 /* Fine Tune (48); v3.82 FT: + Enemy, Item Filter, Tuning */, 5 /* v3.80 L0: + All Ghosts, Ghosts Appear */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);
