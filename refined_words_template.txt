@@ -3168,7 +3168,7 @@ CHANCES_SAVE_PRESET_V_MY_PRESET_3 =
 CHANCES_SAVE_PRESET_V_MY_PRESET_4 = 
 # Randomizer > Chances / Save Preset (value, best up to 13): My Preset 5
 CHANCES_SAVE_PRESET_V_MY_PRESET_5 = 
-# Randomizer > Chances (notice, best up to 52): This file can't be read. See the log.
+# Options, several pages (line, best up to 52): This file can't be read. See the log.
 TEXT_THIS_FILE_CAN_T_BE_READ_SEE_THE_LOG = 
 # Randomizer > Chances (notice, best up to 52): Press Enter again to save %s.
 #   the marks: the preset (a menu word)
@@ -3482,3 +3482,10 @@ RANDO_RANDOM_SOUNDS_V_EVERYTHING =
 RANDO_RANDOM_SOUNDS_VD_EVERYTHING = 
 # Options, several pages (line, best up to 52): Used by another mod.
 RANDO_USED_BY_MOD = 
+# Options, several pages (line, best up to 52): Randomizer settings in one. Load Preset uses it.
+MFM_PRESET_D = 
+# Options, several pages (line, best up to 52): Loads %.50s.
+MFM_LOADS = 
+# Randomizer > Chances (notice, best up to 52): %s loaded: 1 setting changed.
+#   the marks: the preset (a menu word)
+TEXT_LOADED_1_SETTING_CHANGED = 

@@ -270,6 +270,8 @@ EXTRA += EXTRA397
 # v3.106.0 CHP: the lines of Item Drops, World Items and Enemy Spawns (chances.inc CnRowDesc) and the words of the window beside their rows
 # (chpfill_sim.h; the window's small letters are capitals). %s of a chance is "7.35 %"
 EXTRA3106 = [
+    ('OLW_MFM_PRESET_D', 'D', 'Randomizer settings in one. Load Preset uses it.'),  # v3.107.0 MENU
+    ('OLW_MFM_LOADS', 'D', 'Loads %.50s.'), ('OLW_MFM_BAD_FILE', 'D', "This file can't be read. See the log."),
     ('OLW_CHP_RATE_OFF', 'D', 'Drop Rate is Off.'), ('OLW_CHP_NEVER_DIES', 'D', 'Never dies.'),
     ('OLW_CHP_ALONE', 'D', 'Nothing else has a chance: raise another first.'),
     ('OLW_CHP_OWNED_W', 'D', "You own it: it won't appear."),

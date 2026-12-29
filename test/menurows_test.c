@@ -9,6 +9,9 @@ static BOOL TestWpps(const char *sect, const char *key, const char *val, const c
 static DWORD TestGpps(const char *sect, const char *key, const char *def, char *out, DWORD n, const char *path);
 #undef WritePrivateProfileStringA
 #undef GetPrivateProfileStringA
+static BOOL (WINAPI *const RealWpps)(LPCSTR, LPCSTR, LPCSTR, LPCSTR) = WritePrivateProfileStringA;  // v3.107.0 MENU: a real ini for the preset test
+static DWORD (WINAPI *const RealGpps)(LPCSTR, LPCSTR, LPCSTR, LPSTR, DWORD, LPCSTR) = GetPrivateProfileStringA;
+static int g_realIni;
 #define WritePrivateProfileStringA TestWpps
 #define GetPrivateProfileStringA TestGpps
 #include "../src/sh4windowmod.c"
@@ -19,6 +22,7 @@ static char g_tabsSeen[8];  // v3.91 TABS
 static const char *g_expSect, *g_expKey;
 static BOOL TestWpps(const char *sect, const char *key, const char *val, const char *path)
 {
+    if (g_realIni) return RealWpps(sect, key, val, path);
     (void)path;
     ++g_writes;
     if (!strcmp(key, "TabsSeen")) strcpy_s(g_tabsSeen, sizeof g_tabsSeen, val ? val : "");
@@ -30,6 +34,7 @@ static BOOL TestWpps(const char *sect, const char *key, const char *val, const c
 }
 static DWORD TestGpps(const char *sect, const char *key, const char *def, char *out, DWORD n, const char *path)
 {
+    if (g_realIni) return RealGpps(sect, key, def, out, n, path);
     (void)sect; (void)path;
     strcpy_s(out, n, !strcmp(key, "TabsSeen") && g_tabsSeen[0] ? g_tabsSeen : def ? def : "");
     return (DWORD)strlen(out);
@@ -139,9 +144,9 @@ static void TestPages(void)
 static const char *const kWhere[MFP_N] = {
     "Damage Taken|Damage Dealt|Game Speed|Health|Heal Now|Full Health|Regeneration|Walk Speed|Player Size|Invisible Body|Safe Room 302|No Clip|Ghost Teleport",
     "Pistol Magazine|Revolver Load|Rapid Fire|Hold to Fire|One-Hit Kill|Attack Speed|Quick Charge|Life Steal|Dark Pact|Grab Escape|Ammo Saver|Unbreakable|[Powers]|Death Presence|Echo Doubles|Echo Count|After Shock",
-    "Endless Healing|Endless Candles|Endless Swords|Nobody Steals|Medallion Lasts|Supply Drops|Drinks per Find|Ampoules per Find|Item Stacks|Extended Toolbelt|Item Shine|Discard Broken|Storage Chest|How Many",
+    "Endless Healing|Endless Candles|Endless Swords|Nobody Steals|Medallion Lasts|Drop Rate|Drinks per Find|Ampoules per Find|Item Stacks|Extended Toolbelt|Item Shine|Discard Broken|Storage Chest|How Many",
     "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
-    "Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|Random Sounds|New Seed",  // v3.91 ROWS; v3.106.0 SFX
+    "Preset|Load Preset|Drop Rate|Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|Random Sounds|New Seed",  // v3.91 ROWS; v3.106.0 SFX
     "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
     "Brightness|Contrast|Filter|Filter Strength|Cutscene Filter|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength",  // v3.91 ROWS
     "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
@@ -165,12 +170,12 @@ static void TestWhere(void)
             else {
                 strcat_s(got, sizeof got, r->label), ++rows;
                 for (q = 0; q < MR_DEFS; ++q)
-                    CK(&g_mrDef[q] == r || g_mrDef[q].kind == MF_HEAD || strcmp(g_mrDef[q].label, r->label), "%s is there twice", r->label);
+                    CK(&g_mrDef[q] == r || g_mrDef[q].kind == MF_HEAD || strcmp(g_mrDef[q].label, r->label) || (g_mrDef[q].arg == GPO(GP_DROP) && r->arg == GPO(GP_DROP) && g_mrDef[q].get == r->get && g_mrDef[q].page != r->page), "%s is there twice", r->label);  // v3.107.0 MENU: Drop Rate is one setting on two pages
             }
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 175, "%d rows", rows);  // v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
+    CK(rows == 178, "%d rows", rows);  // v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen
@@ -528,7 +533,7 @@ static void TestM4(void)
             const McSpec *s;
             const char *a;
             if (r->kind == MF_ITEM || r->kind == MF_ACTION) {
-                a = r->arg >> 16 == MRA_DEFEAT ? McaActAsk(MCAQ_DEFEAT, 0) : r->arg >> 16 == MRA_CHB ? McbActAsk(MrIdxOf(r->arg), 0) : r->arg >> 16 < MRA_SEED ? McActAsk(r->arg >> 16, MrIdxOf(r->arg)) : NULL;
+                a = r->arg >> 16 == MRA_DEFEAT ? McaActAsk(MCAQ_DEFEAT, 0) : r->arg >> 16 == MRA_CHB ? McbActAsk(MrIdxOf(r->arg), 0) : r->arg >> 16 < MRA_SEED ? McActAsk(r->arg >> 16, MrIdxOf(r->arg)) : r->arg >> 16 == MRA_PRESET ? r->help : NULL;  // v3.107.0 MENU: Load Preset asks, its line names the preset
                 CK(!!a == !!(r->flags & MFR_ASK), "%s: M4 asks '%s'", r->label, a ? a : "-");
                 CK(!a || (strlen(a) <= 60 && !strcmp(a, r->help)), "%s: the question '%s'", r->label, a);
                 continue;
@@ -593,6 +598,59 @@ static void TestShotKey(void)
     }
     g_fxKeyVk = vk, g_mhSt = st, g_mfL = l, g_fxKeyDown = 0, *(int *)0xFD5C20 = 0, *(int *)0x1236D50 = sub, memcpy(g_pvMineNewPath, path, sizeof path);
 }
+// v3.107.0 MENU: pick and load in the floating menu = the same ini and lists as a load from Options
+typedef struct { char ini[65536]; DWORD len; unsigned s[WT_LISTS][WT_N_MAX]; DtTable t; } PreShot;
+static void PreBase(void) { DeleteFileA(g_iniPath); CK(PsLoadPreset(0) == 1, "the base preset does not load"); }
+static void PreTake(PreShot *p)
+{
+    HANDLE h = CreateFileA(g_iniPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    memset(p, 0, sizeof *p);
+    CK(h != INVALID_HANDLE_VALUE && ReadFile(h, p->ini, sizeof p->ini, &p->len, NULL) && p->len, "no ini written");
+    CloseHandle(h);
+    memcpy(p->s, g_wtS, sizeof p->s);
+    p->t = g_dtT;
+}
+static void TestPresetMenu(void)
+{
+    static PreShot opt, mnu, base;
+    const MfRow *pick, *load;
+    char dir[MAX_PATH], sub_[MAX_PATH];
+    const int ids[2] = { 3, CN_PRESET_N + 1 };
+    int k, i;
+    g_realIni = 1;
+    GetCurrentDirectoryA(sizeof dir, dir);
+    strcat_s(dir, sizeof dir, "\\work\\mnupre\\");
+    CreateDirectoryA("work", NULL); CreateDirectoryA("work\\mnupre", NULL);
+    sprintf_s(sub_, sizeof sub_, "%spresets", dir); CreateDirectoryA(sub_, NULL);
+    strcpy_s(g_dir, sizeof g_dir, dir); strcpy_s(g_dirU, sizeof g_dirU, dir);
+    sprintf_s(g_iniPath, sizeof g_iniPath, "%sSH4Refined.ini", dir);
+    { char f[MAX_PATH]; sprintf_s(f, sizeof f, "%sSH4Refined\\presets\\My Preset 2.ini", dir); DeleteFileA(f); }  // left by an earlier run
+    PreBase(); CK(PsLoadPreset(5) == 1 && OpsSave(1) == 1, "the own preset is not saved");
+    CK(OpsNameSet(1, "Night Run") == 1, "not renamed");
+    MrPresetRead();
+    MfPageBuild(MFP_RANDOM);
+    pick = Find(MFP_RANDOM, "Preset"), load = Find(MFP_RANDOM, "Load Preset");
+    CK(g_mrPreN == CN_PRESET_N + 1 && pick->count == g_mrPreN && !strcmp(pick->names[CN_PRESET_N], "Night Run"), "the list: %d", g_mrPreN);
+    for (k = 0; k < 2; ++k) {
+        PreBase(); PreTake(&base);
+        g_cnPreset = ids[k];
+        CnPresetEnter(); CnPresetEnter();
+        PreTake(&opt);
+        CK(memcmp(&base, &opt, sizeof base), "preset %d changes nothing", ids[k]);
+        PreBase(); g_cnPreset = 0;
+        for (i = 0; i < g_mrPreN && g_mrPreId[i] != ids[k]; ++i) {}
+        PreTake(&mnu);
+        pick->set(pick->arg, (float)i, 1);
+        CK(CnPick() == ids[k] && (int)pick->get(pick->arg) == i, "pick %d", ids[k]);
+        { static PreShot after; PreTake(&after); CK(!memcmp(&mnu, &after, sizeof after), "picking loaded something"); }
+        CK(strstr(MfRowAt(MFP_RANDOM, 1)->help, CnPickName(ids[k])) && !load->why(load->arg), "help '%s'", load->help);
+        CK(MfRowAct(load) == 1, "the action");
+        PreTake(&mnu);
+        CK(mnu.len == opt.len && !memcmp(mnu.ini, opt.ini, opt.len), "preset %d: another ini than from Options", ids[k]);
+        CK(!memcmp(mnu.s, opt.s, sizeof opt.s) && DtSameData(&mnu.t, &opt.t), "preset %d: other lists than from Options", ids[k]);
+    }
+    g_realIni = 0;
+}
 int main(int argc, char **argv)
 {
     int k;
@@ -644,6 +702,7 @@ int main(int argc, char **argv)
     printf("rest\n"); TestRest(); TestPlayer();
     printf("regeneration with Playable Eileen\n"); TestRegenPe();  // v3.102.0 PEC
     printf("F7\n"); TestShotKey();
+    printf("presets from the menu\n"); TestPresetMenu();  // v3.107.0 MENU
     for (k = 0; k < MR_DEFS; ++k) CK(g_mrDef[k].kind != MF_CHOICE || g_mrDef[k].names, "%s: no room for its words", g_mrDef[k].label);
     TestPages();  // and once more after everything was turned
     printf("%d checks, %d bad\n", g_n, g_bad);

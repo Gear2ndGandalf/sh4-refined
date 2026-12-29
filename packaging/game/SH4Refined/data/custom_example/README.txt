@@ -28,6 +28,7 @@ SH4Refined\custom\
         pack.txt       optional: name=, author=, version=, url=, description= (shown in the log)
         widescreen\5b12cc95feadefc9.dds
         text\refined.txt   optional: SH4 Refined's menu words in your language (section 8)
+        places\my rooms.patch.txt   optional: enemies and things of the rooms at other places (section 9)
     _Old Tests\        a folder whose name starts with "_" is OFF (rename it to switch a pack on or off)
 
 Order, for each picture on its own (never a whole pack at once):
@@ -229,3 +230,27 @@ One line counts what was read: texts used, unknown keys, keys given twice, empty
 lines with letters that cannot be shown, wrong % marks, texts that are too long, and texts used but over the best
 length. If a number is not what you expect, check those lines of your file. A chosen pack that is gone gets one log
 line too. A file over 512 KB is not read.
+
+
+9. PLACE LISTS: MOVING THINGS IN THE ROOMS (v3.105.0 and later)
+---------------------------------------------------------------
+A pack can move the enemies, items and other things of the rooms, and turn them. The lists are made by SH4 Unreal's
+room editor (its file patch.txt); do not write or change them by hand.
+
+WHERE THE FILE GOES
+    SH4Refined\custom\<your pack>\places\<any name>.patch.txt
+Up to 8 files a pack. Loose files (without a pack) are not read.
+
+HOW TO USE IT
+Choose the pack in Options > Gameplay > Custom Content > Packs, leave the Options, and enter the room again. With the
+pack off, or another one chosen, the game's own places are back the next time you enter the room. The game's own
+file is never changed.
+
+WHAT IT MAY DO
+Only places and turns. A list that would change anything else, that was made for another SILENT HILL 4.exe, or that is
+cut or edited is refused as a whole; the log says why (lines that start with "places:").
+
+GOOD TO KNOW
+    - An enemy you killed stays dead. One you met and left alive may stand where you left it.
+    - The Randomizer may still put another enemy at the new place.
+    - Key items can be moved too. Try your list from the start of the room: an item out of reach can stop a game.

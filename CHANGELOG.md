@@ -4,6 +4,17 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.107.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+**The randomizer's presets in the floating menu**
+- The page Random starts with Preset, Load Preset and Drop Rate. Pick a preset with Left and Right (nothing changes yet), then choose Load Preset and confirm. The menu says how many settings changed.
+- Your own presets stand in the same list, under the names you gave them.
+- The menu and Options > Gameplay > Randomizer > Chances share one choice: what you pick in one place is picked in the other.
+- "Supply Drops" on the page Items is now called Drop Rate, as in the Options. It is one setting, shown on both pages.
+
+**For makers of content packs**
+- The guide in `SH4Refined\data\custom_example` now explains place lists (the folder "places" of a pack).
+
 ## v3.106.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Randomizer: new Chances pages**

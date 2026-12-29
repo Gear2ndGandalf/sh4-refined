@@ -22,7 +22,7 @@ static int MfSizeGet(void);                    // v3.91 ROWS: menu.inc: [Menu] S
 static void MfSizeApply(int size, int save);   // v3.91 ROWS: menu.inc: the window at that size at once, staying under the pointer
 static const int kMrSize[4] = { 0, 100, 125, 150 };  // v3.91 ROWS: Menu Size's values; the ini holds the number
 // actions of this file, beside MQ_*; the arg of an action or list row = action << 16 | index
-enum { MRA_SEED = 100, MRA_PLACE_SAVE, MRA_DEFEAT, MRA_CHB };  // v3.87 M2B: MRA_MORE (More in Options) is gone: it only closed the menu
+enum { MRA_SEED = 100, MRA_PLACE_SAVE, MRA_DEFEAT, MRA_CHB, MRA_PRESET };  // v3.87 M2B: MRA_MORE (More in Options) is gone: it only closed the menu
 #define MA(a, i) ((a) << 16 | (i))
 
 // ---------------------------------------------------------------- the two lists as data
@@ -781,12 +781,85 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     return ok ? NULL : MrShort(OLW_NA_GAME);
 }
 
+// ---------------------------------------------------------------- v3.107.0 MENU: the randomizer's presets (chances.inc's pick and load)
+static const char *g_mrPreName[CN_PRESET_N + OPS_N];  // the built-in ones, then the player's own that exist
+static int g_mrPreId[CN_PRESET_N + OPS_N], g_mrPreN;
+static char g_mrLoadHelp[61];
+static void MrPresetList(void)  // from what OpsScan holds: no file is read
+{
+    int i, n = 0;
+    for (i = 0; i < CN_PRESET_N + OPS_N; ++i) {
+#if V373_HAVE_PRESETS
+        if (i >= CN_PRESET_N && !(OpsMask() >> (i - CN_PRESET_N) & 1)) continue;
+#else
+        if (i >= CN_PRESET_N) continue;
+#endif
+        g_mrPreId[n] = i, g_mrPreName[n] = CnPickName(i), ++n;
+    }
+    g_mrPreN = n;
+}
+static void MrPresetRead(void)  // the menu opens (menu.inc): the own ones' files; a save or a rename in Options reads them itself
+{
+#if V373_HAVE_PRESETS
+    __try {
+        OpsScan();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("floating menu", "reading the own presets faulted");
+    }
+#endif
+    MrPresetList();
+}
+static float MrPreGet(int o)
+{
+    const int id = CnPick();
+    int i;
+    (void)o;
+    for (i = 0; i < g_mrPreN; ++i)
+        if (g_mrPreId[i] == id) return (float)i;
+    return (float)(id < CN_PRESET_N ? id : 0);
+}
+static void MrPreSet(int o, float v, int save)  // only picks: nothing is loaded
+{
+    const int i = (int)v;
+    (void)o, (void)save;
+    if (i >= 0 && i < g_mrPreN && g_mrPreId[i] != CnPick()) CnPresetPicked(g_mrPreId[i]);
+}
+static const char *MrPreWhy(int o) { (void)o; return NULL; }  // the choice is always free: only Load Preset greys
+static const char *MrPreLoadWhy(void)
+{
+    if (CnPickBad(CnPick())) return MrShort(OLW_MFM_BAD_FILE);
+#if V373_HAVE_PRESETS
+    return g_iniFallback ? MrShort(OLW_NA_GAME) : NULL;
+#else
+    return MrShort(OLW_NA_GAME);
+#endif
+}
+static int MrPreLoad(void)
+{
+    char b[112], was[MR_WAITS][64], now[64];
+    const char *sect, *key;
+    int k, r;
+    for (k = 0; k < MR_WAITS; ++k) {  // a row that waits for the menu's closing must not undo what the preset writes
+        was[k][0] = 0;
+        if (g_mrWait[k] && MrKey(kMrWait[k], &sect, &key)) GetPrivateProfileStringA(sect, key, "", was[k], sizeof was[k], g_iniPath);
+    }
+    r = CnPresetLoad(CnPick(), b, sizeof b);
+    for (k = 0; k < MR_WAITS; ++k) {
+        if (!g_mrWait[k] || !MrKey(kMrWait[k], &sect, &key)) continue;
+        GetPrivateProfileStringA(sect, key, "", now, sizeof now, g_iniPath);
+        if (strcmp(now, was[k])) g_mrWait[k] = g_mrWaitDue[k] = 0;
+    }
+    MfSay(b);
+    return r;
+}
+
 // ---------------------------------------------------------------- actions and list rows
 static int MrIdxOf(int arg) { return arg >> 16 == MQ_PLACE_GO ? g_mrPlace : arg & 0xFFFF; }
 static const char *MrActWhy(int arg)
 {
     const int a = arg >> 16, i = MrIdxOf(arg);
     int m;
+    if (a == MRA_PRESET) return MrPreLoadWhy();  // v3.107.0 MENU
     if (a == MRA_SEED) return RzAvail() ? NULL : MrShort(OLW_NA_GAME);
     if (a == MRA_PLACE_SAVE) return RzInGame() ? NULL : "Only in a game.";
     if (a == MQ_GIVE && (unsigned)i < (unsigned)MF_NITEM && !strcmp(kMfItem[i].group, "Weapons")) {
@@ -859,7 +932,7 @@ static MfRow g_mrDef[] = {
     MCS("Endless Swords", "Swords of Obedience are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_SWORDS),
     MCS("Nobody Steals", "Nobody takes items away from you.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_NO_STEAL),
     MOC("Medallion Lasts", OLW_COMBAT_MEDALLION_D, MFP_ITEMS, MF_NOW, GPO(GP_MED)),
-    MOC("Supply Drops", OLW_DROPS_DROP_RATE_D, MFP_ITEMS, MF_NOW, GPO(GP_DROP)),
+    MOC("Drop Rate", OLW_DROPS_DROP_RATE_D, MFP_ITEMS, MF_NOW, GPO(GP_DROP)),  // v3.107.0 MENU: named as in Options
     MBR("Drinks per Find", "How many Nutrition Drinks one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_DRINKS),  // v3.91 CHB
     MBR("Ampoules per Find", "How many Ampoules one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_AMPOULES),  // v3.91 CHB
     MOS("Item Stacks", OLW_ITEMS_ITEM_STACKS_D, MFP_ITEMS, MF_ONCLOSE, MO_STACKS),
@@ -883,6 +956,9 @@ static MfRow g_mrDef[] = {
     MOC("Seen in Visions", OLW_ENEMIES_SEEN_IN_VISIONS_D, MFP_ENEMIES, MF_NOW, MO_OBREVEAL),  // v3.91 ROWS
     MOA("Defeat All", "Enemies here fall as your kills, not bosses or story ghosts.", MFP_ENEMIES, MF_ONCLOSE, MFR_QUEUED | MFR_ASK, MRA_DEFEAT, 0),  // v3.91 CHA
     // Random (v3.91 TABS)
+    { "Preset", OLW_MFM_PRESET_D, MFP_RANDOM, MF_CHOICE, MF_NOW, 0, 0, CN_PRESET_N - 1, 1, 1, -1, NULL, MrPreGet, MrPreSet, MrPreWhy, 0, g_mrPreName, CN_PRESET_N, 0, 0 },  // v3.107.0 MENU
+    MOA("Load Preset", g_mrLoadHelp, MFP_RANDOM, MF_NOW, MFR_ASK, MRA_PRESET, 0),
+    MOC("Drop Rate", OLW_DROPS_DROP_RATE_D, MFP_RANDOM, MF_NOW, GPO(GP_DROP)),  // the row of the page Items: one setting
     MOC("Random Items", "Other items than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZITEMS),
     MOC("Random Enemies", "Other enemies than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZMON),
     MOS("Room 302 Items", OLW_RANDO_INCLUDE_ROOM_D, MFP_RANDOM, MF_NEXTROOM, MO_RZINCL),  // v3.91 ROWS
@@ -1239,6 +1315,7 @@ static void MfRowsInit(void)
     static int used;
     int i, v, n;
     if (used) return;
+    MrPresetList();  // v3.107.0 MENU: the row Preset has its names before its page is first built
     for (i = 0; i < MR_DEFS; ++i) {
         MfRow *const r = &g_mrDef[i];
         if (!g_mrCount[r->page]) g_mrFirst[r->page] = i;
@@ -1290,6 +1367,7 @@ static void MfPageBuild(int page)
         MrPlaceTexts();
     }
     if (page == MFP_ITEMS) MrBuildItems();
+    if (page == MFP_RANDOM) MrPresetList();  // v3.107.0 MENU
     d = page == MFP_COMBAT ? DifRead() : 0;  // v3.91 TABS: the magazines' tab
     for (i = 0; i < g_mrCount[page]; ++i) {
         MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
@@ -1297,6 +1375,7 @@ static void MfPageBuild(int page)
             r->count = MrCount(r->arg);
             r->hi = (float)(r->count - 1);
         }
+        if (r->get == MrPreGet) r->count = g_mrPreN, r->hi = (float)(g_mrPreN - 1);  // v3.107.0 MENU
         if (r->get == MrGet && r->arg == MO_NC) {  // v3.88 M: no Fly without the shoulder camera, as Options skips it (a Fly of the ini is still shown, and left)
             r->count = CamOtsOn() || g_ncSet == 2 ? 3 : 2;
             r->hi = (float)(r->count - 1);
@@ -1341,6 +1420,7 @@ static const MfRow *MfRowAt(int page, int i)
         r->hi = m >= 2 && m < 100000 ? m : 100.0f;
     }
     if (page == MFP_TRAVEL && r->arg == MO_PLACE && r->get == MrGet) MrPlaceTexts();
+    if (r->help == g_mrLoadHelp) _snprintf_s(g_mrLoadHelp, sizeof g_mrLoadHelp, _TRUNCATE, OLW_MFM_LOADS, CnPickName(CnPick()));  // v3.107.0 MENU
     if (r->help == g_mrRegenHelp)  // v3.102.0 PEC: Off with Playable Eileen's own healing: the line says that hers goes on
         MrHelp(g_mrRegenHelp, RgRowModeNow() == RGR_PE && !RgRowGet() ? RG_TXT_PE_OFF : NULL, OLW_PLAYER_REGENERATION_D);
     return r;
@@ -1359,6 +1439,7 @@ static int MfRowAct(const MfRow *r)
         return 0;
     }
     switch (a) {
+    case MRA_PRESET: return MrPreLoad();  // v3.107.0 MENU: asked (MFR_ASK); the menu stays open
     case MRA_SEED:  // as Roll Now (randomizer.inc RzInRollNow), without its click guard and sound
         GpLock();
         RzSetLocked(RZS_SEED, (LONG)RzNewSeed((unsigned)g_rzSeed), "floating menu: seed");

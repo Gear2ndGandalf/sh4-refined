@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.106.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.107.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,11 +52,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.106.0** brings new Chances pages, a repaired Random Music and Random Sounds. New, not yet tested in game.
-- Three new Chances pages (Item Drops, World Items, Enemy Spawns) with a picture, "1 in N" and a pie chart that follows every change.
-- Random Music works now: each world really plays another world's music.
-- New: Random Sounds shuffles sounds among their own kind.
-- Your own presets can be renamed (F2 on Save Preset).
+**v3.107.0** puts the randomizer's presets in the floating menu. New, not yet tested in game.
+- Page Random starts with Preset, Load Preset and Drop Rate. Picking a preset changes nothing until you choose Load Preset and confirm.
+- Your own presets stand in the same list, under the names you gave them.
+- "Supply Drops" on the page Items is now called Drop Rate, as in the Options.
+- The guide for content packs now explains place lists.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

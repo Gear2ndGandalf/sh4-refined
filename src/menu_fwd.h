@@ -76,6 +76,7 @@ static int McInvHides(const BYTE *model);       // v3.90 BODY: this body / weapo
 // ---- M3, menurows.inc
 static void MfRowsInit(void);
 static const MfRow *MfRowAt(int page, int i);    // valid until the next MfPageBuild
+static void MrPresetRead(void);                // v3.107.0 MENU: the menu opens: the own presets (menurows.inc)
 static int MfRowCount(int page);                 // dials first (at most 3), then bars, choices, switches, items
 static void MfPageBuild(int page);               // on opening a page and after a World change: builds the long lists
 static int MfRowsMoved(int page);                // v3.97.0 ROWS: 1 = the page's list is another one now (Playable Eileen's rows): build it again

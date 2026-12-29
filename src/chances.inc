@@ -630,6 +630,39 @@ static void CnTableCompute(int idx, CnDiff *d)  // the settings in use against p
     PsParse(kCnPresets[CnPresetIdx(idx)].text, kCnPresets[CnPresetIdx(idx)].length, &g_cnPf, NULL, NULL);
     CnPresetDiff(&cur, &g_cnPf, d);
 }
+// v3.107.0 MENU: the pick and the load, for this row and for the floating menu's Preset / Load Preset (menurows.inc): one pick, one load path
+static void CnPresetPicked(int id)
+{
+    g_cnPreset = id;
+    g_cnPresetArm = -1, g_cnPresetTick = 0;  // another name: the confirm and its message are gone
+    g_cnAfter = -1;                          // v3.80 G3: and the table compares again
+    Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
+}
+static int CnPresetLoad(int id, char *b, size_t cap)  // loads preset id; b = what to say; 1 = loaded
+{
+    const char *name = CnPickName(id);
+    int r;
+    g_cnPresetArm = -1;
+    __try {
+        CnTableCompute(id, &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        memset(&g_cnAfterDiff, 0, sizeof g_cnAfterDiff);
+    }
+#if V373_HAVE_PRESETS
+    r = CnOwnSlot(id) >= 0 ? OpsLoad(CnOwnSlot(id)) : PsLoadPreset(id);
+#else
+    r = 0;
+#endif
+    g_cnAfter = r > 0 ? id : -1;
+    g_cnPendD.on = g_cnPendW.on = 0;
+    if (r > 0) {  // v3.81 G1: how many of the lines the table showed it changed
+        if (g_cnAfterDiff.nChanged == 1) _snprintf_s(b, cap, _TRUNCATE, "%s loaded: 1 setting changed.", name);  // v3.107.0 MENU
+        else if (g_cnAfterDiff.nChanged > 0) _snprintf_s(b, cap, _TRUNCATE, "%s loaded: %d settings changed.", name, g_cnAfterDiff.nChanged);
+        else _snprintf_s(b, cap, _TRUNCATE, "%s loaded: nothing changed.", name);
+    }
+    else _snprintf_s(b, cap, _TRUNCATE, "%s could not be loaded. See the log.", name);
+    return r > 0;
+}
 static void CnPresetEnter(void)
 {
     char b[112];
@@ -647,24 +680,7 @@ static void CnPresetEnter(void)
         CnClick();
         return;
     }
-    g_cnPresetArm = -1;
-    __try {
-        CnTableCompute(id, &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        memset(&g_cnAfterDiff, 0, sizeof g_cnAfterDiff);
-    }
-#if V373_HAVE_PRESETS
-    r = CnOwnSlot(id) >= 0 ? OpsLoad(CnOwnSlot(id)) : PsLoadPreset(id);
-#else
-    r = 0;
-#endif
-    g_cnAfter = r > 0 ? id : -1;
-    g_cnPendD.on = g_cnPendW.on = 0;
-    if (r > 0) {  // v3.81 G1: how many of the lines the table showed it changed
-        if (g_cnAfterDiff.nChanged > 0) _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: %d settings changed.", name, g_cnAfterDiff.nChanged);
-        else _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: nothing changed.", name);
-    }
-    else _snprintf_s(b, sizeof b, _TRUNCATE, "%s could not be loaded. See the log.", name);
+    r = CnPresetLoad(id, b, sizeof b);
     CnPresetSay(b, 5000);
     if (r > 0) CnClick();
     else CnBuzz();
@@ -929,13 +945,10 @@ static int CnStep(int arg, int dir, int pts)
     case CNR_WRARITY: return CnRarityStep(arg, g_cnWItem, dir);
     case CNR_PRESET:
 #if V373_HAVE_PRESETS
-        g_cnPreset = OpsListStep(CnPick(), dir, CN_PRESET_N, OpsMask());  // v3.103.0 CH: + the own ones that exist
+        CnPresetPicked(OpsListStep(CnPick(), dir, CN_PRESET_N, OpsMask()));  // v3.103.0 CH: + the own ones that exist
 #else
-        g_cnPreset = CnWrap(CnPresetIdx(g_cnPreset), dir, CN_PRESET_N);
+        CnPresetPicked(CnWrap(CnPresetIdx(g_cnPreset), dir, CN_PRESET_N));
 #endif
-        g_cnPresetArm = -1, g_cnPresetTick = 0;  // another name: the confirm and its message are gone
-        g_cnAfter = -1;                           // v3.80 G3: and the table compares again
-        Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
         return 1;
     case CNR_SAVEP:  // v3.103.0 CH: the slot only: Enter saves (CnSaveEnter)
         g_cnSave = CnWrap(g_cnSave, dir, OPS_N);

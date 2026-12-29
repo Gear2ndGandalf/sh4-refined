@@ -230,6 +230,7 @@ static void MhBegin(unsigned now)  // the game took the overlay: the page as it 
     QueryPerformanceFrequency(&g_mhMoveF), QueryPerformanceCounter(&g_mhMoveT);  // v3.102.0 STICK
     MfUiDrop(&g_mhUi, now);
     MfRowsFresh();  // v3.97.0 ROWS
+    MrPresetRead();  // v3.107.0 MENU: the own presets' files, once an opening
     {
         const unsigned who = g_mhUi.page == MFP_ENEMIES && g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n ? PaPIdOf(g_mhRow[g_mhUi.focus]) : 0;  // v3.102.0 PLAYAS: a chosen row of Play As
         MfPageBuild(g_mhUi.page);

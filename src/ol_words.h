@@ -1808,6 +1808,9 @@
 #define OLW_HUD_GREY                                 "Needs a HUD Style."  /* R1 */
 #define OLW_HUDCOLOURS_BELT_GREY                     "Belt Colours is Stock."  /* R1 */
 #define OLW_BACK_PLAYER                              "Back to Player."  /* R1 */
+#define OLW_MFM_PRESET_D                             "Randomizer settings in one. Load Preset uses it."  /* R1 */
+#define OLW_MFM_LOADS                                "Loads %.50s."  /* R1 */
+#define OLW_MFM_BAD_FILE                             "This file can't be read. See the log."  /* R1 */
 #define OLW_CHP_RATE_OFF                             "Drop Rate is Off."  /* R1 */
 #define OLW_CHP_NEVER_DIES                           "Never dies."  /* R1 */
 #define OLW_CHP_ALONE                                "Nothing else has a chance: raise another first."  /* R1 */
@@ -3666,6 +3669,9 @@
     X('D', OLW_HUD_GREY, "OLW_HUD_GREY") \
     X('D', OLW_HUDCOLOURS_BELT_GREY, "OLW_HUDCOLOURS_BELT_GREY") \
     X('D', OLW_BACK_PLAYER, "OLW_BACK_PLAYER") \
+    X('D', OLW_MFM_PRESET_D, "OLW_MFM_PRESET_D") \
+    X('D', OLW_MFM_LOADS, "OLW_MFM_LOADS") \
+    X('D', OLW_MFM_BAD_FILE, "OLW_MFM_BAD_FILE") \
     X('D', OLW_CHP_RATE_OFF, "OLW_CHP_RATE_OFF") \
     X('D', OLW_CHP_NEVER_DIES, "OLW_CHP_NEVER_DIES") \
     X('D', OLW_CHP_ALONE, "OLW_CHP_ALONE") \

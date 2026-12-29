@@ -71,6 +71,7 @@ marks	Seed %lu	x	a number
 marks	Seed %lu, new each New Game	x	a number
 marks	Press Enter again to load %s.	w	the preset (a menu word)
 marks	%s loaded: %d settings changed.	wx	1 the preset (a menu word), 2 a number
+marks	%s loaded: 1 setting changed.	w	the preset (a menu word)
 marks	%s loaded: nothing changed.	w	the preset (a menu word)
 marks	%s could not be loaded. See the log.	w	the preset (a menu word)
 marks	Press Enter again to save %s.	w	the preset (a menu word)

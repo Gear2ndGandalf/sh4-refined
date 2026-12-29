@@ -144,7 +144,7 @@ static const MfRow kR[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 300, 10, 50, 10
 static int g_pvRows; static const MfRow *PvRow(int i);  // v3.88 P
 static void (*g_extraTick)(void); static int g_prwTicks, g_rowsMoved; static void PrwTick(void) { ++g_prwTicks; } static int MfRowsMoved(int p) { (void)p; return g_rowsMoved; } static void MfRowsFresh(void) {} static const char *MfRowNote(const MfRow *r) { (void)r; return NULL; }  // v3.97.0 ROWS
 static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { if (g_pvRows) return PvRow(i); (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
-static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return g_pvRows == 3 ? 8 : g_pvRows == 1 ? 5 /* menupv_host.h PR_N */ : 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
+static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return g_pvRows == 3 ? 8 : g_pvRows == 1 ? 5 /* menupv_host.h PR_N */ : 4; } static void MfPageBuild(int p) { (void)p; } static int g_preReads; static void MrPresetRead(void) { ++g_preReads; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
 static int g_lastN, g_peakN, g_lostN;
 static void PvSee(const HstBatch *b);  // v3.88 P
 static HstVtx g_shot[MF_VTX]; static HstSeg g_shotSeg[HST_SEG_MAX]; static int g_shotN, g_shotSegN, g_shotStyle;  // v3.90 HUD: the last frame
@@ -545,6 +545,7 @@ int main(void)
     g_mfLiveFault = 0, g_photoOnly = 0;
     T(g_seamAsk > 30 && g_seamPhoto > 100 && g_seamLive > 200);
 #endif
+    T(g_preReads > 0);  // v3.107.0 MENU: opening the menu reads the own presets
     printf("menu_host_test: %d checks, %d bad\n", n, bad);
     return bad != 0;
 }
