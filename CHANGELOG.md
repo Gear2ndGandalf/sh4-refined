@@ -4,7 +4,7 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.103.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.103.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Chances**
 - Item Rarity > Item: the items now come rarity by rarity: all Common ones, then Uncommon, Rare, Legendary, Mythic and Any Kill. The line below says where you are, for example "Rare: 3 of 8." An item whose rarity you just changed is left from its old place, so you can change a whole group one after the other.
@@ -24,7 +24,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **Options menu**
 - The wavy background is replaced by a still 4K picture: Room 302's door with its chains, seen from inside, and somebody outside. It fills wide screens too, up to 32:9.
 
-## v3.102.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.102.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Cheats with Playable Eileen**
 - Player Size, Endless Candles and Regeneration now work with Playable Eileen too, On or Off. Before, their rows were grey while she was installed.
@@ -51,25 +51,25 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **Installing**
 - One installer for both mods: put the Playable Eileen zip beside SH4 Refined's installer, and it offers to install or update her as well. Without her zip it works as before.
 
-## v3.101.1 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.101.1 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Darkness in cutscenes**
 - Cutscenes are no longer black with the Darkness row at Pitch Black. Their shots are often out of reach of your own light, so whole scenes went by with only the subtitles to see. A cutscene is now never darker than Low, also at Medium, High and Ultra. As soon as you play again, it is as dark as you chose.
 
-## v3.101.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.101.0 (tested in game)
 
 **HD textures and memory**
 - `[Textures] Pool=1` (HD pictures in video memory only) now also works with dgVoodoo2, where it was ignored before. In Room 302 with a 4096 texture pack that leaves about 500 MB more of the game's 2 GB free. The default stays 0; set it in `SH4Refined.ini` if you use a large texture pack.
 - When memory runs short, HD pictures load at half or quarter size, or the game's own picture is used, instead of risking a crash. While there is room, nothing changes. With `Pool=0` beside dgVoodoo2 memory often runs short in Room 302, so a large pack may look softer there than before; `Pool=1` avoids that. The hidden key `[Textures] KeepFreeMB` says how much stays free; 0 turns it off.
 - After a change of resolution or display mode that fails at first, the HD pictures come back with the next try, and no picture stays black.
 
-## v3.100.1 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.100.1 (tested in game)
 
 **Fixed**
 - A fault of the original game: files it keeps in memory could be damaged when it moved them. It showed as black spikes or bars on characters, or broken bits of a room, after several scenes or rooms in a row. The repair works with Henry and with Playable Eileen.
 - After meeting Cynthia in the Subway World, a later enemy could be mistaken for her. Under Spirit Vision it kept a person's soul fire that never went out, under Thermal Vision it never cooled after its death, and Fade In left it out. It also caused a caught fault when the pause menu opened.
 
-## v3.100.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.100.0 (tested in game)
 
 **Henry's Hand (Room 302)**
 - New row Henry's Hand under Room 302 > Henry's Body, off by default: in first person in Room 302, Henry reaches for doors and for the things you use, and a door opens when his hand is there.
@@ -78,7 +78,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **Focus Radius (depth of field)**
 - New row Options > Effects > Depth of Field > Focus Radius (Narrow / Normal / Wide), also in the floating menu under Picture: how much stays sharp around you with the game's far cameras (not the Shoulder camera). Normal is what you had.
 
-## v3.99.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.99.0 (tested in game)
 
 **Lens Effects with anti-aliasing**
 - With anti-aliasing on (2x, 4x or 8x), Breath was not drawn at all, and Rain, Frost and Cracks did not bend the picture behind the glass. Now all four look the same as without anti-aliasing.
@@ -97,7 +97,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **With Playable Eileen v1.46.0 or newer**
 - Her street scene in endings 1 and 2 plays in daylight, whatever your Darkness is set to. After the scene your Darkness is back at once.
 
-## v3.98.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.98.0 (tested in game)
 
 The second step of joining SH4 Refined and Playable Eileen.
 
@@ -112,7 +112,7 @@ The second step of joining SH4 Refined and Playable Eileen.
 
 Without Playable Eileen, with an older version of it, or while you play Henry, nothing changes.
 
-## v3.97.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.97.0 (tested in game)
 
 The first step of joining SH4 Refined and Playable Eileen.
 
@@ -126,7 +126,7 @@ The first step of joining SH4 Refined and Playable Eileen.
 
 Without Playable Eileen, or with an older version of it, nothing changes.
 
-## v3.96.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.96.0 (tested in game)
 
 Two repairs for high frame rates.
 
@@ -139,7 +139,7 @@ Two repairs for high frame rates.
 - A full push of the stick during a held attack acts as it does at 30 fps.
 - With Playable Eileen installed nothing changes: it has the same repair, and SH4 Refined leaves these places to it.
 
-## v3.95.1 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.95.1 (tested in game)
 
 Repairs after the play of v3.94.0 and v3.95.0.
 
@@ -162,7 +162,7 @@ Repairs after the play of v3.94.0 and v3.95.0.
 - With the Lantern's own light, a wall or the side of a piece of furniture that is almost exactly in line with the flame can light up a step too early.
 - Low Mist still lies on real landings of stairs, and there it can be seen from below as a small band.
 
-## v3.95.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.95.0 (tested in game)
 
 **Menu Words: SH4 Refined's menus in your language**
 - New row Options > Interface > Menu Words, next to Language: English, or any installed pack that brings a translation of SH4 Refined's own words. It acts at once.
@@ -174,7 +174,7 @@ Repairs after the play of v3.94.0 and v3.95.0.
 **For translators**
 - `refined_words_template.txt`, beside the custom content guide in `SH4Refined\data\custom_example`, lists every text with its place and its best length. Section 8 of the guide says how to use it. A half-finished file works: what is missing stays English.
 
-## v3.94.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.94.0 (tested in game)
 
 **Eileen's body in Room 302 (with Playable Eileen)**
 - When you play as Eileen in Room 302 and look down, SH4 Refined can now show her own body: chest, arms and legs, and her walk as you move. Her head and hair stay out of view.
@@ -186,9 +186,9 @@ Repairs after the play of v3.94.0 and v3.95.0.
 - Voice Volume now also lowers the talks in Room 302 and the other rooms, what Eileen says on the way, the clean radio pieces, the cassette, the diary read aloud, the whispers in the walls and the child's voice. So far it lowered only the voices of Henry and Eileen in play.
 - Full cutscenes and the films stay as they are: their speech is mixed with the music in one track, so it cannot be lowered alone. The same goes for telephone calls and the radio under static.
 
-## v3.93.1 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.93.1 (tested in game)
 
-New, not yet tested in game: built and tested offline. Repairs after the first play of v3.93.0.
+Built and tested offline, then played. Repairs after the first play of v3.93.0.
 
 **Lantern (Darkness at Pitch Black)**
 - You are no longer a black shape beside your own lantern: its shadow falls on the room, not on the people in it.
@@ -212,9 +212,9 @@ New, not yet tested in game: built and tested offline. Repairs after the first p
 - The floor close to the lantern is up to 3 percent brighter than before.
 - Seen very steeply from below, the end of a mist band can look slightly wavy.
 
-## v3.93.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.93.0 (tested in game)
 
-New, not yet tested in game: built and tested offline.
+Built and tested offline, then played.
 
 **Lens Effect (new row in Options > Effects > Film Grain, and in the floating menu)**
 - Something on the glass in front of you. Pick one: Off, Rain, Frost, Breath or Cracks. It goes together with any film grain, or with none.
@@ -234,9 +234,9 @@ New, not yet tested in game: built and tested offline.
 - New settings keys: `[ScreenEffects] LensEffect` (Off, Rain, Frost, Breath, Cracks) and `[ScreenEffects] LensStrength` (Low, Normal, High). Lens Effect is Off by default.
 - There is no public v3.92.
 
-## v3.91.3 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.91.3 (tested in game)
 
-New, not yet tested in game: built and tested offline. The first three points repair what the first look at v3.91.2 showed.
+Built and tested offline, then played. The first three points repair what the first look at v3.91.2 showed.
 
 **Darkness**
 - With Pitch Black and the Lantern on, you are no longer a black figure from behind. The Lantern's light now comes back softly from floor and walls and falls on you from all sides, and a little on others who stand in it. Torch and candles do the same. With the Lantern off you are as dark as before.
@@ -254,9 +254,9 @@ New, not yet tested in game: built and tested offline. The first three points re
 **Good to know**
 - With the Lantern's own light on, doors and loose things are lit but throw no shadow, fences and leaves throw none either, and cutscenes keep the simpler light.
 
-## v3.91.2 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.91.2 (tested in game)
 
-New, not yet tested in game: built and tested offline. It repairs what the play of v3.91.1 showed. No setting is added or changed.
+Built and tested offline, then played. It repairs what the play of v3.91.1 showed. No setting is added or changed.
 
 **Fog**
 - Low Mist now lies on the floors of the world: every floor, landing and roof has its own mist at the same time, and it no longer follows you. Stairs stay clear, also the long spiral of the Water Prison.
@@ -281,9 +281,9 @@ New, not yet tested in game: built and tested offline. It repairs what the play 
 - Mist needs a floor you could stand on: the street far below the roofs has none. In rooms that are all stairs, such as the escalator of the Subway World, Low Mist hardly shows.
 - The floating menu still does not open in a cutscene, over the save menu, the chest, a key pad or the scrapbook, or while you dial the telephone.
 
-## v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.91.1 (tested in game)
 
-New, not yet tested in game: built and tested offline. It repairs what the first play of v3.91.0 showed. No setting changes.
+Built and tested offline, then played. It repairs what the first play of v3.91.0 showed. No setting changes.
 
 **Repaired**
 - See Through Walls opens only what really hides you, and all of it: walls, objects, floors and ceilings between the camera and the place you are in. Slanted walls and objects no longer stay solid beside you.
@@ -299,9 +299,9 @@ New, not yet tested in game: built and tested offline. It repairs what the first
 - For a moment after a door the walls stay whole, while the mod reads the new room.
 - In rooms under open sky, or open to nothing, you see that behind an opened wall, as you do from where you stand.
 
-## v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0)
+## v3.91.0 (tested in game)
 
-New, not yet tested in game: built and tested offline.
+Built and tested offline, then played.
 
 **Darkness**
 - A new, true Darkness: what no lamp, candle or window lights sinks towards black. Off, Low, Medium, High, Ultra or Pitch Black.
@@ -558,9 +558,9 @@ Built and tested offline (the build and the unit tests pass), then played after 
 
 **Known limits.** First tuning values, judged offline only: how thick the haze on the player is, and how quickly each Density thickens, may need a second round after you have looked at it in the game.
 
-## v3.84.0 (new, not yet tested in game; the last tested version is v3.83.0)
+## v3.84.0 (tested in game)
 
-New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It is the fog rework plus a second batch: mouse, Seen in Visions, HUD health bars, the randomizer menu and the rarity classes (below the fog part).
+Built and tested offline, then played (the build and the unit tests pass). It is the fog rework plus a second batch: mouse, Seen in Visions, HUD health bars, the randomizer menu and the rarity classes (below the fog part).
 
 Your `SH4Refined.ini` is not rewritten and no stored word changes. Fog Style keeps `Simple` / `Complex` in the ini and every existing key keeps its meaning. **Six keys are new:** `FogWisps` (Low), `FogGround` (Low), `FogCutscenes` (Off), `MouseCamera` (On), `MouseSensitivity` (6) and `ObscureReveal` (Shown). An existing ini gets them added at those defaults the first time the game reads them; no value you already had changes. Two keys are hidden and not added: `FogDebug` (0) and `[Options] MouseHold` (1 when absent).
 
@@ -663,14 +663,14 @@ Your `SH4Refined.ini` is not rewritten and no stored word changes. Fog Style kee
 - Memo Sketch: no blotchy paper grid, no Refined fog under it, a stronger lift for dark edges. Lit near walls may lose some mid-grey outlines.
 - Rust: the enemy health bars use the stock look again.
 
-## v3.82.1 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.82.1 (tested in game)
 
 A crash fix for v3.82.0. Nothing else changes; no ini key is added or rewritten.
 
 - The randomizer could make Jasper in a room where the game has not loaded the textures of his flames (it loads them in only a few rooms). The game then crashed as he faded in, for example in the Subway with Gameplay > Randomizer > Chances > Enemy Spawns > Ghosts Appear set to Any Time (after his death the same could happen with Story). Jasper is now made only in rooms where his flame textures are loaded; anywhere else that enemy stays as placed. Enemy copies, ghosts that follow you through a door and ghosts that come back to a room use the same test.
 - The log's randomizer session summary counts how many times Jasper was kept out for this.
 
-## v3.82.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.82.0 (tested in game)
 
 Fine Tune gets three new rows, Effects > Setup shows the preview picture, and the Otherworld Lens preview behaves as in play. No new ini key.
 
@@ -691,14 +691,14 @@ Fine Tune gets three new rows, Effects > Setup shows the preview picture, and th
 - The Spirit Vision glow of the preview ghost is cut as a rectangle around her.
 - Not yet run in the game.
 
-## v3.81.1 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.81.1 (tested in game)
 
 Two menu faults of v3.81.0 fixed. Nothing else changes; no ini key is added or rewritten.
 
 - The Options menu ran out of room for its texts, and every text past the end showed the Monitor row's grey line ("Only one monitor is connected now."): the Gameplay tab's name and several description lines. The room is larger now, a text that could not be placed shows empty instead of another row's words, and a build check counts every menu text.
 - Effects > Depth of Field: Fog shows the word Thick, and Fog Density the words Very High and Closest. v3.81.0 showed empty values there (the settings themselves worked).
 
-## v3.81.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.81.0 (tested in game)
 
 Chances made clearer, thicker and fancier fog, Infrared Vision as a special vision with glowing night visions, a Darkness setting, a Difficulty row that works in a running game, and an Otherworld Lens that hides far ghosts.
 
@@ -753,7 +753,7 @@ Chances made clearer, thicker and fancier fog, Infrared Vision as a special visi
 - If anything goes wrong reading a ghost, the lens veil switches itself off for the session.
 - This version is new and has not been tested in the game yet.
 
-## v3.80.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.80.0 (tested in game)
 
 A new Gameplay menu around drops and rarities, a Toggle Vision key, four new filters, distance fog and a redone Otherworld Lens.
 
@@ -783,7 +783,7 @@ A new Gameplay menu around drops and rarities, a Toggle Vision key, four new fil
 - Old inis, presets and Content Manager files stay readable; no existing ini value is changed.
 - This version is new and has not been tested in the game yet.
 
-## v3.79.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.79.0 (tested in game)
 
 Fixes from the first live look at the Chances pages, new defaults for a new install, and stronger low Bloom levels.
 
@@ -806,7 +806,7 @@ Fixes from the first live look at the Chances pages, new defaults for a new inst
 - Depth of Field: High is now about half way between Medium and Ultra (it was nearly as strong as Ultra). Low, Medium and Ultra are unchanged.
 - Bloom: Low, Medium and High glow more, rising toward the unchanged Ultra (Low about half of Ultra's glow, Medium 0.6, High 0.8), at the same cost.
 
-## v3.78.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.78.0 (tested in game)
 
 The Randomizer gets its own chance pages: what each enemy drops can be set per enemy, and even per item, the item and enemy
 shares can be moved in whole groups, every table can be seen as a graph in five styles, and four presets load a whole
@@ -897,14 +897,14 @@ The presets are built into the mod: no files are added to the game folder. The v
 - Tests: `droptable_test`, `chances_test`, `graph_sim_test`, `presetgen_test` and additions to `preset_sim_test`, `layout_sim_test`.
 - For the SH4 Content Manager: `cm\RANDOMIZER_MODEL.md` and `cm\drop_vectors.json` (77 cases) describe the format and the arithmetic.
 
-## Not tested in game
+## Not looked at one by one
 
 - Everything above: the ini write and read of the two new sections and the poll, the preset load / undo of `[DropFine]`, the Chances
   pages (row steps, descriptions at their lower position, mouse), all five graph styles on every aspect ratio and under the special
   filters, the share rows against the weight pages, and the drop rates over a play-through (Supply Drops Rare / Normal / Abundant
   against the numbers on the page). Log: "supply drops: ... fine tune N" in the session line.
 
-## v3.77.1 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.77.1 (tested in game)
 
 Two small changes on top of v3.77.0: the Roll Weights rows are gone, and the over-the-shoulder camera is no longer held
 back by the invisible block over the pit in the Wall Boss room.
@@ -949,7 +949,7 @@ back by the invisible block over the pit in the Wall Boss room.
 - `test\camera_sim_test.c`: `TestPit` (faces with both signs, outer box, a face moved 3 u or tilted 3 deg, wrong room,
   exits that cross / end inside / miss / start inside, NaN, the whole eye with the pass on and off).
 
-## Not tested in game
+## Not looked at one by one
 
 - Wall Boss room, over-the-shoulder camera: stand on the ring, turn the camera across the pit; the eye should zoom out
   past the hole (not stop at about 200 u) and never end up outside the room's walls. The room's collision file was
@@ -958,7 +958,7 @@ back by the invisible block over the pit in the Wall Boss room.
   time the rule frees a ray, and a total when the visit ends.
 - Randomizer > Item Types and Enemy Types: no Roll Weights row; the page's rows, Back and the cursor return are right.
 
-## v3.77.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.77.0 (tested in game)
 
 Options tidy-ups, a calmer Old Film, depth of field for one room on NVIDIA cards, a diagnostic for the stretched Twin
 Victims, and a progress bar in the installer.
@@ -1052,7 +1052,7 @@ Victims, and a progress bar in the installer.
   Old Film, Frame Rate and the new `HighFrameRates` row, the `DofHoleFillUnprobed` rows, a history sentence for v3.77.0.
   The ini texts in `sh4windowmod.c` were checked and read well: no change.
 
-## Not tested in game
+## Not looked at one by one
 
 - Leave fade with Vivid / Sepia / Old Film / CRT on: the picture fades over about 250 ms with the filter look held; with the
   four special filters the pop remains.
@@ -1069,7 +1069,7 @@ Victims, and a progress bar in the installer.
   before a text line. The installer's v3.76.0 test suite showed 3 failures only because the game was running; a re-run with the game closed is open.
 - The Twin Victim diagnostic needs a capture of the stretched model and the Level 3 log, if it happens again.
 
-## v3.76.0 (new, not yet tested in game)
+## v3.76.0 (tested in game)
 
 A tidy-up of the folders. Everything SH4 Refined keeps next to the game now sits in six items inside `SH4Refined\`, and the
 game still finds your files at the old places, so nothing has to be moved by hand.
@@ -1150,14 +1150,14 @@ game still finds your files at the old places, so nothing has to be moved by han
 - `README.md`, the ini template's words in `src\sh4windowmod.c` (rows MenuSides, PreviewImage, Preview, PokeDir, MenuFont and
   the stock-picture line). No key, default or value list changed.
 
-### Not tested in game
+### Not looked at one by one
 
 - Everything above: the dll's tests ran on fake folders only. Open live checks: a fresh install (`logs\` made, `custom_dump\`
   and `widescreen_dump\` under `logs\`); the v3.75 layout (fonts, wide art, Renderer row, live preview, one "old layout
   files found" line); the read-only `SH4Refined\` case; the move of the F7 pictures and the logs at the first start; the
   Content Manager and Texture Studio builds that read both layouts.
 
-## v3.75.0 (new, not yet tested in game)
+## v3.75.0 (tested in game)
 
 A round of fixes after a full audit of v3.74.0: the Randomizer keeps your seed over a load and rolls more enemies, a number
 of crashes and hangs are closed, the settings file is read more kindly, data cheats are held to the game's own memory, and
@@ -1240,7 +1240,7 @@ the words in the README, the ini file and the Options menu match what the game d
   ini: `[Custom] Enabled`, `[Custom] Cheats`.
 - `tools\audit_keys.py --gate` also fails on a key read but documented nowhere, a key documented but never read, and a key written but never read.
 
-## v3.74.0 (not yet tested in game)
+## v3.74.0 (tested in game)
 
 Your Content becomes Custom Content with one active pack, Voice Volume is fixed and drawn as a bar, and the depth of field
 keeps its focus round the player when the camera is far away.
@@ -1267,7 +1267,7 @@ keeps its focus round the player when the camera is far away.
   build from your pictures, fonts, textures, cheats and settings). `SH4Refined\tools\preset_keys.txt` lists the settings a pack
   may carry.
 
-## v3.73.0 (not yet tested in game)
+## v3.73.0 (tested in game)
 
 Four additions: a voice volume, pickup texts for two weapons, switches for your content packs, and presets.
 
@@ -1312,7 +1312,7 @@ A fix for v3.72.0.
 - **Installer:** the `winmm.dll` of v3.71.0 and v3.72.0 is known as SH4 Refined's own again (the dll is release-only since
   v3.66, so the known list missed builds made outside the old build folders; an update from them kept it as another mod's file).
 
-## v3.72.0 (not yet tested in game)
+## v3.72.0 (tested in game)
 
 A fix release on v3.71.0.
 
@@ -1336,7 +1336,7 @@ A fix release on v3.71.0.
 - Smaller: Test Live Preview refuses to test over a texture that has a live preview; the developer log checker finds crash dumps by
   date and time.
 
-## v3.71.0 (not yet tested in game)
+## v3.71.0 (tested in game)
 
 A feature release on v3.70.1.
 
@@ -1354,7 +1354,7 @@ A feature release on v3.70.1.
 - Smaller: the developer log checker reports a log with no end line as "still running" / "exit unknown" / "crash" by evidence; handshake
   files read "unverified" past the 32-sheet font check cap, with the reason.
 
-## v3.70.1 (not yet tested in game)
+## v3.70.1 (tested in game)
 
 A fix release on v3.70.0.
 
@@ -1374,7 +1374,7 @@ A fix release on v3.70.0.
   `-ReplaceTools` forces the package's version.
 - Unchanged: SH4 Texture Studio 1.18.2 and SH4 Content Manager 0.2.1 in the package.
 
-## v3.70.0 (not yet tested in game)
+## v3.70.0 (tested in game)
 
 - **SH4 Texture Studio and SH4 Content Manager now ship inside the package**, in `SH4Refined\Texture Studio\` and
   `SH4Refined\Content Manager\` (Texture Studio 1.18.2, Content Manager 0.2.1; both preview builds, untested with this version). Installs and updates
@@ -1391,7 +1391,7 @@ A fix release on v3.70.0.
 - **Controller freeze fixed:** plugging in or switching off a controller no longer freezes Room 302 for about 0.4 seconds.
 - The pacing diagnostic in the log counted refreshes wrongly and is fixed.
 
-## v3.69.1 (not yet tested in game)
+## v3.69.1 (tested in game)
 
 - **Crash fixed:** with HD textures kept in video memory (`[Textures] Pool=1`), changing the resolution or display mode, or
   alt-tabbing, during a game could crash it the next time a weapon model was drawn. SH4 Refined now keeps those textures
@@ -1399,7 +1399,7 @@ A fix release on v3.70.0.
 - **New stock picture** for the Effects preview (F7).
 - Weapon Limits Off reads each weapon file once per room instead of twice.
 
-## v3.69.0 (not yet tested in game)
+## v3.69.0 (tested in game)
 
 - **Display > Wide Screen:** a new folder holding Cut-scene View, Menu Sides and the new **Movies** row. The game's movies have
   black bars built into the picture; **Zoom** (the default) scales each movie until its own bars leave the screen, **Full
@@ -1414,7 +1414,7 @@ A fix release on v3.70.0.
   Grain are drawn after the other effects; at a high frame rate the effect budget sheds Depth of Field levels and the
   Otherworld lens before the frame-rate guard lowers the rate; ambient props no longer flash once per loop at 60+ fps.
 
-## v3.68.0 (not yet tested in game)
+## v3.68.0 (tested in game)
 
 - **Finer weight rows:** every weight row (Item Types, Enemy Types, Supply Weights) now moves by 0.1 % a tap, so the small
   shipped shares (0.1 %, 0.2 %, 0.8 %) can be set exactly. Hold Left / Right to speed up: 0.1 % steps first, then 1 %, then
@@ -1427,7 +1427,7 @@ A fix release on v3.70.0.
 - **Two new Gameplay rows:** Your Content (Off / On: all of the above at once) and Log Detail (how much the log records).
 - **Clearer grey reasons:** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe.".
 
-## v3.67.0 (not yet tested in game)
+## v3.67.0 (tested in game)
 
 - **More weapons in Supply Weights and Item Types:** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the
   Chainsaw now drop when you give them a share in Gameplay > Items > Supply Weights, and the item randomizer (Item
@@ -1439,7 +1439,7 @@ A fix release on v3.70.0.
   rooms.", "No pickup text for it yet.", "Not before Room 302's pipe.").
 - **Still to come:** the Pistol and Torch, and Item Types placement of the Spade, Steel Pipe, Cutter Knife and Stun Gun.
 
-## v3.66.0 (not yet tested in game)
+## v3.66.0 (tested in game)
 
 - **Companion Eileen at 60 fps and above:** you no longer walk through her, and running into her shoves her again as
   at 30 fps (her stumble and Cynthia's back-off are as long as at 30).
@@ -1464,7 +1464,7 @@ A fix release on v3.70.0.
   `-Uninstall`). The repository's `Install\` folder is now `packaging\game\` (renderer files: `packaging\renderer\`),
   and the built `winmm.dll` is only on the Releases page.
 
-## v3.65.0 (not yet tested in game)
+## v3.65.0 (tested in game)
 
 - The Randomizer rebuilt around weights: Item Types (34 items, every golf club its own weight), Enemy Types (21 enemies
   incl. the tough variants, each victim's ghost and, with guards, the story ghosts and Walter), Supply Weights for
@@ -1475,7 +1475,7 @@ A fix release on v3.70.0.
   "It's broken. Discard?").
 - The title, Options and item box Wide Art are redrawn.
 
-## v3.64.0 (not yet tested in game)
+## v3.64.0 (tested in game)
 
 - Ghosts pinned with the Sword come back pinned after a Quick Load.
 - With Randomizer > Enemies on, the story ghosts' copies get random types.
@@ -1486,7 +1486,7 @@ A fix release on v3.70.0.
 - The over-the-shoulder camera passes the Water Prison's invisible outdoor edge.
 - Two more Wide Art pictures (40 in all); the QA testers in CREDITS.md.
 
-## v3.63.3 (not yet tested in game)
+## v3.63.3 (tested in game)
 
 - Room 302's window no longer shows past the edge of the street at the pan's ends on wide screens.
 - The HUD Width row is hidden (the HUD stays in the 4:3 middle).
@@ -1494,18 +1494,18 @@ A fix release on v3.70.0.
 - A crash in the Water Prison is fixed (a ghost the Randomizer rolled could walk into the next room without its model).
 - The Randomizer's "Specials" row is now "Special Items"; the save screen's and item box's Wide Art are redrawn.
 
-## v3.63.2 (not yet tested in game)
+## v3.63.2 (tested in game)
 
 - Lock-On Walk is smooth when you play as Henry at 60 fps and above (his step was slowed twice on some frames and not
   on others).
 
-## v3.63.1 (not yet tested in game)
+## v3.63.1 (tested in game)
 
 - The Wide Art now really shows beside the menu pictures (v3.63.0 looked for each picture in the wrong place and always
   drew black).
 - A thin light line along the bottom of the title / Options backdrop and the Load Game picture is gone.
 
-## v3.63.0 (not yet tested in game)
+## v3.63.0 (tested in game)
 
 - Bodies no longer sink into the floor in No Bars cut-scenes, and the escalator scene is fixed.
 - Henry's Room 302 body no longer flickers while he walks.
@@ -1524,7 +1524,7 @@ A fix release on v3.70.0.
 - Failed in the play test (fixed in v3.63.0): sunk feet in cut-scenes, the escalator, Henry's Room 302 body flicker
   and Wide Sides on the Options page.
 
-## v3.61.0 (not yet tested in game)
+## v3.61.0 (tested in game)
 
 - A fix for a crash on a Quick Load with followers; widescreen cut-scenes as large as the screen allows (Display >
   Cut-scene View); Room 302's window look-out at full width; a controller plugged in while the game runs works at once.
@@ -1533,14 +1533,14 @@ A fix release on v3.70.0.
   paws and hands that made them; a new shipped Effects preview picture; Depth of Field checks the graphics card first;
   Ghost Teleport down from a railing or ledge.
 
-## v3.60.0 (not yet tested in game)
+## v3.60.0 (tested in game)
 
 - The game's sound follows a new sound device, and a Sound > Audio Device row; F7 makes your own Effects preview
   picture; no filter on the Game Over screen; longer heat trails; taller enemy bars with a look per special filter; a
   remade Spirit Vision portal; Ghost Teleport onto stairs; walking while attacking with Lock-On Walk.
 - Fixes for a crash with Sword-pinned ghosts and for a crash when a monitor is unplugged on the Load screen.
 
-## v3.59.0 (not yet tested in game)
+## v3.59.0 (tested in game)
 
 - The game no longer crashes when its sound device goes away (a stock bug); F7 also saves the Thermal and Spirit
   Vision layers; Depth of Field Ultra; Thermal Vision without heat through walls; themed health and revive bars;

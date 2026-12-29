@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.103.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.103.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
