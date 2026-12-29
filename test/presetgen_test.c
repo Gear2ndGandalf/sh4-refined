@@ -95,8 +95,9 @@ static void Tilt(const unsigned *def, unsigned *out, unsigned hx, unsigned ax)  
     const WtMask heal = CnGroupMask(CNG_HEAL), ammo = CnGroupMask(CNG_AMMO);
     unsigned w[WT_N_ITEMS];
     int i;
-    for (i = 0; i < WT_N_ITEMS; ++i) w[i] = def[i] * ((heal >> i) & 1u ? hx : (ammo >> i) & 1u ? ax : 100u);
-    WtApportion(WT_TOTAL, w, WT_N_ITEMS, out);
+    for (i = 0; i < WT_N_HENRY; ++i) w[i] = def[i] * ((heal >> i) & 1u ? hx : (ammo >> i) & 1u ? ax : 100u);
+    WtApportion(WT_TOTAL, w, WT_N_HENRY, out);
+    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i) out[i] = def[i];  // v3.105.0 EILEEN WPN: the built-in presets do not carry hers: her defaults
 }
 static void MakePreset(int k, Preset *p)
 {
@@ -142,7 +143,7 @@ static int ValueFor(const Preset *p, const char *sect, const char *key, char *bu
     } else if (!strcmp(sect, "Randomizer")) {  // v3.85 PS: Nightmare's one switch
         v = !strcmp(key, "Enemies") ? p->rzEnemies : NULL;
     } else if (!strcmp(sect, "RandomizerItems") || !strcmp(sect, "SupplyWeights")) {
-        for (i = 0; i < WT_N_ITEMS; ++i)
+        for (i = 0; i < WT_N_HENRY; ++i)  // v3.105.0 EILEEN WPN: (a preset of 34 keys, as v3.104.0's: hers are not in it)
             if (!strcmp(kWtItems[i].key, key)) {
                 WtFormatValue(!strcmp(sect, "SupplyWeights") ? p->sS[i] : p->sI[i], buf, (int)cap);
                 return 1;
@@ -280,13 +281,13 @@ static void CheckParsed(const Preset *p, const char *name, const char *text, siz
         memset(&wi, 0, sizeof wi);
         CHECK(WtParse(list, sect[i], slen[i], s, &wi) == 1);
         CHECK(wi.bad == 0 && wi.capped == 0 && !wi.allZero && wi.unknown == 0 && wi.splits == 0);
-        CHECK(wi.present == WT_ALL(n));
+        CHECK(wi.present == (list == WT_ENEMIES ? WT_ALL(n) : WT_ALL(WT_N_HENRY)));
         for (j = 0; j < n; ++j) {
-            sum += s[j];
+            if (list == WT_ENEMIES || j < WT_N_HENRY) sum += s[j];
             CHECK(s[j] == want[j]);
         }
         CHECK(sum == WT_TOTAL);
-        for (j = 0, sum = 0; j < n; ++j) sum += want[j];
+        for (j = 0, sum = 0; j < (list == WT_ENEMIES ? n : WT_N_HENRY); ++j) sum += want[j];
         CHECK(sum == WT_TOTAL);
     }
     // the drop table: 21 rows read, none bad / scaled, every row within 100 %, the ini-only rows at their defaults, no cells
@@ -677,7 +678,7 @@ int main(int argc, char **argv)
         len[k] = FileText(&P[k], kName[k], text[k], sizeof text[k]);
         CHECK(len[k] > 0);
     }
-    CHECK(g_nCarried == 5 + WT_N_ITEMS + WT_N_ENEMIES + WT_N_SUPPLY + DT_ROWS_PAGE);  // 115 (v3.85 PS: + EnemyFollow, EnemyPursuit; v3.84 113)
+    CHECK(g_nCarried == 5 + 2 * WT_N_HENRY + WT_N_ENEMIES + DT_ROWS_PAGE);  // 115 (v3.85 PS: + EnemyFollow, EnemyPursuit; v3.84 113)
     CheckRelations(P);
     CheckDefaultsAgainstSource();
     if (vecOnly) {

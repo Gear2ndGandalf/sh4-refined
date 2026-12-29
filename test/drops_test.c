@@ -6,6 +6,7 @@
 // v3.38 DR338: the levels are 0 Off, 1 Rare, 2 Normal, 3 Abundant (DROP_RARE / DROP_NORMAL / DROP_ABUNDANT; v3.37's 1 Normal,
 // 2 Generous); TestLevels338 covers each level's chances, the equal shares with and without each gun, the ini names.
 #define _CRT_SECURE_NO_WARNINGS  // (sprintf into fixed buffers of the test)
+#define WT_CONST  // v3.105.0 EILEEN WPN: hersout.h (before weights_sim.h)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -951,7 +952,8 @@ static void TestWeights365(void)
 {
     char b[400], why[200];
     static const unsigned kOwn[4] = { DROP_NEED_PISTOL | DROP_NEED_REVOLVER, DROP_NEED_PISTOL, DROP_NEED_REVOLVER, 0 };
-    const WtMask weapons = WtMaskWeapons(), neverDrop = WtMaskNeverDrop(), all = WAllEntries();
+    // v3.105.0 EILEEN WPN: hers are out of DropMaskOf's masks (DropHersMask puts them in): Henry's weapons here
+    const WtMask weapons = WtMaskWeapons() & ~WT_HERS_MASK, neverDrop = WtMaskNeverDrop(), all = WAllEntries() & ~WT_HERS_MASK;
     unsigned s[WT_N_SUPPLY];
     DropWtIn in;
     int lv, cls, o, i, ok;
@@ -1599,8 +1601,10 @@ static void TestFix2(void)
     }
 }
 
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     char b[256];
     int i;
     TestWeights365();  // v3.65 RZ365D

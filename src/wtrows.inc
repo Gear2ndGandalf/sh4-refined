@@ -33,12 +33,14 @@ static DWORD g_wtLineId[WT_ARG_N];             // each row's line
 static const char *const kWtWhyWords[WTW_N] = {  // weights_sim.h WTW_* order (ol_words.h, generated from the plan's words)
     "", OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_WTW_OWNED, OLW_WTW_NEVER_LOOSE, OLW_WTW_NEVER_DROPS,
     OLW_WTW_NEED_PISTOL, OLW_WTW_NEED_REVOLVER, OLW_WTW_CRASH_GUARD, OLW_WTW_ONE_ON, OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM,
-    OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE };  // v3.67 WP367: + ids 30, 31 (the block's last two)
-typedef char WtWhyFits[sizeof kWtWhyWords / sizeof kWtWhyWords[0] == WTW_N && V65_WHY0 + WTW_N - 1 <= 32 ? 1 : -1];
-typedef char WtArgFits[WT_ARG_N == 89 && WT_N_ITEMS + WT_N_ENEMIES == V65_LABEL_N && WT_ARG_N <= 255 ? 1 : -1];  // (a BYTE arg)
+    OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE,
+    OLW_WTW_EILEEN };  // v3.105.0 EILEEN WPN: id 254 (WtWhyTextOffset)  // v3.67 WP367: + ids 30, 31 (the block's last two)
+typedef char WtWhyFits[sizeof kWtWhyWords / sizeof kWtWhyWords[0] == WTW_N && V65_WHY0 + WTW_EILEEN - 1 <= 32 && WT_WHY_EILEEN_ID > V65_GREY && WT_WHY_EILEEN_ID < V65_OL4X0 ? 1 : -1];
+typedef char WtArgFits[WT_ARG_OLD_N == 89 && WT_N_HENRY + WT_N_ENEMIES == V65_LABEL_N && WT_ARG_N <= 255 ? 1 : -1];  // (a BYTE arg)
 
 // the label of an entry: Item Types and Supply Weights share the 34 item names, Enemy Types' 21 follow
-static int WtLabelIx(int list, int i) { return list == WT_ENEMIES ? WT_N_ITEMS + i : i; }
+// v3.105.0 EILEEN WPN: the text ids of the weight rows stay at 34 + 21 labels and 89 values (no page builds a weight row now): none for hers
+static int WtLabelIx(int list, int i) { return list == WT_ENEMIES ? WT_N_HENRY + i : i; }
 static void WtTexts(void)  // OlLayoutBuild, before the pages
 {
     int w;
@@ -48,7 +50,8 @@ static void WtTexts(void)  // OlLayoutBuild, before the pages
 static const BYTE *WtText(int id)  // MsgText: MSG_V65 + 16 .. 31 and 96 .. 255 (but V65_GREY: look.inc)
 {
     const int k = id - MSG_V65;
-    if (k > V65_WHY0 - 1 && k < V65_WHY0 + WTW_N - 1) return g_wtTxtWhy[k - V65_WHY0 + 1];
+    if (k == WT_WHY_EILEEN_ID) return g_wtTxtWhy[WTW_EILEEN];  // v3.105.0 EILEEN WPN
+    if (k > V65_WHY0 - 1 && k < V65_WHY0 + WTW_EILEEN - 1) return g_wtTxtWhy[k - V65_WHY0 + 1];
     if (k >= V65_LABEL0 && k < V65_LABEL0 + V65_LABEL_N) return g_wtTxtLabel[k - V65_LABEL0][0] == 0x00 ? g_wtTxtLabel[k - V65_LABEL0] : V365_BLANK_TEXT;
     if (k >= V65_VALUE0 && k < V65_VALUE0 + WT_ARG_N) {  // the share now (W-R's per-frame cache)
         const int arg = k - V65_VALUE0;
@@ -240,7 +243,7 @@ static int WtRowDesc(int arg)  // the row's line, or its grey reason first; "One
     if (arg == g_wh.refuseArg && GetTickCount() - g_wh.refuseTick < 1000) return MSG_V65 + V65_WHY0 + WTW_ONE_ON - 1;
     why = WtGreyWhy(list, i);
     if (why <= WTW_NONE || why >= WTW_N) return (int)line;
-    return LkGrey65(kWtWhyWords[why], line, MSG_V65 + V65_WHY0 + why - 1);
+    return LkGrey65(kWtWhyWords[why], line, MSG_V65 + WtWhyTextOffset(why));  // v3.105.0 EILEEN WPN
 }
 static int WtRowGrey(int arg)  // look.inc LkRowGrey: grey label and value (W-R's WtGreyWhy: the DEPS and the masks)
 {
@@ -265,9 +268,11 @@ static int WtRowYellow(int arg)  // RowChangedDraw: the share differs from the O
 WT_ROW(0) WT_ROW(1) WT_ROW(2) WT_ROW(3) WT_ROW(4) WT_ROW(5) WT_ROW(6) WT_ROW(7) WT_ROW(8) WT_ROW(9)
 WT_ROWS10(1) WT_ROWS10(2) WT_ROWS10(3) WT_ROWS10(4) WT_ROWS10(5) WT_ROWS10(6) WT_ROWS10(7)
 WT_ROW(80) WT_ROW(81) WT_ROW(82) WT_ROW(83) WT_ROW(84) WT_ROW(85) WT_ROW(86) WT_ROW(87) WT_ROW(88)
+WT_ROW(89) WT_ROW(90) WT_ROW(91) WT_ROW(92) WT_ROW(93) WT_ROW(94) WT_ROW(95) WT_ROW(96) WT_ROW(97) WT_ROW(98)  // v3.105.0 EILEEN WPN
 #define WT_FN10(f, t) f##t##0, f##t##1, f##t##2, f##t##3, f##t##4, f##t##5, f##t##6, f##t##7, f##t##8, f##t##9
 #define WT_FNS(f) f##0, f##1, f##2, f##3, f##4, f##5, f##6, f##7, f##8, f##9, WT_FN10(f, 1), WT_FN10(f, 2), WT_FN10(f, 3), \
-    WT_FN10(f, 4), WT_FN10(f, 5), WT_FN10(f, 6), WT_FN10(f, 7), f##80, f##81, f##82, f##83, f##84, f##85, f##86, f##87, f##88
+    WT_FN10(f, 4), WT_FN10(f, 5), WT_FN10(f, 6), WT_FN10(f, 7), f##80, f##81, f##82, f##83, f##84, f##85, f##86, f##87, f##88, \
+    f##89, f##90, f##91, f##92, f##93, f##94, f##95, f##96, f##97, f##98
 static const void *const kWtIn[WT_ARG_N] = { WT_FNS(WtIn) };
 static const void *const kWtGet[WT_ARG_N] = { WT_FNS(WtGet) };
 static const void *const kWtDs[WT_ARG_N] = { WT_FNS(WtDs) };
@@ -278,7 +283,7 @@ static int WtRowFill(DWORD *r, const OlRowDef *d)
 {
     int i, lab;
     const int list = WtArgList(d->arg, &i);
-    if (list < 0 || !d->pn) return 0;
+    if (list < 0 || !d->pn || d->arg >= WT_ARG_OLD_N) return 0;  // v3.105.0 EILEEN WPN: (no texts for hers)
     lab = WtLabelIx(list, i);
     Encode(g_wtTxtLabel[lab], sizeof g_wtTxtLabel[lab], d->pn);
     g_wtLineId[d->arg] = WtLineIdOf(d->desc);

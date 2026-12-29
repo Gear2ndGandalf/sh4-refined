@@ -4,6 +4,20 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.105.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+**Playable Eileen: her own weapons in the item randomizer**
+- With Items on, Eileen's Bag, the Submachine Gun, the Nightstick, the Riding Crop and the Chain can now lie anywhere in the world, and each one is laid out for you at least once in a game (walk past it, and it lies again in a later world). The chain also keeps its own place in the Forest World.
+- The places where the game itself lays her weapons now join in: anything may lie there.
+- They appear while you play as Eileen and do not have the weapon yet. Playing as Henry changes nothing.
+- Item Types and the chances list them, each with its own share. Enemies can drop them too, as rarely as Henry's weapons of the same rarity (Items must be on). She never gets one she already has.
+- Needs Playable Eileen v1.53.0 or newer, which comes out next. With an older one everything stays as it was.
+
+**For makers of content packs**
+- A pack can now move things in the rooms: a place list from the room editor, in the pack's folder "places". It is used while the pack is the one in use, and switching the pack off puts everything back at once.
+- A list that would change anything but places and turns is refused as a whole, and the log says why.
+- Enemies placed by a pack stay there with Spawn Site on; the randomizer still chooses which enemy it is.
+
 ## v3.104.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Play As: enemies and other people**

@@ -3207,7 +3207,7 @@ TEXT_SMG =
 TEXT_STICK = 
 # Playable Eileen, At Your Side / Her Weapon (value, best up to 13): Crop
 TEXT_CROP = 
-# Playable Eileen, At Your Side / Her Weapon (value, best up to 13): Chain
+# Randomizer > Chances (value, best up to 13): Chain
 TEXT_CHAIN = 
 # Playable Eileen, At Your Side / Collision (label, best up to 18): Collision
 TEXT_COLLISION = 
@@ -3514,3 +3514,13 @@ TEXT_SHE_IS_IN_THE_LIST_OF_THIS_ROOM =
 TEXT_SHE_IS_NOT_WITH_YOU = 
 # Options (notice, best up to 52): Nobody here can be played.
 TEXT_NOBODY_HERE_CAN_BE_PLAYED = 
+# Options, several pages (line, best up to 52): Only when you play Eileen.
+WTW_EILEEN = 
+# Randomizer > Chances (value, best up to 13): Eileen's Bag
+TEXT_EILEEN_S_BAG = 
+# Randomizer > Chances (value, best up to 14): Submachine Gun
+TEXT_SUBMACHINE_GUN = 
+# Randomizer > Chances (value, best up to 13): Nightstick
+TEXT_NIGHTSTICK = 
+# Randomizer > Chances (value, best up to 13): Riding Crop
+TEXT_RIDING_CROP = 

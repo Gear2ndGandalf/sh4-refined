@@ -264,10 +264,10 @@ def build():
                     continue
                 table[k] = {'sect': sect, 'key': key, 'rule': rec, 'where': where}
     # v3.80 L0: the three weight sections have no key text in the rows any more (Item Spawns / Enemy Spawns / Item Rarity edit
-    # records through a picker): their keys are the tables' own, as before (21 + 34 + 34)
+    # records through a picker): their keys are the tables' own, as before (21 + 39 + 39; v3.105.0: Eileen's five weapons at the end)
     for sect, key in list_keys():
         table.setdefault((sect.lower(), key.lower()), {'sect': sect, 'key': key, 'rule': ('PKV_WEIGHT', None, 0.0, 0.0), 'where': 'weights_sim.h'})
-    for key in item_keys():  # v3.80 L0: [DropRarity] <Item>, 34 keys, sparse
+    for key in item_keys():  # v3.80 L0: [DropRarity] <Item>, 39 keys, sparse
         table.setdefault(('droprarity', key.lower()), {'sect': 'DropRarity', 'key': key, 'rule': ('PKV_ENUM', DROPRARITY_WORDS, 0.0, 0.0), 'where': 'weights_sim.h'})
     # v3.78 DT378: the 26 [DropTable] keys (no Options row yet: stage 3 adds the pages, whose rows then list the same keys)
     for key in drop_keys():
@@ -283,12 +283,12 @@ def weights_text():
 
 
 def item_keys():
-    """the 34 item keys of kWtItems (Item Spawns, Item Rarity)"""
+    """the 39 item keys of kWtItems (Item Spawns, Item Rarity)"""
     w = weights_text()
     a = w[w.index('kWtItems[WT_N_ITEMS] = {'):]
     keys = re.findall(r'\{\s*"(\w+)"\s*,\s*0x', a[:a.index('};')])
-    if len(keys) != 34:
-        raise GenError('the item keys: %d found, 34 expected' % len(keys))
+    if len(keys) != 39:
+        raise GenError('the item keys: %d found, 39 expected' % len(keys))
     return keys
 
 
@@ -302,7 +302,7 @@ def enemy_keys():
 
 
 def list_keys():
-    """[(section, key)] of the three weight sections: 34 [RandomizerItems], 21 [RandomizerEnemies], 34 [SupplyWeights]"""
+    """[(section, key)] of the three weight sections: 39 [RandomizerItems], 21 [RandomizerEnemies], 39 [SupplyWeights]"""
     return ([('RandomizerItems', k) for k in item_keys()] + [('RandomizerEnemies', k) for k in enemy_keys()] +
             [('SupplyWeights', k) for k in item_keys()])
 

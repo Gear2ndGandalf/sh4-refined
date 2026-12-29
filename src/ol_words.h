@@ -1849,6 +1849,7 @@
 #define OLW_WTW_NOT_LOADED                           "Its model isn't loaded here."  /* v3.65 */
 #define OLW_WTW_NO_TEXT                              "No pickup message for it yet."  /* v3.65 */
 #define OLW_WTW_PIPE                                 "Not before the bathroom pipe."  /* v3.65 */
+#define OLW_WTW_EILEEN                               "Only when you play Eileen."  /* v3.65 */
 #define OLW_DISPLAY_FRAME_PACING_GREY                "Needs a Frame Rate above 30 in true frames."  /* v3.65 */
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN "Any Time: Jasper and Richard before they die."  /* v3.65 */
 #define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
@@ -3741,6 +3742,7 @@
     X('D', OLW_WTW_NOT_LOADED, "OLW_WTW_NOT_LOADED") \
     X('D', OLW_WTW_NO_TEXT, "OLW_WTW_NO_TEXT") \
     X('D', OLW_WTW_PIPE, "OLW_WTW_PIPE") \
+    X('D', OLW_WTW_EILEEN, "OLW_WTW_EILEEN") \
     X('D', OLW_DISPLAY_FRAME_PACING_GREY, "OLW_DISPLAY_FRAME_PACING_GREY") \
     X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN") \
     X('D', OLW_ABOUT_TESTERS, "OLW_ABOUT_TESTERS") \

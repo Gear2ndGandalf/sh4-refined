@@ -143,7 +143,7 @@ static void TestSect(void)
         memcpy(s, WtDefaults(list), sizeof(unsigned) * (size_t)n);
         s[0] += 1, s[n - 1] -= (list == WT_ENEMIES ? 1 : 0);  // (a user vector, still 10000)
         if (list != WT_ENEMIES) s[1] -= 1;
-        CHECK(Sum(s, n) == WT_TOTAL, "list %d sums", list);
+        CHECK(Sum(s, list == WT_ENEMIES ? n : WT_N_HENRY) == WT_TOTAL, "list %d sums", list);  // v3.105.0 EILEEN WPN: hers on top
         len = WtSectBuild(list, s, 1, 0, buf, sizeof buf);
         CHECK(len > 0 && buf[0] == ';' && buf[len - 1] == 0 && buf[len - 2] == 0, "list %d: built (%u bytes)", list, len);
         CHECK(WtParse(list, buf, len - 1, back, &info) == 1 && !memcmp(back, s, sizeof(unsigned) * (size_t)n) && !info.unknown &&
@@ -251,7 +251,7 @@ static void TestIni(void)
               "; NEXT SECTION NOTE\r\n[Next]\r\nkeep=1\r\n");
     // Item Types: a partial section of ratios (missing keys take their default ratio)
     len = GetPrivateProfileSectionA("RandomizerItems", sect, sizeof sect, path);
-    CHECK(len > 0 && WtParse(WT_ITEMS, sect, len, s, &info) == 1 && Sum(s, WT_N_ITEMS) == WT_TOTAL && s[0] > s[2] && s[0] < s[3] &&
+    CHECK(len > 0 && WtParse(WT_ITEMS, sect, len, s, &info) == 1 && Sum(s, WT_N_HENRY) == WT_TOTAL && s[34] == kWtDefItems[34] && s[0] > s[2] && s[0] < s[3] &&
           info.present == (WT_BIT(0) | WT_BIT(2)), "Items: ratios read (Drink %u, Kit %u)", s[0], s[2]);
     // Enemy Types: the pre-release keys: Mush -> Whitestool, Victims x 6, SnifferDog / TwinVictim / GumHead x 2
     len = GetPrivateProfileSectionA("RandomizerEnemies", sect, sizeof sect, path);

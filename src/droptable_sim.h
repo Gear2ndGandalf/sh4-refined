@@ -206,7 +206,7 @@ static unsigned DtBandD(int g)  // v3.84 RC: the tilt reference's sum over a ban
 {
     unsigned d = 0;
     int i;
-    for (i = 0; i < WT_N_SUPPLY; ++i)
+    for (i = 0; i < WT_N_HENRY; ++i)  // v3.105.0 EILEEN WPN: (hers lie on top of the classes)
         if (kWtItems[i].drop == g) d += kWtDefSupply[i];
     return d;
 }
@@ -228,7 +228,7 @@ static float DtMasses(const float *ch, const unsigned *s, const unsigned char *r
         g = DtRar(rar, i);
         if (g < 0 || g > DTG_N) continue;  // (DtRar gives 0 .. WTD_WEAPON = DTG_N; never out of range)
         W[g] += s[i];
-        D[g] += kWtDefSupply[i];
+        if (i < WT_N_HENRY) D[g] += kWtDefSupply[i];  // v3.105.0 EILEEN WPN
     }
     if (W[DTG_LEGENDARY]) T += ch[DTG_LEGENDARY];
     if (W[DTG_MYTHIC]) T += ch[DTG_MYTHIC];
@@ -249,7 +249,7 @@ static unsigned DtBandN(int g)
 {
     unsigned n = 0;
     int i;
-    for (i = 0; i < WT_N_SUPPLY; ++i)
+    for (i = 0; i < WT_N_HENRY; ++i)  // v3.105.0 EILEEN WPN
         if (kWtItems[i].drop == g && kWtDefSupply[i]) ++n;
     return n;
 }

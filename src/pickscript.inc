@@ -127,7 +127,7 @@ static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
     char ok[200], bad[200];
     RzWin w;
     GpPatch one;
-    int k, o = 0, b = 0;
+    int k, o = 0, b = 0, hers = 0;
     memset(g_psScript, 0, sizeof g_psScript);
     g_psReady = 0, g_psN = 0, g_psRefined = 0;
     PsWlTexts();  // v3.69 P4 (before every early return: the Weapon Limits row's words)
@@ -141,6 +141,7 @@ static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
     w.base = (const unsigned char *)(ULONG_PTR)RZ_DATA_LO, w.lo = RZ_DATA_LO, w.hi = RZ_SCRIPT_HI;
     __try {
         g_psN = RzHookAnswers(&w, ans);
+        hers = RzHersAnswers(&w, ans);  // v3.105.0 EILEEN WPN: + Eileen's five (the table has none of them)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_psN = 0;
         memset(ans, 0, sizeof ans);
@@ -163,13 +164,14 @@ static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
     Log("pickup scripts: hook %s (004F4790 -> the stock bank-1 script for the ids the table 0062DD18 lacks: %s; every other id "
         "the stock lookup)%s%s", g_psReady ? "in" : "OFF", ok, b ? "; NOT answered (the script is not the stock one): " : "",
         b ? bad : "");
+    Log("pickup scripts: Playable Eileen's weapons: %d of 5 stock scripts checked out", g_psReady ? hers : 0);  // v3.105.0 EILEEN WPN
     Log("pickup scripts: v3.69 Refined scripts for the Pistol and the Torch (Weapon Limits Off only; texts MSG_V66 + 120 / 121): %s",
         g_psRefined && g_psReady ? "in" : "NOT in (the shape or the pointer check failed)");
 }
 // the session line (randomizer.inc RzSessionLine): the pickups the hook answered, by weapon
 static void PsSessionLine(void)
 {
-    char h[200];
+    char h[400];
     int k, o = 0;
     unsigned n = 0;
     if (!g_psReady) return;
@@ -179,6 +181,8 @@ static void PsSessionLine(void)
         n += g_psHit[it];
         if (g_psHit[it]) o += sprintf_s(h + o, sizeof h - o, "%s%s %u", o ? ", " : "", RzItemName(it), g_psHit[it]);
     }
+    for (k = 0x80; k < 0x80 + WT_N_HERS; ++k)  // v3.105.0 EILEEN WPN
+        if (g_psHit[k] && o < (int)sizeof h - 60) o += sprintf_s(h + o, sizeof h - o, "%s%s %u", o ? ", " : "", RzItemName(k), g_psHit[k]), n += g_psHit[k];
     if (g_psHit[0x10] || g_psHit[0x34])  // v3.69 P4
         o += sprintf_s(h + o, sizeof h - o, "%sPistol %u, Torch %u", o ? ", " : "", g_psHit[0x10], g_psHit[0x34]), n += g_psHit[0x10] + g_psHit[0x34];
     Log("pickup scripts: session: the hook gave %u pickup(s) their script as they were set up%s%s", n, o ? ": " : "", h);

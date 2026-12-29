@@ -3,6 +3,7 @@
 // against a verbatim copy of v3.77.1's weighted code kept below as Ref*), parse / format, DtRowOf, DtNominal, the fine path's
 // frequencies, the edit API's clamp, the two ini sections.
 #define _CRT_SECURE_NO_WARNINGS
+#define WT_CONST  // v3.105.0 EILEEN WPN: hersout.h (before weights_sim.h)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -724,8 +725,10 @@ static void TestPaste(void)
     }
 }
 
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     memcpy(g_def, kWtDefSupply, sizeof kWtDefSupply);  // v3.85 SH
     TestPaste();
     TestDefaults();

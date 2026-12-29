@@ -168,7 +168,7 @@ enum { CNR_GHOST, CNR_HEAL, CNR_AMMO, CNR_WEAPON, CNR_RWEAPON, CNR_ENEMY, CNR_DR
        CNR_SAVEP,  // v3.103.0 CH: Chances > Save Preset (the rows with a value text end here)
        CNR_FOLLOW, CNR_RESET, CNR_ISRESET, CNR_ESRESET, CNR_RRESET, CNR_N };
 #define CNR_VALN 26  // the rows with a value text (v3.103.0 CH: + 1; 0 .. 25: MSG_V65 + CN_V65_VAL0 + r; v3.82 FT: + 3)
-#define CN_CAND_MAX 640  // v3.82 FT: valbox.inc VbxChancesWidest asks at most this many candidates per row (Fine Tune's Enemy row has 21 + 16 x 34 = 565)
+#define CN_CAND_MAX 768  // v3.105.0 EILEEN WPN: 21 + 18 x 39 = 723 (was 640)  // v3.82 FT: valbox.inc VbxChancesWidest asks at most this many candidates per row (Fine Tune's Enemy row has 21 + 16 x 34 = 565)
 typedef char CnrFit[CNR_RWEAPON == 4 && CNR_SAVEP == CNR_VALN - 1 && CNR_TUNING == CNR_SAVEP - 1 && CNR_RGRAPH == CNR_FENEMY - 1 && CNR_N == 31 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0

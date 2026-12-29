@@ -70,7 +70,7 @@ static void TestTables(void)
         for (j = 0; j < i; ++j) CHECK(kWtItems[j].item != t->item && strcmp(kWtItems[j].key, t->key), "item %d duplicates %d", i, j);
         if (t->flags & WTF_WEAPON) {
             ++nw;
-            CHECK(RzIsHenryWeapon(t->item), "%s 0x%02X is a Henry weapon", t->key, t->item);
+            CHECK(i < WT_N_HENRY ? RzIsHenryWeapon(t->item) : WtIsHers(t->item) && (t->flags & WTF_EILEEN), "%s 0x%02X is a Henry weapon (v3.105.0: the last five Eileen's)", t->key, t->item);
             CHECK(t->drop < WTD_WEAPON && t->group != WTG_SUPPLIES, "%s weapon group (v3.84 RC: every weapon classed)", t->key);
         } else {
             CHECK(RzIsConsumable(t->item) && t->group == WTG_SUPPLIES && t->drop != WTD_WEAPON, "%s consumable", t->key);
@@ -82,7 +82,7 @@ static void TestTables(void)
         CHECK(WtItemIndex(t->item) == i, "WtItemIndex(%02X)", t->item);
     }
     // v3.67 WP367: spot-only 4 -> 0, never drops 7 -> 2, drops-where-loaded 3 -> 4 (+ the Spade); + hook 5, no text 2, pipe 1
-    CHECK(nw == 25 && nNever == 6 && nSpot == 0 && nNoDrop == 2 && nLoaded == 4 && nHook == 5 && nText == 2 && nPipe == 1,
+    CHECK(nw == 30 && nNever == 6 && nSpot == 0 && nNoDrop == 2 && nLoaded == 9 && nHook == 5 && nText == 2 && nPipe == 1,
           "weapons %d never %d spot %d nodrop %d loaded %d hook %d no text %d pipe %d", nw, nNever, nSpot, nNoDrop, nLoaded, nHook,
           nText, nPipe);
     {
@@ -151,7 +151,7 @@ static void TestVectors(void)
     CHECK(Eq(v, kWtLSupply, WT_N_SUPPLY), "L_supply = WtApportion(weak class)");
     CHECK(Sum(kWtLItems, 34) == 10000u && Sum(kWtLSupply, 34) == 10000u && Sum(kWtLEnemy, 21) == 10000u &&
           Sum(kWtDefEnemies, 21) == 10000u, "vectors sum 10000");
-    for (i = 0; i < WT_N_ITEMS; ++i) {
+    for (i = 0; i < WT_N_HENRY; ++i) {
         const int place = !(kWtItems[i].flags & WTF_NEVER_PLACE);
         if (kWtItems[i].flags & WTF_WEAPON) CHECK(kWtLItems[i] == (place ? 22u : 0u), "L_items weapon %s", kWtItems[i].key);
         CHECK(!(kWtItems[i].flags & WTF_WEAPON) || !kWtLSupply[i], "L_supply weapon %s 0", kWtItems[i].key);
@@ -187,7 +187,7 @@ static void TestVectors(void)
     {   // v3.79 R7: the new weapon defaults. Item Types: 13 non-club weapons 100, 12 clubs 25 (weapons 1600); Supply: 417 / 42 (weapons 5925); both 10000
         unsigned tot[2] = { 0, 0 }, wp[2] = { 0, 0 };
         int j;
-        for (i = 0; i < WT_N_ITEMS; ++i) {
+        for (i = 0; i < WT_N_HENRY; ++i) {
             const int club = (kWtItems[i].flags & WTF_BREAKABLE) != 0, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
             tot[0] += kWtDefItems[i], tot[1] += kWtDefSupply[i];
             if (weapon) wp[0] += kWtDefItems[i], wp[1] += kWtDefSupply[i];
@@ -205,8 +205,8 @@ static void TestVectors(void)
             CHECK(a[0] == 5925u, "v3.79's weapons 5925");
         }
         {   // v3.85 CAL F3: v3.84.1's default list is kept as an old default and reads as the new one; the new list is not an old default
-            static const unsigned k384[34] = { 3534, 20, 360, 3534, 240, 10, 240, 10, 10, 94, 94, 80, 94, 60, 60, 20, 80, 80, 80, 80, 80, 94, 94, 94, 94, 94, 94, 94, 94, 94, 60, 60, 80, 94 };
-            CHECK(Eq(kWtOldDefSupply384, k384, WT_N_SUPPLY) && Sum(kWtOldDefSupply384, 34) == 10000u, "v3.84.1 default shares kept (kWtOldDefSupply384)");
+            static const unsigned k384[WT_N_SUPPLY] = { 3534, 20, 360, 3534, 240, 10, 240, 10, 10, 94, 94, 80, 94, 60, 60, 20, 80, 80, 80, 80, 80, 94, 94, 94, 94, 94, 94, 94, 94, 94, 60, 60, 80, 94 };
+            CHECK(Eq(kWtOldDefSupply384, k384, WT_N_HENRY) && Sum(kWtOldDefSupply384, 34) == 10000u, "v3.84.1 default shares kept (kWtOldDefSupply384)");
             CHECK(WtSupplyIsOldDefault(k384) && WtSupplyIsOldDefault(kWtOldDefSupply379) && !WtSupplyIsOldDefault(kWtDefSupply), "old-default read rule: v3.84's and v3.79's, not the new one");
         }
         CHECK(!WtLegacyItems(kWtDefItems, WT_RZI_ALL, 0, 0) && WtLegacyItems(kWtLItems, WT_RZI_ALL, 0, 0), "legacy placement draw: only the v3.64 list");
@@ -1129,7 +1129,7 @@ static void TestIni368(void)
 {
     char buf[2048];
     unsigned bp, s[64], ref[64], s2[64], s3[64];
-    int k, bad = 0, badSect = 0;
+    int k, bad = 0, badSect = 0, oldBad = 0;
     for (bp = 0; bp <= WT_TOTAL; ++bp) {
         unsigned long long v = 0, w = 0;
         WtFormatValue(bp, buf, sizeof buf);
@@ -1141,12 +1141,42 @@ static void TestIni368(void)
         const WtMask E = Rnd() & 1u ? WT_ALL(n) : RandMask(n) | WT_BIT(i);
         unsigned o;
         int h;
-        RandStore(s, n, (int)(Rnd() % 70u));
+        const int n0 = list == WT_ENEMIES ? n : WT_N_HENRY;  // v3.105.0 EILEEN WPN: an older version reads Henry's 34 of a file with hers
+        int j;
+        if (i >= n0) continue;
+        memcpy(s, WtDefaults(list), sizeof(unsigned) * (size_t)n);
+        RandStore(s, n0, (int)(Rnd() % 70u));
+        for (j = n0; j < n; ++j) s[j] = Rnd() % 300u;
         memcpy(ref, s, sizeof(unsigned) * (size_t)n);
-        for (h = 1 + (int)(Rnd() % 30u); h > 0; --h) WtEditStep(s, ref, n, i, (Rnd() & 1u ? 1 : -1) * (Rnd() % 5u ? 1 : 10), E);
+        for (h = 1 + (int)(Rnd() % 30u); h > 0; --h) WtEditStep(s, ref, n, i, (Rnd() & 1u ? 1 : -1) * (Rnd() % 5u ? 1 : 10), E & (n0 == n ? ~0ull : ~WT_HERS_MASK));
         o = WtFormat(list, s, buf, sizeof buf);
-        if (!o || V367Parse(list, buf, o, s2) != 1 || !Eq(s, s2, n) || WtParse(list, buf, o, s3, NULL) != 1 || !Eq(s, s3, n)) ++badSect;
+        if (!o || V367Parse(list, buf, o, s2) != 1 || !Eq(s, s2, n0) || WtParse(list, buf, o, s3, NULL) != 1 || !Eq(s, s3, n)) ++badSect;
     }
+    for (k = 0; k < 3000; ++k) {  // v3.105.0 EILEEN WPN: (c) an old file (Henry's 34 keys, any ratios, some missing): his numbers as the older reader's, hers = her defaults
+        const int list = Rnd() & 1u ? WT_ITEMS : WT_SUPPLY;
+        const unsigned scale = Rnd() & 1u ? 1u : 1u + Rnd() % 40u;
+        unsigned o = 0, w[64];
+        int j, any = 0;
+        RandStore(w, WT_N_HENRY, (int)(Rnd() % 70u));
+        for (j = 0; j < WT_N_HENRY; ++j) {
+            char v[16];
+            if (Rnd() % 9u == 0) continue;
+            WtFormatValue(w[j] / scale, v, sizeof v);
+            any |= w[j] / scale != 0;
+            o += (unsigned)sprintf_s(buf + o, sizeof buf - o, "%s=%s", kWtItems[j].key, v) + 1u;
+        }
+        buf[o++] = 0;
+        if (!any) continue;
+        {
+            const int a = V367Parse(list, buf, o, s2), b = WtParse(list, buf, o, s3, NULL);
+            // (a missing key's default changed since v3.67: only files with all 34 keys compare; the others keep the sum rule)
+            int all = 1;
+            for (j = 0; j < WT_N_HENRY; ++j) all &= WtSectFind(buf, o, kWtItems[j].key) != NULL;
+            if (all && (a != 1 || b != 1 || !Eq(s2, s3, WT_N_HENRY))) ++oldBad;
+            if (b == 1 && (Sum(s3, WT_N_HENRY) != WT_TOTAL || !Eq(s3 + WT_N_HENRY, WtDefaults(list) + WT_N_HENRY, WT_N_HERS))) ++oldBad;
+        }
+    }
+    CHECK(!oldBad, "a file without Eileen's weapons: Henry's numbers as ever, hers = her defaults (%d bad)", oldBad);
     CHECK(!badSect, "v3.67 reads back every section of 0.1 %% edits exactly (%d bad of 3000)", badSect);
 }
 
@@ -1182,9 +1212,9 @@ static void TestMasks(void)
         CHECK(Sum(e, 34) == 10000u && !e[11] && e[12] == 22 && e[0] == 2126, "owned Bat: its 22 bp go to the rest (Drink %u)", e[0]);
     }
     CHECK(WtWhyTextOffset(WTW_ITEMS_OFF) == 16 && WtWhyTextOffset(WTW_NO_ROOM) == 27 && WtWhyTextOffset(WTW_NOT_LOADED) == 29 &&
-          WtWhyTextOffset(WTW_NONE) == -1 && WtWhyTextOffset(WTW_N) == -1 && WTW_N <= 17, "reasons -> V65 + 16 .. 31");
+          WtWhyTextOffset(WTW_NONE) == -1 && WtWhyTextOffset(WTW_N) == -1 && WTW_N <= 18, "reasons -> V65 + 16 .. 31");
     // v3.67 WP367: the block's last two ids; the hook's no-script mask, the Steel Pipe guard, the story flag reader
-    CHECK(WtWhyTextOffset(WTW_NO_TEXT) == 30 && WtWhyTextOffset(WTW_PIPE) == 31 && WTW_N == 17, "v3.67: no text 30, pipe 31, the block full");
+    CHECK(WtWhyTextOffset(WTW_NO_TEXT) == 30 && WtWhyTextOffset(WTW_PIPE) == 31 && WtWhyTextOffset(WTW_EILEEN) == 254 && WTW_N == 18, "v3.67: no text 30, pipe 31, the block full (v3.105.0: Eileen's 254)");
     CHECK(WtMaskNoScript(0) == (WT_BIT(13) | WT_BIT(14) | WT_BIT(15) | WT_BIT(16) | WT_BIT(30)) &&
           WtMaskNoScript(1ull << (0x11 - 0x10) | 1ull << (0x30 - 0x10)) == (WT_BIT(13) | WT_BIT(15) | WT_BIT(16)) && !WtMaskNoScript(~0ull),
           "v3.67: no script = the hook's weapons it does not answer (Spade, Axe, Pickaxe, Chainsaw, Revolver)");

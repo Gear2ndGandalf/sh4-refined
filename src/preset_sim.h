@@ -33,7 +33,7 @@ typedef struct { int pk; char value[PS_VALUE_MAX + 1]; } PsEntry;
 // v3.80 G3 (decision D4): [DropRarity] works the same way: a file with the section (rarSeen = 1, even an empty one) replaces the player's whole
 // allocation (a missing line = the item's default); a file without it leaves the allocation alone. Its lines are ordinary table keys
 // (kPkKeys "DropRarity"), so they are whitelisted and value-checked like the rest; the undo record keeps the player's whole section.
-#define PS_FINE_MAX 24576
+#define PS_FINE_MAX 28672  // v3.105.0 EILEEN WPN: 26 x 39 cells (was 24576)
 typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64], diff[16]; int dropSeen, rarSeen, fineLen, fineN; char fine[PS_FINE_MAX]; int exact; } PsFile;  // v3.85 PS: + diff  // v3.103.0 CH: exact = the player's own preset: PsKeepCur is not asked
 typedef void (*PsSkipFn)(void *ctx, int why, const char *sect, const char *key);
 

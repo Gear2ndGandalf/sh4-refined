@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.104.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.105.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,7 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.104.0**: Play As. Act as an enemy or another person (floating menu, page Enemies).
+**v3.105.0** puts Playable Eileen's own weapons into the item randomizer. New, not yet tested in game.
+- Her bag, gun, nightstick, riding crop and chain can lie anywhere, each at least once in a game (while you play as Eileen; needs Playable Eileen v1.53.0 or newer, which comes out next).
+- The places where the game lays her weapons join in: anything may lie there. Enemies can drop her weapons too, very rarely.
+- Content packs can move things in the rooms; switching the pack off puts everything back.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

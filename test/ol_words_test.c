@@ -384,7 +384,8 @@ static void TestV365(void)
 {
     static const char *const kWhy[WTW_N] = { "", OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_WTW_OWNED,
         OLW_WTW_NEVER_LOOSE, OLW_WTW_NEVER_DROPS, OLW_WTW_NEED_PISTOL, OLW_WTW_NEED_REVOLVER, OLW_WTW_CRASH_GUARD, OLW_WTW_ONE_ON,
-        OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM, OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE };  // v3.67 WP367: + 30, 31
+        OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM, OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE,
+        OLW_WTW_EILEEN };  // v3.67 WP367: + 30, 31  // v3.105.0 EILEEN WPN: + 254
     static const char *const kDesign8[13] = { "", "Needs Items on.", "Needs Enemies on.", "Needs Drop Rate on.", "Already yours.",
         "Its model is in too few rooms.", "No pickup script for it.", "Drops once you own the pistol.", "Drops once you own the revolver.",  // v3.65 FIX3 F8 / N4  // v3.67 WP367: 5, 6 say why  // v3.68 A368: 5 in the Options Layout session's words
         "Needs the Gum Head crash fix.", "At least one must stay above 0 %.", "Out in One Weapon games.", "Not placed anywhere yet." };
@@ -397,7 +398,7 @@ static void TestV365(void)
     const int nw = (int)(sizeof kW / sizeof kW[0]);
     int w, i, worst = 0;
     char o[160];  // v3.65 FIX3 E1
-    CHECK(WTW_N == 17, "weights_sim.h has %d grey reasons (17 with WTW_NONE)", WTW_N);  // v3.67 WP367: was 15
+    CHECK(WTW_N == 18, "weights_sim.h has %d grey reasons (18 with WTW_NONE)", WTW_N);  // v3.67 WP367: was 15
     {   // v3.67 WP367 (RESEARCH.md 5): the clearer reasons, each at most 30 characters (the existing style)
         // v3.68 A368: three in the Options Layout session's words (its review of v3.67's, 2026-12-02)
         static const char *const kV67[6] = { "Its model is in too few rooms.", "No pickup script for it.", "Not found in this world.",

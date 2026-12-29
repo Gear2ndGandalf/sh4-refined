@@ -1578,7 +1578,7 @@ TEXT_BAG	src:words_eileen.txt	Bag
 TEXT_SMG	src:words_eileen.txt	SMG
 TEXT_STICK	src:words_eileen.txt	Stick
 TEXT_CROP	src:words_eileen.txt	Crop
-TEXT_CHAIN	src:words_eileen.txt	Chain
+TEXT_CHAIN	src:chances_sim.h	Chain
 TEXT_COLLISION	src:words_eileen.txt	Collision
 TEXT_EILEEN_AND_CYNTHIA_BLOCK_YOU_AND_MAKE_WAY	src:words_eileen.txt	Eileen and Cynthia block you and make way.
 TEXT_PASS_THROUGH	src:words_eileen.txt	Pass Through
@@ -1729,3 +1729,8 @@ TEXT_GIVE_THIS_ONE_BACK_FIRST	src:playas.inc	Give this one back first.
 TEXT_SHE_IS_IN_THE_LIST_OF_THIS_ROOM	src:playas.inc	She is in the list of this room.
 TEXT_SHE_IS_NOT_WITH_YOU	src:playas.inc	She is not with you.
 TEXT_NOBODY_HERE_CAN_BE_PLAYED	src:playas_page.inc	Nobody here can be played.
+WTW_EILEEN	OLW_WTW_EILEEN	Only when you play Eileen.
+TEXT_EILEEN_S_BAG	src:chances_sim.h	Eileen's Bag
+TEXT_SUBMACHINE_GUN	src:chances_sim.h	Submachine Gun
+TEXT_NIGHTSTICK	src:chances_sim.h	Nightstick
+TEXT_RIDING_CROP	src:chances_sim.h	Riding Crop

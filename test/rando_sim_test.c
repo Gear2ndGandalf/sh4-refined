@@ -1245,7 +1245,9 @@ static void TestMenuMask(void)
     const unsigned long long own = 1ull << (0x14 - 0x10);  // the Bat
     int i, bad = 0;
     RzItemMaskWhy(&E, why, 0, 1, world4, own, 1, 1);  // the title: never placeable only, whatever else is asked
-    for (i = 0; i < WT_N_ITEMS; ++i) bad += (WtMaskNeverPlace() >> i & 1u) ? why[i] != NeverWhy(i) || (E >> i & 1u) : why[i] || !(E >> i & 1u);
+    for (i = 0; i < WT_N_ITEMS; ++i) bad += (WtMaskNeverPlace() >> i & 1u) ? why[i] != NeverWhy(i) || (E >> i & 1u) :
+                                              i >= WT_N_HENRY ? why[i] != WTW_EILEEN || (E >> i & 1u) :  // v3.105.0 EILEEN WPN: hers out here
+                                              why[i] || !(E >> i & 1u);
     CHECK(!bad, "menu at the title: only the 6 never-placeable grey (%d wrong)", bad);
     RzItemMaskWhy(&E, why, 1, 1, world4, own, 0, 1);
     CHECK(why[WtItemIndex(0x14)] == WTW_OWNED && why[WtItemIndex(0x15)] == WTW_WORLD && why[WtItemIndex(0x10)] == WTW_NO_TEXT &&
@@ -1255,7 +1257,7 @@ static void TestMenuMask(void)
     RzItemMaskWhy(&E, why, 1, 0, 0, own, 1, 1);
     for (i = 0, bad = 0; i < WT_N_ITEMS; ++i) {
         const int wpn = (kWtItems[i].flags & WTF_WEAPON) != 0, np = (WtMaskNeverPlace() >> i & 1u) != 0;
-        bad += wpn ? why[i] != (np ? NeverWhy(i) : WTW_ONE_WEAPON) || (E >> i & 1u) : why[i] || !(E >> i & 1u);
+        bad += wpn ? why[i] != (np ? NeverWhy(i) : i >= WT_N_HENRY ? WTW_EILEEN : WTW_ONE_WEAPON) || (E >> i & 1u) : why[i] || !(E >> i & 1u);
     }
     CHECK(!bad, "menu in a One Weapon game (weapons out): every weapon grey, never placeable first (%d wrong)", bad);
     {

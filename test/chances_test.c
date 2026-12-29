@@ -1,6 +1,7 @@
 // v3.78 CH378: native test of src/chances_sim.h: the share rows' group step (list still 10000, group hits the asked sum, zero members
 // stay zero, an all-zero group takes the step evenly), the picker / number steps, the graph input from a drop table, the name tables.
 // Build and run: test\build_chances_test.cmd (cl /O2 x86, as build.cmd).
+#define WT_CONST  // v3.105.0 EILEEN WPN: hersout.h (before weights_sim.h)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +19,7 @@ static unsigned Sum(const unsigned *s, int n) { unsigned t = 0; int i; for (i = 
 static void TestNames(void)
 {
     int i;
-    CHECK(WT_N_ITEMS == 34 && WT_N_ENEMIES == 21);
+    CHECK(WT_N_ITEMS == 39 && WT_N_HENRY == 34 && WT_N_ENEMIES == 21);  // v3.105.0 EILEEN WPN: + Eileen's 5
     for (i = 0; i < WT_N_ITEMS; ++i) CHECK(kCnItemName[i] && kCnItemName[i][0]);
     for (i = 0; i < WT_N_ENEMIES; ++i) CHECK(kCnEnemyName[i] && kCnEnemyName[i][0]);
     CHECK(!strcmp(kWtEnemies[CN_WHITESTOOL].key, "Whitestool"));
@@ -29,7 +30,7 @@ static void TestNames(void)
         int w = 0, g = 0, i2;
         for (i2 = 0; i2 < WT_N_ITEMS; ++i2) w += (int)(CnGroupMask(CNG_WEAPON) >> i2 & 1u);
         for (i2 = 0; i2 < WT_N_ENEMIES; ++i2) g += (int)(CnGroupMask(CNG_GHOST) >> i2 & 1u);
-        CHECK(w == 25 && g == 11);
+        CHECK(w == 30 && g == 11);
         CHECK(!(CnGroupMask(CNG_GHOST) >> CN_WHITESTOOL & 1u) && (CnGroupMask(CNG_GHOST) >> 10 & 1u) && (CnGroupMask(CNG_GHOST) >> 20 & 1u));
         CHECK(CnGroupMask(CNG_HEAL) == 7u && CnGroupMask(CNG_AMMO) == 0x38u);
         CHECK(!(CnGroupMask(CNG_WEAPON) & 0x1FFu));  // none of the supplies
@@ -120,13 +121,13 @@ static void TestGroup(void)
             r = CnGroupStep(s, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), CnGroupMask(CNG_WEAPON), CN_SHARE_BP);
             if (r != WTE_MOVED) break;
             ++moved;
-            CHECK(Sum(s, WT_N_ITEMS) == WT_TOTAL);
+            CHECK(Sum(s, WT_N_ITEMS) == Sum(WtDefaults(WT_ITEMS), WT_N_ITEMS));  // v3.105.0 EILEEN WPN: (hers lie on top of the 10000)
         }
         CHECK(moved > 10 && r == WTE_CLAMP);
         for (i = 0; i < 400; ++i) {
             r = CnGroupStep(s, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), CnGroupMask(CNG_WEAPON), -CN_SHARE_BP);
             if (r != WTE_MOVED) break;
-            CHECK(Sum(s, WT_N_ITEMS) == WT_TOTAL);
+            CHECK(Sum(s, WT_N_ITEMS) == Sum(WtDefaults(WT_ITEMS), WT_N_ITEMS));
         }
         CHECK(r == WTE_CLAMP && CnGroupSum(s, WT_N_ITEMS, WT_ALL(WT_N_ITEMS), CnGroupMask(CNG_WEAPON)) == 0);
         // the group at 0: a step up spreads evenly over the eligible members
@@ -166,7 +167,7 @@ static void TestGraph(void)
     memcpy(s, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
     any = DtNominal(&t, 1.0f, 0, s, 1, p);
     CnFillGraph(&g, &t, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
-    CHECK(g.n == 34 && g.sel == -1 && g.style == GR_BARS && g.x == 36.0f && g.w == 440.0f && g.h == 172.0f);
+    CHECK(g.n == 39 && g.sel == -1 && g.style == GR_BARS && g.x == 36.0f && g.w == 440.0f && g.h == 172.0f);
     CHECK(fabs(g.rest - (1.0 - any) * 100.0) < 1e-9 && any > 0.249 && any < 0.251);
     CHECK(g.title == title && !strcmp(title, "Hummer  C 21.25 U 3 R 0.6 L 0.1 M 0.05"));  // v3.80 G2: the five numbers
     for (i = 0; i < 34; ++i) {
@@ -210,7 +211,7 @@ static void TestGraph(void)
         CnFillGraph(&g, &t, 3, st == GR_TILES ? 5 : 2, st, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
         CHECK(g.style == st);
         if (st == GR_TILES) {
-            CHECK(g.rows == 21 && g.cols == 34 && g.selRow == 3 && g.selCol == 5 && g.sel == -1 && !strcmp(g.rowName[3], "Twin Victim"));
+            CHECK(g.rows == 21 && g.cols == 39 && g.selRow == 3 && g.selCol == 5 && g.sel == -1 && !strcmp(g.rowName[3], "Twin Victim"));
             CHECK(fabs(g.m[3][0] - DtNominal(&t, 1.0f, 3, s, 1, p) * 0 - g.m[3][0]) < 1e-12);
             DtNominal(&t, 1.0f, 3, s, 1, p);
             CHECK(fabs(g.m[3][5] - p[5] * 100.0) < 1e-9);
@@ -502,7 +503,7 @@ static void TestRarity(void)
         CHECK(gi.e[kit].group == 4 && gi.e[sword].group == 5 && gi.e[pipe].group == 0 && gi.e[10].group == 3);
         for (i = 0; i < GR_GROUPS; ++i) CHECK(gi.groupName[i] && !strcmp(gi.groupName[i], kCnBandName[i]));
         CnFillRarityGraph(&gi, &t, s, 1, 5, GR_BARS, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
-        CHECK(gi.n == 34 && gi.sel == 5 && gi.title == title && !gi.rows);
+        CHECK(gi.n == 39 && gi.sel == 5 && gi.title == title && !gi.rows);
         CHECK(gi.e[kit].group == 4 && gi.e[sword].group == 5 && gi.e[pipe].group == 0 && gi.e[10].group == 3 && gi.e[0].group == 0);
         for (i = 0; i < gi.n; ++i) any += gi.e[i].v;
         CHECK(any > 0.0 && any < 100.0 && fabs(gi.rest - (100.0 - any)) < 1e-9);
@@ -797,13 +798,13 @@ static void TestFilter(void)
     static const int kCan[] = { 1, 5, 20, 33 }, kHand[] = { 0, 2 };
     const WtMask can = Bits(kCan, 4), hand = Bits(kHand, 2);
     int i, nPass[CNF_N] = { 0, 0, 0 };
-    CHECK(CnFilterNext(CNF_ALL, 0, 1, can, hand) == 1 && CnFilterNext(CNF_ALL, 33, 1, can, hand) == 0);  // All Items: plain wrap over 34
-    CHECK(CnFilterNext(CNF_ALL, 0, -1, can, hand) == 33 && CnFilterNext(CNF_ALL, 10, -1, can, hand) == 9);
+    CHECK(CnFilterNext(CNF_ALL, 0, 1, can, hand) == 1 && CnFilterNext(CNF_ALL, 38, 1, can, hand) == 0);  // All Items: plain wrap over 39
+    CHECK(CnFilterNext(CNF_ALL, 0, -1, can, hand) == 38 && CnFilterNext(CNF_ALL, 10, -1, can, hand) == 9);
     CHECK(CnFilterNext(CNF_CAN, 1, 1, can, hand) == 5 && CnFilterNext(CNF_CAN, 5, 1, can, hand) == 20 && CnFilterNext(CNF_CAN, 20, 1, can, hand) == 33);
     CHECK(CnFilterNext(CNF_CAN, 33, 1, can, hand) == 1);   // wraps forward
     CHECK(CnFilterNext(CNF_CAN, 1, -1, can, hand) == 33);  // wraps back
     CHECK(CnFilterNext(CNF_CAN, 12, 1, can, hand) == 20 && CnFilterNext(CNF_CAN, 12, -1, can, hand) == 5);  // from an item that does not pass
-    CHECK(CnFilterNext(CNF_CANT, 0, 1, can, hand) == 2 && CnFilterNext(CNF_CANT, 0, -1, can, hand) == 32 && CnFilterNext(CNF_CANT, 2, -1, can, hand) == 0);  // v3.84 RM: Can't Drop = the complement
+    CHECK(CnFilterNext(CNF_CANT, 0, 1, can, hand) == 2 && CnFilterNext(CNF_CANT, 0, -1, can, hand) == 38 && CnFilterNext(CNF_CANT, 2, -1, can, hand) == 0);  // v3.84 RM: Can't Drop = the complement
     CHECK(CnFilterNext(CNF_CANT, 7, 1, can, hand) == 8 && CnFilterNext(CNF_CANT, 7, -1, can, hand) == 6);
     CHECK(CnFilterNext(CNF_CAN, 5, 1, WT_BIT(5), hand) == 5 && CnFilterNext(CNF_CAN, 5, -1, WT_BIT(5), hand) == 5);  // the only passing item: itself
     CHECK(CnFilterNext(CNF_CAN, 5, 1, 0, hand) == -1 && CnFilterNext(CNF_CANT, 0, -1, WT_ALL(WT_N_ITEMS), hand) == -1);  // none passes (Can't Drop: every item can drop)
@@ -812,8 +813,8 @@ static void TestFilter(void)
     for (i = 0; i < WT_N_ITEMS; ++i) {
         nPass[CNF_ALL] += CnFilterPass(CNF_ALL, i, can, hand), nPass[CNF_CAN] += CnFilterPass(CNF_CAN, i, can, hand), nPass[CNF_CANT] += CnFilterPass(CNF_CANT, i, can, hand);
     }
-    CHECK(nPass[CNF_ALL] == 34 && nPass[CNF_CAN] == 4 && nPass[CNF_CANT] == 30 && nPass[CNF_CAN] + nPass[CNF_CANT] == 34);  // exact complement
-    CHECK(!CnFilterPass(CNF_ALL, -1, can, hand) && !CnFilterPass(CNF_ALL, 34, can, hand));
+    CHECK(nPass[CNF_ALL] == 39 && nPass[CNF_CAN] == 4 && nPass[CNF_CANT] == 35 && nPass[CNF_CAN] + nPass[CNF_CANT] == 39);  // exact complement
+    CHECK(!CnFilterPass(CNF_ALL, -1, can, hand) && !CnFilterPass(CNF_ALL, 39, can, hand));
     CHECK(CnFilterSettle(CNF_ALL, 7, can, hand) == 7 && CnFilterSettle(CNF_CAN, 5, can, hand) == 5 && CnFilterSettle(CNF_CAN, 6, can, hand) == 20);
     CHECK(CnFilterSettle(CNF_CAN, 34 - 1, can, hand) == 33 && CnFilterSettle(CNF_CANT, 1, can, hand) == 2 && CnFilterSettle(CNF_CANT, 3, can, hand) == 3);
     CHECK(CnFilterSettle(CNF_CAN, 6, 0, hand) == 6);  // none passes: the item stays
@@ -876,8 +877,8 @@ static void TestEnemyText(void)
     CHECK(!strcmp(b, "1 item set by hand."));
     CnEnemyLine(34, b, sizeof b);
     CHECK(!strcmp(b, "34 items set by hand.") && strlen(b) <= 52);
-    // the candidates valbox.inc measures cover the same texts (21 names + 18 x 34 forms = 633 <= CN_CAND_MAX)
-    CHECK(WT_N_ENEMIES + short16 * DT_CELLS == 633 && 633 <= 640);
+    // the candidates valbox.inc measures cover the same texts (21 names + 18 x 39 forms = 723 <= CN_CAND_MAX)
+    CHECK(WT_N_ENEMIES + short16 * DT_CELLS == 723 && 723 <= 768);
 }
 static void TestTuning(void)
 {
@@ -1111,8 +1112,10 @@ static void TestItemOrder(void)
     }
 }
 
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     TestItemOrder();
     TestNames();
     TestGroup();

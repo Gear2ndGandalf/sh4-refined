@@ -78,6 +78,7 @@ static int RzGhostsAnyTime(void) { return g_rzGhosts == 1; }
 // the reroll's spread, 1 = the identity, at most WT_SPREAD_MAX), WeaponSpotShare (DESIGN 3: % of the draws at a weapon
 // spot kept to weapons; W-B), Trace (DESIGN 9: per-draw lines at Log level 2), NewGameSeed (0 = a New Game keeps the seed)
 static unsigned g_rzSpread = WT_SPREAD_DEFAULT;
+static RzHersForce g_rzhForceIni;  // v3.105.0 EILEEN WPN: hidden EileenWeaponTest
 static int g_rzSpotShare = 50, g_rzTrace, g_rzNgSeed = 1;
 static long long g_rzNgLast = -1;  // v3.65 RZ365R: the room load (worldvisit.inc's counter) whose New Game seed was rolled
 static int g_rzNgRolls, g_rzRollNows;
@@ -453,6 +454,8 @@ static void RzReadHidden(int start)
     v = RzReadRaw("WeaponSpotShare", b, sizeof b) ? RzIntOfText(b, 0, 100, 50, &bad) : (bad = 0, 50);
     if (bad && start) Log("randomizer: [Randomizer] WeaponSpotShare \"%s\" is not 0 to 100: 50 (the default)", b);
     g_rzSpotShare = v;
+    if (!RzReadRaw("EileenWeaponTest", b, sizeof b)) b[0] = 0;  // v3.105.0 EILEEN WPN: the test key (rzhers_sim.h RzhForceParse)
+    if (!RzhForceParse(b, &g_rzhForceIni) && start) Log("randomizer: [Randomizer] EileenWeaponTest \"%s\" is not item@stage:room:bit: ignored", b);
     v = RzReadRaw("Trace", b, sizeof b) ? RzIntOfText(b, 0, 1, 0, &bad) : (bad = 0, 0);
     if (bad && start) Log("randomizer: [Randomizer] Trace \"%s\" is not 0 or 1: 0", b);
     g_rzTrace = v;
@@ -1057,10 +1060,11 @@ static void RzScanStage(int stage)  // (no word of ours is in the scripts now: R
         const unsigned p = v ? p1 : p0;
         int m;
         g_rzScanKeyed = 1;  // v3.69 P4: the keyed weapon spots too (pooled only in Weapon Limits Off)
+        g_rzScanHers = 1;  // v3.105.0 EILEEN WPN: her spots too (pooled only while hers are in)
         RzScanScript(RzWindow(), p, &g_rzScan[v]);
-        g_rzScanKeyed = 0;
+        g_rzScanKeyed = 0, g_rzScanHers = 0;
         m = RzStockMatch(stage, v, p, &g_rzScan[v]);
-        g_rzVisitOk[v] = m == 1 || (m < 0 && !(g_rzScan[v].n - g_rzScan[v].nKeyed) && !g_rzScan[v].bad);  // (not in the table: fine without pickups)
+        g_rzVisitOk[v] = m == 1 || (m < 0 && !(g_rzScan[v].n - g_rzScan[v].nKeyed - g_rzScan[v].nHers) && !g_rzScan[v].bad);  // (not in the table: fine without pickups)
         if (!g_rzVisitOk[v] && !g_rzBadSaid[stage][v]++)
             LogAnomaly("randomizer", "stage %d visit %d: the script at %08X is not the stock one (%d plain pickup(s), %d weapon "
                        "spot(s)%s): its pickups are left alone", stage, v, p, g_rzScan[v].nPlain, g_rzScan[v].nWeapon,
@@ -1087,10 +1091,11 @@ static unsigned RzRoomK(int byRoom, int stage, int room)
 {
     return WtRerollK(byRoom, stage, room, RzVisitSalt(stage, room));
 }
+#include "rzhers.inc"  // v3.105.0 EILEEN WPN: Playable Eileen's five weapons (the exports, the models, their part of the plan)
 static int RzRoomShares(void *ctx, int stage, int room, unsigned *out)  // RzRoomSharesFn: 1 = out holds the room's shares
 {
     const RzRoomCtx *c = (const RzRoomCtx *)ctx;
-    return !(WtPlanShares(WT_ITEMS, c->E, RzRoomK(c->byRoom, stage, room), out) & WTP_EMPTY);
+    return !(RzhPlanShares(c->E, RzRoomK(c->byRoom, stage, room), out) & WTP_EMPTY) || RzhAny(out);  // v3.105.0 EILEEN WPN: (was WtPlanShares)
 }
 // the shares a room drew with (the room line, the session's histogram): NULL = nothing on
 static const unsigned *RzSharesOfRoom(int stage, int room, unsigned *buf)
@@ -1172,7 +1177,9 @@ static void RzPlanNow(int stage, int mode)
     RzRefinedHookNow();
     RzItemMaskWhyL(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut, RzPipeOk(), in.limitsOff, PsHookBitsL(in.limitsOff));  // v3.67 WP367: + the Steel Pipe guard  // v3.69 P4: + Weapon Limits
     in.E = E;
-    flags = WtPlanShares(WT_ITEMS, E, RzRoomK(byRoom, stage, 0), g_rzShares);
+    RzhPlanIn(&in, stage, mode), E = in.E;  // v3.105.0 EILEEN WPN: hers, when they are in
+    flags = RzhPlanShares(E, RzRoomK(byRoom, stage, 0), g_rzShares);
+    in.hersE = g_rzShares;
     g_rzPlanFlags = flags;
     g_rzSharesOn = !(flags & WTP_EMPTY);
     in.e = g_rzSharesOn ? g_rzShares : NULL;
@@ -1193,7 +1200,7 @@ static void RzPlanNow(int stage, int mode)
     if (g_rzPlanSaid && key == g_rzPlanKey) return;
     g_rzPlanKey = key, g_rzPlanSaid = 1;
     for (v = 0; v < 1 + g_rzScanHas1; ++v)
-        if (g_rzVisitOk[v]) RzPlanLog(stage, v, mode, reroll);
+        if (g_rzVisitOk[v]) RzPlanLog(stage, v, mode, reroll), RzhPlanLog(stage, v, &g_rzScan[v], &g_rzStat[v]);  // v3.105.0 EILEEN WPN
 }
 // v3.65 RZ365B: the Item Types rows' eligible mask now (v365_iface.h; W-R's WtGreyWhy asks it on the Options thread, which
 // is the game's own menu loop: no room is being built meanwhile). At the title (engine mode != 6): never placeable only. In a
@@ -1204,6 +1211,7 @@ static void RzMenuItemMask(WtMask *E, unsigned char *why)
     const int inGame = RzInGameNow();
     const int worldOn = inGame && RzGetItems() == RZP_WORLD && g_rzScanStage >= 0 && g_rzScanMask != 0;
     RzItemMaskWhyL(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut(), !inGame || RzPipeOk(), RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.67 WP367  // v3.69 P4
+    RzhMenuMask(E, why, inGame, g_rzScanStage, worldOn);  // v3.105.0 EILEEN WPN
 }
 
 // every item's pickup model must be resident: item_model.bin (0xF000F003; items 1-4, 8-0x0B) and wp_model.bin
@@ -1260,7 +1268,7 @@ static const char *RzLoadWeaponFiles(int item, int *kb)
 // the dll; one per (record, script). 0 = none could be made
 static RzKeyedCp g_rzKcp[RZ_KCP_N];  // v3.69 fix 2 (WL-P2-001): rando_sim.h (512 entries, was 24)
 static int g_rzKcpN, g_rzKcpFullSaid;
-static unsigned RzKeyedCopyFor(unsigned stockRec, unsigned script)
+static unsigned RzKeyedCopyFor(unsigned stockRec, unsigned script, int hers)  // v3.105.0 EILEEN WPN: hers = one of her spots (no condition)
 {
     int i;
     unsigned a;
@@ -1274,7 +1282,8 @@ static unsigned RzKeyedCopyFor(unsigned stockRec, unsigned script)
     }
     if (stockRec < RZ_DATA_LO || stockRec >= RZ_SCRIPT_HI) return 0;
     __try {
-        RzKeyedCopyWords((const unsigned *)(ULONG_PTR)stockRec, script, g_rzKcp[g_rzKcpN].w);
+        if (hers) RzHersCopyWords((const unsigned *)(ULONG_PTR)stockRec, script, g_rzKcp[g_rzKcpN].w);  // v3.105.0 EILEEN WPN
+        else RzKeyedCopyWords((const unsigned *)(ULONG_PTR)stockRec, script, g_rzKcp[g_rzKcpN].w);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -1452,6 +1461,7 @@ static void RzBeforeScriptC(int room, int d)
     ++g_rzLoads;
     if (!g_rzFirstSaid++)
         Log("randomizer: the first room load through 004F0AF8 (stage %d room %d): Items %s", stage, room, RzModeName(mode));
+    RzhRoom(mode > RZI_OFF && mode < RZI_N && stage >= 0 && stage < RZ_STAGES && RzModelsListed(stage), &g_rzhNow);  // v3.105.0 EILEEN WPN
     if (stage < 0 || stage >= RZ_STAGES || room <= 0 || room >= RZ_ROOMS) return;
     rk = WvRoomCount(stage, room);  // v3.56 RI356: worldvisit.inc counted this room load (EnmWrap, first): never a load
     if (mode <= RZI_OFF || mode >= RZI_N) return;
@@ -1492,7 +1502,7 @@ static void RzBeforeScriptC(int room, int d)
         if (RzLimitsOff() && now != s->item && RzIsHenryWeapon(now) && !RzSlotTakenAt(stage, s)) {  // v3.69 P4: Weapon Limits Off
             int kb = 0;
             const char *why = g_rzWt.m57[now] ? NULL : RzLoadWeaponFiles(now, &kb);
-            if (!why && s->kind == RZK_KEYED && !(keyedRec = RzKeyedCopyFor(s->rec, g_rzRec[visit][i]))) why = "no record copy could be made";
+            if (!why && s->kind == RZK_KEYED && !(keyedRec = RzKeyedCopyFor(s->rec, g_rzRec[visit][i], 0))) why = "no record copy could be made";
             if (why) {  // refused: the slot keeps its stock item and record
                 ++g_wlRefused;
                 if (LogQuota(&g_wlQuota, 300))
@@ -1511,13 +1521,24 @@ static void RzBeforeScriptC(int room, int d)
                 }
             }
         }
+        if (s->kind == RZK_HERS && g_rzRec[visit][i] && !RzSlotTakenAt(stage, s) &&  // v3.105.0 EILEEN WPN: one of her spots: its record copy
+            !(keyedRec = RzKeyedCopyFor(s->rec, g_rzRec[visit][i], 1))) {
+            ++g_rzhRefused;
+            if (LogQuota(&g_rzhQuota, 200)) Log("eileen's weapons: %d:%02d bit %d keeps %s: no record copy could be made", stage, room, s->taken, RzItemName(s->item));
+            now = g_rzOut[visit][i] = s->item, g_rzRec[visit][i] = 0;
+        }
+        if (WtIsHers(now) && (s->kind != RZK_HERS || keyedRec) && !RzSlotTakenAt(stage, s)) {  // v3.105.0 EILEEN WPN: (the model is resident: RzhRoom)
+            ++g_rzhPlaced[now - 0x80];
+            if (LogQuota(&g_rzhQuota, 200)) Log("eileen's weapons: %s lies at %d:%02d bit %d (stock %s)", RzItemName(now), stage, room, s->taken, RzItemName(s->item));
+        }
         // v3.69 fix 2 (audit D1): a keyed slot without a record copy keeps its stock item and record (a plan word that is no weapon, or a refused
         // copy); it is "kept", not another mod's word (no false ANOMALY), and the bathroom's item below is the stock pipe
         if (s->kind == RZK_KEYED && now != s->item && !keyedRec) now = g_rzOut[visit][i] = s->item, g_rzRec[visit][i] = 0;
         if (RzIsBathSlot(stage, s) && !RzSlotTakenAt(stage, s)) g_rzBathItem = now;
-        weapons += RzIsHenryWeapon(now);
+        weapons += RzIsHenryWeapon(now) || WtIsHers(now);  // v3.105.0 EILEEN WPN
         for (k = 0; k < WT_N_ITEMS; ++k)  // v3.65 RZ365B: the eligible weapons some pooled slot here can take ("fit")
-            fitAny[k] |= (kWtItems[k].flags & WTF_WEAPON) && g_rzWtOn && RzWeaponFits(&g_rzWt, kWtItems[k].item, s->kind == RZK_WEAPON);
+            fitAny[k] |= (kWtItems[k].flags & WTF_WEAPON) && g_rzWtOn &&
+                         (RzWeaponFits(&g_rzWt, kWtItems[k].item, s->kind == RZK_HERS ? 3 : s->kind == RZK_WEAPON) || RzhFits(&g_rzWt, kWtItems[k].item, s->kind));  // v3.105.0
         if (!RzSlotTakenAt(stage, s)) {  // v3.65 RZ365B: the histogram (a taken slot draws nothing)
             ++g_rzHistSlots;
             g_rzHistLegacy += g_rzLegacyNow;
@@ -1525,13 +1546,13 @@ static void RzBeforeScriptC(int room, int d)
             else ++g_rzHistEmpty;
             for (k = 0; e && k < WT_N_ITEMS; ++k) g_rzHistShare[k] += e[k];
         }
-        if (now != s->item) {
+        if (now != s->item || keyedRec) {  // v3.105.0 EILEEN WPN: (hers back at her own spot: the record copy alone changes)
             const int n0 = d >= 0 && d < RZ_DEPTH ? g_rzStack.n[d] : 0;
             // a weapon spot: its record word first (the item word only with it), so a pickup never offers one thing and
             // shows another; a plain spot has no record word (its item's default script follows the item word)
             if (s->kind == RZK_WEAPON && g_rzRec[visit][i] != s->rec && !RzAddPatch(d, s->recVa, s->rec, g_rzRec[visit][i])) {
                 ++other;
-            } else if (s->kind == RZK_KEYED && !RzAddPatch(d, s->recVa, s->rec, keyedRec)) {  // v3.69 P4 (fix 2: keyedRec is set here)
+            } else if ((s->kind == RZK_KEYED || s->kind == RZK_HERS) && !RzAddPatch(d, s->recVa, s->rec, keyedRec)) {  // v3.69 P4 (fix 2: keyedRec is set here)
                 ++other;
                 if (RzIsBathSlot(stage, s) && !RzSlotTakenAt(stage, s)) g_rzBathItem = s->item;  // v3.69 fix 2: the slot kept its stock pipe
             } else if (!RzAddPatch(d, s->va, s->item, (unsigned)now)) {
@@ -1695,6 +1716,7 @@ static void RzInit(void)  // gameplay.inc GameplayInstall (before the Options ta
 static void RzSessionLine(void)  // loghealth.inc LhSessionEndC (the session summary)
 {
     RzLimitsSessionLine();  // v3.69 P4
+    RzhSessionLine();  // v3.105.0 EILEEN WPN
     char h[900], a[16], b[16];
     unsigned long long sum = 0;
     unsigned char picked[WT_N_ITEMS];

@@ -268,6 +268,10 @@ static const char *DropItemName(int item)
                                           "Putter", "Broken Putter", "Wine Bottle", "Broken Wine Bottle", "Spade",
                                           "Rusty Axe", "Pickaxe of Despair", "Stun Gun", "Bug Spray", "Torch", "Chainsaw" };
     if (item >= 0x10 && item <= 0x35) return kW[item - 0x10];  // v3.65 RZ365D
+    if (item >= 0x80 && item < 0x85) {  // v3.105.0 EILEEN WPN
+        static const char *const kE[5] = { "Eileen's Bag", "Submachine Gun", "Nightstick", "Riding Crop", "Chain" };
+        return kE[item - 0x80];
+    }
     switch (item) {
     case 0x01: return "Pistol Bullets";
     case 0x02: return "Revolver Bullets";
@@ -941,7 +945,7 @@ static unsigned DropWtD(int g)
 {
     unsigned d = 0;
     int i;
-    for (i = 0; i < WT_N_SUPPLY; ++i)
+    for (i = 0; i < WT_N_HENRY; ++i)  // v3.105.0 EILEEN WPN
         if (kWtSupply[i].drop == g) d += kWtDefSupply[i];
     return d;
 }
@@ -962,6 +966,7 @@ static WtMask DropMaskOfL(int inGame, int ownedGuns, WtMask ownedW, WtMask resid
     WtMask E = WT_ALL(WT_N_SUPPLY);
     const WtMask weapons = WtMaskWeapons();
     if (why) memset(why, 0, WT_N_MAX);
+    WtMaskOut(&E, why, WT_N_SUPPLY, WT_HERS_MASK, WTW_EILEEN);  // v3.105.0 EILEEN WPN: (DropHersMask puts them in)
     WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDropL(off, hookBits) & WtMaskNoTextL(off, hookBits), WTW_NO_TEXT);  // v3.67 WP367
     WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDropL(off, hookBits) | noScript, WTW_NEVER_DROPS);                   // v3.67 WP367: + noScript
     if (!inGame) return E;
@@ -1677,6 +1682,18 @@ static int DropWeaponWanted(int item)
 // At the title only "never drops". The page itself greys with Supply Drops Off (W-A's DEPS). The answer is kept 100 ms
 // (the rows ask it many times a frame; the residency lookups are game calls), per in-game state.
 // v3.67 WP367: + the hook's unanswered weapons (no script) and the Steel Pipe guard (RzPipeOk: story flag 0x5EB)
+// v3.105.0 EILEEN WPN: hers among the drops: while they are to be found and their model (eil_arms.bin, resident with her mod) is loaded. Nothing is
+// loaded for them. With Items Off they do not drop (the user: without the randomizer they stay in the game's own places)
+static void DropHersMask(WtMask *E, unsigned char *why, int inGame)
+{
+    unsigned find, gone = 0;
+    const int here = RzhAsk(&find);
+    int k;
+    for (k = 0; k < WT_N_HERS; ++k)
+        if (inGame && (find >> k & 1u) && !DropModelResident(0x80 + k)) gone |= 1u << k;
+    WtHersMask(E, why, inGame, here && WtWpnIn(PsHookBits(), 0x80), RzGameMode(), find, 0, gone);
+    if (here && RzItemsMode() == RZI_OFF) WtMaskOut(E, why, WT_N_SUPPLY, WT_HERS_MASK, WTW_ITEMS_OFF);
+}
 static void DropMenuMask(WtMask *E, unsigned char *why)
 {
     static DWORD s_at;
@@ -1694,6 +1711,7 @@ static void DropMenuMask(WtMask *E, unsigned char *why)
             resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBitsL(RzLimitsOff())) & ~noScript & ~owned);  // v3.69 P4
         }
         s_E = DropMaskOfL(inGame, guns, owned, resident, out, noScript, pipeOk, s_why, RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.69 P4
+        DropHersMask(&s_E, s_why, inGame);  // v3.105.0 EILEEN WPN
         s_have = 1, s_inGame = inGame, s_at = now;
     }
     *E = s_E;
@@ -1741,6 +1759,13 @@ static int DropSupplyDecide(int level, int cls, const DtTable *tb, int row, unsi
         const int out = RzWeaponsOut();
         in.elig = DropEligOfL(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBitsL(RzLimitsOff())) & ~noScript & ~ownedW),
                               out, noScript, RzPipeOk(), RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.67 WP367: + no script, the Steel Pipe guard  // v3.69 P4: Weapon Limits
+        if (s[WT_N_HENRY] | s[WT_N_HENRY + 1] | s[WT_N_HENRY + 2] | s[WT_N_HENRY + 3] | s[WT_N_HENRY + 4]) {  // v3.105.0 EILEEN WPN
+            WtMask h = 0;
+            int k;
+            DropHersMask(&h, NULL, 1);
+            for (k = WT_N_HENRY; k < WT_N_SUPPLY; ++k)
+                if (s[k] && (h >> k & 1u) && !(ownedW >> k & 1u)) in.elig |= WT_BIT(k);
+        }
         if (here) {  // (said only for a weapon with a share: the others could never be drawn anyway)
             static volatile LONG s_qh;
             char nb[200];

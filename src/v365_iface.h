@@ -34,6 +34,7 @@
 // --- for the plans (W-B RzPlanNow, W-C RmFillIn / GcPlan / RmCopyPick, W-D DropDecideClass); safe from the game thread
 static int WtPlanShares(int list, WtMask E, unsigned rerollK, unsigned *out);  // out[WT_N_MAX]; WTP_* flags
 static int WtGetEffective(int list, WtMask E, unsigned *out);  // out[WT_N_MAX] = WtEffective(stored s, E); returns the count on
+static int RzhDropsNow(void);              // v3.105.0 EILEEN WPN (rzhers.inc): 1 = her five weapons are among the drops: she is played and Items is on
 static int WtSupplyShares(unsigned *out);  // out[WT_N_SUPPLY] = the stored Supply s (no reroll); WTP_LEGACY / WTP_TILT
 static int RzRerollNow(void);  // the Reroll setting now: RZR_ROOM 0 / RZR_WORLD 1 / RZR_OFF 2
 static unsigned RzVisitSalt(int stage, int room);  // v3.64 (randomizer.inc:56), unchanged; Off -> 0 (W-R)

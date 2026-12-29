@@ -2,6 +2,7 @@
 // T1' tilt at the defaults, the retired v3.64 draw and the read rules ("everyone still on old defaults": an old shipped default reads as the
 // new default, a hand-set value stays, nothing is written). Build and run: test\build_rcread_test.cmd. Model: dtmigrate_test.c.
 #define _CRT_SECURE_NO_WARNINGS
+#define WT_CONST  // v3.105.0 EILEEN WPN: hersout.h (before weights_sim.h)
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -24,8 +25,10 @@ static int Reparse(const unsigned *v, unsigned *out, WtParseInfo *info)
     buf[len] = 0;
     return WtParse(WT_SUPPLY, buf, len + 1, out, info);
 }
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     static const char *const kM[] = { "SilverAmmo", "Medallion", "Sword" }, *const kL[] = { "Pickaxe", "Ampoule", "Spade", "Revolver", "Axe" },
                              *const kR[] = { "Driver", "Iron3", "Bat", "Wood3", "Iron4", "Iron7", "Iron8", "SandWedge", "PitchingWedge", "Candle" },
                              *const kU[] = { "StunGun", "Iron5", "Putter", "Iron6", "Kit", "Torch", "Iron9", "Pistol", "BugSpray", "Chainsaw", "RevolverAmmo" };
@@ -41,13 +44,13 @@ int main(void)
     for (i = 0; i < 5; ++i) ok &= kWtItems[Key(kL[i])].drop == WTD_LEGENDARY;
     for (i = 0; i < 10; ++i) ok &= kWtItems[Key(kR[i])].drop == WTD_RARE;
     for (i = 0; i < 11; ++i) ok &= kWtItems[Key(kU[i])].drop == WTD_UNCOMMON;
-    for (i = 0, k = 0; i < WT_N_ITEMS; ++i) k += kWtItems[i].drop == WTD_COMMON, ok &= kWtItems[i].drop != WTD_WEAPON;
+    for (i = 0, k = 0; i < WT_N_HENRY; ++i) k += kWtItems[i].drop == WTD_COMMON, ok &= kWtItems[i].drop != WTD_WEAPON;
     Say("classes (v3.85 CAL, PLAN_385 answer 9): Mythic 3; Legendary Pickaxe / Ampoule / Spade / Revolver / Axe; Rare 10 (nine weapons + Candle); Uncommon 11; Common the other 5; none By Share", ok && k == 5);
     // ---- the shares
     for (i = 0, k = 0; i < WT_N_SUPPLY; ++i) k += (int)kWtDefSupply[i];
     ok = k == 10000 && kWtDefSupply[Key("Drink")] == 918 && kWtDefSupply[Key("PistolAmmo")] == 918 && kWtDefSupply[Key("RevolverAmmo")] == 679 &&
          kWtDefSupply[Key("Kit")] == 679 && kWtDefSupply[Key("Candle")] == 2349 && kWtDefSupply[Key("Ampoule")] == 2469 && kWtDefSupply[Key("Medallion")] == 496;
-    for (i = 0; i < WT_N_SUPPLY; ++i)
+    for (i = 0; i < WT_N_HENRY; ++i)
         ok &= !(kWtItems[i].flags & WTF_WEAPON) || kWtDefSupply[i] == 20u;  // every weapon 20 (the supplies are pinned above)
     Say("shares (v3.85 CAL2): sum 10000, every weapon 20; Drink / Pistol Bullets 918, Kit / Revolver Bullets 679, Ampoule 2469, Candle 2349, Silver Bullets / Medallion / Sword 496 (weapons = 5 % of the drops made)", ok);
     // ---- T1' at the defaults: every class mass = its chance; the per-item order on a weak enemy; weapons 4.5 .. 5.5 %; rows 25 %

@@ -464,12 +464,13 @@ static unsigned RzSeedRoll(unsigned a, unsigned b, unsigned c)
 #define RZ_ITEM_CANDLE 4
 #define RZ_ITEM_SWORD 5
 #define RZ_ITEM_MEDALLION 8
-#define RZ_ITEM_N 0x36  // item ids 0..0x35 (the consumables and Henry's weapons)
+#include "weights_sim.h"  // v3.105.0 EILEEN WPN: (moved up: WtWpnBit, WT_N_HENRY)
+#define RZ_ITEM_N 0x85  // item ids 0..0x35 (the consumables and Henry's weapons)  // v3.105.0 EILEEN WPN: + Eileen's 0x80..0x84 (was 0x36)
 static int RzIsSpecial(int item) { return item == RZ_ITEM_CANDLE || item == RZ_ITEM_SWORD || item == RZ_ITEM_MEDALLION; }
 static int RzIsRoom302(int stage) { return stage == 1 || stage == 0x0A; }
 static int RzIsConsumable(int item) { return item >= 1 && item <= 0x0B && item != 6 && item != 7; }
 // Henry's usable weapons: 0x10 .. 0x35 without the broken golf clubs (0x16 .. 0x2C even) and the Broken Wine Bottle
-// 0x2E (Eileen's 0x80 .. 0x84 are never in the pool)
+// 0x2E (Eileen's 0x80 .. 0x84: weights_sim.h WtIsHers; v3.105.0 EILEEN WPN: their own part of the plan, RzPlanHers)
 static int RzIsHenryWeapon(int item)
 {
     if (item < 0x10 || item > 0x35 || item == 0x2E) return 0;
@@ -494,6 +495,10 @@ static const char *RzItemName(int item)  // as drops.inc DropItemName; + the wea
     case 0x09: return "Nutrition Drink";
     case 0x0A: return "Ampoule";
     case 0x0B: return "Portable Medical Kit";
+    }
+    if (WtIsHers(item)) {  // v3.105.0 EILEEN WPN (items_table.inc's names)
+        static const char *const kE[WT_N_HERS] = { "Eileen's Bag", "Submachine Gun", "Nightstick", "Riding Crop", "Chain" };
+        return kE[item - 0x80];
     }
     return item >= 0x10 && item <= 0x35 ? kW[item - 0x10] : "?";
 }
@@ -643,13 +648,23 @@ static int RzHookAnswers(const RzWin *w, unsigned *out)
         if (RzHookScriptOk(w, kRzHookScripts[k].item, kRzHookScripts[k].script)) out[kRzHookScripts[k].item] = kRzHookScripts[k].script, ++n;
     return n;
 }
+// v3.105.0 EILEEN WPN: hers: the table has no row for any of the five; each has its own stock bank-1 script (checked as the five above)
+static const RzHookScript kRzHersScripts[WT_N_HERS] = {
+    { 0x80, 0x626700u }, { 0x81, 0x6198A8u }, { 0x82, 0x6197E8u }, { 0x83, 0x6198E8u }, { 0x84, 0x619828u } };
+static int RzHersAnswers(const RzWin *w, unsigned *out)  // adds hers to out[RZ_ITEM_N]; returns how many checked out
+{
+    int k, n = 0;
+    for (k = 0; k < WT_N_HERS; ++k)
+        if (RzHookScriptOk(w, kRzHersScripts[k].item, kRzHersScripts[k].script)) out[kRzHersScripts[k].item] = kRzHersScripts[k].script, ++n;
+    return n;
+}
 // the answered weapons as bits (item - 0x10), weights_sim.h WtMaskNoScript's input; answers NULL = no hook (0)
 static unsigned long long RzHookBits(const unsigned *answers)
 {
     unsigned long long b = 0;
     int i;
     for (i = 0x10; answers && i < RZ_ITEM_N; ++i)
-        if (answers[i]) b |= 1ull << (i - 0x10);
+        if (answers[i] && WtWpnBit(i) >= 0) b |= 1ull << WtWpnBit(i);  // v3.105.0 EILEEN WPN: (the bit's one rule)
     return b;
 }
 // the weapons a spot may take: m57 = its model is in wp_model.bin (resident in every world with pickups), def = a
@@ -677,6 +692,8 @@ static void RzWeaponsInit(const RzWin *w, RzWeapons *t)
     int i;
     memset(t, 0, sizeof *t);
     for (i = 0; i < RZ_ITEM_N; ++i) t->mfile[i] = -1;
+    for (i = 1; i <= 0x0B; ++i)  // v3.105.0 EILEEN WPN: the script word of a record copy at one of her spots
+        if (RzIsConsumable(i)) t->script[i] = RzDefaultScriptVa(w, i);
     for (i = 0x10; i <= 0x35; ++i) {
         if (!RzIsHenryWeapon(i)) continue;
         t->m57[i] = RzModelFile(w, i) == 0x57;
@@ -693,6 +710,7 @@ static void RzWeaponsSetHook(RzWeapons *t, const unsigned *answers)
     for (i = 0; i < RZ_ITEM_N; ++i) {
         t->hook[i] = (unsigned char)(answers && RzIsHenryWeapon(i) && answers[i] != 0);
         if (t->hook[i] && !t->script[i]) t->script[i] = answers[i];  // v3.69 P4: the keyed copies' script word
+        if (WtIsHers(i)) t->hook[i] = (unsigned char)(answers && answers[i]), t->script[i] = answers ? answers[i] : 0;  // v3.105.0 EILEEN WPN
     }
 }
 // a weapon may lie at a spot: plain (no record word) needs its default script, a weapon spot a default script or a record
@@ -706,6 +724,8 @@ static int RzWeaponFits(const RzWeapons *t, int item, int weaponSpot)
 // randomizer.inc RzLoadWeaponFiles) and a keyed spot takes any weapon with a pickup script (the record copy carries it).
 static int RzWeaponFitsL(const RzWeapons *t, int item, int spot, int off)
 {
+    if (spot == 3)  // v3.105.0 EILEEN WPN: one of her spots (RZK_HERS): a record copy with the weapon's own script
+        return RzIsHenryWeapon(item) && t->script[item] && (t->m57[item] || (off && t->mfile[item] >= 0));
     if (!off) return spot < 2 && RzWeaponFits(t, item, spot);
     if (!RzIsHenryWeapon(item) || !(t->m57[item] || t->mfile[item] >= 0)) return 0;
     return t->def[item] || t->hook[item] || (spot == 1 && t->rec[item]) || (spot == 2 && t->script[item]);
@@ -720,7 +740,10 @@ static int RzWeaponFitsV364(const RzWeapons *t, int item, int weaponSpot)
 #define RZ_VMAX 64    // pickups in the pool of one script (stock: 20 plain + 7 weapon spots at most)
 #define RZ_ROOMS 256
 #define RZ_GUARD 400000
-enum { RZK_PLAIN, RZK_WEAPON, RZK_KEYED };  // v3.69 P4: RZK_KEYED = a weapon spot with a story key (Weapon Limits Off only)
+enum { RZK_PLAIN, RZK_WEAPON, RZK_KEYED, RZK_HERS };  // v3.105.0 EILEEN WPN: + RZK_HERS: a stock spot of one of Eileen's weapons
+typedef char RzkHersFits[RZK_HERS == 3 ? 1 : -1];
+static int g_rzScanHers;  // v3.105.0 EILEEN WPN: 1 = RzScanRoom also records her spots (nHers); 0 = v3.104.0's scan
+// v3.69 P4: RZK_KEYED = a weapon spot with a story key (Weapon Limits Off only)
 static int g_rzScanKeyed;  // v3.69 P4: 1 = RzScanRoom also records the keyed spots (after the others in s[], in nKeyed); 0 = the stock scan
 // va = the item word; recVa / rec = the record word and its stock value (weapon spots; 0 for plain)
 typedef struct { unsigned va, recVa, rec; unsigned short room, n, taken; unsigned char item, kind; } RzSlot;
@@ -728,6 +751,7 @@ typedef struct {
     int n, nPlain, nWeapon, nKeyed, overflow, kind4, rooms, bad;  // bad: a read outside the window, a room >= 256, the guard
     unsigned roomStart[RZ_ROOMS];         // gRoomScripts' value for the room (0 = none): the word after its tag 0
     RzSlot s[RZ_VMAX];
+    int nHers;  // v3.105.0 EILEEN WPN
 } RzScan;
 typedef struct {
     int kind, funcs, writes, recWrites, rec20;
@@ -757,6 +781,64 @@ static int RzKeyedRecord(const RzWin *w, unsigned rec, int item)
         if (!RzRd(w, rec + 4u * (unsigned)i, &v[i])) return 0;
     if (v[2] != 0x4CD5D0u || v[3] != 0x4CD680u || v[4] || v[5] || v[6] || v[8] || v[9] || v[10] || v[1] == 0x4E0B70u) return 0;
     return RzGivesScript(w, v[7], item);
+}
+// v3.105.0 EILEEN WPN: a record of one of her stock spots: the stock functions, a key or none, no condition or the gun's (0x4E6D00: a best
+// score of 90), and her stock-shaped script. The chain's spot has no item word (its look is an object of its own, 0x4E0A40): never one.
+#define RZ_HERS_COND 0x4E6D00u
+static int RzHersRecord(const RzWin *w, unsigned rec, int item)
+{
+    unsigned v[11];
+    int i;
+    for (i = 0; i < 11; ++i)
+        if (!RzRd(w, rec + 4u * (unsigned)i, &v[i])) return 0;
+    if (v[2] != 0x4CD5D0u || v[3] != 0x4CD680u || v[4] || v[5] || v[6] || v[8] || v[9] || v[10] || (v[1] && v[1] != RZ_HERS_COND)) return 0;
+    return WtIsHers(item) && RzStdScript(w, v[7], item);
+}
+// the copy the randomizer lays there: the key and the functions stay, the script word is the item's; no condition (with it the thing
+// would stay hidden without the score)
+static void RzHersCopyWords(const unsigned *stock, unsigned script, unsigned *out)
+{
+    int i;
+    for (i = 0; i < 11; ++i) out[i] = stock[i];
+    out[1] = 0, out[7] = script;
+}
+// her models: eil_arms.bin (file 0x5A) holds all five and is resident in every world while Playable Eileen is on; the item table 0x62D5E0
+// names it for the gun and the crop only. The other three rows as they are in the stock exe and as ours. 0 = not one row of the item with
+// exactly these two words (then the rows are left alone)
+#define RZ_HERS_FILE 0xF000F05Au
+#define RZ_HERS_PROBE 0xF006F05Au
+#define RZ_HERS_ROWS 3
+typedef struct { unsigned char item; unsigned model, tex, newModel, newTex; } RzHersRow;
+static const RzHersRow kRzHersRows[RZ_HERS_ROWS] = {
+    { 0x80, 0xF002F144u, 0xF003F144u, 0xF006F05Au, 0xF001F05Au },
+    { 0x82, 0xF006F19Au, 0xF007F19Au, 0xF009F05Au, 0xF004F05Au },
+    { 0x84, 0xF00BF0B6u, 0xF002F0B6u, 0xF008F05Au, 0xF003F05Au } };
+static unsigned RzHersRowVa(const RzWin *w, int item, unsigned model, unsigned tex)
+{
+    unsigned va = 0, m, t, it;
+    int i, n = 0;
+    for (i = 0; i < 153; ++i) {
+        const unsigned p = 0x62D5E0u + 12u * (unsigned)i;
+        if (!RzRd(w, p + 8u, &it) || it != (unsigned)item) continue;
+        ++n;
+        if (RzRd(w, p, &m) && RzRd(w, p + 4u, &t) && m == model && t == tex) va = p;
+    }
+    return n == 1 ? va : 0;
+}
+// the chain's own spot (3:23): its question's record has no condition, for the stock game knows one chain only; found elsewhere, the spot would
+// go on asking although nothing hangs there. The game's own test "never taken" (0x4E0A20: the glow at that place uses it) goes into the
+// condition word: in the stock game that changes nothing. Returns the word's address when the record is the stock one with `now` in it, else 0
+#define RZ_CHAIN_REC 0x6225D8u
+#define RZ_CHAIN_COND 0x4E0A20u
+#define RZ_CHAIN_CODE 0x00008468u  // its first four bytes: push 84h
+static unsigned RzChainCondVa(const RzWin *w, unsigned now)
+{
+    unsigned v[11];
+    int i;
+    for (i = 0; i < 11; ++i)
+        if (!RzRd(w, RZ_CHAIN_REC + 4u * (unsigned)i, &v[i])) return 0;
+    if (v[0] || v[1] != now || v[2] != 0x4CD5D0u || v[3] != 0x4CD680u || v[4] || v[5] || v[6] || v[7] != 0x619828u || v[8] || v[9] || v[10]) return 0;
+    return RZ_CHAIN_REC + 4u;
 }
 // the keyed copy of a record: the stock words with the script word (7) replaced (key, condition, functions kept: the story
 // key still fires). out[11].
@@ -799,6 +881,9 @@ static void RzObjFlush(const RzWin *w, const RzObj *o, int room, int n, RzScan *
     else if (g_rzScanKeyed && o->kind == 4 && !o->funcs && !o->model && !o->tex && o->writes == 1 && o->recWrites == 1 && !o->rec20 &&
              RzIsHenryWeapon((int)o->item) && RzKeyedRecord(w, o->record, (int)o->item))
         kind = RZK_KEYED;  // v3.69 P4
+    else if (g_rzScanHers && o->kind == 4 && !o->funcs && !o->model && !o->tex && o->writes == 1 && o->recWrites == 1 && !o->rec20 &&
+             RzHersRecord(w, o->record, (int)o->item))
+        kind = RZK_HERS;  // v3.105.0 EILEEN WPN
     if (kind < 0) return;
     if (out->n >= RZ_VMAX) {
         out->overflow = 1;
@@ -809,7 +894,8 @@ static void RzObjFlush(const RzWin *w, const RzObj *o, int room, int n, RzScan *
         s->va = o->itemVa, s->room = (unsigned short)room, s->n = (unsigned short)n, s->taken = (unsigned short)o->taken;
         s->item = (unsigned char)o->item, s->kind = (unsigned char)kind;
         s->recVa = kind != RZK_PLAIN ? o->recVa : 0, s->rec = kind != RZK_PLAIN ? o->record : 0;
-        if (kind == RZK_KEYED) ++out->nKeyed;
+        if (kind == RZK_HERS) ++out->nHers;  // v3.105.0 EILEEN WPN
+        else if (kind == RZK_KEYED) ++out->nKeyed;
         else if (kind == RZK_WEAPON) ++out->nWeapon;
         else ++out->nPlain;
     }
@@ -945,7 +1031,6 @@ static int RzStockMatch(int stage, int visit, unsigned script, const RzScan *sc)
 // exactly L_items, All Worlds, no reroll scaling, weapons not out (WtLegacyItems, W-R's WTP_LEGACY): then v3.64's Random
 // loop runs verbatim (RzPlanLegacy). Everything else is the weighted draw (RzPlanWeighted): per pooled slot the effective
 // (rerolled) shares e restricted to E (the stage's eligible entries) and to what fits this slot, WtPick on the slot's key.
-#include "weights_sim.h"
 // the Items modes the plan reads (W-R's RZI_OFF / RZI_WORLD / RZI_ALL; v3.64's Off / Shuffle / Random: the same numbers)
 #define RZP_WORLD 1           // Same World
 #define RZP_ALL WT_RZI_ALL    // All Worlds (2)
@@ -983,6 +1068,11 @@ typedef struct {
     // v3.69 P4
     int limitsOff;                  // [Randomizer] WeaponLimits Off: keyed spots pooled, every weapon that can be made to work, no legacy draw
     int pipeClear;                  // story flag 0x5EB is clear (the bathroom pipe not taken): its slot is pooled and its weapon reserved
+    // v3.105.0 EILEEN WPN (all 0 = hers are out: v3.104.0's plan)
+    int hersOn;                     // hers are in the pool: her stock spots too. E's bits 34..38 = to be found now (WtHersMask)
+    unsigned hersShare;             // bits 0..4: the player's share is above 0 (0 % = neither drawn nor promised)
+    const unsigned *hersE;          // [WT_N_ITEMS]: hers at 34..38 on Henry's scale (WtHersScale); By Room: roomShares fills them
+    const struct RzHersForceS *force;  // the hidden test key (NULL = none)
 } RzPlanIn;
 // v3.48 fix1 RZ-001: the game's taken bit of a slot (PickupTakenIsClear 0x4F3B30: room < 50, bit < 64; outside = taken,
 // as the game answers)
@@ -1003,6 +1093,7 @@ typedef struct {
     int pooled, changed, weapons, weaponsStock, empty, oneChoice, spotsStock, spotWpn;
     int refill;  // v3.65 FIX1 R1: Room 302's All Weapons refills kept out (game mode 2)
     int cnt[RZ_ITEM_N], stock[RZ_ITEM_N], drawn[WT_N_ITEMS];
+    signed char hersSlot[WT_N_HERS], hersHow[WT_N_HERS];  // v3.105.0 EILEEN WPN: where each of hers lies (-1 nowhere) and why (RZH_*)
 } RzPlanStat;
 static void RzOrder(const RzScan *v, const int *idx, int m, int *ord)  // idx sorted by (room, n): insertion sort
 {
@@ -1044,6 +1135,7 @@ static int RzInPool(const RzPlanIn *in, int stage, const RzSlot *s)
     if (RzModeRefillSlot(in->gameMode, stage, s)) return 0;  // v3.65 FIX1 R1
     if (s->kind == RZK_KEYED)  // v3.69 P4: Off only; the bathroom's pipe also needs game mode 0 / 2 and the flag clear
         return in->limitsOff && in->wt != NULL && !in->weaponsOut && (!RzIsBathSlot(stage, s) || (in->gameMode != 1 && in->pipeClear));
+    if (s->kind == RZK_HERS) return in->hersOn && in->wt != NULL && !in->weaponsOut;  // v3.105.0 EILEEN WPN
     if (s->kind == RZK_WEAPON) return in->wt != NULL && !in->weaponsOut;
     return 1;
 }
@@ -1060,6 +1152,7 @@ static void RzItemMaskWhyL(WtMask *E, unsigned char *why, int inGame, int worldO
 {
     *E = WT_ALL(WT_N_ITEMS);
     if (why) memset(why, 0, WT_N_MAX);
+    WtMaskOut(E, why, WT_N_ITEMS, WT_HERS_MASK, WTW_EILEEN);  // v3.105.0 EILEEN WPN: (WtHersMask puts them in)
     if (inGame) WtMaskOut(E, why, WT_N_ITEMS, WtMaskPipeL(off, pipeOk), WTW_PIPE);  // v3.67 WP367
     WtMaskOut(E, why, WT_N_ITEMS, WtMaskNoTextL(off, hookBits), WTW_NO_TEXT);  // v3.67 WP367
     WtMaskOut(E, why, WT_N_ITEMS, WtMaskNeverPlaceL(off, hookBits), WTW_NEVER_LOOSE);
@@ -1083,7 +1176,7 @@ static WtMask RzWorldMaskOf(const RzScan *v0, const RzScan *v1)
         const RzScan *sc = v ? v1 : v0;
         if (!sc || sc->bad) continue;
         for (i = 0; i < sc->n && i < RZ_VMAX; ++i)
-            if (sc->s[i].kind != RZK_KEYED) items[n++] = sc->s[i].item;  // v3.69 P4: (a keyed spot is no part of the world's stock set)
+            if (sc->s[i].kind != RZK_KEYED && sc->s[i].kind != RZK_HERS) items[n++] = sc->s[i].item;  // v3.69 P4: (a keyed spot is no part of the world's stock set)
     }
     return WtItemMaskOfItems(items, n);
 }
@@ -1135,25 +1228,33 @@ static void RzPlanLegacy(const RzPlanIn *in, int stage, const RzScan *v, const i
 static int RzOwnedBlocks(int item, unsigned long long owned)
 {
     const int i = WtItemIndex(item);
-    return item >= 0x10 && (owned >> (item - 0x10) & 1u) && !(i >= 0 && (kWtItems[i].flags & WTF_BREAKABLE));
+    return WtWpnIn(owned, item) && !(i >= 0 && (kWtItems[i].flags & WTF_BREAKABLE));
 }
-static int RzPickEntry(const RzPlanIn *in, const unsigned *e, unsigned k, int wspot, unsigned long long used, int *spotWpn)
+// v3.105.0 EILEEN WPN: the slot's weights over Henry's list (hers stay 0: RzPlanHers draws them), taken out of RzPickEntry unchanged
+static int RzSlotWeights(const RzPlanIn *in, const unsigned *e, int wspot, unsigned long long used, unsigned *w, unsigned *ww)
 {
-    unsigned w[WT_N_ITEMS], ww[WT_N_ITEMS];
-    int i, anyW = 0, pick;
-    *spotWpn = 0;
-    for (i = 0; i < WT_N_ITEMS; ++i) {
+    int i, anyW = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i) w[i] = ww[i] = 0;
+    for (i = 0; i < WT_N_HENRY; ++i) {
         const int item = kWtItems[i].item, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
         int ok = e && e[i] && (in->E >> i & 1u);
         if (ok && weapon)
             ok = in->wt && !in->weaponsOut && RzWeaponFitsL(in->wt, item, wspot, in->limitsOff) && !RzOwnedBlocks(item, in->owned) &&
                  !(used >> (item - 0x10) & 1u);
         else if (ok)
-            ok = RzIsConsumable(item);
+            ok = RzIsConsumable(item) && (wspot != RZK_HERS || (in->wt && in->wt->script[item]));
         w[i] = ok ? e[i] : 0;
         ww[i] = weapon ? w[i] : 0;
         anyW |= ww[i] != 0;
     }
+    return anyW;
+}
+static int RzPickEntry(const RzPlanIn *in, const unsigned *e, unsigned k, int wspot, unsigned long long used, int *spotWpn)
+{
+    unsigned w[WT_N_ITEMS], ww[WT_N_ITEMS];
+    int anyW, pick;
+    *spotWpn = 0;
+    anyW = RzSlotWeights(in, e, wspot, used, w, ww);
     if (wspot == RZK_KEYED) {  // v3.69 fix 2 (audit D1): a keyed spot draws weapons only (a consumable could not be placed there: the stock pipe stays)
         pick = anyW ? WtPick(ww, WT_N_ITEMS, RzHash4(k, 0x57504B31u, 0, 0)) : -1;
         return pick < 0 ? 0 : kWtItems[pick].item;
@@ -1195,6 +1296,7 @@ static void RzPlanWeighted(const RzPlanIn *in, int stage, const RzScan *v, const
         if (in->limitsOff && in->pipeClear && RzIsBathSlot(stage, s) && RzIsHenryWeapon(it)) reserve |= 1ull << (it - 0x10);
     }
 }
+#include "rzhers_sim.h"  // v3.105.0 EILEEN WPN: hers in the plan (RzPlanHers): their homes, the promise, the draw
 // out[i] = the item slot i gets (its stock item when it is not changed); outRec[i] = the record word a weapon spot gets
 // (its stock record when the item stays; 0 = the default record for a consumable or a weapon with a default script).
 // v3.65 RZ365B: legacy (v3.64's Random) or weighted; no Shuffle, no shared halves (`visit` is only the caller's label)
@@ -1202,15 +1304,15 @@ static void RzPlanVisit(const RzPlanIn *in, int stage, int visit, const RzScan *
                         unsigned *outRec, RzPlanStat *st)
 {
     int idx[RZ_VMAX], ord[RZ_VMAX], m = 0, i, k;
-    (void)visit;
     memset(st, 0, sizeof *st);
+    for (i = 0; i < WT_N_HERS; ++i) st->hersSlot[i] = -1;  // v3.105.0 EILEEN WPN
     for (i = 0; i < v->n && i < RZ_VMAX; ++i) {
         const RzSlot *s = &v->s[i];
         out[i] = s->item;
-        outRec[i] = s->kind == RZK_KEYED ? 0 : s->rec;  // v3.69 P4: a keyed slot: 0 = its stock record stays, else the script word of its copy
+        outRec[i] = s->kind == RZK_KEYED || s->kind == RZK_HERS ? 0 : s->rec;  // v3.69 P4: a keyed slot: 0 = its stock record stays, else the script word of its copy
         pool[i] = (unsigned char)RzInPool(in, stage, s);
         if (pool[i]) {
-            idx[m++] = i;
+            if (s->kind != RZK_HERS) idx[m++] = i;  // v3.105.0 EILEEN WPN: (her spots after Henry's draws, which stay v3.104.0's)
         } else if (in->mode != RZI_OFF) {
             if (RzOneChoiceSlot(in->gameMode, stage, s)) ++st->oneChoice;
             else if (RzModeRefillSlot(in->gameMode, stage, s)) ++st->refill;  // v3.65 FIX1 R1
@@ -1228,8 +1330,12 @@ static void RzPlanVisit(const RzPlanIn *in, int stage, int visit, const RzScan *
             }
     if (in->mode == RZP_ALL && in->legacy && !in->limitsOff) RzPlanLegacy(in, stage, v, ord, m, out);
     else if (in->mode == RZP_WORLD || in->mode == RZP_ALL) RzPlanWeighted(in, stage, v, ord, m, out, st);
+    if (in->hersOn && in->mode != RZI_OFF && in->wt && !in->weaponsOut) RzPlanHers(in, stage, visit, v, pool, out, st);  // v3.105.0 EILEEN WPN
     for (i = 0; i < v->n && i < RZ_VMAX; ++i) {
         const RzSlot *s = &v->s[i];
+        if (s->kind == RZK_HERS && pool[i] && !RzSlotTaken(in, s) &&  // v3.105.0 EILEEN WPN: the copy's script word (0 = its stock record)
+            (out[i] != s->item || st->hersSlot[s->item - 0x80] == i))
+            outRec[i] = in->wt->script[out[i]];
         if (s->kind == RZK_KEYED && out[i] != s->item)
             outRec[i] = RzIsHenryWeapon(out[i]) && in->wt ? in->wt->script[out[i]] : 0;  // v3.69 P4: the copy's script word
         else if (s->kind == RZK_WEAPON && out[i] != s->item)
@@ -1239,8 +1345,8 @@ static void RzPlanVisit(const RzPlanIn *in, int stage, int visit, const RzScan *
         if (out[i] != s->item) ++st->changed;
         if (out[i] < RZ_ITEM_N) ++st->cnt[out[i]];
         if (s->item < RZ_ITEM_N) ++st->stock[s->item];
-        st->weapons += RzIsHenryWeapon(out[i]);
-        st->weaponsStock += RzIsHenryWeapon(s->item);
+        st->weapons += RzIsHenryWeapon(out[i]) || WtIsHers(out[i]);
+        st->weaponsStock += RzIsHenryWeapon(s->item) || WtIsHers(s->item);
         if (!RzSlotTaken(in, s) && (k = WtItemIndex(out[i])) >= 0) ++st->drawn[k];
     }
 }

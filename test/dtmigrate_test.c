@@ -6,6 +6,7 @@
 // stays exact; a row equal to a NEW default is unchanged and not counted; a row that equals ANOTHER class's old default stays exact;
 // reading twice gives the same table; the writer never writes because of the rule (a read never marks the table dirty).
 #define _CRT_SECURE_NO_WARNINGS
+#define WT_CONST  // v3.105.0 EILEEN WPN: hersout.h (before weights_sim.h)
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -49,8 +50,10 @@ static void RowLine(char *out, size_t cap, int row, const unsigned *num, int fiv
     if (five) sprintf_s(out, cap, "%s=%s, %s, %s, %s, %s", DtRowKey(row), x[0], x[1], x[2], x[3], x[4]);
     else sprintf_s(out, cap, "%s=%s,%s ; %s", DtRowKey(row), x[0], x[1], x[2]);  // a 3-number line with odd spacing
 }
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     int k, g, r, ok;
     char sT[8192];
     unsigned lenT;

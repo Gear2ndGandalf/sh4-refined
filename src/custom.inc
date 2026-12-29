@@ -90,6 +90,7 @@ static long long HsUnixOf(const FILETIME *ft);
 static void HsScanDone(void);
 static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why);  // v3.70 MERGE (P2 follow-up 1)
 static void CheReload(const char *why);  // v3.69 P5: cheats.inc (your data cheats: read again with the layers)
+static void PlcReload(const char *why);  // v3.105.0 PLACES: places.inc (the packs' place lists: read again with the layers)
 static void FnCustomChanged(void);  // v3.68 C YC368: font.inc (the sheet in use chosen again after Your Content switched)
 
 static const char *CuLayerLabel(int layer)  // "your own files" or the pack's name (for the log)
@@ -971,6 +972,9 @@ static void CuRescanNow(void)
     CuSummary(when);
     CheReload(byRow ? "for Gameplay > Custom Content" : "at the Options exit");  // v3.69 P5: the cheats of every layer (cheats.inc)
     HsScanDone();  // v3.70 P2
+#if defined V373_IFACE_H || defined PLC_TEST  // v3.105.0 PLACES (a frame end only, never CuInit: DllMain reads no exe file)
+    PlcReload(g_cuStartSync ? "the start" : byRow ? "the pack was changed" : "an Options exit");
+#endif
 #ifdef V373_IFACE_H  // v3.73 U2 (custom_scan_test.c includes custom.inc without the interface)
     if (g_cuStartSync) {  // v3.74 PACKS374 (A1): once, at the first frame end after the start
         g_cuStartSync = 0;

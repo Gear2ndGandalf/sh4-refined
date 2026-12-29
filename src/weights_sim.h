@@ -6,6 +6,7 @@
 // unit of WtEditStep's `points` and of WtRepStep's result is now a TENTH of a percent (WT_STEP_BP = 10 bp of effective
 // share), the hold repeat is WtRepTenths, WtPressTenths says a press's size. The ini words and the shown values are unchanged.
 //
+// (v3.105.0 EILEEN WPN: Item Types and Supply Weights 34 + Eileen's 5, see WT_N_HENRY below)
 // The model in one paragraph: each list (Item Types 34, Enemy Types 21, Supply Weights 34) stores shares s[i] in basis
 // points (bp, 0.01 %), sum exactly 10000. On = s[i] > 0. A context gives an eligible mask E; the effective shares are
 // e = WtApportion(10000, s restricted to E) (Hamilton, ties to the lower index), so excluded entries' share goes to the
@@ -19,10 +20,14 @@
 
 // ---------------------------------------------------------------- lists, sizes, masks
 enum { WT_ITEMS, WT_ENEMIES, WT_SUPPLY, WT_LISTS };
-#define WT_N_ITEMS 34
+// v3.105.0 EILEEN WPN: entries 0..33 = Henry's (v3.104.0's list), 34..38 = Playable Eileen's five weapons 0x80..0x84. Henry's part keeps
+// its own scale (a default / an old file: sum 10000 without hers); hers lie on top of it, so with hers out every number is v3.104.0's.
+#define WT_N_HENRY 34
+#define WT_N_HERS 5
+#define WT_N_ITEMS (WT_N_HENRY + WT_N_HERS)
 #define WT_N_ENEMIES 21
-#define WT_N_SUPPLY 34
-#define WT_N_MAX 34
+#define WT_N_SUPPLY WT_N_ITEMS
+#define WT_N_MAX WT_N_ITEMS
 #define WT_TOTAL 10000u          // basis points in a list
 #define WT_SHOWN_TOTAL 1000u     // tenths of a percent shown
 typedef unsigned long long WtMask;  // bit i = entry i of the list (kWtItems / kWtEnemies order)
@@ -30,22 +35,37 @@ typedef unsigned long long WtMask;  // bit i = entry i of the list (kWtItems / k
 #define WT_ALL(n) ((n) >= 64 ? ~0ull : (1ull << (n)) - 1ull)
 static int WtListN(int list) { return list == WT_ENEMIES ? WT_N_ENEMIES : list == WT_ITEMS || list == WT_SUPPLY ? WT_N_ITEMS : 0; }
 
+#define WT_HERS_MASK (WT_ALL(WT_N_ITEMS) & ~WT_ALL(WT_N_HENRY))  // v3.105.0 EILEEN WPN
+// v3.105.0 EILEEN WPN: a weapon's bit in the "owned" / "used" / "answered" words: Henry's 0x10..0x35 = bits 0..37 as ever, hers = 40..44; -1 = none
+#define WT_HERS_BIT0 40
+static int WtWpnBit(int item)
+{
+    return item >= 0x10 && item <= 0x35 ? item - 0x10 : item >= 0x80 && item < 0x80 + WT_N_HERS ? WT_HERS_BIT0 + item - 0x80 : -1;
+}
+static int WtWpnIn(unsigned long long bits, int item) { const int b = WtWpnBit(item); return b >= 0 && (bits >> b & 1u); }
+static int WtIsHers(int item) { return item >= 0x80 && item < 0x80 + WT_N_HERS; }
+
 // the weight rows' OLK_WEIGHT arg (DESIGN 8): Item Types 0..33, Enemy Types 34..54, Supply Weights 55..88
+// v3.105.0 EILEEN WPN: hers after them (89..93 Item Types, 94..98 Supply Weights): the old args keep their numbers
 #define WT_ARG_ITEMS0 0
 #define WT_ARG_ENEMIES0 34
 #define WT_ARG_SUPPLY0 55
-#define WT_ARG_N 89
+#define WT_ARG_OLD_N 89
+#define WT_ARG_N (WT_ARG_OLD_N + 2 * WT_N_HERS)
 static int WtArgList(int arg, int *i)  // the list of a row arg (-1 = none), *i its entry
 {
     if (arg >= WT_ARG_ITEMS0 && arg < WT_ARG_ENEMIES0) return *i = arg - WT_ARG_ITEMS0, WT_ITEMS;
     if (arg >= WT_ARG_ENEMIES0 && arg < WT_ARG_SUPPLY0) return *i = arg - WT_ARG_ENEMIES0, WT_ENEMIES;
-    if (arg >= WT_ARG_SUPPLY0 && arg < WT_ARG_N) return *i = arg - WT_ARG_SUPPLY0, WT_SUPPLY;
+    if (arg >= WT_ARG_SUPPLY0 && arg < WT_ARG_OLD_N) return *i = arg - WT_ARG_SUPPLY0, WT_SUPPLY;
+    if (arg >= WT_ARG_OLD_N && arg < WT_ARG_N)  // v3.105.0 EILEEN WPN
+        return *i = WT_N_HENRY + (arg - WT_ARG_OLD_N) % WT_N_HERS, arg < WT_ARG_OLD_N + WT_N_HERS ? WT_ITEMS : WT_SUPPLY;
     *i = -1;
     return -1;
 }
 static int WtArgOf(int list, int i)  // the row arg of an entry (-1 = none)
 {
     if (i < 0 || i >= WtListN(list)) return -1;
+    if (list != WT_ENEMIES && i >= WT_N_HENRY) return WT_ARG_OLD_N + (list == WT_SUPPLY ? WT_N_HERS : 0) + i - WT_N_HENRY;  // v3.105.0 EILEEN WPN
     return i + (list == WT_ITEMS ? WT_ARG_ITEMS0 : list == WT_ENEMIES ? WT_ARG_ENEMIES0 : WT_ARG_SUPPLY0);
 }
 
@@ -75,9 +95,14 @@ enum {
     WTW_NOT_LOADED,    // 29 "Its model isn't loaded here." (Supply: a weapon whose pickup model is not resident now)
     WTW_NO_TEXT,       // 30 "No pickup message for it yet." (v3.68 A368 words; v3.67 WP367: Pistol, Torch: never placed, never dropped)
     WTW_PIPE,          // 31 "Not before the bathroom pipe." (v3.68 A368 words; v3.67 WP367: the Steel Pipe while story flag 0x5EB is clear)
-    WTW_N              // 17: the block's 16 ids all used (v3.67 WP367: was 15)
+    WTW_EILEEN,        // 254 "Only when you play Eileen." (v3.105.0 EILEEN WPN: the block 16..31 is full, 254 was free)
+    WTW_N              // 18
 };
-static int WtWhyTextOffset(int why) { return why > WTW_NONE && why < WTW_N ? 16 + why - 1 : -1; }  // + MSG_V65 (16 .. 31)
+#define WT_WHY_EILEEN_ID 254
+static int WtWhyTextOffset(int why)  // + MSG_V65 (16 .. 31, 254)
+{
+    return why == WTW_EILEEN ? WT_WHY_EILEEN_ID : why > WTW_NONE && why < WTW_N ? 16 + why - 1 : -1;
+}
 // Take the entries of `out` from *E, giving each one still in *E the reason `why` (the first reason wins)
 static void WtMaskOut(WtMask *E, unsigned char *whyOut, int n, WtMask out, int why)
 {
@@ -113,6 +138,7 @@ enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_LEGENDARY, WTD_MYTHIC, WTD_WEAPON
 #define WTF_NO_TEXT 0x100     // v3.67 WP367: no pickup text for it yet (Pistol, Torch: WTW_NO_TEXT in both lists)
 #define WTF_PIPE_GUARD 0x200  // v3.67 WP367: never while story flag 0x5EB is clear (Steel Pipe: the Room 302 hole soft-lock)
 #define WTF_BREAKABLE 0x400   // v3.79 R5: a golf club (breaks into the next id: ItemPocketBreak): owning it does not take it out of drops and spawns
+#define WTF_EILEEN 0x800      // v3.105.0 EILEEN WPN: hers: in the lists only while Playable Eileen says it is to be found (WTW_EILEEN)
 #define WT_FLAG_PIPE 0x5EB    // v3.67 WP367: story flag 0x5EB, set by Room 302's bathroom pipe (key 6; 0x4F7A90 in mode 1)
 typedef struct { const char *key; unsigned char item, group, drop; unsigned short flags; } WtItemEntry;
 // v3.85 CAL: WT_CONST is `const` in the product; share385_test defines it empty to inject v3.84.1's classes and shares (dt384_ref.h Ref384Inject)
@@ -154,6 +180,12 @@ static WT_CONST WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "StunGun", 0x32, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
     { "BugSpray", 0x33, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON },
     { "Torch", 0x34, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
+    // v3.105.0 EILEEN WPN: the names of items_table.inc (Eileen's Bag, Submachine Gun, Nightstick, Riding Crop, Chain)
+    { "EileensBag", 0x80, WTG_OTHERS, WTD_COMMON, WTF_WEAPON | WTF_DROP_LOADED | WTF_EILEEN },
+    { "SubmachineGun", 0x81, WTG_OTHERS, WTD_LEGENDARY, WTF_WEAPON | WTF_DROP_LOADED | WTF_EILEEN },
+    { "Nightstick", 0x82, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_DROP_LOADED | WTF_EILEEN },
+    { "RidingCrop", 0x83, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_DROP_LOADED | WTF_EILEEN },
+    { "Chain", 0x84, WTG_OTHERS, WTD_RARE, WTF_WEAPON | WTF_DROP_LOADED | WTF_EILEEN },
 };
 #define kWtSupply kWtItems
 static int WtItemIndex(int item)  // the entry of an item id (-1 = not in the lists)
@@ -208,8 +240,8 @@ static WtMask WtItemMaskOwned(unsigned long long ownedBits)
     WtMask m = 0;
     int i;
     for (i = 0; i < WT_N_ITEMS; ++i)
-        if ((kWtItems[i].flags & WTF_WEAPON) && !(kWtItems[i].flags & WTF_BREAKABLE) && kWtItems[i].item >= 0x10 &&  // v3.79 R5: a club stays available
-            (ownedBits >> (kWtItems[i].item - 0x10) & 1u))
+        if ((kWtItems[i].flags & WTF_WEAPON) && !(kWtItems[i].flags & WTF_BREAKABLE) && // v3.79 R5: a club stays available
+            WtWpnIn(ownedBits, kWtItems[i].item))
             m |= WT_BIT(i);
     return m;
 }
@@ -222,7 +254,7 @@ static WtMask WtMaskNoScript(unsigned long long hookBits)
     WtMask m = 0;
     int i;
     for (i = 0; i < WT_N_ITEMS; ++i)
-        if ((kWtItems[i].flags & WTF_HOOK_SCRIPT) && !(kWtItems[i].item >= 0x10 && (hookBits >> (kWtItems[i].item - 0x10) & 1u)))
+        if ((kWtItems[i].flags & WTF_HOOK_SCRIPT) && !WtWpnIn(hookBits, kWtItems[i].item))
             m |= WT_BIT(i);
     return m;
 }
@@ -237,8 +269,23 @@ static WtMask WtMaskAnswered(unsigned long long hookBits)
     WtMask m = 0;
     int i;
     for (i = 0; i < WT_N_ITEMS; ++i)
-        if (kWtItems[i].item >= 0x10 && (hookBits >> (kWtItems[i].item - 0x10) & 1u)) m |= WT_BIT(i);
+        if (WtWpnIn(hookBits, kWtItems[i].item)) m |= WT_BIT(i);
     return m;
+}
+// v3.105.0 EILEEN WPN: hers in the two lists' masks, after the owners' masks (which leave them out: WTW_EILEEN). here = Playable Eileen has both
+// exports and she is the one played; find = SH4PE_WeaponsToFind (bit k = 0x80 + k is to be found and not hers yet); elsewhere = bits not in
+// this world's set (Same World), gone = bits whose model is not loaded (drops). At the title (inGame 0) only `here` counts.
+static void WtHersMask(WtMask *E, unsigned char *why, int inGame, int here, int gameMode, unsigned find, unsigned elsewhere, unsigned gone)
+{
+    int k;
+    for (k = 0; k < WT_N_HERS; ++k) {
+        const int i = WT_N_HENRY + k;
+        const int w = !here ? WTW_EILEEN : !inGame ? WTW_NONE : gameMode == 1 ? WTW_ONE_WEAPON : !(find >> k & 1u) ? WTW_OWNED :
+                      (elsewhere >> k & 1u) ? WTW_WORLD : (gone >> k & 1u) ? WTW_NOT_LOADED : WTW_NONE;
+        if (w == WTW_NONE) *E |= WT_BIT(i);
+        else *E &= ~WT_BIT(i);
+        if (why) why[i] = (unsigned char)w;
+    }
 }
 // v3.73 P2: the answered weapons as the masks below see them. Off: exactly hookBits (v3.72.2). Safe: the Torch (item 0x34, bit 0x24)
 // counts as answered only while its story net can run (torchNetOk = g_rzOwnedOk; RzNetsTick sets flag 0x21D): the Torch's
@@ -331,7 +378,7 @@ static const unsigned kWtLItems[WT_N_ITEMS] = {
     0, 0, 22, 22, 0, 22, 22, 22,                      // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
     22, 22, 22, 22, 22,                               // Driver, 3-Wood, 3 / 4 / 5-Iron
     22, 22, 22, 22, 22, 22, 22,                       // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
-    0, 22, 0, 22, 0,                                  // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+    0, 22, 0, 22, 0,                                  // Pistol, Revolver, Stun Gun, Bug Spray, Torch (hers 0: v3.64 had none)
 };
 // L_supply = the Supply Weights defaults: v3.64's weak-class mix given a drop (in 14400ths: Drink / Pistol / Revolver
 // Bullets 4580, Kit 400, Candle 200, the four rare 15; weapons 0): common 9543, uncommon 417, rare 40
@@ -352,6 +399,8 @@ static const unsigned kWtDefItems[WT_N_ITEMS] = {
     25, 25, 25, 25, 25,                               // Driver, 3-Wood, 3 / 4 / 5-Iron
     25, 25, 25, 25, 25, 25, 25,                       // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
     100, 100, 100, 100, 100,                          // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+    // v3.105.0 EILEEN WPN: on top of the 10000: the bag as one of Henry's weapons, the gun as one golf club
+    100, 25, 75, 75, 50,                              // Eileen's Bag, Submachine Gun, Nightstick, Riding Crop, Chain
 };
 // v3.84 RC: v3.79's Supply Weights defaults (v3.79 .. v3.83, every shipped preset text and pack built from them): an OLD default. A
 // [SupplyWeights] list that parses to exactly this (or to v3.64's kWtLSupply) reads as the new defaults (WtSupplyIsOldDefault in WtParse).
@@ -387,13 +436,15 @@ static WT_CONST unsigned kWtDefSupply[WT_N_SUPPLY] = {
     20, 20, 20, 20, 20,                            // Driver, 3-Wood, 3 / 4 / 5-Iron
     20, 20, 20, 20, 20, 20, 20,                    // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
     20, 20, 20, 20, 20,                            // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+    20, 20, 20, 20, 20,                            // v3.105.0 EILEEN WPN: hers as Henry's weapons (the user: "Enemies drop them too"); on top of his 10000, and in no
+                                                   // class sum (DtBandD, DtBandN, DtMasses, DropWtD count his 34 alone), so his chances stay v3.104.0's
 };
 // v3.84 RC: 1 when a parsed [SupplyWeights] list is an OLD shipped default: v3.79's (kWtOldDefSupply379) or v3.64's (kWtLSupply; its legacy
 // draw is retired). Whole-list compare after WtApportion(10000): one edit re-normalises all 34, so a per-key compare means nothing.
 static int WtSupplyIsOldDefault(const unsigned *s)
 {
-    return !memcmp(s, kWtOldDefSupply379, sizeof kWtOldDefSupply379) || !memcmp(s, kWtLSupply, sizeof kWtLSupply) ||
-           !memcmp(s, kWtOldDefSupply384, sizeof kWtOldDefSupply384);  // v3.85 CAL F3: + v3.84.0 / v3.84.1's
+    const size_t z = sizeof(unsigned) * WT_N_HENRY;  // v3.105.0 EILEEN WPN: (his part alone: those files have no key of hers)
+    return !memcmp(s, kWtOldDefSupply379, z) || !memcmp(s, kWtLSupply, z) || !memcmp(s, kWtOldDefSupply384, z);  // v3.85 CAL F3: + v3.84.0 / v3.84.1's
 }
 // L_enemy (r3): v3.64's 15 targets alike (ratio 1 each in kWtEnemies order, ties to the lower index): ten 667, five
 // 666, the six new 0. A compatibility vector only, never the default.
@@ -500,13 +551,26 @@ static int WtApportionMin1(unsigned total, const unsigned long long *w, int n, u
 // (sum over E <= 10000), so it stays >= 1 bp. Returns the count of entries > 0 in e (0 = nothing eligible is on).
 static int WtEffective(const unsigned *s, int n, WtMask E, unsigned *e)
 {
-    unsigned long long w[64];
+    unsigned long long w[64], F = 0;
     int i, on = 0;
     if (n <= 0 || n > 64) return 0;
-    for (i = 0; i < n; ++i) w[i] = (E >> i & 1u) ? s[i] : 0;
-    WtApportion64(WT_TOTAL, w, n, e);
+    for (i = 0; i < n; ++i) w[i] = (E >> i & 1u) ? s[i] : 0, F += w[i];
+    if (F > WT_TOTAL) WtApportionMin1(WT_TOTAL, w, n, e);  // v3.105.0 EILEEN WPN: (hers on top: an on entry still stays >= 1 bp)
+    else WtApportion64(WT_TOTAL, w, n, e);
     for (i = 0; i < n; ++i) on += e[i] != 0;
     return on;
+}
+// v3.105.0 EILEEN WPN: hers for the draw. e39 = the effective (rerolled) shares over Henry's and hers together; out[34..38] = hers on the
+// scale on which Henry's own 34 (drawn as v3.104.0) sum to 10000. Henry's part 0: hers as they are (nothing else is on).
+static void WtHersScale(const unsigned *e39, unsigned *out)
+{
+    unsigned long long h = 0;
+    int i;
+    for (i = 0; i < WT_N_HENRY; ++i) h += e39[i];
+    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i)
+        out[i] = !e39[i] ? 0u : !h ? e39[i] : (unsigned)(((unsigned long long)e39[i] * WT_TOTAL + h / 2) / h);
+    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i)
+        if (e39[i] && !out[i]) out[i] = 1;
 }
 // the shown values: tenths of a percent, Apportion(1000, e), every on entry >= 0.1 % (sum 1000; 0 = not on or not in E)
 static void WtShownTenths(const unsigned *e, int n, unsigned *tenths)
@@ -574,7 +638,7 @@ static int WtLegacyEnemies(const unsigned *s, int rerollScales)  // s[21]
 }
 static int WtLegacyItems(const unsigned *s, int itemsMode, int rerollScales, int weaponsOut)  // s[34]
 {
-    return !rerollScales && itemsMode == WT_RZI_ALL && !weaponsOut && !memcmp(s, kWtLItems, sizeof kWtLItems);
+    return !rerollScales && itemsMode == WT_RZI_ALL && !weaponsOut && !memcmp(s, kWtLItems, sizeof(unsigned) * WT_N_HENRY);  // v3.105.0 EILEEN WPN: Henry's part
 }
 // v3.84 RC: v3.64's supply draw is RETIRED (INV_RARITY 6.1 item 5): never taken (v3.64's L_supply now reads as an old default, WtParse)
 static int WtLegacySupply(const unsigned *s, int classTilt)  // s[34]; ClassTilt = [SupplyWeights] ClassTilt (default 1)
@@ -1034,12 +1098,28 @@ static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtPars
         if (!known) ++info->unknown;
     }
     for (i = 0; i < n; ++i) sum += r[i];
+    if (list != WT_ENEMIES) {  // v3.105.0 EILEEN WPN: Henry's part by itself, hers on top of it
+        unsigned long long h = 0;
+        const int hers = (info->present & WT_HERS_MASK) != 0;
+        for (i = 0; i < WT_N_HENRY; ++i) h += r[i];
+        if (hers && sum >= WT_TOTAL && sum <= 10ull * WT_TOTAL) {  // a file of this version: every number as written
+            for (i = 0; i < n; ++i) s[i] = (unsigned)r[i];
+        } else if (hers ? sum : anyKey && h) {
+            if (!WtApportion64(WT_TOTAL, r, WT_N_HENRY, s)) memset(s, 0, sizeof(unsigned) * WT_N_HENRY);
+            for (i = WT_N_HENRY; i < n; ++i) {  // no key of hers = her defaults; else the same scale as Henry's
+                const unsigned long long x = !hers ? def[i] : !r[i] ? 0 : h ? (r[i] * WT_TOTAL + h / 2) / h : r[i];
+                s[i] = (unsigned)(x > WT_TOTAL ? WT_TOTAL : hers && r[i] && !x ? 1 : x);
+            }
+        } else {
+            sum = 0;  // (all zero: the defaults, as v3.104.0)
+        }
+    }
     if (!anyKey || !sum) {
         info->allZero = anyKey && !sum;
         memcpy(s, def, sizeof(unsigned) * (size_t)n);
         return 0;
     }
-    WtApportion64(WT_TOTAL, r, n, s);
+    if (list == WT_ENEMIES) WtApportion64(WT_TOTAL, r, n, s);
     if (list == WT_SUPPLY && WtSupplyIsOldDefault(s)) {  // v3.84 RC: the read rule (an old shipped default reads as the new one; nothing written)
         info->oldDefault = 1;
         memcpy(s, def, sizeof(unsigned) * (size_t)n);

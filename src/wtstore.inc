@@ -271,6 +271,7 @@ static int WtSupplyShares(unsigned *out)
     memcpy(out, g_wtS[WT_SUPPLY], sizeof(unsigned) * WT_N_SUPPLY);
     tilt = g_wtTilt;
     GpUnlock();
+    if (!RzhDropsNow()) memset(out + WT_N_HENRY, 0, sizeof(unsigned) * WT_N_HERS);  // v3.105.0 EILEEN WPN: hers out: every chance is v3.104.0's
     return (WtLegacySupply(out, tilt) && DtAllocIsDefault() ? WTP_LEGACY : 0) | (tilt == 1 ? WTP_TILT : 0);  // v3.80 G1: + the default allocation
 }
 // the session tally (not frozen; for W-B / W-C / W-D's draws): entry i was drawn from the effective shares e (bp)

@@ -96,8 +96,9 @@ static void TestNewDefaults(void)
         DtNominal(&t, 1.0f, kRep[k], kWtDefSupply, 1, p);
         for (g = 0; g < DTG_N; ++g) tot[k][g] = 0.0;
         for (i = 0; i < DT_CELLS; ++i) {
-            const double v = p[i] * 100.0, d = fabs(v - kNewPct[k][i]);
-            ok &= d <= 1e-5 * kNewPct[k][i] + 1e-9;
+            const double want = i < WT_N_HENRY ? kNewPct[k][i] : 0.0;  // v3.105.0 EILEEN WPN: hers never drop at the defaults
+            const double v = p[i] * 100.0, d = fabs(v - want);
+            ok &= d <= 1e-5 * want + 1e-9;
             if (d > mx) mx = d;
             tot[k][DtRar(t.rar, i)] += v;
         }
@@ -107,8 +108,8 @@ static void TestNewDefaults(void)
     Say("new defaults: every item's % per kill on the five enemy classes = the pinned vectors (derive.py, 1e-5 relative)", ok);
     Say("new defaults: each class's total = its row number on every enemy class (no renormalisation needed: nothing is lost)", ok2);
     for (i = 0; i < DT_CELLS; ++i) nw += (kWtItems[i].flags & WTF_WEAPON) != 0 && t.rar[i] == kWtItems[i].drop;
-    Say("new defaults: 25 weapons classed, none By Share; 3 / 5 / 10 / 11 / 5 members in Mythic / Legendary / Rare / Uncommon / Common",
-        nw == 25 && DtBandN(WTD_MYTHIC) == 3 && DtBandN(WTD_LEGENDARY) == 5 && DtBandN(WTD_RARE) == 10 && DtBandN(WTD_UNCOMMON) == 11 && DtBandN(WTD_COMMON) == 5);
+    Say("new defaults: 30 weapons classed (v3.105.0: + Eileen's 5, no default share), none By Share; 3 / 5 / 10 / 11 / 5 members in Mythic / Legendary / Rare / Uncommon / Common",
+        nw == 30 && DtBandN(WTD_MYTHIC) == 3 && DtBandN(WTD_LEGENDARY) == 5 && DtBandN(WTD_RARE) == 10 && DtBandN(WTD_UNCOMMON) == 11 && DtBandN(WTD_COMMON) == 5);
 }
 
 // 2. the Nutrition Drink moved to Mythic (weak enemy, x1, default shares): Mythic grows by one mean member, Common shrinks by exactly the
@@ -450,8 +451,10 @@ static void TestVectors(void)
     Say("fixed-key vectors (24 Hummer kills at Normal, 24 Cynthia downs at Abundant, default settings) = the v3.85 pins", ok);
 }
 
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     TestDefaults384();
     TestNewDefaults();
     TestDrinkMythic();

@@ -502,8 +502,10 @@ static void InvTables(void)
     }
 }
 
+#include "hersout.h"
 int main(void)
 {
+    const int hersOut = (HersOut(), 1);  // v3.105.0 EILEEN WPN
     clock_t t0 = clock();
     MakeVectors();
     MakeTables();

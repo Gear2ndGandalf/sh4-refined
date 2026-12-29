@@ -594,7 +594,7 @@ static int CnRowDesc(int arg)
     if (why == CN_WHY_TUNE0 - CN_TUNE_NO_FAMILY) return LkGrey65("No family.", g_cnTuneLine[g_cnTuneVal] ? (DWORD)g_cnTuneLine[g_cnTuneVal] : line, V365_BLANK_ID);
     if (why == CN_WHY_NO_HOLDER) return LkGrey65(OLW_DROPS_CHANCE_GREY, line, MSG_V73 + CN_WHY1);
     if (why < 0) return LkGrey65(OLW_DROPS_COMMON_GREY, line, MSG_V73 + CN_WHY0);
-    return LkGrey65(CnWhyHow(why), line, MSG_V65 + V65_WHY0 + why - 1);
+    return LkGrey65(CnWhyHow(why), line, MSG_V65 + WtWhyTextOffset(why));  // v3.105.0 EILEEN WPN
 }
 static int CnFineDesc(void)  // Enemy Drops' Fine Tune folder: how many items this enemy has set by hand
 {

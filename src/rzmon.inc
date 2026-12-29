@@ -174,6 +174,15 @@ static void RmScanStage(int stage)  // (no word of ours is in the scripts now: R
     }
     if (!g_rmScanHas1) g_rmVisitOk[1] = 0, memset(&g_rmScan[1], 0, sizeof g_rmScan[1]);
 }
+// v3.105.0 PLACES: a pack's place list was written or taken back (places.inc, a frame end): the places of the scan in hand
+// again (else RmPosWords takes the pack's word for another mod's and leaves the slot); its ledgers stay
+static void RmPlacesAgain(void)
+{
+    int v, i;
+    for (v = 0; v < 2; ++v)
+        for (i = 0; i < g_rmScan[v].n; ++i)
+            if (g_rmScan[v].s[i].yVa) memcpy(g_rmScan[v].s[i].pos, (const void *)(ULONG_PTR)(g_rmScan[v].s[i].yVa - 4u), 12);
+}
 static int RmVisOf(int room, unsigned start)  // which half's scan the room's script start belongs to (-1 = neither)
 {
     if (room <= 0 || room >= RZ_ROOMS || !start) return -1;
@@ -333,11 +342,15 @@ static int RmPosWords(int d, const RmSlot *s, const float *want)
 // type (spawnsite.inc SsMonSite), its words and its standing record here moved (SsMonRecMove)
 static void RmSitesStock(int stage, int half, int room, int d, int vis, const int *idx, int m)
 {
-    int k, left = 0;
+    int k, left = 0, held = 0;  // v3.105.0 PLACES: + held
     for (k = 0; k < m; ++k) {
         const RmSlot *s = &g_rmScan[vis].s[idx[k]];
         float site[3], hover = 0.0f;
         int keep, n0;
+        if (PlcHolds(s->yVa)) {  // v3.105.0 PLACES: a pack placed it: it stays there
+            ++held;
+            continue;
+        }
         if (RmIsFlyer(s->type)) {  // a Hummer keeps its own height above its floor
             float base[3], cand[3];
             memcpy(base, s->pos, 12), memcpy(cand, s->pos, 12);
@@ -362,6 +375,7 @@ static void RmSitesStock(int stage, int half, int room, int d, int vis, const in
     if (left && LogQuota(&g_rmQuotaAnom, 20))
         LogAnomaly("randomizer", "spawn site: room %d:%d: %d placement word(s) did not hold the stock value (another mod?): left as found",
                    stage, room, left);
+    PlcKeptSay(stage, room, held);  // v3.105.0 PLACES
     SsMonRoomSay(stage, room);
 }
 // v3.58 RZ358: a dead pick (RMW_DEAD of another type than the stock one) that cannot be made as the type it died as here:
@@ -1386,16 +1400,22 @@ static void RmBeforeScriptC(int room, int d)
     list[0] = 0;
     // v3.56 RE356: Spawn Site: each placement's site for the type it is made as (spawnsite.inc SsMonSite), before any word
     if (SsOn()) {
+        int held = 0;  // v3.105.0 PLACES
         for (k = 0; k < m; ++k) {
             const RmSlot *s = &g_rmScan[vis].s[idx[k]];
             const float hover = RmIsFlyer(s->type) && RmIsFlyer(pick[k].type) && floorOk[k] ? floorY[k] - s->pos[1] : 0.0f;
             int keep;
             if (pick[k].why == RMW_DEAD || pick[k].why == RMW_KILLED) continue;  // v3.58 RZ358: the dead lie where they died
             if (pick[k].type == 0x06) continue;  // v3.65 RZ365C G-WH: a Wheelchair keeps its placement (its path is the room's table)
+            if (PlcHolds(s->yVa)) {  // v3.105.0 PLACES: a pack placed it: whoever stands there now, no site
+                ++held;
+                continue;
+            }
             sited[k] = (unsigned char)SsMonSite(stage, half, room, s, pick[k].type, g_rmScan[vis].roomBoss[room], in.released,
                                                 rec[k].type >= 0 && !rec[k].here && !pick[k].drop && !RmIsGhostTarget(pick[k].type),
                                                 hover, site[k], &keep);  // (a ghost's record elsewhere: 0x482590 drops it half the time)
         }
+        PlcKeptSay(stage, room, held);  // v3.105.0 PLACES
     }
     for (k = 0; k < m; ++k) {
         const RmSlot *s = &g_rmScan[vis].s[idx[k]];

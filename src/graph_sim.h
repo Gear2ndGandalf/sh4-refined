@@ -30,8 +30,8 @@
 #define GR_MAX_IN 64         // entries
 #define GR_GROUPS 6          // group ids 0 .. 5
 #define GR_MAX_ROWS 26       // the matrix (Tiles): rows x columns
-#define GR_MAX_COLS 34
-#define GR_MAX_TRI 2048      // worst case: 26 x 34 tiles = 884 quads = 1768 triangles + the panel, frames, markers (about 30)
+#define GR_MAX_COLS 39     // v3.105.0 EILEEN WPN: was 34
+#define GR_MAX_TRI 2304      // v3.105.0 EILEEN WPN: was 2048. Worst case: 26 x 39 tiles = 1014 quads = 2028 triangles + the panel, frames, markers (about 30)
 #define GR_MAX_LABEL 40      // worst case: the matrix's 26 row names + title + picked line + legend (about 6)
 #define GR_LABEL_CHARS 70    // a label's text (v3.84 RM item 10: was 47; Enemy Drops' title "Tough Sniffer  C 23.854 U 1.042 ..." is up to 59; the box holds about 71; text[71])
 #define GR_DIM 1             // cannot appear now: drawn at a third of the brightness

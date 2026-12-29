@@ -23,7 +23,8 @@ static const char *const kCnItemName[WT_N_ITEMS] = {
     "Nutrition Drink", "Ampoule", "Medical Kit", "Pistol Bullets", "Revolver Bullets", "Silver Bullets", "Holy Candle",
     "Saint Medallion", "Sword of Obedience", "Steel Pipe", "Cutter Knife", "Aluminium Bat", "Wine Bottle", "Spade", "Rusty Axe",
     "Pickaxe of Despair", "Chainsaw", "Driver", "3-Wood", "3-Iron", "4-Iron", "5-Iron", "6-Iron", "7-Iron", "8-Iron", "9-Iron",
-    "Pitching Wedge", "Sand Wedge", "Putter", "Pistol", "Richard's Revolver", "Stun Gun", "Bug Spray", "Torch" };
+    "Pitching Wedge", "Sand Wedge", "Putter", "Pistol", "Richard's Revolver", "Stun Gun", "Bug Spray", "Torch",
+    "Eileen's Bag", "Submachine Gun", "Nightstick", "Riding Crop", "Chain" };  // v3.105.0 EILEEN WPN (items_table.inc's names)
 static const char *const kCnEnemyName[WT_N_ENEMIES] = {
     "Hummer", "Sniffer", "Tough Sniffer", "Twin Victim", "Bottom", "Gum Head", "Thief Gum Head", "Tremer",
     "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia"  /* v3.79 R6: Victim 01 / 04 / 10 / 12 / 13 / 14 */, "Jasper",
@@ -667,10 +668,12 @@ static void CnUpper(const char *v, char *out, size_t n)  // "By World" -> "BY WO
 static double CnMeanAny(const DtTable *t, const unsigned *s, int tilt, float mult)
 {
     double p[DT_CELLS], sum = 0.0;
+    unsigned h[WT_N_MAX] = { 0 };  // v3.105.0 EILEEN WPN: Henry's list alone, as the spawn lines below
     int r, rows = 0;
+    memcpy(h, s, sizeof(unsigned) * WT_N_HENRY);
     for (r = 0; r < WT_N_ENEMIES; ++r) {
         if (kDtRowClass[r] == DTK_NONE) continue;
-        sum += DtNominal(t, mult, r, s, tilt, p);
+        sum += DtNominal(t, mult, r, h, tilt, p);
         ++rows;
     }
     return rows ? sum / rows * 100.0 : 0.0;
@@ -855,12 +858,13 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
         for (i = 0, cnt = 0; i < n; ++i) cnt += sa[i] != sb[i];
         L->changed = cnt > 0;
         if (!L->changed) {  // v3.81 G1: the real value in both columns: the weapons' share of the items, the victims' share of the enemies
-            const unsigned v = CnGroupSum(sa, n, WT_ALL(n), CnGroupMask(kG[g][g ? 0 : 2]));
+            // v3.105.0 EILEEN WPN: Henry's list alone (a preset does not carry hers): the same numbers whoever is played
+            const unsigned v = CnGroupSum(sa, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[g][g ? 0 : 2]));
             CnShareCell(L->a, sizeof L->a, kN[g][g ? 0 : 2], v), strcpy_s(L->b, sizeof L->b, L->a);
             continue;
         }
         for (j = 0; j < 3 && kG[g][j] >= 0; ++j) {
-            const unsigned x = CnGroupSum(sa, n, WT_ALL(n), CnGroupMask(kG[g][j])), y = CnGroupSum(sb, n, WT_ALL(n), CnGroupMask(kG[g][j]));
+            const unsigned x = CnGroupSum(sa, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[g][j])), y = CnGroupSum(sb, n, WT_ALL(n) & ~WT_HERS_MASK, CnGroupMask(kG[g][j]));
             const unsigned dl = x > y ? x - y : y - x;
             if (dl > best) best = dl, bi = j, ba = x, bb = y;
         }

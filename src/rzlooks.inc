@@ -385,6 +385,11 @@ static void RzlGhostsBeforeC(int room, int d)
         if (o < (int)sizeof list - 160)
             o += sprintf_s(list + o, sizeof list - o, "%s%08X %02X v%u %.0f %.0f %.0f", i ? "; " : "", m->id, m->type,
                            (m->mode >> 8) & 0xF, base[0], base[1], base[2]);
+        if (PlcHolds(m->posVa)) {  // v3.105.0 PLACES: a pack placed it (places.inc)
+            ++kept;
+            if (o < (int)sizeof list - 60) o += sprintf_s(list + o, sizeof list - o, " kept (placed by a pack)");
+            continue;
+        }
         if (recHow[i] == RZG_REC_PINNED || recHow[i] == RZG_REC_DOWN) {  // v3.50 RL350: the record wins: where it lies
             ++kept, ++g_rzgRecKept;
             if (o < (int)sizeof list - 60) o += sprintf_s(list + o, sizeof list - o, " kept (its record: %s)", kRzgRecName[recHow[i]]);
