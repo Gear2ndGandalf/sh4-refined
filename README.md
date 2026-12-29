@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.101.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.101.1 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.101.0** makes HD pictures in video memory work with dgVoodoo2 too, and saves the game's memory when it runs short.
+**v3.101.1**: cutscenes you can see in the dark.
 
-**HD textures and memory**
-- `[Textures] Pool=1` (HD pictures in video memory only) now also works with dgVoodoo2, where it was ignored before. In Room 302 with a 4096 texture pack that leaves about 500 MB more of the game's 2 GB free. The default stays 0; set it in `SH4Refined.ini` if you use a large texture pack.
-- When memory runs short, HD pictures load at half or quarter size, or the game's own picture is used, instead of risking a crash. While there is room, nothing changes. With `Pool=0` beside dgVoodoo2 memory often runs short in Room 302, so a large pack may look softer there than before; `Pool=1` avoids that. The hidden key `[Textures] KeepFreeMB` says how much stays free; 0 turns it off.
-- After a change of resolution or display mode that fails at first, the HD pictures come back with the next try, and no picture stays black.
+**Darkness in cutscenes**
+- Cutscenes are no longer black with the Darkness row at Pitch Black. Their shots are often out of reach of your own light, so whole scenes went by with only the subtitles to see. A cutscene is now never darker than Low, also at Medium, High and Ultra. As soon as you play again, it is as dark as you chose.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

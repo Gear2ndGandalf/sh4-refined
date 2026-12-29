@@ -588,6 +588,24 @@ int main(void)
     g_mfOpen = 1, Picture(), T(g_drkF.ours == g_draws, "the world behind the floating menu");
     g_mfOpen = 0, M(0x107BF5C) = 0x50A5A0, Picture(), T(g_drkF.ours == g_draws, "... behind a message");
     M(0x107BF54) = 0, M(0xFD5C20) = 0, g_play = 0, Picture(), T(SameAsGame(), "outside the running game: lit"), g_play = 1;
+    {  // 4a. v3.101.1 SCENE: a cutscene is no darker than Low, from its first picture to its last
+        const int step = g_drkLevel;
+        const LONG q = g_drkQ;
+        int v;
+        for (v = DS_OFF; v < DS_N; ++v) {
+            const DsLook *const in = &kDsLook[v > DS_LOW ? DS_LOW : v];
+            DrkTake(v, 1), Picture(), T(!memcmp(&g_drkNow, &kDsLook[v], sizeof(DsLook)), "play: %s as chosen", kDsName[v]);
+            M(0xFD5C20) = 1, Picture(), T(!memcmp(&g_drkNow, in, sizeof *in) && (v ? g_drkF.ours == g_draws : SameAsGame()), "%s: the scene's first picture", kDsName[v]);
+            M(0xFD5C20) = 2, M(0x107BF54) = 1, M(0x107BF5C) = 0x50A5A0, Picture(), T(!memcmp(&g_drkNow, in, sizeof *in), "%s: the pause over the scene", kDsName[v]);
+            M(0x107BF54) = 0, M(0xFD5C20) = 1, Picture(), T(!memcmp(&g_drkNow, in, sizeof *in), "%s: the scene goes on", kDsName[v]);
+            M(0xFD5C20) = 0, Picture(), T(!memcmp(&g_drkNow, &kDsLook[v], sizeof(DsLook)), "%s: play again, at once", kDsName[v]);
+        }
+        M(0xFD5C20) = 1, DrkTake(DS_PITCH, 1), Picture(), DrkTake(DS_OFF, 0);
+        for (v = 0; v < 30; ++v) Picture();
+        T(!memcmp(&g_drkNow, &kDsLook[DS_OFF], sizeof(DsLook)), "the row still works in a scene");
+        M(0xFD5C20) = 0, Picture(), T(!memcmp(&g_drkNow, &kDsLook[DS_OFF], sizeof(DsLook)), "and stays after it");
+        DrkTake(step, 1), g_drkQ = q, Picture();
+    }
     // 4b. round 2: a room the game lights itself (the forest after the Apartment World): 0x4246D0 with point lights, its own shaders
     {
         static float light[2][16];

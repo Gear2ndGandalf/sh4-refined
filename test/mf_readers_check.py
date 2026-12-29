@@ -30,6 +30,7 @@ lantern_pass.inc LpaPass 1 window v3.92 L6: notes the phase the pass ran in, for
 lantern.inc LanFrame 1 window v3.91 LANT: the flame stands (no clock, place or wall test); only the row's own fade and reach act at once
 lantern.inc LanNoShadow 1 window v3.95.1 VANISH: a log line in play only (1: a cutscene has none); in a pause she stands still, nothing new to say
 dark_body.inc DrbPlace 1 window v3.93.1: a scene's figure is lit where its bones are; under the menu's living picture it reads play and takes the game's own place
+dark.inc DrkEase 1 window v3.101.1 SCENE: phase 2 keeps what stands behind the menu (DsSceneNow): a scene at its limit, play as dark as chosen
 dark.inc DrkFrame 1 window a log line only
 dark_sky.inc DskWhy 1 window v3.91.3 SKY: whether the pause's photo lies there; nothing ages
 dark_sky.inc DskFirst 1 window a log line only

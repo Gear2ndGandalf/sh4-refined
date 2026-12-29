@@ -54,6 +54,12 @@ static void TestWords(void)
     T(DsFromOldWord("Pitch Black") == DS_ULTRA, "the old key's Pitch Black stays Ultra");
     T(DsFromOld(0) == DS_OFF && DsFromOld(1) == DS_LOW && DsFromOld(2) == DS_MEDIUM && DsFromOld(3) == DS_ULTRA && DsFromOld(9) == DS_OFF && DsFromOld(-1) == DS_OFF, "the old row's words");
     T(DsLevel(-1) == 0 && DsLevel(6) == 0 && DsLevel(5) == 5 && DsLevel(4) == 4, "levels");
+    for (i = 0; i < DS_N; ++i) {  // v3.101.1 SCENE
+        const int s = DsSceneStep(i, 1);
+        T(DsSceneStep(i, 0) == i && s <= i && (i > DS_LOW ? s == DS_LOW : s == i), "a cutscene: %s gives %s", kDsName[i], kDsName[s]);
+        T(!i || (kDsLook[s].b <= kDsLook[DsSceneStep(i - 1, 1)].b && kDsLook[s].k <= kDsLook[DsSceneStep(i - 1, 1)].k), "a darker step is never the brighter one there");
+    }
+    T(DsSceneNow(0, 1) == 1 && DsSceneNow(1, 0) == 0 && DsSceneNow(1, 2) == 1 && DsSceneNow(0, 2) == 0 && DsSceneNow(1, 3) == 1, "the pause keeps what stands behind it");
     T(DsPlain(&kDsLook[0]), "Off is the game's own light");
     for (i = 1; i < DS_N; ++i) {
         T(kDsLook[i].b < kDsLook[i - 1].b && kDsLook[i].k < kDsLook[i - 1].k && kDsLook[i].fog < kDsLook[i - 1].fog, "step %d is darker, its lamps too", i);

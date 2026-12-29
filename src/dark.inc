@@ -25,6 +25,7 @@ static DWORD g_drkVsA[DS_K_N * DRK_VS];    // our shaders (0 the unlit one; the 
 static void *g_drkDev;
 static DsLook g_drkNow = { 1.0f, 1.0f, 1.0f, 1.0f }, g_drkFrom = { 1.0f, 1.0f, 1.0f, 1.0f };
 static int g_drkTo;                       // the step the look is moving to ...
+static int g_drkScene;                    // v3.101.1 SCENE: a cutscene stands (or stands behind the pause)
 static float g_drkT = 1.0f, g_drkClock = -1.0f;  // ... how far, and the last picture's time (FxSecs)
 static volatile LONG g_drkQ, g_drkRoomQ;
 static struct {
@@ -212,8 +213,15 @@ static int DrkGateNow(void)  // 0 = drawn as the game draws it; else 1. Play and
 static void DrkEase(void)
 {
     const float now = FxSecs(), dt = g_drkClock < 0.0f ? 0.0f : now - g_drkClock;
-    const int to = DsLevel((int)g_drkLevel);
+    const int scene = DsSceneNow(g_drkScene, *(volatile int *)0xFD5C20), to = DsSceneStep(DsLevel((int)g_drkLevel), scene);
     g_drkClock = now;
+    if (scene != g_drkScene) {  // v3.101.1 SCENE: into it and out of it is a cut: at once
+        g_drkScene = scene;
+        if (to != g_drkTo) {
+            if (LogQuota(&g_drkQ, 10)) LogV("darkness: %s: %s", scene ? "a cutscene" : "the cutscene is over", kDsName[to]);
+            g_drkTo = to, g_drkT = 1.0f, g_drkFrom = kDsLook[to];
+        }
+    }
     if (to != g_drkTo) g_drkFrom = g_drkNow, g_drkTo = to, g_drkT = 0.0f;
     else if (g_drkT < 1.0f && dt > 0.0f) g_drkT += dt / DS_EASE_S;
     if (g_drkT > 1.0f) g_drkT = 1.0f;

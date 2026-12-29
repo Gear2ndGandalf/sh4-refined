@@ -30,6 +30,12 @@ static const DsLook kDsLook[DS_N] = {  // THE tuning table, one line a step: b a
 };
 #define DS_EASE_S 0.5f    // a change of step eases over this time
 static int DsLevel(int v) { return v > DS_OFF && v < DS_N ? v : DS_OFF; }
+// v3.101.1 SCENE: a cutscene is no darker than this step, whatever the row says (the user, 2026-12-28: "Yes, brighter"). Its shots are often out of
+// reach of the player's light: at Pitch Black scene 27 was black for 47 s and 28 for 9 s, and at Medium the speaker of 27 still had no shape. All steps above
+// it, not Pitch Black alone: else High would be darker there than Pitch Black. Seen in the play test LIVE31011: Low.
+#define DS_SCENE_MOST DS_LOW
+static int DsSceneStep(int step, int scene) { return scene && step > DS_SCENE_MOST ? DS_SCENE_MOST : step; }
+static int DsSceneNow(int was, int phase) { return phase == 1 ? 1 : phase == 0 ? 0 : was; }  // the pause and other overlays: what stands behind them
 static int DsParse(const char *s)  // an ini word (case and spaces ignored) or its number; -1 = not a value
 {
     char t[12];

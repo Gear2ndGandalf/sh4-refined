@@ -4,6 +4,11 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.101.1 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Darkness in cutscenes**
+- Cutscenes are no longer black with the Darkness row at Pitch Black. Their shots are often out of reach of your own light, so whole scenes went by with only the subtitles to see. A cutscene is now never darker than Low, also at Medium, High and Ultra. As soon as you play again, it is as dark as you chose.
+
 ## v3.101.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **HD textures and memory**

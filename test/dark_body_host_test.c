@@ -407,11 +407,12 @@ int main(void)
         for (i = 0; i < 12; ++i) Lamp((int)i, 0, 0, 0, 0, 0);
         for (i = 3; i < 16; ++i) M(0xF3DA20 + 0xA0 * i) = 0;
         *(void **)(task + 0x400) = &arena, arena = g_fig.m, M(0x1077460) = (DWORD)(ULONG_PTR)task, M(0x10774A8) = 1;
-        STEP(DS_PITCH), Place(&g_fig, 0, 0, 0), Frame(&g_fig), a = Mean(0);
+        STEP(DS_SCENE_MOST), Place(&g_fig, 0, 0, 0), Frame(&g_fig), a = Mean(0);  // v3.101.1 SCENE: the darkest step a scene draws: play and scene alike there
         g_lantern.p[0] += 3000, g_lantern.p[1] -= 400, g_lantern.p[2] -= 5000;
         Place(&g_fig, 3000, -400, -5000), Frame(&g_fig), T(fabs(Mean(0) / a - 1) < .01, "play, far from 0 0 0: the same light %f of %f", Mean(0), a);
         memset(g_fig.m + 0x40, 0, 12), M(0xFD5C20) = 1, Frame(&g_fig);
         T(fabs(Mean(0) / a - 1) < .1, "a cutscene's person: %f, in play %f", Mean(0), a);
+        g_lantern.on = 0, Frame(&g_fig), T(Mean(0) < .8 * a, "... and that is her lantern's light: %f without it", Mean(0)), g_lantern.on = 1, Frame(&g_fig);  // v3.101.1 SCENE
         T(d != NULL, "sb02.bin");
         for (k = 9; d && k < 11; ++k) {
             g_data = d + M(d + 4 + 4 * k), M(g_data + DsI(g_data + 0x60) + 12) = 0;  // (no view cull)
