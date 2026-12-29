@@ -1095,6 +1095,15 @@ static void OwnL3Sets(const char *dir, const char *own, char *note, size_t nn)
         OwnNote(note, nn, "%s.* (%d file(s)) -> custom\\preview\\", kSets[k], n);
     }
 }
+// v3.103.0 CH: SH4Refined\presets\ is in use again (ownpreset.inc: My Preset 1.ini .. 5.ini): with one of these in it the folder stays
+static int OwnPresetsUsed(const char *own)
+{
+    char f[MAX_PATH];
+    int k;
+    for (k = 1; k <= 5; ++k)
+        if (sprintf_s(f, sizeof f, "%spresets\\My Preset %d.ini", own, k) > 0 && OwnExistsAny(f)) return 1;
+    return 0;
+}
 static void OwnL3Layout2(const char *dir, const char *own, char *note, size_t nn)
 {
     char ret[MAX_PATH], src[MAX_PATH], dst[MAX_PATH];
@@ -1111,7 +1120,7 @@ static void OwnL3Layout2(const char *dir, const char *own, char *note, size_t nn
         if (sprintf_s(to, sizeof to, "%s\\winmm_start.txt", ret) > 0) OwnL3Move(dir, src, to, "winmm_start.txt", note, nn);
     }
     OwnL3Sets(dir, own, note, nn);  // 3
-    if (sprintf_s(src, sizeof src, "%spresets", own) > 0 && OwnIsDir(src) &&  // 4: the dead presets folder, one rename
+    if (sprintf_s(src, sizeof src, "%spresets", own) > 0 && OwnIsDir(src) && !OwnPresetsUsed(own) &&  // 4: the dead presets folder, one rename  // v3.103.0 CH: not the live one
         OwnL3Retired(dir, own, ret, sizeof ret, note, nn) && sprintf_s(dst, sizeof dst, "%s\\presets", ret) > 0)
         OwnL3Move(dir, src, dst, "presets", note, nn);
     OwnL3Item(dir, own, OWNP_PRESETS_UNDO, "presets_undo.ini", note, nn);  // 5

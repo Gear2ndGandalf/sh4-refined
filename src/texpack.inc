@@ -565,7 +565,7 @@ static int TpCustomCreate(TpKey key, const BYTE *rec, const DWORD *a, HRESULT *h
             continue;
         }
         CuBankLive(*(void **)a[7], (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A, t.w, t.h, sz);  // D1: counted while alive
-        CuNoteReplaced(*(void **)a[7], key, (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A);
+        CuNoteReplaced(*(void **)a[7], key, (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A), CuNoteOwn(*(void **)a[7]);
         EnterCriticalSection(&g_cuLock);
         {
             CuFile *f = TpCuFileLocked(&c, key);

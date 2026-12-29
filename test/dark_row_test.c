@@ -123,14 +123,14 @@ static void TestPreset(void)
     const char *cur[4];
     int k, len;
     SetKey("Darkness", "Off"), SetKey("DarkLevel", "Off");
-    PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kOld, (unsigned)strlen(kOld));
+    PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kOld, (unsigned)strlen(kOld), 0);
     CK(!strcmp(Ini("DarkLevel"), "Medium") && !strcmp(Ini("Darkness"), "Off"), "a preset of v3.90: DarkLevel=%s, Darkness=%s", Ini("DarkLevel"), Ini("Darkness"));
     PsUndoApply("t", "test");
     CK(!strcmp(Ini("DarkLevel"), "Off"), "... and undone: %s", Ini("DarkLevel"));
-    PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kBoth, (unsigned)strlen(kBoth));
+    PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kBoth, (unsigned)strlen(kBoth), 0);
     CK(!strcmp(Ini("DarkLevel"), "Low") && !strcmp(Ini("Darkness"), "Off"), "a file for both versions: DarkLevel=%s, Darkness=%s", Ini("DarkLevel"), Ini("Darkness"));
     PsUndoApply("t", "test");
-    PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kPitch, (unsigned)strlen(kPitch));
+    PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kPitch, (unsigned)strlen(kPitch), 0);
     CK(!strcmp(Ini("DarkLevel"), "Pitch Black") && !strcmp(Ini("Darkness"), "Off"), "a preset with the last step: DarkLevel=%s", Ini("DarkLevel"));
     PsUndoApply("t", "test");
     CK(!strcmp(Ini("DarkLevel"), "Off"), "... and undone: %s", Ini("DarkLevel"));

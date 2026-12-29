@@ -294,6 +294,7 @@ int main(void)
     CuNoteReplaced((void *)0x1000, SHIRO, NULL, 0);
     CHECK(CuReplacedTex((void *)0x1000, SHIRO) && !CuReplacedTex((void *)0x1000, BARMEM) && !CuReplacedTex((void *)0x2000, SHIRO),
           "replaced (texture, key)");
+    CHECK(!CuOwnTex((void *)0x1000) && (CuNoteOwn((void *)0x1000), CuOwnTex((void *)0x1000)) && !CuOwnTex((void *)0x2000) && !CuOwnTex(NULL), "the player's own");
     for (k = 0; k < CU_REPL_N + 5; ++k) CuNoteReplaced((void *)(ULONG_PTR)(0x10000 + k * 16), (TpKey)k, NULL, 0);
     CHECK(!CuReplacedTex((void *)0x1000, SHIRO) && CuReplacedTex((void *)(ULONG_PTR)(0x10000 + (CU_REPL_N + 4) * 16), (TpKey)(CU_REPL_N + 4)),
           "a ring of %d", CU_REPL_N);

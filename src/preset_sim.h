@@ -22,7 +22,8 @@
 #define PS_SAVE_N_MAX 99
 #define PS_LINE_MAX 52  // the help line (descfit's limit)
 #define PS_LABEL_MAX 18  // the row label
-enum { PK_OK, PK_RESERVED, PK_SKIP_SECTION, PK_SKIP_KEY, PK_SKIP_DENIED, PK_SKIP_VALUE, PK_SKIP_LONG, PK_SKIP_DUP };
+enum { PK_OK, PK_RESERVED, PK_SKIP_SECTION, PK_SKIP_KEY, PK_SKIP_DENIED, PK_SKIP_VALUE, PK_SKIP_LONG, PK_SKIP_DUP,
+       PK_SKIP_SCOPE /* v3.103.0 CH: ownpreset_sim.h */ };
 
 typedef struct { int pk; char value[PS_VALUE_MAX + 1]; } PsEntry;
 // v3.78 DT378: [DropFine] is sparse (an Enemy.Item key only where an item is set by hand), so it cannot be a fixed key list: a
@@ -33,7 +34,7 @@ typedef struct { int pk; char value[PS_VALUE_MAX + 1]; } PsEntry;
 // allocation (a missing line = the item's default); a file without it leaves the allocation alone. Its lines are ordinary table keys
 // (kPkKeys "DropRarity"), so they are whitelisted and value-checked like the rest; the undo record keeps the player's whole section.
 #define PS_FINE_MAX 24576
-typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64], diff[16]; int dropSeen, rarSeen, fineLen, fineN; char fine[PS_FINE_MAX]; } PsFile;  // v3.85 PS: + diff
+typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64], diff[16]; int dropSeen, rarSeen, fineLen, fineN; char fine[PS_FINE_MAX]; int exact; } PsFile;  // v3.85 PS: + diff  // v3.103.0 CH: exact = the player's own preset: PsKeepCur is not asked
 typedef void (*PsSkipFn)(void *ctx, int why, const char *sect, const char *key);
 
 // ---------------------------------------------------------------- small helpers
@@ -201,6 +202,7 @@ static const char *PsWhyText(int why)
     case PK_SKIP_VALUE: return "a value this setting does not take";
     case PK_SKIP_LONG: return "a value that is too long";
     case PK_SKIP_DUP: return "listed twice (the first counts)";
+    case PK_SKIP_SCOPE: return "not a setting of the Chances presets";  // v3.103.0 CH
     default: return "unknown";
     }
 }
@@ -280,6 +282,7 @@ static void PsFileInit(PsFile *f)
     f->author[0] = 0;
     f->diff[0] = 0;
     f->dropSeen = f->rarSeen = f->fineLen = f->fineN = 0;
+    f->exact = 0;  // v3.103.0 CH
     f->fine[0] = f->fine[1] = 0;
 }
 // v3.78 DT378: add one "Enemy.Item=value" line to the file's [DropFine] (canonical text: the table's own key names and shortest

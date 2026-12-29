@@ -4,6 +4,26 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.103.0 (new, not yet tested in game; the last tested version is v3.90.0)
+
+**Chances**
+- Item Rarity > Item: the items now come rarity by rarity: all Common ones, then Uncommon, Rare, Legendary, Mythic and Any Kill. The line below says where you are, for example "Rare: 3 of 8." An item whose rarity you just changed is left from its old place, so you can change a whole group one after the other.
+- Save Preset: save what is set on the Chances page as your own preset, up to five of them. They follow the built-in ones in the Preset row. Each is a file in `SH4Refined\presets` (`My Preset 1.ini` to `My Preset 5.ini`) that you can give a name (`[Preset] Name=`) or share. Updates and uninstalling leave these files alone. If you go back to v3.102.0 or older, that version moves them to `SH4Refined\logs\retired\presets`.
+- The built-in presets now differ in Door Chase. Vanilla and Generous: nobody follows. Casual and Hunted: only monsters. Scarce and Haunted: only victims. Classic, Balanced, Brutal and Nightmare: both.
+- A number you changed just before you loaded a preset is now saved first, so Undo gives it back.
+- Fixed: "Press Enter again" on the Chances pages (loading a preset, Reset This Enemy, pasting in Fine Tune) only took the second press within a quarter of a second. Now you have the six seconds it was meant to give.
+- Fixed: a change on Item Rarity was written to `SH4Refined.ini` only when you left the page. Now it is written half a second later.
+
+**Title menu**
+- With Playable Eileen installed, the title menu has the line Play As: Henry or Eileen. Left and Right choose, and your choice counts for the next New Game or Load. New hidden key `[Interface] TitlePlayAs` (0 = no line).
+- Below the game's logo stands "Refined", or "Refined Eileen" while you play as Eileen. New hidden key `[Interface] TitleWord` (0 = no word). With a logo picture of your own, no word is drawn.
+
+**Playable Eileen**
+- With Playable Eileen v1.50.0 or newer, English messages and subtitles that speak of Henry can name Eileen while you play as her. The words come from her mod. Its key `[General] Texts=0` gives the game's own back.
+
+**Options menu**
+- The wavy background is replaced by a still 4K picture: Room 302's door with its chains, seen from inside, and somebody outside. It fills wide screens too, up to 32:9.
+
 ## v3.102.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 **Cheats with Playable Eileen**

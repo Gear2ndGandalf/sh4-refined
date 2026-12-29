@@ -58,6 +58,7 @@ typedef struct {
     const char *restName;    // NULL = "NO DROP"
     const char *title;       // NULL = none
     const char *groupName[GR_GROUPS];  // NULL = that group has no legend entry
+    int legLast;                       // v3.103.0 CH: this group + 1 is named last in the legend (0 = the groups in their order)
     // v3.80 G3, GR_TABLE only: n lines (name = the line name, group = its marker colour, GR_HAND = it changes, GR_DIM = it stays);
     // cellA = the NOW text, cellB = the text after the change (NULL = one cell); head = the two column names. Cells: 9 characters.
     const char *cellA[GR_MAX_IN], *cellB[GR_MAX_IN], *head[2];
@@ -310,9 +311,11 @@ typedef struct { char t[GR_LABEL_CHARS + 1]; unsigned c; } GrItem;
 // one legend item per group that has entries and a name, then the rest; showTotals: "COMMON 11.45 %"
 static int GrItems(const GrIn *in, const double *gs, const int *gcount, int showTotals, double rest, GrItem *it)
 {
-    int n = 0, g;
+    int n = 0, g, j;
+    const int last = in->legLast > 0 && in->legLast <= GR_GROUPS ? in->legLast - 1 : -1;  // v3.103.0 CH
     char p[32];
-    for (g = 0; g < GR_GROUPS; ++g) {
+    for (j = 0; j < GR_GROUPS; ++j) {
+        g = last < 0 || j < last ? j : j == GR_GROUPS - 1 ? last : j + 1;
         if (!gcount[g] || !in->groupName[g]) continue;
         if (showTotals) {
             GrFormatPct(gs[g], p, sizeof p);

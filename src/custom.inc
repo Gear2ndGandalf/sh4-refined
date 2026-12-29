@@ -864,7 +864,7 @@ static void CuBankForget(const void *tex)
 // and then by the game once more on top (wideart.inc). The table holds (texture, key) of the replacements made; a stale
 // entry can only name a texture of the same key (the same picture).
 #define CU_REPL_N 1024  // v3.68 FIX2 (CU368-ROUTEC-001): was 128, a ring
-static struct { void *tex; TpKey key; void **pp; unsigned map; } g_cuRepl[CU_REPL_N];  // pp / map: the live check (texpack.inc TpCuAlive)
+static struct { void *tex; TpKey key; void **pp; unsigned map; int own; } g_cuRepl[CU_REPL_N];  // pp / map: the live check (texpack.inc TpCuAlive)
 static unsigned g_cuReplNext;
 static int g_cuReplFullLogged;
 // A slot for a new texture: a free one, else one whose texture the game has released (g_cuAlive: the same check as the
@@ -894,7 +894,7 @@ static void CuNoteReplaced(void *tex, TpKey key, void **pp, unsigned map)  // te
             }
         }
     }
-    g_cuRepl[i].tex = tex, g_cuRepl[i].key = key, g_cuRepl[i].pp = pp, g_cuRepl[i].map = map;
+    g_cuRepl[i].tex = tex, g_cuRepl[i].key = key, g_cuRepl[i].pp = pp, g_cuRepl[i].map = map, g_cuRepl[i].own = 0;
     LeaveCriticalSection(&g_cuLock);
     if (logIt)
         Log("custom: %d replaced textures are alive at once: the oldest lose their stock sides under them (Route C) from now", CU_REPL_N);
@@ -909,6 +909,24 @@ static void CuReplForget(const void *tex)
     for (i = 0; i < CU_REPL_N; ++i)
         if (g_cuRepl[i].tex == tex) memset(&g_cuRepl[i], 0, sizeof g_cuRepl[i]);
     LeaveCriticalSection(&g_cuLock);
+}
+// v3.103.0 TITLE: a picture of the player's own ([Custom]), not one of a texture pack (those keep the layout of the game's picture)
+static void CuNoteOwn(const void *tex)          // texpack.inc TpCustomCreate, after CuNoteReplaced
+{
+    int i;
+    if (!tex || !g_cuInitDone) return;
+    EnterCriticalSection(&g_cuLock);
+    for (i = 0; i < CU_REPL_N; ++i) if (g_cuRepl[i].tex == tex) g_cuRepl[i].own = 1;
+    LeaveCriticalSection(&g_cuLock);
+}
+static int CuOwnTex(const void *tex)
+{
+    int i, r = 0;
+    if (!tex || !g_cuInitDone) return 0;
+    EnterCriticalSection(&g_cuLock);
+    for (i = 0; i < CU_REPL_N && !r; ++i) r = g_cuRepl[i].tex == tex && g_cuRepl[i].own;
+    LeaveCriticalSection(&g_cuLock);
+    return r;
 }
 static int CuReplacedTex(const void *tex, TpKey key)
 {

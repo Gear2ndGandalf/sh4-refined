@@ -90,7 +90,7 @@ typedef struct {
 } WtHold;
 static WtHold g_wh = { -1, { 0, 0, 0, 0, 0, 0 }, 0, -1, 0, 0, 0 };
 static volatile LONG g_whInRan;   // the page input ran a weight row's input since the last row-0 draw (WtRowsFrame)
-static int g_whMiss, g_whFallback;  // draws in a row without it; the repeat runs from the draw (logged once)
+static int g_whMiss;  // draws in a row without it; from the third the row is stepped from the draw
 static LONG g_whQ, g_whQRefuse;
 
 static unsigned WtNowMs(void)  // a millisecond clock (QPC; GetTickCount if it fails)
@@ -203,14 +203,14 @@ static void WtRowStep(int arg)
                  c.res == WTE_LAST ? "the last one on stays on" : "at its end");
     }
 }
-static int WtRowInput(int arg)  // the row's input (the page input calls the cursor row's every frame: 0x5260FF)
+static int WtRowInput(int arg)  // the row's input (0x5260FF: while a direction is held, on Enter or a click)
 {
     InterlockedExchange(&g_whInRan, 1);
     WtRowStep(arg);
     return 0;
 }
 // look.inc LkRowDraw: row 0 of the page shown, once a frame (xoff 0: not sliding). The cursor off a weight row settles the
-// edit; a weight row whose input did not run for three draws in a row is stepped from here (the fallback, logged once)
+// edit; a weight row whose input did not run for three draws in a row is stepped from here (the end of a hold)
 static int CnShareWtArg(int arg);  // chances.inc (v3.78 CH378b): the weight row arg a spawn page's Share row edits (-1 = not one)
 static void WtRowsFrame(int lp)
 {
@@ -229,12 +229,7 @@ static void WtRowsFrame(int lp)
         return;
     }
     if (++g_whMiss < 3) return;
-    if (!g_whFallback) {
-        g_whFallback = 1;
-        LogAnomaly("options", "the weight rows' input did not run for 3 frames (page %d, row arg %d): the hold repeat runs from "
-                   "the row draw (DESIGN 8's fallback)", lp, arg);
-    }
-    WtRowStep(arg);
+    WtRowStep(arg);  // v3.103.0 F2: no fault: 0x525AA0 calls the input only while a direction is held, on Enter or a click; the end of a hold is seen here
 }
 static int WtRowDesc(int arg)  // the row's line, or its grey reason first; "One stays on." for a second after that refusal
 {

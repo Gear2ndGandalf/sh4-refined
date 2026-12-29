@@ -60,7 +60,7 @@ static int FcClass(int lp, int row)
     // never reached its input (folderclick_sim.h cause 1). Its input already takes Enter or a click (FcClickOk), as a folder's:
     // it clicks as a folder-kind row. A pack slot is a value row (stock arrows / value column), as before.
     if (kind == OLK_ACTION) return FC_C_ROW;
-    if (kind == OLK_CHANCE) return arg == CNR_FOLLOW || arg == CNR_RESET || arg == CNR_ISRESET || arg == CNR_ESRESET ? FC_C_ROW : arg == CNR_PRESET || arg == CNR_TUNING ? FC_C_LABEL : FC_C_NONE;  /* v3.82 FT: Tuning acts on Enter / a label click like Preset */  // v3.78 CH378b: + the two Reset This Page actions; the Preset picker's label click is its Enter  // v3.78 CH378: the two actions click as folders; the pickers and numbers are value rows
+    if (kind == OLK_CHANCE) return arg == CNR_FOLLOW || arg == CNR_RESET || arg == CNR_ISRESET || arg == CNR_ESRESET ? FC_C_ROW : arg == CNR_PRESET || arg == CNR_SAVEP /* v3.103.0 CH */ || arg == CNR_TUNING ? FC_C_LABEL : FC_C_NONE;  /* v3.82 FT: Tuning acts on Enter / a label click like Preset */  // v3.78 CH378b: + the two Reset This Page actions; the Preset picker's label click is its Enter  // v3.78 CH378: the two actions click as folders; the pickers and numbers are value rows
     // v3.74 MENU374B: a pack row is combo-shaped (its arrows / value column switch it; a click on its label opens the pack's page,
     // packrows.inc PkRowInput through FcComboOk), and so is Your Cheats (modrows.inc ChRowIn). The pack page's switch and cheat
     // rows (DYR_PACKSW / DYR_CHEAT) are plain value rows: the stock arrows / value column only.
@@ -228,7 +228,7 @@ static int MaKind(int lp, int row)
         if (FcClass(lp, row) == FC_C_ROW) return MAK_CHANCE_ACTION;  // Follow / Reset / Reset This Page: Enter or a click
         // the pickers (chances.inc CnRowInput's press-only list; a picker missing here would only arm a hold its input ignores)
         if (arg == CNR_ENEMY || arg == CNR_FENEMY || arg == CNR_FILTER || arg == CNR_TUNING || arg == CNR_ITEM || arg == CNR_GRAPH ||
-            arg == CNR_PRESET || arg == CNR_ISITEM || arg == CNR_ESITEM || arg == CNR_ISGRAPH || arg == CNR_ESGRAPH ||
+            arg == CNR_PRESET || arg == CNR_SAVEP /* v3.103.0 CH */ || arg == CNR_ISITEM || arg == CNR_ESITEM || arg == CNR_ISGRAPH || arg == CNR_ESGRAPH ||
             arg == CNR_DRARITY || arg == CNR_RITEM || arg == CNR_RRARITY || arg == CNR_RGRAPH)
             return MAK_CHANCE_PICKER;
         return MAK_CHANCE_VALUE;

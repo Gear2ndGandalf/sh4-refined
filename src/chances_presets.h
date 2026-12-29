@@ -262,7 +262,7 @@ static const char kCnPresetText2[] =
     "; SH4 Refined preset Casual (v3.85): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n"
     "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"
     "[Preset]\r\n"
-    "Description=1 in 4 drops; enemies stay dead and give up soon.\r\n"
+    "Description=1 in 4 drops; monsters follow, but give up soon.\r\n"
     "Author=SH4 Refined\r\n"
     "Difficulty=Easy\r\n"
     "[DropRarity]\r\n"
@@ -291,7 +291,7 @@ static const char kCnPresetText2[] =
     "[DropFine]\r\n"
     "[Gameplay]\r\n"
     "EnemyCopies=Off\r\n"
-    "EnemyFollow=Off\r\n"
+    "EnemyFollow=Monsters\r\n"
     "EnemyPursuit=Forgetful\r\n"
     "EnemyRevive=Off\r\n"
     "SupplyDrops=Normal\r\n"
@@ -520,7 +520,7 @@ static const char kCnPresetText4[] =
     "; SH4 Refined preset Scarce (v3.85): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n"
     "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"
     "[Preset]\r\n"
-    "Description=1 in 8 drops and less healing.\r\n"
+    "Description=1 in 8 drops, less healing; victims follow you.\r\n"
     "Author=SH4 Refined\r\n"
     "Difficulty=Normal\r\n"
     "[DropRarity]\r\n"
@@ -549,7 +549,7 @@ static const char kCnPresetText4[] =
     "[DropFine]\r\n"
     "[Gameplay]\r\n"
     "EnemyCopies=Off\r\n"
-    "EnemyFollow=Monsters + Victims\r\n"
+    "EnemyFollow=Victims\r\n"
     "EnemyPursuit=Normal\r\n"
     "EnemyRevive=By World\r\n"
     "SupplyDrops=Rare\r\n"
@@ -778,7 +778,7 @@ static const char kCnPresetText6[] =
     "; SH4 Refined preset Hunted (v3.85): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n"
     "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"
     "[Preset]\r\n"
-    "Description=x2 enemies that never give up, back in each room.\r\n"
+    "Description=x2 monsters that never give up, back in each room.\r\n"
     "Author=SH4 Refined\r\n"
     "Difficulty=Hard\r\n"
     "[DropRarity]\r\n"
@@ -807,7 +807,7 @@ static const char kCnPresetText6[] =
     "[DropFine]\r\n"
     "[Gameplay]\r\n"
     "EnemyCopies=x2\r\n"
-    "EnemyFollow=Monsters + Victims\r\n"
+    "EnemyFollow=Monsters\r\n"
     "EnemyPursuit=Relentless\r\n"
     "EnemyRevive=By Room\r\n"
     "SupplyDrops=Normal\r\n"
@@ -907,7 +907,7 @@ static const char kCnPresetText7[] =
     "; SH4 Refined preset Haunted (v3.85): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n"
     "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"
     "[Preset]\r\n"
-    "Description=Far more victims' ghosts; 1 in 8 drops.\r\n"
+    "Description=Far more victims' ghosts, and only they follow you.\r\n"
     "Author=SH4 Refined\r\n"
     "Difficulty=Hard\r\n"
     "[DropRarity]\r\n"
@@ -936,7 +936,7 @@ static const char kCnPresetText7[] =
     "[DropFine]\r\n"
     "[Gameplay]\r\n"
     "EnemyCopies=x2\r\n"
-    "EnemyFollow=Monsters + Victims\r\n"
+    "EnemyFollow=Victims\r\n"
     "EnemyPursuit=Relentless\r\n"
     "EnemyRevive=By World\r\n"
     "SupplyDrops=Rare\r\n"
@@ -1296,12 +1296,12 @@ typedef struct { const char *name; const char *text; unsigned length; } CnPreset
 static const CnPresetDef kCnPresets[10] = {
     { "Vanilla", kCnPresetText0, 2449 },
     { "Generous", kCnPresetText1, 2462 },
-    { "Casual", kCnPresetText2, 2534 },
+    { "Casual", kCnPresetText2, 2538 },
     { "Classic", kCnPresetText3, 2477 },
-    { "Scarce", kCnPresetText4, 2514 },
+    { "Scarce", kCnPresetText4, 2520 },
     { "Balanced", kCnPresetText5, 2474 },
-    { "Hunted", kCnPresetText6, 2478 },
-    { "Haunted", kCnPresetText7, 2525 },
+    { "Hunted", kCnPresetText6, 2469 },
+    { "Haunted", kCnPresetText7, 2526 },
     { "Brutal", kCnPresetText8, 2634 },
     { "Nightmare", kCnPresetText9, 2403 },
 };

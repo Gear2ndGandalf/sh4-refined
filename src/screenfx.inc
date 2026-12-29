@@ -2596,15 +2596,20 @@ static void __cdecl FxBackdropFilter(void)
 // 526A53: was `call 524010` (no stack arguments, result not used; it draws the hallway picture immediately, over
 // anything drawn before it, so with our picture on the Screen Effects page it is skipped for that frame). v3.21.0: it is
 // called from here, then the preview filter runs over the backdrop.
+static int g_obgPage;                 // v3.103.0 OPTBG: 1 = the Options' own page draws its background now (optbg.inc: Button Config comes another way and is known by its picture)
+static void __cdecl ObgPage(void);    // v3.103.0 OPTBG: optbg.inc
 static __declspec(naked) void hkFxPageFrame(void)
 {
     __asm {
         pushad
+        call ObgPage             // v3.103.0 OPTBG: the Options are open
         call FxBackdropC
         popad
         cmp dword ptr [g_fxPrevDrew], 0
         jne drew
+        mov dword ptr [g_obgPage], 1  // v3.103.0 OPTBG
         call dword ptr [g_fnPageFrame]
+        mov dword ptr [g_obgPage], 0  // v3.103.0 OPTBG
     drew:
         pushad
         pushfd

@@ -205,3 +205,4 @@ EXPORTS
     SH4R_Room302Eileen               @203 DATA
     SH4R_Rows                        @204 DATA
     SH4R_Daylight                    @205 DATA
+    SH4R_TitleWord                   @207

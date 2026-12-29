@@ -637,8 +637,8 @@ static void TestOverview(void)
     // Scarce (v3.85 PS: index 4): the drop rate and the healing tilt (shares: rarity, item spawns, the mean drop); armed; after a load
     DiffOfPreset(&cur, 4, &d);
     CHECK(d.line[CNP_RATE].changed && d.line[CNP_RARITY].changed && d.line[CNP_ISPAWN].changed && !d.line[CNP_ESPAWN].changed && !d.line[CNP_COPIES].changed &&
-          !d.line[CNP_FOLLOW].changed && !d.line[CNP_PURSUIT].changed && !d.line[CNP_REVIVE].changed && !d.line[CNP_VICT].changed && !d.line[CNP_RANDO].changed);
-    CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_RATE].b, "X0.5"));
+          d.line[CNP_FOLLOW].changed && !d.line[CNP_PURSUIT].changed && !d.line[CNP_REVIVE].changed && !d.line[CNP_VICT].changed && !d.line[CNP_RANDO].changed);
+    CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_RATE].b, "X0.5"));  // v3.103.0 CH: Scarce: only victims follow
     CheckTable(&d, 0, 4, &nl);
     CHECK(nl == 3 + 3 * CNP_N);
     {
@@ -1006,8 +1006,114 @@ static void TestTuning(void)
     CHECK(CnPresetArmFrame(CnTuneKey(3, CNT_PASTE), 1100, 1000) == CnTuneKey(3, CNT_PASTE) && CnPresetArmFrame(CnTuneKey(3, CNT_PASTE), 1300, 1000) == -1);
 }
 
+// v3.103.0 CH: the Item row goes rarity by rarity: every item once in a round, both ways, whatever the allocation; the item just changed is
+// left from where it stood; and the graph's entries in the same order
+static unsigned g_seedA = 77u;
+static unsigned RndA(unsigned n) { g_seedA = g_seedA * 1664525u + 1013904223u; return (g_seedA >> 10) % n; }
+static void RoundA(const DtTable *t, int from, int dir)
+{
+    int seen[WT_N_ITEMS], i, k, it = from, lastG = -1, turns = 0;
+    CnRarPend p;
+    memset(seen, 0, sizeof seen), memset(&p, 0, sizeof p);
+    for (k = 0; k < WT_N_ITEMS; ++k) {
+        const int g = CnRarGroup(t, it), nx = CnRarStep(t, it, dir, &p);
+        CHECK(!seen[it]);
+        seen[it] = 1;
+        turns += lastG >= 0 && g != lastG;                                   // a rarity is left once (the round starts inside one: + 1)
+        CHECK(CnRarStep(t, nx, -dir, NULL) == it);                           // and back
+        lastG = g, it = nx;
+    }
+    CHECK(it == from);
+    for (i = 0, k = 0; i < WTD_N; ++i) {
+        int j, any = 0;
+        for (j = 0; j < WT_N_ITEMS; ++j) any |= CnRarGroup(t, j) == i;
+        k += any;
+    }
+    CHECK(turns == k || turns == k - 1);                                     // grouped: no rarity is met twice (but the one it began in)
+}
+static void TestItemOrder(void)
+{
+    DtTable t;
+    int o[WT_N_ITEMS], i, trial, k, d;
+    char b[96];
+    DtInit(&t);
+    CnRarOrder(&t, -1, 0, o);
+    for (i = 1; i < WT_N_ITEMS; ++i) CHECK(CnRarGroup(&t, o[i - 1]) < CnRarGroup(&t, o[i]) || (CnRarGroup(&t, o[i - 1]) == CnRarGroup(&t, o[i]) && o[i - 1] < o[i]));
+    CHECK(CnRarGroup(&t, o[0]) == WTD_COMMON && CnRarGroup(&t, o[WT_N_ITEMS - 1]) == WTD_MYTHIC);  // (no default is Any Kill)
+    for (trial = 0; trial < 400; ++trial) {
+        const int one = trial == 1 ? WTD_COMMON : -1;                        // all in one rarity, else mixed
+        for (i = 0; i < WT_N_ITEMS && trial; ++i) t.rar[i] = (unsigned char)(one >= 0 ? one : (int)RndA((unsigned)CnRarCount(i)));
+        RoundA(&t, (int)RndA(WT_N_ITEMS), 1), RoundA(&t, (int)RndA(WT_N_ITEMS), -1);
+        for (k = 0; k < 20; ++k) {                                           // a change, then a step: from where it stood
+            const int it = (int)RndA(WT_N_ITEMS), was = CnRarGroup(&t, it), n = 1 + (int)RndA(3);
+            int before[2], g = was, j;
+            CnRarPend p;
+            memset(&p, 0, sizeof p);
+            before[0] = CnRarStep(&t, it, 1, NULL), before[1] = CnRarStep(&t, it, -1, NULL);
+            for (j = 0; j < n; ++j) {                                        // (several changes in a row keep the first place)
+                const int nv = (g + 1 + (int)RndA((unsigned)CnRarCount(it) - 1)) % CnRarCount(it);
+                t.rar[it] = (unsigned char)nv, CnRarNote(&p, it, g, nv), g = nv;
+            }
+            d = (int)RndA(2);
+            CHECK(CnRarStep(&t, it, d ? -1 : 1, &p) == before[d] && !p.on);
+            CnRarOrder(&t, -1, 0, o);                                        // it stands in its new group now
+            for (j = 0; j < WT_N_ITEMS && o[j] != it; ++j) {}
+            CHECK(j < WT_N_ITEMS && (!j || CnRarGroup(&t, o[j - 1]) <= g) && (j == WT_N_ITEMS - 1 || CnRarGroup(&t, o[j + 1]) >= g));
+        }
+        RoundA(&t, (int)RndA(WT_N_ITEMS), 1);
+    }
+    {   // a reset or a preset moved the item since: the pending place is not used
+        CnRarPend p;
+        DtTable u;
+        DtInit(&t);
+        memset(&p, 0, sizeof p);
+        CnRarNote(&p, 0, t.rar[0], WTD_MYTHIC); t.rar[0] = WTD_RARE;
+        CHECK(p.on && CnRarStep(&t, 0, 1, &p) == CnRarStep(&t, 0, 1, NULL) && !p.on);
+        DtInit(&u);
+        for (i = 0; i < CN_PRESET_N; ++i) {                                  // every built-in preset's allocation
+            PsFile f;
+            PsParse(kCnPresets[i].text, kCnPresets[i].length, &f, NULL, NULL);
+            { CnSet cur, after; CnSetDefault(&cur); cur.dt = u; CnPresetApply(&cur, &f, &after); RoundA(&after.dt, 5, 1), RoundA(&after.dt, 5, -1); }
+        }
+    }
+    {   // the row's line
+        size_t w = 0;
+        int seen[WTD_N] = { 0 };
+        static const char *const kW[WTD_N] = { "Common", "Uncommon", "Rare", "Legendary", "Mythic", "Any Kill" };
+        CnRarOrder(&t, -1, 0, o);
+        for (i = 0; i < WT_N_ITEMS; ++i) {
+            char x[96];
+            int of = 0, j;
+            const int g = CnRarGroup(&t, o[i]);
+            for (j = 0; j < WT_N_ITEMS; ++j) of += CnRarGroup(&t, j) == g;
+            sprintf_s(x, sizeof x, "%s: %d of %d.", kW[g], ++seen[g], of);
+            CnRarWhereLine(&t, o[i], kW[g], b, sizeof b);
+            CHECK(!strcmp(b, x));
+            if (strlen(b) > w) w = strlen(b);
+        }
+        CHECK(w <= 52);
+    }
+    {   // the graph's entries: the row's order, the picked one with its name
+        static GrIn a, g;
+        static char names[DT_CELLS][24];
+        for (trial = 0; trial < 60; ++trial) {
+            if (trial)
+                for (i = 0; i < WT_N_ITEMS; ++i) t.rar[i] = (unsigned char)RndA((unsigned)CnRarCount(i));
+            memset(&a, 0, sizeof a);
+            a.n = DT_CELLS, a.sel = (int)RndA(DT_CELLS);
+            for (i = 0; i < DT_CELLS; ++i) sprintf_s(names[i], sizeof names[i], "I%d", i), a.e[i].name = names[i], a.e[i].group = CnGraphGroup(t.rar[i]), a.e[i].v = i;
+            g = a;
+            CnRarityGraphOrder(&g, &t);
+            CnRarOrder(&t, -1, 0, o);
+            for (i = 0; i < DT_CELLS; ++i) CHECK((int)g.e[i].v == o[i] && g.e[i].name == names[o[i]]);
+            CHECK((int)g.e[g.sel].v == a.sel && g.legLast == CnGraphGroup(WTD_WEAPON) + 1);
+        }
+    }
+}
+
 int main(void)
 {
+    TestItemOrder();
     TestNames();
     TestGroup();
     TestSteps();

@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.102.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.103.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.102.0**: cheats that work with Playable Eileen, and one installer for both mods.
+**v3.103.0**: your own presets, and Henry or Eileen on the title menu.
 
-- Player Size, Endless Candles, Regeneration and the damage cheats now work with Playable Eileen.
-- The lantern lights walls that are painted almost black, and its shadows no longer flicker after a pause.
-- Voice Volume now sets how loud cutscenes and films are, and Room 302's cutscenes can have fog.
-- Move the floating menu with the right stick.
-- Put the Playable Eileen zip beside the installer and it offers to install or update her as well.
+- Item Rarity goes through the items rarity by rarity, so a whole group is quick to edit.
+- Save up to five presets of your own. The built-in ones now differ in who follows you through doors.
+- With Playable Eileen, choose Henry or Eileen on the title menu. "Refined" or "Refined Eileen" stands below the logo.
+- A still 4K picture of Room 302's chained door replaces the wavy Options background.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

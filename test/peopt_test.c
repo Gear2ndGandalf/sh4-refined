@@ -229,6 +229,12 @@ static char *Expected(void)  // v3.96.0's dump with these changes
     while (*a) {
         char x[600], was[80], now[80], *q;
         len = strcspn(a, "\n"), memcpy(x, a, len), x[len] = 0, a += len + (a[len] != 0);
+        {   // v3.103.0 CH: page 45 (Chances) has Save Preset (arg 25) after Preset: its folders open one row lower, the rows without a value text are one number on
+            int g, rw, at;
+            if (!strncmp(x, "page 45 rows 6 ", 15)) x[13] = '7';
+            if (sscanf(x, "page %d rows %*d parent 45 row %d%n", &g, &rw, &at) == 2) { char y[600]; strcpy(y, x + at), q = strstr(x, " parent 45 row "), sprintf(q, " parent 45 row %d%s", rw + 1, y); }
+            if (sscanf(x, "  kind 12 arg %d src 0 op -1,-1 | %*X%n", &g, &at) == 1 && g >= 25) { char y[600]; strcpy(y, x + at), sprintf(x, "  kind 12 arg %d src 0 op -1,-1 | %X%s", g + 1, 0x4001 + g, y); }
+        }
         if (!strncmp(x, "page ", 5)) {
             on25 = !strncmp(x, "page 25 rows 6 ", 15), on17 = !strncmp(x, "page 17 rows 7 ", 15);
             if (on17) { n += sprintf(out + n, "page 17 rows 8 %s\n", x + 15); continue; }
@@ -244,6 +250,7 @@ static char *Expected(void)  // v3.96.0's dump with these changes
         StandIn(was, PEO_OLD_N - 1), StandIn(now, OLS_N - 1);  // (the last record)
         if (!strncmp(x, "  kind 8 ", 9) && (q = strstr(x, was)) != NULL) { n += sprintf(out + n, "%.*s%s%s\n", (int)(q - x), x, now, q + strlen(was)); continue; }
         n += sprintf(out + n, "%s\n", x);
+        if (!strncmp(x, "  kind 12 arg 11 ", 17)) n += sprintf(out + n, "  kind 12 arg 25 src 0 op -1,-1 | 4019 4001 0 act 1 | Save Preset | 0 | blue 0\n");  // v3.103.0 CH
     }
     return out;
 }

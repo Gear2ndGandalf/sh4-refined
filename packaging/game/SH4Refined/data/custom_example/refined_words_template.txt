@@ -1909,13 +1909,13 @@ CHANCES_PRESET_V_GENEROUS =
 CHANCES_PRESET_VD_GENEROUS = 
 # Randomizer > Chances / Preset (value, best up to 13): Casual
 CHANCES_PRESET_V_CASUAL = 
-# Randomizer > Chances / Preset / Casual (line, best up to 52): Casual: 1 in 4 drops; foes stay dead and give up.
+# Randomizer > Chances / Preset / Casual (line, best up to 52): Casual: 1 in 4 drops; monsters follow, but give up.
 CHANCES_PRESET_VD_CASUAL = 
 # Randomizer > Chances / Preset / Classic (line, best up to 52): Classic: SH4 Refined's defaults, as shipped.
 CHANCES_PRESET_VD_CLASSIC = 
 # Randomizer > Chances / Preset (value, best up to 13): Scarce
 CHANCES_PRESET_V_SCARCE = 
-# Randomizer > Chances / Preset / Scarce (line, best up to 52): Scarce: 1 in 8 drops and less healing.
+# Randomizer > Chances / Preset / Scarce (line, best up to 52): Scarce: 1 in 8 drops; only victims follow you.
 CHANCES_PRESET_VD_SCARCE = 
 # Randomizer > Chances / Preset (value, best up to 13): Balanced
 CHANCES_PRESET_V_BALANCED = 
@@ -1923,11 +1923,11 @@ CHANCES_PRESET_V_BALANCED =
 CHANCES_PRESET_VD_BALANCED = 
 # Randomizer > Chances / Preset (value, best up to 13): Hunted
 CHANCES_PRESET_V_HUNTED = 
-# Randomizer > Chances / Preset / Hunted (line, best up to 52): Hunted: x2 relentless enemies, back in every room.
+# Randomizer > Chances / Preset / Hunted (line, best up to 52): Hunted: x2 relentless monsters, in every room.
 CHANCES_PRESET_VD_HUNTED = 
 # Randomizer > Chances / Preset (value, best up to 13): Haunted
 CHANCES_PRESET_V_HAUNTED = 
-# Randomizer > Chances / Preset / Haunted (line, best up to 52): Haunted: far more victims' ghosts; 1 in 8 drops.
+# Randomizer > Chances / Preset / Haunted (line, best up to 52): Haunted: many victims' ghosts; only they follow.
 CHANCES_PRESET_VD_HAUNTED = 
 # Randomizer > Chances / Preset (value, best up to 13): Brutal
 CHANCES_PRESET_V_BRUTAL = 
@@ -3359,3 +3359,68 @@ HENRYBODY_HENRY_S_HAND_VD_OFF =
 HENRYBODY_HENRY_S_HAND_VD_ON = 
 # Options (notice, best up to 52): Off: only Playable Eileen's own slow healing.
 TEXT_OFF_ONLY_PLAYABLE_EILEEN_S_OWN_SLOW_HEALING = 
+# Randomizer > Chances / Save Preset (label, best up to 18): Save Preset
+CHANCES_SAVE_PRESET_L = 
+# Randomizer > Chances / Save Preset (line, best up to 52): Saves what is set now as your own preset.
+CHANCES_SAVE_PRESET_D = 
+# Randomizer > Chances / Save Preset (value, best up to 13): My Preset 1
+CHANCES_SAVE_PRESET_V_MY_PRESET_1 = 
+# Randomizer > Chances / Save Preset (value, best up to 13): My Preset 2
+CHANCES_SAVE_PRESET_V_MY_PRESET_2 = 
+# Randomizer > Chances / Save Preset (value, best up to 13): My Preset 3
+CHANCES_SAVE_PRESET_V_MY_PRESET_3 = 
+# Randomizer > Chances / Save Preset (value, best up to 13): My Preset 4
+CHANCES_SAVE_PRESET_V_MY_PRESET_4 = 
+# Randomizer > Chances / Save Preset (value, best up to 13): My Preset 5
+CHANCES_SAVE_PRESET_V_MY_PRESET_5 = 
+# Randomizer > Chances (notice, best up to 52): This file can't be read. See the log.
+TEXT_THIS_FILE_CAN_T_BE_READ_SEE_THE_LOG = 
+# Randomizer > Chances (notice, best up to 52): Press Enter again to save %s.
+#   the marks: the preset (a menu word)
+TEXT_PRESS_ENTER_AGAIN_TO_SAVE = 
+# Randomizer > Chances (notice, best up to 52): Press Enter again to replace %s.
+#   the marks: the preset (a menu word)
+TEXT_PRESS_ENTER_AGAIN_TO_REPLACE = 
+# Randomizer > Chances (notice, best up to 52): Saved as %s.
+#   the marks: the preset (a menu word)
+TEXT_SAVED_AS = 
+# Randomizer > Chances (notice, best up to 52): Not saved: nothing changed. See the log.
+TEXT_NOT_SAVED_NOTHING_CHANGED_SEE_THE_LOG = 
+# Options (notice, best up to 52): Empty. Enter saves what is set now.
+TEXT_EMPTY_ENTER_SAVES_WHAT_IS_SET_NOW = 
+# Options (notice, best up to 52): This file can't be read. Enter replaces it.
+TEXT_THIS_FILE_CAN_T_BE_READ_ENTER_REPLACES_IT = 
+# Options (notice, best up to 52): Saved %s %d, %d, %d:%02d %s. Enter replaces it.
+#   the marks: 1 the month (three letters), 2 the day, 3 the year, 4 and 5 the time, 6 AM or PM
+TEXT_SAVED_ENTER_REPLACES_IT = 
+# Options (value, best up to 13): Jan
+TEXT_JAN = 
+# Options (value, best up to 13): Feb
+TEXT_FEB = 
+# Options (value, best up to 13): Mar
+TEXT_MAR = 
+# Options (value, best up to 13): Apr
+TEXT_APR = 
+# Options (value, best up to 13): May
+TEXT_MAY = 
+# Options (value, best up to 13): Jun
+TEXT_JUN = 
+# Options (value, best up to 13): Jul
+TEXT_JUL = 
+# Options (value, best up to 13): Aug
+TEXT_AUG = 
+# Options (value, best up to 13): Sep
+TEXT_SEP = 
+# Options (value, best up to 13): Oct
+TEXT_OCT = 
+# Options (value, best up to 13): Nov
+TEXT_NOV = 
+# Options (value, best up to 13): Dec
+TEXT_DEC = 
+# Options (value, best up to 13): AM
+TEXT_AM = 
+# Options (value, best up to 13): PM
+TEXT_PM = 
+# Randomizer > Chances (notice, best up to 52): %s: %d of %d.
+#   the marks: 1 the rarity (a menu word), 2 the item's place, 3 how many items have that rarity
+TEXT_OF = 

@@ -164,11 +164,12 @@ enum {
 enum { CNR_GHOST, CNR_HEAL, CNR_AMMO, CNR_WEAPON, CNR_RWEAPON, CNR_ENEMY, CNR_DRARITY, CNR_DCHANCE, CNR_GRAPH, CNR_ITEM, CNR_CHANCE,
        CNR_PRESET, CNR_ISITEM, CNR_ISSHARE, CNR_ISGRAPH, CNR_ESITEM, CNR_ESSHARE, CNR_ESGRAPH,  // v3.78 CH378b
        CNR_RITEM, CNR_RRARITY, CNR_RSHARE, CNR_RGRAPH,  // v3.80 G2: Item Rarity
-       CNR_FENEMY, CNR_FILTER, CNR_TUNING,  // v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning (the rows with a value text end here)
+       CNR_FENEMY, CNR_FILTER, CNR_TUNING,  // v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning
+       CNR_SAVEP,  // v3.103.0 CH: Chances > Save Preset (the rows with a value text end here)
        CNR_FOLLOW, CNR_RESET, CNR_ISRESET, CNR_ESRESET, CNR_RRESET, CNR_N };
-#define CNR_VALN 25  // the rows with a value text (0 .. 24: MSG_V65 + CN_V65_VAL0 + r; v3.82 FT: + 3)
+#define CNR_VALN 26  // the rows with a value text (v3.103.0 CH: + 1; 0 .. 25: MSG_V65 + CN_V65_VAL0 + r; v3.82 FT: + 3)
 #define CN_CAND_MAX 640  // v3.82 FT: valbox.inc VbxChancesWidest asks at most this many candidates per row (Fine Tune's Enemy row has 21 + 16 x 34 = 565)
-typedef char CnrFit[CNR_RWEAPON == 4 && CNR_TUNING == CNR_VALN - 1 && CNR_RGRAPH == CNR_FENEMY - 1 && CNR_N == 30 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
+typedef char CnrFit[CNR_RWEAPON == 4 && CNR_SAVEP == CNR_VALN - 1 && CNR_TUNING == CNR_SAVEP - 1 && CNR_RGRAPH == CNR_FENEMY - 1 && CNR_N == 31 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0
 #define OL_CAM_DIST     1
@@ -572,6 +573,7 @@ static const OlRowDef kOlRarity[] = {
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlChances[] = {
     OLCH(CNR_PRESET, OLW_CHANCES_PRESET_L, OLW_CHANCES_PRESET_D, "chances", "Preset"),
+    OLCH(CNR_SAVEP, OLW_CHANCES_SAVE_PRESET_L, OLW_CHANCES_SAVE_PRESET_D, "chances", "Save Preset"),  // v3.103.0 CH
     OLF(LP_DROPS, OLW_CHANCES_ENEMY_DROPS_L, OLW_CHANCES_ENEMY_DROPS_D, "chances", "Enemy Drops"),
     OLF(LP_RARITY, OLW_CHANCES_ITEM_RARITY_L, OLW_CHANCES_ITEM_RARITY_D, "chances", "Item Rarity"),
     OLF(LP_ITEMSP, OLW_CHANCES_ITEM_SPAWNS_L, OLW_CHANCES_ITEM_SPAWNS_D, "chances", "Item Spawns"),

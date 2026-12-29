@@ -1,9 +1,9 @@
-# version=3.102.0
-# SH4 Refined package manifest (assemble3102.py, layout 2). path = where the file goes in the game folder; the file sits in
+# version=3.103.0
+# SH4 Refined package manifest (assemble3103.py, layout 2). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,5D8724F3E5EA184E280E6975A8992811,4753920,core
+winmm.dll,96146CB55702D251BCF9BC53E6609A1E,4788736,core
 SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
@@ -64,6 +64,7 @@ SH4Refined\data\widescreen\f4e1ef245d604db6.dds,5487FD785FAC3D792BA44D22504A055F
 SH4Refined\data\widescreen\f614bc9374f7a0cc.dds,59EFADFBC1CEBE543408E09CE1BF8D12,2797696,widescreen
 SH4Refined\data\widescreen\fbd19506b28aeb9d.dds,855F32CA05518A922BFC41A7B4D78EBE,2797696,widescreen
 SH4Refined\data\widescreen\manifest.tsv,87958494A0AC5D6A2E903DA9CF51CDB2,2406,widescreen
+SH4Refined\data\widescreen\options_door.dds,002539C2761787F0FFA2FBE6F1983EFA,10886528,widescreen
 d3d9.dll,CAA75C55D9B3121D17433BD3B38C7BB2,482816,renderer
 dgVoodoo.conf,702E9E0AF46385A7B59091D5ACA3C404,21609,renderer
 SH4Refined\data\dgVoodoo\d3d11_flipdiscard.conf,702E9E0AF46385A7B59091D5ACA3C404,21609,renderer
@@ -74,4 +75,4 @@ SH4Refined\data\dgVoodoo\manifest.csv,D652F8F8E5E09D90CC049D581DA21D47,1205,rend
 SH4Refined\Tools\Update-SH4Refined.ps1,9E5C1A83E78E52104C031CE8A9D93D41,23783,core
 SH4Refined\data\custom_example\README.txt,D4167B4CD2C38F2863E1047DE914760E,15822,core
 SH4Refined\data\custom_example\load_order_example.txt,728EAC293B426F50B15D9DBA069E3218,639,core
-SH4Refined\data\custom_example\refined_words_template.txt,F13AB99C9747333E3BEA80123189AC0E,184549,core
+SH4Refined\data\custom_example\refined_words_template.txt,9579E7618F142B3BC648ADE4EEE86217,187407,core

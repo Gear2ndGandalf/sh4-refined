@@ -10,6 +10,7 @@
 #include "droptable_sim.h"
 #include "graph_sim.h"
 #include "holdrep_sim.h"  // v3.83 RZ: the hold clock (HrFrame)
+#include "ownpreset_sim.h"  // v3.103.0 CH: the player's own presets in the Preset row's list
 #include "preset_sim.h"  // v3.80 G3: the overview parses a preset through the same PsParse a load uses
 
 enum { CNG_GHOST, CNG_HEAL, CNG_AMMO, CNG_WEAPON, CNG_RWEAPON, CNG_N };  // v3.80 G2: CNG_RWEAPON = Item Rarity's All Weapons (the same 25 weapons, in the Supply Weights list)
@@ -198,6 +199,41 @@ static int CnRarHeld(const DtTable *t, const unsigned *s, int g)
 // Item Rarity's Rarity row: the values an item offers (a weapon six, a supply five) and one step (dir +-1, wrapping)
 static int CnRarCount(int item) { return item >= 0 && item < WT_N_ITEMS && (kWtItems[item].flags & WTF_WEAPON) ? WTD_N : WTD_N - 1; }
 static int CnRarNext(int cur, int item, int dir) { return CnWrap(cur, dir, CnRarCount(item)); }
+// v3.103.0 CH: Item Rarity > Item goes through the items rarity by rarity (Common, Uncommon, Rare, Legendary, Mythic, Any Kill: the WTD_* order; inside
+// one the list order), by the stored allocation. The item number itself (g_cnRi, every other page, the ini) is unchanged.
+// The item whose rarity was just changed: the next step goes on from where it stood before (CnRarPend), so working through one rarity does not
+// jump away with the item that was moved out of it; after that step it stands in its new place.
+typedef struct { int on, item, was, now; } CnRarPend;
+static int CnRarGroup(const DtTable *t, int i) { return t->rar[i] < WTD_N ? t->rar[i] : 0; }
+static void CnRarOrder(const DtTable *t, int item, int asRar, int *out)  // out[34] = the item numbers in the row's order; item (-1 none) counts as asRar
+{
+    int g, i, n = 0;
+    for (g = 0; g < WTD_N; ++g)
+        for (i = 0; i < WT_N_ITEMS; ++i)
+            if ((i == item ? asRar : CnRarGroup(t, i)) == g) out[n++] = i;
+}
+static void CnRarNote(CnRarPend *p, int item, int was, int now)  // the item's rarity was changed from was to now (a second change keeps the first place)
+{
+    if (!p->on || p->item != item || p->now != was) p->item = item, p->was = was;
+    p->now = now, p->on = p->was != now;
+}
+static int CnRarStep(const DtTable *t, int item, int dir, CnRarPend *p)  // the next item; the pending place is used up
+{
+    int o[WT_N_ITEMS], i;
+    const int old = p && p->on && p->item == item && p->was >= 0 && p->was < WTD_N && (unsigned)item < WT_N_ITEMS && CnRarGroup(t, item) == p->now;  // (a reset or a preset moved it since: no)
+    CnRarOrder(t, old ? item : -1, old ? p->was : 0, o);
+    if (p) p->on = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if (o[i] == item) return o[CnWrap(i, dir, WT_N_ITEMS)];
+    return o[0];
+}
+static void CnRarWhereLine(const DtTable *t, int item, const char *word, char *b, size_t n)  // "Rare: 3 of 8."
+{
+    int i, at = 0, of = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if (CnRarGroup(t, i) == CnRarGroup(t, item)) ++of, at += i <= item;
+    _snprintf_s(b, n, _TRUNCATE, "%s: %d of %d.", word ? word : "", at, of);
+}
 
 // ---------------------------------------------------------------- the graph's input
 // The picked enemy's 34 item chances on Normal (DtNominal at mult 1, every item eligible): groups = the drop bands, GR_HAND on
@@ -481,6 +517,21 @@ static void CnFillRarityGraph(GrIn *g, const DtTable *t, const unsigned *s, int 
 {
     CnFillRarityGraphE(g, t, s, tilt, WT_ALL(DT_CELLS), sel, style, x, y, w, h, title, titleN, mult);
 }
+// v3.103.0 CH: Item Rarity's graph in the order of its Item row: the entries go rarity by rarity (the picked one with them), Any Kill last in the legend
+static void CnRarityGraphOrder(GrIn *g, const DtTable *t)
+{
+    GrEntry e[DT_CELLS];
+    int o[WT_N_ITEMS], i, sel = -1;
+    if (g->n != DT_CELLS || g->rows) return;
+    memcpy(e, g->e, sizeof e);
+    CnRarOrder(t, -1, 0, o);
+    for (i = 0; i < DT_CELLS; ++i) {
+        g->e[i] = e[o[i]];
+        if (o[i] == g->sel) sel = i;
+    }
+    g->sel = sel;
+    g->legLast = CnGraphGroup(WTD_WEAPON) + 1;
+}
 // v3.85 SH: Item Rarity's All Weapons value: the weapons' summed drop chance per average kill in percent (the graph's average: every enemy
 // row with a class, at the Drop Rate in use, only the weapons in elig), so it is the sum of the weapons' slices of the pie.
 static double CnWeaponsAvg(const DtTable *t, const unsigned *s, int tilt, WtMask elig, float mult)
@@ -668,7 +719,7 @@ static void CnPresetApply(const CnSet *cur, const PsFile *pf, CnSet *out)
             else if (!PsICmp(k->key, "EnemyPursuit")) strcpy_s(out->pursuit, sizeof out->pursuit, v);
         } else if (!PsICmp(k->sect, "Randomizer")) {  // v3.80 D5: an old file's switches still count
             for (j = 0; j < CN_RZ_N; ++j)
-                if (!PsICmp(k->key, kCnRzKey[j]) && !PsKeepCur(k->sect, k->key, v, cur->rz[j])) strcpy_s(out->rz[j], sizeof out->rz[j], v);  // v3.85 PS: Nightmare's rule
+                if (!PsICmp(k->key, kCnRzKey[j]) && (pf->exact /* v3.103.0 CH */ || !PsKeepCur(k->sect, k->key, v, cur->rz[j]))) strcpy_s(out->rz[j], sizeof out->rz[j], v);  // v3.85 PS: Nightmare's rule
         }
     }
     if (pf->diff[0]) CnUpper(pf->diff, out->diff, sizeof out->diff);  // v3.85 PS: [Preset] Difficulty (a suggestion; nothing is written)

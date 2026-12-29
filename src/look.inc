@@ -38,6 +38,8 @@ typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before
 #define LK_COL_ON 0x808080u   // the page shown: white
 #define LK_COL_TOP 0x505050u  // a sub page's top page: mid grey
 #define LK_COL_OFF 0x2C2C2Cu  // the other pages: dark grey
+#define LK_COL_OFF_PIC 0x4C4C4Cu  // v3.103.0 F7: both on the still Options background (optbg.inc): the old ones sank into the lit door
+#define LK_COL_TOP_PIC 0x686868u
 #define LK_COL_LINE 0x404060u // the underline: the cursor's red (the label colour 0x80404060 at 0x525A2A)
 
 static int g_lkOn;
@@ -501,7 +503,7 @@ static void LkStripDraw(int lp, int xoff, int rest)  // v3.55 OL56: + rest (the 
     if (sp2 != sp) *(volatile float *)0x1261C20 = sp2;
     for (p = 0; p < LP_N; ++p) {
         const float wp = LkWidthAt(w[p], adv[p], sp, sp2);
-        const DWORD col = p == lp ? LK_COL_ON : p == top ? LK_COL_TOP : LK_COL_OFF;
+        const DWORD col = p == lp ? LK_COL_ON : g_obg.state == OBG_READY ? (p == top ? LK_COL_TOP_PIC : LK_COL_OFF_PIC) : p == top ? LK_COL_TOP : LK_COL_OFF;  // v3.103.0 F7: brighter on the still picture
         if (rest) g_lkHitX[p] = x, g_lkHitW[p] = wp;  // v3.55 OL56
         ((Fn1)0x556A50)(8);
         ((LkTextFn)0x50B5B0)(-1, (int)(ULONG_PTR)g_lkStrip[p], (int)x + 2, LK_STRIP_Y + 2, 0, 0);

@@ -1516,21 +1516,28 @@
 #define OLW_CHANCES_PRESET_V_GENEROUS                "Generous"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: 1 in 2 drops, better finds, more healing."  /* Randomizer > Chances / Preset / Generous */
 #define OLW_CHANCES_PRESET_V_CASUAL                  "Casual"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_CASUAL                 "Casual: 1 in 4 drops; foes stay dead and give up."  /* Randomizer > Chances / Preset / Casual */
+#define OLW_CHANCES_PRESET_VD_CASUAL                 "Casual: 1 in 4 drops; monsters follow, but give up."  /* Randomizer > Chances / Preset / Casual */
 #define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: SH4 Refined's defaults, as shipped."  /* Randomizer > Chances / Preset / Classic */
 #define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: 1 in 8 drops and less healing."  /* Randomizer > Chances / Preset / Scarce */
+#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: 1 in 8 drops; only victims follow you."  /* Randomizer > Chances / Preset / Scarce */
 #define OLW_CHANCES_PRESET_V_BALANCED                "Balanced"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_BALANCED               "Balanced: x2 enemies, the same drops from each."  /* Randomizer > Chances / Preset / Balanced */
 #define OLW_CHANCES_PRESET_V_HUNTED                  "Hunted"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_HUNTED                 "Hunted: x2 relentless enemies, back in every room."  /* Randomizer > Chances / Preset / Hunted */
+#define OLW_CHANCES_PRESET_VD_HUNTED                 "Hunted: x2 relentless monsters, in every room."  /* Randomizer > Chances / Preset / Hunted */
 #define OLW_CHANCES_PRESET_V_HAUNTED                 "Haunted"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_HAUNTED                "Haunted: far more victims' ghosts; 1 in 8 drops."  /* Randomizer > Chances / Preset / Haunted */
+#define OLW_CHANCES_PRESET_VD_HAUNTED                "Haunted: many victims' ghosts; only they follow."  /* Randomizer > Chances / Preset / Haunted */
 #define OLW_CHANCES_PRESET_V_BRUTAL                  "Brutal"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: x3 enemies, more ghosts, poor finds, 1 in 8."  /* Randomizer > Chances / Preset / Brutal */
 #define OLW_CHANCES_PRESET_V_NIGHTMARE               "Nightmare"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_NIGHTMARE              "Nightmare: x4 random foes, mostly ghosts; 1 in 16."  /* Randomizer > Chances / Preset / Nightmare */
+#define OLW_CHANCES_SAVE_PRESET_L                    "Save Preset"  /* Randomizer > Chances / Save Preset */
+#define OLW_CHANCES_SAVE_PRESET_D                    "Saves what is set now as your own preset."  /* Randomizer > Chances / Save Preset */
+#define OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_1        "My Preset 1"  /* Randomizer > Chances / Save Preset */
+#define OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_2        "My Preset 2"  /* Randomizer > Chances / Save Preset */
+#define OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_3        "My Preset 3"  /* Randomizer > Chances / Save Preset */
+#define OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4        "My Preset 4"  /* Randomizer > Chances / Save Preset */
+#define OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5        "My Preset 5"  /* Randomizer > Chances / Save Preset */
 #define OLW_CHANCES_ENEMY_DROPS_L                    "Enemy Drops"  /* Randomizer > Chances / Enemy Drops */
 #define OLW_CHANCES_ENEMY_DROPS_D                    "What a kill leaves, how often."  /* Randomizer > Chances / Enemy Drops */
 #define OLW_CHANCES_ITEM_RARITY_L                    "Item Rarity"  /* Randomizer > Chances / Item Rarity */
@@ -3416,6 +3423,13 @@
     X('D', OLW_CHANCES_PRESET_VD_BRUTAL, "OLW_CHANCES_PRESET_VD_BRUTAL") \
     X('V', OLW_CHANCES_PRESET_V_NIGHTMARE, "OLW_CHANCES_PRESET_V_NIGHTMARE") \
     X('D', OLW_CHANCES_PRESET_VD_NIGHTMARE, "OLW_CHANCES_PRESET_VD_NIGHTMARE") \
+    X('L', OLW_CHANCES_SAVE_PRESET_L, "OLW_CHANCES_SAVE_PRESET_L") \
+    X('D', OLW_CHANCES_SAVE_PRESET_D, "OLW_CHANCES_SAVE_PRESET_D") \
+    X('V', OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_1, "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_1") \
+    X('V', OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_2, "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_2") \
+    X('V', OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_3, "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_3") \
+    X('V', OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4, "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4") \
+    X('V', OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5, "OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5") \
     X('L', OLW_CHANCES_ENEMY_DROPS_L, "OLW_CHANCES_ENEMY_DROPS_L") \
     X('D', OLW_CHANCES_ENEMY_DROPS_D, "OLW_CHANCES_ENEMY_DROPS_D") \
     X('L', OLW_CHANCES_ITEM_RARITY_L, "OLW_CHANCES_ITEM_RARITY_L") \
@@ -4109,6 +4123,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hudcolours", "Weapon Cursor", 'v', "") \
     X("hudcolours", "Item Cursor", 'v', "") \
     X("chances", "Preset", 'v', "") \
+    X("chances", "Save Preset", 'v', "") \
     X("chances", "Enemy Drops", 'f', "drops") \
     X("chances", "Item Rarity", 'f', "rarity") \
     X("chances", "Item Spawns", 'f', "itemspawns") \

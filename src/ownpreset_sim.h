@@ -1,0 +1,164 @@
+// v3.103.0 CH: the player's own five presets (Chances > Save Preset), the pure rules (no Windows calls): the scope of such a file, its check,
+// its shown name, its text, and the lines of the Save Preset row. The Windows side is ownpreset.inc; test\ownpreset_test.c runs both.
+// The file SH4Refined\presets\My Preset N.ini is a preset / settings.ini text (preset_sim.h PsParse). It holds what a built-in preset sets
+// (5 [Gameplay] keys, the three share lists, the drop table), the rarity allocation, Fine Tune's hand-set chances and the eight switches of
+// the Randomizer page (chances_sim.h kCnRzKey). Any other key in such a file is left out (logged), so a file passed on never moves the
+// picture, the sound or the camera.
+#ifndef OWNPRESET_SIM_H
+#define OWNPRESET_SIM_H
+#include "preset_sim.h"
+#define OPS_N 5
+#define OPS_NAME_MAX 13  // the value column's limit (gen_ol_words.py MAX V)
+#define OPS_WORDS 13
+enum { OPS_EMPTY, OPS_OK, OPS_BAD };
+// the word keys: section, key, the shipped default (what a missing or refused value counts as)
+static const char *const kOpsWord[OPS_WORDS][3] = {
+    { "Gameplay", "SupplyDrops", "Normal" }, { "Gameplay", "EnemyCopies", "Off" }, { "Gameplay", "EnemyRevive", "By World" },
+    { "Gameplay", "EnemyFollow", "Monsters + Victims" }, { "Gameplay", "EnemyPursuit", "Normal" },
+    { "Randomizer", "Items", "Off" }, { "Randomizer", "IncludeRoom", "Off" }, { "Randomizer", "Enemies", "Off" }, { "Randomizer", "SpawnSite", "Off" },
+    { "Randomizer", "Reroll", "Off" }, { "Randomizer", "OneWeaponWeapons", "Off" }, { "Randomizer", "WeaponLimits", "Off" }, { "Randomizer", "StoryGhosts", "0" } };
+static const char *const kOpsSect[5] = { "RandomizerItems", "RandomizerEnemies", "SupplyWeights", "DropTable", "DropRarity" };
+static const char *OpsWordDef(int pk)  // the default of a word key, NULL = not one of them
+{
+    int i;
+    for (i = 0; i < OPS_WORDS; ++i)
+        if (!PsICmp(kPkKeys[pk].sect, kOpsWord[i][0]) && !PsICmp(kPkKeys[pk].key, kOpsWord[i][1])) return kOpsWord[i][2];
+    return NULL;
+}
+static int OpsScope(int pk)  // 1 = a key such a preset holds
+{
+    int i;
+    if (pk < 0 || pk >= PK_N) return 0;
+    for (i = 0; i < 5; ++i)
+        if (!PsICmp(kPkKeys[pk].sect, kOpsSect[i])) return 1;
+    return OpsWordDef(pk) != NULL;
+}
+static void OpsFilter(PsFile *f, PsSkipFn onSkip, void *ctx)  // the keys outside the scope go; the file sets its words exactly (PsFile.exact)
+{
+    int i, n = 0;
+    for (i = 0; i < f->n; ++i) {
+        if (OpsScope(f->e[i].pk)) {
+            if (n != i) f->e[n] = f->e[i];
+            ++n;
+        } else {
+            PsSkip(f, onSkip, ctx, PK_SKIP_SCOPE, kPkKeys[f->e[i].pk].sect, kPkKeys[f->e[i].pk].key);
+        }
+    }
+    f->n = n;
+    f->exact = 1;
+}
+// a file the game saved says "Ends=1" in [Preset] and closes with [PresetEnd]: one cut short on its way is known by that. A file without the
+// line (written by a person, a pack's settings.ini) needs no end.
+static int OpsEndOk(const char *text, size_t len)
+{
+    size_t pos = 0;
+    char line[PS_LINE_BUF], sect[64] = "", *key, *val;
+    int want = 0, end = 0;
+    while (PsNextLine(text, len, &pos, line, sizeof line)) {
+        const int kind = PsClassify(line, sect, sizeof sect, &key, &val);
+        if (kind == 1) end |= !PsICmp(sect, "PresetEnd");
+        else if (kind == 2 && !PsICmp(sect, "Preset") && !PsICmp(key, "Ends")) want = !strcmp(val, "1");
+    }
+    return !want || end;
+}
+static int OpsCheck(const char *text, size_t len, PsFile *pf)  // 1 = a preset that can be loaded (pf = its keys)
+{
+    PsFileInit(pf);
+    if (!text || !len || len >= PS_FILE_MAX || memchr(text, 0, len)) return 0;  // (a NUL: not a text, or UTF-16)
+    PsParse(text, len, pf, NULL, NULL);
+    OpsFilter(pf, NULL, NULL);
+    pf->skipped = 0;
+    return pf->n + pf->fineN > 0 && OpsEndOk(text, len);
+}
+// [Preset] Name=: letters, digits, space, "." and "-" (what the menu's and the table's fonts both have), other characters dropped, cut to
+// OPS_NAME_MAX. Returns its length; 0 = no name (the slot's own "My Preset N" is shown).
+static int OpsName(const char *text, size_t len, char *out, size_t cap)
+{
+    size_t pos = 0, n = 0;
+    char line[PS_LINE_BUF], sect[64] = "", *key, *val;
+    if (!cap) return 0;
+    out[0] = 0;
+    if (!text) return 0;
+    if (len >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) pos = 3;
+    while (PsNextLine(text, len, &pos, line, sizeof line)) {
+        if (PsClassify(line, sect, sizeof sect, &key, &val) != 2 || PsICmp(sect, "Preset") || PsICmp(key, "Name")) continue;
+        for (; *val && n < OPS_NAME_MAX && n + 1 < cap; ++val) {
+            const char c = *val;
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || (c == ' ' && n && out[n - 1] != ' ')) out[n++] = c;
+        }
+        while (n && out[n - 1] == ' ') --n;
+        out[n] = 0;
+        break;
+    }
+    return (int)n;
+}
+// the file's text. val[k] per kPkKeys index (NULL = the key is not written; every value was checked: one the parser would refuse makes the
+// save fail), fine = "Enemy.Item=value\0 ... \0" (NULL = none), name = the kept [Preset] Name or "". -1 = no text.
+static int OpsText(const char *const *val, const char *fine, const char *name, char *out, size_t cap)
+{
+    size_t pos = 0;
+    int k;
+    const char *last = NULL;
+    if (!val || !out || !cap) return -1;
+    out[0] = 0;
+    if (!PsAppend(out, cap, &pos, "; SH4 Refined: a preset of your own (Gameplay > Randomizer > Chances > Save Preset).\r\n"
+                                  "; To pass it on, copy this file to SH4Refined\\presets as My Preset 1.ini .. My Preset 5.ini. Name= is the name the game shows.\r\n[Preset]\r\n")) return -1;
+    if (name && name[0] && (!PsAppend(out, cap, &pos, "Name=") || !PsAppend(out, cap, &pos, name) || !PsAppend(out, cap, &pos, "\r\n"))) return -1;
+    if (!PsAppend(out, cap, &pos, "Ends=1\r\n[DropFine]\r\n")) return -1;
+    for (; fine && *fine; fine += strlen(fine) + 1)
+        if (!PsAppend(out, cap, &pos, fine) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+    if (!PsAppend(out, cap, &pos, "[DropRarity]\r\n")) return -1;  // always there: it replaces the whole allocation (preset_sim.h D4)
+    for (k = 0; k < PK_N; ++k)
+        if (val[k] && !PsICmp(kPkKeys[k].sect, "DropRarity")) {
+            if (PsKeyCheck(kPkKeys[k].sect, kPkKeys[k].key, val[k], NULL) != PK_OK) return -1;
+            if (!PsAppend(out, cap, &pos, kPkKeys[k].key) || !PsAppend(out, cap, &pos, "=") || !PsAppend(out, cap, &pos, val[k]) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+        }
+    for (k = 0; k < PK_N; ++k) {
+        if (!val[k] || !PsICmp(kPkKeys[k].sect, "DropRarity")) continue;
+        if (!OpsScope(k) || PsKeyCheck(kPkKeys[k].sect, kPkKeys[k].key, val[k], NULL) != PK_OK) return -1;
+        if (!last || PsICmp(last, kPkKeys[k].sect)) {
+            if (!PsAppend(out, cap, &pos, "[") || !PsAppend(out, cap, &pos, kPkKeys[k].sect) || !PsAppend(out, cap, &pos, "]\r\n")) return -1;
+            last = kPkKeys[k].sect;
+        }
+        if (!PsAppend(out, cap, &pos, kPkKeys[k].key) || !PsAppend(out, cap, &pos, "=") || !PsAppend(out, cap, &pos, val[k]) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+    }
+    if (!PsAppend(out, cap, &pos, "[PresetEnd]\r\n")) return -1;
+    return (int)pos;
+}
+// 1 = the text reads back as exactly these values and cells (asked before anything on the disk is touched)
+static int OpsProve(const char *text, size_t len, const char *const *val, const char *fine, PsFile *pf)
+{
+    int i, k, n = 0;
+    size_t fl = 0;
+    if (!OpsCheck(text, len, pf) || !pf->dropSeen || !pf->rarSeen) return 0;
+    for (k = 0; k < PK_N; ++k) n += val[k] != NULL;
+    if (n != pf->n) return 0;
+    for (i = 0; i < pf->n; ++i)
+        if (!val[pf->e[i].pk] || strcmp(val[pf->e[i].pk], pf->e[i].value)) return 0;
+    while (fine && fine[fl]) fl += strlen(fine + fl) + 1;
+    return fl == (size_t)pf->fineLen && (!fl || !memcmp(fine, pf->fine, fl));
+}
+// the Save Preset row's line: what the slot holds (52 characters at most)
+static void OpsSlotLine(int state, int y, int mo, int d, int h, int mi, char *b, size_t n)
+{
+    static const char *const kMon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    const int m = mo >= 1 && mo <= 12 ? mo - 1 : 0;
+    if (state == OPS_EMPTY) _snprintf_s(b, n, _TRUNCATE, "Empty. Enter saves what is set now.");
+    else if (state == OPS_BAD) _snprintf_s(b, n, _TRUNCATE, "This file can't be read. Enter replaces it.");
+    else _snprintf_s(b, n, _TRUNCATE, "Saved %s %d, %d, %d:%02d %s. Enter replaces it.", kMon[m], d, y, h % 12 ? h % 12 : 12, mi, h < 12 ? "AM" : "PM");
+}
+// ---------------------------------------------------------------- the Preset row's list: 0 .. nBuilt - 1 the built-in ones, nBuilt + k = slot k,
+// there only while its file exists (mask bit k; one that cannot be read counts as there)
+static int OpsListOk(int id, int nBuilt, unsigned mask) { return id >= 0 && (id < nBuilt || (id < nBuilt + OPS_N && (mask >> (id - nBuilt) & 1u))); }
+static int OpsListStep(int id, int dir, int nBuilt, unsigned mask)
+{
+    const int n = nBuilt + OPS_N;
+    int k;
+    if (id < 0 || id >= n) id = 0;
+    for (k = 0; k < n; ++k) {
+        id = (id + (dir < 0 ? n - 1 : 1)) % n;
+        if (OpsListOk(id, nBuilt, mask)) return id;
+    }
+    return 0;
+}
+#endif

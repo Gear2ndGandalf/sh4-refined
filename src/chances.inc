@@ -17,7 +17,7 @@ static void GraphSet(const GrIn *in, int lp);  // v3.78 GR378: graph.inc (includ
 static void GraphOff(void);
 #include "chances_sim.h"
 
-typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 30 && CNR_VALN == 25 ? 1 : -1];
+typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 31 && CNR_VALN == 26 ? 1 : -1];
 // v3.80 G2: the value text id of row r is MSG_V65 + CN_V65_VAL0 + r (IDS_380.md: G2's V65 96 .. 150; sh4windowmod.c MsgText sends it here)
 #define CN_VALID(r) (MSG_V65 + CN_V65_VAL0 + (r))
 #define CN_GRAPH_X 36.0f
@@ -61,6 +61,16 @@ static BYTE g_cnTxtPreset[112];          // the Preset row's line while armed / 
 static const char *const kCnPresetName[CN_PRESET_N] = {  // v3.85 PS: the ten, in kCnPresets' order
     OLW_CHANCES_PRESET_V_VANILLA, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_V_CASUAL, OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_V_SCARCE,
     OLW_CHANCES_PRESET_V_BALANCED, OLW_CHANCES_PRESET_V_HUNTED, OLW_CHANCES_PRESET_V_HAUNTED, OLW_CHANCES_PRESET_V_BRUTAL, OLW_CHANCES_PRESET_V_NIGHTMARE };
+// v3.103.0 CH: the player's own five (ownpreset.inc) after the ten: g_cnPreset = CN_PRESET_N + slot
+static const char *const kCnOwnWord[OPS_N] = { OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_1, OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_2, OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_3,
+                                               OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4, OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5 };
+static const char *const kCnOwnHead[OPS_N] = { "PRESET 1", "PRESET 2", "PRESET 3", "PRESET 4", "PRESET 5" };  // the table's column (nine letters at most)
+static int g_cnSave;                     // Save Preset's picked slot, 0 .. 4 (not stored)
+static int g_cnSaveArm = -1;             // the slot a first Enter armed (-1 none; 6 s, only while the cursor stays on the row)
+static DWORD g_cnSaveTick;
+static unsigned g_cnSaveSeen;
+static char g_cnSaveMsg[64];             // the row's line while armed / after a save
+static CnRarPend g_cnRarPend;            // Item Rarity: the place of the item whose rarity was just changed (chances_sim.h)
 static int g_cnLine[CNR_N];              // each row's own line id (Ol4Add)
 static DWORD g_cnValIds[CNR_VALN][2];    // each value row's value table { X, X } (both arrows)
 static BYTE g_cnTxt[CNR_VALN][48];       // the value texts as last asked
@@ -79,7 +89,7 @@ static PsFile g_cnPf;                    // the preset's text, parsed by PsParse
 static GrIn g_cnTblIn;
 static char g_cnTblTitle[64];
 static int g_cnTblRev;                   // GrIn.rev: the table's texts are pointers into g_cnDiff, so a rebuild must differ in the input
-typedef struct { int lp, preset, mode, after; LONG dt, wt0, wt1, wt2; } CnTSig;
+typedef struct { int lp, preset, mode, after, own; LONG dt, wt0, wt1, wt2; } CnTSig;  // v3.103.0 CH: own = g_opsRev
 static CnTSig g_cnTSig;
 typedef struct { int arg; unsigned pressMs, soundMs; HrHold hr; } CnHold;  // v3.83 RZ: hr = holdrep_sim.h's clock (stop = the refusal's direction)
 static CnHold g_cnh = { -1, 0, 0, { 0, 0, 0, 0, 0, 0 } };
@@ -93,6 +103,45 @@ static float CnDropMult(void)  // v3.81 G1: the Drop Rate's factor the game's ro
     return kDropRates[(unsigned)r < DROP_LEVELS ? r : DROP_NORMAL].mult;
 }
 
+// v3.103.0 CH: the Preset row's list: the ten, then the own ones whose file exists
+static int CnOwnSlot(int id) { return id >= CN_PRESET_N && id < CN_PRESET_N + OPS_N ? id - CN_PRESET_N : -1; }
+static int CnPick(void)  // the row's picked preset; a slot whose file is gone, or a bad number = Classic
+{
+#if V373_HAVE_PRESETS
+    if (CnOwnSlot(g_cnPreset) >= 0 && OpsListOk(g_cnPreset, CN_PRESET_N, OpsMask())) return g_cnPreset;
+#endif
+    return CnPresetIdx(g_cnPreset);
+}
+static const char *CnPickName(int id)  // the shown name: an own one's [Preset] Name, else "My Preset N"
+{
+    const int k = CnOwnSlot(id);
+#if V373_HAVE_PRESETS
+    if (k >= 0 && g_ops[k].name[0]) return g_ops[k].name;
+#endif
+    return k >= 0 ? kCnOwnWord[k] : kCnPresetName[CnPresetIdx(id)];
+}
+static int CnPickBad(int id)  // an own preset whose file cannot be used
+{
+#if V373_HAVE_PRESETS
+    const int k = CnOwnSlot(id);
+    return k >= 0 && g_ops[k].state != OPS_OK;
+#else
+    return CnOwnSlot(id) >= 0;
+#endif
+}
+static int InFront(void);  // sh4windowmod.c
+static int g_cnOwnLp = -1, g_cnFront = 1;
+static void CnOwnFrame(int lp)  // CnFrame: the files are read when the page opens and when the game window comes back to the front
+{
+#if V373_HAVE_PRESETS
+    if (g_olOn && lp == LP_CHANCES) {
+        const int front = InFront();
+        if (g_cnOwnLp != lp || (front && !g_cnFront)) OpsScan(), g_vbxCnW = -1.0f;  // (valbox.inc: the box is measured again, with their names)
+        g_cnFront = front;
+    }
+#endif
+    g_cnOwnLp = lp;
+}
 static void CnTexts(void)  // OlLayoutBuild, before the pages
 {
     g_cnBuilt = 0;
@@ -175,7 +224,9 @@ static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65
             } else if (r == CNR_GRAPH) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnStyleWord[(unsigned)g_cnStyle < GR_STYLES ? g_cnStyle : 0]);
             } else if (r == CNR_PRESET) {
-                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnPresetName[CnPresetIdx(g_cnPreset)]);
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", CnPickName(CnPick()));  // v3.103.0 CH: + the own ones
+            } else if (r == CNR_SAVEP) {
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnOwnWord[(unsigned)g_cnSave < OPS_N ? g_cnSave : 0]);
             } else if (r == CNR_ISITEM) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnItemName[g_cnIs]);
             } else if (r == CNR_ESITEM) {
@@ -223,6 +274,14 @@ static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65
 // v3.81 G2 (NOTES_A 6): every text a Chances value row can show, for valbox.inc (the page's arrow box is measured once with the widest of
 // them: the arrows never move while a page is open). CnArgCandidate(arg, i) = candidate i of the row with arg CNR_*, NULL after the last
 // (and NULL at i = 0 for a row with no value text). The number rows' widest text is the Fine Tune Chance's "100.00 % *" (a hand value).
+static const char *CnOwnName(int k)  // v3.103.0 CH: slot k's [Preset] Name ("" = none)
+{
+#if V373_HAVE_PRESETS
+    return g_ops[k].name;
+#else
+    return (void)k, "";
+#endif
+}
 static const char *CnArgCandidate(int arg, int i)
 {
     if (i < 0) return NULL;
@@ -233,7 +292,8 @@ static const char *CnArgCandidate(int arg, int i)
     case CNR_DRARITY: return i < CN_PICK_N ? kCnRarPickWord[i] : NULL;
     case CNR_RRARITY: return i < WTD_N ? kCnRarWord[i] : NULL;
     case CNR_GRAPH: case CNR_ISGRAPH: case CNR_ESGRAPH: case CNR_RGRAPH: return i < GR_STYLES ? kCnStyleWord[i] : NULL;
-    case CNR_PRESET: return i >= 0 && i < CN_PRESET_N ? kCnPresetName[i] : NULL;
+    case CNR_PRESET: return i < CN_PRESET_N ? kCnPresetName[i] : i < CN_PRESET_N + OPS_N ? kCnOwnWord[i - CN_PRESET_N] : i < CN_PRESET_N + 2 * OPS_N ? CnOwnName(i - CN_PRESET_N - OPS_N) : NULL;  // v3.103.0 CH: + the own five, and their names
+    case CNR_SAVEP: return i < OPS_N ? kCnOwnWord[i] : NULL;
     case CNR_FILTER: return i < CNF_N ? kCnFilterWord[i] : NULL;  // v3.82 FT
     case CNR_TUNING: return i < CNT_N ? kCnTuneWord[i] : NULL;
     case CNR_FENEMY: {  // v3.82 FT: the 21 names, then "name (N set)" for every short name x every count 1 .. 34 (the digits differ in width: all are measured)
@@ -418,6 +478,37 @@ static int CnRowDesc(int arg)
     if (rst) return rst;
     if (arg == CNR_PRESET && g_cnTxtPreset[0] == 0x00 && (int)(g_cnPresetTick - GetTickCount()) > 0) return MSG_V73 + CN_LINE1;  // armed / a result
     if (wa >= 0 && wa == g_wh.refuseArg && GetTickCount() - g_wh.refuseTick < 1000) return MSG_V65 + V65_WHY0 + WTW_ONE_ON - 1;
+    if (arg == CNR_PRESET && CnPickBad(CnPick())) {  // v3.103.0 CH
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, "This file can't be read. See the log.");
+        return MSG_V73 + CN_LINE0;
+    }
+#if V373_HAVE_PRESETS
+    if (arg == CNR_SAVEP) {  // v3.103.0 CH: the armed confirm / a result, else what the slot holds
+        if (g_cnSaveMsg[0] && (int)(g_cnSaveTick - GetTickCount()) > 0) {
+            Encode(g_cnTxtLine, sizeof g_cnTxtLine, g_cnSaveMsg);
+        } else {
+            const OpsSlot *s = &g_ops[(unsigned)g_cnSave < OPS_N ? g_cnSave : 0];
+            char b[96];
+            OpsSlotLine(s->state, s->when.wYear, s->when.wMonth, s->when.wDay, s->when.wHour, s->when.wMinute, b, sizeof b);
+            Encode(g_cnTxtLine, sizeof g_cnTxtLine, b);
+        }
+        return MSG_V73 + CN_LINE0;
+    }
+#endif
+    if (!why && arg == CNR_RITEM) {  // v3.103.0 CH: where the item stands in its rarity: "Rare: 3 of 8."
+        DtTable t;
+        char b[96];
+        b[0] = 0;
+        __try {
+            DtMenuTable(&t);
+            CnRarWhereLine(&t, (unsigned)g_cnRi < WT_N_ITEMS ? g_cnRi : 0, kCnRarWord[CnRarGroup(&t, (unsigned)g_cnRi < WT_N_ITEMS ? g_cnRi : 0)], b, sizeof b);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            b[0] = 0;
+        }
+        if (!b[0]) return (int)line;
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, b);
+        return MSG_V73 + CN_LINE0;
+    }
     if (!why && arg == CNR_RRARITY) {  // v3.84 RM (item 11): "Set Torch to Rare class." (the shown item and the shown rarity)
         DtTable t;
         char b[96];
@@ -612,10 +703,19 @@ static void CnReadCur(CnSet *c)
         c->tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
     }
 }
-static void CnTableCompute(int idx, CnDiff *d)  // the settings in use against built-in preset idx
+static void CnTableCompute(int idx, CnDiff *d)  // the settings in use against preset idx (CnPick's number)
 {
     static CnSet cur;
     CnReadCur(&cur);
+#if V373_HAVE_PRESETS
+    if (CnOwnSlot(idx) >= 0) {  // v3.103.0 CH: an own one, by the text OpsScan read (the one a load writes)
+        const OpsSlot *s = &g_ops[CnOwnSlot(idx)];
+        if (s->state == OPS_OK) OpsCheck(s->text, s->len, &g_cnPf);
+        else PsFileInit(&g_cnPf);
+        CnPresetDiff(&cur, &g_cnPf, d);
+        return;
+    }
+#endif
     PsParse(kCnPresets[CnPresetIdx(idx)].text, kCnPresets[CnPresetIdx(idx)].length, &g_cnPf, NULL, NULL);
     CnPresetDiff(&cur, &g_cnPf, d);
 }
@@ -623,33 +723,77 @@ static void CnPresetEnter(void)
 {
     char b[112];
     int r;
-    if (!CnPresetEnterAct(g_cnPresetArm, g_cnPreset, (int)(g_cnPresetTick - GetTickCount()))) {  // the first Enter: arm
-        g_cnPresetArm = g_cnPreset;
-        _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to load %s.", kCnPresetName[CnPresetIdx(g_cnPreset)]);
+    const int id = CnPick();  // v3.103.0 CH: + the own ones
+    const char *name = CnPickName(id);
+    if (CnPickBad(id)) {
+        CnBuzz();
+        return;
+    }
+    if (!CnPresetEnterAct(g_cnPresetArm, id, (int)(g_cnPresetTick - GetTickCount()))) {  // the first Enter: arm
+        g_cnPresetArm = id;
+        _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to load %s.", name);
         CnPresetSay(b, 6000);
         CnClick();
         return;
     }
     g_cnPresetArm = -1;
     __try {
-        CnTableCompute(CnPresetIdx(g_cnPreset), &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
+        CnTableCompute(id, &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         memset(&g_cnAfterDiff, 0, sizeof g_cnAfterDiff);
     }
 #if V373_HAVE_PRESETS
-    r = PsLoadPreset(CnPresetIdx(g_cnPreset));
+    r = CnOwnSlot(id) >= 0 ? OpsLoad(CnOwnSlot(id)) : PsLoadPreset(id);
 #else
     r = 0;
 #endif
-    g_cnAfter = r > 0 ? CnPresetIdx(g_cnPreset) : -1;
+    g_cnAfter = r > 0 ? id : -1;
+    g_cnRarPend.on = 0;
     if (r > 0) {  // v3.81 G1: how many of the lines the table showed it changed
-        if (g_cnAfterDiff.nChanged > 0) _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: %d settings changed.", kCnPresetName[CnPresetIdx(g_cnPreset)], g_cnAfterDiff.nChanged);
-        else _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: nothing changed.", kCnPresetName[CnPresetIdx(g_cnPreset)]);
+        if (g_cnAfterDiff.nChanged > 0) _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: %d settings changed.", name, g_cnAfterDiff.nChanged);
+        else _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: nothing changed.", name);
     }
-    else _snprintf_s(b, sizeof b, _TRUNCATE, "%s could not be loaded. See the log.", kCnPresetName[CnPresetIdx(g_cnPreset)]);
+    else _snprintf_s(b, sizeof b, _TRUNCATE, "%s could not be loaded. See the log.", name);
     CnPresetSay(b, 5000);
     if (r > 0) CnClick();
     else CnBuzz();
+}
+// v3.103.0 CH: Save Preset's Enter: twice within 6 s, then what is set now goes into the slot and the Preset row stands on it
+static void CnSaveSay(const char *t, DWORD ms)
+{
+    _snprintf_s(g_cnSaveMsg, sizeof g_cnSaveMsg, _TRUNCATE, "%s", t);
+    g_cnSaveTick = GetTickCount() + ms;
+}
+static void CnSaveEnter(void)
+{
+#if V373_HAVE_PRESETS
+    const int k = (unsigned)g_cnSave < OPS_N ? g_cnSave : 0;
+    char b[96];
+    int r = 0;
+    if (!CnPresetEnterAct(g_cnSaveArm, k, (int)(g_cnSaveTick - GetTickCount()))) {
+        g_cnSaveArm = k;
+        if (g_ops[k].state == OPS_EMPTY) _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to save %s.", kCnOwnWord[k]);
+        else _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to replace %s.", CnPickName(CN_PRESET_N + k));
+        CnSaveSay(b, CN_RESET_ARM_MS);
+        CnClick();
+        return;
+    }
+    g_cnSaveArm = -1;
+    __try {
+        r = OpsSave(k);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("chances", "Save Preset faulted");
+    }
+    if (r > 0) {
+        g_cnPreset = CN_PRESET_N + k, g_cnAfter = -1;
+        _snprintf_s(b, sizeof b, _TRUNCATE, "Saved as %s.", CnPickName(g_cnPreset));
+        CnClick();
+    } else {
+        _snprintf_s(b, sizeof b, _TRUNCATE, "Not saved: nothing changed. See the log.");
+        CnBuzz();
+    }
+    CnSaveSay(b, 5000);
+#endif
 }
 // one step of a value row: dir -1 / +1, pts = the hold's steps in the row's own unit (HrFrame). 1 = moved, 0 = refused (grey / the end)
 static int CnStep(int arg, int dir, int pts)
@@ -723,7 +867,8 @@ static int CnStep(int arg, int dir, int pts)
         g_cnRarPick = CnWrap(g_cnRarPick, dir, CN_PICK_N);
         return 1;
     case CNR_RITEM:
-        g_cnRi = CnWrap(g_cnRi, dir, WT_N_ITEMS);
+        DtMenuTable(&t);
+        g_cnRi = CnRarStep(&t, g_cnRi, dir, &g_cnRarPend);  // v3.103.0 CH: rarity by rarity (was the list order)
         return 1;
     case CNR_RGRAPH:
         InterlockedExchange(&g_cnStyleRa, CnWrap((int)g_cnStyleRa, dir, GR_STYLES));
@@ -734,15 +879,24 @@ static int CnStep(int arg, int dir, int pts)
         cur = DtGetRar(&t, g_cnRi);
         nv = CnRarNext(cur, g_cnRi, dir);
         got = DtEditRar(g_cnRi, nv);
+        if (got >= 0 && got != cur) CnRarNote(&g_cnRarPend, g_cnRi, cur, got);  // v3.103.0 CH
         return got >= 0 && got != cur;
     case CNR_ESITEM:
         g_cnEs = CnWrap(g_cnEs, dir, WT_N_ENEMIES);
         return 1;
     case CNR_PRESET:
+#if V373_HAVE_PRESETS
+        g_cnPreset = OpsListStep(CnPick(), dir, CN_PRESET_N, OpsMask());  // v3.103.0 CH: + the own ones that exist
+#else
         g_cnPreset = CnWrap(CnPresetIdx(g_cnPreset), dir, CN_PRESET_N);
+#endif
         g_cnPresetArm = -1, g_cnPresetTick = 0;  // another name: the confirm and its message are gone
         g_cnAfter = -1;                           // v3.80 G3: and the table compares again
         Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
+        return 1;
+    case CNR_SAVEP:  // v3.103.0 CH: the slot only: Enter saves (CnSaveEnter)
+        g_cnSave = CnWrap(g_cnSave, dir, OPS_N);
+        g_cnSaveArm = -1, g_cnSaveMsg[0] = 0;
         return 1;
     case CNR_DCHANCE:  // v3.80 G2: the picked rarity's number (Enemy Drops' five)
         DtMenuTable(&t);
@@ -841,6 +995,8 @@ static void CnLeave(void)  // the cursor left the row / Options opened again: fo
     g_cnPresetArm = -1, g_cnPresetTick = 0;  // v3.78 CH378b: a new Options opening: no waiting confirm
     g_cnResetArm = -1;                       // v3.81 G3: nor Reset This Enemy's
     g_cnTuneArm = 0, g_cnTuneMsgTick = 0;    // v3.82 FT: nor a paste's (the clipboard and the filter stay until the game exits)
+    g_cnSaveArm = -1, g_cnSaveMsg[0] = 0, g_cnRarPend.on = 0;  // v3.103.0 CH
+    g_cnOwnLp = -1;                            // (the own presets are read again when the page opens)
     g_cnAfter = -1;                           // v3.80 G3: the page was left: the table is the comparison again
     memset(&g_cnTSig, 0, sizeof g_cnTSig);
 }
@@ -855,10 +1011,11 @@ static int CnApplyHold(void *ctx, int steps)
     c->pts = pts;
     return CnStep(c->arg, steps < 0 ? -1 : 1, pts);
 }
-static int CnRowInput(int arg)  // the page input calls the cursor row's input every frame
+// v3.103.0 F1: the confirms (Preset, Save Preset, Tuning, Reset This Enemy) live while the cursor stays on their row. The page input 0x525AA0 calls
+// a row's input only while left / right is held, on Enter let go or on a click, so the time of the last frame comes from the draw (CnFrame) as well:
+// before, every second Enter more than 250 ms after the first one found a gap and only armed again. arg = the cursor row's, -1 = no row of Chances.
+static void CnArmsFrame(int arg, unsigned now)
 {
-    int press, held, byMouse = 0;
-    const unsigned now = WtNowMs();
     if (arg == CNR_PRESET) {  // v3.78 V378-003: the confirm lives only while the cursor stays on this row (a gap of frames = it was elsewhere)
         if (g_cnPresetArm >= 0 && CnPresetArmFrame(g_cnPresetArm, now, g_cnPresetSeen) < 0) {
             g_cnPresetArm = -1, g_cnPresetTick = 0;
@@ -875,19 +1032,32 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         if (g_cnTuneArm && CnPresetArmFrame(g_cnTuneArm, now, g_cnTuneSeen) < 0) g_cnTuneArm = 0, g_cnTuneMsgTick = 0;
         g_cnTuneSeen = now;
     }
+    if (arg != CNR_SAVEP) {  // v3.103.0 CH: the same rules for Save Preset's confirm
+        g_cnSaveArm = -1, g_cnSaveMsg[0] = 0;
+    } else {
+        if (g_cnSaveArm >= 0 && CnPresetArmFrame(g_cnSaveArm, now, g_cnSaveSeen) < 0) g_cnSaveArm = -1, g_cnSaveMsg[0] = 0;
+        g_cnSaveSeen = now;
+    }
+    if (arg != CNR_RESET) g_cnResetArm = -1;  // v3.81 G3: another row has the cursor: the confirm is gone
+    else if (g_cnResetArm >= 0 && CnPresetArmFrame(g_cnResetArm, now, g_cnResetSeen) < 0) g_cnResetArm = -1;  // (the cursor was elsewhere a while)
+    if (arg == CNR_RESET) g_cnResetSeen = now;
+}
+static int CnRowInput(int arg)  // the cursor row's input (0x525AA0: not every frame, see CnArmsFrame)
+{
+    int press, held, byMouse = 0;
+    const unsigned now = WtNowMs();
+    CnArmsFrame(arg, now);
     if (CnShareWtArg(arg) >= 0) return WtRowInput(CnShareWtArg(arg));  // v3.78 CH378b: the weight row's own edit (hold, grey, settle)
     if (arg == CNR_ISRESET || arg == CNR_ESRESET || arg == CNR_RRESET) {  // v3.78 CH378b: Reset This Page: Enter or a click
         const int list = arg == CNR_ISRESET ? WT_ITEMS : arg == CNR_ESRESET ? WT_ENEMIES : WT_SUPPLY;
         if (!FcClickOk()) return 0;
         if (arg == CNR_RRESET) DtEditResetRar();  // v3.80 G2: Item Rarity: the default allocation (the shares just below) ..
         CnResetList(list);                        // .. and the default shares
+        g_cnRarPend.on = 0;  // v3.103.0 CH
         CnClick();
         if (LogQuota(&g_cnQ, 40)) LogV("chances: Reset This Page: %s back to its defaults", list == WT_ITEMS ? "Item Spawns" : list == WT_ENEMIES ? "Enemy Spawns" : "Item Rarity");
         return 0;
     }
-    if (arg != CNR_RESET) g_cnResetArm = -1;  // v3.81 G3: another row has the cursor: the confirm is gone
-    else if (g_cnResetArm >= 0 && CnPresetArmFrame(g_cnResetArm, now, g_cnResetSeen) < 0) g_cnResetArm = -1;  // (the cursor was elsewhere a while)
-    if (arg == CNR_RESET) g_cnResetSeen = now;
     if (arg == CNR_FOLLOW || arg == CNR_RESET) {  // actions: Enter or a click
         if (!FcClickOk()) return 0;
         if (arg == CNR_FOLLOW) {  // v3.81 G3: Reset Item: only a hand-set chance can be reset (grey otherwise: the buzzer)
@@ -927,11 +1097,15 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         CnPresetEnter();
         return 0;
     }
+    if (arg == CNR_SAVEP && FcComboOk()) {  // v3.103.0 CH
+        CnSaveEnter();
+        return 0;
+    }
     if (arg == CNR_TUNING && FcComboOk()) {  // v3.82 FT: Enter (or a click on the label)
         CnTuneEnter();
         return 0;
     }
-    if (arg == CNR_ENEMY || arg == CNR_FENEMY || arg == CNR_FILTER || arg == CNR_TUNING || arg == CNR_ITEM || arg == CNR_GRAPH || arg == CNR_PRESET || arg == CNR_ISITEM || arg == CNR_ESITEM ||
+    if (arg == CNR_ENEMY || arg == CNR_FENEMY || arg == CNR_FILTER || arg == CNR_TUNING || arg == CNR_ITEM || arg == CNR_GRAPH || arg == CNR_PRESET || arg == CNR_SAVEP || arg == CNR_ISITEM || arg == CNR_ESITEM ||
         arg == CNR_ISGRAPH || arg == CNR_ESGRAPH || arg == CNR_DRARITY || arg == CNR_RITEM || arg == CNR_RRARITY ||
         arg == CNR_RGRAPH) {  // pickers: a press, no repeat
         if (!press) return 0;
@@ -978,6 +1152,13 @@ static void CnFrame(int lp)
     unsigned s[WT_N_MAX];
     int fl, n;
     float y;
+    CnOwnFrame(lp);  // v3.103.0 CH
+    if (g_olOn && lp == g_lpage) {  // v3.103.0 F1 / F2: each frame of the page shown
+        int op, orow, arg = -1;
+        if (OlRowAt(lp, ActiveCursor(), &op, &orow, &arg) != OLK_CHANCE) arg = -1;
+        CnArmsFrame(arg, WtNowMs());
+        WtFlush(0);  // an edit is written 500 ms after its last step (before: only with the next input or when the page was left)
+    }
     if (lp != LP_CHANCES) g_cnAfter = -1;  // v3.80 G3: the page was left: the table is the comparison again
     if (g_olOn && (lp == LP_ITEMSP || lp == LP_ENEMYSP)) {  // v3.78 CH378b: the list's shares (GraphSet compares: only a change rebuilds)
         static GrIn sg;
@@ -1010,6 +1191,7 @@ static void CnFrame(int lp)
         // v3.85 SH: + the eligibility mask (owned / never-drop items show as not dropping)
         CnFillRarityGraphE(&rg, &t, s, (fl & WTP_TILT) != 0, WtCacheGet(WT_SUPPLY)->E, g_cnRi, (unsigned)g_cnStyleRa < GR_STYLES ? (int)g_cnStyleRa : GR_PIE, CN_GRAPH_X, y,
                           CN_GRAPH_W, CN_GRAPH_BOTTOM - y, rtitle, sizeof rtitle, CnDropMult());
+        CnRarityGraphOrder(&rg, &t);  // v3.103.0 CH: the Item row's order
         rg.pal = GR_PAL_RARITY;  // v3.85 COL: the rarity colours
         rg.pair = 1;  // v3.83 DS (R3): Pie = the pie + the drops-only pie (graph_sim.h GrPie2; other styles ignore it)
         GraphSet(&rg, lp);
@@ -1019,11 +1201,15 @@ static void CnFrame(int lp)
     }
     if (g_olOn && lp == LP_CHANCES) {  // v3.80 G3: the preset overview below the six rows
         CnTSig ts;
-        const int idx = CnPresetIdx(g_cnPreset);
+        const int idx = CnPick(), own = CnOwnSlot(idx);  // v3.103.0 CH: + the own ones
+        char up[24];
         const int armed = g_cnPresetArm >= 0 && (int)(g_cnPresetTick - GetTickCount()) > 0;
         const int mode = g_cnAfter >= 0 ? 2 : armed ? 1 : 0;
         memset(&ts, 0, sizeof ts);
         ts.lp = lp, ts.preset = idx, ts.mode = mode, ts.after = g_cnAfter, ts.dt = g_dtSerial;
+#if V373_HAVE_PRESETS
+        ts.own = g_opsRev;
+#endif
         ts.wt0 = g_wtSerial[WT_ITEMS], ts.wt1 = g_wtSerial[WT_ENEMIES], ts.wt2 = g_wtSerial[WT_SUPPLY];
         if (g_cnGraphOn && !memcmp(&ts, &g_cnTSig, sizeof ts)) {
             GraphSet(&g_cnTblIn, lp);  // v3.81 G1 (4): back from a child page g_grLp still holds the child's id: the table must be shown again
@@ -1038,8 +1224,17 @@ static void CnFrame(int lp)
         }
         n = g_lpCount[lp];
         y = (float)(96 + 22 * (n > 0 ? n - 1 : 0) + 24 + 4);
-        CnFillTable(&g_cnTblIn, &g_cnDiff, mode, kCnPresetUpper[idx], CN_TABLE_X, y, CN_TABLE_W, CN_GRAPH_BOTTOM - y,
+        if (own < 0) strcpy_s(up, sizeof up, kCnPresetUpper[idx]);
+        else CnUpper(CnPickName(idx), up, sizeof up);
+        CnFillTable(&g_cnTblIn, &g_cnDiff, mode, up, CN_TABLE_X, y, CN_TABLE_W, CN_GRAPH_BOTTOM - y,
                     g_cnTblTitle, sizeof g_cnTblTitle, ++g_cnTblRev);
+        if (own >= 0) g_cnTblIn.head[1] = kCnOwnHead[own];  // (up is this call's: the title holds its own copy)
+        else g_cnTblIn.head[1] = kCnPresetUpper[idx];
+        if (CnPickBad(idx)) {  // nothing to compare with
+            int i;
+            for (i = 0; i < CNP_N; ++i) g_cnTblIn.cellB[i] = "-";
+            _snprintf_s(g_cnTblTitle, sizeof g_cnTblTitle, _TRUNCATE, "%s CANNOT BE READ", up);
+        }
         GraphSet(&g_cnTblIn, lp);
         g_cnGraphOn = 1;
         g_cnSig.lp = -1;
@@ -1098,13 +1293,13 @@ static void CnReadIni(void)  // [Randomizer] GraphDrops / GraphItems / GraphEnem
     static int __cdecl CnDs##n(void) { return CnRowDesc(n); }
 CN_ROW(0) CN_ROW(1) CN_ROW(2) CN_ROW(3) CN_ROW(4) CN_ROW(5) CN_ROW(6) CN_ROW(7) CN_ROW(8) CN_ROW(9) CN_ROW(10) CN_ROW(11) CN_ROW(12)
 CN_ROW(13) CN_ROW(14) CN_ROW(15) CN_ROW(16) CN_ROW(17) CN_ROW(18) CN_ROW(19) CN_ROW(20) CN_ROW(21) CN_ROW(22) CN_ROW(23) CN_ROW(24) CN_ROW(25) CN_ROW(26)
-CN_ROW(27) CN_ROW(28) CN_ROW(29)
+CN_ROW(27) CN_ROW(28) CN_ROW(29) CN_ROW(30)
 static const void *const kCnIn[CNR_N] = { CnIn0, CnIn1, CnIn2, CnIn3, CnIn4, CnIn5, CnIn6, CnIn7, CnIn8, CnIn9, CnIn10, CnIn11, CnIn12,
-    CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18, CnIn19, CnIn20, CnIn21, CnIn22, CnIn23, CnIn24, CnIn25, CnIn26, CnIn27, CnIn28, CnIn29 };
+    CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18, CnIn19, CnIn20, CnIn21, CnIn22, CnIn23, CnIn24, CnIn25, CnIn26, CnIn27, CnIn28, CnIn29, CnIn30 };
 static const void *const kCnGet[CNR_N] = { CnGet0, CnGet1, CnGet2, CnGet3, CnGet4, CnGet5, CnGet6, CnGet7, CnGet8, CnGet9, CnGet10, CnGet11, CnGet12,
-    CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18, CnGet19, CnGet20, CnGet21, CnGet22, CnGet23, CnGet24, CnGet25, CnGet26, CnGet27, CnGet28, CnGet29 };
+    CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18, CnGet19, CnGet20, CnGet21, CnGet22, CnGet23, CnGet24, CnGet25, CnGet26, CnGet27, CnGet28, CnGet29, CnGet30 };
 static const void *const kCnDs[CNR_N] = { CnDs0, CnDs1, CnDs2, CnDs3, CnDs4, CnDs5, CnDs6, CnDs7, CnDs8, CnDs9, CnDs10, CnDs11, CnDs12,
-    CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18, CnDs19, CnDs20, CnDs21, CnDs22, CnDs23, CnDs24, CnDs25, CnDs26, CnDs27, CnDs28, CnDs29 };
+    CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18, CnDs19, CnDs20, CnDs21, CnDs22, CnDs23, CnDs24, CnDs25, CnDs26, CnDs27, CnDs28, CnDs29, CnDs30 };
 
 // layout.inc OlBuildPage: an OLK_CHANCE row's record (d->arg = CHR_*, d->label / d->desc its words); 0 = left out
 static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)

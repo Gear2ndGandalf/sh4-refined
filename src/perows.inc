@@ -222,3 +222,33 @@ static int PwRows(void) { return PrwOn() ? g_prwN : 0; }
 static const PeRow *PwRowNo(int i) { return &g_prwRow[i]; }
 static int PwStateOf(int id) { const int i = PwAt(id); return i < 0 ? 0 : g_prwState[i]; }  // PRS_*, as the last why said
 static const char *PwHeading(int h, const char *ours) { return h > 0 && h < PRS_HEADS && g_prwHead[h] && g_prwHead[h][0] ? g_prwHead[h] : ours; }
+// v3.103.0 PETEXT: her English texts that name Eileen in place of Henry (her SH4PE_Text, v1.50.0; the whole message with all its pages, valid
+// until the game ends). NULL = the game's own text: no such export, she is Off, no text of hers for this message, another language.
+// Asked on the game thread at each look-up (0x50C440), after our own ids and the Revolver's two lines.
+typedef const BYTE *(__stdcall *PeText_t)(int bank, int id, int language);
+static PeText_t g_petFn;
+static int g_petState;  // 0 not looked, 1 there, -1 not there or off after a fault
+static const BYTE *__cdecl PeMsgText(int bank, int id)
+{
+    static int in;
+    const BYTE *m = NULL;
+    if (g_petState < 0 || bank < 0 || in) return NULL;  // (a negative bank: the id is the text itself)
+    if (!g_petState) {
+        const HMODULE ds = GetModuleHandleA("dsound.dll");
+        if (!ds) return NULL;
+        g_petFn = HasExport(ds, "SH4PE_Patches") && HasExport(ds, "SH4PE_Text") ? (PeText_t)(void *)GetProcAddress(ds, "SH4PE_Text") : NULL;
+        g_petState = g_petFn ? 1 : -1;
+        if (!g_petFn) return NULL;
+        Log("texts: Playable Eileen brings her own words for some messages (SH4PE_Text)");
+    }
+    in = 1;
+    __try {
+        m = g_petFn(bank, id, ((int(__cdecl *)(void))0x413CA0)());
+        if (m) (void)*(volatile const BYTE *)m;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        m = NULL, g_petState = -1;
+        Log("texts: Playable Eileen's text look-up failed (%08lX) at message %d:%d: the game's own texts from now on", GetExceptionCode(), bank, id);
+    }
+    in = 0;
+    return m;
+}

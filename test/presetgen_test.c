@@ -45,12 +45,12 @@ typedef struct {
 static const Lever kLever[NP] = {
     { "The game as it was: no drops, nobody follows.", "Off", "Off", "Off", "Normal", "Off", "Any", 100, 100, 0, 0, 100, 100 },
     { "1 in 2 drops, better finds, more healing.", "Abundant", "Off", "Off", "Forgetful", "Off", "Easy", 150, 200, 300, 40, 150, 110 },
-    { "1 in 4 drops; enemies stay dead and give up soon.", "Normal", "Off", "Off", "Forgetful", "Off", "Easy", 100, 100, 450, 60, 125, 100 },
+    { "1 in 4 drops; monsters follow, but give up soon.", "Normal", "Off", "Monsters", "Forgetful", "Off", "Easy", 100, 100, 450, 60, 125, 100 },
     { "SH4 Refined's defaults: every table as shipped.", "Normal", "Off", "Monsters + Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 100, 100 },
-    { "1 in 8 drops and less healing.", "Rare", "Off", "Monsters + Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 70, 85 },
+    { "1 in 8 drops, less healing; victims follow you.", "Rare", "Off", "Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 70, 85 },
     { "Twice the enemies, the same drops from each.", "Normal", "x2", "Monsters + Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 100, 100 },
-    { "x2 enemies that never give up, back in each room.", "Normal", "x2", "Monsters + Victims", "Relentless", "By Room", "Hard", 100, 100, 0, 0, 100, 100 },
-    { "Far more victims' ghosts; 1 in 8 drops.", "Rare", "x2", "Monsters + Victims", "Relentless", "By World", "Hard", 100, 100, 1000, 250, 85, 100 },
+    { "x2 monsters that never give up, back in each room.", "Normal", "x2", "Monsters", "Relentless", "By Room", "Hard", 100, 100, 0, 0, 100, 100 },
+    { "Far more victims' ghosts, and only they follow you.", "Rare", "x2", "Victims", "Relentless", "By World", "Hard", 100, 100, 1000, 250, 85, 100 },
     { "x3 enemies, more ghosts, poor finds, 1 in 8 drops.", "Rare", "x3", "Monsters + Victims", "Relentless", "By Room", "Hard", 50, 25, 850, 200, 60, 80 },
     { "x4 random enemies, mostly ghosts; 1 in 16 drops.", "Very Rare", "x4", "Monsters + Victims", "Relentless", "By Room", "Hard", 25, 0, 1100, 300, 40, 60 },
 };

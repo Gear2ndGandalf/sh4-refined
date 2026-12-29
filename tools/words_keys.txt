@@ -952,16 +952,16 @@ CHANCES_PRESET_VD_VANILLA	OLW_CHANCES_PRESET_VD_VANILLA	Vanilla: the original: n
 CHANCES_PRESET_V_GENEROUS	OLW_CHANCES_PRESET_V_GENEROUS	Generous
 CHANCES_PRESET_VD_GENEROUS	OLW_CHANCES_PRESET_VD_GENEROUS	Generous: 1 in 2 drops, better finds, more healing.
 CHANCES_PRESET_V_CASUAL	OLW_CHANCES_PRESET_V_CASUAL	Casual
-CHANCES_PRESET_VD_CASUAL	OLW_CHANCES_PRESET_VD_CASUAL	Casual: 1 in 4 drops; foes stay dead and give up.
+CHANCES_PRESET_VD_CASUAL	OLW_CHANCES_PRESET_VD_CASUAL	Casual: 1 in 4 drops; monsters follow, but give up.
 CHANCES_PRESET_VD_CLASSIC	OLW_CHANCES_PRESET_VD_CLASSIC	Classic: SH4 Refined's defaults, as shipped.
 CHANCES_PRESET_V_SCARCE	OLW_CHANCES_PRESET_V_SCARCE	Scarce
-CHANCES_PRESET_VD_SCARCE	OLW_CHANCES_PRESET_VD_SCARCE	Scarce: 1 in 8 drops and less healing.
+CHANCES_PRESET_VD_SCARCE	OLW_CHANCES_PRESET_VD_SCARCE	Scarce: 1 in 8 drops; only victims follow you.
 CHANCES_PRESET_V_BALANCED	OLW_CHANCES_PRESET_V_BALANCED	Balanced
 CHANCES_PRESET_VD_BALANCED	OLW_CHANCES_PRESET_VD_BALANCED	Balanced: x2 enemies, the same drops from each.
 CHANCES_PRESET_V_HUNTED	OLW_CHANCES_PRESET_V_HUNTED	Hunted
-CHANCES_PRESET_VD_HUNTED	OLW_CHANCES_PRESET_VD_HUNTED	Hunted: x2 relentless enemies, back in every room.
+CHANCES_PRESET_VD_HUNTED	OLW_CHANCES_PRESET_VD_HUNTED	Hunted: x2 relentless monsters, in every room.
 CHANCES_PRESET_V_HAUNTED	OLW_CHANCES_PRESET_V_HAUNTED	Haunted
-CHANCES_PRESET_VD_HAUNTED	OLW_CHANCES_PRESET_VD_HAUNTED	Haunted: far more victims' ghosts; 1 in 8 drops.
+CHANCES_PRESET_VD_HAUNTED	OLW_CHANCES_PRESET_VD_HAUNTED	Haunted: many victims' ghosts; only they follow.
 CHANCES_PRESET_V_BRUTAL	OLW_CHANCES_PRESET_V_BRUTAL	Brutal
 CHANCES_PRESET_VD_BRUTAL	OLW_CHANCES_PRESET_VD_BRUTAL	Brutal: x3 enemies, more ghosts, poor finds, 1 in 8.
 CHANCES_PRESET_V_NIGHTMARE	OLW_CHANCES_PRESET_V_NIGHTMARE	Nightmare
@@ -1654,3 +1654,33 @@ HENRYBODY_HENRY_S_HAND_D	OLW_HENRYBODY_HENRY_S_HAND_D	Reaches for what you use. 
 HENRYBODY_HENRY_S_HAND_VD_OFF	OLW_HENRYBODY_HENRY_S_HAND_VD_OFF	Off: his hand stays down.
 HENRYBODY_HENRY_S_HAND_VD_ON	OLW_HENRYBODY_HENRY_S_HAND_VD_ON	On: he touches doors and things you use.
 TEXT_OFF_ONLY_PLAYABLE_EILEEN_S_OWN_SLOW_HEALING	src:regen.inc	Off: only Playable Eileen's own slow healing.
+CHANCES_SAVE_PRESET_L	OLW_CHANCES_SAVE_PRESET_L	Save Preset
+CHANCES_SAVE_PRESET_D	OLW_CHANCES_SAVE_PRESET_D	Saves what is set now as your own preset.
+CHANCES_SAVE_PRESET_V_MY_PRESET_1	OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_1	My Preset 1
+CHANCES_SAVE_PRESET_V_MY_PRESET_2	OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_2	My Preset 2
+CHANCES_SAVE_PRESET_V_MY_PRESET_3	OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_3	My Preset 3
+CHANCES_SAVE_PRESET_V_MY_PRESET_4	OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_4	My Preset 4
+CHANCES_SAVE_PRESET_V_MY_PRESET_5	OLW_CHANCES_SAVE_PRESET_V_MY_PRESET_5	My Preset 5
+TEXT_THIS_FILE_CAN_T_BE_READ_SEE_THE_LOG	src:chances.inc	This file can't be read. See the log.
+TEXT_PRESS_ENTER_AGAIN_TO_SAVE	src:chances.inc	Press Enter again to save %s.
+TEXT_PRESS_ENTER_AGAIN_TO_REPLACE	src:chances.inc	Press Enter again to replace %s.
+TEXT_SAVED_AS	src:chances.inc	Saved as %s.
+TEXT_NOT_SAVED_NOTHING_CHANGED_SEE_THE_LOG	src:chances.inc	Not saved: nothing changed. See the log.
+TEXT_EMPTY_ENTER_SAVES_WHAT_IS_SET_NOW	src:ownpreset_sim.h	Empty. Enter saves what is set now.
+TEXT_THIS_FILE_CAN_T_BE_READ_ENTER_REPLACES_IT	src:ownpreset_sim.h	This file can't be read. Enter replaces it.
+TEXT_SAVED_ENTER_REPLACES_IT	src:ownpreset_sim.h	Saved %s %d, %d, %d:%02d %s. Enter replaces it.
+TEXT_JAN	src:ownpreset_sim.h	Jan
+TEXT_FEB	src:ownpreset_sim.h	Feb
+TEXT_MAR	src:ownpreset_sim.h	Mar
+TEXT_APR	src:ownpreset_sim.h	Apr
+TEXT_MAY	src:ownpreset_sim.h	May
+TEXT_JUN	src:ownpreset_sim.h	Jun
+TEXT_JUL	src:ownpreset_sim.h	Jul
+TEXT_AUG	src:ownpreset_sim.h	Aug
+TEXT_SEP	src:ownpreset_sim.h	Sep
+TEXT_OCT	src:ownpreset_sim.h	Oct
+TEXT_NOV	src:ownpreset_sim.h	Nov
+TEXT_DEC	src:ownpreset_sim.h	Dec
+TEXT_AM	src:ownpreset_sim.h	AM
+TEXT_PM	src:ownpreset_sim.h	PM
+TEXT_OF	src:chances_sim.h	%s: %d of %d.

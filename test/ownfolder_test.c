@@ -764,6 +764,16 @@ int main(void)
         CHECK(!(g_ownOldSeen & (1u << OWNP_PREVIEW_MINE))); CHECK(!(g_ownOldSeen & (1u << OWNP_START)));
         g_ownOldSeen = 0;
 
+        // v3.103.0 CH: the folder is in use again: with one of the player's own presets in it it stays, every start; without one it is the dead one
+        for (j = 1; j <= 5; ++j) {
+            Fresh(); Dir("SH4Refined"); Dir("SH4Refined\\presets"); Put("SH4Refined\\SH4Refined.ini", kIni);
+            sprintf_s(nm, sizeof nm, "SH4Refined\\presets\\%s %d.ini", j & 1 ? "My Preset" : "my preset", j); Put(nm, "c:own"); Put("SH4Refined\\presets\\a.ini", "c:other");
+            CHECK(Start(ini) == 1); CHECK(Has(nm, "c:own")); CHECK(Has("SH4Refined\\presets\\a.ini", "c:other")); CHECK(!Has("SH4Refined\\logs\\retired\\presets\\a.ini", NULL));
+            CHECK(Start(ini) == 1); CHECK(Has(nm, "c:own"));
+        }
+        Fresh(); Dir("SH4Refined"); Dir("SH4Refined\\presets"); Put("SH4Refined\\SH4Refined.ini", kIni); Put("SH4Refined\\presets\\My Preset 6.ini", "c:old");
+        CHECK(Start(ini) == 1); CHECK(Has("SH4Refined\\logs\\retired\\presets\\My Preset 6.ini", "c:old"));
+        Fresh();
         // d. the same with every target already there: nothing replaced; the logs go to logs\retired\ with a free -<n>; all else stays
         Fresh();
         Dir("SH4Refined"); Dir("SH4Refined\\logs"); Dir("SH4Refined\\logs\\retired"); Dir("SH4Refined\\logs\\retired\\presets"); Dir("SH4Refined\\logs\\custom_dump");
