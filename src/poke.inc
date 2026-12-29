@@ -39,7 +39,7 @@ static HANDLE g_tpkWake, g_tpkThread;
 static volatile LONG g_tpkStop;
 
 // ---- the key table and the overlay (game thread, under g_tpLock)
-typedef struct { void *tex; void **pp; DWORD map; TpKey key; DWORD w, h, fmt, levels, pool, madeSeq, drawnTick; } TpkLive;
+typedef struct { void *tex; void **pp; DWORD map; TpKey key; DWORD w, h, fmt, levels, pool, madeSeq, drawnTick; int low; } TpkLive;  // low: v3.101.0 POOL, the net left levels out of it
 static TpkLive *g_tpkLive;
 static int g_tpkLiveN, g_tpkLiveCap, g_tpkLiveAdds, g_tpkLiveLast = -1;
 static DWORD g_tpkMadeSeq;
@@ -170,6 +170,7 @@ static void TpkNoteLive(void *tex, void **pp, DWORD map, TpKey key)
     }
     memset(e, 0, sizeof *e);
     e->tex = tex, e->pp = pp, e->map = map, e->key = key, e->madeSeq = ++g_tpkMadeSeq;
+    e->low = g_tpMadeDrop;  // v3.101.0 POOL
     if (!TpkDesc(tex, &e->w, &e->h, &e->fmt, &e->levels, &e->pool)) e->w = e->h = e->levels = 0;
     LeaveCriticalSection(&g_tpLock);
 }
@@ -181,7 +182,7 @@ static void TpkSwapNote(void *old, void *nt)
     if (!g_tpkOn) return;
     for (i = 0; i < g_tpkLiveN; ++i)
         if (g_tpkLive[i].tex == old) {
-            g_tpkLive[i].tex = nt;
+            g_tpkLive[i].tex = nt, g_tpkLive[i].low = g_tpMadeDrop;  // v3.101.0 POOL: + low
             TpkDesc(nt, &g_tpkLive[i].w, &g_tpkLive[i].h, &g_tpkLive[i].fmt, &g_tpkLive[i].levels, &g_tpkLive[i].pool);
         }
 }
@@ -234,15 +235,21 @@ static int TpkOvDrop(TpKey k)  // 1 = it had an entry
 }
 
 // The source of a key for the Pool=1 refill after a reset: the overlay first, else <Folder>\<key>.dds. *own = 1: free buf.
-static int TpkSourceLoad(TpKey key, BYTE **buf, TpDds *t, char *why, size_t whyN, int *own)
+static int TpkSourceLoad(TpKey key, BYTE **buf, TpDds *t, char *why, size_t whyN, int *own, TpAsk *ask)
 {
     const BYTE *ob;
     *own = 0;
     if (TpkOvGet(key, &ob, t)) {
+        const int k = TpNetPick(t, ask);  // v3.101.0 POOL: the size the live texture has, or smaller when there is too little room
+        if (k == TN_STOCK) {
+            sprintf_s(why, whyN, "too little address space free in one piece");
+            return 0;
+        }
+        TnShift(t, (unsigned)k);
         *buf = (BYTE *)ob;
         return 1;
     }
-    if (!TpLoadFile(key, buf, t, why, whyN)) return 0;
+    if (!TpLoadFileAsk(key, buf, t, why, whyN, ask)) return 0;  // v3.101.0 POOL: + ask
     *own = 1;
     return 1;
 }
@@ -510,6 +517,14 @@ static void TpkFlInstBegin(void *dev)
         sprintf_s(q->why, sizeof q->why, "the stock data cannot be copied in place");
         ++f->inst;
         return;
+    }
+    if (e->low && t != &st) {  // v3.101.0 POOL: the live one was made without its first level(s): the source from there on
+        const int k = TnDropTo(t, e->w, e->h);
+        if (k > 0) {
+            st = *t;
+            TnShift(&st, (unsigned)k);
+            t = &st;
+        }
     }
     if (!TpkSameShape(e->w, e->h, e->fmt, e->levels, t)) {
         if (f->job->action == TPK_ACT_POKE)

@@ -48,4 +48,18 @@ static int TrsShouldNull(int nodeStillThere, TrsAddr slotVal, TrsAddr tex)
     return !nodeStillThere && tex && slotVal == tex;
 }
 
+// 4. v3.101.0 POOL: after a FAILED Reset (row = failures one after the other, this one counted). The device was lost again while it
+//    was reset (D3DERR_DEVICELOST, or DEVICENOTRESET): nothing is wrong with the textures; the game skips its frames and tries
+//    again, so they are kept for the Reset that works. Any other answer (INVALIDCALL: something DEFAULT is still alive; out of
+//    video memory; a driver error), or too many failures in a row: ours must go, so that they cannot be what stops the next try.
+#define TRS_FAIL_KEEP 0
+#define TRS_FAIL_GIVE 1
+#define TRS_FAIL_ROW_MAX 300
+static int TrsFailRule(unsigned long hr, unsigned row)
+{
+    return (hr == 0x88760868ul || hr == 0x88760869ul) && row <= TRS_FAIL_ROW_MAX ? TRS_FAIL_KEEP : TRS_FAIL_GIVE;
+}
+// The game tries again every frame: the first three failures in a row are logged, then every 600th.
+static int TrsFailSay(unsigned row) { return row <= 3 || row % 600 == 0; }
+
 #endif

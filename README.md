@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.100.1 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.101.0 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,11 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.100.1** repairs damaged kept files (black spikes, broken rooms) and an enemy mistaken for Cynthia.
+**v3.101.0** makes HD pictures in video memory work with dgVoodoo2 too, and saves the game's memory when it runs short.
 
-**Fixed**
-- A fault of the original game: files it keeps in memory could be damaged when it moved them. It showed as black spikes or bars on characters, or broken bits of a room, after several scenes or rooms in a row. The repair works with Henry and with Playable Eileen.
-- After meeting Cynthia in the Subway World, a later enemy could be mistaken for her. Under Spirit Vision it kept a person's soul fire that never went out, under Thermal Vision it never cooled after its death, and Fade In left it out. It also caused a caught fault when the pause menu opened.
+**HD textures and memory**
+- `[Textures] Pool=1` (HD pictures in video memory only) now also works with dgVoodoo2, where it was ignored before. In Room 302 with a 4096 texture pack that leaves about 500 MB more of the game's 2 GB free. The default stays 0; set it in `SH4Refined.ini` if you use a large texture pack.
+- When memory runs short, HD pictures load at half or quarter size, or the game's own picture is used, instead of risking a crash. While there is room, nothing changes. With `Pool=0` beside dgVoodoo2 memory often runs short in Room 302, so a large pack may look softer there than before; `Pool=1` avoids that. The hidden key `[Textures] KeepFreeMB` says how much stays free; 0 turns it off.
+- After a change of resolution or display mode that fails at first, the HD pictures come back with the next try, and no picture stays black.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
