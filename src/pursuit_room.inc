@@ -346,7 +346,8 @@ static void EpTick(const float *pp)
         const float *a = EP_AIMPOINT();
         if (a && EnmFinite3(a)) aim = a;
     }
-    while ((t = ENM_NEXT(t)) != NULL && guard++ < 96) EpOne((BYTE *)t, pp, aim, pmode);
+    while ((t = ENM_NEXT(t)) != NULL && guard++ < 96)
+        if (!PaIsMe(t)) EpOne((BYTE *)t, pp, aim, pmode);  // v3.102.0 PLAYAS
     if (g_epRoom.full && !g_epSaid++)
         LogAnomaly("enemies", "Enemy Pursuit's room table is full (%d enemies in room %d:%d): the rest keep the game's own chase",
                    EP_N, ENM_STAGE, ENM_ROOM);

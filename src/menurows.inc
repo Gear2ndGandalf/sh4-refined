@@ -1206,6 +1206,7 @@ static int MfRowsMoved(int page)
     MfRow *now[MR_HER_MAX];
     const int ix = MrHerIx(page);
     int n;
+    if (page == MFP_ENEMIES) return PaPStale();  // v3.102.0 PLAYAS
     if (ix < 0 || g_mrListGen[ix] == PrwGen()) return 0;
     n = MrHerList(ix, 0, now);
     g_mrListGen[ix] = PrwGen();
@@ -1310,6 +1311,7 @@ static void MfPageBuild(int page)
             r->def = d == 1 ? 12.0f : d == 3 ? 8.0f : 10.0f;
     }
     if (MrHerIx(page) >= 0) MrHerBuild(MrHerIx(page));  // v3.97.0 ROWS
+    if (page == MFP_ENEMIES) PaPBuild();  // v3.102.0 PLAYAS: Play As, behind the page's own rows
     g_mrFresh = 0;  // v3.97.0 ROWS
 }
 static int MfRowCount(int page)
@@ -1317,8 +1319,9 @@ static int MfRowCount(int page)
     if (page < 0 || page >= MFP_N) return 0;
     if (MrHerIx(page) >= 0 && g_mrListN[MrHerIx(page)]) return g_mrListN[MrHerIx(page)];  // v3.97.0 ROWS
     if (page == MFP_TRAVEL && g_mrRoomsOf != g_mrWorld) MrBuildRooms();  // World was changed: its rooms at once
-    return g_mrCount[page] + (page == MFP_ITEMS ? g_mrItems : page == MFP_TRAVEL ? g_mrRooms : 0);
+    return g_mrCount[page] + (page == MFP_ITEMS ? g_mrItems : page == MFP_TRAVEL ? g_mrRooms : page == MFP_ENEMIES ? PaPCount() : 0);  // v3.102.0 PLAYAS: + Play As
 }
+static int MrPaRow(unsigned id) { return g_mrCount[MFP_ENEMIES] + PaPFind(id); }  // v3.102.0 PLAYAS: the line of a row of Play As on the page Enemies
 static const MfRow *MfRowAt(int page, int i)
 {
     static const MfRow none = { "", "", 0, MF_HEAD, 0, 0, 0, 1, 1, 1, -1 };
@@ -1329,7 +1332,7 @@ static const MfRow *MfRowAt(int page, int i)
     if (MrHerIx(page) >= 0 && g_mrListN[MrHerIx(page)]) {  // v3.97.0 ROWS
         r = g_mrList[MrHerIx(page)][i];
         if (r < g_mrDef || r >= g_mrDef + MR_DEFS) return r;
-    } else if (i >= g_mrCount[page]) return page == MFP_ITEMS ? &g_mrItem[i - g_mrCount[page]] : &g_mrRoom[i - g_mrCount[page]];
+    } else if (i >= g_mrCount[page]) return page == MFP_ENEMIES ? PaPAt(i - g_mrCount[page]) : page == MFP_ITEMS ? &g_mrItem[i - g_mrCount[page]] : &g_mrRoom[i - g_mrCount[page]];
     else r = &g_mrDef[g_mrFirst[page] + i];  // v3.97.0 ROWS
     if (r->get == McGet && (r->arg == MC_HEALTH || r->arg == MC_HER_HEALTH)) {  // their end is the present maximum (Full Health, difficulty)
         m = McMax(r->arg);
@@ -1345,6 +1348,7 @@ static int MfRowAct(const MfRow *r)
     int a, i;
     const char *w;
     if (!r || (r->kind != MF_ACTION && r->kind != MF_ITEM)) return 0;
+    if (PaPIdOf(r)) return PaPAct(r);  // v3.102.0 PLAYAS
     a = r->arg >> 16;
     i = MrIdxOf(r->arg);
     w = MrActWhy(r->arg);

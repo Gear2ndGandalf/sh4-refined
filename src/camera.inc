@@ -627,8 +627,10 @@ static void CamMode(int mode, const void *m, DWORD stage)
     s_mode = mode;
     if (LogQuota(&s_q, 300)) LogV("camera: view %s (stage %lu, matrix %p)", kWhat[mode], stage, m);
 }
+static const CamCfg *PaPCam(const CamCfg *c, float *lift);  // v3.102.0 PLAYAS: playas_page.inc: Distance and Height for a played being; else c itself. v3.104.0 PLAYASFIX: + how high above Henry's floor it is
 static const float *CamFrame(const float *m, DWORD stage)
 {
+    const CamCfg *cfg;  // v3.102.0 PLAYAS
     static int s_wall, s_stair;
     static volatile LONG s_qw, s_qs, s_qa;
     CamState *const s = &g_camSt;
@@ -639,6 +641,7 @@ static const float *CamFrame(const float *m, DWORD stage)
     const float lx = *(volatile const float *)0x1236C54, ly = *(volatile const float *)0x1236C58;
     const unsigned coll = *(volatile const unsigned *)0x12F6D70;
     float hy, lag;
+    float lift = 0.0f, up[3];  // v3.104.0 PLAYASFIX (F5)
     int flags = 0;
     CamOaCtx oa;  // v3.64 OC364
     static unsigned s_oaColl;
@@ -669,7 +672,9 @@ static const float *CamFrame(const float *m, DWORD stage)
     ((void(__cdecl *)(float *, float, float))0x4FEEF0)(g_camMat, s->curP, s->cur);
     hy = CamHeight(s, &g_cam, pos, coll, rk);
     g_cam.see = StwCamMode();  // v3.89 W: 0 unless the opening is known to work
-    if (!CamEye(s, &g_cam, g_camMat, g_camMat + 8, pos, hy, coll, *(volatile const DWORD *)0x12F6D74 != 0, rk, CamRayGame, &oa,
+    cfg = PaPCam(&g_cam, &lift);  // v3.102.0 PLAYAS
+    up[0] = pos[0], up[1] = pos[1] - lift, up[2] = pos[2];  // v3.104.0 PLAYASFIX (F5): a being that flies or climbs: the same view, that much higher (0 = as ever)
+    if (!CamEye(s, cfg, g_camMat, g_camMat + 8, up, hy - lift, coll, *(volatile const DWORD *)0x12F6D74 != 0, rk, CamRayGame, &oa,
                 g_camMat + 12, &flags)) {
         if (LogQuota(&s_qa, 20))
             LogAnomaly("camera", "non-finite eye (player %g %g %g, height %g, distance %g side %g): the game's camera this frame",

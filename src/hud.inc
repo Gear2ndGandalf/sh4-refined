@@ -198,8 +198,17 @@ static void HudStandStill(HplState *s, const HplTick *k)
     s->ambient = always ? 1.0f : 0.0f, s->regenAny = always || real ? 1.0f : 0.0f;
     s->regenVis = (k->style == HSS_FLAT && (always || real)) || (k->style == HSS_GRUNGE && real) ? 1.0f : 0.0f;
 }
+// v3.102.0 PLAYAS: the health the plus shows: Henry's, or a played being's (his body is hidden and unhurt then)
+static int HudHp(const BYTE *pl, float *hp)
+{
+    const float being = PaHealth();
+    const int ok = HudHealth(*(const float *)(pl + 0x08), *(const float *)(pl + 0x2C), hp);
+    if (ok && being >= 0.0f) *hp = being < 100.0f ? being * 0.01f : 1.0f;
+    return ok;
+}
 static void HudFrameC(void)
 {
+    static int s_being;  // v3.102.0 PLAYAS
     static LARGE_INTEGER s_clock;
     static int s_logged;
     // v3.87 M2B: live: the menu's living picture is drawn in this frame; stand: no tick of the world runs, over the photo too
@@ -227,15 +236,17 @@ static void HudFrameC(void)
     if ((f.open || ring) && (f.own & HUDB_PLUS)) {
         HudPick(&pick);
         f.cells = dev ? HstCells(dev, &pick) : 0;  // (while a new style is made: the one on screen)
-        f.hpOk = HudHealth(*(const float *)(pl + 0x08), *(const float *)(pl + 0x2C), &hp);
+        f.hpOk = HudHp(pl, &hp);  // v3.102.0 PLAYAS
         f.target = dev && W >= 64.0f && H >= 64.0f && FxOnBackBuffer(dev);
     }
     res = HudPlan(&f);
-    if (stand && !f.open && HudHealth(*(const float *)(pl + 0x08), *(const float *)(pl + 0x2C), &hp)) HudStandHealth(&g_hudSt, hp);
+    if (stand && !f.open && HudHp(pl, &hp)) HudStandHealth(&g_hudSt, hp);
     if (f.open && (f.own & HUDB_PLUS) && f.hpOk) {  // the plus moves on also while something else is shown
         ch = HudCharge(*(volatile float *)0x108DC64, *(volatile float *)0x108DC68, *(const float *)(pl + 0x21C));
+        if (PaHealth() >= 0.0f) ch = 0.0f;  // v3.102.0 PLAYAS: (no charge of Henry's)
+        if ((PaHealth() >= 0.0f) != s_being) s_being = !s_being, HudStandHealth(&g_hudSt, hp);  // v3.102.0 PLAYAS: another body: no hit and no heal
         memset(&tick, 0, sizeof tick);
-        tick.dt = dt, tick.health = hp, tick.maxHp = *(const float *)(pl + 0x2C), tick.charge = ch;
+        tick.dt = dt, tick.health = hp, tick.maxHp = PaHealth() >= 0.0f ? 100.0f : *(const float *)(pl + 0x2C), tick.charge = ch;  // v3.102.0 PLAYAS
         tick.regenOn = HudPeRegen(pe), tick.style = pick.style, tick.chargeMode = HudRowGet(HUDR_CHARGE), tick.regenMode = HudRowGet(HUDR_REGEN);
         if (stand) HudStandStill(&g_hudSt, &tick);
         HplStep(&g_hudSt, &tick);
@@ -321,6 +332,16 @@ static void HudFrame(void)  // items.inc SparkleFrame, right before the game's H
 static void __cdecl HudStockCall(void)  // items.inc hkHudSparkle: in the place of `call 0x4F4A20`
 {
     void(__cdecl *const fn)(void) = (void(__cdecl *)(void))(DWORD_PTR)g_spHudFn;
+    if (PaHealth() >= 0.0f && HUD_ON) {  // v3.102.0 PLAYAS: a being has no belt, and the game's gauge would show Henry: its own "no HUD" for this call
+        const BYTE was = HUD_ON;
+        HUD_ON = 0;
+        __try {
+            fn();
+        } __finally {
+            HUD_ON = was;
+        }
+        return;
+    }
     if (!g_hudSilent) {
         fn();
         return;

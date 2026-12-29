@@ -436,6 +436,7 @@ static DWORD __cdecl PcHitDamage(BYTE *task, const float *hp, DWORD dmgBits, con
     float before = 0.0f;
     const float dial = g_pcDialDeal;  // v3.87 M4
     float base = 0.0f, dialled = 0.0f;  // v3.87 M4: the hit before and after the dial
+    if (PaIsMe(task)) return dmgBits;  // v3.102.0 PLAYAS: no Dark Pact, One-Hit Kill or Life Steal on yourself
     if (pact || steal || dial != 1.0f) {  // v3.87 M4: + the dial
         __try {
             const BYTE *work = task ? *(BYTE *const *)(task + 0x408) : NULL, *pr = task ? *(BYTE *const *)(task + 0x41C) : NULL;
@@ -457,7 +458,7 @@ static DWORD __cdecl PcHitDamage(BYTE *task, const float *hp, DWORD dmgBits, con
     dialled = McDealt(base, dial, type);  // v3.87 M4: x the dial, before One-Hit Kill (which wins)
     if (dial != 1.0f) memcpy(&d, &dialled, 4);
     d = OhkDamage(task, hp, d, atk);
-    if (steal && type >= 0x02 && type <= 0x0A && !wallBoss) {
+    if (steal && !PaPlaying() && type >= 0x02 && type <= 0x0A && !wallBoss) {  // v3.102.0 PLAYAS: + not while a being is played
         __try {
             float dmg, heal;
             memcpy(&dmg, &d, 4);

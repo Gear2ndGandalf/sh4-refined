@@ -42,6 +42,7 @@ static void SvSoulAdd(const BYTE *task, BYTE *model, int type, float heat, float
     g_soul.task = task, g_soul.model = model, g_soul.type = (short)type, g_soul.heat = heat, g_soul.age = age, ++g_soulN;
 }
 static int GtFadeFixNow(void) { return -1; }
+static int PaIsMe(const void *t) { (void)t; return 0; }  // v3.102.0 PLAYAS
 static BYTE *DfxPeWeapon(void) { return NULL; }
 static void FiFrameTick(void) {}
 #include "out/stalecomp_code.h"

@@ -2136,7 +2136,7 @@ static void DropTickC(void)
         int type, cls, ident = -1, kind = 0, variant = 0, ev, dk;
         unsigned id;
         DropTrack *e;
-        if (!w || (ULONG_PTR)(rec + 0x2C) < 0x10000) continue;
+        if (!w || (ULONG_PTR)(rec + 0x2C) < 0x10000 || PaIsMe(t)) continue;  // v3.102.0 PLAYAS: its end drops nothing
         type = *(const int *)(w + 0x20);
         hp = *(const float *const *)(w + 0x34);
         if (!hp || !(hp[1] > 0.0f)) continue;

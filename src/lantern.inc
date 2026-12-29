@@ -431,10 +431,11 @@ static void LanNoShadow(const BYTE *shadow, int which, int none, const ShfGapSay
 }
 static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 = the game's own choice
 {
+    const int me = PaIsMyModel(model);  // v3.102.0 PLAYAS: the being that is played stands in the flame: a shadow from there would lie over the whole room
     float p[3];
     LanLenBack();
     if (LpaOwed() && DrkPicture()) {  // v3.92 L6: the pass draws the lantern's shadows; this one is the lamps', and only where the game itself draws any
-        if (LanSheCasts() || !LanWho(model)) { const int ok = LpaFigure(model, LanWho(model), DrbPlace(model)); LanNoShadow(model + 0xD4, 1, !ok, NULL); }  /* v3.95.1 VANISH */  // v3.93.1 BODY: (was 12E73A0)
+        if (!me && (LanSheCasts() || !LanWho(model))) { const int ok = LpaFigure(model, LanWho(model), DrbPlace(model)); LanNoShadow(model + 0xD4, 1, !ok, NULL); }  /* v3.95.1 VANISH */  // v3.93.1 BODY: (was 12E73A0)
         if (LanReal() && g_drkNow.pitch < 0.5f) return 0;
         ((void(__cdecl *)(void *))0x424A20)(NULL);
         return 1;
@@ -448,7 +449,7 @@ static int LanTake(const BYTE *model)  // 1 = the figure's light is settled; 0 =
     if (DrkPicture() && g_drkNow.pitch >= 0.5f) {  // the rooms' lamps are out
         const float *const q = DrbPlace(model);  // the figure's place, as the game has just handed it to its lights (v3.93.1 BODY: in a cutscene its bones')
         const float x = q[0] - g_drkCarry.p[0], y = q[1] - g_drkCarry.p[1], z = q[2] - g_drkCarry.p[2], d = sqrtf(x * x + y * y + z * z);
-        if (LanDrawn() && !LanWho(model) && d < g_drkCarry.r) LanHand(g_drkCarry.p, 1.2f * g_drkCarry.r);
+        if (LanDrawn() && !me && !LanWho(model) && d < g_drkCarry.r) LanHand(g_drkCarry.p, 1.2f * g_drkCarry.r);
         else ((void(__cdecl *)(void *))0x424A20)(NULL);
         return 1;
     }

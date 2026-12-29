@@ -123,6 +123,8 @@ static int MfLiveWhyNot(void) { ++g_mfAsked; return g_mfWhy; }  // (reads the ga
 #ifndef MENUPV_BASE
 #include "../src/menupv.inc"  // v3.88 P
 #endif
+static float g_being = -1.0f;  // v3.92 PASB: a played being's health
+static float PaHealth(void) { return g_being; }
 #include "../src/hud.inc"
 #undef HplDraw
 

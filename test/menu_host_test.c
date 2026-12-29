@@ -152,6 +152,12 @@ static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d; g_shotN =
 #define HstDraw FakeDraw
 #include "menupv_host.h"  // v3.88 P: the samples of the chosen row: rows, values, what a frame drew
 static DWORD DcAskFrameAddr(void);  // v3.91.2 MTEXT
+// v3.92 PASB: no file "playas.dat" here: 13 tabs (the page has its own test, playas_page_test.c)
+static int PaThere(void) { return 0; }
+static unsigned PaPIdOf(const MfRow *r) { (void)r; return 0; }
+static int MrPaRow(unsigned id) { (void)id; return 0; }
+static int PaPStale(void) { return 0; }
+static void PaPDenied(const MfRow *r) { (void)r; }
 #include "../src/menu.inc"
 
 #define PVH_PART2

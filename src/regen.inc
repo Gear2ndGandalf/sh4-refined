@@ -272,6 +272,7 @@ static int RgBusy(void)
         if (*(volatile const DWORD *)kFlags[i]) return 1;  // next stage, door, world exit / game over / ending, event, scripted input
     if (*(volatile const DWORD *)(RG_P + 0x214) >= 0x64) return 1;  // the ampoule's own test (0x534B7D): a dying state
     if (*(volatile const int *)0x10A1C34 == 0x0A) return 1;          // dead (PlayerDamage 0x52D0B0)
+    if (PaPlaying()) return 1;  // v3.102.0 PLAYAS: Henry's hidden body is not healed while a being is played
     return *(volatile const int *)0xECB1B4 != 0 || *(volatile const int *)0xFD5A74 != 0 || g_qsLoading;  // a movie, a load
 }
 static const char *RgBody(int who) { return who == RGW_EILEEN || who == RGW_TOPUP ? "Eileen" : "Henry"; }

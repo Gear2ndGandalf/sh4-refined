@@ -535,6 +535,7 @@ static const char *McWhyC(int id)
 {
     const BYTE *w;
     if (g_mcFault) return kMcFault;
+    if ((id == MC_STAND || id == MC_INVISIBLE) && PaPlaying()) return "Not while you play another being";  // v3.102.0 PLAYAS: it would stand still too | the same two bits of his model
     switch (id) {
     case MC_KEEP: case MC_BRIGHT: case MC_CONTRAST: return NULL;
     case MC_FREEZE_CAM: return "Not possible";  // (the row is not offered: NOTES_M4.md)
@@ -924,6 +925,7 @@ static int McGo(int stage, int room, int door, const McPlace *at)  // at NULL = 
             }
             ((void(__cdecl *)(float *, float))0x52CEE0)(pos, at->yaw);  // after the request, which writes the same place
         }
+        ((void(__cdecl *)(void))0x52CF60)();  // v3.104.0: PlayerNoDamageOn, one frame before the game's own (0x4F0260): a death in between clears the room asked for (0x4F7370), and room 0 crashes at 0x41D68D
     }
     if (backOk) g_mcBack = back, g_mcBackOk = 1;
     if (!McSameRoom(stage, room)) {  // v3.88 T: until it has arrived

@@ -512,6 +512,42 @@ static void TestPlace(void)
     CK(0, "no place of a scene's figure");
 #endif
 }
+// v3.92 JOIN913: a being is played: the lantern hangs at Henry's hip, inside its body. It is lit as the one who carries it and throws no shadow from it
+static void TestPlayed(void)
+{
+    static __declspec(align(16)) BYTE play[0x120], task[0x430], work[0x80], rec[0x40], mesh[0x20];
+    const DWORD room = 0x12E5A80;
+    int figs;
+    LightAt(0, 100, -300, 400, 1000, 0);
+    NewModel(0, 100, 0, 50), NewModel(2, 110, 0, 60), NewModel(3, 110, 0, 60);
+    D(g_mod[3] + 0x50) = (DWORD)(ULONG_PTR)g_mod[2];  // (a part that hangs on the being)
+    D(play) = 1, D(play + 4) = (DWORD)(ULONG_PTR)task, D(task + 0x408) = (DWORD)(ULONG_PTR)work, D(task + 0x41C) = (DWORD)(ULONG_PTR)rec, D(rec + 0x2C) = 77;
+    D(work + 0x30) = (DWORD)(ULONG_PTR)g_mod[2], g_paMeWork = work, g_paMeId = 77;
+    D(0xFD5A90) = 5, ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = 1, D(0x699C30) = 0;
+    g_drkNow = kDsLook[DS_PITCH], g_drkLevel = DS_PITCH, g_drkF.n = 0, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    CK(!PaIsMyModel(g_mod[2]) && !PaIsMyModel(NULL) && !DrbIsPlayer(g_mod[2]), "nobody is played: an enemy like any other");
+    Shadow(2); CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight, "nobody is played: its shadow from the lantern (%lX)", g_volLight);
+    g_paPlay = play;
+    CK(PaIsMyModel(g_mod[2]) && PaIsMyModel(g_mod[3]) && !PaIsMyModel(g_mod[0]) && !PaIsMyModel(NULL), "its body and what hangs on it, nobody else's");
+    CK(DrbIsPlayer(g_mod[2]) && DrbIsPlayer(g_mod[3]) && DrbIsPlayer(g_mod[0]), "lit as the one who carries the lantern");
+    Shadow(2); CK(g_volLight == 0, "Pitch Black: no shadow from a flame inside its own body (%lX)", g_volLight);
+    Shadow(3); CK(g_volLight == 0, "nor from what hangs on it (%lX)", g_volLight);
+    g_drkNow = kDsLook[DS_HIGH], Shadow(2); CK(g_volLight == room, "High: the lamps' shadow, as any figure's (%lX)", g_volLight);
+    // the lantern's own light pass writes the figures down that throw one from the lantern
+    D(mesh) = 0x0FC07000, D(mesh + 0x14) = 1, D(g_mod[2] + 0xD4) = (DWORD)(ULONG_PTR)mesh, D(g_mod[2] + 0xD8) = (DWORD)(ULONG_PTR)g_mats, D(g_mod[2] + 0xDC) = 0;
+    g_drkCarryOut = 1, g_lpa.frame = g_fxFrame, g_lpa.passed = g_fxFrame - 1, g_lpa.figs = 0;
+    CK(LpaOwed(), "(the pass is at work)");
+    LanTake(g_mod[2]), figs = g_lpa.figs; CK(figs == 0, "the light pass: not written down (%d)", figs);
+    g_paPlay = NULL, F(0x12E73A0)[0] = 110, F(0x12E73A0)[1] = 0, F(0x12E73A0)[2] = 60;
+    LanTake(g_mod[2]), figs = g_lpa.figs; CK(figs == 1, "nobody is played: written down (%d)", figs);
+    g_drkCarryOut = 0, g_lpa.frame = -1, g_lpa.figs = 0;
+    // a made one, before the block has noted it; another task under the old address; a work without a body
+    g_paPlay = play, D(play + 4) = 0, g_paBorn = task; CK(PaIsMyModel(g_mod[2]), "made a moment ago");
+    g_paBorn = NULL; CK(!PaIsMyModel(g_mod[2]), "nobody yet");
+    D(play + 4) = (DWORD)(ULONG_PTR)task, g_paMeId = 78; CK(!PaIsMyModel(g_mod[2]), "another enemy at the old address"); g_paMeId = 77;
+    D(work + 0x30) = 0; CK(!PaIsMyModel(g_mod[2]) && !PaIsMyModel(NULL), "a being without a body");
+    g_paPlay = NULL, g_paMeWork = NULL, g_paMeId = 0;
+}
 static void TestFault(void)
 {
     g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 5, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
@@ -586,7 +622,7 @@ int main(int argc, char **argv)
     TestDraw();
     TestDoor();
     TestCutscene(); TestScenes(); TestPlace(); TestBefore();
-    TestFault();
+    TestPlayed(), TestFault();
     printf("lantern_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;
 }

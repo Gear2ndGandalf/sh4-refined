@@ -1156,7 +1156,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         int ud, walter = 0;  // v3.58 EN358: nothing draws it yet (HB_UD_*); a Walter whose downs keep his bars
         int placed = 0;      // v3.62 HB362: the bar is at its anchor's own projection (not held at the view's top edge)
         HbEnt *e;
-        if (!w) continue;
+        if (!w || PaIsMe(t)) continue;  // v3.102.0 PLAYAS: no bar over yourself
         type = *(const int *)(w + 0x20);
         if (!HbTypeOk(type)) continue;
         hp = *(const float *const *)(w + 0x34);

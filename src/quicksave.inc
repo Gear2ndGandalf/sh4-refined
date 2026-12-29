@@ -171,6 +171,7 @@ static const char *QsGuardHard(int load, int inPause, int closing)
     if (*(volatile int *)0xFD5C28) return "an interaction runs";
     if (*(volatile int *)0x10A1914) return "the player is frozen by an event";
     if (!inPause && !closing && !*(volatile BYTE *)0x1079C30) return "player input is off";
+    if (!load && PaSaveWhy()) return PaSaveWhy();  // v3.102.0 PLAYAS: no save while a being is played
     if (!load && !(*(volatile BYTE *)0x13D815B & 0x20)) return "the story does not allow saving here yet";
     if (*(volatile BYTE *)0x13D8113 & 0x20) return "the elevator is moving";
     if (stage == 9) return "the final rooms";
@@ -233,7 +234,7 @@ static void QsSaveEx(int inPause)
         Log("quick save: refused: %s%s%s", why, strcmp(why, "a data file is loading") ? "" : ": ",  // v3.33 MENU333
             strcmp(why, "a data file is loading") ? "" : g_qsPassWhat);
         QsSound(0);
-        QsSay("Quick save not possible here", 0);
+        QsSay(PaSaveWhy() ? PaSaveWhy() : "Quick save not possible here", 0);  // v3.102.0 PLAYAS
         return;
     }
     // the game's own snapshot into its Continue buffer, then the buffer and its flag back
@@ -358,6 +359,7 @@ static int QsRestart(BYTE *img, const QsHeader *hd)
     img[0x1C] |= *(volatile BYTE *)0x13D1A50;
     img[0x1D] |= *(volatile BYTE *)0x13D1A38;
     if (*(volatile WORD *)0x13D1A74 > *(WORD *)(img + 0x1E)) *(WORD *)(img + 0x1E) = *(volatile WORD *)0x13D1A74;
+    PaLeave(PAB_LOADING);  // v3.102.0 PLAYAS: the world is made anew: the played being first
     memcpy((void *)0x107CD70, img, QS_IMG);
     // v3.65 FIX2 R365P2A-WR-001: a Quick Load names its qs slot to the load's seed (randomizer.inc RzSdQuickTake); the Extra
     // Menu's Load Game (hd NULL) is the save list's (savebanks.inc SbSeedLoadWhere reads its slot)
@@ -370,6 +372,7 @@ static int QsRestart(BYTE *img, const QsHeader *hd)
     *(volatile DWORD *)0xFD5BE0 = 0;      // the room checkpoint must not overwrite 0x107CD70 now
     *(volatile DWORD *)0xFD5A74 = 1;      // world start applies the image like a title Load
     ((void(__cdecl *)(int, int))0x4F72B0)(stage, room);
+    ((void(__cdecl *)(void))0x52CF60)();  // v3.104.0: PlayerNoDamageOn at once (menucheat.inc McGo)
     g_qsLoading = 1;
     g_qsLoadTick = GetTickCount();
     g_qsLoadSay = 0;  // QsLoad sets it; the Extra Menu's Load Game restarts quietly
@@ -439,6 +442,7 @@ static int __cdecl QsTick(void)
     const int req = g_qsReq;
     MfRepair();  // v3.86 M1: first, before the game reads its list of steps (menulive.inc)
     g_qsReq = 0;
+    PaTick();  // v3.102.0 PLAYAS: Play As: takes, gives back, writes its places (playas.inc; its own __try): before anything that may start a load
     if (g_extraTick) {
         BgPush(BGC_MENU);  // v3.35 FX335: the frame ledger (budget.inc)
         __try {

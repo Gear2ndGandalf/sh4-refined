@@ -4,6 +4,19 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.104.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+**Play As: enemies and other people**
+- New section at the end of the page Enemies in the floating menu: play as an enemy or person in this room, or as any of 17 kinds of beings (28 looks). You walk and strike as that being, and the others can strike you.
+- "Here in this room" takes over one that stands near you. "All beings" brings one of your choice behind the next door. A being that cannot be had now is grey, with the reason.
+- "What You Can Do" names the buttons of that being: a ghost goes through walls, a Gum Head can drop from the ceiling, and you can go to the room behind a door. Rows below it: Strength, Enemies Hunt You, Can Hurt Eileen (On or Off).
+- Back to Henry: the row on the page, Backspace, or RB + B on the pad. A load, a cutscene, Room 302 or the being's defeat gives you back too. Henry's health and belt are as before.
+- Saving, the phone and F5 are refused while a being is played. Ghost Teleport and No Clip rest, and Stand Still, Invisible Body and Hit Each Other are grey.
+- Works beside Playable Eileen: you come back as whoever you were.
+
+**Fixed**
+- Travel and F9 could crash the game if Henry was defeated in the very moment the room change began. He can no longer be hurt while the change is under way; in the new room everything is as before.
+
 ## v3.103.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Chances**

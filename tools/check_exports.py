@@ -3,7 +3,7 @@
     python check_exports.py [proxy.dll] [real winmm.dll]
 
 Every export of the real dll must exist in the proxy at the same ordinal with the same name (or NONAME), the proxy
-may add only SH4WM_Patches, SH4WM_Scale2D, (v3.7.0) SH4R_Extra, (v3.43.0) SH4R_QuickCharge, (v3.47.0) SH4R_StickAmount (v3.50.0) SH4R_Room302 (v3.62.0) SH4R_Room302Body, (v3.86.0) SH4R_Hud (v3.94.0) SH4R_Room302Eileen and (v3.103.0) SH4R_TitleWord, and the proxy must import nothing but KERNEL32 and USER32 (in particular not winmm).
+may add only SH4WM_Patches, SH4WM_Scale2D, (v3.7.0) SH4R_Extra, (v3.43.0) SH4R_QuickCharge, (v3.47.0) SH4R_StickAmount (v3.50.0) SH4R_Room302 (v3.62.0) SH4R_Room302Body, (v3.86.0) SH4R_Hud (v3.94.0) SH4R_Room302Eileen (v3.103.0) SH4R_PlayAs and SH4R_TitleWord, and the proxy must import nothing but KERNEL32 and USER32 (in particular not winmm).
 Exit code 0 when all holds.
 """
 import os, struct, sys
@@ -53,7 +53,7 @@ def main():
         if px.get(o, '<missing>') != n:
             print('ordinal %d: real %s, proxy %s' % (o, n, px.get(o, '<missing>'))); bad += 1
     extra = {o: n for o, n in px.items() if o not in rl}
-    if sorted(extra.values()) != ['SH4R_Daylight', 'SH4R_Extra', 'SH4R_Hud', 'SH4R_QuickCharge', 'SH4R_Room302', 'SH4R_Room302Body', 'SH4R_Room302Eileen', 'SH4R_Rows', 'SH4R_StickAmount', 'SH4R_TitleWord', 'SH4WM_Patches',
+    if sorted(extra.values()) != ['SH4R_Daylight', 'SH4R_Extra', 'SH4R_Hud', 'SH4R_PlayAs', 'SH4R_QuickCharge', 'SH4R_Room302', 'SH4R_Room302Body', 'SH4R_Room302Eileen', 'SH4R_Rows', 'SH4R_StickAmount', 'SH4R_TitleWord', 'SH4WM_Patches',
                                   'SH4WM_Scale2D']:  # v3.43 QC343  # v3.47 CT347: + SH4R_StickAmount  # v3.50 R302: + SH4R_Room302  # v3.62 HY362: + SH4R_Room302Body  # v3.86 U4: + SH4R_Hud  # v3.94.0 CORE: + SH4R_Room302Eileen  # v3.97.0 ROWS: + SH4R_Rows  # v3.99.0 JOIN: + SH4R_Daylight  # v3.103.0 TITLE: + SH4R_TitleWord
         print('unexpected extra exports:', extra); bad += 1
     imps = import_dlls(proxy)

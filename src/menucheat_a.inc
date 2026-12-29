@@ -48,6 +48,7 @@ static int McaOn(int s, int on)
 }
 
 // ---------------------------------------------------------------- the enemy list (head 0xFCEFC0, the next one at work +0x2C): every pointer looked at first
+#include "playas_me.h"  // v3.102.0 PLAYAS
 typedef struct { BYTE *task, *work; float *hp; int type, variant, state, mode, modeOk; } McaBeing;
 #define MCA_LIST 300
 static McaBeing g_mcaB[MCA_LIST];
@@ -147,17 +148,18 @@ static void McaSizes(int n)
     for (j = 0; j < g_mcaSzN; ++j) g_mcaSz[j].seen = 0;
     for (i = 0; i < n; ++i) {
         McaBeing *b = &g_mcaB[i];
+        const float kb = PaIsMe(b->task) ? 1.0f : k;  // v3.102.0 PLAYAS: the player has its own size
         for (j = 0; j < g_mcaSzN && (g_mcaSz[j].task != b->task || g_mcaSz[j].work != b->work || g_mcaSz[j].type != b->type); ++j) {}
         if (j == g_mcaSzN) {
-            if (k == 1.0f || j >= MCA_LIST || !McaSizeKind(b->type, b->mode, b->modeOk) || !McaSizeState(b->state)) continue;
+            if (kb == 1.0f || j >= MCA_LIST || !McaSizeKind(b->type, b->mode, b->modeOk) || !McaSizeState(b->state)) continue;
             memset(&g_mcaSz[j], 0, sizeof g_mcaSz[j]);
             g_mcaSz[j].task = b->task, g_mcaSz[j].work = b->work, g_mcaSz[j].type = b->type;
             ++g_mcaSzN;
         }
         g_mcaSz[j].seen = 1;
         if (!McaSizeState(b->state)) continue;                  // (it gets its own size back when it leaves that state, or goes with the room)
-        McaSizeOne(&g_mcaSz[j], b, k);
-        if (k == 1.0f) g_mcaSz[j].seen = 0;                     // its own size again: forgotten
+        McaSizeOne(&g_mcaSz[j], b, kb);
+        if (kb == 1.0f) g_mcaSz[j].seen = 0;                     // its own size again: forgotten
     }
     for (i = j = 0; i < g_mcaSzN; ++i)                          // gone (dead and cleared, another room): forgotten
         if (g_mcaSz[i].seen) g_mcaSz[j++] = g_mcaSz[i];
@@ -173,6 +175,7 @@ static int McaTargets(int n, int take)  // how many can fall here; take = note t
     int i, k, c = 0;
     for (i = 0; i < n; ++i) {
         const McaBeing *b = &g_mcaB[i];
+        if (PaIsMe(b->task)) continue;  // v3.102.0 PLAYAS
         k = McaFellKind(b->type, b->variant, b->mode, b->modeOk);
         if (k == MCF_NOT || !b->hp || !(b->hp[0] > 0.0f) || !(b->hp[1] > 0.0f) || b->state == 0x0B || b->state >= 0x10 || (k == MCF_LIE && b->state == 0x0A)) continue;
         if (take) {
@@ -220,6 +223,7 @@ static void McaDefeatTick(int n, unsigned long now)
         for (i = 0; i < n && (g_mcaB[i].task != f->task || g_mcaB[i].work != f->work); ++i) {}
         if (i == n) { f->done = 1, ++g_mcaFell; continue; }     // gone from the list
         b = &g_mcaB[i];
+        if (PaIsMe(b->task)) { f->done = 1; continue; }  // v3.102.0 PLAYAS: it became the player
         ++left;
         if (!DpUpdatesNow(b->task)) continue;                   // at a high rate it only looks at its hits on some ticks
         switch (McaFoeStep(f, b->state, b->hp ? b->hp[0] : 0.0f, now)) {
@@ -339,6 +343,7 @@ static const char *McaWhy(int id)
     if (!g_mcaReady) return kMcNow;
     if (kSet[id] >= 0 && McaState(kSet[id]) == MCP_FOREIGN) return kMcOther;
     if (id == MCA_CAMDIST && g_cam.on) return "Only for the game's cameras.";
+    if (id == MCA_HITEACH && PaMeNow()) return "Not while you play another being";  // v3.102.0 PLAYAS
     if (id == MCA_HITEACH && g_mcaBoss) return kMcBoss;
     return NULL;
 }
@@ -414,7 +419,7 @@ static void McaTickC(void)
     g_mcaCam = g_cam.on || g_mcaPend[MCA_CAMDIST] ? 1.0f : McPct(g_mcaV[MCA_CAMDIST]);  // (under the shoulder camera the game's own one stays as it is)
     if (!MC_I(0x10A1A54)) g_mcaFire.fired = g_mcaFire.dry = 0;  // (let go while the hook did not run)
     if (g_mcaV[MCA_HITEACH] != 0.0f || MfOpen() || (play && (g_mcaV[MCA_ESIZE] != 100.0f || g_mcaSzN || g_mcaFN))) n = McInGame() ? McaList() : 0;
-    g_mcaBoss = (g_mcaV[MCA_HITEACH] != 0.0f || MfOpen()) && McInGame() && McaBossHere(n);
+    g_mcaBoss = (g_mcaV[MCA_HITEACH] != 0.0f || MfOpen()) && McInGame() && (McaBossHere(n) || PaMeNow());  // v3.102.0 PLAYAS: also out while a being is played: the block has its own rule who hurts whom
     if (play) {
         for (i = 0; i < MCA_N; ++i) {
             if (!g_mcaPend[i]) continue;

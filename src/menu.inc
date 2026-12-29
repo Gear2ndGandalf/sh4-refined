@@ -230,7 +230,11 @@ static void MhBegin(unsigned now)  // the game took the overlay: the page as it 
     QueryPerformanceFrequency(&g_mhMoveF), QueryPerformanceCounter(&g_mhMoveT);  // v3.102.0 STICK
     MfUiDrop(&g_mhUi, now);
     MfRowsFresh();  // v3.97.0 ROWS
-    MfPageBuild(g_mhUi.page);
+    {
+        const unsigned who = g_mhUi.page == MFP_ENEMIES && g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n ? PaPIdOf(g_mhRow[g_mhUi.focus]) : 0;  // v3.102.0 PLAYAS: a chosen row of Play As
+        MfPageBuild(g_mhUi.page);
+        if (who) g_mhUi.focus = MrPaRow(who);  // v3.102.0 PLAYAS: follows its being
+    }
     MhLoad(1);
     if (MhGeo(&g)) MfUiFit(&g_mhUi, &g_mhPage, &g);
 }
@@ -526,13 +530,14 @@ static void MhRebuild(int moved)
     MfUi *const ui = &g_mhUi;
     int *const at[4] = { &ui->focus, &ui->edit.row, &ui->grabRow, &ui->ask };
     const MfRow *r[4];
+    unsigned id[4];
     MfGeo g;
     int i, k, ask;
-    for (k = 0; k < 4; ++k) r[k] = *at[k] >= 0 && *at[k] < g_mhPage.n ? g_mhPage.rows[*at[k]] : NULL;
+    for (k = 0; k < 4; ++k) r[k] = *at[k] >= 0 && *at[k] < g_mhPage.n ? g_mhPage.rows[*at[k]] : NULL, id[k] = PaPIdOf(r[k]);  // v3.102.0 PLAYAS: + the being's number: its rows change their places
     MfPageBuild(ui->page);
     MhLoad(moved);
     for (k = 0; k < 4; ++k) {
-        for (i = 0; i < g_mhPage.n && (!r[k] || g_mhPage.rows[i] != r[k]); ++i) {}
+        for (i = 0; i < g_mhPage.n && (!r[k] || (id[k] ? PaPIdOf(g_mhPage.rows[i]) != id[k] : g_mhPage.rows[i] != r[k])); ++i) {}  // v3.102.0 PLAYAS
         if (k) *at[k] = i < g_mhPage.n ? i : -1;
         else if (i < g_mhPage.n) ui->scroll += i - ui->focus, ui->focus = i;  // (it stays where it is on the screen)
     }
@@ -576,7 +581,7 @@ static void MhFrameC(void)
             g_mfRefused = 0, ev |= MFE_S_DENY;
             if (g_mhUi.grab == MFH_TRACK) g_mhUi.grab = 0;
         }
-        if (g_mhUi.page == MFP_EILEEN || g_mhUi.page == MFP_SETTINGS) {  // v3.97.0 ROWS
+        if (g_mhUi.page == MFP_EILEEN || g_mhUi.page == MFP_SETTINGS || (g_mhUi.page == MFP_ENEMIES && PaThere())) {  // v3.97.0 ROWS  // v3.102.0 PLAYAS
             const int moved = !(ev & MFE_PAGE) && MfRowsMoved(g_mhUi.page);
             if (moved || (ev & (MFE_PAGE | MFE_LIST)) == MFE_LIST) MhRebuild(moved), ev &= ~MFE_LIST;
         }
@@ -591,7 +596,8 @@ static void MhFrameC(void)
         if (ev & MFE_PLACE) g_mhPlaceDirty = 0, MhPlacePut();
         if ((ev & (MFE_S_DENY | MFE_ACT)) == MFE_S_DENY && g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n) {  // v3.88 T: a press on a grey action: the log says why
             const MfRow *const r = g_mhPage.rows[g_mhUi.focus];
-            if (r->kind == MF_ACTION || r->kind == MF_ITEM) McDenied(r->arg >> 16, MrIdxOf(r->arg), NULL);
+            if (PaPIdOf(r)) PaPDenied(r);  // v3.102.0 PLAYAS
+            else if (r->kind == MF_ACTION || r->kind == MF_ITEM) McDenied(r->arg >> 16, MrIdxOf(r->arg), NULL);
         }
         if (ev & MFE_S_DENY) MhSound(0x9C44, now, 0);
         else if (ev & MFE_S_OK) MhSound(0x9C48, now, 0);

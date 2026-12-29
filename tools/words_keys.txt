@@ -1684,3 +1684,48 @@ TEXT_DEC	src:ownpreset_sim.h	Dec
 TEXT_AM	src:ownpreset_sim.h	AM
 TEXT_PM	src:ownpreset_sim.h	PM
 TEXT_OF	src:chances_sim.h	%s: %d of %d.
+TEXT_NO_SAVING_UNTIL_YOU_ARE_YOURSELF_AGAIN	src:playas.inc	No saving until you are yourself again.
+TEXT_EILEEN_CANNOT_BE_SWITCHED_NOW	src:playas.inc	Eileen cannot be switched now.
+TEXT_EILEEN_IS_BUSY_ONE_MOMENT	src:playas.inc	Eileen is busy, one moment
+TEXT_IT_CANNOT_COME_CHOOSE_ANOTHER_ONE	src:playas.inc	It cannot come. Choose another one.
+TEXT_IT_COMES_BEHIND_THE_NEXT_DOOR	src:playas.inc	It comes behind the next door.
+TEXT_NOT_HERE_IT_COMES_BEHIND_THE_NEXT_DOOR	src:playas.inc	Not here. It comes behind the next door.
+TEXT_NOT_IN_A_GAME_3	src:playas.inc	Not in a game.
+TEXT_NOT_IN_ROOM_302	src:playas.inc	Not in Room 302.
+TEXT_NOT_IN_THIS_WORLD	src:playas.inc	Not in this world.
+TEXT_NOT_DURING_A_SCENE_2	src:playas.inc	Not during a scene.
+TEXT_NOT_RIGHT_NOW	src:playas.inc	Not right now.
+TEXT_NOT_WHILE_HE_IS_HELD	src:playas.inc	Not while he is held.
+TEXT_NEEDS_THE_FRAME_RATE_HOOKS	src:playas.inc	Needs the frame rate hooks.
+TEXT_TURN_STAND_STILL_OFF_FIRST	src:playas.inc	Turn Stand Still off first.
+TEXT_TURN_INVISIBLE_BODY_OFF_FIRST	src:playas.inc	Turn Invisible Body off first.
+TEXT_TURN_NO_CLIP_OFF_FIRST	src:playas.inc	Turn No Clip off first.
+TEXT_SWITCH_TO_HENRY_FIRST	src:playas.inc	Switch to Henry first.
+TEXT_EILEEN_IS_BUSY_TRY_AGAIN	src:playas.inc	Eileen is busy, try again.
+TEXT_EILEEN_CANNOT_CHANGE_IN_THIS_ROOM	src:playas.inc	Eileen cannot change in this room.
+TEXT_THIS_ONE_CANNOT_BE_YOU	src:playas.inc	This one cannot be you.
+TEXT_NOT_YET_WAIT_OR_GO_NEARER_TO_IT	src:playas.inc	Not yet. Wait, or go nearer to it.
+TEXT_IT_IS_NOT_HERE_ANY_MORE	src:playas.inc	It is not here any more.
+TEXT_IT_CANNOT_BE_IN_THIS_WORLD	src:playas.inc	It cannot be in this world.
+TEXT_THIS_GAME_HAS_NO_FILES_FOR_IT	src:playas.inc	This game has no files for it.
+TEXT_TOO_MANY_ENEMIES_ARE_HERE	src:playas.inc	Too many enemies are here.
+TEXT_THERE_IS_NO_ROOM_FOR_ONE_MORE_HERE	src:playas.inc	There is no room for one more here.
+TEXT_IT_CANNOT_BE_BROUGHT_INTO_THIS_ROOM	src:playas.inc	It cannot be brought into this room.
+TEXT_EILEEN_COMES_BACK_A_LITTLE_LATER	src:playas.inc	Eileen comes back a little later.
+TEXT_IT_CANNOT_BE_YOU_NOW_TRY_AGAIN	src:playas.inc	It cannot be you now, try again.
+TEXT_NO_WALL_HERE	src:playas.inc	No wall here.
+TEXT_NO_OPEN_WAY_TO_ANOTHER_ROOM	src:playas.inc	No open way to another room.
+TEXT_NOT_NOW_2	src:playas.inc	Not now.
+TEXT_IT_IS_DOWN_AN_ATTACK_BUTTON_GETS_IT_UP	src:playas.inc	It is down: an attack button gets it up.
+TEXT_STOPPED_AFTER_AN_ERROR_2	src:playas.inc	Stopped after an error.
+TEXT_YOU_ARE_HENRY_AGAIN	src:playas.inc	You are Henry again.
+TEXT_EILEEN_STAYS	src:playas.inc	Eileen stays.
+TEXT_ALL_STAYS_AS_IT_WAS	src:playas.inc	All stays as it was.
+TEXT_THE_PLAY_AS_FILE_IS_MISSING	src:playas.inc	The Play As file is missing.
+TEXT_YOU_ARE_NOT_A_BEING_NOW	src:playas.inc	You are not a being now.
+TEXT_ONE_MOMENT	src:playas.inc	One moment.
+TEXT_THIS_FILE_HOLDS_NO_BEINGS_YET	src:playas.inc	This file holds no beings yet.
+TEXT_GIVE_THIS_ONE_BACK_FIRST	src:playas.inc	Give this one back first.
+TEXT_SHE_IS_IN_THE_LIST_OF_THIS_ROOM	src:playas.inc	She is in the list of this room.
+TEXT_SHE_IS_NOT_WITH_YOU	src:playas.inc	She is not with you.
+TEXT_NOBODY_HERE_CAN_BE_PLAYED	src:playas_page.inc	Nobody here can be played.

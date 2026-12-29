@@ -100,6 +100,7 @@ screenfx.inc FxAfterPost 1 pause v3.102.0 FLICK: notes the phase the picture end
 pausepic.inc PicFrameEnd 1 pause frame end; photo state 1 only
 perfhud.inc PerfDrawC 1 pause frame end; photo state 1 only
 pickup.inc PkTick 1 pause tick
+playas.inc PaTickC 1 pause v3.92 PASA: tick: a scene (1) gives the played being back
 post.inc PeFrameEnd 3 window v3.88 G: the pause check's log line only: the living picture counts as live frames there (wanted)
 post.inc PpSceneGate 4 window the look as in play; the 4th read is unit M1's edit 9 (the menu's own overlay, behind MfOpen)
 lens.inc LensGate 1 asks v3.93 LENS: the lens lies on the living picture too; LensRun asks MfStands: its clock stands

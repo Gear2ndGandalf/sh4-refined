@@ -190,6 +190,10 @@ static void DpMonsters(int level, float dt, const float *pp)
         DpVictim *v;
         if (!w) continue;
         type = *(const int *)(w + 0x20);
+        if (PaIsMe(t)) {  // v3.102.0 PLAYAS: our marker off it, nothing else
+            if (DpIsGhost(type) && (hp = *(float *const *)(w + 0x34)) != NULL) DpAuraClear(hp);
+            continue;
+        }
         if (!DpTypeOk(type)) continue;  // never 1, 4, 5 (Wall Man / the Wall boss), 0x10 (Walter, the Bodies), 0x12+
         cls = *(const int *)(w + 0x3C);
         hp = *(float *const *)(w + 0x34);

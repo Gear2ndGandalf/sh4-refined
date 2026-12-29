@@ -901,7 +901,7 @@ static void RmAndRegSweep(void)
         const BYTE *t = (const BYTE *)g_rmAnReg.t[i];
         if (!t) continue;
         __try {
-            if (*(const DWORD *)(t + 0x404) != RM_AN_UPDATE) g_rmAnReg.t[i] = NULL;
+            if (*(const DWORD *)(t + 0x404) != RM_AN_UPDATE && !PaIsMe(t)) g_rmAnReg.t[i] = NULL;  // v3.102.0 PLAYAS: + the played Andrew: his update is the block's for a while
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             g_rmAnReg.t[i] = NULL;
         }

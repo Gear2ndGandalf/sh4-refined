@@ -54,7 +54,7 @@ static void ObFailNow(const char *where, DWORD code)
 static int ObHides(const void *taskV)
 {
     const BYTE *task = (const BYTE *)taskV;
-    if (!ObOn() || (ULONG_PTR)task < 0x10000) return 0;
+    if (!ObOn() || (ULONG_PTR)task < 0x10000 || PaIsMe(task)) return 0;  // v3.102.0 PLAYAS
     __try {
         const int phase = *(volatile int *)0xFD5C20;
         const DWORD fn = *(const DWORD *)(task + 0x404);

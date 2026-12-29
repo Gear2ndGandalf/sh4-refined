@@ -1371,6 +1371,7 @@ static void EnmDeadScan(void)
     while ((t = ENM_NEXT(t)) != NULL && n++ < 96) {
         const BYTE *w = EnmWork(t);
         unsigned id;
+        if (PaIsMe(t)) continue;  // v3.102.0 PLAYAS: no kill
         if (!w || !EnmCopyKilled(*(const int *)(w + 0x20), *(const int *)(w + 0x3C))) continue;
         id = ENM_ID(t);
         if (EnmIsCopyId(id)) EnmRingAdd(&g_enmDead, EnmCopyKey(stage, half, id));
@@ -1433,10 +1434,10 @@ static int EnmResident(DWORD h)
 // Building room 10, 0x467F80) and every motion container (EnemyGetMotionHandle 0x467470; e.g. the Gum Head's 0x11F, the
 // victims' 0x0BB / 0x121, Richard's and the Patient's 0x0E7 / 0x122). v3.32 checked the first three only.
 #define ENM_TYPE_KEYS (3 + 128)  // v3.33 REV333-ENM-001 (inspection 1): the model, 2nd, shadow + 128 motion ids
-static int EnmTypeKeys(int type, int variant, unsigned *keys, int max)
+static int EnmTypeKeysAny(int type, int variant, unsigned *keys, int max)  // v3.104.0 PLAYASFIX (F3): + a variant above the stat table's count (Tremer 3, Wall Man 3, Whitestool 1): the getters know them
 {
     int n = 0, id;
-    if (type < 1 || type > 0x12 || variant < 0 || variant >= *(const int *)(0x5B8BA0 + 4 * type)) return 0;
+    if (type < 1 || type > 0x12 || variant < 0) return 0;
     n = EnmKeyAdd(keys, n, max, ((DWORD(__cdecl *)(int, int))0x466C60)(type, variant));
     if (!n) return 0;  // no model: never loadable
     n = EnmKeyAdd(keys, n, max, ((DWORD(__cdecl *)(int, int))0x466F10)(type, variant));
@@ -1444,6 +1445,11 @@ static int EnmTypeKeys(int type, int variant, unsigned *keys, int max)
         n = EnmKeyAdd(keys, n, max, ((DWORD(__cdecl *)(int, int))0x4671C0)(type, variant));
     for (id = 0; id < 128; ++id) n = EnmKeyAdd(keys, n, max, ((DWORD(__cdecl *)(int, int, int))0x467470)(type, variant, id));
     return n;
+}
+static int EnmTypeKeys(int type, int variant, unsigned *keys, int max)
+{
+    if (type < 1 || type > 0x12 || variant < 0 || variant >= *(const int *)(0x5B8BA0 + 4 * type)) return 0;
+    return EnmTypeKeysAny(type, variant, keys, max);
 }
 // v3.82.1 JF3821 (jflame_sim.h): Jasper's (0D v0) flame textures, slots 0x0B..0x0E, asked through the game's own getters
 // (the read the crashing 0x4C5570 makes, but tested): the table words and the getters' bytes are checked once (the game
@@ -2084,6 +2090,7 @@ static void EnmTakePursuers(const float *pp)
         int type, variant, gkind, copy, why, cls, pur, how, fresh = 0;
         float d2, dy, ago = 0.0f;  // v3.50 EF350: + ago
         int lost = 0;              // v3.50 EF350
+        if (PaIsMe(t)) continue;  // v3.102.0 PLAYAS: it does not follow itself
         if (!w) continue;
         type = *(const int *)(w + 0x20);
         id = ENM_ID(t);
@@ -3388,6 +3395,7 @@ static void EnmCdWatch(void)
         unsigned id;
         int type, cls;
         float cd = 0.0f, keep;
+        if (PaIsMe(t)) continue;  // v3.102.0 PLAYAS
         if (!w) continue;
         type = *(const int *)(w + 0x20);
         if (!EnmCdGhostType(type)) continue;
@@ -3559,6 +3567,7 @@ static void EnmLateTick(void)
         const BYTE *w = EnmWork(t);
         unsigned id, mw;
         int type, variant, cls, a;
+        if (PaIsMe(t)) continue;  // v3.102.0 PLAYAS: no copies of it
         if (!w) continue;
         id = ENM_ID(t);
         if (!EnmIsGhostId(id) || EnmLateHas(&g_enmLate, id)) continue;
@@ -3985,6 +3994,7 @@ static void __cdecl EnmWrap(int room)
                 ErAtRoomLoad(room, wv);  // v3.30 EN330 (before the hide: a revived follower is home)  // v3.56 ER356: by the mode and this room load's kind (was: By Room / On at every room load)
                 if (EnmFollowLive()) EnmHideAwayHome(room);  // v3.30 EN330
                 EnmPinFilesAtLoad(room);  // v3.60 EN360: a pinned ghost's files first (before the followers' at the door)
+                PaRoomLoad(room, 1);  // v3.102.0 PLAYAS: then the player's own being (1 to 5 files), before the followers' and the Randomizer's (playas.inc; its own __try)
                 EnmDoorPass(room);
                 EfRestoreAtLoad(room);  // v3.50 EF350: after a load, the save's followers (pursuits, the queue, tags, copies)
             }
@@ -3992,6 +4002,7 @@ static void __cdecl EnmWrap(int room)
             EnmFailNow("the room load (before the script)");
         }
     }
+    PaRoomLoad(room, 0);  // v3.102.0 PLAYAS: (the lines above were left out: Play As learns of the new room all the same)
     {   // v3.48 RZ348: the Randomizer writes this room's pickup words (randomizer.inc) and puts them back right after the
         // room's build; v3.48 fix1 RZ-002: in a __finally (also when a fault in the runner is handled further out), this
         // run's own word list (a nested run keeps the outer one's)
@@ -4042,7 +4053,9 @@ static void __cdecl EnmWrap(int room)
 static LONG g_enmKillsKept;
 static int __cdecl EnmIsCopyTask(const BYTE *task)
 {
+    if (PaIsMe(task)) return 1;  // v3.102.0 PLAYAS: the player's own end is no kill
     __try {
+        if (PaIsMade(task)) return 1;  // v3.102.0 PLAYAS: nor is one that Play As made, whoever strikes it down later
         if (task && EnmIsCopyId(ENM_ID(task))) {
             if (InterlockedIncrement(&g_enmKillsKept) == 1)
                 Log("enemies: a copy was killed: the ending's kill count stays as it is");
@@ -4114,6 +4127,7 @@ static __declspec(naked) void hkEmPool(void)
 // had them; a victim copy's state-0x0F record could then arrive as a follower through 0x486150).
 static void __cdecl EnmSaveRecord(BYTE *task, int type)
 {
+    if (PaIsMade(task)) return;  // v3.102.0 PLAYAS: a being made for the player is in no save
     __try {
         if (task && EnmIsCopyId(ENM_ID(task))) {
             if (!g_enmLogged[10]++) Log("enemies: a save: the copies are left out of it");

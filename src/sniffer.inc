@@ -207,7 +207,8 @@ static void SnTick(const float *pp)
     }
     if (g_enmClock == g_snClockSeen) return;  // (no play time passed: a pause, a menu)
     g_snClockSeen = g_enmClock;
-    while ((t = ENM_NEXT(t)) != NULL && guard++ < SN_N) SnOne(t, pp);
+    while ((t = ENM_NEXT(t)) != NULL && guard++ < SN_N)
+        if (!PaIsMe(t)) SnOne(t, pp);  // v3.102.0 PLAYAS
 }
 // install (EnemiesInstall, after WaInstall): the ini (no exe byte: the rate rows are SnRateInstall's)
 static void SnInstall(void)

@@ -1935,7 +1935,7 @@ static void GtFreeTick(int play, float dt)  // every tick while the watch runs (
 static void GtTickC(void)
 {
     const int rate = *(volatile int *)0x5D5248;
-    const int on = (int)g_gtSet == 1;
+    const int on = (int)g_gtSet == 1 && !PaMeNow();  // v3.102.0 PLAYAS: Run + Action is a running being's blow: the unseen Henry may not warp for it
     const int play = *(volatile int *)0xFD5C20 == 0 && *(volatile int *)0xECB1B4 == 0 && *(void *volatile *)0xFD5BA0 != NULL;
     float dt, pp[3];
     int c, run, act;

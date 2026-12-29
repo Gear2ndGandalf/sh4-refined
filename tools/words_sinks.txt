@@ -13,6 +13,9 @@ menu_sim.h	*	*	menu	floating menu, later
 menupv_sim.h	*	*	menu	floating menu, later
 look_sim.h	LkDecode	0x100-c	looked	a line or title that was looked up, put behind its reason or parent
 menucheat_b.inc	McbCopySave	strrchr(dst,'\\')+1	name	the copy's file
+playas_page.inc	PaPAct	r->help	menu	v3.102.0 PLAYAS: only the lines of its own rows; floating menu, later
+playas.inc	PaPlacesWhyM	s_c[kindIndex].why	looked	a reason this function gave before, kept for half a second
+playas.inc	PaPlacesWhyM	s_c[kindIndex].why=kPaNow	looked	Not right now: it has its key
 menurows.inc	MrShort	c[i].t	looked	the first 40 letters of a reason that has its own key (stays English when it was cut)
 perows.inc	PwAsk	g_prwT->why(g_prwRow[i].id)	looked	Playable Eileen's own reason; its words stand in tools\words_eileen.txt (v3.97.0)
 perows.inc	PrwNote	g_prwT->note(g_prwRow[i].id)	looked	Playable Eileen's own wait note; its words stand in tools\words_eileen.txt (v3.97.0)

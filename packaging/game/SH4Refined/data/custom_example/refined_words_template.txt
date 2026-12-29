@@ -3424,3 +3424,93 @@ TEXT_PM =
 # Randomizer > Chances (notice, best up to 52): %s: %d of %d.
 #   the marks: 1 the rarity (a menu word), 2 the item's place, 3 how many items have that rarity
 TEXT_OF = 
+# Options (notice, best up to 52): No saving until you are yourself again.
+TEXT_NO_SAVING_UNTIL_YOU_ARE_YOURSELF_AGAIN = 
+# Options (notice, best up to 52): Eileen cannot be switched now.
+TEXT_EILEEN_CANNOT_BE_SWITCHED_NOW = 
+# Options (notice, best up to 52): Eileen is busy, one moment
+TEXT_EILEEN_IS_BUSY_ONE_MOMENT = 
+# Options (notice, best up to 52): It cannot come. Choose another one.
+TEXT_IT_CANNOT_COME_CHOOSE_ANOTHER_ONE = 
+# Options (notice, best up to 52): It comes behind the next door.
+TEXT_IT_COMES_BEHIND_THE_NEXT_DOOR = 
+# Options (notice, best up to 52): Not here. It comes behind the next door.
+TEXT_NOT_HERE_IT_COMES_BEHIND_THE_NEXT_DOOR = 
+# Options (notice, best up to 52): Not in a game.
+TEXT_NOT_IN_A_GAME_3 = 
+# Options (notice, best up to 52): Not in Room 302.
+TEXT_NOT_IN_ROOM_302 = 
+# Options (notice, best up to 52): Not in this world.
+TEXT_NOT_IN_THIS_WORLD = 
+# Options (notice, best up to 52): Not during a scene.
+TEXT_NOT_DURING_A_SCENE_2 = 
+# Options (notice, best up to 52): Not right now.
+TEXT_NOT_RIGHT_NOW = 
+# Options (notice, best up to 52): Not while he is held.
+TEXT_NOT_WHILE_HE_IS_HELD = 
+# Options (notice, best up to 52): Needs the frame rate hooks.
+TEXT_NEEDS_THE_FRAME_RATE_HOOKS = 
+# Options (notice, best up to 52): Turn Stand Still off first.
+TEXT_TURN_STAND_STILL_OFF_FIRST = 
+# Options (notice, best up to 52): Turn Invisible Body off first.
+TEXT_TURN_INVISIBLE_BODY_OFF_FIRST = 
+# Options (notice, best up to 52): Turn No Clip off first.
+TEXT_TURN_NO_CLIP_OFF_FIRST = 
+# Options (notice, best up to 52): Switch to Henry first.
+TEXT_SWITCH_TO_HENRY_FIRST = 
+# Options (notice, best up to 52): Eileen is busy, try again.
+TEXT_EILEEN_IS_BUSY_TRY_AGAIN = 
+# Options (notice, best up to 52): Eileen cannot change in this room.
+TEXT_EILEEN_CANNOT_CHANGE_IN_THIS_ROOM = 
+# Options (notice, best up to 52): This one cannot be you.
+TEXT_THIS_ONE_CANNOT_BE_YOU = 
+# Options (notice, best up to 52): Not yet. Wait, or go nearer to it.
+TEXT_NOT_YET_WAIT_OR_GO_NEARER_TO_IT = 
+# Options (notice, best up to 52): It is not here any more.
+TEXT_IT_IS_NOT_HERE_ANY_MORE = 
+# Options (notice, best up to 52): It cannot be in this world.
+TEXT_IT_CANNOT_BE_IN_THIS_WORLD = 
+# Options (notice, best up to 52): This game has no files for it.
+TEXT_THIS_GAME_HAS_NO_FILES_FOR_IT = 
+# Options (notice, best up to 52): Too many enemies are here.
+TEXT_TOO_MANY_ENEMIES_ARE_HERE = 
+# Options (notice, best up to 52): There is no room for one more here.
+TEXT_THERE_IS_NO_ROOM_FOR_ONE_MORE_HERE = 
+# Options (notice, best up to 52): It cannot be brought into this room.
+TEXT_IT_CANNOT_BE_BROUGHT_INTO_THIS_ROOM = 
+# Options (notice, best up to 52): Eileen comes back a little later.
+TEXT_EILEEN_COMES_BACK_A_LITTLE_LATER = 
+# Options (notice, best up to 52): It cannot be you now, try again.
+TEXT_IT_CANNOT_BE_YOU_NOW_TRY_AGAIN = 
+# Options (notice, best up to 52): No wall here.
+TEXT_NO_WALL_HERE = 
+# Options (notice, best up to 52): No open way to another room.
+TEXT_NO_OPEN_WAY_TO_ANOTHER_ROOM = 
+# Options (notice, best up to 52): Not now.
+TEXT_NOT_NOW_2 = 
+# Options (notice, best up to 52): It is down: an attack button gets it up.
+TEXT_IT_IS_DOWN_AN_ATTACK_BUTTON_GETS_IT_UP = 
+# Options (notice, best up to 52): Stopped after an error.
+TEXT_STOPPED_AFTER_AN_ERROR_2 = 
+# Options (notice, best up to 52): You are Henry again.
+TEXT_YOU_ARE_HENRY_AGAIN = 
+# Options (notice, best up to 52): Eileen stays.
+TEXT_EILEEN_STAYS = 
+# Options (notice, best up to 52): All stays as it was.
+TEXT_ALL_STAYS_AS_IT_WAS = 
+# Options (notice, best up to 52): The Play As file is missing.
+TEXT_THE_PLAY_AS_FILE_IS_MISSING = 
+# Options (notice, best up to 52): You are not a being now.
+TEXT_YOU_ARE_NOT_A_BEING_NOW = 
+# Options (notice, best up to 52): One moment.
+TEXT_ONE_MOMENT = 
+# Options (notice, best up to 52): This file holds no beings yet.
+TEXT_THIS_FILE_HOLDS_NO_BEINGS_YET = 
+# Options (notice, best up to 52): Give this one back first.
+TEXT_GIVE_THIS_ONE_BACK_FIRST = 
+# Options (notice, best up to 52): She is in the list of this room.
+TEXT_SHE_IS_IN_THE_LIST_OF_THIS_ROOM = 
+# Options (notice, best up to 52): She is not with you.
+TEXT_SHE_IS_NOT_WITH_YOU = 
+# Options (notice, best up to 52): Nobody here can be played.
+TEXT_NOBODY_HERE_CAN_BE_PLAYED = 

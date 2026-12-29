@@ -36,6 +36,8 @@ static int w_before;                                    // v3.88 MERGE: room cha
 static void __cdecl WAsk(int room, int door) { (void)door; TO_ROOM = room; ++w_rooms, w_before += MfRowsWait() != 0; }
 static void __cdecl WAsk0(int room) { TO_ROOM = room; ++w_rooms, w_before += MfRowsWait() != 0; }
 static void __cdecl WAskStage(int stage, int room) { TO_STAGE = stage; TO_ROOM = room; ++w_rooms, w_before += MfRowsWait() != 0; }
+static int w_safe;
+static void __cdecl WSafe(void) { ++w_safe; }  // v3.104.0: PlayerNoDamageOn right after the request
 static void __cdecl WMove(float *p, int who) { (void)who; *(float *)0x10A0F60 = p[0]; ++w_moves; }
 static void __cdecl WWake(void) { w_idle = 0; ++w_wakes; }
 static void __cdecl WAdd(int id) { (void)id; BAR_ASK = 1; w_idle = 0; ++w_items; }
@@ -109,7 +111,7 @@ static void Scene(void)  // a new scene: 2:1 in the first half, the bar shown, e
     memset(&g_mcQ, 0, sizeof g_mcQ);
     STAGE = 2, ROOM = 1, W(0x1236D4C) = 6, W(0x107BF50) = 1, *(BYTE *)0x1079C30 = 1;
     *(float *)0x10A0F28 = *(float *)0x10A0F4C = 100.0f;
-    w_hide = 1, w_idle = w_anim = w_change = w_rooms = w_moves = w_items = w_wakes = w_crash = g_seenN = g_flick = 0;
+    w_hide = 1, w_idle = w_anim = w_change = w_rooms = w_moves = w_items = w_wakes = w_crash = w_safe = g_seenN = g_flick = 0;
     g_mhSt.st = MFS_CLOSED, g_mhSayT = 0, g_mhSay[0] = 0, g_mcBackOk = 0;
     memset(g_mcPlaceOk, 0, sizeof g_mcPlaceOk);
     g_mcFault = 0;
@@ -149,7 +151,8 @@ static void Bars(int hidden)  // the bar hidden at rest, and the bar shown: ever
         ch_request = 0;
         CK(Until(8) <= 1.5 / g_fps + 1e-9, "action %d goes at once with the bar %s ('%s')", k, hidden ? "hidden" : "shown", g_mhSay);
         CK(k != 0 || (w_moves == 1 && !w_rooms), "Go to Place here: %d moves, %d room changes", w_moves, w_rooms);
-        CK(k != 1 || w_rooms == 1, "a journey: %d", w_rooms);
+        CK(k != 1 || (w_rooms == 1 && w_safe == 1), "a journey: %d, no damage from then on %d", w_rooms, w_safe);
+        CK(k != 0 || !w_safe, "a move inside the room leaves the damage alone");
         CK(k != 2 || (w_items == 1 && w_wakes == 1), "an item: %d, the bar shows it: %d", w_items, w_wakes);
         CK(k != 3 || ch_request == 1, "the chest");
         CK(!Saw("Not right now") && InLog("menu: asked: ") == 1 && InLog("menu: started: ") == 1 && !InLog("menu: dropped"), "the log of action %d", k);
@@ -544,7 +547,7 @@ int main(int argc, char **argv)
         return printf("the block at 0x400000 is not free\n"), 1;
     }
     memset((void *)0x401000, 0xC3, 0x1BE000);
-    Jump(0x4FC830, WSecond), Jump(0x4F7220, WAsk), Jump(0x4F7180, WAsk0), Jump(0x4F72B0, WAskStage), Jump(0x52CDA0, WMove), Jump(0x514A90, WWake);
+    Jump(0x4FC830, WSecond), Jump(0x4F7220, WAsk), Jump(0x4F7180, WAsk0), Jump(0x4F72B0, WAskStage), Jump(0x52CDA0, WMove), Jump(0x514A90, WWake), Jump(0x52CF60, WSafe);
     Jump(0x516D20, WAdd), Jump(0x4F5900, WAdd2), Jump(0x4F57B0, WZero), Jump(0x4F5530, WOne);
     strcpy_s(g_iniPath, sizeof g_iniPath, "X:\\none\\SH4Refined.ini");
     strcpy_s(g_dir, sizeof g_dir, "X:\\none\\");   // no save file: nothing is copied

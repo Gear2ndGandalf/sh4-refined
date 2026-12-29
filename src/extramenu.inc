@@ -270,6 +270,7 @@ static int ch_hard(void) { return !EM_I(0x10A1914); }
 static int sa_soft_load(void) { return EM_I(0x10A0F28) > 0 ? 1 : 2; }  // Henry HP (float bits, signed compare as CT 795)
 static int sa_soft_save(void)
 {
+    if (PaSaveWhy()) return 2;  // v3.102.0 PLAYAS
     if (EM_I(0xFD5A90) == 9 || !(EM_B(0x13D815B) & 0x20) || (EM_B(0x13D8113) & 0x20)) return 2;
     return sa_soft_load();
 }
@@ -294,6 +295,7 @@ static int pm_can_eo(void) { return !pm_busy() && sa_hard() && EoCall(1) != 0; }
 // no story gate, no "Henry busy") + a valid file, not Quick Save's. NULL = available, else why (for the log).
 static const char *pm_why_soft_save(void)
 {
+    if (PaSaveWhy()) return PaSaveWhy();  // v3.102.0 PLAYAS
     if (EM_I(0xFD5A90) == 9) return "the final rooms (stage 9)";
     if (!(EM_B(0x13D815B) & 0x20)) return "the story does not allow saving here yet (story bit 13D815B.5)";
     if (EM_B(0x13D8113) & 0x20) return "the elevator is moving (story bit 13D8113.5)";
@@ -1011,7 +1013,7 @@ static void pm_dispatch_body(void)
         pm_close(1);  // v3.32 PM332: seamless
         return;
     case PM_SAVE:
-        if (!pm_can_save()) { pm_buzz(); return; }
+        if (!pm_can_save()) { if (PaSaveWhy()) QsSay(PaSaveWhy(), 0); pm_buzz(); return; }  // v3.102.0 PLAYAS: + the sentence
         sa_request = 1;
         pm_ret_row = PM_SAVE;
         pm_close(1);  // v3.32 PM332: seamless

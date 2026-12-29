@@ -372,7 +372,7 @@ static int NcStep(float *old, float *want, float *out)
 {
     static int s_logLatch;
     static DWORD s_logEvent, s_logCam, s_logNan;
-    const int set = (int)g_ncSet;
+    const int set = PaMeNow() ? 0 : (int)g_ncSet;  // v3.102.0 PLAYAS: never for the unseen Henry of a played being, however it was switched on
     const int stage = NcStageNow();
     const unsigned key = (unsigned)stage << 16 | (unsigned)NcRoomNow();
     const int roomChanged = key != g_ncRoomKey;

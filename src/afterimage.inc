@@ -269,7 +269,7 @@ static void AiStuns(float dt)
         int type, cls, out, j, hitK;
         DWORD serial0;
         AiFoe *f;
-        if (!w) continue;
+        if (!w || PaIsMe(t)) continue;  // v3.102.0 PLAYAS
         type = *(const int *)(w + 0x20);
         if (type < 0 || type >= 0x13 || !DpTypeOk(type) || !((r = AiTypeR(type)) > 0.0f) || g_aiSkip[type]) continue;
         cls = *(const int *)(w + 0x3C);
@@ -1550,7 +1550,7 @@ static int AiWarm(void *dev, int *bodies, int *quads, int *types, char *typeList
             const BYTE *w = *(const BYTE *const *)(t + 0x408);
             int type;
             AiShock *s;
-            if (!w) continue;
+            if (!w || PaIsMe(t)) continue;  // v3.102.0 PLAYAS
             type = *(const int *)(w + 0x20);
             if (type < 0 || type >= 0x13 || !DpTypeOk(type) || (g_aiWarmTypes >> type & 1u)) continue;
             g_aiWarmTypes |= 1u << type;

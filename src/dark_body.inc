@@ -14,6 +14,7 @@
 // Off, lifted by a vision, no room drawn dark, one of Refined's own redraws (Echo Doubles, heat, glows, depth): the four only pass on.
 // Item views and figures in menus: dark.inc's gate says no. A fault: off for this session, the figures as the game draws them.
 #include "dark_body_sim.h"
+#include "playas_me.h"  // v3.102.0 PLAYAS
 
 static const Site kDrbS[] = {
     { 0x55C7B4, { 0x8D, 0x83, 0xB4, 0x00, 0x00, 0x00, 0x50, 0x89, 0x0D, 0x70, 0x41, 0x2E, 0x01 }, 13 },  // lea eax, [ebx + B4]; push eax; mov [12E4170], ecx
@@ -66,7 +67,7 @@ static int DrbIsPlayer(const BYTE *model)  // her own model, or a thing that han
     const BYTE *const her = g_drkCarrier ? g_drkCarrier : *(const BYTE *const volatile *)(0x10A0F20 + 0x1B0), *b = model;
     int i;
     for (i = 0; i < 64 && b && b != her; ++i) b = *(const BYTE *const *)(b + 0x50);
-    return her && b == her;
+    return (her && b == her) || PaIsMyModel(model);  // v3.102.0 PLAYAS: or the being that is played: the lantern hangs where Henry would stand
 }
 // The draw module keeps sixteen lights (0xF3DA20, 0xA0 bytes each: +0 kind, 2 = a point light; +60 its colour) and shows a figure the four strongest
 // point lights of all sixteen. The game fills only the first eight, two for a lamp: a lamp that finds no second one stays there without an

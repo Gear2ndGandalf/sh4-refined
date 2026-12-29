@@ -224,7 +224,8 @@ static void WaTick(const float *pp)
     g_waClockSeen = g_enmClock;
     if (g_waTraceId && (g_enmClock >= g_waTraceEnd || g_enmClock + WA_TRACE_FOR < g_waTraceEnd))
         g_waTraceId = 0;  // (its time is over, or it is gone: killed, or the clock went back)
-    while ((t = ENM_NEXT(t)) != NULL && guard++ < WA_N) WaOne((BYTE *)t, pp);
+    while ((t = ENM_NEXT(t)) != NULL && guard++ < WA_N)
+        if (!PaIsMe(t)) WaOne((BYTE *)t, pp);  // v3.102.0 PLAYAS
 }
 // install (EnemiesInstall, after EpInstall): the ini and the facing calls (never patched)
 static void WaInstall(void)

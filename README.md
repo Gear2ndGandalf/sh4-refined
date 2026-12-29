@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.103.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.104.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,7 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.103.0**: your own presets, and Henry or Eileen on the title menu.
-
-- Item Rarity goes through the items rarity by rarity, so a whole group is quick to edit.
-- Save up to five presets of your own. The built-in ones now differ in who follows you through doors.
-- With Playable Eileen, choose Henry or Eileen on the title menu. "Refined" or "Refined Eileen" stands below the logo.
-- A still 4K picture of Room 302's chained door replaces the wavy Options background.
+**v3.104.0**: Play As. Act as an enemy or another person (floating menu, page Enemies).
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

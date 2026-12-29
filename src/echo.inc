@@ -411,7 +411,7 @@ static int EchoHittable(const BYTE *t, BYTE **wOut, float **hpOut, int *typeOut)
     BYTE *w = *(BYTE *const *)(t + 0x408);
     float *hp;
     int type, cls;
-    if (!w) return 0;
+    if (!w || PaIsMe(t)) return 0;  // v3.102.0 PLAYAS
     type = *(const int *)(w + 0x20);
     if (!DpTypeOk(type)) return 0;  // never 1, 4, 5 (Wall Man / the Wall boss), 0x10 (Walter, the Bodies), 0x12+
     cls = *(const int *)(w + 0x3C);
