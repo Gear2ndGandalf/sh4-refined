@@ -101,5 +101,6 @@ custom.inc	CuScan	(char(*)[CU_NAME_MAX])calloc(n?n:1,CU_NAME_MAX)	name	v3.111.0:
 custom.inc	CuScan	v[i].name	name	v3.111.0: a pack's folder
 editor.inc	EdeSave	r.why	menu	v3.111.0 EDITOR: why it was not saved; floating menu, later
 edsave.inc	EdwSave	r->name	name	v3.111.0 EDITOR: the pack's name
+ednew_sim.h	EdnId	rnd(ctx)	number	v3.113.0: a random number, no text
 packrows.inc	PkPacksInput	g_cuPacks.r[i].folder	name	v3.111.0: a pack's folder
 u8path.inc	U8Normalize	malloc(n*3+4)	name	v3.111.0: a file's or a folder's name

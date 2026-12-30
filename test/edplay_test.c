@@ -2,6 +2,8 @@
 // places.inc and custom.inc, the packs) and puts a small game over it: rooms with enemies made from the stock scripts by the game's
 // own rules (EnemySpawnGate 0x464F20, EnemyRecordWrite 0x465320, EnemyManagerSave 0x465410 as the decomp has them), in the game's own block 0xFCF010.
 // Covers: 2000 random trials with and without a pack, ended at every step and in every way: tables, records, kill bits to the byte; the
+// v3.113.0: new things (newthings_sim.h's rules, newthings.inc's own list functions): 2000 random games with saves, loads, room changes, deaths
+// and faults at every step; the "taken" bits and those in the saves to the byte.
 // saves made meanwhile; the enemies the game may wait for; thieves; refusals; failed writes. build: test\build_edplay_test.cmd
 #define main places_main
 #include "places_test.c"
@@ -16,19 +18,24 @@ static int g_half, g_hooks = 1, g_hard, g_now, g_menu, g_playas, g_hereOk = 1, g
 static McPlace g_hereAt = { 2, 4, 1.0f, 2.0f, 3.0f, 0.5f }, g_putAt;
 static char g_said[200];
 typedef struct { unsigned id; int type, state, kill; float x; } GMon;
-static int EdyHalf(void) { return g_half; }
+static int g_faultAt, g_faults;  // v3.113.0: the n-th call from here faults, once
+static void GF(void) { if (g_faultAt > 0 && !--g_faultAt) ++g_faults, *(volatile int *)4 = 0; }
+static unsigned char *GTook(void) { GF(); return (unsigned char *)At(0x1078618u); }
+#define EDY_TOOK GTook()
+#define Log(...) (GF(), (Log)(__VA_ARGS__))
+static int EdyHalf(void) { GF(); return g_half; }
 static int EdyHooksIn(void) { return g_hooks; }
 static int EdyHard(void) { return g_hard; }
-static int EdyNow(void) { return g_now; }
-static void EdyAsk(int room) { g_asked = room; }
-static void EdyPut(const McPlace *p) { ++g_puts, g_putAt = *p; }
+static int EdyNow(void) { GF(); return g_now; }
+static void EdyAsk(int room) { GF(), g_asked = room; }
+static void EdyPut(const McPlace *p) { GF(), ++g_puts, g_putAt = *p; }
 static unsigned EdyTaskId(const unsigned char *t) { return ((const GMon *)t)->id; }
 static int EdyTaskState(const unsigned char *t) { return ((const GMon *)t)->state; }
 static int PaPlaying(void) { return g_playas; }
 static int MfOpen(void) { return g_menu; }
 static void MfSay(const char *s) { strcpy_s(g_said, sizeof g_said, s); }
 static int McSaveCopyOnce(void) { ++g_copies; return g_copyOk; }
-static int McHerePlace(McPlace *p) { *p = g_hereAt; return g_hereOk; }
+static int McHerePlace(McPlace *p) { GF(); *p = g_hereAt; return g_hereOk; }
 #include "../src/edplay.inc"
 
 // ================================================================ the small game
@@ -291,9 +298,11 @@ static void TestWalk(void)
     CHECK(!bad && rooms > 300 && foes > 700 && raise < foes, "every room's enemies as the test's own walk has them: %d rooms, %d enemies, %d may stand up, %d bad", rooms, foes, raise, bad);
 }
 enum { W_ROOM, W_SAME, W_STOP, W_PACK, W_LOAD, W_DEATH, W_TITLE, W_NEW, W_DLL, W_N };
-static void TestRandomTrials(int withPack)
+static int GoNew(EdsChange *c, int n, int stage, int room);
+static BYTE g_took0[0x1450];
+static void TestRandomTrials(int withPack, int things)  // things 1: v3.113.0: + new things in the list; the enemies' block is as right as without
 {
-    static EdsChange c[256];
+    static EdsChange c[2048];
     static const char *const way[W_N] = { "another room", "the same room", "EdyStop", "another pack", "a load", "death", "the title", "a new game", "the dll's end" };
     int t, i, n, bad = 0, done = 0, seen[W_N][5] = { 0 }, lifted = 0, saves = 0;
     Pack(withPack ? "Pack A" : ""), Base();
@@ -307,7 +316,9 @@ static void TestRandomTrials(int withPack)
         if (GRoom(stage, g_half, room, (GObj *)g_txt) < 0) continue;
         memcpy(saved, BLK, BN);
         n = RandList(c);
-        ok = EdyStart(c, n, 0, stage, room);
+        for (i = 0; things && i < (int)sizeof g_took0; ++i) *At(0x1078618u + i) = (BYTE)R(256);
+        memcpy(g_took0, At(0x1078618u), sizeof g_took0);
+        ok = things ? GoNew(c, n, stage, room) : EdyStart(c, n, 0, stage, room);
         if (!ok || !EdyOn() || !g_edy || !InGame(c, n)) { ++bad; CHECK(0, "trial %d: not started: %s | %s", t, EdyWhy(), g_logBuf); continue; }
         if (step >= 1) EdyTick(), bad += g_asked != room;
         if (step >= 2) GMove(stage, room), lifted += memcmp(g_pre, BLK, 128) != 0;
@@ -338,10 +349,11 @@ static void TestRandomTrials(int withPack)
         case W_NEW: g_monN = 0, memset(BLK, 0, BN), MSTAGE = -1; GBuild(1, 1); if (memcmp(g_b4, BLK, BN)) ++bad, CHECK(0, "trial %d: the old game in the new one", t); break;
         case W_DLL: EdyEnd(), PlcEnd(); if (!Same(g_stock)) ++bad, CHECK(0, "trial %d: numbers left at the dll's end", t);
             if (inRoom && !SAME(BLK, g_pre)) ++bad, CHECK(0, "trial %d: the block at the dll's end", t);
-            Fresh(), g_plcTrial = NULL, free(g_plcW), free(g_plcMap), g_plcW = NULL, g_plcMap = NULL, g_plcKey = 0, free(g_edyPack.w), free(g_edyPack.map), memset(&g_edyPack, 0, sizeof g_edyPack);
+            Fresh(), g_ntTrialOn = g_edyNt = 0, g_plcTrial = NULL, free(g_plcW), free(g_plcMap), g_plcW = NULL, g_plcMap = NULL, g_plcKey = 0, free(g_edyPack.w), free(g_edyPack.map), memset(&g_edyPack, 0, sizeof g_edyPack);
             Pack(""), Pack(withPack ? "Pack A" : ""); break;
         }
         ++done;
+        if (memcmp(g_took0, At(0x1078618u), sizeof g_took0)) ++bad, CHECK(0, "trial %d (%s, step %d): the taken bits", t, way[w], step);
         if (!SameBase() || EdyOn() || g_edy || g_plcTrial) ++bad, CHECK(0, "trial %d (%s, step %d): the numbers are not the pack's: %s", t, way[w], step, g_logBuf);
         if ((w == W_ROOM || w == W_STOP || w == W_PACK || w == W_DEATH || w == W_TITLE || w == W_SAME) && inRoom) {
             static BYTE x[BN];  // the room was left: its enemies' records are the ones of before
@@ -355,8 +367,8 @@ static void TestRandomTrials(int withPack)
         if ((w == W_ROOM || w == W_STOP) && !inRoom && memcmp(BLK, g_b4, BN)) ++bad, CHECK(0, "trial %d (%s, step %d): the block was touched without need", t, way[w], step);
     }
     for (n = i = 0; i < W_N * 5; ++i) n += seen[i / 5][i % 5] > 0;
-    CHECK(!bad && done > 900 && n == W_N * 5 && lifted > 100 && saves > 300, "%d random trials %s a pack: %d bad; %d of 45 ways and steps, %d with killed ones standing up, %d saves",
-          done, withPack ? "over" : "without", bad, n, lifted, saves);
+    CHECK(!g_ntTrialOn && !g_edyTook.on && !bad && done > 900 && n == W_N * 5 && lifted > 100 && saves > 300, "%d random trials %s a pack%s: %d bad; %d of 45 ways and steps, %d with killed ones standing up, %d saves",
+          done, withPack ? "over" : "without", things ? ", with new things" : "", bad, n, lifted, saves);
 }
 static int g_dogs[64];  // enemies that may stand up, by the room 2:4 .. : n
 static unsigned Id(int stage, int room, int n) { return (unsigned)stage << 24 | room << 16 | n; }
@@ -572,6 +584,345 @@ static void TestPackAndTrial(void)
     CHECK(Has("ANOMALY") && !g_plcN && g_cuRescanAsk == 1 && !g_plcKey, "the pack is asked for again: %s", g_logBuf);
     GMove(2, 9), Pack("Pack A"), CHECK(SameBase() && g_plcN == 7, "and is in again");
 }
+// ================================================================ v3.113.0: new things
+#define TKN At(0x1078618u)
+#define TN NTH_BLOCK_BYTES
+static BYTE g_want[TN];  // the "taken" bits as they should be: the test's own book
+typedef struct { BYTE enemy[BN], taken[TN]; int stage, room, half, ok; } GSave;
+static struct { NthThing t; int lives; } g_new[32];  // the loaded room's
+static int g_newN, g_newFrom, g_newTouched;  // from: 0 none, 1 the pack, 2 a trial (its leftovers count for nobody)
+static void NewOut(void) { g_newN = 0, g_newFrom = 0; }
+static void NewBuild(void)  // what newthings.inc does at a room load (NtBeforeC, NtAfterC)
+{
+    const NthList *const l = NtList();
+    int i;
+    g_newN = 0, g_newFrom = NtOff() ? 0 : g_ntTrialOn ? 2 : l->id ? 1 : 0;
+    if (STAGE < 2 || STAGE > 8 || !g_newFrom) { g_newFrom = 0; return; }
+    if (g_newFrom == 1) NthBlockSync(TKN, TN, l->id), NthBlockSync(g_want, TN, l->id);
+    for (i = 0; i < l->n; ++i)
+        if (l->t[i].world == STAGE && l->t[i].room == ROOM && !NthBitTest(TKN, TN, l->t[i].sort, STAGE, ROOM, l->t[i].slot)) g_new[g_newN].t = l->t[i], g_new[g_newN++].lives = 1;
+}
+static void NBuild(int stage, int room) { GBuild(stage, room), NewBuild(); }
+static void NMove(int stage, int room) { GExit(), NBuild(stage, room); }
+static int NewIs(int sort, int slot)  // 1 = it lives / lies here
+{
+    int i;
+    for (i = 0; i < g_newN; ++i)
+        if (g_new[i].t.sort == sort && g_new[i].t.slot == slot) return g_new[i].lives;
+    return 0;
+}
+static void NewEnd(int i)  // killed (NtTickC's rule) or taken (the game sets its bit itself)
+{
+    const NthThing *const t = &g_new[i].t;
+    if (!g_new[i].lives) return;
+    g_new[i].lives = 0;
+    if (t->sort == NTH_ENEMY && (g_newFrom == 2 ? !g_ntTrialOn : !NthMarkIs(TKN, TN, g_ntPack.id))) return;
+    NthBitSet(TKN, TN, t->sort, t->world, t->room, t->slot);
+    if (g_newFrom == 1) NthBitSet(g_want, TN, t->sort, t->world, t->room, t->slot);
+    ++g_newTouched;
+}
+static void NewEndOf(int sort, int slot)
+{
+    int i;
+    for (i = 0; i < g_newN; ++i)
+        if (g_new[i].t.sort == sort && g_new[i].t.slot == slot) NewEnd(i);
+}
+static void StockTake(int stage, int room, int bit)  // a bit of the game's own in the same 8 bytes: 0..30, 39..41, 50..63
+{
+    const int b = bit < 31 ? bit : bit < 34 ? bit + 8 : bit + 16, at = (stage * 50 + room) * 8 + b / 8;
+    TKN[at] |= 1 << b % 8, g_want[at] |= 1 << b % 8;
+}
+static int NSave(GSave *s, int hook)  // SaveSnapshotBuild 0x4FC0E0: the enemies' block, the "taken" bits, the pickups' records (PpSave)
+{
+    s->ok = 0, s->stage = STAGE, s->room = ROOM, s->half = g_half;
+    __try {
+        EfMgrSave(s->enemy);
+        memcpy(s->taken, TKN, TN);
+        s->ok = 1;
+        if (hook) SlPpSave();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return s->ok;
+}
+static void NLoad(const GSave *s)  // SaveSnapshotApply 0x4FC5B0: the "taken" bits come BEFORE the enemies' block
+{
+    memcpy(TKN, s->taken, TN), memcpy(g_want, s->taken, TN);
+    EfMgrLoad((void *)s->enemy);
+}
+static NthThing Thing(int sort, int world, int room, int slot, int what)
+{
+    NthThing t;
+    memset(&t, 0, sizeof t);
+    t.sort = (unsigned char)sort, t.world = (unsigned char)world, t.room = (unsigned char)room, t.slot = (unsigned char)slot;
+    if (sort == NTH_ITEM) t.item = (unsigned char)what;
+    else t.type = (unsigned char)(what >> 8), t.look = (unsigned char)what;
+    t.x = 10, t.y = 20, t.z = 30, t.turn = 90;
+    return t;
+}
+static int GoodThing(const NthThing *t) { int v[10]; NthValues(t, v); return NthJudge(t->sort, v) == NTH_OK; }
+static void PutT(NthList *l, NthThing t)
+{
+    int i;
+    for (i = 0; i < l->n; ++i)
+        if (!NthCompare(&l->t[i], &t)) return;
+    if (l->n < NTH_MAX && GoodThing(&t)) l->t[l->n++] = t;
+}
+static void RandThings(NthList *l, int stage, int room, int here, int away)
+{
+    int i;
+    memset(l, 0, sizeof *l);
+    for (i = 0; i < here + away; ++i) {
+        const int sort = R(2) ? NTH_ENEMY : NTH_ITEM, k = (int)R(NTH_KINDS);
+        PutT(l, Thing(sort, i < here ? stage : 2 + R(7), i < here ? room : 1 + R(40), 1 + R(8), sort == NTH_ITEM ? kNthItems[R(NTH_ITEMS)].item : EDN_WHAT_OF(kNthKinds[k].type, kNthKinds[k].look)));
+    }
+}
+static int Words(EdsChange *c, int n, const NthList *l)  // as EdcOut gives them: at the end
+{
+    int i, k;
+    for (i = 0; i < l->n; ++i)
+        for (k = 0; k < EDN_NUMS; ++k) {
+            const unsigned v = EdnValue(&l->t[i], k);
+            if (!v) continue;
+            memset(&c[n], 0, sizeof c[n]);
+            c[n].va = EdnVa(l->t[i].sort, l->t[i].world, l->t[i].room, l->t[i].slot, k), c[n].len = 4, c[n].kind = EDS_NEW, memcpy(c[n].now, &v, 4), ++n;
+        }
+    return n;
+}
+static void NClean(int stage, int room)
+{
+    g_faultAt = 0, g_ntTrialOn = 0, g_ntOff = 0, g_edyNt = 0, memset(&g_edyTook, 0, sizeof g_edyTook);
+    memset(TKN, 0, TN), memset(g_want, 0, TN);
+    Clean(stage, room), NewBuild();
+}
+static int NPlay(const EdsChange *c, int n, int whole, const NthList *l)
+{
+    if (!EdyStartNew(c, n, whole, l, STAGE, ROOM)) return 0;
+    EdyTick();
+    if (!g_asked) return 0;
+    NMove(STAGE, g_asked), g_asked = 0;
+    EdyTick();
+    return g_edyTab == EDY_IN;
+}
+static int GoNew(EdsChange *c, int n, int stage, int room)
+{
+    static NthList l;
+    RandThings(&l, stage, room, 1 + (int)R(9), (int)R(9));
+    return EdyStartNew(c, Words(c, n, &l), 0, &l, stage, room);
+}
+#define TOOKOK() (!memcmp(TKN, g_want, TN))
+static EdsChange g_nc[2048];
+static void TestNewRules(void)
+{
+    static NthList mine, pack, l;
+    static EdsChange out[2048];
+    int n, i, k, lost, e;
+    memset(&mine, 0, sizeof mine), memset(&pack, 0, sizeof pack), memset(&g_ntPack, 0, sizeof g_ntPack);
+    Pack(""), Base();
+    // the invented words are cut off, wherever they stand; nothing else is
+    g_nc[0] = Ch(DOG, Fl(1234.0f)), PutT(&mine, Thing(NTH_ITEM, 2, 4, 1, 9)), PutT(&mine, Thing(NTH_ENEMY, 2, 9, 2, EDN_DEF_ENEMY));
+    CHECK(mine.n >= 1 && mine.t[0].sort == NTH_ITEM, "a pickup in 2:4");
+    n = Words(g_nc, 1, &mine), g_nc[n++] = Ch(DOG + 8, Fl(55.0f));
+    CHECK(n > 6 && EdyCut(g_nc, n, out) == 2 && !memcmp(&out[0], &g_nc[0], sizeof out[0]) && !memcmp(&out[1], &g_nc[n - 1], sizeof out[0]), "cut: %d words", n);
+    // with their list: a trial; the game's words only are written, the list is newthings.inc's
+    NClean(2, 4);
+    CHECK(NPlay(g_nc, n, 0, &mine) && F(DOG) == 1234.0f && F(DOG + 8) == 55.0f && g_ntTrialOn && NtList()->n == mine.n && NewIs(NTH_ITEM, 1) && g_newFrom == 2, "a trial with new things: %s | %s", EdyWhy(), g_logBuf);
+    CHECK(Has("the trial's list has"), "said");
+    EdyStop("x"), CHECK(!g_ntTrialOn && !NtList()->n && SameBase() && !g_edyNt, "ended: the pack's list again, at once"), NMove(2, 9), CHECK(!g_edy && !g_newFrom, "all");
+    // without their list, or with an empty one: refused, nothing changed
+    NClean(2, 4), CHECK(!EdyStart(g_nc, n, 0, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_REFUSED]) && SameBase() && !g_edy && !g_ntTrialOn && Has("without their list"), "words without the list: %s", g_logBuf);
+    memset(&l, 0, sizeof l), CHECK(!EdyStartNew(g_nc, n, 0, &l, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_REFUSED]) && SameBase() && !g_edy, "words and an empty list");
+    // only new things: a trial too; nothing at all: none
+    NClean(2, 4), CHECK(NPlay(g_nc + 1, n - 2, 0, &mine) && g_ntTrialOn && SameBase(), "only new things: %s", EdyWhy()), NMove(2, 9), CHECK(!g_ntTrialOn && !g_edy, "left");
+    NClean(2, 4), CHECK(!EdyStartNew(g_nc, 0, 0, &l, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY]), "nothing");
+    CHECK(!EdyStartNew(NULL, 0, 0, &mine, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY]) && !EdyStartNew(g_nc, -1, 0, &mine, 2, 4), "no list of words at all");
+    // an empty list and no pack's things: as v3.112.0
+    for (i = 0; i < 2; ++i) {
+        NClean(2, 4), memset(TKN, 0xFF, TN), CHECK((i ? EdyStartNew(g_nc, 1, 0, &l, 2, 4) : EdyStart(g_nc, 1, 0, 2, 4)) && !g_edyNt && !g_ntTrialOn, "an empty list"), EdyTick(), NMove(2, 4);
+        CHECK(EdyOn() && !g_edyTook.on && !Has("new thing"), "nothing of new things runs");
+        for (k = 0; k < (int)TN && TKN[k] == 0xFF; ++k) {}
+        CHECK(k == (int)TN, "not one bit touched"), NMove(2, 9), memset(TKN, 0, TN);
+    }
+    // the pack's own: whole 0 they stay (the editor's hold in the same slot), whole 1 the editor's list is all
+    pack.id = 0xABCD0001u, PutT(&pack, Thing(NTH_ITEM, 2, 4, 1, 1)), PutT(&pack, Thing(NTH_ITEM, 2, 4, 2, 2)), PutT(&pack, Thing(NTH_ITEM, 2, 9, 1, 3)), CHECK(pack.n == 3, "a pack");
+    e = mine.n;
+    CHECK(EdyThings(&pack, &mine, 0, 2, 4, &l, &lost) && l.n == e + 2 && lost == 1 && l.t[0].item == 9 && l.t[1].slot == 2, "over the pack's: %d, %d give way", l.n, lost);
+    CHECK(EdyThings(&pack, &mine, 1, 2, 4, &l, &lost) && l.n == e && !lost, "in place of the pack's");
+    CHECK(EdyThings(&pack, &mine, 0, 2, 9, &l, &lost) && l.n == e + 2 && !lost, "the slot of another room is no loss here: %d", l.n);
+    g_ntPack = pack, l.n = 0;
+    NClean(2, 4), CHECK(NewIs(NTH_ITEM, 1) && NPlay(g_nc, 1, 1, &l) && g_ntTrialOn && !NewIs(NTH_ITEM, 1) && !NewIs(NTH_ITEM, 2), "whole and empty: the pack's are not there"), NMove(2, 4), CHECK(NewIs(NTH_ITEM, 1) && !g_edy && TOOKOK(), "after it they are");
+    NClean(2, 4), CHECK(NPlay(g_nc, 0, 1, &l) && !NewIs(NTH_ITEM, 1), "nothing but that: a trial: %s", EdyWhy()), NMove(2, 9);
+    NClean(2, 4), CHECK(!EdyStartNew(g_nc, 0, 0, &l, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY]), "not over it: nothing would change");
+    NClean(2, 4), CHECK(NPlay(g_nc, 1, 0, &l) && NewIs(NTH_ITEM, 1) && NewIs(NTH_ITEM, 2) && g_newFrom == 2, "laid over it: they are there"), NMove(2, 9);
+    // 256 of mine and the pack's: this room's are all in
+    memset(&mine, 0, sizeof mine);
+    for (i = 0; i < 20000 && mine.n < NTH_MAX; ++i) PutT(&mine, Thing(NTH_ITEM, 2 + R(7), 10 + R(30), 1 + R(8), 9));
+    CHECK(mine.n == NTH_MAX, "a full list: %d", mine.n), CHECK(EdyThings(&pack, &mine, 0, 2, 4, &l, &lost) && l.n == NTH_MAX && !lost, "full");
+    for (i = k = 0; i < l.n; ++i) k += l.t[i].world == 2 && l.t[i].room == 4;
+    CHECK(k == 2, "the room's own are in a full list: %d", k);
+    // refused: a bad one, twice the same slot, too many
+    memset(&mine, 0, sizeof mine), PutT(&mine, Thing(NTH_ITEM, 2, 4, 1, 9)), mine.t[1] = mine.t[0], mine.n = 2, NClean(2, 4);
+    CHECK(!EdyStartNew(g_nc, 1, 0, &mine, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_REFUSED]) && SameBase() && !g_edy && !g_ntTrialOn, "twice the same slot");
+    mine.t[1].slot = 9, CHECK(!EdyStartNew(g_nc, 1, 0, &mine, 2, 4) && !g_edy, "a bad slot"), mine.n = 1;
+    {
+        static struct { NthList l; NthThing more[2]; } big;
+        memset(&big, 0, sizeof big);
+        for (i = 0; i < 20000 && big.l.n < NTH_MAX; ++i) PutT(&big.l, Thing(NTH_ITEM, 2 + R(7), 10 + R(30), 1 + R(8), 9));
+        *(&big.l.t[0] + NTH_MAX) = Thing(NTH_ITEM, 2, 4, 1, 9), big.l.n = NTH_MAX + 1, CHECK(!EdyStartNew(g_nc, 1, 0, &big.l, 2, 4) && !g_edy, "too many");
+    }
+    // new things are off after a fault: the other changes can be tried
+    NClean(2, 4), g_ntOff = 1, CHECK(!EdyStartNew(g_nc, 0, 0, &mine, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_NEWOFF]) && !g_edy, "off, and nothing else to try");
+    CHECK(NPlay(g_nc, 1, 0, &mine) && !g_ntTrialOn && !g_edyNt && F(DOG) == 1234.0f && Has("off for this session"), "off: a trial without them"), NMove(2, 9), g_ntOff = 0;
+    // a refusal after it: no write of the numbers, the pack's list stays
+    out[0] = Ch(0x5B8D80u + 200 * 3 + 40, Fl(9.0f));
+    NClean(2, 4), g_pokes = 0, g_pokeFailAt = 1, k = EdyStartNew(out, 1, 0, &mine, 2, 4), g_pokeFailAt = 0;
+    CHECK(!k && !g_ntTrialOn && !g_edyNt && NtList()->n == pack.n && SameBase(), "a write that fails: %d %d %d %d | %s", k, g_ntTrialOn, NtList()->n, SameBase(), g_logBuf);
+    memset(&g_ntPack, 0, sizeof g_ntPack);
+}
+static void TestNewSaves(void)
+{
+    static NthList mine;
+    static GSave s, s2;
+    int i, foe = 0, room;
+    memset(&mine, 0, sizeof mine), memset(&g_ntPack, 0, sizeof g_ntPack), Pack(""), Base();
+    for (room = 4; room < 40 && !foe; ++room) {  // a room with both
+        mine.n = 0, PutT(&mine, Thing(NTH_ENEMY, 2, room, 3, EDN_DEF_ENEMY)), PutT(&mine, Thing(NTH_ITEM, 2, room, 5, 9));
+        foe = mine.n == 2 && GRoom(2, 0, room, (GObj *)g_txt) >= 0 ? room : 0;
+    }
+    CHECK(foe, "a room for both"), room = foe;
+#define BIT(b, sort, slot) NthBitTest(b, TN, sort, 2, room, slot)
+#define PRE(sort, slot) (NthBitSet(TKN, TN, sort, 2, room, slot), NthBitSet(g_want, TN, sort, 2, room, slot))
+    for (i = 0; i < 2; ++i) {  // 0: PpSave is in; 1: the next tick
+        NClean(2, room), NthMarkPut(TKN, TN, 77), NthMarkPut(g_want, TN, 77), PRE(NTH_ENEMY, 3), PRE(NTH_ITEM, 8), StockTake(2, room, 30), StockTake(2, room, 31), StockTake(2, room, 33), StockTake(2, room, 34);
+        CHECK(NPlay(NULL, 0, 0, &mine) == 0 && NPlay(g_nc, 0, 0, &mine) && NewIs(NTH_ENEMY, 3) && NewIs(NTH_ITEM, 5) && !BIT(TKN, NTH_ITEM, 8), "a killed one stands for the trial: %s", EdyWhy());
+        CHECK(NthMarkIs(TKN, TN, 77), "another pack's mark stays");
+        NewEndOf(NTH_ITEM, 5), StockTake(2, room, 5);
+        CHECK(NSave(&s, !i) && !memcmp(s.taken, g_want, TN) && BIT(s.taken, NTH_ENEMY, 3) && !BIT(s.taken, NTH_ITEM, 5), "the save: as before the trial, with the game's own pickup of now");
+        CHECK(BIT(TKN, NTH_ITEM, 5) == !i && BIT(TKN, NTH_ENEMY, 3) == i, "the trial's bits: again with PpSave, not yet without it");
+        if (i) {
+            NewEndOf(NTH_ENEMY, 3);  // (before the tick)
+            CHECK(NSave(&s2, 0) && !memcmp(s2.taken, g_want, TN), "a second save before the tick");
+            EdyTick();
+            CHECK(BIT(TKN, NTH_ITEM, 5) && !BIT(TKN, NTH_ITEM, 8), "the tick: the trial's again");
+        } else NewEndOf(NTH_ENEMY, 3), CHECK(BIT(TKN, NTH_ENEMY, 3), "killed again");
+        EdyStop("x"), CHECK(TOOKOK() && g_edyTook.on, "stopped: as before, at once");
+        CHECK(NSave(&s, 1) && !memcmp(s.taken, g_want, TN), "a save after the stop");
+        NMove(2, room == 9 ? 10 : 9), CHECK(TOOKOK() && !g_edyTook.on && !g_edy, "left: as before");
+    }
+    // set between the save and the tick: still set for the trial
+    NClean(2, room), CHECK(NPlay(g_nc, 0, 0, &mine) && NSave(&s, 0), "in"), NewEndOf(NTH_ITEM, 5), EdyTick(), CHECK(BIT(TKN, NTH_ITEM, 5), "taken before the tick stays taken in the trial"), NMove(2, 9), CHECK(TOOKOK(), "and not after it");
+    // stopped between the save and the tick: the tick brings nothing back
+    NClean(2, room), CHECK(NPlay(g_nc, 0, 0, &mine), "in"), NewEndOf(NTH_ITEM, 5), NSave(&s, 0), EdyStop("x"), EdyTick(), CHECK(TOOKOK(), "stopped before the tick"), NMove(2, 9), CHECK(TOOKOK(), "left");
+    // what the trial left behind, taken after the stop, then a second trial of the same room
+    NClean(2, room), CHECK(NPlay(g_nc, 0, 0, &mine), "in"), EdyStop("editor"), NewEndOf(NTH_ITEM, 5), CHECK(BIT(TKN, NTH_ITEM, 5), "the game set its bit");
+    CHECK(NSave(&s, 1) && !memcmp(s.taken, g_want, TN), "it is in no save");
+    CHECK(EdyStartNew(g_nc, 0, 0, &mine, 2, room), "a second trial"), NewEndOf(NTH_ENEMY, 3), CHECK(BIT(TKN, NTH_ENEMY, 3), "a leftover killed while the room is asked for");
+    EdyTick(), NMove(2, room), CHECK(g_edyTab == EDY_IN && NewIs(NTH_ITEM, 5) && NewIs(NTH_ENEMY, 3), "all stand again"), NMove(2, 9), CHECK(TOOKOK(), "after two trials: as before the first");
+    // a load: the loaded game's bits are not touched (they come before the enemies' block)
+    NClean(2, room), PRE(NTH_ITEM, 1), NSave(&s, 1), PRE(NTH_ITEM, 2), PRE(NTH_ENEMY, 3), CHECK(NPlay(g_nc, 0, 0, &mine), "in"), NewEndOf(NTH_ITEM, 5);
+    NLoad(&s), CHECK(TOOKOK() && !memcmp(TKN, s.taken, TN) && !g_edy && !g_ntTrialOn && !g_edyTook.on, "the loaded game's bits stand"), g_monN = 0, NewOut(), EdyTick(), NBuild(2, room), CHECK(TOOKOK(), "and after its room load");
+    // a save of the trial, loaded: before the trial
+    NClean(2, room), PRE(NTH_ENEMY, 3), CHECK(NPlay(g_nc, 0, 0, &mine), "in"), NewEndOf(NTH_ITEM, 5), NSave(&s, 1), NLoad(&s), CHECK(BIT(TKN, NTH_ENEMY, 3) && !BIT(TKN, NTH_ITEM, 5), "a save of the trial"), g_monN = 0, NewOut(), NBuild(2, room), CHECK(TOOKOK(), "clean");
+    // a new game: nothing of the old one; also when a tick comes first
+    for (i = 0; i < 2; ++i) {
+        NClean(2, room), PRE(NTH_ENEMY, 3), CHECK(NPlay(g_nc, 0, 0, &mine) && NSave(&s, 0), "in"), g_monN = 0, NewOut(), memset(BLK, 0, BN), MSTAGE = -1, memset(TKN, 0, TN), memset(g_want, 0, TN);
+        if (i) EdyTick(), CHECK(TOOKOK(), "a tick before its first room"), *(int *)At(0x1236D4C) = 3, EdyTick(), CHECK(TOOKOK(), "the title");
+        NBuild(1, 1), CHECK(TOOKOK() && !g_edy && !g_ntTrialOn, "a new game");
+    }
+    // the dll's end, also between a save and the tick
+    for (i = 0; i < 2; ++i) NClean(2, room), PRE(NTH_ENEMY, 3), CHECK(NPlay(g_nc, 0, 0, &mine) && !TOOKOK(), "in"), NewEndOf(NTH_ITEM, 5), i ? NSave(&s, 0) : 0, EdyEnd(), CHECK(TOOKOK(), "the dll's end"), EdyStop("test"), Fresh();
+    // the fault guard, at the trial's own room load
+    for (i = 1; i < 12; ++i) {
+        NClean(2, room), PRE(NTH_ENEMY, 3), PRE(NTH_ITEM, 5), CHECK(EdyStartNew(g_nc, 0, 0, &mine, 2, room), "start"), EdyTick();
+        g_faults = 0, g_faultAt = i, NMove(2, room), g_faultAt = 0;
+        if (g_faults) CHECK(!EdyOn() && !g_ntTrialOn && !g_edyTook.on && TOOKOK() && !NewIs(NTH_ENEMY, 3), "call %d of the room load faults: no trial, as before", i);
+        else CHECK(i > 3 && g_edyTab == EDY_IN, "no fault at call %d", i);
+        NMove(2, 9), CHECK(TOOKOK() && !g_edy, "clean");
+    }
+}
+enum { A_START, A_TICK, A_SAVE, A_ROOM, A_SAME, A_BACK, A_LOAD, A_DEATH, A_STOP, A_TITLE, A_KILL, A_TAKE, A_STOCK, A_NEW, A_DLL, A_N };
+static void TestNewRandom(void)
+{
+    static NthList mine;
+    static GSave sv[3];
+    static int seen[A_N][5], saves[5], faultsAt[A_N];
+    int t, i, bad = 0, trials = 0, steps = 0, faulted = 0, imgs = 0, withBits = 0, all = 0;
+    static BYTE keep[8];
+    Pack(""), Base(), g_newTouched = 0;
+    for (t = 0; t < 2000 || (trials < 2000 && t < 6000); ++t) {
+        const int e = (int)R(g_thereN), stage = g_en[e].stage < 2 ? 2 : g_en[e].stage, room = g_en[e].stage < 2 ? 4 : g_en[e].room;
+        int ops = 6 + (int)R(26), n;
+        if (bad >= 5) break;
+        g_half = (int)R(2);
+        if (GRoom(stage, g_half, room, (GObj *)g_txt) < 0) continue;
+        i = g_half, memset(&g_ntPack, 0, sizeof g_ntPack);
+        if (R(3)) RandThings(&g_ntPack, stage, room, (int)R(8), (int)R(20)), g_ntPack.id = 0x1000u + R(3);
+        Fresh(), g_faultAt = 0, g_ntTrialOn = g_ntOff = g_edyNt = 0, memset(&g_edyTook, 0, sizeof g_edyTook), g_half = i, RandBlock(stage, room);
+        for (i = 0; i < (int)TN; ++i) TKN[i] = (BYTE)(R(256) & R(256));
+        memset(TKN + TN - 8, 0, 8);
+        if (R(4)) NthMarkPut(TKN, TN, R(3) ? 0x1000u + R(3) : 0x7777u);
+        memcpy(g_want, TKN, TN);
+        NBuild(stage, room), NSave(&sv[0], 1), sv[1] = sv[0], sv[2] = sv[0];
+        while (ops-- > 0 && bad < 5) {
+            int a = (int)R(A_N), w = g_edyTab == EDY_IN ? 3 : g_edyTab == EDY_ASKED ? (g_edyGo ? 2 : 1) : g_edyRec ? 4 : 0, hook = (int)R(2), was;
+            if ((a == A_NEW || a == A_DLL || a == A_TITLE) && R(3)) a = A_START;
+            if (w && !R(6)) a = A_SAVE;
+            if (w == 0 && R(2)) a = A_START;
+            if (w == 1 && R(2)) a = A_TICK;
+            if (w == 2 && R(2)) a = A_SAME;
+            g_faults = 0, was = g_edyTook.on && !g_edyTook.out, memcpy(keep, TKN + g_edyTook.at, 8);
+            if (!R(5)) g_faultAt = 1 + (int)R(8);
+            ++steps, ++seen[a][w];
+            switch (a) {
+            case A_START:
+                RandThings(&mine, STAGE, ROOM, 1 + (int)R(9), (int)R(6)), n = R(2) ? RandList(g_nc) : 0, n = Words(g_nc, n, &mine), i = 0;
+                if (STAGE < 2) { g_faultAt = 0; break; }
+                __try { i = EdyStartNew(g_nc, n, g_ntPack.n && !R(3), &mine, STAGE, ROOM); } __except (EXCEPTION_EXECUTE_HANDLER) { i = -1; }
+                if (i == 1) ++trials;
+                if (!i && !w && !g_faults && mine.n) ++bad, CHECK(0, "game %d: a trial was not started: %s | %s", t, EdyWhy(), g_logBuf);
+                break;
+            case A_TICK: EdyTick(); break;
+            case A_SAVE:
+                i = (int)R(3);
+                if (NSave(&sv[i], hook)) {
+                    ++imgs, ++saves[w];
+                    if (memcmp(sv[i].taken, g_want, TN)) ++bad, CHECK(0, "game %d, step %d: the save's bits are not those of before", t, w);
+                    if (hook && !g_faults && was && memcmp(keep, TKN + g_edyTook.at, 8)) ++bad, CHECK(0, "game %d, step %d: a save changed the trial's bits", t, w);
+                } else sv[i] = sv[(i + 1) % 3];
+                break;
+            case A_ROOM: NMove(stage, ROOM == 9 ? 10 : 9); break;
+            case A_SAME: NMove(STAGE, ROOM), g_asked = 0; break;
+            case A_BACK: NMove(stage, room); break;
+            case A_DEATH: *(float *)At(0x10A0F28) = 0.0f, EdyTick(); if (EdyOn() || !(g_edyRec || TOOKOK())) ++bad, CHECK(0, "game %d: death", t); *(float *)At(0x10A0F28) = 80.0f;  // then Continue
+            case A_LOAD:
+                i = (int)R(3), NLoad(&sv[i]), g_monN = 0, NewOut();
+                if (!TOOKOK() || g_edy || g_ntTrialOn) ++bad, CHECK(0, "game %d, step %d: a load is not clean", t, w);
+                if (R(2)) EdyTick();
+                g_half = sv[i].half, g_faultAt = 0, NBuild(sv[i].stage, sv[i].room);
+                break;
+            case A_STOP: EdyStop("test"); if (!TOOKOK() && !w) ++bad, CHECK(0, "game %d: a stop without a trial", t); if (w == 3 && !TOOKOK()) ++bad, CHECK(0, "game %d: the bits of a stopped trial", t); break;
+            case A_TITLE: *(int *)At(0x1236D4C) = 1 + (int)R(3), EdyTick(), *(int *)At(0x1236D4C) = 6; if (EdyOn()) ++bad, CHECK(0, "game %d: the title", t); break;
+            case A_KILL: case A_TAKE: g_faultAt = 0, i = g_newN ? (int)R(g_newN) : 0; if (g_newN && (g_new[i].t.sort == NTH_ENEMY) == (a == A_KILL)) NewEnd(i); break;
+            case A_STOCK: g_faultAt = 0; if (STAGE >= 2) StockTake(STAGE, R(2) ? ROOM : 1 + R(49), (int)R(48)); break;
+            case A_NEW: g_monN = 0, NewOut(), memset(BLK, 0, BN), MSTAGE = -1, memset(TKN, 0, TN), memset(g_want, 0, TN); if (R(2)) EdyTick(); NBuild(1, 1); if (!TOOKOK()) ++bad, CHECK(0, "game %d: a new game has old bits", t); g_faultAt = 0, NMove(stage, room); break;
+            case A_DLL: g_faultAt = 0, EdyEnd(); if (!TOOKOK()) ++bad, CHECK(0, "game %d, step %d: the dll's end", t, w); EdyStop("test"), Fresh(), NMove(stage, room); ops = 0; break;
+            }
+            g_faultAt = 0;
+            if (g_faults) ++faulted, ++faultsAt[a];
+            withBits += g_edyTook.on && !TOOKOK();
+            for (i = 0; i < (int)TN; ++i)  // the mark, the other rooms, the game's own: at every step
+                if (TKN[i] != g_want[i] && (!g_edyTook.on || i < (int)g_edyTook.at || i >= (int)g_edyTook.at + 8 || (TKN[i] ^ g_want[i]) & ~g_edyTook.mask[i & 7])) break;
+            if (i < (int)TN) ++bad, CHECK(0, "game %d, action %d at step %d%s: byte %X is %02X, not %02X", t, a, w, g_faults ? " with a fault" : "", i, TKN[i], g_want[i]);
+        }
+        for (i = 9; i < 11; ++i) NMove(stage, i), EdyTick();  // (one of them may be the room of a trial that was asked for)
+        if (!TOOKOK() || EdyOn() || g_edy || g_ntTrialOn || g_edyTook.on || !SameBase()) ++bad, CHECK(0, "game %d: not as before when all is over: %d %d %d: %s", t, TOOKOK(), g_edy, SameBase(), g_logBuf);
+    }
+    for (i = 0; i < A_N * 5; ++i) all += seen[i / 5][i % 5] > 0;
+    CHECK(!bad && trials >= 2000 && all == A_N * 5 && imgs > 1000 && saves[3] > 100 && saves[4] > 100 && faulted > 500 && withBits > 1000 && g_newTouched > 500,
+          "%d random games, %d trials: %d bad; %d actions (%d of 75 by step), %d saves (%d in a trial, %d after one), %d faults, %d times other bits in it, %d killed or taken", t, trials, bad, steps, all, imgs, saves[3], saves[4], faulted, withBits, g_newTouched);
+    printf("new things: %d games, %d trials, %d actions, %d saves (%d in a trial, %d after one), %d faults (start %d, tick %d, save %d, room %d, load %d, stop %d)\n", t, trials, steps, imgs, saves[3], saves[4], faulted,
+           faultsAt[A_START], faultsAt[A_TICK], faultsAt[A_SAVE], faultsAt[A_ROOM] + faultsAt[A_SAME] + faultsAt[A_BACK], faultsAt[A_LOAD] + faultsAt[A_DEATH], faultsAt[A_STOP]);
+    memset(&g_ntPack, 0, sizeof g_ntPack);
+}
 int main(int argc, char **argv)
 {
     char full[MAX_PATH];
@@ -606,7 +957,8 @@ int main(int argc, char **argv)
         strcat_s(s, sizeof s, Ln(DOG, 11.0f, -200.0f)), strcat_s(s, sizeof s, Ln(DOG + 8, 33.0f, 900.0f));
         Text(s), Save(A1);
     }
-    TestRandomTrials(0), TestRandomTrials(1);
+    TestRandomTrials(0, 0), TestRandomTrials(1, 0), TestRandomTrials(0, 1), TestRandomTrials(1, 1);
+    TestNewRules(), TestNewSaves(), TestNewRandom();
     Wipe(full);
     printf("edplay_test: %d checks (and %d of places_test), %d failed\n", g_checks - k, k, g_fails);
     return g_fails ? 1 : 0;

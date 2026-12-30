@@ -1182,7 +1182,7 @@ static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsi
     in->world = g_rmScan[0].placed | (g_rmScanHas1 ? g_rmScan[1].placed : 0u);
     InterlockedExchange(&g_rmMenuWorld, (LONG)((unsigned)(stage & 0x7F) << 24 | (in->world & RM_ALL_TARGETS)));  // v3.65 RZ365C (the menu)
     for (i = 0; i < RM_TARGET_N; ++i)
-        if (EnmLoadedHere(kRmTargets[i].type, kRmTargets[i].variant)) in->resident |= 1u << i;
+        if (EnmLoadedHere(kRmTargets[i].type, kRmTargets[i].variant) && !NtBrought(kRmTargets[i].type, kRmTargets[i].variant)) in->resident |= 1u << i;  // v3.113.0: not for a pack's new enemy alone
     in->freeBones = *(volatile const int *)0xED73E4, in->totalBones = *(volatile const int *)0xED73EC;
     in->released = ENM_DOGS_AWAKE, in->rollAgain = g_rmRollAgain;  // v3.51 SN351 (story flag 0x130: enemies.inc)
     in->eventRoll = g_rmEventDogs;  // v3.75 R2 (U-1)

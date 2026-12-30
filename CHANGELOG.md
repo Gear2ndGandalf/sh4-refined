@@ -4,6 +4,15 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.113.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **New enemies and pickups in the editor.** Floating menu (F8), Travel, Editor, then N (controller: Y, the two top lines): "New enemy" and "New pickup" put something into the room that was never there. It hangs on your mouse or stick until you put it down; an arrow on the floor shows where it looks. Seven enemies (Sniffer Dog, Tough Sniffer Dog, Hummer, Gum Head, Twin Victim, Whitestool, Bottom) and nine pickups (bullets, Silver Bullets, Holy Candle, Sword of Obedience, Saint Medallion, Nutrition Drink, Ampoule, Portable Medical Kit). F5 plays it at once, "Save as a pack" keeps it.
+- Up to 8 new enemies and 8 new pickups in a room, 256 in a pack. What you kill or take is remembered in your save game; what you left alive stands there again, healthy. "Enemies Return" brings the killed ones back. They leave Supply Drops like other enemies of their kind. Another pack starts anew.
+- Some rooms take no new enemies because their story needs them as they are, and Room 302 takes nothing new. The line in the list is grey then and says why.
+- Packs carry them in one more small text file, `places\new.things.txt`; the README describes it, so that other programs can write it too.
+- **Enemy Copies cost nothing any more in a full world.** The game remembers at most 64 enemies that you met. When that list was full, a copy could push out one of the game's own: a wounded enemy came back healthy. It is put back now.
+- **Settings that belong together stand together in the floating menu.** Ghost Teleport is on Combat, under Powers (it was on Player). With Playable Eileen installed, both curse rings stand side by side on HUD: Curse Meter, Meter Place and Meter Size are the ring of the Eileen you play, Companion Meter is the ring of the one at your side. Eileen's own regeneration stands below Regeneration on Player. Drop Rate stands once, on Random.
+- Not seen yet: the new things with a real controller, and in the ending's ranking of a whole play-through.
+
 ## v3.112.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Title Menu** (new row, Options > Interface): what SH4 Refined adds to the title screen. "Full" as before: the word under the logo and the line that chooses who you play. "No Word" leaves the word away. "Stock" is the title menu as the game made it. It changes at once, also when you open the Options from the title.
 - **No hand in the peephole any more.** With First Person Hands on, the hand stayed in the picture while you looked through the peephole of Room 302's front door or through the hole in the wall. It is hidden now for as long as you look, for Henry and for Eileen.

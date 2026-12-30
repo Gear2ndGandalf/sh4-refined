@@ -80,6 +80,8 @@ static void MrPresetRead(void);                // v3.107.0 MENU: the menu opens:
 static int MfRowCount(int page);                 // dials first (at most 3), then bars, choices, switches, items
 static void MfPageBuild(int page);               // on opening a page and after a World change: builds the long lists
 static int MfRowsMoved(int page);                // v3.97.0 ROWS: 1 = the page's list is another one now (Playable Eileen's rows): build it again
+static int MfRowsHers(int page);                // v3.113.0 BUNDLE: 1 = Playable Eileen's rows can stand on this page: ask MfRowsMoved
+static int MfRowRing(const MfRow *r, int *curse);  // v3.113.0 BUNDLE: 1 = one of the three rows of HER curse ring; curse (if given): HB_CMV_* she shows it by
 static void MfRowsFresh(void);                   // v3.97.0 ROWS: the next MfPageBuild opens a page (it is not built again under the player)
 static const char *MfRowNote(const MfRow *r);    // v3.97.0 ROWS: what a usable row waits for, in place of the "when" words; NULL = nothing
 static int MfRowAct(const MfRow *r);             // confirm on MF_ITEM / MF_ACTION: 1 = done or queued (the row closes the menu itself by MfCloseSoon)

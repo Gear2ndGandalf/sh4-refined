@@ -153,7 +153,7 @@ static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d; g_shotN =
 #include "menupv_host.h"  // v3.88 P: the samples of the chosen row: rows, values, what a frame drew
 static DWORD DcAskFrameAddr(void);  // v3.91.2 MTEXT
 // v3.92 PASB: no file "playas.dat" here: 13 tabs (the page has its own test, playas_page_test.c)
-static int PaThere(void) { return 0; }
+static int PaThere(void) { return 0; }  static int MfRowsHers(int p) { return p == MFP_EILEEN || p == MFP_SETTINGS || p == MFP_HUD || p == MFP_HENRY; }  static int MfRowRing(const MfRow *r, int *c) { (void)r; (void)c; return 0; }  // v3.113.0 BUNDLE
 static unsigned PaPIdOf(const MfRow *r) { (void)r; return 0; }
 static int MrPaRow(unsigned id) { (void)id; return 0; }
 static int PaPStale(void) { return 0; }

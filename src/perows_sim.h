@@ -95,6 +95,19 @@ static int PrsGroup(const PeRow *r)
     if (r->head >= 1 && r->head <= 6) return kHead[r->head];
     return r->page <= 10 ? kPage[r->page] : PRG_PLAY;
 }
+// v3.113.0 BUNDLE (the user, 2026-12-30: "Two curse meter settings in different areas"): what we have a row for on another tab stands beside that row, not
+// on the tab Eileen: her ring's three rows above our Curse Meter (tab HUD), her slow healing under our Regeneration (tab Player). Her other HUD rows and
+// Colours (shown only while the HUD is not ours) are the end of the tab HUD.
+enum { PRB_EILEEN, PRB_SETTINGS, PRB_HUD, PRB_PLAYER, PRB_N };  // the tabs with a list of hers
+enum { PRA_NONE, PRA_CURSE, PRA_REGEN };
+static int PrsAnchor(DWORD id) { return id >= 307 && id <= 309 ? PRA_CURSE : id >= 502 && id <= 504 ? PRA_REGEN : PRA_NONE; }  // Curse/Meter, MeterX, MeterSize | Regen, RegenRate, RegenDelay
+static int PrsTab(int group) { return group == PRG_CUTS ? PRB_SETTINGS : group == PRG_HUD || group == PRG_COLOURS ? PRB_HUD : PRB_EILEEN; }
+static int PrsTabOf(const PeRow *r) { const int a = PrsAnchor(r->id); return a == PRA_CURSE ? PRB_HUD : a == PRA_REGEN ? PRB_PLAYER : PrsTab(PrsGroup(r)); }
+static const char *PrsLabel(DWORD id)           // her word would not say whose it is there; NULL = her own word
+{
+    return id == 502 ? "Eileen's Regen" : id == 503 ? "Her Regen Rate" : id == 504 ? "Her Regen Delay" : NULL;
+}
+
 static int PrsHeadOf(int group)                 // the number of her own heading, 0 = ours
 {
     return group == PRG_LOOK ? 2 : group == PRG_PLAY ? 3 : group == PRG_SIDE ? 4 : group == PRG_SCENES ? 5 : group == PRG_CUTS ? 6 : 0;

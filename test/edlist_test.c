@@ -191,7 +191,7 @@ static void Texts(void)
         CHECK(!strchr(s, '-'), "a dash in reason %d", i);
         for (j = 0; s[j]; ++j) CHECK(s[j] >= 32 && s[j] < 127, "not plain ASCII, reason %d", i);
         for (j = 1; j < i; ++j) CHECK(strcmp(s, kEdWhy[j]), "reasons %d and %d say the same", i, j);
-        CHECK(g_used[i], "reason %d is used by no case of this test", i);
+        CHECK(g_used[i] || i == ED_W_PACK, "reason %d is used by no case of this test", i);  // (PACK: NewThings)
     }
 }
 
@@ -419,6 +419,95 @@ static void Broken(void)
     CHECK(!memcmp(g_img, g_bak, g_size), "the copy is as it was");
 }
 
+// ---------------------------------------------------------------- v3.113.0: new enemies and pickups
+static unsigned g_bits;
+static int NewBit(void *ctx, int sort, int world, int room, int slot)
+{
+    (void)ctx;
+    return sort == NTH_ENEMY && world == 2 && room == 6 && (g_bits >> slot & 1u);
+}
+static NthThing Thing(int sort, int world, int room, int slot, int what)
+{
+    NthThing t;
+    memset(&t, 0, sizeof t);
+    t.sort = (unsigned char)sort, t.world = (unsigned char)world, t.room = (unsigned char)room, t.slot = (unsigned char)slot;
+    EdnSet(&t, EDN_WHAT, (unsigned)what);
+    return t;
+}
+static void Line(const EdAddLine *a, int enemy, int pickup, const char *what)
+{
+    CHECK(!strcmp(a[0].name, "New enemy") && !strcmp(a[1].name, "New pickup") && a[0].sort == NTH_ENEMY && a[1].sort == NTH_ITEM, "%s: names", what);
+    CHECK(a[0].on == !enemy && !strcmp(a[0].why, kEdnWhy[enemy]), "%s: enemy %d \"%s\"", what, a[0].on, a[0].why);
+    CHECK(a[1].on == !pickup && !strcmp(a[1].why, kEdnWhy[pickup]), "%s: pickup %d \"%s\"", what, a[1].on, a[1].why);
+}
+static void NewThings(void)
+{
+    static NthThing h[NTH_MAX];
+    EdThing out[24];
+    EdAddLine a[ED_ADDS];
+    int i, n, closed = 0, w = 0, r;
+    for (i = 1; i < EDN_W_N; ++i) CHECK(strlen(kEdnWhy[i]) > 10 && strlen(kEdnWhy[i]) < 56, "sentence %d", i);
+    CHECK(!strcmp(kEdWhy[ED_W_PACK], "This belongs to the pack in use"), "the pack's sentence");
+    EdListAdds(2, 6, NULL, 0, NULL, NULL, a), Line(a, 0, 0, "2:6");
+    EdListAdds(1, 3, NULL, 0, NULL, NULL, a), Line(a, EDN_302, EDN_302, "302");
+    EdListAdds(10, 3, NULL, 0, NULL, NULL, a), Line(a, EDN_302, EDN_302, "302 again");
+    EdListAdds(9, 3, NULL, 0, NULL, NULL, a), Line(a, EDN_WORLD, EDN_WORLD, "world 9");
+    EdListAdds(12, 3, NULL, 0, NULL, NULL, a), Line(a, EDN_WORLD, EDN_WORLD, "world 12");
+    EdListAdds(2, 49, NULL, 0, NULL, NULL, a), Line(a, EDN_ROOM, EDN_ROOM, "no such room");
+    EdListAdds(2, 200, NULL, 0, NULL, NULL, a), Line(a, EDN_ROOM, EDN_ROOM, "room 200");
+    for (r = 1; r < NTH_ROOMS && !closed; ++r)
+        for (w = 2; w <= 8 && !closed; ++w)
+            if (NthRoomOk(w, r, 0) && !NthEnemyRoomOk(w, r, 0)) closed = r * 100 + w;
+    CHECK(closed, "a closed room");
+    EdListAdds(closed % 100, closed / 100, NULL, 0, NULL, NULL, a), Line(a, EDN_CLOSED, 0, "closed");
+    for (i = 0; i < 8; ++i) h[i] = Thing(NTH_ENEMY, 2, 6, i + 1, EDN_DEF_ENEMY);
+    EdListAdds(2, 6, h, 7, NULL, NULL, a), Line(a, 0, 0, "seven");
+    EdListAdds(2, 6, h, 8, NULL, NULL, a), Line(a, EDN_FULL8E, 0, "eight");
+    EdListAdds(2, 4, h, 8, NULL, NULL, a), Line(a, 0, 0, "eight elsewhere");
+    for (i = 0; i < 8; ++i) h[i].sort = NTH_ITEM, h[i].item = 9;
+    EdListAdds(2, 6, h, 8, NULL, NULL, a), Line(a, 0, EDN_FULL8I, "eight pickups");
+    for (i = 0; i < NTH_MAX; ++i) h[i] = Thing(NTH_ITEM, 3, 1 + i / 8, 1 + i % 8, 9);
+    EdListAdds(2, 6, h, NTH_MAX - 1, NULL, NULL, a), Line(a, 0, 0, "255");
+    EdListAdds(2, 6, h, NTH_MAX, NULL, NULL, a), Line(a, EDN_FULL, EDN_FULL, "256");
+    g_bits = 0x1FEu;
+    EdListAdds(2, 6, NULL, 0, NewBit, NULL, a), Line(a, EDN_SPENT, 0, "spent");
+    g_bits = 0x0FEu;
+    EdListAdds(2, 6, NULL, 0, NewBit, NULL, a), Line(a, 0, 0, "one left");
+    g_bits = 0;
+
+    h[0] = Thing(NTH_ENEMY, 2, 6, 1, EDN_DEF_ENEMY), h[0].x = 100, h[0].y = -1250, h[0].z = 3480, h[0].turn = 270;
+    h[1] = Thing(NTH_ENEMY, 2, 6, 3, EDN_WHAT_OF(10, 1)), h[1].visit = 2, h[1].turn = 180;
+    h[2] = Thing(NTH_ENEMY, 2, 6, 4, EDN_DEF_ENEMY), h[2].visit = 1;
+    h[3] = Thing(NTH_ENEMY, 2, 7, 1, EDN_DEF_ENEMY);
+    h[4] = Thing(NTH_ENEMY, 3, 6, 1, EDN_DEF_ENEMY);
+    h[5] = Thing(NTH_ITEM, 2, 6, 1, 9);
+    h[6] = Thing(NTH_ITEM, 2, 6, 2, 1);
+    h[7] = Thing(NTH_ITEM, 2, 6, 5, 9);
+    n = EdListNew(h, 8, 2, 6, 0, ED_OK, out, 24);
+    CHECK(n == 6, "entries %d", n);
+    CHECK(!strcmp(out[0].name, "New Sniffer Dog 1") && !strcmp(out[1].name, "New Tough Sniffer Dog 1") && !strcmp(out[2].name, "New Sniffer Dog 2"), "%s / %s / %s", out[0].name, out[1].name, out[2].name);
+    CHECK(!strcmp(out[3].name, "New Nutrition Drink 1") && !strcmp(out[4].name, "New Pistol Bullets 1") && !strcmp(out[5].name, "New Nutrition Drink 2"), "%s / %s / %s", out[3].name, out[4].name, out[5].name);
+    CHECK(out[0].kind == ED_K_ENEMY && out[0].group == ED_GROUP_ENEMY && out[0].type == 10 && !out[0].variant && out[1].variant == 1 && !out[0].half, "enemy fields");
+    CHECK(out[3].kind == ED_K_PICKUP && out[3].group == ED_GROUP_PICKUP && out[3].item == 9 && !out[3].type, "pickup fields");
+    CHECK(out[0].place[0] == 100 && out[0].place[1] == -1250 && out[0].place[2] == 3480 && !out[0].placeVa && !out[0].turnVa && !out[0].thereVa && !out[3].itemVa, "no words of the game");
+    CHECK(out[0].turn < -1.57f && out[0].turn > -1.572f && out[1].turn > 3.14f && out[1].turn < 3.142f, "turn %f %f", out[0].turn, out[1].turn);
+    CHECK(out[0].flags == (ED_F_NEW | ED_F_PLACED) && out[3].flags == (ED_F_NEW | ED_F_PLACED | ED_F_PLAIN), "flags %X %X", out[0].flags, out[3].flags);
+    CHECK((out[1].flags & ED_F_NOTNOW) && !(out[2].flags & ED_F_NOTNOW), "first visit");
+    CHECK(!out[0].why[ED_CH_MOVE] && !out[0].why[ED_CH_TURN] && !out[0].why[ED_CH_AWAY] && out[0].why[ED_CH_ITEM] == ED_W_ONLYPICKUP && out[0].why[ED_CH_LOCK] == ED_W_ONLYDOOR && out[0].why[ED_CH_OPEN] == ED_W_ONLYDOOR, "may");
+    CHECK(!out[3].why[ED_CH_MOVE] && !out[3].why[ED_CH_AWAY] && !out[3].why[ED_CH_ITEM], "a pickup may");
+    for (i = 0; i < n; ++i) {
+        int k;
+        CHECK(out[i].n >= 0x8000, "number above the game's: %d", out[i].n);
+        CHECK(EdnSortOf(&out[i]) == (i < 3 ? NTH_ENEMY : NTH_ITEM), "sort %d", i);
+        for (k = 0; k < i; ++k) CHECK(out[k].n != out[i].n, "one number twice");
+    }
+    CHECK(EdnSlotOf(&out[2]) == 4 && EdnSlotOf(&out[5]) == 5, "slots");
+    n = EdListNew(h, 8, 2, 6, 1, ED_W_PACK, out, 24);
+    CHECK(n == 6 && !(out[1].flags & ED_F_NOTNOW) && (out[2].flags & ED_F_NOTNOW) && out[0].half == 1, "second visit");
+    CHECK(out[0].why[ED_CH_MOVE] == ED_W_PACK && out[0].why[ED_CH_TURN] == ED_W_PACK && out[0].why[ED_CH_AWAY] == ED_W_PACK && out[3].why[ED_CH_ITEM] == ED_W_PACK, "of another pack");
+    CHECK(EdListNew(h, 8, 2, 6, 0, ED_OK, out, 2) == 2 && !EdListNew(h, 8, 2, 8, 0, ED_OK, out, 24), "cap and empty room");
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "sh4.exe";
@@ -437,6 +526,7 @@ int main(int argc, char **argv)
     MadeUp();
     Broken();
     Texts();
+    NewThings();
     printf("%d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;
 }

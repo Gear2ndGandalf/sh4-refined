@@ -33,7 +33,7 @@ static char g_edwPack[EDS_NAME_BYTES + 1];
 static const char *EdwPackName(void) { return g_edwPack; }  // for the pack row: PkPacksApply(EdwPackName(), 1, "editor"); "" = none
 
 #define EDW_PATH MAX_PATH
-static const char *const kEdwFile[EDS_FILES] = { "places\\1 places.patch.txt", "places\\2 more.patch.txt", "pack.ini", "editor\\changes.txt" };
+static const char *const kEdwFile[EDS_ALL] = { "places\\1 places.patch.txt", "places\\2 more.patch.txt", "pack.ini", "editor\\changes.txt", "places\\new.things.txt" };  // (EDS_F_*)
 #define EDW_READ_MAX (16u << 20)  // (a file of ours is far smaller)
 #define EDW_TAIL 56  // behind the folder: the longest file and a temp ending
 
@@ -183,6 +183,24 @@ static int EdwLoad(const char *custom, const char *name, unsigned exeSize, PlcU6
     return why;
 }
 
+// the new things of a pack of this editor (places\new.things.txt). 1 = out has them (n 0: the pack has none); 0 = the file is there and is not good, or cannot be read now
+static int EdwThings(const char *custom, const char *name, NthList *out)
+{
+    char dir[EDW_PATH], p[EDW_PATH];
+    unsigned len = 0;
+    unsigned char *b;
+    NthResult r;
+    int ok;
+    memset(out, 0, sizeof *out);
+    if (!EdwJoin(dir, custom, name) || !EdwJoin(p, dir, kEdwFile[EDS_F_THINGS])) return 0;
+    if (!EdwThere(p)) return 1;
+    b = EdwRead(p, NTH_FILE_MAX, &len);
+    ok = b && NthRead(b, len, out, &r);
+    free(b);
+    if (!ok) out->n = 0;
+    return ok;
+}
+
 static void EdwTag(char *tag, size_t n)
 {
     static unsigned s_n;
@@ -193,7 +211,7 @@ static int EdwMake(const char *custom, const EdsPack *p, EdwResult *r)
 {
     static const char *const sub[2] = { "places", "editor" };
     char tag[40], tmpName[56], stage[EDW_PATH], dir[EDW_PATH], path[EDW_PATH], part[EDW_PATH];
-    int i, ok = 1, made[EDS_FILES] = { 0 };
+    int i, ok = 1, made[EDS_ALL] = { 0 };
     DWORD err = 0;
     EdwTag(tag, sizeof tag);
     snprintf(tmpName, sizeof tmpName, "_edtmp_%s", tag);  // (a leading "_": never loaded as a pack)
@@ -202,7 +220,7 @@ static int EdwMake(const char *custom, const EdsPack *p, EdwResult *r)
     if (!EdwMkDir(stage)) return EdwFailErr(r, GetLastError());
     for (i = 0; i < 2 && ok; ++i)
         if (!EdwJoin(path, stage, sub[i]) || !EdwMkDir(path)) ok = 0, err = GetLastError();
-    for (i = 0; i < EDS_FILES && ok; ++i) {
+    for (i = 0; i < EDS_ALL && ok; ++i) {
         if (!p->f[i].len) continue;
         EdwJoin(path, stage, kEdwFile[i]);
         snprintf(part, sizeof part, "%s.tmp", path);
@@ -212,7 +230,7 @@ static int EdwMake(const char *custom, const EdsPack *p, EdwResult *r)
     }
     if (ok && !EdwMove(stage, dir, 0)) ok = 0, err = GetLastError();
     if (ok) return 1;
-    for (i = 0; i < EDS_FILES; ++i)
+    for (i = 0; i < EDS_ALL; ++i)
         if (made[i] && EdwJoin(path, stage, kEdwFile[i])) EdwDelete(path);
     for (i = 0; i < 2; ++i)
         if (EdwJoin(path, stage, sub[i])) EdwRmDir(path);
@@ -239,7 +257,7 @@ static int EdwMend(const char *custom, const char *name)
     free(b);
     if (!good) return 0;
     for (k = 0; k < 2; ++k)
-        for (i = 0; i < EDS_FILES; ++i) {
+        for (i = 0; i < EDS_ALL; ++i) {
             char *slash, part[32], u[EDW_PATH];
             unsigned a, c, d;
             EdwJoin(path, dir, kEdwFile[i]);
@@ -255,10 +273,11 @@ static int EdwMend(const char *custom, const char *name)
                 strncpy_s(part, sizeof part, u + strlen(slash + 1), _TRUNCATE);
                 if (sscanf_s(part, ".%x_%x_%x%n", &a, &c, &d, &at) != 3 || strcmp(part + at, kEnd[k])) continue;  // (not a name of ours)
                 strcpy_s(slash + 1, sizeof left - (size_t)(slash + 1 - left), u);
-                if (!k && i != EDS_F_LIST && l.rec[i].has) {
-                    size = l.rec[i].size;
-                    b = EdwRead(left, size, &len), same = b && len == size && PlcFnv(PLC_FNV0, b, len) == l.rec[i].sum, free(b);
-                    b = EdwRead(path, size, &len), stands = b && len == size && PlcFnv(PLC_FNV0, b, len) == l.rec[i].sum, free(b);
+                if (!k && i != EDS_F_LIST && l.rec[EdsRecOf(i)].has) {
+                    const PlcU64 sum = l.rec[EdsRecOf(i)].sum;
+                    size = l.rec[EdsRecOf(i)].size;
+                    b = EdwRead(left, size, &len), same = b && len == size && PlcFnv(PLC_FNV0, b, len) == sum, free(b);
+                    b = EdwRead(path, size, &len), stands = b && len == size && PlcFnv(PLC_FNV0, b, len) == sum, free(b);
                     if (same && !stands) { back += EdwMove(left, path, MOVEFILE_REPLACE_EXISTING); continue; }
                     if (!stands) continue;     // (nothing is sure here: it stays)
                 }
@@ -266,10 +285,11 @@ static int EdwMend(const char *custom, const char *name)
                     int j;                                                                      // of which the old one knows nothing go
                     if (EdsReadList(b, len, 0, 0, NULL, 0, &next)) memset(&next, 0, sizeof next);
                     free(b);
-                    for (j = 0; j < EDS_F_LIST; ++j) {
-                        if (l.rec[j].has || !next.rec[j].has || !EdwJoin(with, dir, kEdwFile[j])) continue;
-                        b = EdwRead(with, next.rec[j].size, &len);
-                        same = b && len == next.rec[j].size && PlcFnv(PLC_FNV0, b, len) == next.rec[j].sum;
+                    for (j = 0; j < EDS_ALL; ++j) {
+                        const int rec = EdsRecOf(j);
+                        if (j == EDS_F_LIST || l.rec[rec].has || !next.rec[rec].has || !EdwJoin(with, dir, kEdwFile[j])) continue;
+                        b = EdwRead(with, next.rec[rec].size, &len);
+                        same = b && len == next.rec[rec].size && PlcFnv(PLC_FNV0, b, len) == next.rec[rec].sum;
                         free(b);
                         if (same) back += EdwDelete(with);
                     }
@@ -283,8 +303,8 @@ static int EdwMend(const char *custom, const char *name)
 // a pack of this editor written again
 static int EdwAgain(const char *custom, const EdsPack *p, EdwResult *r)
 {
-    char dir[EDW_PATH], path[EDS_FILES][EDW_PATH], fresh[EDS_FILES][EDW_PATH], aside[EDS_FILES][EDW_PATH], sub[EDW_PATH], tag[40];
-    int i, there[EDS_FILES], write[EDS_FILES], movedOld[EDS_FILES] = { 0 }, movedNew[EDS_FILES] = { 0 }, wrote[EDS_FILES] = { 0 };
+    char dir[EDW_PATH], path[EDS_ALL][EDW_PATH], fresh[EDS_ALL][EDW_PATH], aside[EDS_ALL][EDW_PATH], sub[EDW_PATH], tag[40];
+    int i, there[EDS_ALL], write[EDS_ALL], movedOld[EDS_ALL] = { 0 }, movedNew[EDS_ALL] = { 0 }, wrote[EDS_ALL] = { 0 };
     int ok = 1, madePlaces = 0;
     unsigned len = 0;
     unsigned char *b;
@@ -293,7 +313,7 @@ static int EdwAgain(const char *custom, const EdsPack *p, EdwResult *r)
     if (!EdwJoin(dir, custom, r->name) || strlen(dir) + EDW_TAIL >= EDW_PATH)
         return EdwFail(r, "The path to the game's folder is too long for Windows: nothing was saved.");
     EdwTag(tag, sizeof tag);
-    for (i = 0; i < EDS_FILES; ++i) {
+    for (i = 0; i < EDS_ALL; ++i) {
         EdwJoin(path[i], dir, kEdwFile[i]);
         snprintf(fresh[i], EDW_PATH, "%s.%s.edtmp", path[i], tag);
         snprintf(aside[i], EDW_PATH, "%s.%s.edold", path[i], tag);
@@ -305,7 +325,7 @@ static int EdwAgain(const char *custom, const EdsPack *p, EdwResult *r)
     if (i) return EdwFailHand(r, "The editor's list in this pack is damaged: save under another name.");
     EdwJoin(sub, dir, "places");
     if (EdwThere(sub) && !EdwIsDir(sub)) return EdwFail(r, "A link stands in this pack: the editor does not write through it.");
-    for (i = 0; i < EDS_FILES; ++i) {
+    for (i = 0; i < EDS_ALL; ++i) {
         const DWORD a = EdwAttr(path[i]);
         there[i] = a != INVALID_FILE_ATTRIBUTES;
         write[i] = p->f[i].len != 0;
@@ -314,10 +334,10 @@ static int EdwAgain(const char *custom, const EdsPack *p, EdwResult *r)
             return EdwFail(r, "A link or folder stands where a file of this pack belongs: nothing was saved.");
         if (i != EDS_F_LIST) {
             int same = 0;
-            if (old.rec[i].has) {
+            if (old.rec[EdsRecOf(i)].has) {
                 b = EdwRead(path[i], EDW_READ_MAX, &len);
                 if (!b) return EdwFail(r, "A file of this pack cannot be read now: nothing was saved.");
-                same = len == old.rec[i].size && PlcFnv(PLC_FNV0, b, len) == old.rec[i].sum;
+                same = len == old.rec[EdsRecOf(i)].size && PlcFnv(PLC_FNV0, b, len) == old.rec[EdsRecOf(i)].sum;
                 free(b);
             }
             if (!same) {
@@ -333,13 +353,14 @@ static int EdwAgain(const char *custom, const EdsPack *p, EdwResult *r)
         if (!EdwMkDir(sub)) return EdwFailErr(r, GetLastError());
         madePlaces = 1;
     }
-    for (i = 0; i < EDS_FILES && ok; ++i)
+    for (i = 0; i < EDS_ALL && ok; ++i)
         if (write[i]) {
             if (!EdwWriteNew(fresh[i], &p->f[i])) ok = 0, err = GetLastError();
             else wrote[i] = 1;
         }
-    for (i = 0; i < EDS_F_LIST && ok; ++i) {
-        if (there[i]) {  // (also a second file that is no longer wanted)
+    for (i = 0; i < EDS_ALL && ok; ++i) {
+        if (i == EDS_F_LIST) continue;           // (the list last of all)
+        if (there[i]) {  // (also a second file or new.things.txt that is no longer wanted)
             if (!EdwMove(path[i], aside[i], 0)) { ok = 0, err = GetLastError(); break; }
             movedOld[i] = 1;
         }
@@ -350,24 +371,24 @@ static int EdwAgain(const char *custom, const EdsPack *p, EdwResult *r)
     }
     if (ok && !EdwMove(fresh[EDS_F_LIST], path[EDS_F_LIST], MOVEFILE_REPLACE_EXISTING)) ok = 0, err = GetLastError();
     if (ok) {
-        for (i = 0; i < EDS_F_LIST; ++i)
+        for (i = 0; i < EDS_ALL; ++i)
             if (movedOld[i]) EdwDelete(aside[i]);
         return 1;
     }
-    for (i = EDS_F_LIST - 1; i >= 0; --i) {  // the old names back
+    for (i = EDS_ALL - 1; i >= 0; --i) {  // the old names back
         if (movedNew[i] && EdwMove(path[i], fresh[i], 0)) movedNew[i] = 0;
         if (movedOld[i]) EdwMove(aside[i], path[i], 0);
     }
-    for (i = 0; i < EDS_FILES; ++i)
+    for (i = 0; i < EDS_ALL; ++i)
         if (wrote[i] && !movedNew[i]) EdwDelete(fresh[i]);  // (gone already when it was renamed and not put back)
     if (madePlaces) EdwRmDir(sub);
     return EdwFailErr(r, err);
 }
 
 // custom: <game>\SH4Refined\custom. name: as typed ("" = "My Edit n"). addToIt: the player chose "Add to it". c[0 .. n): the
-// whole list the pack is to hold. 1 = saved (r->name = the folder); else r->code and, for EDW_FAILED / EDW_TAKEN, r->why
+// whole list the pack is to hold, its new things among them; id: the pack's number for those (EdnId; not used without). 1 = saved (r->name = the folder); else r->code and, for EDW_FAILED / EDW_TAKEN, r->why
 static int EdwSave(const char *custom, const char *name, int addToIt, const char *author, const char *text, const EdsChange *c, int n,
-                   unsigned exeSize, PlcU64 exeMark, EdwResult *r)
+                   unsigned exeSize, PlcU64 exeMark, unsigned id, EdwResult *r)
 {
     EdsPack p;
     int state = EDW_NAME_TAKEN, k, why, ok;
@@ -387,7 +408,7 @@ static int EdwSave(const char *custom, const char *name, int addToIt, const char
         snprintf(r->why, sizeof r->why, "The name is taken.");
         return 0;
     }
-    why = EdsBuild(&p, c, n, exeSize, exeMark, r->name, author, text);
+    why = EdsBuildNew(&p, c, n, exeSize, exeMark, r->name, author, text, id);
     if (why) return EdwFail(r, kEdsWhy[why]);
     if (!EdwThere(custom)) EdwMkDir(custom);
     if (state == EDW_NAME_OURS) EdwMend(custom, r->name);

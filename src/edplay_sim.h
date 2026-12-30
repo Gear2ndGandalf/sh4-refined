@@ -11,11 +11,17 @@
 //   trial goes home. A ghost (or an awaited enemy) that went down or got up in the trial stays so: its Sword is where the player
 //   left it (the pin table is no part of this block).
 // - An item a Gum Head stole in the trial goes to the game's own list of lost items (0x463300), never away.
+// 3. v3.113.0 new things (newthings_sim.h): EdyCut takes their invented words out of the editor's list, EdyThings makes the trial's list of
+//    them, EdyTook* keep, clear and put back their 16 bits of the trial's room in the game's block of "taken" bits.
+// - The other 48 bits of the room's 8 bytes are the game's, the mark and the other rooms' bits the pack's: never written.
+// - From the start of the trial's room until the next room is loaded the bits in the block are the trial's or, once it was ended, whatever
+//   its leftovers do; a save in between has those of before.
 #ifndef EDPLAY_SIM_H
 #define EDPLAY_SIM_H
 #include <string.h>
 #include "places_sim.h"
 #include "edsave_sim.h"
+#include "newthings_sim.h"
 
 // ---------------------------------------------------------------- the list
 static int EdyKindOf(unsigned plk)  // PLK_* -> EDS_*
@@ -50,6 +56,93 @@ static int EdyMerge(const PlcMap *m, const PlcWord *w, int nw, const EdsChange *
     for (i = 0; i < n; ++i)
         if (c[i].len < 1 || c[i].len > 4 || memcmp(c[i].now, c[i].old, c[i].len)) out[k++] = c[i];  // (a bad length: EdsBuild refuses it)
     return k;
+}
+
+// ---------------------------------------------------------------- v3.113.0: new things
+// the list without the invented words of new things (out: room for n); returns how many are left. They are no words of the game: EdyMerge and
+// EdsBuild may not see them
+static int EdyCut(const EdsChange *c, int n, EdsChange *out)
+{
+    int i, k = 0;
+    for (i = 0; i < n; ++i)
+        if (!EDN_IN(c[i].va)) out[k++] = c[i];
+    return k;
+}
+static int EdyHere(const NthThing *t, int stage, int room) { return t->world == stage && t->room == room; }
+// the trial's new things: the editor's (mine), whole 0: and the pack's in the slots it leaves free. The room's own stand first: 8 + 8 at most, so
+// they are never the ones that find no place among 256; the other rooms' only say what the bone pool must hold. *lost = the pack's of this room
+// whose slot the editor's hold. 1 = good; 0 = one of the editor's is bad or twice there: out is not to be used
+static int EdyThings(const NthList *pack, const NthList *mine, int whole, int stage, int room, NthList *out, int *lost)
+{
+    int pass, i, k, v[10];
+    out->id = mine->id ? mine->id : pack->id, out->n = 0, *lost = 0;
+    if (mine->n < 0 || mine->n > NTH_MAX) return 0;
+    for (i = 0; i < mine->n; ++i) {
+        NthValues(&mine->t[i], v);
+        if (NthJudge(mine->t[i].sort, v)) return 0;
+        for (k = 0; k < i; ++k)
+            if (!NthCompare(&mine->t[k], &mine->t[i])) return 0;
+    }
+    for (pass = 0; pass < 4; ++pass) {  // the room's: mine, the pack's; the other rooms': mine, the pack's
+        const NthList *const l = pass & 1 ? pack : mine;
+        if ((pass & 1) && whole) continue;
+        for (i = 0; i < l->n; ++i) {
+            if (EdyHere(&l->t[i], stage, room) != (pass < 2)) continue;
+            for (k = 0; (pass & 1) && k < mine->n && NthCompare(&mine->t[k], &l->t[i]); ++k) {}
+            if ((pass & 1) && k < mine->n) {
+                *lost += pass == 1;
+                continue;
+            }
+            if (out->n < NTH_MAX) out->t[out->n++] = l->t[i];
+        }
+    }
+    return 1;
+}
+typedef struct {
+    int on, out;                       // on: was is this room's; out: a save is being made, was stands in the block
+    unsigned at;                       // the room's 8 bytes in the block
+    unsigned char mask[8], was[8], live[8];
+} EdyTook;
+static void EdyTookPut(unsigned char *block, const EdyTook *k, const unsigned char *v)
+{
+    int i;
+    for (i = 0; i < 8; ++i) block[k->at + i] = (unsigned char)((block[k->at + i] & ~k->mask[i]) | (v[i] & k->mask[i]));
+}
+static void EdyTookIn(unsigned char *block, EdyTook *k, int world, int room)  // the trial's room is about to be built: kept, then none is killed or taken
+{
+    static const unsigned char none[8];
+    int sort, slot;
+    memset(k, 0, sizeof *k);
+    for (sort = NTH_ENEMY; sort <= NTH_ITEM; ++sort)
+        for (slot = 1; slot <= NTH_SLOTS; ++slot) {
+            unsigned off;
+            unsigned char mask;
+            if (!NthBit(sort, world, room, slot, &off, &mask)) return;  // (no new things in such a room)
+            k->at = off & ~7u, k->mask[off & 7u] |= mask;
+        }
+    memcpy(k->was, block + k->at, 8);
+    k->on = 1;
+    EdyTookPut(block, k, none);
+}
+static void EdyTookBack(unsigned char *block, EdyTook *k)  // as before the trial. It stays on: the room's leftovers may set them again
+{
+    if (k->on) EdyTookPut(block, k, k->was), k->out = 0;
+}
+static void EdyTookAgain(unsigned char *block, EdyTook *k)  // the save has its copy: the bits of now again, and what was set meanwhile
+{
+    int i;
+    if (!k->on || !k->out) return;
+    for (i = 0; i < 8; ++i) k->live[i] |= block[k->at + i] & ~k->was[i];
+    k->out = 0;
+    EdyTookPut(block, k, k->live);
+}
+static void EdyTookSave(unsigned char *block, EdyTook *k)  // a save is about to copy the block
+{
+    if (!k->on) return;
+    EdyTookAgain(block, k);  // (the save before was not finished)
+    memcpy(k->live, block + k->at, 8);
+    k->out = 1;
+    EdyTookPut(block, k, k->was);
 }
 
 // ---------------------------------------------------------------- a room's enemies, from its script

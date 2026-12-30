@@ -819,8 +819,10 @@ static void EnmCopyRecordSeen(const BYTE *r, int st)
 // game's full table takes a copy's record for a new one (the same keeping, a few frames early)
 static void EvAtPurge(int slot, const BYTE *r);  // v3.36 HE336 (recevict.inc): a copy's record that took a real one's slot
 static void EvAtPurgeEnd(int purged);            // v3.36 HE336 (recevict.inc)
+static void EvAfterPurge(int slot);              // v3.113.0 (recevict.inc): the real record it had taken comes back
 static void EnmCopyRecordGone(const BYTE *r)
 {
+    if (NthIsOurId(*(const unsigned *)(r + 0x20))) return;  // v3.113.0: a pack's new enemy is no copy: nothing of it is kept
     // v3.31 EN331: a ghost copy's record is kept in Refined's store for its next visit (never in the game's table)
     const int st = *(const signed char *)(r + 0x36);
     if (EnmCopiesLive() && EnmGhostType(*(const short *)(r + 0x24)) && st >= 2 && st <= 8) {
@@ -850,6 +852,7 @@ static int EnmPurgeCopyRecords(void)  // records of copies (ids 0x1E00nnnn): at 
             EvAtPurge(i, r);         // v3.36 HE336
             EnmCopyRecordGone(r);    // v3.36 HE336 (was inline here)
             ENM_RECDEL(r);
+            EvAfterPurge(i);         // v3.113.0
             ++n;
         }
     EvAtPurgeEnd(n);  // v3.36 HE336
@@ -1374,7 +1377,7 @@ static void EnmDeadScan(void)
         if (PaIsMe(t)) continue;  // v3.102.0 PLAYAS: no kill
         if (!w || !EnmCopyKilled(*(const int *)(w + 0x20), *(const int *)(w + 0x3C))) continue;
         id = ENM_ID(t);
-        if (EnmIsCopyId(id)) EnmRingAdd(&g_enmDead, EnmCopyKey(stage, half, id));
+        if (EnmIsCopyId(id) && !NthIsOurId(id)) EnmRingAdd(&g_enmDead, EnmCopyKey(stage, half, id));  // v3.113.0: + a pack's new enemies (NtTick)
     }
 }
 
@@ -2094,6 +2097,7 @@ static void EnmTakePursuers(const float *pp)
         if (!w) continue;
         type = *(const int *)(w + 0x20);
         id = ENM_ID(t);
+        if (NthIsOurId(id)) continue;  // v3.113.0: a pack's new enemies stay in their room
         copy = EnmIsCopyId(id);  // v3.34 EN334: copies follow too, each on its own (FollowCopies=0: never, as v3.33)
         cls = *(const int *)(w + 0x3C);
         mw = EnmModeWord(t);
@@ -3787,6 +3791,7 @@ static void EnmReviveRoom(int room, int dogsOnly)
         if (dog) EnmAwakeAwayPut(id);  // v3.34 EN334: its home room makes it awake
     }
     copies = EnmRingRemoveRoom(&g_enmDead, stage, half, room);
+    NtReturn(room);  // v3.113.0: and the pack's new enemies
     if (keptAway)
         Log("enemies: revive: room %d:%d: %d bod%s of other rooms' monsters stay (their home placement is a story / event "
             "spawn or not revivable)", stage, room, keptAway, keptAway == 1 ? "y" : "ies");
@@ -3820,6 +3825,7 @@ static void ErWorldPass(int entryRoom)
     static EnmRevCtx x;
     int room, i, walked = 0, story = 0, recs = 0, bits = 0, dogs = 0, alive = 0, back = 0;
     if (stage < 2 || stage > 8) return;
+    NtReturn(0);  // v3.113.0: the pack's new enemies of this world
     for (room = 1; room < rooms && room < 0x100; ++room) {
         if (!tab[room]) continue;
         memset(&x, 0, sizeof x);
@@ -3996,6 +4002,7 @@ static void __cdecl EnmWrap(int room)
                 if (EnmFollowLive()) EnmHideAwayHome(room);  // v3.30 EN330
                 EnmPinFilesAtLoad(room);  // v3.60 EN360: a pinned ghost's files first (before the followers' at the door)
                 PaRoomLoad(room, 1);  // v3.102.0 PLAYAS: then the player's own being (1 to 5 files), before the followers' and the Randomizer's (playas.inc; its own __try)
+                NtBeforeScript(room, 1);  // v3.113.0: then the pack's new enemies' (newthings.inc; its own __try)
                 EnmDoorPass(room);
                 EfRestoreAtLoad(room);  // v3.50 EF350: after a load, the save's followers (pursuits, the queue, tags, copies)
             }
@@ -4004,6 +4011,7 @@ static void __cdecl EnmWrap(int room)
         }
     }
     PaRoomLoad(room, 0);  // v3.102.0 PLAYAS: (the lines above were left out: Play As learns of the new room all the same)
+    NtBeforeScript(room, 0);  // v3.113.0: (the same)
     {   // v3.48 RZ348: the Randomizer writes this room's pickup words (randomizer.inc) and puts them back right after the
         // room's build; v3.48 fix1 RZ-002: in a __finally (also when a fault in the runner is handled further out), this
         // run's own word list (a nested run keeps the outer one's)
@@ -4021,6 +4029,7 @@ static void __cdecl EnmWrap(int room)
             g_enmHideN = 0;
         }
     }
+    NtAfterScript(room);  // v3.113.0: the pack's new enemies and pickups, before followers and Copies; also when those are off after a fault
     if (!g_enmInstalled || g_enmFail) {
         g_enmAwakeQN = 0;  // v3.34 EN334
         return;
@@ -4088,7 +4097,7 @@ static int __cdecl EnmPoolAtReset(int count)
 {
     int n = count;
     __try {
-        const int on = !g_enmFail && (g_enmCopies > 0 || g_enmFollow > 0);
+        const int on = !g_enmFail && (g_enmCopies > 0 || g_enmFollow > 0 || NtWantsPool());  // v3.113.0: + a pack's new enemies
         n = EnmPoolCount(count, g_enmPoolSetting, on);
         EnmRingClear(&g_enmDead);
         EnmSnapClear(&g_enmSnap), g_enmSnapAny = 0;  // v3.31 EN331
@@ -4152,7 +4161,7 @@ static void __cdecl EnmBoneReset(void)
     if (!g_enmInstalled || g_enmFail) return;
     __try {
         const int num = *(volatile const int *)0xED73EC;
-        const int want = EnmPoolGrowAt(num, g_enmPoolSetting, g_enmCopies > 0 || g_enmFollow > 0);
+        const int want = EnmPoolGrowAt(num, g_enmPoolSetting, g_enmCopies > 0 || g_enmFollow > 0 || NtWantsPool());  // v3.113.0: + a pack's new enemies
         if (want > 0) {
             if (g_enmPoolBufN < want) {  // a new one (the old one may be the pool still: never freed)
                 BYTE *b = (BYTE *)VirtualAlloc(NULL, (SIZE_T)want * 0x70, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -4167,7 +4176,7 @@ static void __cdecl EnmBoneReset(void)
             }
             ((void(__cdecl *)(void *, unsigned))0x419840)(g_enmPoolBuf, (unsigned)want * 0x70);
             g_enmPoolNow = *(volatile const int *)0xED73EC;
-            Log("enemies: room change: bone pool %d -> %d records (Enemy Copies / Enemies Follow are on; the game's next "
+            Log("enemies: room change: bone pool %d -> %d records (Enemy Copies / Enemies Follow are on or a pack has new enemies; the game's next "
                 "world reset gives its own pool again)", num, g_enmPoolNow);
         }
     } __except (EnmFaultNote(GetExceptionInformation())) {

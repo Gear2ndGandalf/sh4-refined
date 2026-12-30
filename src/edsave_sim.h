@@ -9,6 +9,7 @@
 //   file places1 <size> <fnv1a64>                   (what was written, to know an edit by hand)
 //   file places2 <size> <fnv1a64>                   (only when written)
 //   file packini <size> <fnv1a64>
+//   file things <size> <fnv1a64>                    (v3.113.0: only with new things; then places\new.things.txt is written)
 //   change <address, 8 hex> <len 1..4> <new> <old> <kind word> <plain words>     (in the caller's order)
 //   end <number of the lines before it> <fnv1a64 of everything before it>
 #ifndef EDSAVE_SIM_H
@@ -18,6 +19,7 @@
 #include <string.h>
 #include "places_sim.h"
 #include "u8name_sim.h"
+#include "ednew_sim.h"           // v3.113.0 new enemies and pickups
 
 #define EDS_WHAT 48                  // bytes of the plain words, the terminator included
 #define EDS_CHANGES_MAX 40000        // changes in one list
@@ -25,9 +27,9 @@
 #define EDS_JOIN_MAX 32              // bytes of one patch line at most (a lock row)
 #define EDS_NAME_BYTES 64            // a folder name (CU_NAME_MAX - 1)
 
-enum { EDS_PLACE, EDS_TURN, EDS_GONE, EDS_ITEM, EDS_STAT, EDS_LOCK, EDS_KINDS };  // PLACE, TURN: file 1; the rest: file 2
-static const char *const kEdsKind[EDS_KINDS] = { "place", "turn", "gone", "item", "stat", "lock" };
-static const char *const kEdsWords[EDS_KINDS] = { "moved", "turned", "taken away", "other item", "enemy number changed", "door lock changed" };
+enum { EDS_PLACE, EDS_TURN, EDS_GONE, EDS_ITEM, EDS_STAT, EDS_LOCK, EDS_NEW, EDS_KINDS };  // PLACE, TURN: file 1; NEW (ednew_sim.h): the things file; the rest: file 2
+static const char *const kEdsKind[EDS_KINDS] = { "place", "turn", "gone", "item", "stat", "lock", "new" };
+static const char *const kEdsWords[EDS_KINDS] = { "moved", "turned", "taken away", "other item", "enemy number changed", "door lock changed", "added" };
 
 typedef struct {
     unsigned va;
@@ -36,12 +38,12 @@ typedef struct {
     char what[EDS_WHAT];              // plain words, "" = the kind's own
 } EdsChange;
 
-enum { EDS_OK, EDS_COUNT, EDS_BADCHANGE, EDS_TWICE, EDS_LINES, EDS_MEMORY, EDS_HEAD, EDS_EXE, EDS_CUT, EDS_FORM, EDS_SUM, EDS_BIG, EDS_N };
+enum { EDS_OK, EDS_COUNT, EDS_BADCHANGE, EDS_TWICE, EDS_LINES, EDS_MEMORY, EDS_HEAD, EDS_EXE, EDS_CUT, EDS_FORM, EDS_SUM, EDS_BIG, EDS_BADNEW, EDS_N };
 static const char *const kEdsWhy[EDS_N] = {
     "", "There are too many changes for one pack.", "One of the changes is not usable.", "Two changes are for the same place in the game.",
     "There are too many changes for one pack.", "There is not enough memory to save.", "The editor's list is not one of this editor.",
     "The editor's list was made for another game file.", "The editor's list is cut short.", "The editor's list is damaged.",
-    "The editor's list is damaged.", "The editor's list is too large." };
+    "The editor's list is damaged.", "The editor's list is too large.", "The new things cannot be saved." };
 
 // ---------------------------------------------------------------- texts
 typedef struct { unsigned char *b; unsigned len, cap; int bad; } EdsText;
@@ -180,6 +182,11 @@ static int EdsOrder(const EdsChange *c, int n, int **idx)
     if (n < 0 || n > EDS_CHANGES_MAX) return EDS_COUNT;
     for (i = 0; i < n; ++i) {
         if (c[i].len < 1 || c[i].len > 4 || c[i].kind >= EDS_KINDS || c[i].va > 0xFFFFFFFFu - 4u) return EDS_BADCHANGE;
+        {   // a new thing's number: at an invented address, a whole word; nothing else stands there
+            NthThing key;
+            int num;
+            if ((c[i].kind == EDS_NEW) != EDN_IN(c[i].va) || (c[i].kind == EDS_NEW && (c[i].len != 4 || !EdnParts(c[i].va, &key, &num)))) return EDS_BADCHANGE;
+        }
         if ((c[i].kind == EDS_PLACE || c[i].kind == EDS_TURN) && (c[i].va < PLC_LO || c[i].va + c[i].len > PLC_HI)) return EDS_BADCHANGE;
     }
     v = (int *)malloc((size_t)(n + 1) * sizeof *v);
@@ -195,7 +202,7 @@ static int EdsOrder(const EdsChange *c, int n, int **idx)
     *idx = v;
     return EDS_OK;
 }
-static int EdsFileOf(int kind) { return kind == EDS_PLACE || kind == EDS_TURN ? 1 : 2; }
+static int EdsFileOf(int kind) { return kind == EDS_PLACE || kind == EDS_TURN ? 1 : kind == EDS_NEW ? 3 : 2; }
 // one patch file; neighbours of the same kind share a line
 static int EdsPatch(EdsText *t, const EdsChange *c, const int *idx, int n, int file, unsigned exeSize, PlcU64 exeMark, int *count)
 {
@@ -239,12 +246,15 @@ static void EdsIniLine(EdsText *t, const char *key, const char *value, unsigned 
     EdsStr(t, key), EdsStr(t, "="), EdsStr(t, v), EdsStr(t, "\n");
 }
 
-enum { EDS_F_PLACES1, EDS_F_PLACES2, EDS_F_PACKINI, EDS_F_LIST, EDS_FILES };
-typedef struct { EdsText f[EDS_FILES]; int n1, n2; } EdsPack;  // f[EDS_F_PLACES2].len == 0: there is no second file
+// EDS_FILES: the files every pack of the editor may have. The things file stands behind them (EDS_ALL: all of them)
+enum { EDS_F_PLACES1, EDS_F_PLACES2, EDS_F_PACKINI, EDS_F_LIST, EDS_FILES, EDS_F_THINGS = EDS_FILES, EDS_ALL };
+enum { EDS_R_THINGS = 3, EDS_RECS };                 // the list's "file" records: 0..2 as EDS_F_*, then the things file
+static int EdsRecOf(int file) { return file == EDS_F_THINGS ? EDS_R_THINGS : file; }  // (not for EDS_F_LIST: it has none)
+typedef struct { EdsText f[EDS_ALL]; int n1, n2, nNew; } EdsPack;  // f[x].len == 0: there is no such file. nNew: new things' numbers
 static void EdsFree(EdsPack *p)
 {
     int i;
-    for (i = 0; i < EDS_FILES; ++i) free(p->f[i].b);
+    for (i = 0; i < EDS_ALL; ++i) free(p->f[i].b);
     memset(p, 0, sizeof *p);
 }
 static void EdsRecLine(EdsText *t, const char *word, const EdsText *f)
@@ -253,10 +263,33 @@ static void EdsRecLine(EdsText *t, const char *word, const EdsText *f)
     snprintf(l, sizeof l, "file %s %u %016llX\n", word, f->len, PlcFnv(PLC_FNV0, f->b, f->len));
     EdsStr(t, l);
 }
-static const char *const kEdsRec[3] = { "places1", "places2", "packini" };
+static const char *const kEdsRec[EDS_RECS] = { "places1", "places2", "packini", "things" };
+static void EdsGet(const void *src, int i, unsigned *va, unsigned *v)
+{
+    const EdsChange *c = (const EdsChange *)src + i;
+    *va = c->va, *v = 0;
+    memcpy(v, c->now, c->len);
+}
+// places\new.things.txt of the changes' new things into t
+static int EdsThings(EdsText *t, const EdsChange *c, int n, unsigned id)
+{
+    NthList l;
+    NthResult r;
+    unsigned char *out;
+    unsigned len;
+    l.id = id;
+    if (!id || !EdnFrom(EdsGet, c, n, &l) || !l.n) return EDS_BADNEW;
+    out = (unsigned char *)malloc(NTH_FILE_MAX);
+    if (!out) return EDS_MEMORY;
+    len = NthWrite(&l, out, NTH_FILE_MAX, &r);
+    if (len) EdsPut(t, out, len);
+    free(out);
+    return t->bad ? EDS_MEMORY : len ? EDS_OK : EDS_BADNEW;
+}
 // Everything a save writes, in memory. 0 = built (EdsFree it), else EDS_* (nothing is kept). name: the folder's (safe)
-static int EdsBuild(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
-                    const char *text)
+// id: the pack's number for its new things (EdnId); with none of them it is not used
+static int EdsBuildNew(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
+                       const char *text, unsigned id)
 {
     int *idx, i, why;
     unsigned lines;
@@ -265,8 +298,10 @@ static int EdsBuild(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, Plc
     why = EdsOrder(c, n, &idx);
     if (why) return why;
     why = EdsPatch(&p->f[EDS_F_PLACES1], c, idx, n, 1, exeSize, exeMark, &p->n1);
-    if (!why && p->n1 < n) why = EdsPatch(&p->f[EDS_F_PLACES2], c, idx, n, 2, exeSize, exeMark, &p->n2);
+    for (i = 0; !why && i < n; ++i) p->nNew += c[i].kind == EDS_NEW;
+    if (!why && p->n1 + p->nNew < n) why = EdsPatch(&p->f[EDS_F_PLACES2], c, idx, n, 2, exeSize, exeMark, &p->n2);
     free(idx);
+    if (!why && p->nNew) why = EdsThings(&p->f[EDS_F_THINGS], c, n, id);
     if (why) { EdsFree(p); return why; }
     EdsStr(&p->f[EDS_F_PACKINI], "[Pack]\n");
     EdsIniLine(&p->f[EDS_F_PACKINI], "name", name, 64);
@@ -277,6 +312,7 @@ static int EdsBuild(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, Plc
     lines = 2;
     for (i = 0; i < 3; ++i)
         if (p->f[i].len) EdsRecLine(list, kEdsRec[i], &p->f[i]), ++lines;
+    if (p->f[EDS_F_THINGS].len) EdsRecLine(list, kEdsRec[EDS_R_THINGS], &p->f[EDS_F_THINGS]), ++lines;
     for (i = 0; i < n; ++i) {
         char head[32], what[EDS_WHAT], raw[EDS_WHAT];
         memcpy(raw, c[i].what, EDS_WHAT), raw[EDS_WHAT - 1] = 0;
@@ -296,12 +332,19 @@ static int EdsBuild(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, Plc
     return EDS_OK;
 }
 
+// no new things (else EDS_BADNEW): the trial and the saver before v3.113.0's wiring
+static int EdsBuild(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
+                    const char *text)
+{
+    return EdsBuildNew(p, c, n, exeSize, exeMark, name, author, text, 0);
+}
+
 // ---------------------------------------------------------------- reading the editor's list
 typedef struct {
     int n;
     unsigned exeSize;
     PlcU64 exeMark;
-    struct { int has; unsigned size; PlcU64 sum; } rec[3];  // kEdsRec
+    struct { int has; unsigned size; PlcU64 sum; } rec[EDS_RECS];  // kEdsRec
 } EdsList;
 static int EdsIsMine(const unsigned char *b, unsigned len) { return len >= 10 && !memcmp(b, "sh4edit 1\n", 10); }
 static int EdsDecU(PlcCur *c, unsigned *v) { return PlcDec(c, v); }
@@ -337,8 +380,8 @@ static int EdsReadList(const unsigned char *b, unsigned len, unsigned exeSize, P
             if (sum != PlcFnv(PLC_FNV0, b, i)) why = EDS_SUM;
             break;
         } else if (stage == 0 && PlcIs(&c, "file ")) {
-            for (k = 0; k < 3 && !PlcIs(&c, kEdsRec[k]); ++k) {}
-            if (k == 3 || l->rec[k].has || !PlcIs(&c, " ") || !EdsDecU(&c, &size) || !PlcIs(&c, " ") || !PlcHex(&c, 16, 16, &x) || c.i != c.end) { why = EDS_FORM; break; }
+            for (k = 0; k < EDS_RECS && !PlcIs(&c, kEdsRec[k]); ++k) {}
+            if (k == EDS_RECS || l->rec[k].has || !PlcIs(&c, " ") || !EdsDecU(&c, &size) || !PlcIs(&c, " ") || !PlcHex(&c, 16, 16, &x) || c.i != c.end) { why = EDS_FORM; break; }
             l->rec[k].has = 1, l->rec[k].size = size, l->rec[k].sum = x;
         } else if (PlcIs(&c, "change ")) {
             EdsChange *e;

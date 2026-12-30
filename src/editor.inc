@@ -19,6 +19,7 @@ enum { EDE_T_R302, EDE_T_PHOTO, EDE_T_SCENE, EDE_T_TEXT, EDE_T_ROOM, EDE_T_LOST,
        EDE_T_KEEPQ, EDE_T_KEEP, EDE_T_DROP, EDE_T_STAY, EDE_T_LIST, EDE_T_EMPTY, EDE_T_LG0, EDE_T_LG1, EDE_T_LG2, EDE_T_LG3, EDE_T_PLAY, EDE_T_SAVE, EDE_T_ROOMBACK,
        EDE_T_LEAVE, EDE_T_NOTHING, EDE_T_CHANGED, EDE_T_ONE, EDE_T_ALL, EDE_T_SPEED, EDE_T_LIGHT,
        EDE_T_NOSAVE, EDE_T_SAVED, EDE_T_SAVEDOFF, EDE_T_SAVEDWAIT, EDE_T_NOFOLDER, EDE_T_NOWAY,
+       EDE_T_LOOKFLOOR, EDE_T_NEWOFF, EDE_T_NOTMADE, EDE_T_NEARDOOR, EDE_T_MANY, EDE_T_OTHERVISIT, EDE_T_H_NEW, EDE_T_P_NEW,
        EDE_T_H_LOOK, EDE_T_H_CHOSEN, EDE_T_H_HELD, EDE_T_H_LIST, EDE_T_H_PANEL, EDE_T_H_ASK, EDE_T_P_LOOK, EDE_T_P_CHOSEN, EDE_T_P_HELD, EDE_T_P_LIST, EDE_T_P_PANEL, EDE_T_P_ASK, EDE_T_N };
 static const char *const kEdeText[EDE_T_N] = {
     "Room 302 cannot be edited yet", "Needs the moving picture behind the menu", "Not while the game holds the camera", "Close the message first",
@@ -29,8 +30,13 @@ static const char *const kEdeText[EDE_T_N] = {
     "Play it", "Save as a pack", "This room back to the original", "Leave the editor", "Nothing chosen", "changed", "This one", "All of its kind", "Speed", "Light",
     "There is nothing to save yet", "Saved: the pack \"%s\" is in use from the next room on", "Saved as \"%s\", which is in use now. \"%s\" is off",
     "Saved: the pack \"%s\". Your own files are switched off", "There is no folder to save packs in", "This cannot be done now",
+    // v3.113.0: new enemies and pickups (more of their words: ednew_sim.h, edlist_sim.h, edpanel_sim.h)
+    "Look at the floor first", "New things are off until the game is started again", "Not in the room now: %s",
+    "Near a door: you may walk right into it", "More than 4 new enemies here: it may run slower", "Not there on this visit",
+    "Mouse or arrow keys: move   Page Up / Down: height   R, T: turn   Enter or click: put down   Esc: add nothing",
+    "Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: add nothing",
     // the line at the bottom: keyboard and mouse
-    "Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   B: light   H: back to the start   Enter: more   Esc: leave",
+    "Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave",
     "Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go",
     "Drag it along the floor   Let go: put down   Esc: back to where it was",
     "Up / Down   Enter: fly there   Esc: back",
@@ -49,11 +55,11 @@ static const char *const kEdeText[EDE_T_N] = {
 #define EDE_NREC (*(volatile int *)0x10A0930)
 #define EDE_NOWMAT ((const float *)0xFD5AC0)   // the view that is drawn
 #define EDE_NEXTMAT ((const float *)0xFD5B00)  // what 0x4F7080 keeps for the next picture
-#define EDE_BODIES 16
+#define EDE_BODIES 24
 #define EDE_BONES 128
 #define EDE_ROWS 24
 enum { EDE_R_PLAY = 1000, EDE_R_SAVE, EDE_R_ROOMBACK, EDE_R_LEAVE };
-typedef struct { int thing, n; BYTE *rec, *task, *model; EdeBone *bones; unsigned id; EdeBone was[1 + EDE_BONES]; } EdeBody;
+typedef struct { int thing, slot, n; BYTE *rec, *task, *model; EdeBone *bones; unsigned id; EdeBone was[1 + EDE_BONES]; } EdeBody;  // slot: of a new enemy (thing -1: it is no longer in the list), 0 = the game's own
 static int g_edeLight;                         // how often the picture under the signs is doubled (0 .. 3); it stays as it was set until the game ends
 static int g_edeKey = -1;                      // [Menu] Editor; -1 = not read yet
 static EdeSt g_edeSt;
@@ -65,7 +71,7 @@ static int g_edeWheel, g_edeWheelRest, g_edePad;
 static LARGE_INTEGER g_edeT0;
 static EdThing g_edeThing[ED_ROOM_MAX];
 static int g_edeN, g_edeStage, g_edeRoom, g_edeHalf;
-static short g_edeList[ED_ROOM_MAX + EDE_LGS];
+static short g_edeList[ED_ADDS + ED_ROOM_MAX + EDE_LGS];
 static int g_edeListN;
 static EdeMark g_edeMark[ED_ROOM_MAX];
 static float g_edeFoot[ED_ROOM_MAX][2];        // where its place on the floor falls on the screen
@@ -89,6 +95,14 @@ static volatile LONG g_edeQuota;
 // whose list it is
 static char g_edePack[EDS_NAME_BYTES + 1];     // the editor's own pack it came from or was saved to; "" = none yet
 static unsigned long long g_edeSum;            // the list as it was then (EdcSum): another one now = there are changes that are not saved
+// v3.113.0: new enemies and pickups. They stand behind the game's own things in g_edeThing, made anew after every change (EdeTail)
+static int g_edeStock;                         // the game's own things of the room
+static unsigned g_edeId;                       // the pack's number for its new things; 0 = none yet
+static NthList g_edeMine, g_edeOther, g_edeTried;  // of the list of changes; of a pack in use that is not this list's; what "Play it" took last
+static EdAddLine g_edeAdd[ED_ADDS];            // the two lines on top of the list
+static int g_edeNew;                           // 1 = what is in the hand was made by this very hold: letting go of it takes it away again
+static float g_edeRest, g_edeExact[3];         // less than a degree that is not turned yet; where small steps really are (their places are whole units)
+static int g_edeExactOn;
 
 static int EdeOffered(void)
 {
@@ -154,6 +168,7 @@ static int EdeStands(int i)  // 1 = its body stands otherwise now: its place, it
 {
     const EdThing *const t = &g_edeThing[i];
     unsigned k;
+    if (t->flags & ED_F_NEW) return 0;         // (EdeBodies sees to these by themselves)
     if (EdeGone(i)) return 1;
     for (k = 0; k < 3 && t->placeVa; ++k)
         if (EdcNow(&g_edeChanges, t->placeVa + 4u * k, NULL)) return 1;
@@ -205,32 +220,100 @@ static void EdeBodyBack(int k)                 // to the byte
     }
     if (k != --g_edeBodyN) memcpy(b, &g_edeBody[g_edeBodyN], sizeof *b);
 }
-static void EdeBodyTake(int i)                 // keep it as the game left it
+static void EdeBodyKeep(BYTE *rec, int thing, int slot)  // as the game left it
 {
     EdeBody *const b = &g_edeBody[g_edeBodyN];
+    b->thing = thing, b->slot = slot, b->rec = rec, b->task = *(BYTE **)(rec + 0x10), b->id = *(unsigned *)(rec + 0x2C), b->model = EdeModelOf(rec);
+    if (!b->model || !EdeBonesOf(b->model, &b->bones, &b->n)) return;
+    memcpy(&b->was[0], b->model, sizeof b->was[0]);
+    memcpy(&b->was[1], b->bones, (size_t)b->n * sizeof b->was[0]);
+    ++g_edeBodyN;
+}
+static void EdeBodyTake(int i)
+{
     const unsigned id = (unsigned)(g_edeStage & 0x1F) << 24 | (unsigned)(g_edeRoom & 0xFF) << 16 | g_edeThing[i].n | (g_edeHalf ? 0x80000000u : 0u);
     int k, n = EDE_NREC;
     if (g_edeBodyN >= EDE_BODIES || (g_edeThing[i].kind != ED_K_ENEMY && g_edeThing[i].kind != ED_K_MODEL)) return;
     for (k = 0; k < n && k < 300; ++k) {
         BYTE *const rec = EDE_REC + 0xB0 * k;
         if (!*(BYTE **)(rec + 0x10) || *(unsigned *)(rec + 0x2C) != id) continue;
-        b->thing = i, b->rec = rec, b->task = *(BYTE **)(rec + 0x10), b->id = id, b->model = EdeModelOf(rec);
-        if (!b->model || !EdeBonesOf(b->model, &b->bones, &b->n)) return;
-        memcpy(&b->was[0], b->model, sizeof b->was[0]);
-        memcpy(&b->was[1], b->bones, (size_t)b->n * sizeof b->was[0]);
-        ++g_edeBodyN;
+        EdeBodyKeep(rec, i, 0);
         return;
+    }
+}
+static void EdeBodyTakeNew(int slot, int i)    // of a new enemy: the maker knows which task is its own
+{
+    const BYTE *const task = NtOwn(NTH_ENEMY, g_edeStage, g_edeRoom, slot);
+    int k, n = EDE_NREC;
+    if (!task || g_edeBodyN >= EDE_BODIES) return;
+    for (k = 0; k < n && k < 300; ++k)
+        if (*(const BYTE **)(EDE_REC + 0xB0 * k + 0x10) == task) { EdeBodyKeep(EDE_REC + 0xB0 * k, i, slot); return; }
+}
+static int EdeNewAt(int sort, int slot)        // the entry of the room's new thing, -1 = the list has none
+{
+    int i;
+    for (i = g_edeStock; i < g_edeN; ++i)
+        if (EdnSortOf(&g_edeThing[i]) == sort && EdnSlotOf(&g_edeThing[i]) == slot) return i;
+    return -1;
+}
+static int EdeForeign(int i) { return g_edeMark[i].fresh == 2; }
+static int EdeAsKind(const BYTE *task, const EdThing *t)  // this body is what the thing is now, and it is there on this visit
+{
+    const BYTE *const w = EnmWork(task);
+    return w && *(const int *)(w + 0x20) == t->type && (int)(EnmModeWord(task) >> 8 & 0xF) == t->variant && !(t->flags & ED_F_NOTNOW);
+}
+static const NthThing *EdeSlotIn(const NthList *l, const EdThing *t)
+{
+    int i;
+    for (i = 0; i < l->n; ++i)
+        if (l->t[i].world == g_edeStage && l->t[i].room == g_edeRoom && l->t[i].sort == EdnSortOf(t) && l->t[i].slot == EdnSlotOf(t)) return &l->t[i];
+    return NULL;
+}
+static int EdeAsBuilt(int i)                   // it was not changed since the room was built with it: what the maker says about its slot is about it
+{
+    const EdThing *const t = &g_edeThing[i];
+    const NthThing *const a = EdeSlotIn(EdeForeign(i) ? &g_edeOther : &g_edeMine, t), *b = EdeSlotIn(&g_edeTried, t);
+    if (!a) return 0;
+    if (b && !memcmp(a, b, sizeof *a)) return 1;
+    b = EdeSlotIn(NtList(), t);
+    return b && !memcmp(a, b, sizeof *a);
+}
+static const char *EdeNotMade(int i)           // why it is not in the room; NULL = it is, or nobody has asked for it yet
+{
+    const char *const why = g_edeThing[i].flags & ED_F_NEW && EdeAsBuilt(i) ? NtWhy(EdnSortOf(&g_edeThing[i]), g_edeStage, g_edeRoom, EdnSlotOf(&g_edeThing[i])) : NULL;
+    return why && why[0] ? why : NULL;
+}
+static void EdeNewBodies(void)                 // the bodies of new enemies that are in the room since "Play it" or its load; and who needs a ring
+{
+    int i, k, slot;
+    for (i = g_edeStock; i < g_edeN; ++i)      // (a pickup's body stays where it lies, as the game's own do)
+        g_edeMark[i].ring = !EdeForeign(i) && !(g_edeThing[i].kind == ED_K_PICKUP && EdeAsBuilt(i) && NtOwn(NTH_ITEM, g_edeStage, g_edeRoom, EdnSlotOf(&g_edeThing[i])));
+    for (slot = 1; slot <= NTH_SLOTS; ++slot) {
+        float p[3], turn = 0.0f;
+        i = EdeNewAt(NTH_ENEMY, slot);
+        for (k = 0; k < g_edeBodyN && g_edeBody[k].slot != slot; ++k) {}
+        if (i >= 0 && EdeForeign(i)) {         // the game has it as its pack says
+            if (k < g_edeBodyN) EdeBodyBack(k);
+            continue;
+        }
+        if (k == g_edeBodyN) EdeBodyTakeNew(slot, i);
+        if (k == g_edeBodyN) continue;
+        g_edeBody[k].thing = i;
+        if (!EdeBodyLives(&g_edeBody[k])) continue;
+        p[0] = g_edeBody[k].was[0].pos[0], p[1] = 60000.0f, p[2] = g_edeBody[k].was[0].pos[2];  // taken away, or of another kind now: not seen
+        if (i >= 0 && EdeAsKind(g_edeBody[k].task, &g_edeThing[i])) EdePlace(i, p), turn = EdeTurnOf(i), g_edeMark[i].ring = 0;
+        EdeBodyPose(g_edeBody[k].was, g_edeBody[k].n, (EdeBone *)g_edeBody[k].model, g_edeBody[k].bones, p, &turn);
     }
 }
 static void EdeBodies(void)                    // every body stands where its thing stands now; one that is back at its place is the game's again
 {
     int i, k;
     for (k = g_edeBodyN - 1; k >= 0; --k)
-        if (!EdeStands(g_edeBody[k].thing)) EdeBodyBack(k);
+        if (!g_edeBody[k].slot && !EdeStands(g_edeBody[k].thing)) EdeBodyBack(k);
     for (i = 0; i < g_edeN; ++i) {
         float p[3], turn;
         if (!EdeStands(i)) continue;
-        for (k = 0; k < g_edeBodyN && g_edeBody[k].thing != i; ++k) {}
+        for (k = 0; k < g_edeBodyN && (g_edeBody[k].slot || g_edeBody[k].thing != i); ++k) {}
         if (k == g_edeBodyN) EdeBodyTake(i);
         if (k == g_edeBodyN) continue;         // (nothing living there: the sign alone moves)
         EdePlace(i, p), turn = EdeTurnOf(i);
@@ -239,6 +322,7 @@ static void EdeBodies(void)                    // every body stands where its th
         if (EdeBodyLives(&g_edeBody[k]))
             EdeBodyPose(g_edeBody[k].was, g_edeBody[k].n, (EdeBone *)g_edeBody[k].model, g_edeBody[k].bones, p, g_edeThing[i].flags & ED_F_WALL ? NULL : &turn);
     }
+    EdeNewBodies();
 }
 
 // ---------------------------------------------------------------- after a change
@@ -251,10 +335,57 @@ static EdpRow *EdeRowAdd(int id, int text, int on)
     strncpy_s(r->name, sizeof r->name, kEdeText[text], _TRUNCATE);
     return r;
 }
+static int EdeBit(void *ctx, int sort, int world, int room, int slot)  // a slot no new thing may take: killed or taken in this save already, or another pack's
+{
+    int i;
+    (void)ctx;
+    for (i = 0; i < g_edeOther.n; ++i)
+        if (g_edeOther.t[i].sort == sort && g_edeOther.t[i].world == world && g_edeOther.t[i].room == room && g_edeOther.t[i].slot == slot) return 1;
+    return NtBitNow(g_edeId, sort, world, room, slot);
+}
+static void EdeMarkNew(int i, int pack)
+{
+    const EdThing *const t = &g_edeThing[i];
+    EdeMark *const m = &g_edeMark[i];
+    m->fresh = (unsigned char)(pack ? 2 : 1), m->changed = 0, m->group = t->group, m->move = t->why[ED_CH_MOVE] == ED_OK, m->dim = pack || (t->flags & ED_F_NOTNOW);
+}
+static void EdeTail(void)                      // the room's new things as the list of changes has them, the lines of the list, and what is chosen
+{
+    const int had = g_edeSt.sel >= g_edeStock && g_edeSt.sel < g_edeN, nWas = g_edeN;
+    const EdThing was = g_edeThing[had ? g_edeSt.sel : 0];
+    const int wasPack = had && EdeForeign(g_edeSt.sel);
+    NthThing rest[2 * NTH_SLOTS];
+    int i, k, n = 0;
+    if (!EdnNthList(&g_edeChanges, g_edeId, &g_edeMine)) g_edeMine.n = 0;  // (cannot be: every change was judged)
+    g_edeN = g_edeStock + EdListNew(g_edeMine.t, g_edeMine.n, EDE_WHERE, ED_OK, g_edeThing + g_edeStock, ED_ROOM_MAX - g_edeStock);
+    for (i = g_edeStock; i < g_edeN; ++i) EdeMarkNew(i, 0);
+    for (i = 0; i < g_edeOther.n && n < 2 * NTH_SLOTS; ++i) {              // another pack's: shown, not changed; a slot of both is the list's own ("Play it" does the same)
+        const NthThing *const o = &g_edeOther.t[i];
+        if (o->world != g_edeStage || o->room != g_edeRoom) continue;
+        for (k = 0; k < g_edeMine.n && NthCompare(&g_edeMine.t[k], o); ++k) {}
+        if (k == g_edeMine.n) rest[n++] = *o;
+    }
+    k = g_edeN, g_edeN += EdListNew(rest, n, EDE_WHERE, ED_W_PACK, g_edeThing + g_edeN, ED_ROOM_MAX - g_edeN);
+    for (i = k; i < g_edeN; ++i) EdeMarkNew(i, 1);
+    for (i = nWas; i < g_edeN; ++i) g_edeMark[i].on = g_edeMark[i].hidden = 0;  // (not projected yet)
+    EdListAdds(g_edeStage, g_edeRoom, g_edeMine.t, g_edeMine.n, EdeBit, NULL, g_edeAdd);
+    for (i = 0; i < ED_ADDS; ++i) {
+        if (g_edeAdd[i].on && NtOff()) g_edeAdd[i].on = 0, g_edeAdd[i].why = kEdeText[EDE_T_NEWOFF];
+        if (g_edeAdd[i].on && !NwHasTree2()) g_edeAdd[i].on = 0, g_edeAdd[i].why = kEdnWhy[EDN_ROOM];  // (a room without planes, 2:6: the maker finds no floor there)
+        g_edeList[i] = EDE_ADD_LINE(g_edeAdd[i].sort);
+    }
+    g_edeListN = ED_ADDS + EdeListMake(g_edeThing, g_edeN, g_edeList + ED_ADDS, (int)(sizeof g_edeList / sizeof g_edeList[0]) - ED_ADDS);
+    if (!had) return;
+    for (i = g_edeStock; i < g_edeN && !(g_edeThing[i].kind == was.kind && g_edeThing[i].n == was.n && EdeForeign(i) == wasPack); ++i) {}
+    if (i < g_edeN) { g_edeSt.sel = i; return; }
+    g_edeSt.sel = -1, g_edeSt.page = g_edeSt.focus = 0;
+    if (g_edeSt.st == EDE_CHOSEN || g_edeSt.st == EDE_PANEL) g_edeSt.st = EDE_LOOK;
+}
 static void EdeFresh(void)                     // signs, rows and bodies follow the list
 {
     int i;
-    for (i = 0; i < g_edeN; ++i) g_edeMark[i].changed = (unsigned char)EdeChanged(i);
+    EdeTail();
+    for (i = 0; i < g_edeStock; ++i) g_edeMark[i].changed = (unsigned char)EdeChanged(i);
     g_edeRows = 0;
     if (g_edeSt.sel >= 0) g_edeRows = EdpRows(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], g_edeSt.page, g_edeRow, EDE_ROWS - 4);
     if (g_edeRows < 0) g_edeRows = 0;
@@ -301,18 +432,23 @@ static int EdeOwnPack(void)                    // the pack in use is one of this
 }
 static void EdeSync(void)                      // which list the editor starts from: the own pack in use, or what is not saved yet
 {
+    int ok;
+    static NthList s_own;
     const int fresh = !g_edeInited;
-    if (fresh) EdcReset(&g_edeChanges), g_edeInited = 1, g_edeSum = 0, g_edePack[0] = 0;
+    if (fresh) EdcReset(&g_edeChanges), g_edeInited = 1, g_edeSum = 0, g_edePack[0] = 0, g_edeId = 0;
     if (EdcSum(&g_edeChanges) != g_edeSum) return;                    // changes that are not saved: they stay, whatever pack is in use
     if (EdeOwnPack()) {
         if (EdwMend(g_cuDir, g_cuActive)) g_plcKey = 0, InterlockedCompareExchange(&g_cuRescanAsk, 1, 0);  // (a crash in the middle of a save)
-        if (!strcmp(g_edePack, g_cuActive) && EdcSumOf(g_plcW, g_plcN) == g_edeSum) return;  // (as it was left: its steps can still be undone)
+        // (its new things from its own file, not from the maker's list: that one is empty when the maker is off, and a save would throw them away)
+        ok = EdwThings(g_cuDir, g_cuActive, &s_own);
+        if (ok && !strcmp(g_edePack, g_cuActive) && EdcSumOf(g_plcW, g_plcN) + EdnSumOf(&s_own) == g_edeSum) return;  // (as it was left: its steps can still be undone)
         strcpy_s(g_edePack, sizeof g_edePack, g_cuActive);
-        if (!EdcTakeIn(&g_edeChanges, EdeRd, NULL, g_plcW, g_plcN)) {
+        g_edeId = s_own.n ? s_own.id : 0;
+        if (!ok || !EdcTakeIn(&g_edeChanges, EdeRd, NULL, g_plcW, g_plcN) || !EdnTakeIn(&g_edeChanges, &s_own)) {
             Log("editor: the numbers of the pack \"%s\" could not be taken in: a save makes a new pack", g_cuActive);
-            g_edePack[0] = 0;
+            EdcReset(&g_edeChanges), g_edePack[0] = 0, g_edeId = 0;
         } else LogV("editor: goes on with the pack \"%s\": %d changes", g_edePack, EdcCount(&g_edeChanges, 0, 0));
-    } else if (g_edePack[0]) EdcReset(&g_edeChanges), g_edePack[0] = 0;  // its pack is no longer in use: a new list
+    } else if (g_edePack[0]) EdcReset(&g_edeChanges), g_edePack[0] = 0, g_edeId = 0;  // its pack is no longer in use: a new list
     g_edeSum = EdcSum(&g_edeChanges);
 }
 static int EdeOpen(void)
@@ -329,8 +465,10 @@ static int EdeOpen(void)
     if (g_edeN < 0) { MfSay(kEdeText[EDE_T_ROOM]); g_edeN = 0; return 0; }
     if (err) Log("editor: room %d:%d: its list is not complete (%d)", g_edeStage, g_edeRoom, err);
     EdeSync();
+    g_edeStock = g_edeN;
+    if (g_edePack[0] && !strcmp(g_edePack, g_cuActive)) g_edeOther.n = 0;
+    else memcpy(&g_edeOther, NtList(), sizeof g_edeOther);
     memcpy(&g_edeWas, &g_edeChanges, sizeof g_edeWas);
-    g_edeListN = EdeListMake(g_edeThing, g_edeN, g_edeList, (int)(sizeof g_edeList / sizeof g_edeList[0]));
     memset(g_edeMark, 0, sizeof g_edeMark), memset(g_edeHang, 0, sizeof g_edeHang);
     for (i = 0; i < g_edeN; ++i) {
         const EdThing *const t = &g_edeThing[i];
@@ -343,7 +481,7 @@ static int EdeOpen(void)
     memset(&wd, 0, sizeof wd);
     NwBox(&wd);
     if (wd.boxValid) g_edeCam.box = 1, memcpy(g_edeCam.lo, wd.boxMin, sizeof wd.boxMin), memcpy(g_edeCam.hi, wd.boxMax, sizeof wd.boxMax);
-    g_edeBodyN = 0, g_edeLast = 0, g_edeRed = NULL, g_edeRayAt = 0, g_edeLens.ok = 0;
+    g_edeBodyN = 0, g_edeLast = 0, g_edeNew = 0, g_edeExactOn = 0, g_edeRest = 0.0f, g_edeRed = NULL, g_edeRayAt = 0, g_edeLens.ok = 0;
     g_edeLive = g_edePress = 0, g_edeDx = g_edeDy = 0.0f, g_edeWheel = g_edeWheelRest = 0, g_edePad = g_mhIsPad;
     memset(g_edeStick, 0, sizeof g_edeStick);
     EdeKeysDead(&g_edeHeld);
@@ -377,27 +515,42 @@ static void EdePlay(void)                      // "Play it": the menu closes, th
 {
     const int n = EdcOut(&g_edeChanges, g_edeOut, EDC_WORDS);
     const int whole = g_edePack[0] && !strcmp(g_edePack, g_cuActive);  // (the list of the pack in use: what was taken out of it is out)
-    if (n < 0 || !EdyStart(g_edeOut, n, whole, g_edeStage, g_edeRoom)) {
+    static NthList s_new;
+    if (n < 0 || !EdnNthList(&g_edeChanges, g_edeId, &s_new) || !EdyStartNew(g_edeOut, n, whole, &s_new, g_edeStage, g_edeRoom)) {
         MfSay(n >= 0 && EdyWhy()[0] ? EdyWhy() : kEdeText[EDE_T_NOWAY]);
         return;
     }
+    g_edeTried = s_new;
     MfCloseSoon();
+}
+static unsigned EdeRnd(void *ctx)              // numbers nobody chose: a pack's number only has to be another one than other packs'
+{
+    struct { LARGE_INTEGER t; DWORD tick, pid, n; } x;
+    static DWORD s_n;
+    PlcU64 h;
+    (void)ctx;
+    memset(&x, 0, sizeof x);
+    QueryPerformanceCounter(&x.t), x.tick = GetTickCount(), x.pid = GetCurrentProcessId(), x.n = ++s_n;
+    h = PlcFnv(PLC_FNV0, (const unsigned char *)&x, sizeof x);
+    return (unsigned)(h ^ h >> 32);
 }
 static void EdeSave(void)                      // "Save as a pack": into the editor's own pack, or a new "My Edit n"; it is the pack in use then
 {
     const int n = EdcOut(&g_edeChanges, g_edeOut, EDC_WORDS);
     char say[256], off[CU_NAME_MAX], nm[CU_NAME_MAX + 8];
-    unsigned size;
+    unsigned size, id;
     PlcU64 mark;
     EdwResult r;
     int ok;
     if (n < 0 || (!n && !g_edePack[0])) { MfSay(kEdeText[n < 0 ? EDE_T_NOWAY : EDE_T_NOSAVE]); return; }
     if (!g_cuDir[0]) { MfSay(kEdeText[EDE_T_NOFOLDER]); return; }
     if (!PlcExe(&size, &mark)) { MfSay(kEdeText[EDE_T_NOWAY]); return; }
-    ok = EdwSave(g_cuDir, g_edePack, g_edePack[0] != 0, "", "Made with the editor in the game.", g_edeOut, n, size, mark, &r);
+    id = EdnId(g_edePack[0] ? g_edeId : 0, EdeRnd, NULL);
+    ok = EdwSave(g_cuDir, g_edePack, g_edePack[0] != 0, "", "Made with the editor in the game.", g_edeOut, n, size, mark, id, &r);
     if (!ok && g_edePack[0] && (r.code == EDW_HAND || r.code == EDW_TAKEN)) {  // changed by hand since: that pack stays as it is
         Log("editor: the pack \"%s\" is left as it is (%s): the changes go into a new one", g_edePack, r.why);
-        ok = EdwSave(g_cuDir, "", 0, "", "Made with the editor in the game.", g_edeOut, n, size, mark, &r);
+        id = EdnId(0, EdeRnd, NULL);           // (two packs with one number would share what was killed and taken)
+        ok = EdwSave(g_cuDir, "", 0, "", "Made with the editor in the game.", g_edeOut, n, size, mark, id, &r);
     }
     if (!ok) {
         Log("editor: not saved: %s", r.why);
@@ -406,11 +559,13 @@ static void EdeSave(void)                      // "Save as a pack": into the edi
     }
     strcpy_s(off, sizeof off, g_cuActive);
     strcpy_s(g_edePack, sizeof g_edePack, EdwPackName());
+    g_edeId = id, g_edeOther.n = 0;            // (another pack is off now)
     g_edeSum = EdcSum(&g_edeChanges);
     memcpy(&g_edeWas, &g_edeChanges, sizeof g_edeWas);
     g_edeSt.dirty = 0;
     Log("editor: %d changes (%d numbers) saved as the pack \"%s\"", EdcCount(&g_edeChanges, 0, 0), n, g_edePack);
     PkPacksApply(g_edePack, 1, "editor");      // read at the next frame
+    EdeFresh();
     if (!g_cuEnabled) _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVEDWAIT], g_edePack);
     else if (off[0] && strcmp(off, g_edePack)) PkPacksName(off, nm, sizeof nm), _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVEDOFF], g_edePack, nm);
     else _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVED], g_edePack);
@@ -424,7 +579,7 @@ static void EdePoll(const BYTE *in, unsigned now, int front)
     static const struct { BYTE dik, k; } kDik[] = { { 0x11, EDE_K_FWD }, { 0x1F, EDE_K_BACK }, { 0x1E, EDE_K_LEFT }, { 0x20, EDE_K_RIGHT }, { 0x12, EDE_K_UP }, { 0x10, EDE_K_DOWN },
         { 0x2A, EDE_K_FAST }, { 0x36, EDE_K_FAST }, { 0x1D, EDE_K_CTRL }, { 0x9D, EDE_K_CTRL }, { 0xC8, EDE_K_AU }, { 0xD0, EDE_K_AD }, { 0xCB, EDE_K_AL }, { 0xCD, EDE_K_AR },
         { 0xC9, EDE_K_PGUP }, { 0xD1, EDE_K_PGDN }, { 0x0F, EDE_K_TAB }, { 0x1C, EDE_K_ENTER }, { 0x9C, EDE_K_ENTER }, { 0x01, EDE_K_ESC }, { 0x3F, EDE_K_F5 } };
-    static const struct { char vk; BYTE k; } kVk[] = { { 'R', EDE_K_R }, { 'T', EDE_K_T }, { 'L', EDE_K_L }, { 'Z', EDE_K_Z }, { 'Y', EDE_K_Y }, { 'B', EDE_K_LIGHT }, { 'H', EDE_K_HOME } };  // (by their letter: Z and Y change places on some keyboards)
+    static const struct { char vk; BYTE k; } kVk[] = { { 'R', EDE_K_R }, { 'T', EDE_K_T }, { 'L', EDE_K_L }, { 'Z', EDE_K_Z }, { 'Y', EDE_K_Y }, { 'B', EDE_K_LIGHT }, { 'H', EDE_K_HOME }, { 'N', EDE_K_NEW } };  // (by their letter: Z and Y change places on some keyboards)
     static const BYTE kBtn[12] = { EDE_K_PA, EDE_K_PB, EDE_K_PX, EDE_K_PY, EDE_K_PLB, EDE_K_PRB, EDE_K_PLT, EDE_K_PRT, EDE_K_N, EDE_K_PSTART, EDE_K_PLS, EDE_K_PRS };
     static const BYTE kPov[4] = { EDE_K_PU, EDE_K_PR, EDE_K_PD, EDE_K_PL };
     EdeKeys down = 0, press;
@@ -483,6 +638,7 @@ static int EdeFloorNear(const float *p, float *y)  // under it, or a little over
 static int EdeHangs(int i)                     // it has no floor in the game either (on a wall, over a shaft): it moves at its own height, without the floor's rules
 {
     float y;
+    if (g_edeThing[i].flags & ED_F_NEW) return 0;  // (it needs a floor, always)
     if (g_edeThing[i].flags & ED_F_WALL) return 1;
     if (!g_edeHang[i] && NwHasTree2()) g_edeHang[i] = EdeFloorNear(g_edeThing[i].place, &y) ? -1 : 1;
     return g_edeHang[i] > 0;
@@ -543,6 +699,7 @@ static int EdeMoveTo(float *p, int floor)
 static int EdeTurnTo(float a)
 {
     g_edeRed = NULL;
+    if (g_edeThing[g_edeSt.sel].flags & ED_F_NEW) a = EdeTurnWhole(a, &g_edeRest);
     return EdeTake(EdcTurn(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], EdeWrap(a), g_edeLast == 2), 2);
 }
 static float EdeLiftOf(int i, const float *p)  // how high over the floor it stands now
@@ -551,9 +708,23 @@ static float EdeLiftOf(int i, const float *p)  // how high over the floor it sta
     if (EdeHangs(i) || !NwHasTree2() || (!NwFloor(NULL, p[0], p[1] - 10.0f, p[1] + 600.0f, p[2], &y) && !EdeFloorNear(p, &y))) return 0.0f;
     return p[1] - y;
 }
+static void EdeNotAdded(void)                  // the new thing in the hand was never there: every step of this hold goes, the last of them its adding, and none can be done again
+{
+    EdcList *const l = &g_edeChanges;
+    const int sort = EdnSortOf(&g_edeThing[g_edeSt.sel]), slot = EdnSlotOf(&g_edeThing[g_edeSt.sel]);
+    NthThing t;
+    while (l->at > 0 && EdnRead(l, g_edeStage, g_edeRoom, sort, slot, &t)) EdcUndo(l);
+    if (EdnRead(l, g_edeStage, g_edeRoom, sort, slot, &t)) EdnAway(l, g_edeStage, g_edeRoom, sort, slot);  // (its step fell out of the undo list)
+    else l->nSteps = l->at, l->nEnt = l->at ? l->s[l->at - 1].first + l->s[l->at - 1].n : 0;
+}
 static void EdeGoBack(void)                    // the hold ends where it began
 {
     const EdThing *const t = &g_edeThing[g_edeSt.sel];
+    if (g_edeNew) {
+        EdeNotAdded();
+        g_edeNew = 0, g_edeMoved = g_edeTurned = 0, g_edeLast = 0, g_edeRed = NULL, g_edeSt.dirty = g_edeSt.dirty0;
+        return;
+    }
     if (g_edeMoved) EdcMove(&g_edeChanges, EdeRd, NULL, EDE_WHERE, t, g_edeFrom, g_edeLast == 1);
     if (g_edeTurned) EdcTurn(&g_edeChanges, EdeRd, NULL, EDE_WHERE, t, g_edeFromTurn, g_edeLast == 2);
     memcpy(g_edeAt, g_edeFrom, sizeof g_edeAt);
@@ -562,7 +733,7 @@ static void EdeGoBack(void)                    // the hold ends where it began
 static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, sel: before this step
 {
     int moved = 0;
-    if (o->fresh) g_edeLast = 0;
+    if (o->fresh) g_edeLast = 0, g_edeExactOn = 0, g_edeRest = 0.0f;
     if (o->act & EDE_O_CANCEL) {
         const int st = g_edeSt.st, s = g_edeSt.sel;
         g_edeSt.sel = sel, EdeGoBack(), g_edeSt.sel = s, g_edeSt.st = st;
@@ -579,7 +750,7 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
         }
         memcpy(g_edeAt, g_edeFrom, sizeof g_edeAt);
         g_edeFromTurn = EdeTurnOf(g_edeSt.sel), g_edeLift = EdeLiftOf(g_edeSt.sel, g_edeFrom);
-        g_edeMoved = g_edeTurned = 0, g_edeRed = NULL;
+        g_edeMoved = g_edeTurned = 0, g_edeRed = NULL, g_edeRest = 0.0f;
         g_edeGrabX = g_edeFoot[g_edeSt.sel][0] - g_edeSt.x0, g_edeGrabY = g_edeFoot[g_edeSt.sel][1] - g_edeSt.y0;
         MhSound(0x9C48, now, 0), moved = 1;
     }
@@ -605,11 +776,12 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
         const int held = was == EDE_HELD, i = g_edeSt.sel, floor = (o->ahead != 0.0f || o->side != 0.0f) && !EdeHangs(i);
         float p[3];
         EdePlace(i, p);
+        if (!held && g_edeExactOn) memcpy(p, g_edeExact, sizeof p);
         if (!held) g_edeLift = EdeLiftOf(i, p);
         EdeAlong(g_edeCam.yaw, o, p);
         if (o->up != 0.0f) g_edeLift -= o->up;
         if (floor) p[1] -= g_edeLift;          // the floor's own height
-        if (EdeMoveTo(p, floor)) g_edeMoved = held;
+        if (EdeMoveTo(p, floor)) g_edeMoved = held, g_edeExactOn = !held && (g_edeThing[i].flags & ED_F_NEW), memcpy(g_edeExact, p, sizeof p);
         if (held) memcpy(g_edeAt, p, sizeof g_edeAt);
         else if (g_edeRed) {
             if (g_edePress & EDE_NUDGE) MfSay(g_edeRed), MhSound(0x9C44, now, 1);
@@ -620,7 +792,7 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
     if (o->act & EDE_O_TURN) {
         const float a = EdeTurnOf(g_edeSt.sel);
         const char *const red = g_edeRed;
-        if (EdeTurnTo(o->snap ? EdeTurnSnap(a, o->snap) : a + o->turn)) {
+        if (EdeTurnTo(o->snap ? EdeTurnSnap(a, o->snap) : a + g_edeRest + o->turn)) {
             g_edeTurned |= was == EDE_HELD, g_edeRed = red, moved = 1;
             if (o->snap) MhSound(0x9C40, now, 1);
         } else {
@@ -633,10 +805,40 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
             const int s = g_edeSt.sel;
             MfSay(g_edeRed), MhSound(0x9C44, now, 0);
             g_edeSt.sel = sel, EdeGoBack(), g_edeSt.sel = s;
-        } else MhSound(0x9C48, now, 0);
-        g_edeLast = 0, moved = 1;
+        } else {
+            const int w = EdeNewWarn(g_edeThing, g_edeN, sel, g_edeAt);
+            if (w) MfSay(kEdeText[w == EDE_W_DOOR ? EDE_T_NEARDOOR : EDE_T_MANY]);
+            MhSound(0x9C48, now, 0);
+        }
+        g_edeLast = 0, g_edeNew = 0, moved = 1;
     }
+    if (o->act & EDE_O_NOPUT) MfSay(g_edeRed ? g_edeRed : ""), MhSound(0x9C44, now, 0);
     if (moved) EdeFresh();
+}
+
+static void EdeAdd(int sort, unsigned now)     // a line "New ..." was chosen: it is made on the floor under the middle of the picture and is in the hand
+{
+    const EdAddLine *const a = &g_edeAdd[sort == NTH_ITEM];
+    const int dirty0 = g_edeSt.dirty;
+    float p[3], y;
+    int why, slot = 0;
+    if (!a->on) { MfSay(a->why), MhSound(0x9C44, now, 0); return; }          // (the list stays open)
+    if (EdeUnderPointer(0.5f * FxW(), 0.5f * FxH(), p)) {
+        MfSay(kEdeText[EDE_T_LOOKFLOOR]), MhSound(0x9C44, now, 0);
+        EdeRest(&g_edeSt);                     // (the list would keep the camera still)
+        return;
+    }
+    why = EdnAdd(&g_edeChanges, g_edeStage, g_edeRoom, sort, sort == NTH_ITEM ? EDN_DEF_ITEM : EDN_DEF_ENEMY, p, EdeWrap(g_edeCam.yaw + EDE_PI), EdeBit, NULL, &slot);  // (it looks at the camera)
+    if (why) { MfSay(EdcWhyOf(why)), MhSound(0x9C44, now, 0), EdeRest(&g_edeSt); return; }
+    g_edeSt.sel = -1;
+    EdeDirty(), EdeTail();
+    EdeHoldNew(&g_edeSt, EdeNewAt(sort, slot), g_edePad ? 0.5f * FxW() : g_mhIn.mx, g_edePad ? 0.5f * FxH() : g_mhIn.my, g_edePad, dirty0);
+    g_edeNew = 1, g_edeLast = 1;               // (its first move is one step with the adding)
+    memcpy(g_edeAt, p, sizeof g_edeAt), memcpy(g_edeFrom, p, sizeof g_edeFrom);
+    g_edeLift = 0.0f, g_edeGrabX = g_edeGrabY = 0.0f, g_edeMoved = g_edeTurned = 0, g_edeRest = 0.0f;
+    why = EdeFloorAt(g_edeSt.sel, p, &y);
+    g_edeRed = why ? kEdeText[why] : NULL;     // (red: it cannot be put down before it stands elsewhere)
+    MhSound(0x9C48, now, 0), EdeFresh();
 }
 
 // ---------------------------------------------------------------- the picture's measures (the drawing and the pointer use the same)
@@ -732,7 +934,7 @@ static int EdeFrame(int front)
         if (!g_edePad) in.row = EdeRowUnder(&g, in.mx, in.my, &in.rowDir);
         if (in.row == -1) in.hover = EdePick(g_edeMark, g_edeN, in.mx, in.my, (g_edePad ? 60.0f : 26.0f) * g.u);
     }
-    w.m = g_edeMark, w.n = g_edeN, w.list = g_edeList, w.nList = g_edeListN, w.nRows = g_edeRows;
+    w.m = g_edeMark, w.n = g_edeN, w.list = g_edeList, w.nList = g_edeListN, w.nRows = g_edeRows, w.red = g_edeRed != NULL;
     w.pages = g_edeSt.sel >= 0 && g_edeThing[g_edeSt.sel].group == ED_GROUP_ENEMY ? 2 : 1;
     for (i = 0; i < g_edeRows; ++i)
         if (g_edeRow[i].kind != EDP_TEXT) w.rowOk |= 1ull << i;
@@ -745,6 +947,7 @@ static int EdeFrame(int front)
         if (o.act & EDE_O_UNDO ? EdcUndo(&g_edeChanges) : EdcAgain(&g_edeChanges)) MhSound(0x9C48, now, 0), EdeDone();
         else MfSay(kEdeText[o.act & EDE_O_UNDO ? EDE_T_NOUNDO : EDE_T_NOAGAIN]), MhSound(0x9C44, now, 0);
     }
+    if (o.act & EDE_O_ADD) EdeAdd(o.sort, now);
     if (o.act & EDE_O_ROW) EdeRowDo(&o, now, &more);
     if (o.act & EDE_O_PLAY) EdePlay();
     if (o.act & EDE_O_LIGHT) g_edeLight = (g_edeLight + 1) & 3, MhSound(0x9C40, now, 1);
@@ -781,6 +984,47 @@ static void EdeSign(HstBatch *b, float x, float y, float r, int group, HstCol c)
         px[0] = x - r, py[0] = y, px[1] = x, py[1] = y - r, px[2] = x + r, py[2] = y, HstTri(b, px, py, cc);
         py[1] = y + r, HstTri(b, px, py, cc);
         break;
+    }
+}
+static void EdePlus(HstBatch *b, const HstLook *l, float x, float y, float r, int group, float a)  // the sign of a new thing: a shape, so that no filter takes it away
+{
+    const float q = 0.62f * r, w = 0.17f * r > 0.9f ? 0.17f * r : 0.9f, e = b->px;
+    const HstCol dark = HstC(l, l->shadow, 0.9f * a), c = HstC(l, l->text, a);
+    if (group == ED_GROUP_ENEMY) y -= 0.22f * r;                             // (the middle of the triangle)
+    HstRect(b, x - q - e, y - w - e, x + q + e, y + w + e, dark, dark), HstRect(b, x - w - e, y - q - e, x + w + e, y + q + e, dark, dark);
+    HstRect(b, x - q, y - w, x + q, y + w, c, c), HstRect(b, x - w, y - q, x + w, y + q, c, c);
+}
+static void EdeSeg(HstBatch *b, const HstLook *l, const float *p, const float *q, unsigned rgb, float a, int pass)
+{
+    if (!pass) HstLine(b, p[0], p[1], q[0], q[1], 3.0f, HstC(l, l->shadow, 0.8f * a), HstC(l, l->shadow, 0.8f * a));
+    else HstLine(b, p[0], p[1], q[0], q[1], b->px < 1.6f ? 1.4f : 2.0f, HstC(l, rgb, a), HstC(l, rgb, a));
+}
+static void EdeRings(HstBatch *b, const HstLook *l)  // a new thing nobody sees yet: its size on the floor, and a line with a tip where it looks. Dark under light: read under every filter
+{
+    Viewport8 vp;
+    int i, k, pass;
+    memset(&vp, 0, sizeof vp);
+    vp.w = (DWORD)FxW(), vp.h = (DWORD)FxH(), vp.maxZ = 1.0f;                // (g_spM: EdeProject has just read it)
+    for (i = g_edeStock; i < g_edeN; ++i) {
+        const EdeMark *const m = &g_edeMark[i];
+        const int red = g_edeRed && i == g_edeSt.sel && g_edeSt.st == EDE_HELD;
+        const unsigned rgb = red ? l->danger : EdeRgb(l, m->group);
+        const float a = i == g_edeSt.sel ? 1.0f : m->dim || m->hidden ? 0.45f : 0.85f, r = EdeKindSize(&g_edeThing[i]), turn = EdeTurnOf(i);
+        float p[3], w[3], s[EDE_RING + 4][2];
+        int ok[EDE_RING + 4];
+        if (!m->ring || !m->on) continue;
+        EdePlace(i, p);
+        for (k = 0; k < EDE_RING + 4; ++k) {                                 // the ring, then the line: its foot, its end and the two sides of the tip
+            if (k < EDE_RING) EdeRingAt(p, r, (float)k * 2.0f * EDE_PI / EDE_RING, w);
+            else EdeRingAt(p, k == EDE_RING ? 0.0f : k == EDE_RING + 1 ? EDE_NOSE * r : 1.25f * r, turn + (k == EDE_RING + 2 ? 0.22f : k == EDE_RING + 3 ? -0.22f : 0.0f), w);
+            ok[k] = SpProject(w, &vp, &s[k][0], &s[k][1], NULL);
+        }
+        for (pass = 0; pass < 2; ++pass) {
+            for (k = 0; k < EDE_RING; ++k)
+                if (ok[k] && ok[(k + 1) % EDE_RING]) EdeSeg(b, l, s[k], s[(k + 1) % EDE_RING], rgb, a, pass);
+            for (k = 0; k < 4; ++k)
+                if (k != 1 && ok[EDE_RING + k] && ok[EDE_RING + 1]) EdeSeg(b, l, s[EDE_RING + k], s[EDE_RING + 1], rgb, a, pass);
+        }
     }
 }
 static void EdeProject(const HstLook *l, float u)
@@ -829,11 +1073,25 @@ static void EdeChip(HstBatch *b, const HstLook *l, const HstFont *f, float x, fl
     HstPanel(b, l, HSP_TIP, x, y - 15.0f * u, x + w, y + 15.0f * u, 0.0f);
     HstText(b, l, f, x + 10.0f * u, y - HstTextMid(f, h), h, HSL_LEFT, s, rgb, 1.0f);
 }
+static int EdeNote(int i, char *s, size_t cap)  // what there is to know about a new thing: why it is not in the room, whose it is, a warning. 0 = nothing
+{
+    const char *why;
+    float p[3];
+    int w;
+    if (!(g_edeThing[i].flags & ED_F_NEW)) return 0;
+    if ((why = EdeNotMade(i)) != NULL) { _snprintf_s(s, cap, _TRUNCATE, kEdeText[EDE_T_NOTMADE], why); return 1; }
+    EdePlace(i, p);
+    w = EdeNewWarn(g_edeThing, g_edeN, i, p);
+    why = EdeForeign(i) ? kEdWhy[ED_W_PACK] : g_edeThing[i].flags & ED_F_NOTNOW ? kEdeText[EDE_T_OTHERVISIT] : w ? kEdeText[w == EDE_W_DOOR ? EDE_T_NEARDOOR : EDE_T_MANY] : "";
+    strncpy_s(s, cap, why, _TRUNCATE);
+    return s[0] != 0;
+}
 static void EdeSigns(HstBatch *b, const HstLook *l, const HstFont *f, const EdeGeo *g, int hover)
 {
     const float u = g->u;
-    char s[96], nm[16];
+    char s[160], nm[16];
     int i, pass;
+    EdeRings(b, l);
     for (pass = 0; pass < 2; ++pass)           // the hidden and the quiet ones first
         for (i = 0; i < g_edeN; ++i) {
             const EdeMark *const m = &g_edeMark[i];
@@ -842,12 +1100,13 @@ static void EdeSigns(HstBatch *b, const HstLook *l, const HstFont *f, const EdeG
             float r = (m->w > 0.0f ? 5200.0f / m->w : 9.0f) * u, a = faint ? 0.38f : 0.82f;
             if (!m->on || faint == pass) continue;
             r = r < 6.0f * u ? 6.0f * u : r > 12.0f * u ? 12.0f * u : r;
-            if (m->changed) a = faint ? 0.62f : 1.0f, r *= 1.2f;
+            if (m->changed || m->fresh) a = faint ? 0.62f : 1.0f, r *= 1.2f;
             if (sel || i == hover) a = 1.0f;
             if (m->move || sel) HstLine(b, m->x, m->y, g_edeFoot[i][0], g_edeFoot[i][1], b->px > 1.0f ? b->px : 1.0f, HstC(l, rgb, 0.7f * a), HstC(l, rgb, 0.15f * a));
             EdeSign(b, m->x, m->y, r + 2.0f * u, m->group, HstC(l, l->shadow, 0.75f * a));
             EdeSign(b, m->x, m->y, r, m->group, HstC(l, rgb, a));
-            if (m->changed) HstDisc(b, m->x, m->y, 0.34f * r, HstC(l, l->text, 1.0f), HstC(l, l->text, 1.0f));
+            if (m->fresh) EdePlus(b, l, m->x, m->y, r, m->group, a);
+            else if (m->changed) HstDisc(b, m->x, m->y, 0.34f * r, HstC(l, l->text, 1.0f), HstC(l, l->text, 1.0f));
             if (sel) HstRing(b, m->x, m->y, r + 5.0f * u, r + 7.5f * u, 0.0f, 6.2831853f, HstC(l, red ? l->danger : l->accent, 1.0f), HstC(l, red ? l->danger : l->accent, 1.0f));
             else if (i == hover) HstRing(b, m->x, m->y, r + 5.0f * u, r + 6.5f * u, 0.0f, 6.2831853f, HstC(l, l->text, 0.9f), HstC(l, l->text, 0.9f));
         }
@@ -858,6 +1117,7 @@ static void EdeSigns(HstBatch *b, const HstLook *l, const HstFont *f, const EdeG
         else strncpy_s(s, sizeof s, EdeName(i, nm), _TRUNCATE);
         EdeChip(b, l, f, g_edeMark[i].x + 18.0f * u, g_edeMark[i].y, u, s, g_edeMark[i].dim ? l->textDim : l->text);
         if (!pass && g_edeRed && g_edeSt.st == EDE_HELD) EdeChip(b, l, f, g_edeMark[i].x + 18.0f * u, g_edeMark[i].y + 34.0f * u, u, g_edeRed, l->danger);
+        else if (EdeNote(i, s, sizeof s)) EdeChip(b, l, f, g_edeMark[i].x + 18.0f * u, g_edeMark[i].y + 34.0f * u, u, s, l->warn);
     }
 }
 static void EdeWindow(HstBatch *b, const HstLook *l, const HstFont *f, const EdeGeo *g)
@@ -876,6 +1136,14 @@ static void EdeWindow(HstBatch *b, const HstLook *l, const HstFont *f, const Ede
         const int i = g->first + k;
         const float y = y0 + g->head + g->line * (float)k, cy = y + 0.5f * g->line, ty = cy - HstTextMid(f, h);
         const int on = i == (st == EDE_ASK ? g_edeSt.ask : st == EDE_LIST ? g_edeSt.item : st == EDE_PANEL ? g_edeSt.focus : -1);
+        if (st == EDE_LIST && EDE_IS_ADD(g_edeList[i])) {
+            const EdAddLine *const a = &g_edeAdd[EDE_ADD_SORT(g_edeList[i])];
+            const int group = a->sort == NTH_ITEM ? ED_GROUP_PICKUP : ED_GROUP_ENEMY;
+            HstPanel(b, l, HSP_ROW, x0 + 8.0f * u, y, x1 - 8.0f * u, y + g->line, on ? 1.0f : 0.0f);
+            EdeSign(b, x0 + 30.0f * u, cy, 9.0f * u, group, HstC(l, EdeRgb(l, group), a->on ? 1.0f : 0.45f)), EdePlus(b, l, x0 + 30.0f * u, cy, 9.0f * u, group, a->on ? 1.0f : 0.45f);
+            HstTextFit(b, l, f, x0 + 48.0f * u, ty, h, HSL_LEFT, a->name, a->on ? l->text : l->textOff, 1.0f, g->win.w - 70.0f * u);
+            continue;
+        }
         if (st == EDE_LIST && g_edeList[i] < 0) {
             HstTextFit(b, l, f, x0 + 18.0f * u, ty, 19.0f * u, HSL_LEFT, kEdeText[EDE_T_LG0 - 1 - g_edeList[i]], l->accent, 1.0f, g->win.w - 36.0f * u);
             continue;
@@ -885,6 +1153,7 @@ static void EdeWindow(HstBatch *b, const HstLook *l, const HstFont *f, const Ede
         else if (st == EDE_LIST) {
             const int t = g_edeList[i];
             EdeSign(b, x0 + 30.0f * u, cy, 7.0f * u, g_edeMark[t].group, HstC(l, EdeRgb(l, g_edeMark[t].group), g_edeMark[t].dim ? 0.45f : 1.0f));
+            if (g_edeMark[t].fresh) EdePlus(b, l, x0 + 30.0f * u, cy, 7.0f * u, g_edeMark[t].group, g_edeMark[t].dim ? 0.45f : 1.0f);
             HstTextFit(b, l, f, x0 + 48.0f * u, ty, h, HSL_LEFT, EdeName(t, nm), g_edeMark[t].dim ? l->textOff : l->text, 1.0f, g->win.w - 170.0f * u);
             if (g_edeMark[t].changed) HstTextFit(b, l, f, x1 - 18.0f * u, ty, 19.0f * u, HSL_RIGHT, kEdeText[EDE_T_CHANGED], l->accent, 1.0f, 100.0f * u);
         } else {
@@ -905,7 +1174,7 @@ static void EdeHelp(char *out, size_t cap)     // the bottom line, with the pad'
 {
     static const BYTE kBtn[5] = { 0, 1, 2, 3, 9 };
     const int fam = g_padFam > 0 && g_padFam < PADFAM_N ? g_padFam : 1;
-    const char *s = kEdeText[(g_edePad ? EDE_T_P_LOOK : EDE_T_H_LOOK) + g_edeSt.st - EDE_LOOK];
+    const char *s = kEdeText[g_edeSt.st == EDE_HELD && g_edeSt.carry ? (g_edePad ? EDE_T_P_NEW : EDE_T_H_NEW) : (g_edePad ? EDE_T_P_LOOK : EDE_T_H_LOOK) + g_edeSt.st - EDE_LOOK];
     size_t n = 0;
     for (; *s && n + 1 < cap; ++s) {
         if (s[0] == '{' && s[1] >= '0' && s[1] <= '5' && s[2] == '}') {
@@ -947,7 +1216,8 @@ static void EdeDraw(HstBatch *b, const HstLook *l, const HstFont *f, unsigned no
         }
         EdeChip(b, l, f, g.m, y0 - 22.0f * g.u, g.u, s, l->textDim);
         {   // what the last press came to; else what stands against the row in focus
-            const char *const say = g_mhSayT && (int)(g_mhSayT - now) > 0 ? g_mhSay : g_edeSt.st == EDE_PANEL && g_edeSt.focus < g_edeRows ? g_edeRow[g_edeSt.focus].why : NULL;
+            const char *const say = g_mhSayT && (int)(g_mhSayT - now) > 0 ? g_mhSay : g_edeSt.st == EDE_PANEL && g_edeSt.focus < g_edeRows ? g_edeRow[g_edeSt.focus].why :
+                g_edeSt.st == EDE_LIST && g_edeSt.item >= 0 && g_edeSt.item < g_edeListN && EDE_IS_ADD(g_edeList[g_edeSt.item]) ? g_edeAdd[EDE_ADD_SORT(g_edeList[g_edeSt.item])].why : NULL;
             if (say && say[0]) EdeChip(b, l, f, 0.5f * (g.w - HstTextW(f, say, 21.0f * g.u) - 20.0f * g.u), y0 - 22.0f * g.u, g.u, say, l->text);
         }
     }

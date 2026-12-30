@@ -355,6 +355,108 @@ static void TestExitBound(void)
           "%d lost in all against %d copies first)", stockWorse, stockMax, sumStock, sumOurs);
 }
 
+// v3.113.0: the same exit with the taken records kept and put back at the purge (recevict.inc EvAllocC, EvAtPurge, EvAfterPurge)
+static int ExitBack(Mgr *m, const char *seq, int stage, int room, int purge)
+{
+    static EvKept kept[64];
+    int i, k, cls, back = 0, nCopy = 0;
+    memset(kept, 0, sizeof kept);
+    for (k = 0; seq[k]; ++k) {
+        const int copy = seq[k] == 'C';
+        int copies, used;
+        i = EvChoose((unsigned char *)m->rec, stage, room, 1, &cls, &copies, &used);
+        if (cls != EV_CLS_FREE && cls != EV_CLS_COPY) EvKeepIt(&kept[i], (unsigned char *)&m->rec[i], cls, (unsigned *)m->kill_bits, &(m)->unk_1B90);
+        EvEvict((unsigned char *)&m->rec[i], cls, (unsigned *)m->kill_bits, &(m)->unk_1B90, stage, room);
+        if (cls != EV_CLS_FREE && cls != EV_CLS_COPY) EvKeptDone(&kept[i], &(m)->unk_1B90);
+        m->rec[i].state = 1, m->rec[i].type = 3;
+        m->rec[i].id = copy ? (int)(0x1E000000u | (unsigned)(++nCopy * 4)) : (int)(0x02000000u | (unsigned)room << 16 | (unsigned)(200 + k));
+        m->rec[i].kill_index = copy ? 0 : (short)(k + 1);
+    }
+    for (i = 0; purge && i < 64; ++i)
+        if (m->rec[i].state && EnmIsCopyId((unsigned)m->rec[i].id)) {
+            memset(&m->rec[i], 0, sizeof m->rec[i]);
+            if (kept[i].on) back += EvPutBack((unsigned char *)m->rec, i, &kept[i], (unsigned *)m->kill_bits, &(m)->unk_1B90);
+        }
+    return back;
+}
+static int SameButAge(const Mgr *a, const Mgr *b, int *bits)  // the same records, whatever slot they lie in; the ages may differ
+{
+    int i, j, n = 0, na = 0, nb = 0;
+    for (i = 0; i < 64; ++i) {
+        na += a->rec[i].state != 0, nb += b->rec[i].state != 0;
+        if (!a->rec[i].state) continue;
+        for (j = 0; j < 64; ++j) {
+            EnemyRecord x = a->rec[i], y = b->rec[j];
+            x.age = y.age = 0;
+            if (y.state && !memcmp(&x, &y, sizeof x)) break;
+        }
+        n += j < 64;
+    }
+    *bits = !memcmp(a->kill_bits, b->kill_bits, sizeof a->kill_bits) && (a)->unk_1B90 == (b)->unk_1B90;
+    return n == na && na == nb;
+}
+static void TestPutBack(void)
+{
+    static Mgr base, a, b, c;
+    char seq[80], reals[80];
+    int t, same = 0, sameBits = 0, back = 0, only = 0, onlyN = 0, n = 0, bits, cls, copies, used;
+    EvKept k;
+    for (t = 0; t < 20000; ++t) {
+        const int stage = 2 + (int)(Rnd() % 7), room = (int)(Rnd() % 30) + 31, len = 1 + (int)(Rnd() % 12), none = t % 2;
+        int i, r = 0;
+        memset(&base, 0, sizeof base);
+        (&base)->unk_1B90 = 0.25f + (float)(Rnd() % 100) * 0.0178f;  // up to over the cap of 2.0
+        for (i = 0; i < 32; ++i) base.kill_bits[i] = (int)(Rnd() & Rnd());
+        for (i = 0; i < 64; ++i) {
+            EnemyRecord *e = &base.rec[i];
+            e->state = (short)(Rnd() % 3 ? 1 : 0x0B), e->type = (short)Pick(kTypes, 10);
+            e->stage = (signed char)(Rnd() % 4 ? stage : 2 + (int)(Rnd() % 7)), e->room = (signed char)(1 + Rnd() % 30);
+            e->id = (int)((unsigned)(e->stage & 0x1F) << 24 | (unsigned)(e->room & 0xFF) << 16 | (unsigned)i);
+            e->kill_index = (short)(i + 1), e->age = 100 + i * 3;
+        }
+        for (i = 0; i < len; ++i) {
+            seq[i] = none || Rnd() % 2 ? 'C' : 'R';
+            if (seq[i] == 'R') reals[r++] = 'R';
+        }
+        seq[len] = 0, reals[r] = 0;
+        a = base, c = base;
+        back += ExitBack(&a, seq, stage, room, 1);
+        if (none) {  // only copies write: nothing at all may be different afterwards
+            ++onlyN;
+            only += SameButAge(&a, &base, &bits) && bits;
+            continue;
+        }
+        ++n;
+        b = base;
+        ExitBack(&b, reals, stage, room, 1);  // (its ids follow k: the writers' order, not their place in seq)
+        for (i = 0; i < 64; ++i) {  // the two writers' ids and kill indexes made alike
+            if (a.rec[i].state && a.rec[i].room == room) a.rec[i].id = 0, a.rec[i].kill_index = 0;
+            if (b.rec[i].state && b.rec[i].room == room) b.rec[i].id = 0, b.rec[i].kill_index = 0;
+        }
+        same += SameButAge(&a, &b, &bits), sameBits += bits;
+    }
+    printf("  put back: %d of %d exits with copies only leave all as it was; %d of %d mixed exits as without copies (kill bits and value %d); %d records put back\n",
+           only, onlyN, same, n, sameBits, back);
+    CHECK(only == onlyN && onlyN == 10000 && back > 10000, "copies alone cost no record, no kill bit and no value (%d of %d)", only, onlyN);
+    CHECK(same == n && sameBits == n, "with real writers beside them the exit ends as without copies (%d, %d of %d)", same, sameBits, n);
+    // the refusals
+    memset(&a, 0, sizeof a);
+    for (t = 0; t < 64; ++t) a.rec[t].state = 0x0B, a.rec[t].type = 3, a.rec[t].stage = 5, a.rec[t].room = 1, a.rec[t].id = 0x05010000 | t, a.rec[t].kill_index = (short)(t + 1), a.rec[t].age = 200 - t;
+    t = EvChoose((unsigned char *)a.rec, 5, 2, 1, &cls, &copies, &used);
+    b = a;
+    EvKeepIt(&k, (unsigned char *)&a.rec[t], cls, (unsigned *)a.kill_bits, &(&a)->unk_1B90);
+    EvEvict((unsigned char *)&a.rec[t], cls, (unsigned *)a.kill_bits, &(&a)->unk_1B90, 5, 2);
+    EvKeptDone(&k, &(&a)->unk_1B90);
+    CHECK(t == 0 && cls == 11 && k.word >= 0 && memcmp(a.kill_bits, b.kill_bits, sizeof a.kill_bits), "the oldest downed one goes, its kill bit is set");
+    a.rec[t].state = 1;
+    CHECK(!EvPutBack((unsigned char *)a.rec, t, &k, (unsigned *)a.kill_bits, &(&a)->unk_1B90) && k.on, "not while the slot is in use");
+    a.rec[t].state = 0, a.rec[9].id = 0x05010000;
+    CHECK(!EvPutBack((unsigned char *)a.rec, t, &k, (unsigned *)a.kill_bits, &(&a)->unk_1B90) && !a.rec[t].state, "not when that enemy has a record");
+    a.rec[9].id = 0x05010009, k.on = 1;
+    CHECK(EvPutBack((unsigned char *)a.rec, t, &k, (unsigned *)a.kill_bits, &(&a)->unk_1B90) && !memcmp(&a, &b, sizeof a), "put back: all as before the write");
+    CHECK(!EvPutBack((unsigned char *)a.rec, t, &k, (unsigned *)a.kill_bits, &(&a)->unk_1B90), "once");
+}
+
 static void TestHelpers(void)
 {
     unsigned id;
@@ -384,6 +486,7 @@ int main(void)
     TestRunoff();
     TestCopyFirst();
     TestExitBound();
+    TestPutBack();
     printf("recevict_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

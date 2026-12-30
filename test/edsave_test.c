@@ -61,6 +61,7 @@ static BOOL T_RmDir(LPCWSTR p) { return Trip(0) ? FALSE : RemoveDirectoryW(p); }
 #define EDW_Delete T_Delete
 #define EDW_RmDir T_RmDir
 #include "../src/edsave.inc"
+#include "edsave_golden.h"
 
 static int g_bad, g_checks;
 #define CHECK(x, ...) do { ++g_checks; if (!(x)) { if (++g_bad <= 40) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
@@ -460,7 +461,7 @@ static void Dir(const char *rel)
 static EdsChange g_a[2], g_b[2], g_cc[1];
 static int Save(const char *name, int add, const EdsChange *c, int n, EdwResult *r)
 {
-    return EdwSave(g_custom, name, add, "me", "a line", c, n, 100, 200, r);
+    return EdwSave(g_custom, name, add, "me", "a line", c, n, 100, 200, 0x5E1A09C3u, r);
 }
 static void Fresh(void)
 {
@@ -692,7 +693,7 @@ static void TestDisk(void)
         snprintf(lng, sizeof lng, "%s\\", g_custom);
         while (strlen(lng) < 205) strcat(lng, "d");
         CreateDirectoryA(lng, NULL);
-        CHECK(!EdwSave(lng, "A name of forty characters, about so.....x", 0, "", "", g_cc, 1, 100, 200, &r) && strstr(r.why, "too long"), "long path: %s", r.why);
+        CHECK(!EdwSave(lng, "A name of forty characters, about so.....x", 0, "", "", g_cc, 1, 100, 200, 1, &r) && strstr(r.why, "too long"), "long path: %s", r.why);
     }
     // every call fails once
     Faults("new pack", NULL, 0, g_a, 2, 0, ERROR_DISK_FULL);
@@ -711,6 +712,202 @@ static void TestDisk(void)
     g_at = 0;
 }
 
+// ---------------------------------------------------------------- v3.113.0: new enemies and pickups
+static void TestGolden(void)
+{
+    // made with v3.112.0's src\edsave_sim.h: places1, places2, pack.ini, changes.txt
+    static const PlcU64 want[4] = { 0x8D56BE8745521AB5ull, 0x7AB0D45E8196B780ull, 0x5740E142AB137D25ull, 0xD9E409CF1C8828D1ull };
+    PlcU64 sum[4];
+    int built, f;
+    GoldSums(sum, &built);
+    CHECK(built == 500, "golden lists built %d", built);
+    for (f = 0; f < 4; ++f) CHECK(sum[f] == want[f], "golden file %d: %016llX", f, sum[f]);
+}
+// the words of one new thing
+static int NewWords(EdsChange *c, int sort, int world, int room, int slot, int what, int visit, int x, int y, int z, int turn)
+{
+    const int v[EDN_NUMS] = { what, visit, x, y, z, turn };
+    int k, n = 0;
+    for (k = 0; k < EDN_NUMS; ++k)
+        if (v[k]) c[n++] = Ch(EdnVa(sort, world, room, slot, k), 4, EDS_NEW, (unsigned)v[k], 0);
+    return n;
+}
+static int Alike(const EdsText *a, const EdsText *b) { return a->len == b->len && (!a->len || !memcmp(a->b, b->b, a->len)); }
+static void Unusable(const EdsChange *c, int n, const char *what)
+{
+    EdsPack p;
+    const int why = EdsBuildNew(&p, c, n, g_exeSize, g_exeMark, "a", "", "", 7);
+    CHECK(why == EDS_BADCHANGE || why == EDS_BADNEW || why == EDS_TWICE, "%s: %d", what, why);
+    CHECK(!p.f[0].len && !p.f[EDS_F_THINGS].len && !p.f[EDS_F_LIST].len, "%s: something was kept", what);
+    if (!why) EdsFree(&p);
+}
+static void TestThings(void)
+{
+    static EdsChange c[2000], only[2000], back[EDS_CHANGES_MAX];
+    static NthList l;
+    EdsPack p, q, o;
+    EdsList list;
+    NthResult r;
+    int it, n, m, i, stock, closedW = 0, closedR = 0, why;
+    for (i = 0; i < EDS_KINDS; ++i) CHECK(kEdsKind[i] && kEdsWords[i], "kind %d has words", i);
+    for (i = 1; i < EDS_N; ++i) CHECK(kEdsWhy[i] && strlen(kEdsWhy[i]) > 10, "reason %d", i);
+    CHECK(!strcmp(kEdsKind[EDS_NEW], "new"), "the kind word");
+    // old and new together: the old files are what they are without the new
+    for (it = 0; it < 300; ++it) {
+        stock = it % 3 == 0 ? 0 : 1 + (int)Rnd(30);
+        for (i = 0, n = 0; i < stock; ++i) {
+            EdsChange e = i % 2 ? Real(g_words[i * 37 + (int)Rnd(20)]) : Ch(0x5B8D80u + 4u * (unsigned)i, 4, EDS_STAT, Rnd(100000), 1);
+            if (it % 5 == 1) { if (!(i % 2)) continue; }  // (places only: no second file)
+            c[n++] = e;
+        }
+        m = n;
+        for (i = 0; i < 1 + (int)Rnd(5); ++i) {
+            n += NewWords(c + n, NTH_ENEMY, 2, 6, i + 1, EDN_WHAT_OF(10, 0), (int)Rnd(3), (int)Rnd(9000) - 4000, -1250, 0, (int)Rnd(360));
+            if (Rnd(2)) n += NewWords(c + n, NTH_ITEM, 7, 1, i + 1, 9, 0, 0, 0, (int)Rnd(100), 0);
+        }
+        why = EdsBuildNew(&p, c, n, g_exeSize, g_exeMark, "Test", "me", "a line", 0x5E1A09C3u);
+        CHECK(!why, "it %d: build %d", it, why);
+        if (why) continue;
+        CHECK(!EdsBuild(&q, c, m, g_exeSize, g_exeMark, "Test", "me", "a line"), "it %d: the old ones build", it);
+        CHECK(Alike(&p.f[0], &q.f[0]) && Alike(&p.f[1], &q.f[1]) && Alike(&p.f[2], &q.f[2]), "it %d: files 1, 2 or pack.ini differ (%u %u)", it, p.f[1].len, q.f[1].len);
+        CHECK(p.n1 == q.n1 && p.n2 == q.n2 && p.nNew == n - m && !q.nNew && !q.f[EDS_F_THINGS].len, "it %d: counts %d %d %d", it, p.n1, p.n2, p.nNew);
+        CHECK(NthRead(p.f[EDS_F_THINGS].b, p.f[EDS_F_THINGS].len, &l, &r) && l.id == 0x5E1A09C3u, "it %d: the things file: %s", it, kNthWhy[r.why]);
+        for (i = 0; i < l.n; ++i) {
+            int k, num;
+            for (num = 0; num < EDN_NUMS; ++num) {
+                const unsigned va = EdnVa(l.t[i].sort, l.t[i].world, l.t[i].room, l.t[i].slot, num), v = EdnValue(&l.t[i], num);
+                for (k = m; k < n && c[k].va != va; ++k) {}
+                CHECK(v ? k < n && !memcmp(c[k].now, &v, 4) : k == n, "it %d: thing %d number %d", it, i, num);
+            }
+        }
+        why = EdsReadList(p.f[EDS_F_LIST].b, p.f[EDS_F_LIST].len, g_exeSize, g_exeMark, back, EDS_CHANGES_MAX, &list);
+        CHECK(!why && list.n == n, "it %d: list %d n %d/%d", it, why, list.n, n);
+        for (i = 0; i < n && !why; ++i)
+            CHECK(back[i].va == c[i].va && back[i].kind == c[i].kind && back[i].len == c[i].len && !memcmp(back[i].now, c[i].now, 4) && !memcmp(back[i].old, c[i].old, 4), "it %d: change %d", it, i);
+        CHECK(list.rec[EDS_R_THINGS].has && list.rec[EDS_R_THINGS].size == p.f[EDS_F_THINGS].len &&
+              list.rec[EDS_R_THINGS].sum == PlcFnv(PLC_FNV0, p.f[EDS_F_THINGS].b, p.f[EDS_F_THINGS].len), "it %d: the record", it);
+        CHECK(!EdsBuildNew(&o, back, list.n, g_exeSize, g_exeMark, "Test", "me", "a line", l.id), "it %d: again", it);
+        for (i = 0; i < EDS_ALL; ++i) CHECK(Alike(&p.f[i], &o.f[i]), "it %d: written again file %d differs", it, i);
+        EdsFree(&p), EdsFree(&q), EdsFree(&o);
+    }
+    // no new things: no record of a third file
+    n = 0, c[n++] = Ch(0x5B8D80u, 4, EDS_STAT, 5, 1);
+    CHECK(!EdsBuildNew(&p, c, n, g_exeSize, g_exeMark, "a", "", "", 9) && !p.f[EDS_F_THINGS].len && !strstr((char *)p.f[EDS_F_LIST].b, "things"), "no things");
+    CHECK(!EdsReadList(p.f[EDS_F_LIST].b, p.f[EDS_F_LIST].len, 0, 0, NULL, 0, &list) && !list.rec[EDS_R_THINGS].has, "no record");
+    EdsFree(&p);
+    CHECK(EdsRecOf(EDS_F_THINGS) == EDS_R_THINGS && EdsRecOf(EDS_F_PACKINI) == 2 && !strcmp(kEdsRec[EDS_R_THINGS], "things"), "records");
+    // only new things: the first file is as for nothing, no second
+    n = NewWords(only, NTH_ITEM, 2, 6, 1, 9, 0, 1, 2, 3, 4);
+    CHECK(!EdsBuildNew(&p, only, n, g_exeSize, g_exeMark, "a", "", "", 9) && !EdsBuild(&q, only, 0, g_exeSize, g_exeMark, "a", "", ""), "only new");
+    CHECK(Alike(&p.f[0], &q.f[0]) && !p.f[1].len && p.f[EDS_F_THINGS].len && strstr((char *)p.f[EDS_F_LIST].b, " new "), "only new: files");
+    CHECK(!strstr((char *)p.f[EDS_F_LIST].b, "file places2"), "no second file named");
+    EdsFree(&p), EdsFree(&q);
+    CHECK(EdsBuild(&p, only, n, g_exeSize, g_exeMark, "a", "", "") == EDS_BADNEW && !p.f[0].len, "without an id");
+    CHECK(EdsBuildNew(&p, only, n, g_exeSize, g_exeMark, "a", "", "", 0) == EDS_BADNEW, "id 0");
+    // what cannot be saved
+    memcpy(c, only, n * sizeof *c), c[0].va = 0x5B8D80u;
+    Unusable(c, n, "a new word at a game address");
+    memcpy(c, only, n * sizeof *c), c[0].kind = EDS_STAT;
+    Unusable(c, n, "another kind at an invented address");
+    memcpy(c, only, n * sizeof *c), c[0].len = 2;
+    Unusable(c, n, "two bytes");
+    memcpy(c, only, n * sizeof *c), c[n] = c[n - 1], c[n].va += 1u << 18;
+    Unusable(c, n + 1, "a bit between the fields");
+    memcpy(c, only, n * sizeof *c), c[n] = c[n - 1], c[n].va = EdnVa(NTH_ITEM, 2, 6, 1, 6);
+    Unusable(c, n + 1, "number 6");
+    memcpy(c, only, n * sizeof *c), c[0].va = EdnVa(NTH_ITEM, 2, 6, 9, 0);
+    Unusable(c, n, "slot 9");
+    memcpy(c, only, n * sizeof *c);
+    Unusable(c + 1, n - 1, "no 'what'");
+    c[n] = c[0];
+    Unusable(c, n + 1, "one word twice");
+    n = NewWords(c, NTH_ITEM, 2, 6, 1, 6, 0, 1, 2, 3, 4);
+    Unusable(c, n, "item 6");
+    n = NewWords(c, NTH_ITEM, 2, 6, 1, 0x109, 0, 1, 2, 3, 4);
+    Unusable(c, n, "item too big for its field");
+    n = NewWords(c, NTH_ENEMY, 2, 6, 1, 0x10A00, 0, 1, 2, 3, 4);
+    Unusable(c, n, "kind too big");
+    n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_DEF_ENEMY, 0x100, 1, 2, 3, 4);
+    Unusable(c, n, "visit too big");
+    n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_DEF_ENEMY, 0, 1, 2, 3, 360);
+    Unusable(c, n, "turn 360");
+    n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_DEF_ENEMY, 0, 100001, 2, 3, 4);
+    Unusable(c, n, "outside");
+    for (i = 1; i < NTH_ROOMS && !closedR; ++i)
+        for (it = 2; it <= 8 && !closedR; ++it)
+            if (NthRoomOk(it, i, 0) && !NthEnemyRoomOk(it, i, 0)) closedW = it, closedR = i;
+    n = NewWords(c, NTH_ENEMY, closedW, closedR, 1, EDN_DEF_ENEMY, 0, 1, 2, 3, 4);
+    Unusable(c, n, "a closed room");
+    // the list's reader: every byte of a list with new things counts
+    n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_DEF_ENEMY, 1, -5, 2, 3, 4);
+    CHECK(!EdsBuildNew(&p, c, n, 1, 2, "a", "", "", 0xABCDu), "build");
+    for (i = 10; i < (int)p.f[EDS_F_LIST].len; ++i) {
+        const unsigned char was = p.f[EDS_F_LIST].b[i];
+        p.f[EDS_F_LIST].b[i] ^= 1;
+        CHECK(EdsReadList(p.f[EDS_F_LIST].b, p.f[EDS_F_LIST].len, 1, 2, NULL, 0, &list), "byte %d turned still reads", i);
+        p.f[EDS_F_LIST].b[i] = was;
+    }
+    CHECK(EdnIdOfFile(p.f[EDS_F_THINGS].b, p.f[EDS_F_THINGS].len) == 0xABCDu && !EdnIdOfFile(p.f[EDS_F_THINGS].b, p.f[EDS_F_THINGS].len - 1), "the id of the file");
+    EdsFree(&p);
+}
+
+// v3.113.0: the third file on the disk: it comes, goes, changes, and the game dies at every call of that
+static void TestThingsDisk(void)
+{
+    static EdsChange x[40], y[40], z[40];
+    static NthList l;
+    EdwResult r;
+    char *s, *s2, p[MAX_PATH];
+    int nx = 0, ny = 0, nz = 0;
+    g_a[0] = Ch(PLC_LO, 4, EDS_PLACE, 1, 2), g_a[1] = Ch(0x5B8D80, 4, EDS_STAT, 3, 4), g_cc[0] = Ch(PLC_LO, 4, EDS_PLACE, 9, 2);
+    x[nx++] = g_a[0], x[nx++] = g_a[1], nx += NewWords(x + nx, NTH_ENEMY, 2, 4, 1, EDN_DEF_ENEMY, 0, 5, 6, 7, 8), nx += NewWords(x + nx, NTH_ITEM, 2, 4, 1, 9, 1, 5, 6, 7, 8);
+    y[ny++] = g_cc[0], ny += NewWords(y + ny, NTH_ENEMY, 2, 4, 1, EDN_DEF_ENEMY, 0, 5, 6, 70, 8);
+    nz = NewWords(z, NTH_ITEM, 7, 1, 2, 10, 0, 1, 2, 3, 4);
+    Fresh();
+    CHECK(Save("P", 0, x, nx, &r) && Has("P\\places\\new.things.txt") && Has("P\\places\\2 more.patch.txt"), "new, with things: %s", r.why);
+    CHECK(EdwThings(g_custom, "P", &l) && l.n == 2 && l.id == 0x5E1A09C3u && l.t[0].z == 7 && l.t[1].item == 9 && l.t[1].visit == 1, "read again: %d", l.n);
+    CHECK(Save("P", 1, y, ny, &r) && EdwThings(g_custom, "P", &l) && l.n == 1 && l.t[0].z == 70, "changed: %s", r.why);
+    CHECK(Save("P", 1, g_cc, 1, &r) && !Has("P\\places\\new.things.txt"), "it goes with the last thing: %s", r.why);
+    CHECK(EdwThings(g_custom, "P", &l) && !l.n, "none is no fault");
+    s = Snap();
+    CHECK(!strstr(s, "edold") && !strstr(s, "edtmp") && !strstr(s, "file things"), "something of it is left: %s", s);
+    free(s);
+    CHECK(Save("P", 1, z, nz, &r) && EdwThings(g_custom, "P", &l) && l.n == 1 && l.t[0].world == 7, "only things: %s", r.why);
+    // by hand: nothing is written
+    Put("P\\places\\new.things.txt", "sh4things 1\nid 00000001\nmine\n");
+    CHECK(!EdwThings(g_custom, "P", &l) && !l.n, "a damaged one is no list");
+    s = Snap();
+    CHECK(!Save("P", 1, x, nx, &r) && r.code == EDW_HAND, "edited, things wanted: %d %s", r.code, r.why);
+    CHECK(!Save("P", 1, g_cc, 1, &r) && r.code == EDW_HAND, "edited, none wanted: %d %s", r.code, r.why);
+    s2 = Snap();
+    CHECK(!strcmp(s, s2), "an edited things file: nothing changed");
+    free(s), free(s2);
+    Fresh();
+    Save("P", 0, g_a, 2, &r), Put("P\\places\\new.things.txt", "somebody's\n");
+    s = Snap();
+    CHECK(!Save("P", 1, g_a, 2, &r) && r.code == EDW_HAND && !Save("P", 1, x, nx, &r) && r.code == EDW_HAND, "a things file the editor did not write: %s", r.why);
+    s2 = Snap();
+    CHECK(!strcmp(s, s2), "it stays");
+    free(s), free(s2);
+    Fresh();
+    Save("P", 0, x, nx, &r), snprintf(p, sizeof p, "%s\\P\\places\\new.things.txt", g_custom), SetFileAttributesA(p, FILE_ATTRIBUTE_READONLY);
+    s = Snap();
+    CHECK(!Save("P", 1, y, ny, &r) && strstr(r.why, "read-only"), "read-only: %s", r.why);
+    s2 = Snap();
+    CHECK(!strcmp(s, s2), "read-only: nothing changed");
+    free(s), free(s2);
+    Fresh();
+    CHECK(!EdwSave(g_custom, "P", 0, "", "", x, nx, 100, 200, 0, &r) && !Has("P"), "without a number for the pack");
+    Faults("new pack with things", NULL, 0, x, nx, 0, ERROR_DISK_FULL);
+    Faults("things come", g_cc, 1, x, nx, 0, ERROR_ACCESS_DENIED);
+    Faults("things go", x, nx, g_cc, 1, 0, ERROR_ACCESS_DENIED);
+    Faults("things change", x, nx, y, ny, 1, ERROR_DISK_FULL);
+    Crashes("things come", g_cc, 1, x, nx);
+    Crashes("things go", x, nx, g_cc, 1);
+    Crashes("things change", x, nx, y, ny);
+    Fresh();
+}
+
 int main(int argc, char **argv)
 {
     if (!LoadExe(argc > 1 ? argv[1] : "sh4.exe")) {
@@ -720,11 +917,16 @@ int main(int argc, char **argv)
     GetFullPathNameA("out\\edsave_scratch", sizeof g_root, g_root, NULL);
     CreateDirectoryA(g_root, NULL);
     snprintf(g_custom, sizeof g_custom, "%s\\custom", g_root);
+#ifndef THINGS_DISK_ONLY  // (scratch\\n3b\\mutate.py)
     TestLists();
     TestLimits();
     TestRefused();
     TestNames();
     TestDisk();
+    TestGolden();
+    TestThings();
+#endif
+    TestThingsDisk();
     Wipe(g_root);
     RemoveDirectoryA(g_root);
     printf("edsave_test: %d checks, %d failed\n", g_checks, g_bad);

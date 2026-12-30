@@ -13,10 +13,19 @@
 // - A save meanwhile (also the game's own checkpoint at a room's entry) is made over the block as it would be without the
 //   trial (EdySaveBegin / EdySaveEnd). Without those hooks no trial starts.
 // - No trial: one int test at a room load, a save, a load and where E3 calls EdyTick.
+// - v3.113.0 New things: the trial's list stands in newthings.inc from EdyStartNew to the end of the trial (NtTrialSet / NtTrialEnd). The 16 save
+//   bits of its room (edplay_sim.h EdyTook) go and come with the enemies' records: kept and cleared in EdyRoomLoad, put back at the end, and once
+//   more at the next room load, for what was made for the trial stands here until then. The game loads its "taken" bits BEFORE the enemies'
+//   block (save_record.c SaveSnapshotApply): in EdyLoad they are the loaded game's already and are not touched. A save copies them after the
+//   enemies' block: out in EdySaveBegin, back in EdySaveTaken (pickpool.inc PpSave) or at the next tick.
+//   No new things in the editor's list and in the pack's: nothing of this runs.
 #include "edplay_sim.h"
 #define EDY_MGR ((unsigned char *)0xFCF010)              // gEnemyManager.kill_bits
 #define EDY_MGR_STAGE (*(volatile int *)0xFD0BA4)        // -1 after a session's reset 0x463950, -2 after a load 0x464740, else the last room's stage
 #define EDY_I(va) (*(volatile int *)(va))
+#ifndef EDY_TOOK
+#define EDY_TOOK ((unsigned char *)(ULONG_PTR)NTH_BLOCK_VA)  // gPickupTaken
+#endif
 #define EDY_WAIT_MS 5000                                 // for the moment the room may be asked for
 #define EDY_COME_MS 30000                                // for the room
 #ifndef EDY_TEST  // (test\edplay_test.c has its own game)
@@ -54,14 +63,18 @@ static McPlace g_edyAt;
 static struct { PlcMap *map; PlcWord *w; int n; } g_edyPack;
 static EdyRoomT g_edyObj;                                // the room's script
 static unsigned char g_edyWas[EDY_PART], g_edyLive[EDY_PART];
+static NthList g_edyNew;                                 // the trial's new things, before NtTrialSet takes them
+static int g_edyNt;                                      // 1 = this trial has a word about new things: their bits come and go with its room
+static EdyTook g_edyTook;
 static volatile LONG g_edyLogQ;
 #define EDY_LOG(...) do { if (LogQuota(&g_edyLogQ, 200)) Log(__VA_ARGS__); } while (0)
 
-enum { EDW_ONE, EDW_302, EDW_PLAYAS, EDW_MOMENT, EDW_EMPTY, EDW_GUARD, EDW_MEM, EDW_REFUSED, EDW_WRITE, EDW_LISTS, EDW_COPY };
+enum { EDW_ONE, EDW_302, EDW_PLAYAS, EDW_MOMENT, EDW_EMPTY, EDW_GUARD, EDW_MEM, EDW_REFUSED, EDW_WRITE, EDW_LISTS, EDW_COPY, EDW_NEWOFF };
 static const char *const kEdyWhy[] = {
     "Your changes are in the game already.", "Not in Room 302.", "Not while you play as an enemy.", "Not here, or not at this moment.",
     "There is nothing to try yet.", "Not in this game: a save could not be kept clean.", "There is not enough memory.", "The game would not take one of these changes.",
-    "The changes could not be written.", "Not with this game file: its room lists are different.", "Your save could not be copied first." };
+    "The changes could not be written.", "Not with this game file: its room lists are different.", "Your save could not be copied first.",
+    "New enemies and pickups are off after an error." };
 static const char kEdyIn[] = "Your changes are in. What you pick up now stays picked up.", kEdyNo[] = "Not right now";
 static const char *g_edyWhy;
 static const char *EdyWhy(void) { return g_edyWhy ? g_edyWhy : ""; }  // why the last EdyStart was not started
@@ -166,6 +179,7 @@ static void EdyTabEnd(const char *why)
 {
     if (!g_edyTab) return;
     g_edyTab = EDY_NONE;
+    if (g_edyNt) g_edyNt = 0, NtTrialEnd();
     if (g_rzStack.depth > 0) g_edyLate = 1;  // (the Randomizer's words stand over them: the next tick)
     else EdyTablesOut();
     EDY_LOG("places: the trial has ended (%s): %s", why, g_edyLate ? "its numbers go when the room is built" : g_plcN ? "the pack's numbers stand again" : "the game's own numbers stand again");
@@ -175,12 +189,20 @@ static void EdyTabEnd(const char *why)
 static void EdyStopC(const char *why)
 {
     EdyTabEnd(why);
-    if (g_edyRec && EDY_MGR_STAGE < 0) g_edyRec = 0;                 // another game's block: nothing of ours is in it
+    if (EDY_MGR_STAGE < 0) g_edyRec = g_edyTook.on = 0;              // another game's blocks: nothing of ours is in them
+    if (g_edyTook.on) EdyTookBack(EDY_TOOK, &g_edyTook);
     if (g_edyRec) EdyBitsBack(EDY_MGR, g_edyWas, &g_edyObj);         // (the records: at the next room load)
 }
 static void EdyFault(const char *where, unsigned long code)  // what is ours goes back piece by piece, then no trial any more
 {
     LogAnomaly("places", "the editor's trial faulted (%s, code %08lX): it ends", where, code);
+    if (g_edyNt) g_edyNt = 0, NtTrialEnd();
+    __try {
+        if (EDY_MGR_STAGE < 0) g_edyTook.on = 0;
+        if (g_edyTook.on) EdyTookBack(EDY_TOOK, &g_edyTook);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_edyTook.on = 0;
+    }
     __try {
         if (g_edyTab || g_edyLate) g_edyTab = EDY_NONE, EdyTablesOut();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -214,10 +236,11 @@ static void EdyRoomLoadC(int room)
     const int stage = EDY_I(0xFD5A90);
     int raised = 0, n, lost;
     if (EDY_MGR_STAGE < 0) {  // a new game or a load since: the block is not the one we took from
-        g_edyRec = 0;
+        g_edyRec = g_edyTook.on = 0;
         EdyTabEnd("another game");
         return;
     }
+    if (g_edyTook.on) EdyTookBack(EDY_TOOK, &g_edyTook), g_edyTook.on = 0;  // (first: before newthings.inc and the room's script ask them)
     if (g_edyRec) {
         g_edyRec = 0;
         lost = EdyBack(EDY_MGR, g_edyWas, &g_edyObj, 0);
@@ -234,6 +257,7 @@ static void EdyRoomLoadC(int room)
     memcpy(g_edyWas, EDY_MGR, EDY_PART);
     g_edyRec = 1, g_edyTab = EDY_IN, g_edyPut = 0;
     n = EdyOut(EDY_MGR, &g_edyObj, &raised);
+    if (g_edyNt) EdyTookIn(EDY_TOOK, &g_edyTook, stage, room);
     EDY_LOG("places: room %d:%d is built for the trial: %d enemy record(s) set aside, %d killed enemy(ies) stand up for it", stage, room, n, raised);
 }
 static void EdyRoomLoad(int room)
@@ -242,22 +266,24 @@ static void EdyRoomLoad(int room)
         EdyRoomLoadC(room);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         EdyFault("room load", GetExceptionCode());
+        g_edyTook.on = 0;  // (put back; the room is built without the trial: what is set from here on is the game's)
     }
     EdyFlag();
 }
-static void EdyLoad(void)  // a save is about to replace the whole block
+static void EdyLoad(void)  // a save is about to replace the whole block; the "taken" bits are the save's already
 {
-    g_edyRec = 0;
+    g_edyRec = g_edyTook.on = 0;
     EdyStop("a game is loaded");
     EdyFlag();
 }
 static void EdyEnd(void)
 {
     __try {
+        if (g_edyTook.on && EDY_MGR_STAGE >= 0) EdyTookBack(EDY_TOOK, &g_edyTook);
         if (g_edyRec && EDY_MGR_STAGE >= 0) EdyBack(EDY_MGR, g_edyWas, &g_edyObj, 1);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
-    g_edyRec = 0;  // (the numbers: PlcEnd takes the list in force back to the game's own)
+    g_edyRec = g_edyTook.on = 0;  // (the numbers: PlcEnd takes the list in force back to the game's own)
 }
 
 // ---------------------------------------------------------------- a save
@@ -265,6 +291,7 @@ static int g_edySaving;
 static int EdySaveBegin(void)
 {
     if (!g_edyRec || EDY_MGR_STAGE < 0) return 0;
+    if (g_edyTook.on) EdyTookSave(EDY_TOOK, &g_edyTook);
     memcpy(g_edyLive, EDY_MGR, EDY_PART);
     g_edySaving = 1;
     EdyBack(EDY_MGR, g_edyWas, &g_edyObj, 1);
@@ -276,6 +303,10 @@ static void EdySaveEnd(void)
     memcpy(EDY_MGR, g_edyLive, EDY_PART);
     EDY_LOG("places: a save during the trial: it holds room %d:%d as before the trial", g_edyObj.stage, g_edyObj.room);
 }
+static void EdySaveTaken(void)
+{
+    if (g_edyTook.on && EDY_MGR_STAGE >= 0) EdyTookAgain(EDY_TOOK, &g_edyTook);
+}
 static int EdySaveSkip(const unsigned char *task, int type)
 {
     return g_edySaving && task && EdySkip(g_edyWas, &g_edyObj, EdyTaskId(task), type, EdyTaskState(task));
@@ -283,15 +314,11 @@ static int EdySaveSkip(const unsigned char *task, int type)
 
 // ---------------------------------------------------------------- the way in
 // whole 1 = c is all that shall stand (the list of the active pack itself, changed); 0 = it is laid over the active pack's numbers
-static int EdyStart(const EdsChange *c, int n, int whole, int stage, int room)
+// c: no invented words are in it. nt 1 = g_edyNew is the trial's list of new things
+static int EdyGo(const EdsChange *c, int n, int whole, int nt, int stage, int room)
 {
     EdyNew o;
-    const char *no;
     int w, pack;
-    g_edyWhy = NULL;
-    if (EdyWhyNot(&no)) return g_edyWhy = no, 0;
-    if (stage != EDY_I(0xFD5A90) || room != EDY_I(0xFD5A94)) return g_edyWhy = kEdyWhy[EDW_MOMENT], 0;
-    if (!c || n < 0 || (!n && !(whole && g_plcN))) return g_edyWhy = kEdyWhy[EDW_EMPTY], 0;
     if (!McSaveCopyOnce()) return g_edyWhy = kEdyWhy[EDW_COPY], 0;
     __try {
         w = EdyJudge(c, n, whole, &o);
@@ -301,6 +328,7 @@ static int EdyStart(const EdsChange *c, int n, int whole, int stage, int room)
             g_edyTab = EDY_ASKED;
             if (!EdyTablesIn(&o)) g_edyTab = EDY_NONE, w = EDW_WRITE;
             else {
+                g_edyNt = nt && NtTrialSet(&g_edyNew);
                 g_edyGo = 0, g_edyT0 = GetTickCount();
                 EDY_LOG("places: the editor's trial in room %d:%d: %d change(s) %s %d number(s) of the active pack, as one list: %d number(s) of %d thing(s); "
                         "the room is loaded again", stage, room, n, whole ? "in place of" : "over", pack, o.n, o.things);
@@ -314,10 +342,44 @@ static int EdyStart(const EdsChange *c, int n, int whole, int stage, int room)
     if (w >= 0) g_edyWhy = kEdyWhy[w];
     return w < 0;
 }
+// see edplay_fwd.h
+static int EdyStartNew(const EdsChange *c, int n, int whole, const NthList *things, int stage, int room)
+{
+    const NthList *const pack = NtList();  // (EdyWhyNot: no trial runs, so it is the pack's)
+    const char *no;
+    EdsChange *m;
+    int k, nt, w = -1, lost = 0, ok = 0;
+    g_edyWhy = NULL;
+    if (EdyWhyNot(&no)) return g_edyWhy = no, 0;
+    if (stage != EDY_I(0xFD5A90) || room != EDY_I(0xFD5A94)) return g_edyWhy = kEdyWhy[EDW_MOMENT], 0;
+    if (!c || n < 0) return g_edyWhy = kEdyWhy[EDW_EMPTY], 0;
+    if ((m = (EdsChange *)malloc((n + 1) * sizeof *m)) == NULL) return g_edyWhy = kEdyWhy[EDW_MEM], 0;
+    k = EdyCut(c, n, m);
+    nt = things && (things->n || pack->n);
+    if (k < n && !(things && things->n)) {
+        EDY_LOG("places: the editor's changes were not tried: %d word(s) of new things came without their list", n - k);
+        w = EDW_REFUSED;
+    } else if (nt && !EdyThings(pack, things, whole, stage, room, &g_edyNew, &lost)) {
+        EDY_LOG("places: the editor's changes were not tried: one of the new things is not good, or two have the same slot");
+        w = EDW_REFUSED;
+    } else if (!k && !(whole && g_plcN) && !(nt && (things->n || whole))) w = EDW_EMPTY;
+    else if (nt && NtOff()) {
+        if (!k && !(whole && g_plcN)) w = EDW_NEWOFF;
+        else EDY_LOG("places: new things are off for this session: the trial has none");  // (the other changes can be tried all the same)
+        nt = 0;
+    }
+    if (w >= 0) g_edyWhy = kEdyWhy[w];
+    else ok = EdyGo(m, k, whole, nt, stage, room);
+    free(m);
+    if (ok && nt) EDY_LOG("places: the trial's list has %d new thing(s)%s", g_edyNew.n, lost ? "; of the pack's in this room some give way: the editor's have the same slot" : "");
+    return ok;
+}
+static int EdyStart(const EdsChange *c, int n, int whole, int stage, int room) { return EdyStartNew(c, n, whole, NULL, stage, room); }
 static void EdyTickC(void)
 {
     const unsigned long now = GetTickCount();
     const int mode = EDY_I(0x1236D4C);
+    if (g_edyTook.on) EdySaveTaken();  // (a save without PpSave: the game's own pool)
     if (g_edyLate && !(g_rzStack.depth > 0)) EdyTablesOut();
     if (!g_edyTab) return;
     if (mode >= 1 && mode <= 3) { EdyStopC("the title"); return; }

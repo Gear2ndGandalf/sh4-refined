@@ -153,6 +153,7 @@ static void __cdecl PpSave(void *dst)
 {
     static PpView v[PP_REC_MAX];  // game thread only
     int plan[PP_STOCK_N], act = 0, kept, game, swords, ours, freeN;
+    if (g_edy) EdySaveTaken();  // v3.113.0: the "taken" bits are copied: the editor's trial has its own again (edplay.inc)
     PpViews(v, g_ppBuf, g_ppRecN);
     kept = PpSavePlan(v, g_ppRecN, plan, &act);
     PpSaveApply((BYTE *)dst, g_ppBuf, plan);

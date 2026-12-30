@@ -1,0 +1,48 @@
+"""v3.113.0 NEW THINGS: takes the real places of src\\enemies.inc that call or leave out a pack's new enemies into test\\out\\newthings_slice.inc,
+for test\\newthings_host_test.c, and looks at the one-line calls in the other modules."""
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+def src(n): return open(os.path.join(HERE, '..', 'src', n), encoding='utf-8').read().replace('\r\n', '\n')
+def fn(s, head):
+    assert s.count(head) == 1, head
+    i = s.index(head); return s[i:s.index('\n}\n', i) + 3]
+def line(s, part):
+    l = [x for x in s.split('\n') if part in x]
+    assert len(l) == 1, (part, len(l))
+    return l[0] + '\n'
+en = src('enemies.inc')
+f = fn(en, 'static void EnmCopyRecordGone(const BYTE *r)\n')
+out = [f[:f.index('    // v3.31 EN331')] + '    ++g_kept;\n}\n', fn(en, 'static int EnmPurgeCopyRecords(void)'), fn(en, 'static void EnmDeadScan(void)\n')]
+# Follow: the walk's head, up to where it knows a copy
+f = fn(en, 'static void EnmTakePursuers(const float *pp)\n{')
+a, b = f.index('    while ((t = ENM_NEXT(t))'), f.index('        copy = EnmIsCopyId(id);')
+out.append('static void SlFollowSees(void)\n{\n    const BYTE *t = NULL;\n    int n = 0, guard = 0;\n' + f[a:b].replace('unsigned id, mw;', 'unsigned id;').replace('int type, variant, gkind, copy, why, cls, pur, how, fresh = 0;', 'int type;')
+           .replace('float d2, dy, ago = 0.0f;', '').replace('int lost = 0;', '').replace('const float *q = (const float *)w;', '') + '        FollowSees(id, type);\n    }\n}\n')
+# Enemies Return
+f = fn(en, 'static void EnmReviveRoom(int room, int dogsOnly)\n')
+a = f.index('    copies = EnmRingRemoveRoom('); b = f.index('    if (keptAway)\n', a)
+assert f.index('if (dogsOnly)') < a
+out.append('static void EnmReviveRoom(int room, int dogsOnly)\n{\n    const int stage = ENM_STAGE, half = ENM_HALF() ? 1 : 0;\n    int copies;\n    if (dogsOnly) return;\n' + f[a:b] + '    (void)copies;\n}\n')
+f = fn(en, 'static void ErWorldPass(int entryRoom)\n')
+a, b = f.index('    if (stage < 2 || stage > 8) return;\n'), f.index('    for (room = 1;')
+out.append('static void ErWorldPass(int entryRoom)\n{\n    const int stage = ENM_STAGE;\n    (void)entryRoom;\n' + f[a:b] + '}\n')
+# the room load, whole
+f = fn(en, 'static void __cdecl EnmWrap(int room)\n')
+g = '((void(__cdecl *)(int))0x52CA00)(room);'
+assert f.count(g) == 1
+out.append(f.replace(g, 'GScript(room);'))
+# the bone pool
+out.append('static int SlPoolReset(void)\n{\n' + line(fn(en, 'static int __cdecl EnmPoolAtReset(int count)\n'), 'const int on = ') + '        return on;\n}\n')
+out.append('static int SlPoolRoom(int num)\n{\n' + line(fn(en, 'static void __cdecl EnmBoneReset(void)\n'), 'const int want = EnmPoolGrowAt(') + '        return want;\n}\n')
+out.append(fn(en, 'static void __cdecl EnmSaveRecord(BYTE *task, int type)\n').replace('((void(__cdecl *)(BYTE *, int))0x4638E0)(task, type);', 'GSaved(task);'))
+# the Randomizer: what counts as here
+rm = src('rzmon.inc'); f = fn(rm, 'static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM)\n')
+a = f.index('    for (i = 0; i < RM_TARGET_N; ++i)\n        if (EnmLoadedHere('); b = f.index('    in->freeBones', a)
+out.append('static unsigned SlResident(void)\n{\n    struct { unsigned resident; } x = { 0 }, *in = &x;\n    int i;\n' + f[a:b] + '    return x.resident;\n}\n')
+q, cu, main = src('quicksave.inc'), src('custom.inc'), src('sh4windowmod.c')
+assert 0 < q.index('NtTick()') < q.index('DropTick()')
+assert cu.index('    PlcReload(g_cuStartSync') < cu.index('    NtReload(g_cuStartSync')
+at = [main.index('#include "%s"' % n) for n in ('newthings_fwd.h', 'texpack.inc', 'cheats.inc', 'enemies.inc', 'spawnsite.inc', 'hitpool.inc', 'rzmon.inc', 'drops.inc', 'newthings.inc', 'edplay.inc')]
+assert at == sorted(at), 'the order of the modules'
+os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
+open(os.path.join(HERE, 'out', 'newthings_slice.inc'), 'w', encoding='utf-8', newline='\n').write('// made by newthings_slice.py\n' + ''.join(out))

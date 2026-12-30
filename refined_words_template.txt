@@ -3581,8 +3581,6 @@ TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF =
 TEXT_THERE_IS_NO_FOLDER_TO_SAVE_PACKS_IN = 
 # Options (notice, best up to 52): This cannot be done now
 TEXT_THIS_CANNOT_BE_DONE_NOW = 
-# Options (notice, best up to 144): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   B: light   H: back to the start   Enter: more   Esc: leave
-TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH = 
 # Options (notice, best up to 106): Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
 TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T = 
 # Options (notice, best up to 70): Drag it along the floor   Let go: put down   Esc: back to where it was
@@ -3729,3 +3727,47 @@ SETUP_LANTERN_SHADOWS_VD_OFF =
 SETUP_LANTERN_SHADOWS_VD_ON = 
 # Options, several pages (line, best up to 52): Turn the Lantern on first.
 LANTERN_FIRST = 
+# Options (notice, best up to 52): Look at the floor first
+TEXT_LOOK_AT_THE_FLOOR_FIRST = 
+# Options (notice, best up to 52): New things are off until the game is started again
+TEXT_NEW_THINGS_ARE_OFF_UNTIL_THE_GAME_IS_STARTED_AGA = 
+# Options (notice, best up to 52): Not in the room now: %s
+TEXT_NOT_IN_THE_ROOM_NOW_S = 
+# Options (notice, best up to 52): Near a door: you may walk right into it
+TEXT_NEAR_A_DOOR_YOU_MAY_WALK_RIGHT_INTO_IT = 
+# Options (notice, best up to 52): More than 4 new enemies here: it may run slower
+TEXT_MORE_THAN_4_NEW_ENEMIES_HERE_IT_MAY_RUN_SLOWER = 
+# Options (notice, best up to 52): Not there on this visit
+TEXT_NOT_THERE_ON_THIS_VISIT = 
+# Options (notice, best up to 109): Mouse or arrow keys: move   Page Up / Down: height   R, T: turn   Enter or click: put down   Esc: add nothing
+TEXT_MOUSE_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T = 
+# Options (notice, best up to 109): Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: add nothing
+TEXT_LEFT_STICK_MOVE_RIGHT_STICK_TURN_TRIGGERS_HEIGHT_2 = 
+# Options (notice, best up to 153): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave
+TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_2 = 
+# Options (notice, best up to 52): New enemies and pickups are off after an error.
+TEXT_NEW_ENEMIES_AND_PICKUPS_ARE_OFF_AFTER_AN_ERROR = 
+# Options (notice, best up to 52): Nothing new can be put in Room 302
+TEXT_NOTHING_NEW_CAN_BE_PUT_IN_ROOM_302 = 
+# Options (notice, best up to 52): Nothing new can be put in this place
+TEXT_NOTHING_NEW_CAN_BE_PUT_IN_THIS_PLACE = 
+# Options (notice, best up to 52): Nothing new can be put in this room
+TEXT_NOTHING_NEW_CAN_BE_PUT_IN_THIS_ROOM = 
+# Options (notice, best up to 52): No new enemies here: the story needs this room
+TEXT_NO_NEW_ENEMIES_HERE_THE_STORY_NEEDS_THIS_ROOM = 
+# Options (notice, best up to 52): This room has 8 new enemies already
+TEXT_THIS_ROOM_HAS_8_NEW_ENEMIES_ALREADY = 
+# Options (notice, best up to 52): This room has 8 new pickups already
+TEXT_THIS_ROOM_HAS_8_NEW_PICKUPS_ALREADY = 
+# Options (notice, best up to 52): A pack holds 256 new things at most
+TEXT_A_PACK_HOLDS_256_NEW_THINGS_AT_MOST = 
+# Options (notice, best up to 52): This save game has used up the new ones here
+TEXT_THIS_SAVE_GAME_HAS_USED_UP_THE_NEW_ONES_HERE = 
+# Options (notice, best up to 52): That cannot be added
+TEXT_THAT_CANNOT_BE_ADDED = 
+# Options (notice, best up to 52): This room is not there on that visit
+TEXT_THIS_ROOM_IS_NOT_THERE_ON_THAT_VISIT = 
+# Options (notice, best up to 52): It is not there any more
+TEXT_IT_IS_NOT_THERE_ANY_MORE = 
+# Options (notice, best up to 52): This belongs to the pack in use
+TEXT_THIS_BELONGS_TO_THE_PACK_IN_USE = 

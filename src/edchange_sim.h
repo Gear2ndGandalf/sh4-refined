@@ -17,7 +17,10 @@
 #define EDC_IMG_LO PLC_STAT_LO
 
 // 0 = done; 1 .. ED_W_N - 1 are the list's own reasons (kEdWhy); then:
-enum { EDC_OK = 0, EDC_FAR = ED_W_N, EDC_NUMBER, EDC_ITEM, EDC_PERCENT, EDC_STATE, EDC_FULL, EDC_READER, EDC_BROKEN, EDC_N };
+enum { EDC_OK = 0, EDC_FAR = ED_W_N, EDC_NUMBER, EDC_ITEM, EDC_PERCENT, EDC_STATE, EDC_FULL, EDC_READER, EDC_BROKEN,
+       EDC_NEW,                                    // v3.113.0: from here ednew_sim.h's reasons, EDN_302 on
+       EDC_N = EDC_NEW + EDN_W_N - 1 };
+#define EDC_OF_EDN(why) ((why) ? EDC_NEW + (why) - 1 : EDC_OK)
 extern const char *const kEdcWhy[];
 const char *const kEdcWhy[EDC_N] = {
     "",
@@ -50,6 +53,7 @@ const char *const kEdcWhy[EDC_N] = {
     "Its damage is set by each attack, not here",
     "This one has no numbers to change",
     "Walter keeps his own health for now",
+    "This belongs to the pack in use",
     // the editor's own
     "That is too far from where the game has it",           // EDC_FAR
     "That is outside the game's world",                     // EDC_NUMBER
@@ -59,6 +63,8 @@ const char *const kEdcWhy[EDC_N] = {
     "There are too many changes. Save them as a pack",      // EDC_FULL
     "The game cannot take this change",                     // EDC_READER
     "This game file cannot be edited",                      // EDC_BROKEN
+    EDN_S_302, EDN_S_WORLD, EDN_S_ROOM, EDN_S_CLOSED, EDN_S_FULL8E, EDN_S_FULL8I, EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT,
+    EDN_S_GONE,                                             // EDC_NEW on: as kEdnWhy
 };
 
 typedef struct {
@@ -108,7 +114,7 @@ static int EdcMap(EdcList *l, EdRead rd, void *ctx)  // the game's numbers and t
     l->mapped = 1;
     return 1;
 }
-static unsigned EdcStock(const EdcList *l, unsigned va) { return PlcRead(EDC_MEM(l), va); }
+static unsigned EdcStock(const EdcList *l, unsigned va) { return EDN_IN(va) ? 0u : PlcRead(EDC_MEM(l), va); }  // (a new thing: not there)
 static int EdcWhere(const EdcList *l, unsigned va)  // the first word at or behind va
 {
     int a = 0, b = l->n;
@@ -151,13 +157,29 @@ static void EdcPlay(EdcList *l, const EdcEnt *e, int n, int after)  // the ones 
             if ((v == e[i].w.stock) == !pass) EdcSet(l, &e[i], v);
         }
 }
-static int EdcJudge(EdcList *l)  // the whole list by the reader's rules (places_sim.h): 1 = a pack can hold it
+static void EdcGet(const void *src, int i, unsigned *va, unsigned *v)
 {
+    const EdcWord *w = (const EdcWord *)src + i;
+    *va = w->va, *v = w->now;
+}
+// the whole list's new things, in the file's order; out->id = id. 1 = good
+static int EdnNthList(const EdcList *l, unsigned id, NthList *out)
+{
+    const int m = EdcWhere(l, EDN_LO);  // (the invented addresses are above the game's: they stand at the end)
+    out->id = id;
+    return EdnFrom(EdcGet, l->w + m, l->n - m, out);
+}
+// the whole list: the game's words by the reader's rules (places_sim.h), the new things by theirs (newthings_sim.h).
+// 1 = a pack can hold it
+static int EdcJudge(EdcList *l)
+{
+    const int m = EdcWhere(l, EDN_LO);
+    NthList things;
     int i;
-    for (i = 0; i < l->n; ++i) l->pw[i].va = l->w[i].va, l->pw[i].was = l->w[i].stock, l->pw[i].now = l->w[i].now, l->pw[i].line = 0;
-    for (i = 0; i < l->n; ++i)
-        if (!PlcField(&l->map, l->pw[i].va) || PlcWordJudge(l->pw, l->n, i, EDC_MEM(l), &l->map)) return 0;
-    return 1;
+    for (i = 0; i < m; ++i) l->pw[i].va = l->w[i].va, l->pw[i].was = l->w[i].stock, l->pw[i].now = l->w[i].now, l->pw[i].line = 0;
+    for (i = 0; i < m; ++i)
+        if (!PlcField(&l->map, l->pw[i].va) || PlcWordJudge(l->pw, m, i, EDC_MEM(l), &l->map)) return 0;
+    return EdnNthList(l, 0, &things);
 }
 static void EdcBegin(EdcList *l) { l->nProp = 0; }
 // one word of the step being made: va shall hold v
@@ -330,6 +352,151 @@ static int EdcFinite(float x)
     return (u >> 23 & 0xFFu) != 0xFFu;
 }
 static unsigned long long EdcKey(int op, unsigned thing) { return (unsigned long long)op << 32 | thing; }
+
+// ---------------------------------------------------------------- v3.113.0: new enemies and pickups (words: ednew_sim.h)
+// Every change is a step of the list as any other (undo, again). stage is the world; (sort, slot) names a thing of a room
+static unsigned EdnThingId(int sort, int stage, int room, int slot)  // (no script thing, door or number has such an id)
+{
+    return 0x10000000u | (unsigned)stage << 16 | (unsigned)room << 8 | (unsigned)sort << 4 | (unsigned)slot;
+}
+static int EdnRead(const EdcList *l, int stage, int room, int sort, int slot, NthThing *t)  // 1 = there
+{
+    unsigned v;
+    int num, got;
+    if (!EdnParts(EdnVa(sort, stage, room, slot, EDN_WHAT), t, &num) || !EdcNow(l, EdnVa(sort, stage, room, slot, EDN_WHAT), &v)) return 0;
+    for (num = 0; num < EDN_NUMS; ++num) {
+        got = EdcNow(l, EdnVa(sort, stage, room, slot, num), &v);
+        EdnSet(t, num, got ? v : 0u);
+    }
+    return 1;
+}
+// all new things of a room (stage 0: of all rooms), in the file's order; gives how many
+static int EdnRoom(const EdcList *l, int stage, int room, NthThing *out, int cap)
+{
+    NthList all;
+    int i, n = 0;
+    if (!EdnNthList(l, 0, &all)) return 0;
+    for (i = 0; i < all.n && n < cap; ++i)
+        if (!stage || (all.t[i].world == stage && all.t[i].room == room)) out[n++] = all.t[i];
+    return n;
+}
+// the words of one thing become those of want (NULL: of nothing), as one step
+static int EdnPut(EdcList *l, const NthThing *want, int sort, int stage, int room, int slot, unsigned long long key, int hold)
+{
+    const unsigned id = EdnThingId(sort, stage, room, slot);
+    unsigned char r[2];
+    char name[28];
+    int num;
+    const char *kind = want ? EdnKindName(sort, EdnValue(want, EDN_WHAT)) : NULL;
+    _snprintf(name, sizeof name - 1, "New %s", kind ? kind : "thing"), name[sizeof name - 1] = 0;
+    EdcRooms(room, r);
+    EdcBegin(l);
+    for (num = 0; num < EDN_NUMS; ++num)
+        EdcPropose(l, EdnVa(sort, stage, room, slot, num), want ? EdnValue(want, num) : 0u, EDS_NEW, id, stage, r, name);
+    return EdcCommit(l, key, hold);
+}
+// a thing as it shall be: judged, then kept
+static int EdnKeep(EdcList *l, const NthThing *t, unsigned long long key, int hold)
+{
+    int v[10];
+    NthValues(t, v);
+    switch (NthJudge(t->sort, v)) {
+    case NTH_OK: break;
+    case NTH_KIND: case NTH_ITEMNO: return EDC_OF_EDN(EDN_KIND);
+    case NTH_ROOM: case NTH_VISIT: return EDC_OF_EDN(EDN_BADVISIT);
+    case NTH_CLOSED: return EDC_OF_EDN(EDN_CLOSED);
+    default: return EDC_NUMBER;
+    }
+    return EdnPut(l, t, t->sort, t->world, t->room, t->slot, key, hold);
+}
+static int EdnSetWhat(NthThing *t, int what)  // 0 = no such kind
+{
+    return what >= 0 && EdnKindName(t->sort, (unsigned)what) && EdnSet(t, EDN_WHAT, (unsigned)what);
+}
+static int EdnSetPlace(NthThing *t, const float place[3])  // to whole units; 0 = outside
+{
+    int i, v[3];
+    for (i = 0; i < 3; ++i) {
+        if (!EdcFinite(place[i]) || place[i] > (float)NTH_PLACE_MAX || place[i] < -(float)NTH_PLACE_MAX) return 0;
+        v[i] = EdRound(place[i]);
+    }
+    t->x = v[0], t->y = v[1], t->z = v[2];
+    return 1;
+}
+static int EdnDegrees(float radians) { return (EdRound(EdcWrap(radians) * 180.0f / EDC_PI) % 360 + 360) % 360; }
+// A new thing in this room, in the lowest slot that is free here and whose bit is clear (bit: EdnCanAdd, may be NULL).
+// what: EDN_WHAT_OF(type, look) or the item. *slot (may be NULL): its slot. Its first drag (EdnPlace hold 1) is one step with it
+static int EdnAdd(EdcList *l, int stage, int room, int sort, int what, const float place[3], float turn, EdnBit bit, void *ctx, int *slot)
+{
+    NthList all;
+    NthThing t;
+    int why, s = 0;
+    if (slot) *slot = 0;
+    if (sort != NTH_ENEMY && sort != NTH_ITEM) return EDC_OF_EDN(EDN_KIND);
+    if (!EdnNthList(l, 0, &all)) return EDC_READER;
+    why = EdnCanAdd(stage, room, sort, all.t, all.n, bit, ctx, &s);
+    if (why) return EDC_OF_EDN(why);
+    memset(&t, 0, sizeof t);
+    t.sort = (unsigned char)sort, t.world = (unsigned char)stage, t.room = (unsigned char)room, t.slot = (unsigned char)s;
+    if (!EdnSetWhat(&t, what)) return EDC_OF_EDN(EDN_KIND);
+    if (!EdnSetPlace(&t, place) || !EdcFinite(turn)) return EDC_NUMBER;
+    t.turn = EdnDegrees(turn);
+    why = EdnKeep(l, &t, EdcKey(1, EdnThingId(sort, stage, room, s)), 0);
+    if (!why && slot) *slot = s;
+    return why;
+}
+static int EdnAway(EdcList *l, int stage, int room, int sort, int slot)
+{
+    NthThing t;
+    if (!EdnRead(l, stage, room, sort, slot, &t)) return EDC_OF_EDN(EDN_GONE);
+    return EdnPut(l, NULL, sort, stage, room, slot, 0, 0);
+}
+// the thing was added and is in the hand, and is not wanted after all: the step goes and cannot be done again. When the last
+// step is not its adding, it is taken away as by EdnAway
+static int EdnCancel(EdcList *l, int stage, int room, int sort, int slot)
+{
+    const unsigned va = EdnVa(sort, stage, room, slot, EDN_WHAT);
+    int k;
+    if (l->at == l->nSteps && l->nSteps) {
+        const EdcStep *s = &l->s[l->at - 1];
+        for (k = s->first; k < s->first + s->n; ++k)
+            if (l->e[k].w.va == va && !l->e[k].before) {
+                EdcUndo(l);
+                l->nSteps = l->at, l->nEnt = l->at ? l->s[l->at - 1].first + l->s[l->at - 1].n : 0;
+                return EDC_OK;
+            }
+    }
+    return EdnAway(l, stage, room, sort, slot);
+}
+static int EdnKind(EdcList *l, int stage, int room, int sort, int slot, int what)
+{
+    NthThing t;
+    if (!EdnRead(l, stage, room, sort, slot, &t)) return EDC_OF_EDN(EDN_GONE);
+    if (!EdnSetWhat(&t, what)) return EDC_OF_EDN(EDN_KIND);
+    return EdnKeep(l, &t, 0, 0);
+}
+static int EdnVisit(EdcList *l, int stage, int room, int sort, int slot, int visit)  // 0 both, 1 first, 2 second
+{
+    NthThing t;
+    if (!EdnRead(l, stage, room, sort, slot, &t)) return EDC_OF_EDN(EDN_GONE);
+    if (visit < 0 || visit > 2) return EDC_OF_EDN(EDN_BADVISIT);
+    t.visit = (unsigned char)visit;
+    return EdnKeep(l, &t, 0, 0);
+}
+static int EdnPlace(EdcList *l, int stage, int room, int sort, int slot, const float place[3], int hold)
+{
+    NthThing t;
+    if (!EdnRead(l, stage, room, sort, slot, &t)) return EDC_OF_EDN(EDN_GONE);
+    if (!EdnSetPlace(&t, place)) return EDC_NUMBER;
+    return EdnKeep(l, &t, EdcKey(1, EdnThingId(sort, stage, room, slot)), hold);
+}
+static int EdnTurn(EdcList *l, int stage, int room, int sort, int slot, int degrees, int hold)
+{
+    NthThing t;
+    if (!EdnRead(l, stage, room, sort, slot, &t)) return EDC_OF_EDN(EDN_GONE);
+    t.turn = (degrees % 360 + 360) % 360;
+    return EdnKeep(l, &t, EdcKey(2, EdnThingId(sort, stage, room, slot)), hold);
+}
 static int EdcMove(EdcList *l, EdRead rd, void *ctx, int stage, int room, int half, const EdThing *t, const float place[3], int hold)
 {
     const EdThing *o;
@@ -338,6 +505,7 @@ static int EdcMove(EdcList *l, EdRead rd, void *ctx, int stage, int room, int ha
     float lim, d = 0;
     int i, back = 1;
     if (t->why[ED_CH_MOVE]) return t->why[ED_CH_MOVE];
+    if (t->flags & ED_F_NEW) return EdnPlace(l, stage, room, EdnSortOf(t), EdnSlotOf(t), place, hold);
     if (!EdcMap(l, rd, ctx)) return EDC_BROKEN;
     for (i = 0; i < 3; ++i)
         if (!EdcFinite(place[i]) || place[i] > PLC_PLACE_MAX || place[i] < -PLC_PLACE_MAX) return EDC_NUMBER;
@@ -372,6 +540,7 @@ static int EdcTurn(EdcList *l, EdRead rd, void *ctx, int stage, int room, int ha
     float w, d;
     int back;
     if (t->why[ED_CH_TURN]) return t->why[ED_CH_TURN];
+    if (t->flags & ED_F_NEW) return EdcFinite(turn) ? EdnTurn(l, stage, room, EdnSortOf(t), EdnSlotOf(t), EdnDegrees(turn), hold) : EDC_NUMBER;
     if (!EdcMap(l, rd, ctx)) return EDC_BROKEN;
     if (!EdcFinite(turn)) return EDC_NUMBER;
     w = EdcWrap(turn);
@@ -393,6 +562,7 @@ static int EdcAway(EdcList *l, EdRead rd, void *ctx, int stage, int room, int ha
     unsigned char r[2];
     unsigned id = EdcThingId(stage, room, half, t);
     if (t->why[ED_CH_AWAY]) return t->why[ED_CH_AWAY];
+    if (t->flags & ED_F_NEW) return away ? EdnAway(l, stage, room, EdnSortOf(t), EdnSlotOf(t)) : EDC_OK;  // (no bringing back: undo)
     if (!EdcMap(l, rd, ctx)) return EDC_BROKEN;
     o = EdcTwin(l, rd, ctx, stage, room, half, t);
     if (o && (o->why[ED_CH_AWAY] || !o->thereVa)) o = NULL;
@@ -410,6 +580,7 @@ static int EdcItem(EdcList *l, EdRead rd, void *ctx, int stage, int room, int ha
     int i, back;
     if (t->why[ED_CH_ITEM]) return t->why[ED_CH_ITEM];
     if (!PlcItemOk((unsigned)item)) return EDC_ITEM;
+    if (t->flags & ED_F_NEW) return EdnKind(l, stage, room, NTH_ITEM, EdnSlotOf(t), item);
     if (!EdcMap(l, rd, ctx)) return EDC_BROKEN;
     if ((i = EdcSpot(l, t->itemVa)) < 0) return EDC_READER;
     back = (unsigned)item == EdcStock(l, t->itemVa);
@@ -501,6 +672,7 @@ static int EdcBack(EdcList *l, EdRead rd, void *ctx, int stage, int room, int ha
     unsigned va[24], id[24];
     int i, k, n = 0, m = 0;
     (void)rd, (void)ctx, (void)stage, (void)room, (void)half;
+    if (t->flags & ED_F_NEW) return EDC_OK;  // (a new thing has no original)
     if (t->kind == ED_K_DOOR) {
         for (i = 0; i < 2; ++i)
             for (k = 1; k < 8 && t->rowVa[i]; ++k) va[n++] = t->rowVa[i] + 4u * (unsigned)k;
@@ -665,6 +837,50 @@ static int EdcTakeIn(EdcList *l, EdRead rd, void *ctx, const PlcWord *w, int n)
         if (!l->w[i].thing) l->w[i].thing = 0x20000000u | (l->w[i].va & 0xFFFFFFu), _snprintf(l->w[i].name, sizeof l->w[i].name - 1, "A thing");
     return 1;
 }
+// ---------------------------------------------------------------- a pack's new things as the list
+static unsigned long long EdnSumOf(const NthList *things)  // as EdcSum counts their words
+{
+    unsigned long long s = 0;
+    int i, num;
+    for (i = 0; i < things->n; ++i) {
+        const NthThing *t = &things->t[i];
+        for (num = 0; num < EDN_NUMS; ++num) {
+            const unsigned v = EdnValue(t, num);
+            if (v) s += EdcSumOne(EdnVa(t->sort, t->world, t->room, t->slot, num), v);
+        }
+    }
+    return s;
+}
+// The list's new things become these (after EdcReset or EdcTakeIn: there is nothing to undo afterwards). 0 = they cannot
+// be held (not all good, or too many numbers): the list has no new things then
+static int EdnTakeIn(EdcList *l, const NthList *things)
+{
+    int i, num;
+    l->n = EdcWhere(l, EDN_LO);
+    l->nSteps = l->at = l->nEnt = 0, l->open = 0;
+    if (things->n < 0 || things->n > NTH_MAX || l->n + EDN_NUMS * things->n > EDC_WORDS) return 0;
+    for (i = 0; i < things->n; ++i) {
+        const NthThing *t = &things->t[i];
+        const char *kind = EdnKindName(t->sort, EdnValue(t, EDN_WHAT));
+        EdcEnt e;
+        int v[10];
+        NthValues(t, v);
+        if (NthJudge(t->sort, v) || !kind) break;
+        for (num = 0; num < EDN_NUMS; ++num) {
+            memset(&e, 0, sizeof e);
+            e.w.va = EdnVa(t->sort, t->world, t->room, t->slot, num);
+            e.w.kind = EDS_NEW, e.w.stage = t->world, e.w.room[0] = t->room;
+            e.w.thing = EdnThingId(t->sort, t->world, t->room, t->slot);
+            _snprintf(e.w.name, sizeof e.w.name - 1, "New %s", kind);
+            EdcSet(l, &e, EdnValue(t, num));
+        }
+    }
+    if (i < things->n) {
+        l->n = EdcWhere(l, EDN_LO);
+        return 0;
+    }
+    return 1;
+}
 // the words for edsave_sim.h; -1 = they do not fit (never a part of them)
 static int EdcOut(const EdcList *l, EdsChange *out, int cap)
 {
@@ -677,6 +893,16 @@ static int EdcOut(const EdcList *l, EdsChange *out, int cap)
         c->va = w->va, c->len = 4, c->kind = w->kind;
         memcpy(c->now, &w->now, 4), memcpy(c->old, &w->stock, 4);
         _snprintf(c->what, sizeof c->what - 1, "%s: %s", w->name, kEdsWords[w->kind]);
+        if (EDN_IN(w->va)) {  // a new thing is named after what it is now (w->name: what it began as)
+            NthThing key;
+            unsigned what = 0;
+            const char *kind;
+            int num;
+            if (EdnParts(w->va, &key, &num)) EdcNow(l, EdnVa(key.sort, key.world, key.room, key.slot, EDN_WHAT), &what);
+            kind = EdnKindName(key.sort, what);
+            memset(c->what, 0, sizeof c->what);
+            _snprintf(c->what, sizeof c->what - 1, "New %s: %s", kind ? kind : "thing", kEdsWords[w->kind]);
+        }
     }
     return l->n;
 }

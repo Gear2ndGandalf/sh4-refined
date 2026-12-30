@@ -117,8 +117,14 @@ static void Is(const char *want, int line) { char b[4096]; List(b, sizeof b); ++
 #define PAGE(w) Is(w, __LINE__)
 #define OLD_TAB "Her Health, Her Curse, She Is Unhurt, She Is Uncursed, She Follows, Her Weapon, Her Outfit, "
 #define OLD_SET "Menu Size, Frame Rate, Difficulty, Keep Cheats, [Controls] Vibration, Lock-On Walk, Map Shortcut, Default Speed, Analog Movement, [Vision key] Toggle Vision, Vision Duration, Vision Cooldown, [Story and save] Choose Ending, Unlock Extras, Copy My Save, "
-#define LOOK "1 709 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 502 503 504 601 602 603 1001 [At Your Side] "
-#define TAIL "[In Scenes] 801 802 806 807 [Eileen's HUD] 301 302 303 304 305 306 307 308 309 310 [Colours] 1101 1102 1103 1104 [Room 302] 901 902 903 904 905 906 907 908 909 "
+#define LOOK "1 709 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 601 602 603 1001 [At Your Side] "
+// v3.113.0 BUNDLE: her ring stands above ours on the tab HUD (her other HUD rows at its end), her slow healing under our Regeneration on the tab Player
+#define PLAYER1 "Damage Taken, Damage Dealt, Game Speed, Health, Heal Now, Full Health, Regeneration, "
+#define PLAYER2 "Walk Speed, Player Size, Invisible Body, Safe Room 302, No Clip, "
+#define HUD1 "HUD Size, HUD Opacity, Bar Opacity, HUD Look, HUD Style, Health Colour, Outline Colour, Ring Colour, Charge Ring, Regen Effect, "
+#define HUD2 "Health Gauge, Item Icons, Belt Colours, Weapon Cursor, Item Cursor, Examine Icon, Hide HUD, [Enemies' bars] Health Bars, Bar Place, "
+#define NEW_HUD HUD1 "307 308 309 Companion Meter, " HUD2 "[Eileen's HUD] 301 302 303 304 305 306 310 [Colours] 1101 1102 1103 1104 "
+#define TAIL "[In Scenes] 801 802 806 807 [Room 302] 901 902 903 904 905 906 907 908 909 "
 #define NEW_TAB LOOK "Her Health, Her Curse, She Follows, Companion Outfit, 701 702 703 704 705 706 707 708 " TAIL
 
 static void Without(const char *how)  // both tabs, the rows' own data and the bottom line as in v3.96.0
@@ -130,6 +136,9 @@ static void Without(const char *how)  // both tabs, the rows' own data and the b
     for (i = 0; i < g_mhPage.n; ++i) CK(g_mhPage.rows[i] == &g_mrDef[g_mrFirst[MFP_EILEEN] + i] && !(g_mhPage.rows[i]->flags & MFR_CUSTOM) && !MfRowNote(g_mhPage.rows[i]), "%s: row %d is another one", how, i);
     CK(!strcmp(g_mhPage.rows[6]->help, "Default: the game decides. The Randomizer can overrule it."), "%s: %s", how, g_mhPage.rows[6]->help);
     Page(MFP_SETTINGS); PAGE(OLD_SET);
+    Page(MFP_HENRY); PAGE(PLAYER1 PLAYER2); Page(MFP_HUD); PAGE(HUD1 "Curse Meter, " HUD2);
+    CK(!strcmp(g_mhPage.rows[Ours("Curse Meter")]->help, OLW_HUD_CURSE_METER_D), "%s: Curse Meter's line", how);
+    CK(!MfRowsMoved(MFP_HENRY) && !MfRowsMoved(MFP_HUD), "%s: moved (Player, HUD)", how);
     CK(!MfRowsMoved(MFP_SETTINGS) && !MfRowsMoved(MFP_EILEEN), "%s: moved", how);
 }
 static void Takes(void)
@@ -151,21 +160,29 @@ static void Takes(void)
 }
 static void Rows(void)  // every row's data against her table
 {
-    int i, n = 0;
+    static const BYTE kOn[3] = { MFP_HENRY, MFP_HUD, MFP_EILEEN };
+    int i, n = 0, q;
     Page(MFP_SETTINGS); PAGE(OLD_SET "[Cutscenes] 803 804 805 ");
+    Page(MFP_HENRY); PAGE(PLAYER1 "502 503 504 " PLAYER2);
+    CK(!strcmp(g_mhPage.rows[Row(502)]->label, "Eileen's Regen") && !strcmp(g_mhPage.rows[Row(503)]->label, "Her Regen Rate") && !strcmp(g_mhPage.rows[Row(504)]->label, "Her Regen Delay"), "whose healing");
+    Page(MFP_HUD); PAGE(NEW_HUD);
+    CK(!strcmp(g_mhPage.rows[Row(307)]->label, "Curse Meter") && Ours("Curse Meter") < 0 && !strcmp(g_mhPage.rows[Ours("Companion Meter")]->help, "The curse ring of the one at your side."), "the two rings");
+    { const float was = V(307); int k; On(Row(307)); CK(MhPvHerRing(NULL) && MhPvKind() == MPV_CURSE, "her ring's picture"); for (k = 0; k < 3; ++k) { V(307) = (float)k; int c = -9; CK(MhPvHerRing(&c) && c == (k == 0 ? HB_CMV_ON : k == 1 ? HB_CMV_WITH : HB_CMV_OFF), "her word %d", k); } V(307) = was;
+      On(Row(309)); CK(MhPvHerRing(NULL), "Meter Size too"); On(Ours("Companion Meter")); CK(!MhPvHerRing(NULL) && MhPvKind() == MPV_CURSE, "our ring's picture"); On(Row(306)); CK(!MhPvHerRing(NULL) && MhPvKind() != MPV_CURSE, "another row of hers"); }
     Page(MFP_EILEEN); PAGE(NEW_TAB);
-    for (i = 0; i < g_mhPage.n; ++i) {
+    for (q = 0; q < 3; ++q)
+    for (Page(kOn[q]), i = 0; i < g_mhPage.n; ++i) {
         const MfRow *r = g_mhPage.rows[i]; const PeRow *p;
-        if (r->kind == MF_HEAD) { CK(strlen(r->label) <= 18 && !r->why && !r->get && MfCanFocus(&g_mhPage, i) == 0 && i + 1 < g_mhPage.n && g_mhKind[i + 1] != MF_HEAD, "heading %s", r->label); continue; }
+        if (r->kind == MF_HEAD) { CK(strlen(r->label) <= 18 && !MfRowWhy(r) && !r->get && MfCanFocus(&g_mhPage, i) == 0 && i + 1 < g_mhPage.n && g_mhKind[i + 1] != MF_HEAD, "heading %s", r->label); continue; }
         if (r->set != MrHerSet) continue;
         p = RowOf(r->arg), ++n;
-        CK(!strcmp(r->label, p->label) && r->label != p->label && !strcmp(r->help, p->help) && strlen(r->label) <= 18 && strlen(r->help) <= 60 && r->when == p->when, "%d", r->arg);
+        CK(r->page == kOn[q] && !strcmp(r->label, PrsLabel(r->arg) ? PrsLabel(r->arg) : p->label) && r->label != p->label && !strcmp(r->help, p->help) && strlen(r->label) <= 18 && strlen(r->help) <= 60 && r->when == p->when, "%d", r->arg);
         CK(r->kind == (p->kind == 16 ? MF_CHOICE : p->kind) && r->def == p->def && r->flags == MFR_CUSTOM && MfRowLo(r) == p->lo && MfRowHi(r) == p->hi && MfRowStep(r) == p->step, "%d: numbers", r->arg);
         CK(r->kind != MF_BAR || (r->big >= r->step && r->big < 0.5f * (r->hi - r->lo)), "%d: big %g", r->arg, r->big);
         CK(r->get(r->arg) == p->def, "%d: %g", r->arg, r->get(r->arg));
         if (r->kind == MF_CHOICE) { int k; CK(r->count == p->nwords, "%d words", r->count); for (k = 0; k < r->count; ++k) CK(!strcmp(r->names[k], p->words[k]) && strlen(r->names[k]) <= 13, "%s", r->names[k]); }
     }
-    CK(n == 53, "%d of her rows on the tab", n);
+    CK(n == 53, "%d of her rows on the three tabs", n);
     CK(!strcmp(MfRowWhy(g_mhPage.rows[Row(702)]), "Needs Eileen At Your Side") && !MfRowWhy(g_mhPage.rows[Row(701)]), "702 grey");
     { const char *a = MfRowWhy(g_mhPage.rows[Row(702)]), *b = MfRowWhy(g_mhPage.rows[Row(807)]); CK(!strcmp(a, "Needs Eileen At Your Side") && !strcmp(b, "Needs Mute Henry On"), "a reason after the next one: %s, %s", a, b); }
     CK(!MfRowNote(g_mhPage.rows[Row(1)]), "a note"); K->note = 1; CK(!strcmp(MfRowNote(g_mhPage.rows[Row(1)]), "Waits for a safe moment") && !MfRowNote(g_mhPage.rows[Ours("Her Health")]), "no note"); K->note = 0;
@@ -196,10 +213,10 @@ static void Edit(void)  // steps, a held key, the end of the edit, Custom, a ref
     { static const float k[][3] = { { 8, -1, 5 }, { 8, 1, 5 }, { 4.3f, 1, 4.5f }, { 4.2f, -1, 4 }, { 4.5f, 1, 5 }, { 4.5f, -1, 4 } }; const float was = V(201); int q;
       for (q = 0; q < 6; ++q) { On(Row(201)); V(201) = INI(201) = k[q][0], K->live[IndexOf(201)] = 0, ++T->changed; Frame(0, 0); Key(k[q][1] > 0 ? MFI_KR : MFI_KL); CK(fabsf(V(201) - k[q][2]) < 1e-4f, "typed %g, step %g: %g", k[q][0], k[q][1], V(201)); Wait(900); }
       V(201) = INI(201) = was, ++T->changed; Frame(0, 0); }
-    i = Row(502); V(502) = INI(502) = -1; CK(!strcmp(Text(i), "Custom"), "a switch: %s", Text(i)); On(i); Key(MFI_KL); CK(V(502) == 0, "%g", V(502)); V(502) = INI(502) = 1;
+    Page(MFP_HENRY); i = Row(502); V(502) = INI(502) = -1; CK(!strcmp(Text(i), "Custom"), "a switch: %s", Text(i)); On(i); Key(MFI_KL); CK(V(502) == 0, "%g", V(502)); V(502) = INI(502) = 1; Page(MFP_EILEEN);
     // a refusal while stepping: nothing moves, the buzzer, the words
     On(Row(102)), Unsay(); K->refuse = 1; g_mhSoundT = 0; Key(MFI_KR); CK(V(102) == 0 && MfUiVal(U, g_mhPage.rows[Row(102)], Row(102)) == 0 && !U->edit.dirty && Said("Not possible now."), "refused: %g, said %s", V(102), g_mhSay);
-    On(Row(502)), Unsay(); Key(MFI_ENTER); CK(V(502) == 1 && Said("It could not be saved."), "a switch refused: %g, said %s", V(502), g_mhSay);
+    Page(MFP_HENRY); On(Row(502)), Unsay(); Key(MFI_ENTER); CK(V(502) == 1 && Said("It could not be saved."), "a switch refused: %g, said %s", V(502), g_mhSay); Page(MFP_EILEEN);
     // taken while stepping, refused at the save: back at what holds
     On(Row(102)), Unsay(); K->refuse = 2; Key(MFI_KR); CK(V(102) == 1 && !g_mhSayT, "live"); Wait(700); CK(V(102) == 0 && INI(102) == 0 && Said("It could not be saved.") && !strcmp(Text(Row(102)), "Bloody"), "not saved: live %g, said %s", V(102), g_mhSay);
     // the moment changes between the step and the save
@@ -219,7 +236,7 @@ static void Doubles(void)
     g_mcV[MC_HER_UNHURT] = 1; Page(MFP_EILEEN);  // ours is on: it stays reachable
     PAGE(LOOK "Her Health, Her Curse, She Is Unhurt, She Follows, Companion Outfit, 701 702 703 704 705 706 707 708 " TAIL);
     On(Ours("She Is Unhurt")); g_mcV[MC_HER_UNHURT] = 0, ++T->changed; Wait(100); CK(Ours("She Is Unhurt") == U->focus, "it went away under the player");
-    K->ours[IndexOf(305)] = 1, ++T->changed; Wait(100); CK(Row(305) < 0 && Ours("She Is Unhurt") >= 0 && Ours("She Is Unhurt") == U->focus, "it went away when the list was built again"); K->ours[IndexOf(305)] = 0, ++T->changed; Wait(100);
+    K->ours[IndexOf(801)] = 1, ++T->changed; Wait(100); CK(Row(801) < 0 && Ours("She Is Unhurt") >= 0 && Ours("She Is Unhurt") == U->focus, "it went away when the list was built again"); K->ours[IndexOf(801)] = 0, ++T->changed; Wait(100);
     Page(MFP_EILEEN); PAGE(NEW_TAB);
     g_mcV[MC_HER_UNCURSED] = 1; Page(MFP_EILEEN); CK(Ours("She Is Uncursed") >= 0 && Row(706) >= 0, "She Is Uncursed on"); g_mcV[MC_HER_UNCURSED] = 0; Page(MFP_EILEEN);
     // the player turns Play As while the page is open: the pairs change over, the chosen row stays the chosen row
@@ -247,14 +264,18 @@ static void Companion(void)  // v3.108.0 COMPANION: Henry walks with her
 static void Moves(void)  // a row becomes ours, and hers again, with the page open
 {
     int s, y;
-    On(Row(306)); K->ours[IndexOf(304)] = K->ours[IndexOf(1101)] = 1; s = U->scroll, y = U->focus - s; Wait(2500);
+    Page(MFP_HUD); On(Row(306)); K->ours[IndexOf(304)] = K->ours[IndexOf(1101)] = 1; s = U->scroll, y = U->focus - s; Wait(2500);
     CK(Row(304) < 0 && Row(1101) < 0 && U->focus == Row(306) && U->focus - U->scroll == y, "304 is ours: focus %d, 306 at %d, line %d of %d", U->focus, Row(306), U->focus - U->scroll, y);
     K->moment = 1; Wait(2500); CK(Row(304) < 0 && !PrwShown(304) && PrwShown(306), "a scene hides what we knew"); K->moment = 0; Wait(200); CK(Row(304) < 0, "after the scene");
-    V(1) = 0, ++T->changed; Page(MFP_EILEEN); CK(Row(304) < 0, "ours, and Henry is played: her code asks for ours first"); V(1) = 1; ++T->changed;
+    V(1) = 0, ++T->changed; Page(MFP_HUD); CK(Row(304) < 0, "ours, and Henry is played: her code asks for ours first"); V(1) = 1; ++T->changed;
     K->ours[IndexOf(304)] = 0; Wait(2500); CK(Row(304) >= 0 && Row(1101) < 0, "304 is hers again");
     K->ours[IndexOf(1101)] = 0; Wait(2500);
-    { int i; for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); CK(!strstr(g_mhPage.rows[g_mhPage.n - 1]->label, "Room 302") && Row(1104) == g_mhPage.n - 1, "a heading without rows"); for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 0; ++T->changed; Frame(0, 0); PAGE(NEW_TAB); }
+    Page(MFP_EILEEN);
+    { int i; for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); CK(!strstr(g_mhPage.rows[g_mhPage.n - 1]->label, "Room 302") && Row(807) == g_mhPage.n - 1, "a heading without rows"); for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 0; ++T->changed; Frame(0, 0); PAGE(NEW_TAB); }
     // a change that waits for its save moves with its row
+    // v3.113.0 BUNDLE: the HUD is ours: her rows of it go, with their headings; the ring's three stay, because only she draws hers
+    Page(MFP_HUD); { int i; On(Row(308)); for (i = 301; i <= 310; ++i) if (!PrsAnchor(i)) K->ours[IndexOf(i)] = 1; for (i = 1101; i <= 1104; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); PAGE(HUD1 "307 308 309 Companion Meter, " HUD2); CK(U->focus == Row(308), "the chosen row");
+      for (i = 301; i <= 310; ++i) K->ours[IndexOf(i)] = 0; for (i = 1101; i <= 1104; ++i) K->ours[IndexOf(i)] = 0; ++T->changed; Frame(0, 0); PAGE(NEW_HUD); }
     On(Row(306)); Key(MFI_KR); K->ours[IndexOf(301)] = 1, ++T->changed; Frame(0, 0); CK(U->edit.dirty && U->edit.row == Row(306) && !strcmp(Text(Row(306)), "Always"), "the edit's row"); Wait(900); CK(INI(306) == 1, "saved: %g", INI(306));
     On(Row(306)); Key(MFI_KL); K->ours[IndexOf(306)] = 1, ++T->changed; K->ours[IndexOf(301)] = 0; Frame(0, 0); Wait(100); CK(Row(306) < 0 && !U->edit.dirty, "its row has gone"); K->ours[IndexOf(306)] = 0, V(306) = INI(306) = 0, ++T->changed; Frame(0, 0);
 }
@@ -271,9 +292,9 @@ static void Settle(void)
 }
 static void Gone(void)  // she steps back while a change waits: both tabs at once as before, nothing said
 {
-    Page(MFP_EILEEN); On(Row(306)); Key(MFI_KR); Unsay(); T->ready = 0; Frame(0, 0); CK(!TAKES && !PrwOn(), "takes %d", TAKES); PAGE(OLD_TAB); Wait(900); CK(!U->edit.dirty && !g_mhSayT, "said: %s", g_mhSay);
+    Page(MFP_HUD); On(Row(306)); Key(MFI_KR); Unsay(); T->ready = 0; Frame(0, 0); CK(!TAKES && !PrwOn(), "takes %d", TAKES); PAGE(HUD1 "Curse Meter, " HUD2); Wait(900); CK(!U->edit.dirty && !g_mhSayT, "said: %s", g_mhSay);
     CK(!PrwSettle(1), "what waited was not saved"); Without("ready fell"); T->ready = 1; K->live[IndexOf(306)] = 0, V(306) = 0; Page(MFP_EILEEN); Frame(0, 0); PAGE(NEW_TAB);
-    On(Row(306)); g_mhOff = 1; Frame(0, 0); CK(!TAKES, "the menu is off"); g_mhOff = 0; Frame(0, 0);
+    On(Row(101)); g_mhOff = 1; Frame(0, 0); CK(!TAKES, "the menu is off"); g_mhOff = 0; Frame(0, 0);
 }
 static void Fault(int which)
 {

@@ -83,6 +83,12 @@ static void TestCopies(void)
               "copies: the victims' and the Patient's copies give nothing, as their originals");
         Check(DropKindOf(0x02, 0, 0, EnmCopyId(4, 9, 1), 5, 1, &id_) == DRK_NONE, "copies: Whitestool copies give nothing, as their originals");
         Check(DropKindOf(7, 0, 0, 0x1E000010u, 5, 1, &id_) == DRK_NONE, "copies: a 0x1E id with k = 0 is no copy id: never");
+        // v3.113.0: a pack's new enemy (newthings_sim.h NthEnemyId): as a placement of its kind, whatever CopyDrops says and in every world
+        Check(DropKindOf(7, 0, 0, NthEnemyId(6, 1), 5, 1, &id_) == DRK_KILL && id_ < 0 && DropKindOf(0x0A, 1, 0, NthEnemyId(6, 8), 5, 0, &id_) == DRK_KILL && id_ < 0 &&
+                  DropKindOf(3, 0, 0, NthEnemyId(49, 3), 2, 0, &id_) == DRK_KILL, "new things: a new enemy's death: a kill, also with CopyDrops=0");
+        Check(DropKindOf(2, 0, 0, NthEnemyId(6, 1), 5, 1, &id_) == DRK_NONE, "new things: a new Whitestool gives nothing, as its kind");
+        Check(DropKeyKill(5, NthEnemyId(6, 1), 7, 0) != DropKeyKill(5, NthEnemyId(6, 2), 7, 0) && DropKeyKill(5, NthEnemyId(6, 1), 7, 0) != DropKeyKill(6, NthEnemyId(6, 1), 7, 0),
+              "new things: each its own roll");
     }
     // -- every copy has its own key, never its original's
     {

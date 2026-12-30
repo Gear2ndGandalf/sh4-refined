@@ -17,4 +17,15 @@ out.append(cut(fo, 'static void __cdecl EfMgrLoad(void *src)\n', '    PcpMgrLoad
 d = main[main.index('} else if (reason == DLL_PROCESS_DETACH) {'):]
 assert 0 < d.find('        EdyEnd();') < d.index('        PlcEnd();'), 'the dll\'s end no longer ends a trial'
 assert main.index('#include "edplay_fwd.h"') < main.index('#include "places.inc"') < main.index('#include "enemies.inc"') < main.index('#include "playas.inc"') < main.index('#include "edplay.inc"')
+# v3.113.0: the list in use (newthings.inc), the line in PpSave, the order in EnmWrap
+nt, pp = src('newthings.inc'), src('pickpool.inc')
+a, b = nt.index('static int NtOff(void)'), nt.index('static int NtWantsPool(void)')
+out.append('static NthList g_ntPack, g_ntTrial, g_ntNone;\nstatic int g_ntTrialOn, g_ntOff;\n' + nt[a:b])
+f = fn(pp, 'static void __cdecl PpSave(void *dst)\n')
+l = [x for x in f.split('\n') if 'EdySaveTaken' in x]
+assert len(l) == 1 and f.index(l[0]) < f.index('PpViews('), 'PpSave: the trial\'s bits, before all else'
+out.append('static void SlPpSave(void)\n{\n' + l[0] + '\n}\n')
+w = fn(en, 'static void __cdecl EnmWrap(int room)\n')
+assert 0 < w.index('EdyRoomLoad(room)') < w.index('ErAtRoomLoad(') < w.index('NtBeforeScript(room, 1)') < w.index('0x52CA00)(room)') < w.index('NtAfterScript(room)')
+assert main.index('#include "edplay_fwd.h"') < main.index('#include "pickpool.inc"') < main.index('#include "newthings.inc"') < main.index('#include "edplay.inc"')
 open(os.path.join(HERE, 'out', 'edplay_slice.inc'), 'w', encoding='utf-8', newline='\n').write('// made by edplay_slice.py\n' + ''.join(out))

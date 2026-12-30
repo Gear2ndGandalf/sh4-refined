@@ -23,17 +23,18 @@
 // ghost-copy store, a pursuing copy's record for the door, the copies' ledger), so taking it is the purge a few frames
 // early; (3) copies are never in a save (0x465438) and no copy has a kill index, so its eviction sets no kill bit and
 // changes no save. The save format is untouched (the same 64 records in the same block).
-// What is left: a copy's own write on a full table with no copy's record in it still takes a real record (the game
-// cannot tell the writer at the alloc). That happens at most once per room exit more than the same exit without copies
-// would lose (after it the table holds a copy's record, which every later write takes first); the purge reports each
-// one (EvAtPurge: the slot of a real eviction holds a copy's record).
+// What was left until v3.112.0: a copy's own write on a full table with no copy's record in it takes a real record (the game
+// cannot tell the writer at the alloc), at most once per room exit. v3.113.0: that record is kept whole (EvKept) and put back when the
+// purge deletes the copy's record a few frames later (EvAfterPurge), with its kill bit and the +0x1B90 value as they were: no real
+// record is lost to a copy or to a pack's new enemy any more.
 #include "recevict_sim.h"
 
-typedef struct { unsigned id; int type, state, stage, room, cls, on; } EvGone;
+typedef struct { unsigned id; int type, state, stage, room, cls, on; EvKept kept; } EvGone;
 static int g_evOn;                       // 0x464060 is EvAllocC
 static int g_evCopyFirst = 1;            // [Gameplay] CopyEvictFirst (ini only)
 static EvGone g_evPend[EV_REC_N];        // per slot: the real record the last eviction there took, until the next purge
 static int g_evPendAny;
+static LONG g_evBackN;                   // v3.113.0: real records put back
 static LONG g_evCopyN, g_evRealN, g_evForCopyN, g_evPeak;  // this session (game thread)
 static int g_evRoomCopy, g_evRoomReal, g_evRoomForCopy, g_evRoomPurged, g_evRoomPeak, g_evRoomAllocs;
 static DWORD g_evRoomKey = 0xFFFFFFFFu;
@@ -70,10 +71,12 @@ static BYTE *__cdecl EvAllocC(void)
         }
         ++g_evCopyN, ++g_evRoomCopy;
     } else if (cls != EV_CLS_FREE) {
+        EvKeepIt(&g.kept, r, cls, (const unsigned *)0xFCF010, (const float *)0xFD0B90);
         g_evPend[i] = g, g_evPendAny = 1;
         ++g_evRealN, ++g_evRoomReal;
     }
     se = EvEvict(r, cls, (unsigned *)0xFCF010, (float *)0xFD0B90, stage, room);
+    if (cls != EV_CLS_COPY && cls != EV_CLS_FREE) EvKeptDone(&g_evPend[i].kept, (const float *)0xFD0B90);
     if (cls == EV_CLS_COPY) {
         if (LogQuota(&g_evQuotaCopy, 300))
             LogV("enemy records: the table is full (64 in use): copy %08X's record (type %02X, room %d:%d, state %02X) makes "
@@ -100,11 +103,23 @@ static void EvAtPurge(int slot, const BYTE *r)
     g = &g_evPend[slot];
     ++g_evForCopyN, ++g_evRoomForCopy;
     if (LogQuota(&g_evQuotaForCopy, 100))
-        LogV("enemy records: copy %08X's record had taken slot %d from %08X's (type %02X, stage %d room %d, state %02X): that "
-             "record is gone (%s); at most one real record per room exit goes for the copies this way", *(const unsigned *)(r + 0x20),
-             slot, g->id, g->type, g->stage, g->room, g->state, EvClassName(g->cls));
-    g->on = 0;
+        LogV("enemy records: copy %08X's record had taken slot %d from %08X's (type %02X, stage %d room %d, state %02X; %s): it is put "
+             "back", *(const unsigned *)(r + 0x20), slot, g->id, g->type, g->stage, g->room, g->state, EvClassName(g->cls));
+    g->on = 2;
 }
+// v3.113.0: right after the purge deleted the copy's record of this slot: the real record it had taken comes back
+static void EvAfterPurge(int slot)
+{
+    if (!g_evPendAny || slot < 0 || slot >= EV_REC_N || g_evPend[slot].on != 2) return;
+    g_evPend[slot].on = 0;
+    __try {
+        if (EvPutBack((unsigned char *)0xFCF090, slot, &g_evPend[slot].kept, (unsigned *)0xFCF010, (float *)0xFD0B90)) ++g_evBackN;
+        else if (LogQuota(&g_evQuotaAnom, 10))
+            LogV("enemy records: %08X's record is not put back: the slot is in use, or it has one already", g_evPend[slot].id);
+    } __except (EvFaultNote(GetExceptionInformation(), "putting a record back")) {
+    }
+}
+static int EvKeepsAll(void) { return g_evOn && g_evCopyFirst; }  // copies' records cost no real one: newthings.inc need not ask EnmCopyRecOk
 static void EvAtPurgeEnd(int purged)
 {
     if (g_evPendAny) memset(g_evPend, 0, sizeof g_evPend), g_evPendAny = 0;
@@ -128,10 +143,10 @@ static void EvTick(void)
     }
     if (g_evRoomKey != 0xFFFFFFFFu && LogQuota(&g_evQuotaRoom, 1500))
         LogV("enemy records: room %d:%d left: %d of 64 in use now (%d copies'), %d at most at its exit's %d write(s); %d copies' "
-             "record(s) purged; evictions: %d copies' record(s), %d real (%d of them for a copy's write); session %ld / %ld / %ld, "
+             "record(s) purged; evictions: %d copies' record(s), %d real (%d of them for a copy's write); session %ld / %ld / %ld (%ld put back), "
              "most in use %ld (%s)", (int)(g_evRoomKey >> 16), (int)(g_evRoomKey & 0xFFFF), used, copies, g_evRoomPeak,
              g_evRoomAllocs, g_evRoomPurged, g_evRoomCopy, g_evRoomReal, g_evRoomForCopy, g_evCopyN, g_evRealN, g_evForCopyN,
-             g_evPeak, g_evOn ? "copies first" : "the game's own eviction: no eviction counts");
+             g_evBackN, g_evPeak, g_evOn ? "copies first" : "the game's own eviction: no eviction counts");
     g_evRoomCopy = g_evRoomReal = g_evRoomForCopy = g_evRoomPurged = g_evRoomPeak = g_evRoomAllocs = 0;
     g_evRoomKey = key;
 }

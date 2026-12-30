@@ -10,7 +10,7 @@
 typedef unsigned long long EdeKeys;
 // ---------------------------------------------------------------- the controls
 enum { EDE_K_FWD, EDE_K_BACK, EDE_K_LEFT, EDE_K_RIGHT, EDE_K_UP, EDE_K_DOWN, EDE_K_FAST, EDE_K_CTRL, EDE_K_AU, EDE_K_AD, EDE_K_AL, EDE_K_AR,
-       EDE_K_PGUP, EDE_K_PGDN, EDE_K_R, EDE_K_T, EDE_K_TAB, EDE_K_L, EDE_K_Z, EDE_K_Y, EDE_K_ENTER, EDE_K_ESC, EDE_K_F5, EDE_K_LIGHT, EDE_K_HOME, EDE_K_MENU, EDE_K_ML, EDE_K_MR,
+       EDE_K_PGUP, EDE_K_PGDN, EDE_K_R, EDE_K_T, EDE_K_TAB, EDE_K_L, EDE_K_Z, EDE_K_Y, EDE_K_ENTER, EDE_K_ESC, EDE_K_F5, EDE_K_LIGHT, EDE_K_HOME, EDE_K_NEW, EDE_K_MENU, EDE_K_ML, EDE_K_MR,
        EDE_K_PA, EDE_K_PB, EDE_K_PX, EDE_K_PY, EDE_K_PLB, EDE_K_PRB, EDE_K_PLT, EDE_K_PRT, EDE_K_PSTART, EDE_K_PLS, EDE_K_PRS, EDE_K_PU, EDE_K_PD, EDE_K_PL, EDE_K_PR, EDE_K_N };
 #define EDE_B(k) (1ull << (k))
 #define EDE_PADKEYS (EDE_B(EDE_K_PR + 1) - EDE_B(EDE_K_PA))
@@ -48,6 +48,8 @@ enum { EDE_ASK_KEEP, EDE_ASK_DROP, EDE_ASK_STAY, EDE_ASK_N };
 #define EDE_O_DENY   0x4000u   // it cannot be moved
 #define EDE_O_LIGHT  0x8000u   // the picture brighter: the next step
 #define EDE_O_HOME   0x10000u  // the camera flies back to where it was when the editor opened
+#define EDE_O_ADD    0x20000u  // v3.113.0: a line "New ..." of the list was chosen (sort); the host makes it and calls EdeHoldNew, or says why not
+#define EDE_O_NOPUT  0x40000u  // the new thing in the hand cannot be put down here: it stays in the hand
 
 typedef struct {
     EdeKeys live, press;
@@ -65,13 +67,16 @@ typedef struct {
     float ahead, side, up, turn;
     int snap;                  // turn to the next 15 degrees that way
     int row, dir, big;
+    int sort;                  // EDE_O_ADD: NTH_ENEMY, NTH_ITEM
     float flyAhead, flySide, flyUp, yaw, pitch;  // the camera: parts of the speed (1 = full), and radians
     int fast, wheel;
 } EdeOut;
-typedef struct { float x, y, w; unsigned char on, hidden, dim, changed, move, group; } EdeMark;  // on: before the camera; w: how far; move: it may be moved
+typedef struct { float x, y, w; unsigned char on, hidden, dim, changed, move, group, fresh, ring; } EdeMark;  // on: before the camera; w: how far; move: it may be moved
+// fresh: a new thing of a pack (a plus in its sign); ring: nothing of it is seen in the room yet: a ring on the floor in its size, and which way it looks
 typedef struct {
     const EdeMark *m; int n;
-    const short *list; int nList;                // things, or -1 - group for a heading
+    const short *list; int nList;                // things, or -1 - group for a heading, or EDE_ADD_LINE
+    int red;                                     // what is in the hand cannot stay where it is
     EdeKeys rowOk; int nRows, pages;             // the panel's rows: a bit = it can be chosen
 } EdeWorld;
 typedef struct { int dir; float t, next; } EdeRep;
@@ -79,6 +84,7 @@ typedef struct {
     int st, sel, page, focus, item, ask, dirty, dirty0;  // (dirty0: as it was when the hold began: a hold that goes back leaves no change)
     int byPad;                 // HELD: by the controller
     int down; float x0, y0;    // the mouse button went down on the chosen thing here
+    int carry, follow;         // HELD: a new thing that was not put down yet: no button holds it; follow: it goes where the pointer is (x0, y0: where that was)
     float keyT;                // how long a small-step key is down
     EdeRep rep;
 } EdeSt;
@@ -147,6 +153,11 @@ static int EdeNext(const EdeMark *m, int n, float x, float y, int cur)  // Tab: 
 #undef EDE_LESS
     return next >= 0 ? next : first >= 0 ? first : cur;
 }
+// v3.113.0: the two lines on top of the list, "New enemy" and "New pickup"
+#define EDE_ADD_LINE(sort) ((short)(-16 - (sort)))
+#define EDE_ADD_SORT(v) (-16 - (v))
+#define EDE_IS_ADD(v) ((v) <= -16)
+#define EDE_CAN_GO(v) ((v) >= 0 || EDE_IS_ADD(v))    // a line that can be chosen: no heading
 // the list page: Enemies, Pickups, Doors, Other (with what belongs to the story), each under its heading
 enum { EDE_LG_ENEMY, EDE_LG_PICKUP, EDE_LG_DOOR, EDE_LG_OTHER, EDE_LGS };
 static int EdeListGroup(int group) { return group == ED_GROUP_ENEMY ? EDE_LG_ENEMY : group == ED_GROUP_PICKUP ? EDE_LG_PICKUP : group == ED_GROUP_DOOR ? EDE_LG_DOOR : EDE_LG_OTHER; }
@@ -168,7 +179,7 @@ static int EdeItemGo(const short *l, int n, int at, int by)  // the next line th
     while (left > 0) {
         i += step;
         if (i < 0 || i >= n) break;
-        if (l[i] >= 0) last = i, --left;
+        if (EDE_CAN_GO(l[i])) last = i, --left;
     }
     return last;
 }
@@ -184,7 +195,7 @@ static int EdeRowGo(EdeKeys ok, int n, int at, int step)  // round and round ove
 
 // ---------------------------------------------------------------- the state machine
 static void EdeOpenSt(EdeSt *s) { memset(s, 0, sizeof *s), s->st = EDE_LOOK, s->sel = -1; }
-static void EdeRest(EdeSt *s) { s->st = s->sel >= 0 ? EDE_CHOSEN : EDE_LOOK, s->down = 0, s->keyT = 0.0f; }
+static void EdeRest(EdeSt *s) { s->st = s->sel >= 0 ? EDE_CHOSEN : EDE_LOOK, s->down = 0, s->carry = 0, s->keyT = 0.0f; }
 static void EdeChoose(EdeSt *s, int i, EdeOut *o)
 {
     if (i != s->sel) s->page = 0, s->focus = 0;
@@ -205,11 +216,17 @@ static void EdePanelIn(EdeSt *s, const EdeWorld *w)
     if (s->focus >= w->nRows || !(w->rowOk >> s->focus & 1)) s->focus = EdeRowGo(w->rowOk, w->nRows, w->nRows - 1, 1);
     if (s->focus < 0) s->focus = 0;
 }
+// a new thing (i) is at once in the hand: keys, stick or the pointer take it along, A / Enter / a click puts it down, B / Esc: it was never there.
+// dirty0: whether there was something to ask about before it was made
+static void EdeHoldNew(EdeSt *s, int i, float mx, float my, int pad, int dirty0)
+{
+    s->sel = i, s->page = 0, s->focus = 0, s->st = EDE_HELD, s->carry = 1, s->follow = 0, s->byPad = pad, s->down = 0, s->keyT = 0.0f, s->x0 = mx, s->y0 = my, s->dirty0 = dirty0;
+}
 static int EdeCanMove(const EdeSt *s, const EdeWorld *w) { return s->sel >= 0 && s->sel < w->n && w->m[s->sel].move; }
 static void EdeGrab(EdeSt *s, const EdeWorld *w, int pad, EdeOut *o)
 {
     if (!EdeCanMove(s, w)) { o->act |= EDE_O_DENY, s->down = 0; return; }
-    s->st = EDE_HELD, s->byPad = pad, s->down = 0, s->keyT = 0.0f;
+    s->st = EDE_HELD, s->byPad = pad, s->down = 0, s->carry = 0, s->keyT = 0.0f;
     o->act |= EDE_O_GRAB, o->fresh = 1, s->dirty0 = s->dirty;
 }
 #define EDE_IS(set, k) (((set) & EDE_B(k)) != 0)
@@ -286,23 +303,35 @@ static void EdeStep(EdeSt *s, const EdeIn *in, const EdeWorld *w, EdeOut *o)
                        EDE_DIR(p, EDE_K_AU, EDE_K_AD) + EDE_DIR(p, EDE_K_PU, EDE_K_PD) || (s->rep.dir == 0 && fabsf(in->ly) > 0.6f), in->dt, &big);
         d += 10 * EDE_DIR(p, EDE_K_PGUP, EDE_K_PGDN) - 3 * in->wheel;
         if (d) s->item = EdeItemGo(w->list, w->nList, s->item, d);
-        if (click && in->row >= 0 && in->row < w->nList && w->list[in->row] >= 0) s->item = in->row;
+        if (EDE_IS(p, EDE_K_NEW)) { s->item = EdeItemGo(w->list, w->nList, -1, 1); break; }
+        if (click && in->row >= 0 && in->row < w->nList && EDE_CAN_GO(w->list[in->row])) s->item = in->row;
         else if (!ok) break;
-        if (s->item < 0 || s->item >= w->nList || w->list[s->item] < 0) break;
+        if (s->item < 0 || s->item >= w->nList || !EDE_CAN_GO(w->list[s->item])) break;
+        if (EDE_IS_ADD(w->list[s->item])) { o->act |= EDE_O_ADD, o->sort = EDE_ADD_SORT(w->list[s->item]); return; }
         EdeChoose(s, w->list[s->item], o);
         o->act |= EDE_O_FLYTO;
         return;                                   // (the same press is not used twice)
     case EDE_HELD:
         if (EDE_IS(p, EDE_K_ESC) || EDE_IS(p, EDE_K_PB)) { EdeLetBack(s, o); break; }
-        if (s->byPad) {
+        if (s->carry) {
+            if (in->pad != s->byPad) s->byPad = in->pad, s->follow = 0, s->x0 = in->mx, s->y0 = in->my;  // (the pointer is elsewhere, but nobody moved it)
+            if (!in->pad && (in->mx - s->x0) * (in->mx - s->x0) + (in->my - s->y0) * (in->my - s->y0) >= EDE_DRAG_PX * EDE_DRAG_PX) s->follow = 1;
+            if (k & EDE_NUDGE) s->follow = 0, s->x0 = in->mx, s->y0 = in->my;
+            if (EDE_IS(p, EDE_K_PA) || EDE_IS(p, EDE_K_PX) || EDE_IS(p, EDE_K_ENTER) || click) {
+                if (w->red) o->act |= EDE_O_NOPUT;
+                else o->act |= EDE_O_PUT, EdeRest(s);
+                return;
+            }
+        }
+        if (s->byPad || (s->carry && !s->follow)) {
             const float lift = (float)EDE_DIR(k, EDE_K_PLT, EDE_K_PRT), us = EDE_PAD_US * in->dt * (EDE_IS(k, EDE_K_PLS) || EDE_IS(k, EDE_K_FAST) ? 3.0f : 1.0f);
-            if (EDE_IS(p, EDE_K_PA) || EDE_IS(p, EDE_K_PX) || EDE_IS(p, EDE_K_ENTER)) { o->act |= EDE_O_PUT, EdeRest(s); return; }
+            if (!s->carry && (EDE_IS(p, EDE_K_PA) || EDE_IS(p, EDE_K_PX) || EDE_IS(p, EDE_K_ENTER))) { o->act |= EDE_O_PUT, EdeRest(s); return; }
             if (in->lx != 0.0f || in->ly != 0.0f || lift != 0.0f) o->act |= EDE_O_MOVE, o->ahead = -in->ly * us, o->side = in->lx * us, o->up = lift * us;
             else if (EDE_DIR(p, EDE_K_PLB, EDE_K_PRB)) o->act |= EDE_O_TURN, o->snap = EDE_DIR(p, EDE_K_PLB, EDE_K_PRB);
             else if (in->rx != 0.0f) o->act |= EDE_O_TURN, o->turn = in->rx * EDE_TURN_S * in->dt;
             else EdeSmall(s, in, o);
         } else {
-            if (!EDE_IS(k, EDE_K_ML)) { o->act |= EDE_O_PUT, EdeRest(s); break; }
+            if (!s->carry && !EDE_IS(k, EDE_K_ML)) { o->act |= EDE_O_PUT, EdeRest(s); break; }
             EdeSmall(s, in, o);
             if (!(k & EDE_NUDGE)) o->act |= EDE_O_DRAG;
         }
@@ -350,8 +379,12 @@ click:
         if (EDE_IS(p, EDE_K_HOME) || EDE_IS(p, EDE_K_PRS)) { o->act |= EDE_O_HOME; return; }
         if (EDE_IS(p, EDE_K_L) || EDE_IS(p, EDE_K_PY)) {
             s->st = EDE_LIST, s->down = 0, s->rep.dir = 0;
-            for (d = 0; d < w->nList && w->list[d] != s->sel; ++d) {}  // on the chosen one, else the first
-            s->item = s->sel >= 0 && d < w->nList ? d : EdeItemGo(w->list, w->nList, -1, 1);
+            for (d = 0; d < w->nList && (s->sel >= 0 ? w->list[d] != s->sel : w->list[d] < 0); ++d) {}  // on the chosen one, else the first thing
+            s->item = d < w->nList ? d : EdeItemGo(w->list, w->nList, -1, 1);
+            return;
+        }
+        if (EDE_IS(p, EDE_K_NEW)) {               // the same list, on its first line: "New enemy"
+            s->st = EDE_LIST, s->down = 0, s->rep.dir = 0, s->item = EdeItemGo(w->list, w->nList, -1, 1);
             return;
         }
         if (EDE_IS(p, EDE_K_TAB)) { d = EdeNext(w->m, w->n, in->mx, in->my, s->sel); if (d >= 0 && d != s->sel) EdeChoose(s, d, o); break; }
@@ -506,6 +539,45 @@ static int EdeRayTurn(const EdeMark *m, int n, int *at, int quota, int *out)
         *at = (*at + 1) % n;
     }
     return got;
+}
+
+// ---------------------------------------------------------------- v3.113.0: new things
+// a new thing's turn is kept in whole degrees: what a frame turns less than one is not lost, it waits in *rest (radians)
+static float EdeTurnWhole(float a, float *rest)
+{
+    const float deg = EDE_PI / 180.0f, n = floorf(a / deg + 0.5f) * deg;
+    *rest = a - n;
+    return EdeWrap(n);
+}
+// the ring on the floor: how wide a thing of its kind stands there (the game's units: 188 a metre)
+static float EdeKindSize(const EdThing *t)
+{
+    if (t->kind != ED_K_ENEMY) return 26.0f;
+    switch (t->type) {
+    case 2: return 60.0f;                         // Whitestool
+    case 3: return 34.0f;                         // Hummer
+    case 7: return 66.0f;                         // Gum Head
+    case 8: return t->variant ? 60.0f : 84.0f;    // Bottom, Twin Victim
+    default: return 78.0f;                        // the dogs
+    }
+}
+static void EdeRingAt(const float *p, float r, float a, float *q) { q[0] = p[0] + sinf(a) * r, q[1] = p[1] - 3.0f, q[2] = p[2] + cosf(a) * r; }  // a: as a turn, 0 = along +z
+#define EDE_RING 20            // pieces of a ring
+#define EDE_NOSE 1.6f          // how far the line of its direction goes, in rings
+// a warning only, it may stay: nearer than 400 to a door, more than 4 new enemies at once. t[0 .. n): the room's things, i: a new enemy that stands at p
+enum { EDE_W_NONE, EDE_W_DOOR, EDE_W_MANY };
+#define EDE_NEAR_DOOR 400.0f
+#define EDE_MANY 4
+static int EdeNewWarn(const EdThing *t, int n, int i, const float *p)
+{
+    int k, there = 0;
+    if (!(t[i].flags & ED_F_NEW) || t[i].kind != ED_K_ENEMY) return EDE_W_NONE;
+    for (k = 0; k < n; ++k) {
+        const float dx = t[k].place[0] - p[0], dy = t[k].place[1] - p[1], dz = t[k].place[2] - p[2];
+        if (t[k].kind == ED_K_DOOR && (t[k].flags & ED_F_PLACED) && dx * dx + dz * dz < EDE_NEAR_DOOR * EDE_NEAR_DOOR && fabsf(dy) < EDE_NEAR_DOOR) return EDE_W_DOOR;
+        there += (t[k].flags & (ED_F_NEW | ED_F_NOTNOW)) == ED_F_NEW && t[k].kind == ED_K_ENEMY;
+    }
+    return there > EDE_MANY ? EDE_W_MANY : EDE_W_NONE;
 }
 
 // ---------------------------------------------------------------- the living body as a picture (sg_bone.c: the model starts with its root bone)

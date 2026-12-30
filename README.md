@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.112.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.113.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,11 +53,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.112.0** adds two settings, one installer for both mods, and mends the hand in the peephole. New, not yet tested in game.
-- The installer can download and install Playable Eileen, the separate mod that lets you play as Eileen.
-- Options > Interface > Title Menu: take the word under the logo away, or everything SH4 Refined adds to the title screen.
-- The hand of First Person Hands no longer stays in the picture while you look through a peephole.
-- Options > Effects > Environment > Lantern Shadows: walls and furniture throw real shadows in the lantern's light (Off at first).
+**v3.113.0** lets you put new enemies and pickups into the rooms, in the editor inside the game. New, not yet tested in game.
+- Floating menu > Travel > Editor, then N: a new enemy or pickup, put where you point. F5 plays it at once.
+- Killed and taken ones are remembered in your save game; packs carry them, so you can share your rooms.
+- Enemy Copies no longer push the game's own enemies out of a full memory.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

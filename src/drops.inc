@@ -115,6 +115,7 @@
 // (test\drops_test.c); the rest needs sh4windowmod.c.
 
 // ---------------------------------------------------------------- pure part (no game memory)
+#include "newthings_sim.h"  // v3.113.0: NthIsOurId
 #include "enemies_sim.h"  // v3.32 DHS332: EnmIsCopyId (the copy ids; include-guarded, already in when enemies.inc is)
 #include "weights_sim.h"  // v3.65 RZ365D: the Supply Weights entries, L_supply, WtMask, the WTW_* grey reasons (include-guarded)
 #include "droptable_sim.h"  // v3.78 DT378: the drop table rows, DtMasses, DtNominal (include-guarded; pure)
@@ -384,6 +385,7 @@ static int DropKindOf(int type, int variant, int kindNibble, unsigned id, int st
         *ident = k;
         return copy ? DRK_TOP_COPY : DRK_TOP;
     }
+    if (NthIsOurId(id)) return DRK_KILL;  // v3.113.0: a pack's new enemy: as a placement of its kind (it dies once: newthings.inc)
     if (copy) return copyDrops ? DRK_KILL_COPY : DRK_NONE;
     if (((id >> 24) & 0x7F) != (unsigned)stage || !(id & 0xFFFFFF)) return DRK_NONE;
     return DRK_KILL;

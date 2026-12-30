@@ -32,11 +32,12 @@ static int MhWord(const MfRow *r, int v, unsigned *rgb)  // v3.91 LOOK: MfView.w
     *rgb = HudSetIsCursor(h) ? HudCurRgb(v, HstOwnHex(h)) : kHudSetRgb[v];
     return 1;
 }
+static int MhPvHerRing(int *curse) { return MfRowRing(g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n ? g_mhPage.rows[g_mhUi.focus] : NULL, curse); }  // v3.113.0 BUNDLE
 static int MhPvKind(void)
 {
     const int a = MhPvArg();
     if (PvwOnBelt(MhPvRow())) return MPV_BELT;  // v3.91 LOOK
-    return PvwKind(a == MO(MOG_HB, HB_K_CURSE), a == MO(MOG_HB, HB_K_BARS) || a == MO_BAROP || a == MO_BARPLACE /* v3.91.1 */, HudRowGet(HUDR_STYLE) == HSS_STOCK);
+    return PvwKind(a == MO(MOG_HB, HB_K_CURSE) || MhPvHerRing(NULL), a == MO(MOG_HB, HB_K_BARS) || a == MO_BAROP || a == MO_BARPLACE /* v3.91.1 */, HudRowGet(HUDR_STYLE) == HSS_STOCK);
 }
 static int MhPvSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1)  // 1 = drawn; 0 = MhSample's plus is the sample
 {
@@ -49,6 +50,7 @@ static int MhPvSample(HstBatch *b, const HstLook *l, float x0, float y0, float x
     if (kind == MPV_PLUS) return 0;
     PvwRead(&s, kind, DEV);
     s.row = MhPvRow();                         // v3.91 LOOK
+    MhPvHerRing(&s.curse);                     // v3.113.0 BUNDLE: on her rows the picture shows her setting
     HstVisionNow(&s.fsK);
     s.t = (float)(ms % 3600000u) * 0.001f;
     MfSampleAt((float)(ms % (unsigned)(MF_SAMPLE_S * 1000.0f)) * 0.001f, &s.hp, &s.charge, &regen);  // (the plus's own ten seconds)

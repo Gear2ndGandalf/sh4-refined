@@ -143,6 +143,34 @@ static int EvEvict(unsigned char *r, int cls, unsigned *killBits, float *f1B90, 
     return se;
 }
 
+// v3.113.0: the record a copy's write took is put back when that copy's record is deleted (a few frames later): copies and a pack's new
+// enemies then cost no real record at all. EvKeepIt before EvEvict, EvPutBack after the delete (the slot is free again)
+typedef struct { unsigned char rec[EV_REC_SIZE]; int on, word; unsigned mask; float f, fThen; } EvKept;  // word: -1 = no kill bit was set by it
+static void EvKeepIt(EvKept *k, const unsigned char *r, int cls, const unsigned *killBits, const float *f1B90)
+{
+    int w;
+    unsigned m;
+    memcpy(k->rec, r, EV_REC_SIZE);
+    k->on = 1, k->word = -1, k->mask = 0, k->f = k->fThen = *f1B90;
+    if (EvSideEffect(cls, r) == 1 && EvKillBit(EvI8(r, 0x36), EvI16(r, 0x30), &w, &m) && !(killBits[w] & m)) k->word = w, k->mask = m;
+}
+static void EvKeptDone(EvKept *k, const float *f1B90) { k->fThen = *f1B90; }  // right after EvEvict
+// 1 = put back; 0 = not: the slot is in use again, or that enemy has a record already
+static int EvPutBack(unsigned char *recs, int slot, EvKept *k, unsigned *killBits, float *f1B90)
+{
+    unsigned char *const r = recs + slot * EV_REC_SIZE;
+    const int id = EvI32(k->rec, 0x20);
+    int i;
+    if (!k->on || EvI16(r, 0x26)) return 0;
+    k->on = 0;
+    for (i = 0; i < EV_REC_N; ++i)
+        if (EvI16(recs + i * EV_REC_SIZE, 0x26) && EvI32(recs + i * EV_REC_SIZE, 0x20) == id) return 0;
+    memcpy(r, k->rec, EV_REC_SIZE);
+    if (k->word >= 0) killBits[k->word] &= ~k->mask;
+    if (k->fThen != k->f && *f1B90 == k->fThen) *f1B90 = k->f;
+    return 1;
+}
+
 // a class's words for the log
 static const char *EvClassName(int cls)
 {

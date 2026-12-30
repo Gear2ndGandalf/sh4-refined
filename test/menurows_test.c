@@ -142,9 +142,9 @@ static void TestPages(void)
 }
 // ---- 1b. v3.91 TABS: which row stands on which tab, in which order ([x] = a heading). v3.93: 172 rows (LENS: + Lens Effect, Lens Strength; LANT: + Lantern; 124, the 29 from Options, 13 cheats, HUD Look and the two cursors), each exactly once
 static const char *const kWhere[MFP_N] = {
-    "Damage Taken|Damage Dealt|Game Speed|Health|Heal Now|Full Health|Regeneration|Walk Speed|Player Size|Invisible Body|Safe Room 302|No Clip|Ghost Teleport",
-    "Pistol Magazine|Revolver Load|Rapid Fire|Hold to Fire|One-Hit Kill|Attack Speed|Quick Charge|Life Steal|Dark Pact|Grab Escape|Ammo Saver|Unbreakable|[Powers]|Death Presence|Echo Doubles|Echo Count|After Shock",
-    "Endless Healing|Endless Candles|Endless Swords|Nobody Steals|Medallion Lasts|Drop Rate|Drinks per Find|Ampoules per Find|Item Stacks|Extended Toolbelt|Item Shine|Discard Broken|Storage Chest|How Many",
+    "Damage Taken|Damage Dealt|Game Speed|Health|Heal Now|Full Health|Regeneration|Walk Speed|Player Size|Invisible Body|Safe Room 302|No Clip",
+    "Pistol Magazine|Revolver Load|Rapid Fire|Hold to Fire|One-Hit Kill|Attack Speed|Quick Charge|Life Steal|Dark Pact|Grab Escape|Ammo Saver|Unbreakable|[Powers]|Death Presence|Echo Doubles|Echo Count|After Shock|Ghost Teleport",  // v3.113.0 BUNDLE: + Ghost Teleport (was on Player)
+    "Endless Healing|Endless Candles|Endless Swords|Nobody Steals|Medallion Lasts|Drinks per Find|Ampoules per Find|Item Stacks|Extended Toolbelt|Item Shine|Discard Broken|Storage Chest|How Many",
     "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
     "Preset|Load Preset|Drop Rate|Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|Random Sounds|New Seed",  // v3.91 ROWS; v3.106.0 SFX
     "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
@@ -170,12 +170,12 @@ static void TestWhere(void)
             else {
                 strcat_s(got, sizeof got, r->label), ++rows;
                 for (q = 0; q < MR_DEFS; ++q)
-                    CK(&g_mrDef[q] == r || g_mrDef[q].kind == MF_HEAD || strcmp(g_mrDef[q].label, r->label) || (g_mrDef[q].arg == GPO(GP_DROP) && r->arg == GPO(GP_DROP) && g_mrDef[q].get == r->get && g_mrDef[q].page != r->page), "%s is there twice", r->label);  // v3.107.0 MENU: Drop Rate is one setting on two pages
+                    CK(&g_mrDef[q] == r || g_mrDef[q].kind == MF_HEAD || strcmp(g_mrDef[q].label, r->label), "%s is there twice", r->label);  // v3.113.0 BUNDLE: Drop Rate too stands once
             }
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 179, "%d rows", rows);  // v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
+    CK(rows == 178, "%d rows", rows);  // v3.113.0 BUNDLE: - the second Drop Rate; v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen

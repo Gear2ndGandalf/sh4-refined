@@ -910,7 +910,6 @@ static MfRow g_mrDef[] = {
     MCS("Invisible Body", "You are not drawn. Enemies still find you.", MFP_HENRY, MF_NOW, MFR_CHEAT, MC_INVISIBLE),
     MBS("Safe Room 302", "Hauntings in Room 302 do not hurt you.", MFP_HENRY, MF_NOW, MCB_SAFE302),  // v3.91 CHB
     MOC("No Clip", OLW_PLAYER_NO_CLIP_D, MFP_HENRY, MF_NOW, MO_NC),
-    MOS("Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, MFP_HENRY, MF_NOW, MO_GT),
     // Combat (v3.91 TABS)
     MCR("Pistol Magazine", "Rounds in a magazine and in a box. A gun keeps its load.", MFP_COMBAT, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 10, NULL, MC_MAG_PISTOL),
     MCR("Revolver Load", "Rounds in the revolver and in a box. A gun keeps its load.", MFP_COMBAT, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 6, NULL, MC_MAG_REVOLVER),
@@ -929,13 +928,13 @@ static MfRow g_mrDef[] = {
     MOC("Echo Doubles", OLW_POWERS_ECHO_DOUBLES_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_ECHO)),
     MOC("Echo Count", OLW_POWERS_ECHO_COUNT_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_ECHON)),
     MOC("After Shock", OLW_POWERS_AFTER_SHOCK_D, MFP_COMBAT, MF_ONCLOSE, GPO(GP_AI)),
+    MOS("Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, MFP_COMBAT, MF_NOW, MO_GT),  // v3.113.0 BUNDLE: was on Player
     // Items: the settings, then the give list (MfPageBuild)
     MCS("Endless Healing", "Drinks, ampoules and kits are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_HEALING),
     MCS("Endless Candles", "Holy Candles are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_CANDLES),
     MCS("Endless Swords", "Swords of Obedience are not used up.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_E_SWORDS),
     MCS("Nobody Steals", "Nobody takes items away from you.", MFP_ITEMS, MF_NOW, MFR_CHEAT, MC_NO_STEAL),
     MOC("Medallion Lasts", OLW_COMBAT_MEDALLION_D, MFP_ITEMS, MF_NOW, GPO(GP_MED)),
-    MOC("Drop Rate", OLW_DROPS_DROP_RATE_D, MFP_ITEMS, MF_NOW, GPO(GP_DROP)),  // v3.107.0 MENU: named as in Options
     MBR("Drinks per Find", "How many Nutrition Drinks one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_DRINKS),  // v3.91 CHB
     MBR("Ampoules per Find", "How many Ampoules one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_AMPOULES),  // v3.91 CHB
     MOS("Item Stacks", OLW_ITEMS_ITEM_STACKS_D, MFP_ITEMS, MF_ONCLOSE, MO_STACKS),
@@ -961,7 +960,7 @@ static MfRow g_mrDef[] = {
     // Random (v3.91 TABS)
     { "Preset", OLW_MFM_PRESET_D, MFP_RANDOM, MF_CHOICE, MF_NOW, 0, 0, CN_PRESET_N - 1, 1, 1, -1, NULL, MrPreGet, MrPreSet, MrPreWhy, 0, g_mrPreName, CN_PRESET_N, 0, 0 },  // v3.107.0 MENU
     MOA("Load Preset", g_mrLoadHelp, MFP_RANDOM, MF_NOW, MFR_ASK, MRA_PRESET, 0),
-    MOC("Drop Rate", OLW_DROPS_DROP_RATE_D, MFP_RANDOM, MF_NOW, GPO(GP_DROP)),  // the row of the page Items: one setting
+    MOC("Drop Rate", OLW_DROPS_DROP_RATE_D, MFP_RANDOM, MF_NOW, GPO(GP_DROP)),  // v3.113.0 BUNDLE: here only (it stood on Items too)
     MOC("Random Items", "Other items than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZITEMS),
     MOC("Random Enemies", "Other enemies than usual in each room.", MFP_RANDOM, MF_NEXTROOM, MO_RZMON),
     MOS("Room 302 Items", OLW_RANDO_INCLUDE_ROOM_D, MFP_RANDOM, MF_NEXTROOM, MO_RZINCL),  // v3.91 ROWS
@@ -1190,10 +1189,12 @@ static void MrPlaceTexts(void)  // the lines of Place, Go to Place and Go Back
 // gets the heading Cutscenes at its end. The list holds pointers, and a row's place in memory never changes (menu.inc MhRebuild counts on it).
 // Without her (PrwOn() 0) there is no list and both tabs are g_mrDef's rows as before.
 #define MR_HER_MAX (PRS_ROWS + PRG_N + 48)
-static MfRow g_mrHer[PRS_ROWS], g_mrHerHead[PRG_N], *g_mrList[2][MR_HER_MAX];
-static int g_mrListN[2], g_mrListGen[2], g_mrFresh = 1, g_mrOursOn;  // 0 = no list | PrwGen as it was built | the next build opens a page | our rows of a pair that were on then
+static MfRow g_mrHer[PRS_ROWS], g_mrHerHead[PRG_N], *g_mrList[PRB_N][MR_HER_MAX];
+static int g_mrListN[PRB_N], g_mrListGen[PRB_N], g_mrFresh = 1, g_mrOursOn;  // 0 = no list | PrwGen as it was built | the next build opens a page | our rows of a pair that were on then
 static void MfRowsFresh(void) { g_mrFresh = 1; }
-static int MrHerIx(int page) { return page == MFP_EILEEN ? 0 : page == MFP_SETTINGS ? 1 : -1; }
+static const BYTE kMrHerPage[PRB_N] = { MFP_EILEEN, MFP_SETTINGS, MFP_HUD, MFP_HENRY };  // v3.113.0 BUNDLE: + HUD, Player
+static int MrHerIx(int page) { int i; for (i = 0; i < PRB_N; ++i) if (kMrHerPage[i] == page) return i; return -1; }
+static int MfRowsHers(int page) { return MrHerIx(page) >= 0; }
 static float MrHerGet(int id) { return PrwGet(id); }
 static const char *MrHerWhy(int id) { return PrwWhy(id); }
 static void MrHerSet(int id, float v, int save)
@@ -1208,6 +1209,18 @@ static void MrHerSet(int id, float v, int save)
     if (why) MfSay(why);
     else MfSay(save ? "It could not be saved." : "Not possible now.");
 }
+static int MfRowRing(const MfRow *r, int *curse)  // v3.113.0 BUNDLE: her ring by its word (hers begin with Always, ours with Off)
+{
+    const PeRow *p;
+    const char *w;
+    int v;
+    if (!r || r->set != MrHerSet || PrsAnchor((DWORD)r->arg) != PRA_CURSE) return 0;
+    if (!curse) return 1;
+    p = PrwFind(307), v = (int)PrwGet(307);
+    w = p && p->kind == PRK_CHOICE && v >= 0 && v < p->nwords ? p->words[v] : "";
+    *curse = !strcmp(w, "Off") ? HB_CMV_OFF : !strcmp(w, "With Curse") ? HB_CMV_WITH : HB_CMV_ON;
+    return 1;
+}
 static const char *MfRowNote(const MfRow *r) { return r->set == MrHerSet ? PrwNote(r->arg) : NULL; }
 static MfRow *MrHerRow(int i)
 {
@@ -1215,8 +1228,8 @@ static MfRow *MrHerRow(int i)
     const PeRow *const p = PwRowNo(i);
     MfRow *const r = &g_mrHer[i];
     *r = zero;
-    r->label = p->label, r->help = p->help, r->unit = p->unit;
-    r->page = (unsigned char)(PrsGroup(p) == PRG_CUTS ? MFP_SETTINGS : MFP_EILEEN);
+    r->label = PrsLabel(p->id) ? PrsLabel(p->id) : p->label, r->help = p->help, r->unit = p->unit;
+    r->page = kMrHerPage[PrsTabOf(p)];
     r->kind = (unsigned char)(p->kind == PRK_BAR ? MF_BAR : p->kind == PRK_SWITCH ? MF_SWITCH : MF_CHOICE);  // (Play As, 16: a choice)
     r->when = p->when, r->flags = MFR_CUSTOM;   // (her cheats are not MFR_CHEAT: they stay in her ini, whatever Keep Cheats says)
     r->lo = p->lo, r->hi = p->hi, r->step = p->step, r->big = PrsBig(p), r->def = p->def < p->lo ? p->lo - 1.0f : p->def;
@@ -1233,10 +1246,18 @@ static int MrOursOn(void)                       // which of our doubles are on (
 {
     return (McGet(MC_HER_UNHURT) != 0.0f ? 1 << PRP_UNHURT : 0) | (McGet(MC_HER_UNCURSED) != 0.0f ? 1 << PRP_UNCURSED : 0);
 }
+static int MrCurseOurs(const MfRow *r) { return r->get == MrGet && r->arg == MO(MOG_HB, HB_K_CURSE); }
+static int MrHerBeside(int anchor, const BYTE *use, int fill, MfRow **out, int n)  // v3.113.0 BUNDLE: her rows that stand beside one of ours
+{
+    int i;
+    for (i = 0; i < PwRows(); ++i)
+        if (use[i] && PrsAnchor(PwRowNo(i)->id) == anchor) out[n++] = fill ? MrHerRow(i) : &g_mrHer[i];
+    return n;
+}
 static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it should be now; 0 = none
 {
     static const char *const kHead[PRG_N] = { "Play As", "Her Look", "When You Play Her", "At Your Side", "In Scenes", "Eileen's HUD", "Colours", "Room 302", "Cutscenes" };
-    const int page = ix ? MFP_SETTINGS : MFP_EILEEN, own = g_mrCount[page], rows = PwRows(), on = g_mrOursOn | MrOursOn();
+    const int page = kMrHerPage[ix], own = g_mrCount[page], rows = PwRows(), on = g_mrOursOn | MrOursOn();
     int see[PRP_N], n = 0, g, i, k, h;
     BYTE use[PRS_ROWS];
     if (!rows) return 0;
@@ -1247,9 +1268,15 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
         for (i = 0; i < rows; ++i)
             if (PwRowNo(i)->id == kPrsPair[k]) see[k] = PrsPair(k, use[i], PwStateOf(kPrsPair[k]), on >> k & 1), use[i] = (BYTE)(use[i] && (see[k] & PRP_SEE_HERS));
     }
-    if (ix) for (i = 0; i < own; ++i) out[n++] = &g_mrDef[g_mrFirst[page] + i];
+    if (ix != PRB_EILEEN)
+        for (i = 0; i < own; ++i) {
+            MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
+            if (MrCurseOurs(r)) n = MrHerBeside(PRA_CURSE, use, fill, out, n);  // v3.113.0 BUNDLE
+            out[n++] = r;
+            if (r->get == MrGet && r->arg == GPO(GP_REGEN)) n = MrHerBeside(PRA_REGEN, use, fill, out, n);
+        }
     for (g = 0; g < PRG_N; ++g) {
-        if ((g == PRG_CUTS) != ix) continue;
+        if (PrsTab(g) != ix) continue;
         h = n;
         if (g != PRG_PLAYAS) {                  // (Play As is one row and says it itself)
             if (fill) {
@@ -1265,7 +1292,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
                 if (k < 0 || (see[k] & PRP_SEE_OURS)) out[n++] = r;
             }
         for (i = 0; i < rows; ++i)
-            if (use[i] && PrsGroup(PwRowNo(i)) == g) out[n++] = fill ? MrHerRow(i) : &g_mrHer[i];
+            if (use[i] && !PrsAnchor(PwRowNo(i)->id) && PrsGroup(PwRowNo(i)) == g) out[n++] = fill ? MrHerRow(i) : &g_mrHer[i];
         if (n == h && g != PRG_PLAYAS) --n;     // a heading without rows
     }
     return n;
@@ -1298,6 +1325,13 @@ static void MrHerBuild(int ix)
     g_mrOursOn |= MrOursOn();                   // a double of ours that is on stays there until the page is opened anew, also when it is switched off now
     g_mrListN[ix] = MrHerList(ix, 1, g_mrList[ix]);
     g_mrListGen[ix] = PrwGen();
+    if (ix == PRB_HUD)
+        for (i = 0; i < g_mrCount[MFP_HUD]; ++i) {  // v3.113.0 BUNDLE: ours is the ring of the one at your side, hers the played Eileen's
+            MfRow *const r = &g_mrDef[g_mrFirst[MFP_HUD] + i];
+            if (!MrCurseOurs(r)) continue;
+            r->label = g_mrListN[ix] ? "Companion Meter" : OLW_HUD_CURSE_METER_L;
+            r->help = g_mrListN[ix] ? "The curse ring of the one at your side." : OLW_HUD_CURSE_METER_D;
+        }
     if (ix) return;
     g_mrHis = g_mrListN[0] && MrHis();
     for (i = 0; i < g_mrCount[MFP_EILEEN]; ++i) {  // our outfit row is the companion's, her row Outfit is the played Eileen's

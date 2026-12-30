@@ -975,6 +975,9 @@ static void CuRescanNow(void)
 #if defined V373_IFACE_H || defined PLC_TEST  // v3.105.0 PLACES (a frame end only, never CuInit: DllMain reads no exe file)
     PlcReload(g_cuStartSync ? "the start" : byRow ? "the pack was changed" : "an Options exit");
 #endif
+#ifdef NEWTHINGS_FWD_H  // v3.113.0
+    NtReload(g_cuStartSync ? "the start" : byRow ? "the pack was changed" : "an Options exit");
+#endif
 #ifdef V373_IFACE_H  // v3.73 U2 (custom_scan_test.c includes custom.inc without the interface)
     if (g_cuStartSync) {  // v3.74 PACKS374 (A1): once, at the first frame end after the start
         g_cuStartSync = 0;

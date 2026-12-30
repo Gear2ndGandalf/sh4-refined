@@ -1764,7 +1764,6 @@ TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF	src:editor.inc	Saved as "%s", which
 TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF	src:editor.inc	Saved: the pack "%s". Your own files are switched off
 TEXT_THERE_IS_NO_FOLDER_TO_SAVE_PACKS_IN	src:editor.inc	There is no folder to save packs in
 TEXT_THIS_CANNOT_BE_DONE_NOW	src:editor.inc	This cannot be done now
-TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH	src:editor.inc	Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   B: light   H: back to the start   Enter: more   Esc: leave
 TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T	src:editor.inc	Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
 TEXT_DRAG_IT_ALONG_THE_FLOOR_LET_GO_PUT_DOWN_ESC_BACK	src:editor.inc	Drag it along the floor   Let go: put down   Esc: back to where it was
 TEXT_UP_DOWN_ENTER_FLY_THERE_ESC_BACK	src:editor.inc	Up / Down   Enter: fly there   Esc: back
@@ -1814,12 +1813,12 @@ TEXT_CHANGING_SPEED_DOES_NOTHING_FOR_THIS_MONSTER	src:edlist_sim.h	Changing spee
 TEXT_ITS_DAMAGE_IS_SET_BY_EACH_ATTACK_NOT_HERE	src:edlist_sim.h	Its damage is set by each attack, not here
 TEXT_THIS_ONE_HAS_NO_NUMBERS_TO_CHANGE	src:edlist_sim.h	This one has no numbers to change
 TEXT_WALTER_KEEPS_HIS_OWN_HEALTH_FOR_NOW	src:edlist_sim.h	Walter keeps his own health for now
-TEXT_THAT_IS_TOO_FAR_FROM_WHERE_THE_GAME_HAS_IT	src:edchange_sim.h	That is too far from where the game has it
+TEXT_THAT_IS_TOO_FAR_FROM_WHERE_THE_GAME_HAS_IT	src:editor_e4.h	That is too far from where the game has it
 TEXT_THAT_IS_OUTSIDE_THE_GAME_S_WORLD	src:edchange_sim.h	That is outside the game's world
 TEXT_THAT_ITEM_CANNOT_LIE_THERE	src:edchange_sim.h	That item cannot lie there
 TEXT_THAT_IS_MORE_OR_LESS_THAN_CAN_BE_CHOSEN	src:edchange_sim.h	That is more or less than can be chosen
 TEXT_THAT_IS_NOT_A_CHOICE_FOR_A_DOOR	src:edchange_sim.h	That is not a choice for a door
-TEXT_THERE_ARE_TOO_MANY_CHANGES_SAVE_THEM_AS_A_PACK	src:edchange_sim.h	There are too many changes. Save them as a pack
+TEXT_THERE_ARE_TOO_MANY_CHANGES_SAVE_THEM_AS_A_PACK	src:editor_e4.h	There are too many changes. Save them as a pack
 TEXT_THE_GAME_CANNOT_TAKE_THIS_CHANGE	src:edchange_sim.h	The game cannot take this change
 TEXT_THIS_GAME_FILE_CANNOT_BE_EDITED	src:edchange_sim.h	This game file cannot be edited
 TEXT_YOUR_CHANGES_ARE_IN_WHAT_YOU_PICK_UP_NOW_STAYS_P	src:edplay.inc	Your changes are in. What you pick up now stays picked up.
@@ -1838,3 +1837,25 @@ SETUP_LANTERN_SHADOWS_D	OLW_SETUP_LANTERN_SHADOWS_D	Walls, furniture and figures
 SETUP_LANTERN_SHADOWS_VD_OFF	OLW_SETUP_LANTERN_SHADOWS_VD_OFF	Off: it shines through thin walls. Costs least.
 SETUP_LANTERN_SHADOWS_VD_ON	OLW_SETUP_LANTERN_SHADOWS_VD_ON	On: walls and figures stop it. Costs graphics power.
 LANTERN_FIRST	OLW_LANTERN_FIRST	Turn the Lantern on first.
+TEXT_LOOK_AT_THE_FLOOR_FIRST	src:editor.inc	Look at the floor first
+TEXT_NEW_THINGS_ARE_OFF_UNTIL_THE_GAME_IS_STARTED_AGA	src:editor.inc	New things are off until the game is started again
+TEXT_NOT_IN_THE_ROOM_NOW_S	src:editor.inc	Not in the room now: %s
+TEXT_NEAR_A_DOOR_YOU_MAY_WALK_RIGHT_INTO_IT	src:editor.inc	Near a door: you may walk right into it
+TEXT_MORE_THAN_4_NEW_ENEMIES_HERE_IT_MAY_RUN_SLOWER	src:editor.inc	More than 4 new enemies here: it may run slower
+TEXT_NOT_THERE_ON_THIS_VISIT	src:editor.inc	Not there on this visit
+TEXT_MOUSE_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T	src:editor.inc	Mouse or arrow keys: move   Page Up / Down: height   R, T: turn   Enter or click: put down   Esc: add nothing
+TEXT_LEFT_STICK_MOVE_RIGHT_STICK_TURN_TRIGGERS_HEIGHT_2	src:editor.inc	Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: add nothing
+TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_2	src:editor.inc	Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave
+TEXT_NEW_ENEMIES_AND_PICKUPS_ARE_OFF_AFTER_AN_ERROR	src:edplay.inc	New enemies and pickups are off after an error.
+TEXT_NOTHING_NEW_CAN_BE_PUT_IN_ROOM_302	src:ednew_sim.h	Nothing new can be put in Room 302
+TEXT_NOTHING_NEW_CAN_BE_PUT_IN_THIS_PLACE	src:ednew_sim.h	Nothing new can be put in this place
+TEXT_NOTHING_NEW_CAN_BE_PUT_IN_THIS_ROOM	src:ednew_sim.h	Nothing new can be put in this room
+TEXT_NO_NEW_ENEMIES_HERE_THE_STORY_NEEDS_THIS_ROOM	src:ednew_sim.h	No new enemies here: the story needs this room
+TEXT_THIS_ROOM_HAS_8_NEW_ENEMIES_ALREADY	src:ednew_sim.h	This room has 8 new enemies already
+TEXT_THIS_ROOM_HAS_8_NEW_PICKUPS_ALREADY	src:ednew_sim.h	This room has 8 new pickups already
+TEXT_A_PACK_HOLDS_256_NEW_THINGS_AT_MOST	src:ednew_sim.h	A pack holds 256 new things at most
+TEXT_THIS_SAVE_GAME_HAS_USED_UP_THE_NEW_ONES_HERE	src:ednew_sim.h	This save game has used up the new ones here
+TEXT_THAT_CANNOT_BE_ADDED	src:ednew_sim.h	That cannot be added
+TEXT_THIS_ROOM_IS_NOT_THERE_ON_THAT_VISIT	src:ednew_sim.h	This room is not there on that visit
+TEXT_IT_IS_NOT_THERE_ANY_MORE	src:ednew_sim.h	It is not there any more
+TEXT_THIS_BELONGS_TO_THE_PACK_IN_USE	src:edlist_sim.h	This belongs to the pack in use

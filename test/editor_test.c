@@ -31,7 +31,17 @@ static int g_edy, g_stops, g_ticks, g_plays, g_playOk = 1, g_playN, g_playWhole,
 static void EdyStop(const char *why) { (void)why, ++g_stops; }
 static void EdyTick(void) { ++g_ticks; }
 static const char *EdyWhy(void) { return "Not here, or not at this moment."; }
-static int EdyStart(const EdsChange *c, int n, int whole, int stage, int room) { ++g_plays, g_playN = n, g_playWhole = whole, g_playStage = stage, g_playRoom = room; if (n > 0) memcpy(g_playC, c, n * sizeof *c); return g_playOk; }
+static NthList g_playNew;
+static int EdyStartNew(const EdsChange *c, int n, int whole, const NthList *things, int stage, int room) { ++g_plays, g_playN = n, g_playNew = *things, g_playWhole = whole, g_playStage = stage, g_playRoom = room; if (n > 0) memcpy(g_playC, c, n * sizeof *c); return g_playOk; }
+// ---- v3.113.0: what the maker of new things (newthings.inc) and enemies.inc answer
+static NthList g_nt; static int g_ntIsOff; static BYTE *g_ntTask[2][NTH_SLOTS + 1]; static const char *g_ntWhy[2][NTH_SLOTS + 1]; static BYTE g_ntBits[NTH_BLOCK_BYTES];
+static const NthList *NtList(void) { return &g_nt; }
+static int NtOff(void) { return g_ntIsOff; }
+static int NtBitNow(unsigned id, int sort, int world, int room, int slot) { return NthMarkIs(g_ntBits, NTH_BLOCK_BYTES, id) && NthBitTest(g_ntBits, NTH_BLOCK_BYTES, sort, world, room, slot); }
+static const unsigned char *NtOwn(int sort, int world, int room, int slot) { return world == 2 && room == 4 ? g_ntTask[sort][slot] : NULL; }
+static const char *NtWhy(int sort, int world, int room, int slot) { return world == 2 && room == 4 ? g_ntWhy[sort][slot] : NULL; }
+static BYTE *EnmWork(const BYTE *t) { return *(BYTE *const *)(t + 0x408); }
+static unsigned EnmModeWord(const BYTE *t) { return *(const unsigned *)(t + 0x41C); }
 static int PlcExe(unsigned *size, PlcU64 *mark) { *size = 100, *mark = 200; return 1; }
 static void PkPacksApply(const char *folder, int keySet, const char *from) { (void)keySet, (void)from, ++g_applies; strcpy_s(g_cuActive, sizeof g_cuActive, folder); }
 static void PkPacksName(const char *folder, char *out, size_t cap) { _snprintf_s(out, cap, _TRUNCATE, "The %s", folder); }
@@ -179,6 +189,28 @@ static void PureRest(void)
     // the list's order, and a table that is too small
     t[0].group = ED_GROUP_STORY, t[1].group = ED_GROUP_DOOR, t[2].group = ED_GROUP_ENEMY, t[3].group = ED_GROUP_OTHER, t[4].group = ED_GROUP_ENEMY, t[5].group = ED_GROUP_PICKUP;
     k = EdeListMake(t, 6, out, 12); T(k == 10); { static const short w[10] = { -1, 2, 4, -2, 5, -3, 1, -4, 0, 3 }; T(!memcmp(out, w, sizeof w)); } T(EdeListMake(t, 6, out, 4) == 4);
+    // v3.113.0: the lines "New ..." on top, over the headings: N goes there, L does not; Enter and a click ask for one, the list stays open
+    New(); { static const short q[7] = { EDE_ADD_LINE(0), EDE_ADD_LINE(1), -1, 0, 5, -2, 1 }; W.list = q, W.nList = 7;
+        T(!(Tap(EDE_K_NEW) & EDE_O_ADD) && S.st == EDE_LIST && S.item == 0); Idle(); T(Tap(EDE_K_ENTER) == EDE_O_ADD && O.sort == NTH_ENEMY && S.st == EDE_LIST && S.sel == -1); Idle(); Tap(EDE_K_AD); T(S.item == 1); Idle(); T(Tap(EDE_K_PA) == EDE_O_ADD && O.sort == NTH_ITEM);
+        Idle(); Tap(EDE_K_AD); T(S.item == 3); Idle(); Tap(EDE_K_AU); T(S.item == 1); Idle(); Tap(EDE_K_AD); Idle(); T(Tap(EDE_K_NEW) == 0 && S.item == 0); Idle(); Tap(EDE_K_L); T(S.st == EDE_LOOK); Idle(); Tap(EDE_K_L); T(S.st == EDE_LIST && S.item == 3); Idle(); Tap(EDE_K_ESC); S.sel = 5, S.st = EDE_CHOSEN; Idle(); Tap(EDE_K_PY); T(S.item == 4); Idle();
+        I.row = 1; T(Tap(EDE_K_ML) == EDE_O_ADD && O.sort == NTH_ITEM); Idle(); I.row = 2; T(!Tap(EDE_K_ML) && S.st == EDE_LIST); I.row = -1; Idle(); Tap(EDE_K_ESC); S.sel = -1, S.st = EDE_LOOK; { static const short e[2] = { EDE_ADD_LINE(0), EDE_ADD_LINE(1) }; W.list = e, W.nList = 2; Idle(); Tap(EDE_K_L); T(S.st == EDE_LIST && S.item == 0); } }
+    // ... in the hand without a button: it stays until the pointer moves, then follows it; arrows take it off the pointer; a click or Enter puts it down, not where it is red
+    New(); S.dirty = 1; EdeHoldNew(&S, 2, 600, 300, 0, 0); I.mx = 600, I.my = 300; T(S.st == EDE_HELD && S.sel == 2); Idle(); T(!O.act); I.mx = 604; Idle(); T(!O.act); I.mx = 610; Idle(); T(O.act == EDE_O_DRAG); Idle(); T(O.act == EDE_O_DRAG); T(Tap(EDE_K_AR) == EDE_O_MOVE && O.side == EDE_TAP); Idle(); T(!O.act); I.mx = 640; Idle(); T(O.act == EDE_O_DRAG);
+    T(Tap(EDE_K_T) == EDE_O_TURN); Idle(); T(!O.act); On(EDE_K_MR); I.dx = 0.5f; T(!(Tap(EDE_K_ML) & EDE_O_PUT) && S.st == EDE_HELD); Off(EDE_K_MR); Idle(); W.red = 1; T(Tap(EDE_K_ML) == EDE_O_NOPUT && S.st == EDE_HELD); Idle(); T(Tap(EDE_K_ENTER) == EDE_O_NOPUT && S.carry); Idle(); W.red = 0; T(Tap(EDE_K_ML) == EDE_O_PUT && S.st == EDE_CHOSEN && S.sel == 2 && !S.carry);
+    for (i = 0; i < 4; ++i) { New(); S.dirty = 1; EdeHoldNew(&S, 2, 0, 0, i & 1, 0); if (i == 3) I.away = 1; I.pad = i & 1; Idle(); if (i < 3) T(Tap(i == 0 ? EDE_K_ESC : i == 1 ? EDE_K_PB : EDE_K_MENU) & EDE_O_CANCEL); else T(O.act == EDE_O_CANCEL); T(!S.dirty && !S.carry && !(O.act & EDE_O_PUT)); T(i != 2 || (O.act & EDE_O_CLOSE)); }
+    New(); EdeHoldNew(&S, 1, 0, 0, 0, 0); I.pad = 1, I.ly = -1, I.lx = 1; Idle(); T(O.act == EDE_O_MOVE && O.flyAhead == 0 && O.flySide == 0);
+    // ... by the controller: the stick moves it and not the camera; the mouse taken up in between does not throw it to where the pointer lies
+    New(); I.pad = 1, I.mx = 640, I.my = 360; EdeHoldNew(&S, 1, 640, 360, 1, 0); I.ly = -1; Idle(); T(O.act == EDE_O_MOVE && O.ahead > 0 && O.flyAhead == 0); I.ly = 0, I.rx = 1; Idle(); T(O.act == EDE_O_TURN && O.yaw == 0); I.rx = 0; I.pad = 0, I.mx = 100; Idle(); T(!O.act); I.mx = 120; Idle(); T(O.act == EDE_O_DRAG); I.pad = 1, I.mx = 640; Idle(); T(!O.act); W.red = 1; T(Tap(EDE_K_PA) == EDE_O_NOPUT); W.red = 0; Idle(); T(Tap(EDE_K_PA) == EDE_O_PUT);
+    // ... taken up again it is held like the others: by the button
+    I.pad = 0, I.hover = 1, I.mx = 100; Idle(); On(EDE_K_ML); Idle(); I.mx = 120; Idle(); T(S.st == EDE_HELD && !S.carry); Off(EDE_K_ML); Idle(); T(O.act & EDE_O_PUT);
+    // whole degrees: the same turn at every frame rate, nothing is lost and nothing gained
+    for (i = 0; i < 3; ++i) { static const int kHz[3] = { 30, 144, 500 }; float a0 = 0, rest = 0; for (k = 0; k < kHz[i] / 2; ++k) a0 = EdeTurnWhole(a0 + rest + EDE_TURN_S / kHz[i], &rest); T(NR(a0, EDE_TURN_S / 2, 0.02) && fabsf(rest) <= 0.5f * EDE_PI / 180 + 1e-5f && NR(a0 * 180 / EDE_PI, floor(a0 * 180 / EDE_PI + 0.5), 1e-3)); }
+    // the ring and the line: along the floor, 0 looks along +z, a quarter turn along +x
+    { const float p[3] = { 10, 100, 20 }; float q[3]; EdeRingAt(p, 50, 0, q); T(NR(q[0], 10, 1e-3) && NR(q[1], 97, 1e-3) && NR(q[2], 70, 1e-3)); EdeRingAt(p, 50, EDE_PI / 2, q); T(NR(q[0], 60, 1e-3) && NR(q[2], 20, 1e-3)); }
+    // the warnings: near a door (over its own floor only), the fifth enemy at once; none for a pickup or one of the game's own
+    { static EdThing w[9]; float p[3] = { 0, 0, 0 }; memset(w, 0, sizeof w); w[0].kind = ED_K_DOOR, w[0].flags = ED_F_PLACED, w[0].place[0] = 390; for (i = 1; i < 6; ++i) w[i].kind = ED_K_ENEMY, w[i].flags = ED_F_NEW | ED_F_PLACED;
+      T(EdeNewWarn(w, 5, 1, p) == EDE_W_DOOR); w[0].place[1] = 500; T(!EdeNewWarn(w, 5, 1, p)); w[0].place[1] = 0, w[0].place[2] = 200; T(!EdeNewWarn(w, 5, 1, p)); w[0].place[2] = 0, w[0].flags = 0; T(!EdeNewWarn(w, 5, 1, p)); T(EdeNewWarn(w, 6, 1, p) == EDE_W_MANY); w[5].flags |= ED_F_NOTNOW; T(!EdeNewWarn(w, 6, 1, p)); w[5].flags = 0; T(!EdeNewWarn(w, 6, 1, p) && !EdeNewWarn(w, 6, 5, p)); w[0].flags = ED_F_PLACED, w[1].kind = ED_K_PICKUP; T(!EdeNewWarn(w, 6, 1, p));
+      for (i = 0; i < NTH_KINDS; ++i) { w[1].kind = ED_K_ENEMY, w[1].type = kNthKinds[i].type, w[1].variant = kNthKinds[i].look; T(EdeKindSize(&w[1]) >= 30 && EdeKindSize(&w[1]) <= 100); } w[1].kind = ED_K_PICKUP; T(EdeKindSize(&w[1]) < 30); }
     // 15 degrees
     T(NR(EdeTurnSnap(0, 1), EDE_SNAP, 1e-5) && NR(EdeTurnSnap(0.1f, 1), EDE_SNAP, 1e-5) && NR(EdeTurnSnap(0.1f, -1), 0, 1e-5) && NR(EdeTurnSnap(EDE_SNAP, -1), 0, 1e-5) && NR(EdeTurnSnap(3.1f, 1), EDE_PI, 1e-4)); T(NR(EdeWrap(7), 7 - 2 * EDE_PI, 1e-5) && EdeWrap((float)sqrt(-1.0)) == 0);
     for (i = 0; i < 24; ++i) { static float a; a = EdeTurnSnap(a, 1); if (i == 23) T(NR(a, 0, 1e-3)); }
@@ -425,6 +457,104 @@ static void Packs(void)
     g_cuEnabled = 0; OpenEd(); EdeSave(); T(Said("switched off")); g_cuEnabled = 1; g_cuDir[0] = 0; EdeSave(); T(Said("no folder")); Leave(); strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks");
     Unread(), g_cuActive[0] = 0; system("rmdir /s /q out\\edpacks");
 }
+// ================================================================ v3.113.0: new enemies and pickups
+static BYTE g_nTask[0x420], g_nWork[0x100]; static struct { EdeBone root; BYTE rest[0x100]; } g_nModel; static DWORD g_nSkel[0x44 / 4]; static EdeBone g_nBone[2], g_nKeep[3];
+static void NewBody(int slot, int type, int look)  // the maker made it: the task is its own, somewhere among the records
+{
+    BYTE *const rec = (BYTE *)0x1093AF0 + 0xB0 * 6; 
+    memset(&g_nModel, 0, sizeof g_nModel), memset(g_nBone, 0, sizeof g_nBone), g_nModel.root.flags = 0x1E, g_nModel.root.rot[3] = 1, g_nModel.root.pos[0] = 55, g_nBone[0].flags = g_nBone[1].flags = 0x1E, g_nBone[0].parent = g_nBone[1].parent = 1;
+    g_nSkel[4] = (DWORD)(ULONG_PTR)g_nBone, g_nSkel[5] = 2, g_nSkel[7] = (DWORD)(ULONG_PTR)&g_nModel; *(void **)((BYTE *)&g_nModel + 0xE0) = g_nSkel;
+    *(void **)(g_nTask + 0x408) = g_nWork, *(int *)(g_nWork + 0x20) = type, *(unsigned *)(g_nTask + 0x41C) = (unsigned)look << 8;
+    *(void **)(rec + 0x10) = g_nTask, *(void **)(rec + 0x14) = &g_nModel, *(unsigned *)(rec + 0x2C) = NthEnemyId(4, slot);
+    memcpy(g_nKeep, &g_nModel.root, sizeof(EdeBone)), memcpy(g_nKeep + 1, g_nBone, sizeof g_nBone); g_ntTask[NTH_ENEMY][slot] = g_nTask; g_ntWhy[NTH_ENEMY][slot] = "";
+}
+static int NewKept(void) { return !memcmp(g_nKeep, &g_nModel.root, sizeof(EdeBone)) && !memcmp(g_nKeep + 1, g_nBone, sizeof g_nBone); }
+static void VkTap(int vk) { g_keyVk[vk] = 1, Tick(1), g_keyVk[vk] = 0, Tick(1); }
+static void Ctrl(int vk) { Key(0x1D, 1), g_keyVk[vk] = 1, Tick(1), Key(0x1D, 0), g_keyVk[vk] = 0, Tick(1); }
+static void NoMaker(void) { memset((void *)g_ntTask, 0, sizeof g_ntTask), memset((void *)g_ntWhy, 0, sizeof g_ntWhy), memset(&g_nt, 0, sizeof g_nt), memset(g_ntBits, 0, sizeof g_ntBits), g_ntIsOff = 0; }
+static void NewRoom(void) { NoMaker(); Unread(); g_cuActive[0] = 0; Room(); g_edePack[0] = 0; OpenEd(); g_edeCam.pitch = 0.35f, g_edeCam.moved = 1; Tick(2); }
+static void OpenEd2(void) { OpenEd(); g_edeCam.pitch = 0.35f, g_edeCam.moved = 1; Tick(2); }  // down to the floor (the room's own camera looks level)
+static int AddOne(int sort) { VkTap('N'); T(g_edeSt.st == EDE_LIST && g_edeSt.item == 0); if (sort) KeyTap(0xD0); KeyTap(0x1C); return g_edeSt.st == EDE_HELD ? g_edeSt.sel : -1; }
+static int Has2(const NthList *l, int sort, int slot) { int i; for (i = 0; i < l->n; ++i) if (l->t[i].world == 2 && l->t[i].room == 4 && l->t[i].sort == sort && l->t[i].slot == slot) return i + 1; return 0; }
+#define TX(c) (++n, (c) ? 0 : (++bad, printf("FAIL line %d: %s\n", __LINE__, #c)))
+static void NewThings(void)
+{
+    int i, k, d, stock; float a[3], b[3], mid[3]; unsigned id; char q[MAX_PATH], s[160]; FILE *f; EdeOut o, more; unsigned long long sum;
+    if (g_dog < 0) return;
+    system("rmdir /s /q out\\edpacks 2>nul"), CreateDirectoryA("out\\edpacks", NULL), strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks"), g_plcW = g_rW, g_plcN = 0;
+    // N: the list with its two lines; made at the middle of the picture, on the floor, facing the camera; Esc: it was never there, and nothing to undo or to do again
+    NewRoom(); stock = g_edeN; T(g_edeStock == stock && g_edeAdd[0].on && g_edeAdd[1].on); T(!EdeUnderPointer(640, 360, mid)); T(AddOne(NTH_ENEMY) == stock); T(g_edeN == stock + 1 && g_edeSt.carry && g_edeNew); EdePlace(stock, a); T(NR(a[0], mid[0], 1) && NR(a[1], 0, 1) && NR(a[2], mid[2], 1)); T(fabsf(fabsf(EdeTurnOf(stock)) - EDE_PI) < 0.02f); T(!strcmp(g_edeThing[stock].name, "New Sniffer Dog 1") && g_edeMark[stock].fresh == 1 && g_edeMark[stock].ring && !g_edeMark[stock].changed && g_edeSt.dirty);
+    KeyTap(0xCD), KeyTap(0xCD); g_keyVk['T'] = 1, Tick(5), g_keyVk['T'] = 0, Tick(1); KeyTap(0xCB); T(g_edeChanges.nSteps > 1); KeyTap(1); T(g_edeSt.st == EDE_LOOK && g_edeSt.sel == -1 && g_edeN == stock && !g_edeChanges.n && !g_edeChanges.nSteps && !g_edeChanges.nEnt && !g_edeSt.dirty && !g_edeNew && MfOpen()); T(!EdcAgain(&g_edeChanges)); KeyTap(1); Tick(8); T(!MfOpen());   // (no question)
+    // ... a change made before it stays, and can still be undone
+    NewRoom(); g_edeSt.sel = g_dog; T(EdeTurnTo(1)); EdeDone(); g_edeSt.sel = -1; sum = EdcSum(&g_edeChanges); T(AddOne(NTH_ITEM) >= 0); KeyTap(0xCD); KeyTap(1); T(EdcSum(&g_edeChanges) == sum && g_edeChanges.nSteps == 1 && g_edeSt.dirty); T(EdcUndo(&g_edeChanges)); EdeDone(); T(!g_edeSt.dirty); MfCloseSoon(), Tick(10);
+    // moved and put down: one step with the adding; undo and again; the floor is under it, its height stays; small steps after it
+    NewRoom(); i = AddOne(NTH_ENEMY); EdePlace(i, a); KeyTap(0xCD); EdePlace(i, b); T(NR(b[0] - a[0], EDE_TAP, 1)); At(500, 420), Tick(2), At(560, 400), Tick(2); T(EdeUnderPointer(560, 400, mid) == 0); EdePlace(i, b); T(NR(b[0], mid[0], 1) && NR(b[2], mid[2], 1)); g_mlNow = 1, Tick(1), g_mlNow = 0, Tick(1); T(g_edeSt.st == EDE_CHOSEN && g_edeSt.sel == i && !g_edeNew && g_edeChanges.nSteps == 1); T(EdnRoom(&g_edeChanges, 2, 4, g_nt.t, 9) == 1);
+    Ctrl('Z'); T(g_edeN == stock && g_edeSt.sel == -1 && g_edeSt.st == EDE_LOOK && !g_edeSt.dirty); Ctrl('Y'); T(g_edeN == stock + 1 && g_edeSt.dirty); EdePlace(i, a); T(a[0] == g_edeThing[i].place[0] && NR(a[0], b[0], 1) && NR(a[2], b[2], 1));
+    g_edeSt.sel = i, g_edeSt.st = EDE_CHOSEN, EdeFresh(); EdePlace(i, a); k = g_edeChanges.nSteps; Key(0xCD, 1); Tick(60); Key(0xCD, 0); Tick(1); EdePlace(i, b); T(b[0] - a[0] > 20 && g_edeChanges.nSteps == k + 1); MfCloseSoon(), Tick(10);
+    // small steps of less than a unit a frame are not lost
+    NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); T(g_edeSt.st == EDE_CHOSEN); memset(&o, 0, sizeof o); EdePlace(i, a); o.act = EDE_O_MOVE, o.side = 0.3f; for (k = 0; k < 100; ++k) EdeHands(&o, EDE_CHOSEN, i, 1); EdePlace(i, b); T(NR(b[0] - a[0], 30, 1)); memset(&o, 0, sizeof o); o.act = EDE_O_TURN, o.turn = 0.3f * EDE_PI / 180, a[0] = EdeTurnOf(i); for (k = 0; k < 100; ++k) EdeHands(&o, EDE_CHOSEN, i, 1); T(NR(EdeWrap(EdeTurnOf(i) - a[0]), 30 * EDE_PI / 180, 0.02));
+    // it needs a floor, always: none there, and it does not move
+    EdePlace(i, a); g_edeHang[i] = 0, g_noFloor = 1; T(!EdeHangs(i)); KeyTap(0xCD); g_noFloor = 0; EdePlace(i, b); T(!memcmp(a, b, sizeof a) && g_edeChanges.nSteps); KeyTap(0xCD); EdePlace(i, b); T(b[0] > a[0]);
+    // the panel: kind, visit, turn, away; the name follows; chosen as before; away: nothing is chosen, undo brings it back; "back to the original" for the room takes it too
+    EdeFresh(); memset(&o, 0, sizeof o), memset(&more, 0, sizeof more); for (k = 0; k < g_edeRows && g_edeRow[k].id != EDP_ID_KIND; ++k) {} T(k < g_edeRows); o.row = k, o.dir = 1; EdeRowDo(&o, 1, &more); T(g_edeSt.sel == i && !strcmp(g_edeThing[i].name, "New Tough Sniffer Dog 1")); o.dir = -1; EdeRowDo(&o, 1, &more); T(!strcmp(g_edeThing[i].name, "New Sniffer Dog 1"));
+    for (k = 0; k < g_edeRows && g_edeRow[k].id != EDP_ID_VISIT; ++k) {} T(k < g_edeRows); o.row = k, o.dir = -1; EdeRowDo(&o, 1, &more); T((g_edeThing[i].flags & ED_F_NOTNOW) && g_edeMark[i].dim && EdeNote(i, s, sizeof s) && strstr(s, "visit")); o.dir = 1; EdeRowDo(&o, 1, &more); T(!g_edeMark[i].dim);
+    for (k = 0; k < g_edeRows && g_edeRow[k].id != EDP_ID_AWAY; ++k) {} T(k < g_edeRows); g_edeSt.st = EDE_PANEL, o.row = k, o.dir = 0; EdeRowDo(&o, 1, &more); T(g_edeN == stock && g_edeSt.sel == -1 && g_edeSt.st == EDE_LOOK); T(EdcUndo(&g_edeChanges)); EdeDone(); T(g_edeN == stock + 1); EdcRoomBack(&g_edeChanges, 2, 4); EdeDone(); T(g_edeN == stock && !g_edeSt.dirty); MfCloseSoon(), Tick(10);
+    // a pickup behind an enemy: what is chosen stays chosen when another comes before it in the list
+    NewRoom(); i = AddOne(NTH_ITEM); T(!strcmp(g_edeThing[i].name, "New Nutrition Drink 1") && g_edeThing[i].kind == ED_K_PICKUP); KeyTap(0x1C); T(g_edeSt.sel == i); a[0] = 100, a[1] = 0, a[2] = 100; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, NULL) == EDC_OK); EdeDone(); T(g_edeN == stock + 2 && g_edeSt.sel == i + 1 && g_edeThing[g_edeSt.sel].kind == ED_K_PICKUP); MfCloseSoon(), Tick(10);
+    // no floor there: it says so, nothing is made, the list is shut so that one can look elsewhere; a wall: made, red, cannot be put down; elsewhere it can
+    NewRoom(); g_noFloor = 1; g_mhSay[0] = 0; T(AddOne(NTH_ENEMY) == -1 && Said("Look at the floor") && g_edeSt.st == EDE_LOOK && g_edeN == stock && !g_edeChanges.nSteps); g_noFloor = 0;
+    i = AddOne(NTH_ENEMY); T(i == stock); a[0] = 2950, a[1] = 0, a[2] = 0; T(!EdeMoveTo(a, 1)); memcpy(g_edeAt, a, sizeof a); KeyTap(0x1C); T(g_edeSt.st == EDE_HELD && Said("wall") && g_edeNew); a[0] = 500, a[1] = 0; T(EdeMoveTo(a, 1)); memcpy(g_edeAt, a, sizeof a); KeyTap(0x1C); T(g_edeSt.st == EDE_CHOSEN); EdePlace(i, b); T(b[0] == 500); MfCloseSoon(), Tick(10);
+    NewRoom(); { g_edeCam.pos[0] = 2950, g_edeCam.moved = 1; Tick(2); if (!EdeUnderPointer(640, 360, mid) && mid[0] > 2900) { i = AddOne(NTH_ENEMY); T(i == stock && g_edeRed); KeyTap(0x1C); T(g_edeSt.st == EDE_HELD); MfCloseSoon(), Tick(10); T(!g_edeChanges.n && !g_edeChanges.nSteps); } else TX(0), MfCloseSoon(), Tick(10); }
+    // the two lines are grey, with the reason, and make nothing: a room without planes, the maker off, eight already; every slot spent
+    for (d = 0; d < 4; ++d) {
+        static const char *const kW[4] = { "Nothing new can be put in this room", "until the game is started", "has 8 new enemies", "used up" };
+        NewRoom();
+        if (d == 0) Jump(0x561CA0, R_Zero); if (d == 1) g_ntIsOff = 1; if (d == 2) for (k = 0; k < 8; ++k) a[0] = 100.0f * k, a[1] = a[2] = 0, TX(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, NULL) == EDC_OK);
+        if (d == 3) { g_edeId = 77, NthMarkPut(g_ntBits, NTH_BLOCK_BYTES, 77); for (k = 1; k < 9; ++k) NthBitSet(g_ntBits, NTH_BLOCK_BYTES, NTH_ENEMY, 2, 4, k); }
+        EdeFresh(); k = g_edeN; T(!g_edeAdd[0].on && strstr(g_edeAdd[0].why, kW[d])); T(g_edeAdd[1].on == (d > 1)); g_mhSay[0] = 0; T(AddOne(NTH_ENEMY) == -1 && g_edeSt.st == EDE_LIST && Said(kW[d]) && g_edeN == k); if (d < 2) { T(strstr(g_edeAdd[1].why, kW[d]) != NULL); KeyTap(0xD0), KeyTap(0x1C); T(g_edeSt.st == EDE_LIST && g_edeN == k); }
+        Jump(0x561CA0, R_One); MfCloseSoon(), Tick(10);
+    }
+    // a slot that was killed in this save is passed over
+    NewRoom(); g_edeId = 77, NthMarkPut(g_ntBits, NTH_BLOCK_BYTES, 77), NthBitSet(g_ntBits, NTH_BLOCK_BYTES, NTH_ENEMY, 2, 4, 1); EdeFresh(); i = AddOne(NTH_ENEMY); T(i >= 0 && EdnSlotOf(&g_edeThing[i]) == 2); MfCloseSoon(), Tick(10);
+    // every way out while it is in the hand: it was never there
+    for (d = 0; d < 6; ++d) {
+        NewRoom(); T(AddOne(d & 1) >= 0); KeyTap(0xCD);
+        if (d == 0) VkTap(VK_F8); else if (d == 1) MfCloseSoon(); else if (d == 2) g_faultStep = 3; else if (d == 3) g_viewFault = 1; else if (d == 4) g_front = 0; else KeyTap(1);
+        Tick(3); g_front = 1; Tick(2); T(!g_edeChanges.n && !g_edeChanges.nSteps && !g_edeNew); if (MfOpen()) MfCloseSoon(); Tick(10); T(!MfOpen() && !g_edeOn && BodyKept() && ViewKept()); g_mhOff = 0, g_mfLiveFault = 0, g_faultStep = 0;
+    }
+    // the warnings are said when it is put down, and it stays
+    NewRoom(); for (k = 0; k < g_edeN && !(g_edeThing[k].kind == ED_K_DOOR && (g_edeThing[k].flags & ED_F_PLACED)); ++k) {} if (k < g_edeN) { i = AddOne(NTH_ENEMY); memcpy(a, g_edeThing[k].place, sizeof a); a[0] += a[0] > 0 ? -100 : 100, g_edeRed = NULL, memcpy(g_edeAt, a, sizeof a); g_mhSay[0] = 0; KeyTap(0x1C); T(g_edeSt.st == EDE_CHOSEN && Said("door")); } else printf("  (no door with a place in 2:4)\n"); MfCloseSoon(), Tick(10);
+    NewRoom(); for (k = 0; k < g_edeStock; ++k) if (g_edeThing[k].kind == ED_K_DOOR) g_edeThing[k].flags &= ~ED_F_PLACED; for (k = 0; k < 5; ++k) { i = AddOne(NTH_ENEMY); g_mhSay[0] = 0; KeyTap(0x1C); T(g_edeSt.st == EDE_CHOSEN && Said("More than 4") == (k == 4)); } T(EdeNote(i, s, sizeof s) && strstr(s, "More than 4"));
+    // "Play it": the whole list and the new things of it; then the body is there, moves with it, and is the game's again afterwards
+    MfCloseSoon(), Tick(10); NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); T(!EdeNotMade(i)); k = g_plays; EdePlay(); T(g_plays == k + 1 && g_playNew.n == 1 && g_playNew.t[0].type == 10 && g_playNew.t[0].room == 4 && g_playN >= 4 && !g_playWhole); Tick(10); T(!MfOpen());
+    NewBody(1, 10, 0); OpenEd2(); T(g_edeN == stock + 1 && !g_edeMark[i].ring && g_edeBodyN == 1 && !NewKept()); EdePlace(i, a); T(g_nModel.root.pos[0] == a[0] && g_nModel.root.pos[2] == a[2]); g_edeSt.sel = i, g_edeSt.st = EDE_CHOSEN; Tick(1); KeyTap(0xCD); EdePlace(i, b); T(NR(b[0] - a[0], EDE_TAP, 1) && g_nModel.root.pos[0] == b[0]);
+    // ... of another kind now: that body is not seen, the ring is; the old kind again: it is; taken away: not seen; undone: there
+    T(EdnKind(&g_edeChanges, 2, 4, NTH_ENEMY, 1, EDN_WHAT_OF(10, 1)) == EDC_OK); EdeDone(); T(g_nModel.root.pos[1] == 60000.0f && g_edeMark[i].ring); T(EdcUndo(&g_edeChanges)); EdeDone(); T(g_nModel.root.pos[1] != 60000.0f && !g_edeMark[i].ring); T(EdnKind(&g_edeChanges, 2, 4, NTH_ENEMY, 1, EDN_WHAT_OF(3, 0)) == EDC_OK); EdeDone(); T(g_nModel.root.pos[1] == 60000.0f); T(EdcUndo(&g_edeChanges)); T(EdnVisit(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 2) == EDC_OK); EdeDone(); T(g_nModel.root.pos[1] == 60000.0f && g_edeMark[i].ring); T(EdcUndo(&g_edeChanges));
+    T(EdnAway(&g_edeChanges, 2, 4, NTH_ENEMY, 1) == EDC_OK); EdeDone(); T(g_edeN == stock && g_nModel.root.pos[1] == 60000.0f); T(EdcUndo(&g_edeChanges)); EdeDone(); T(g_nModel.root.pos[1] != 60000.0f); HoldDog(); g_mlNow = 0; Tick(2); T(g_edeBodyN == 2); MfCloseSoon(), Tick(10); T(NewKept() && BodyKept() && !g_edeBodyN);
+    // ... not made: the reason stands at the thing until it is changed
+    MfCloseSoon(), Tick(10); NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); EdePlay(); Tick(10); g_ntWhy[NTH_ENEMY][1] = "its place is inside a wall"; OpenEd2(); T(EdeNote(i, s, sizeof s) && !strcmp(s, "Not in the room now: its place is inside a wall") && g_edeMark[i].ring); g_edeSt.sel = i, g_edeSt.st = EDE_CHOSEN; Tick(2); KeyTap(0xCD); T(!EdeNotMade(i)); T(EdcUndo(&g_edeChanges)); EdeDone(); T(EdeNotMade(i) != NULL); g_playOk = 0; T(EdnTurn(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 77, 0) == EDC_OK); EdeDone(); EdePlay(); T(!EdeNotMade(i)); g_playOk = 1; MfCloseSoon(), Tick(10);
+    // saved: the third file, a number of its own, no question; read by the real reader; opened again as it was; the game started anew: from the file, also with the maker off
+    NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); k = AddOne(NTH_ITEM); KeyTap(0x1C); T(g_edeId == 0); EdeSave(); T(!strcmp(g_cuActive, "My Edit 1") && g_edeId && !g_edeSt.dirty); T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 2 && g_nt.id == g_edeId); id = g_edeId; EdePlace(i, a); Leave();
+    OpenEd2(); T(g_edeChanges.nSteps >= 2 && g_edeN == stock + 2 && !g_edeOther.n && g_edeId == id); Leave(); NoMaker(), g_ntIsOff = 1; Room(); OpenEd2(); T(!g_edeSt.dirty && g_edeN == stock + 2 && g_edeId == id && !g_edeChanges.nSteps && !strcmp(g_edePack, "My Edit 1")); EdePlace(i, b); T(!memcmp(a, b, sizeof a)); g_ntIsOff = 0;
+    // ... tried: the list stands for all; the last new thing taken away and saved: the file goes, the number stays for this session
+    k = g_plays; EdePlay(); T(g_plays == k + 1 && g_playWhole && g_playNew.n == 2); Tick(10); OpenEd2(); T(EdcRoomBack(&g_edeChanges, 2, 4) == EDC_OK); EdeDone(); EdePlay(); T(g_playWhole && g_playNew.n == 0 && g_playN == 0); Tick(10); OpenEd2(); EdeSave(); snprintf(q, sizeof q, "%s\\My Edit 1\\places\\new.things.txt", g_cuDir); T(GetFileAttributesA(q) == INVALID_FILE_ATTRIBUTES && g_edeId == id); i = AddOne(NTH_ENEMY); KeyTap(0x1C); EdeSave(); T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 1 && g_nt.id == id); Leave();
+    // ... changed by hand: that pack stays, the save makes another one, with another number
+    f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(!EdwThings(g_cuDir, "My Edit 1", &g_nt)); OpenEd2(); T(!g_edePack[0] && !g_edeChanges.n && !g_edeId); i = AddOne(NTH_ENEMY); KeyTap(0x1C); EdeSave(); T(!strcmp(g_cuActive, "My Edit 2") && g_edeId && g_edeId != id); id = g_edeId;
+    snprintf(q, sizeof q, "%s\\My Edit 2\\places\\new.things.txt", g_cuDir), f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(EdnTurn(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 77, 0) == EDC_OK); EdeDone(); EdeSave(); T(!strcmp(g_cuActive, "My Edit 3") && g_edeId != id && EdwThings(g_cuDir, "My Edit 3", &g_nt) && g_nt.id == g_edeId); Leave();
+    // somebody else's pack: its new things are shown, not changed, in no way; their slots are not taken; its bodies stay as they are; a save of the editor's own puts it off
+    NewRoom(); Leave(); CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); g_edePack[0] = 0; memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 3; for (k = 0; k < 3; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k == 1 ? 5 : 4, g_nt.t[k].slot = 1, g_nt.t[k].type = 10, g_nt.t[k].x = 300; g_nt.t[2].sort = NTH_ITEM, g_nt.t[2].type = 0, g_nt.t[2].item = 9;
+    NewBody(1, 10, 0); OpenEd2(); T(g_edeN == stock + 2 && g_edeMark[stock].fresh == 2 && g_edeMark[stock].dim && !g_edeMark[stock].move && !g_edeMark[stock].ring && !g_edeMark[stock + 1].ring && NewKept() && !g_edeSt.dirty); T(EdeNote(stock, s, sizeof s) && strstr(s, "pack in use")); g_edeSt.sel = stock, g_edeSt.st = EDE_CHOSEN; Tick(1); g_mhSay[0] = 0; KeyTap(0xCD); T(Said("pack in use") && !g_edeChanges.n && NewKept());
+    for (k = 0; k < g_edeRows; ++k) T(g_edeRow[k].id != EDP_ID_AWAY && g_edeRow[k].id != EDP_ID_KIND); g_edeSt.sel = -1, g_edeSt.st = EDE_LOOK; i = AddOne(NTH_ENEMY); T(i == stock && EdnSlotOf(&g_edeThing[i]) == 2 && g_edeN == stock + 3); KeyTap(0x1C); k = g_plays; EdePlay(); T(g_plays == k + 1 && !g_playWhole && g_playNew.n == 1 && Has2(&g_playNew, NTH_ENEMY, 2)); Tick(10); OpenEd2(); T(g_edeN == stock + 3);
+    // ... a slot both have: the list's own is shown, once
+    a[0] = 700, a[1] = a[2] = 0; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &k) == EDC_OK && k == 1); EdeDone(); T(g_edeN == stock + 3 && g_edeMark[stock].fresh == 1); EdeSave(); T(!g_edeOther.n && g_edeN == stock + 2 && g_edeId != 5); Leave(); T(NewKept());
+    // ... a pack with many things elsewhere: this room's are all shown
+    memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 21; for (k = 0; k < 21; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k < 8 ? 1 : k < 16 ? 2 : k < 20 ? 3 : 4, g_nt.t[k].slot = 1 + k % 8, g_nt.t[k].type = 10; g_cuActive[0] = 0, g_edePack[0] = 0; Room(); OpenEd2(); T(g_edeN == stock + 1 && g_edeMark[stock].fresh == 2); MfCloseSoon(), Tick(10); NoMaker();
+    // sixteen of them, in every shape of the picture and under every special filter: all of the drawing fits; the sign, the plus and the ring are there
+    for (d = 0; d < 14; ++d) { static const float kW[2] = { 640, 3840 }, kH[2] = { 480, 2160 }; static const int kVis[7] = { HBT_STOCK, HBT_THERMAL, HBT_SPIRIT, HBT_NV, HBT_MONO, HBT_IR, HBT_SKETCH }; int with;
+        NewRoom(); g_w = kW[d & 1], g_h = kH[d & 1], g_vis = kVis[d / 2]; Tick(2); i = g_lastN; for (k = 0; k < 16; ++k) a[0] = 60.0f * (k % 8) - 400, a[1] = 0, a[2] = k < 8 ? 900.0f : 1100.0f, TX(EdnAdd(&g_edeChanges, 2, 4, k & 1, k & 1 ? EDN_DEF_ITEM : EDN_DEF_ENEMY, a, 0, NULL, NULL, NULL) == EDC_OK); EdeDone(); k = g_lostN; Tick(2); with = g_lastN; T(g_edeN == stock + 16 && g_lostN == k && with > i + 16 * EDE_RING * 6);
+        for (k = g_edeStock; k < g_edeN; ++k) g_edeMark[k].ring = 0; Tick(1); T(g_lastN < with - 16 * EDE_RING * 3); i = g_lastN; for (k = g_edeStock; k < g_edeN; ++k) g_edeMark[k].fresh = 0; Tick(1); T(g_lastN <= i - 16 * 12); VkTap('N'); T(g_edeSt.st == EDE_LIST && g_lostN == 0 + g_lostN); MfCloseSoon(), Tick(10); g_vis = HBT_STOCK, g_w = 1280, g_h = 720; }
+    NoMaker(), Unread(), g_cuActive[0] = 0; system("rmdir /s /q out\\edpacks");
+}
 static LONG WINAPI Crash(EXCEPTION_POINTERS *e)
 {
     printf("FAIL: a crash, code %08lX at %p (%p), after %d checks\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void *)e->ExceptionRecord->ExceptionInformation[1], n);
@@ -439,7 +569,8 @@ int main(int argc, char **argv)
     printf("the menu's own checks with the editor in: %d, %d failed\n", n, bad), n0 = n;
     PureState(), PureCamera(), PureRest(), printf("pure: %d\n", n - n0), n0 = n;
     Host(argc > 1 ? argv[1] : "sh4.exe"), printf("host: %d\n", n - n0), n0 = n;
-    Packs(), printf("packs: %d\n", n - n0);
+    Packs(), printf("packs: %d\n", n - n0), n0 = n;
+    NewThings(), printf("new things: %d\n", n - n0);
     printf("editor_test: %d checks, %d failed%s\n", n, bad, r ? " (menu_host_test said no)" : "");
     return bad || r ? 1 : 0;
 }

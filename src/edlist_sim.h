@@ -10,6 +10,7 @@
 #include <string.h>
 #include "places_sim.h"          // PLC_LO, PLC_HI, PLC_WORDS: where the room scripts lie
 #include "ednames_table.inc"     // tools\gen_ednames.py
+#include "ednew_sim.h"           // v3.113.0 new enemies and pickups
 
 typedef int (*EdRead)(void *ctx, unsigned va, void *out, unsigned n);  // 1 = all n bytes read, 0 = not readable
 
@@ -42,12 +43,14 @@ enum { ED_CH_MOVE, ED_CH_TURN, ED_CH_AWAY, ED_CH_ITEM, ED_CH_LOCK, ED_CH_OPEN, E
 #define ED_F_NEVER     0x0020u  // door the game never opens
 #define ED_F_SWAPPED   0x0040u  // door that shares its line with another one (the story swaps them)
 #define ED_F_PLACED    0x0080u  // place[] is known
+#define ED_F_NEW       0x0100u  // v3.113.0: a new thing of a pack (EdListNew), n = EDN_ENTRY_N
+#define ED_F_NOTNOW    0x0200u  // .. that is not there on the visit being edited
 
 // ---------------------------------------------------------------- why not
 enum { ED_OK, ED_W_R302, ED_W_STORY, ED_W_LATER, ED_W_NOPLACE, ED_W_NOTURN, ED_W_DOORSTILL, ED_W_ONLYMONSTER, ED_W_ONLYPICKUP,
        ED_W_ONLYDOOR, ED_W_GHOST, ED_W_SPECIAL, ED_W_WAITS, ED_W_NOSWITCH, ED_W_OWNSPOT, ED_W_PUMOVE, ED_W_SWORD, ED_W_PUKIND,
        ED_W_NOROOM, ED_W_NOLOCK, ED_W_NEVER, ED_W_SHUT, ED_W_SWAPLOCK, ED_W_SWAP, ED_W_USED,
-       ED_W_NUMSTORY, ED_W_NUMSPEED, ED_W_NUMATTACK, ED_W_NUMNONE, ED_W_NUMWALTER, ED_W_N };
+       ED_W_NUMSTORY, ED_W_NUMSPEED, ED_W_NUMATTACK, ED_W_NUMNONE, ED_W_NUMWALTER, ED_W_PACK, ED_W_N };
 static const char *const kEdWhy[ED_W_N] = {
     "",
     "Room 302 cannot be edited yet",                        // ED_W_R302
@@ -79,6 +82,7 @@ static const char *const kEdWhy[ED_W_N] = {
     "Its damage is set by each attack, not here",           // ED_W_NUMATTACK
     "This one has no numbers to change",                    // ED_W_NUMNONE
     "Walter keeps his own health for now",                  // ED_W_NUMWALTER
+    "This belongs to the pack in use",                      // ED_W_PACK
 };
 
 typedef struct {
@@ -570,5 +574,56 @@ static int EdListRoom(EdRead rd, void *ctx, int stage, int room, int half, EdThi
     if (o.lost) bad |= 2;
     if (err) *err = bad;
     return o.count;
+}
+// ---------------------------------------------------------------- v3.113.0: new enemies and pickups
+// The two lines on top of "Things in this room"
+typedef struct { int sort, on; const char *name, *why; } EdAddLine;  // on 0 = grey, why says why
+#define ED_ADDS 2
+static const char *const kEdAddName[ED_ADDS] = { "New enemy", "New pickup" };  // [sort]
+// have[0 .. n): all new things of the editor's list (EdnNthList); bit: see EdnCanAdd (may be NULL)
+static void EdListAdds(int stage, int room, const NthThing *have, int n, EdnBit bit, void *ctx, EdAddLine out[ED_ADDS])
+{
+    int sort;
+    for (sort = NTH_ENEMY; sort <= NTH_ITEM; ++sort) {
+        const int why = EdnCanAdd(stage, room, sort, have, n, bit, ctx, NULL);
+        out[sort].sort = sort, out[sort].on = !why, out[sort].name = kEdAddName[sort], out[sort].why = kEdnWhy[why];
+    }
+}
+// EdThing.n of a new thing: above every object and door number of the game
+#define EDN_ENTRY_N(sort, slot) (0x8000 | (sort) << 8 | (slot))
+static int EdnSortOf(const EdThing *t) { return t->kind == ED_K_PICKUP ? NTH_ITEM : NTH_ENEMY; }
+static int EdnSlotOf(const EdThing *t) { return t->n & 0xFF; }
+// The room's new things as entries of the list, behind EdListRoom's: "New Sniffer Dog 1" (numbered per name). have[0 .. n):
+// in the file's order (EdnFrom, NthRead). why: ED_OK = the editor's own, ED_W_PACK = of a pack this editor did not make.
+// Gives how many were written
+static int EdListNew(const NthThing *have, int n, int stage, int room, int half, int why, EdThing *out, int max)
+{
+    int i, k, count = 0;
+    for (i = 0; i < n && count < max; ++i) {
+        const NthThing *h = &have[i];
+        const char *name = EdnKindName(h->sort, EdnValue(h, EDN_WHAT));
+        EdThing *t = &out[count];
+        int same = 1;
+        if (h->world != stage || h->room != room || !name) continue;
+        memset(t, 0, sizeof *t);
+        t->kind = (unsigned char)(h->sort == NTH_ITEM ? ED_K_PICKUP : ED_K_ENEMY);
+        t->group = (unsigned char)(h->sort == NTH_ITEM ? ED_GROUP_PICKUP : ED_GROUP_ENEMY);
+        t->half = (unsigned char)(half != 0);
+        t->n = (unsigned short)EDN_ENTRY_N(h->sort, h->slot);
+        t->flags = ED_F_NEW | ED_F_PLACED;
+        if (h->sort == NTH_ITEM) t->item = h->item, t->flags |= ED_F_PLAIN;
+        else t->type = h->type, t->variant = h->look;
+        if (h->visit && h->visit != (half ? 2 : 1)) t->flags |= ED_F_NOTNOW;
+        t->place[0] = (float)h->x, t->place[1] = (float)h->y, t->place[2] = (float)h->z;
+        t->turn = (float)(h->turn > 180 ? h->turn - 360 : h->turn) * 3.14159265358979f / 180.0f;
+        t->why[ED_CH_MOVE] = t->why[ED_CH_TURN] = t->why[ED_CH_AWAY] = (unsigned char)why;
+        t->why[ED_CH_ITEM] = (unsigned char)(h->sort != NTH_ITEM ? ED_W_ONLYPICKUP : why);
+        t->why[ED_CH_LOCK] = t->why[ED_CH_OPEN] = ED_W_ONLYDOOR;
+        for (k = 0; k < count; ++k)
+            if ((out[k].kind == t->kind && out[k].type == t->type && out[k].variant == t->variant && out[k].item == t->item)) ++same;
+        _snprintf(t->name, sizeof t->name - 1, "New %s %d", name, same);
+        ++count;
+    }
+    return count;
 }
 #endif

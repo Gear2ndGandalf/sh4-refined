@@ -6,18 +6,20 @@
 
 enum { EDP_TEXT, EDP_STEP, EDP_DO };
 enum { EDP_ID_TITLE, EDP_ID_AWAY, EDP_ID_TURN, EDP_ID_BACK, EDP_ID_ITEM, EDP_ID_DOOR, EDP_ID_FOR, EDP_ID_HEALTH, EDP_ID_SPEED,
-       EDP_ID_DAMAGE, EDP_ID_PLACE, EDP_ID_NOTE };
+       EDP_ID_DAMAGE, EDP_ID_PLACE, EDP_ID_NOTE, EDP_ID_KIND, EDP_ID_VISIT };  // KIND, VISIT: new things only
 typedef struct { int kind, id, on; char name[48], value[48]; const char *why; } EdpRow;  // on 0 = grey, why says why
 
 // every word the panel says of its own
 enum { EDP_W_AWAY, EDP_W_BRING, EDP_W_TURN, EDP_W_BACK, EDP_W_ITEM, EDP_W_DOOR, EDP_W_STOCK, EDP_W_SHUT, EDP_W_OPEN, EDP_W_FOR,
        EDP_W_ALL, EDP_W_EASY, EDP_W_NORMAL, EDP_W_HARD, EDP_W_HEALTH, EDP_W_SPEED, EDP_W_DAMAGE, EDP_W_KIND, EDP_W_CHECK1,
-       EDP_W_CHECK2, EDP_W_VISIT, EDP_W_PLACE, EDP_W_MOVED, EDP_W_MIXED, EDP_W_WAS, EDP_W_GONE, EDP_W_ITEMNO, EDP_W_ORIG, EDP_W_N };
+       EDP_W_CHECK2, EDP_W_VISIT, EDP_W_PLACE, EDP_W_MOVED, EDP_W_MIXED, EDP_W_WAS, EDP_W_GONE, EDP_W_ITEMNO, EDP_W_ORIG,
+       EDP_W_NEWKIND, EDP_W_NEWVISIT, EDP_W_BOTH, EDP_W_FIRST, EDP_W_SECOND, EDP_W_N };
 static const char *const kEdpWords[EDP_W_N] = {
     "Take it away", "Bring it back", "Turn", "Back to the original", "What it holds", "This door", "As in the game",
     "Locked for good", "Always open", "For", "All levels", "Easy", "Normal", "Hard", "Health", "Speed", "Damage",
     "These count for all of its kind", "This door may stay shut:", "the story asks for more", "Only on this visit", "Place",
-    "Moved", "Mixed", "was", "Taken away", "Item", "In the game" };
+    "Moved", "Mixed", "was", "Taken away", "Item", "In the game",
+    "Kind", "Visit", "Both", "First", "Second" };
 
 typedef struct { EdpRow *out; int cap, n; } EdpOut;
 static EdpRow *EdpAdd(EdpOut *o, int kind, int id, const char *name, int why)
@@ -78,6 +80,59 @@ static int EdpPercent(const EdcList *l, EdRead rd, void *ctx, const EdNumbers *n
     }
     return 100;
 }
+// page 0 of a new thing: Kind or Item, Visit, Turn, Take it away
+static void EdpNewRows(const EdcList *l, EdpOut *o, int stage, int room, const EdThing *t)
+{
+    NthThing h;
+    EdpRow *r;
+    char a[48];
+    if (t->why[ED_CH_AWAY]) {  // (of the pack in use: shown, not changed)
+        EdpAdd(o, EDP_TEXT, EDP_ID_NOTE, kEdcWhy[t->why[ED_CH_AWAY]], 0);
+        return;
+    }
+    if (!EdnRead(l, stage, room, EdnSortOf(t), EdnSlotOf(t), &h)) {
+        EdpAdd(o, EDP_TEXT, EDP_ID_NOTE, kEdnWhy[EDN_GONE], 0);
+        return;
+    }
+    if (h.sort == NTH_ITEM) {
+        r = EdpAdd(o, EDP_STEP, EDP_ID_ITEM, kEdpWords[EDP_W_ITEM], 0);
+        EdpValue(r, EdpItem(h.item, a), NULL);
+    } else {
+        r = EdpAdd(o, EDP_STEP, EDP_ID_KIND, kEdpWords[EDP_W_NEWKIND], 0);
+        EdpValue(r, EdnKindName(NTH_ENEMY, EdnValue(&h, EDN_WHAT)), NULL);
+    }
+    if (h.world <= 5) {  // (worlds 6 to 8 have one list: no choice, no row)
+        r = EdpAdd(o, EDP_STEP, EDP_ID_VISIT, kEdpWords[EDP_W_NEWVISIT], 0);
+        EdpValue(r, kEdpWords[EDP_W_BOTH + h.visit], NULL);
+    }
+    r = EdpAdd(o, EDP_STEP, EDP_ID_TURN, kEdpWords[EDP_W_TURN], 0);
+    _snprintf(a, sizeof a, "%d", h.turn);
+    EdpValue(r, a, NULL);
+    EdpAdd(o, EDP_DO, EDP_ID_AWAY, kEdpWords[EDP_W_AWAY], 0);
+}
+// left / right / Enter on a row of page 0 of a new thing
+static int EdpNewStep(EdcList *l, int stage, int room, const EdThing *t, int id, int dir, int big)
+{
+    const int sort = EdnSortOf(t), slot = EdnSlotOf(t), step = dir > 0 ? 1 : dir < 0 ? -1 : 0, go = step ? step : 1;
+    NthThing h;
+    int k;
+    if (t->why[ED_CH_AWAY]) return t->why[ED_CH_AWAY];
+    if (!EdnRead(l, stage, room, sort, slot, &h)) return EDC_OF_EDN(EDN_GONE);
+    switch (id) {
+    case EDP_ID_KIND:
+        if (sort != NTH_ENEMY) return EDC_OK;
+        k = (NthKindFind(h.type, h.look) + go + NTH_KINDS) % NTH_KINDS;
+        return EdnKind(l, stage, room, sort, slot, EDN_WHAT_OF(kNthKinds[k].type, kNthKinds[k].look));
+    case EDP_ID_ITEM:
+        if (sort != NTH_ITEM) return EDC_OK;
+        for (k = 0; k < NTH_ITEMS - 1 && kNthItems[k].item != h.item; ++k) {}
+        return EdnKind(l, stage, room, sort, slot, kNthItems[(k + go + NTH_ITEMS) % NTH_ITEMS].item);
+    case EDP_ID_VISIT: return h.world > 5 ? EDC_OK : EdnVisit(l, stage, room, sort, slot, (h.visit + go + 3) % 3);
+    case EDP_ID_TURN: return step ? EdnTurn(l, stage, room, sort, slot, h.turn + step * (big ? 15 : 5), 0) : EDC_OK;
+    case EDP_ID_AWAY: return EdnAway(l, stage, room, sort, slot);
+    }
+    return EDC_OK;
+}
 static int EdpRows(const EdcList *l, EdRead rd, void *ctx, int stage, int room, int half, const EdThing *t, int page, EdpRow *out, int cap)
 {
     EdcList *m = (EdcList *)l;  // (its scratch only: the other visit's list and the reader's map)
@@ -107,6 +162,10 @@ static int EdpRows(const EdcList *l, EdRead rd, void *ctx, int stage, int room, 
             }
         }
         EdpAdd(&o, EDP_TEXT, EDP_ID_NOTE, kEdpWords[EDP_W_KIND], 0);
+        return o.n;
+    }
+    if (t->flags & ED_F_NEW) {
+        EdpNewRows(l, &o, stage, room, t);
         return o.n;
     }
     if (t->kind == ED_K_DOOR) {
@@ -165,7 +224,7 @@ static int EdpStep(EdcList *l, EdRead rd, void *ctx, int stage, int room, int ha
 {
     const int step = dir > 0 ? 1 : dir < 0 ? -1 : 0;
     unsigned v, s;
-    (void)page;
+    if ((t->flags & ED_F_NEW) && !page) return EdpNewStep(l, stage, room, t, id, dir, big);
     switch (id) {
     case EDP_ID_BACK: return dir ? EDC_OK : EdcBack(l, rd, ctx, stage, room, half, t);
     case EDP_ID_AWAY:

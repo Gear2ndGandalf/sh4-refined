@@ -608,7 +608,7 @@ static void MhFrameC(void)
             g_mfRefused = 0, ev |= MFE_S_DENY;
             if (g_mhUi.grab == MFH_TRACK) g_mhUi.grab = 0;
         }
-        if (g_mhUi.page == MFP_EILEEN || g_mhUi.page == MFP_SETTINGS || (g_mhUi.page == MFP_ENEMIES && PaThere())) {  // v3.97.0 ROWS  // v3.102.0 PLAYAS
+        if (MfRowsHers(g_mhUi.page) || (g_mhUi.page == MFP_ENEMIES && PaThere())) {  // v3.97.0 ROWS  // v3.102.0 PLAYAS
             const int moved = !(ev & MFE_PAGE) && MfRowsMoved(g_mhUi.page);
             if (moved || (ev & (MFE_PAGE | MFE_LIST)) == MFE_LIST) MhRebuild(moved), ev &= ~MFE_LIST;
         }

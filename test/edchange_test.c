@@ -69,7 +69,7 @@ static int Taken(const char *what)
     PlcResult r;
     int n = EdcOut(&L, g_out, EDC_WORDS), why, f, got = 0;
     CHECK(n == L.n, "%s: out %d of %d", what, n, L.n);
-    why = EdsBuild(&p, g_out, n, g_fileLen, g_mark, "Test", "me", "a line");
+    why = EdsBuildNew(&p, g_out, n, g_fileLen, g_mark, "Test", "me", "a line", 0x5E1A09C3u);
     CHECK(!why, "%s: build %d", what, why);
     if (why) return n;
     for (f = EDS_F_PLACES1; f <= EDS_F_PLACES2; ++f) {
@@ -85,7 +85,14 @@ static int Taken(const char *what)
             got += r.n;
         }
     }
-    CHECK(got == n, "%s: the reader has %d of %d words", what, got, n);
+    CHECK(got == n - p.nNew, "%s: the reader has %d of %d words (%d new)", what, got, n, p.nNew);
+    CHECK(!p.f[EDS_F_THINGS].len == !p.nNew, "%s: the things file %u for %d", what, p.f[EDS_F_THINGS].len, p.nNew);
+    if (p.nNew) {
+        static NthList a, b;
+        NthResult nr;
+        CHECK(NthRead(p.f[EDS_F_THINGS].b, p.f[EDS_F_THINGS].len, &a, &nr), "%s: things refused: %s", what, kNthWhy[nr.why]);
+        CHECK(EdnNthList(&L, 0x5E1A09C3u, &b) && a.id == b.id && a.n == b.n && !memcmp(a.t, b.t, (size_t)a.n * sizeof a.t[0]), "%s: the things differ %d %d", what, a.n, b.n);
+    }
     EdsFree(&p);
     return n;
 }
@@ -696,6 +703,396 @@ static void TakeIn(void)
     for (i = 0; i < g_nPool; ++i) { memcpy(&L, &M, sizeof L); if (!Change(&g_pool[i], 0, 0) && L.n) break; }
     CHECK(L.n > 0, "the list does not work after a refusal");
 }
+// ---------------------------------------------------------------- v3.113.0: new enemies and pickups
+static unsigned g_taken[2];  // [sort]: the slots whose bit is set
+static int Bit(void *ctx, int sort, int world, int room, int slot)
+{
+    (void)ctx, (void)world, (void)room;
+    return (int)(g_taken[sort] >> slot & 1u);
+}
+static unsigned g_draw;
+static unsigned Draw(void *ctx) { (void)ctx; return g_draw++ ? 0x77u : 0u; }
+static unsigned Never(void *ctx) { (void)ctx; return 0u; }
+#define E(w) EDC_OF_EDN(w)
+static void Is(int got, int want, const char *what) { CHECK(got == want && (!want || Sentence(want)), "%s: %d (%s), want %d", what, got, got > 0 && got < EDC_N ? kEdcWhy[got] : "", want); }
+static NthThing Got(int stage, int room, int sort, int slot)
+{
+    NthThing t;
+    memset(&t, 0, sizeof t);
+    CHECK(EdnRead(&L, stage, room, sort, slot, &t), "not there: %d:%d %d %d", stage, room, sort, slot);
+    return t;
+}
+static int Add(int stage, int room, int sort, int what, int *slot)
+{
+    const float at[3] = { 100, -1250, 3480 };
+    return EdnAdd(&L, stage, room, sort, what, at, 0, NULL, NULL, slot);
+}
+static int Closed(int *stage)  // a room that takes no new enemies
+{
+    int w, r;
+    for (w = 2; w <= 8; ++w)
+        for (r = 1; r < NTH_ROOMS; ++r)
+            if (NthRoomOk(w, r, 0) && !NthEnemyRoomOk(w, r, 0)) {
+                *stage = w;
+                return r;
+            }
+    return 0;
+}
+static const char *Val(const EdpRow *r, int n, int id) { const EdpRow *x = Row(r, n, id); return x ? x->value : "-"; }
+static void New(void)
+{
+    static NthList all, back;
+    static EdThing th[40];
+    EdpRow r[16];
+    NthThing t;
+    float at[3] = { 100.4f, -1250.0f, 3480.6f };
+    int slot = 0, i, n, m, stage, room;
+
+    EdcReset(&L);
+    CHECK(EdcMap(&L, Rd, NULL), "map again");
+    for (i = 0; i < NTH_ITEMS; ++i) CHECK(!strcmp(EdItemNameOf(kNthItems[i].item), kNthItems[i].name), "item %d has two names", kNthItems[i].item);
+    g_draw = 0;
+    CHECK(EdnId(0, Draw, NULL) == 0x77u && g_draw == 2 && EdnId(5, Draw, NULL) == 5 && g_draw == 2 && EdnId(0, Never, NULL) == 1, "the id");
+
+    // add, read, name, one step with its first drag
+    Is(EdnAdd(&L, 2, 6, NTH_ENEMY, EDN_DEF_ENEMY, at, EDC_PI / 2, NULL, NULL, &slot), 0, "add");
+    t = Got(2, 6, NTH_ENEMY, 1);
+    CHECK(slot == 1 && t.type == 10 && !t.look && !t.visit && t.x == 100 && t.y == -1250 && t.z == 3481 && t.turn == 90, "as added %d %d %d %d %d", slot, t.x, t.y, t.z, t.turn);
+    CHECK(EdcCount(&L, 2, 6) == 1 && EdcCount(&L, 0, 0) == 1 && !EdcCount(&L, 2, 4) && L.nSteps == 1, "count");
+    CHECK(EdcOut(&L, g_out, EDC_WORDS) == L.n && !strcmp(g_out[0].what, "New Sniffer Dog: added") && g_out[0].kind == EDS_NEW && g_out[0].len == 4, "what %s", g_out[0].what);
+    Taken("one new");
+    at[0] = 500, Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 1), 0, "drag");
+    at[0] = 900, Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 1), 0, "drag on");
+    CHECK(L.nSteps == 1 && EdcUndo(&L) && !L.n, "adding and first drag are one step");
+    CHECK(EdcAgain(&L) && Got(2, 6, NTH_ENEMY, 1).x == 900, "again");
+    at[0] = 800, Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0), 0, "a later move");
+    at[0] = 700, Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 1), 0, "its drag");
+    CHECK(L.nSteps == 2, "steps %d", L.nSteps);
+    Is(EdnTurn(&L, 2, 6, NTH_ENEMY, 1, -90, 0), 0, "turn");
+    CHECK(Got(2, 6, NTH_ENEMY, 1).turn == 270 && L.nSteps == 3, "turned");
+    Is(EdnKind(&L, 2, 6, NTH_ENEMY, 1, EDN_WHAT_OF(3, 0)), 0, "kind");
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 3 && EdcOut(&L, g_out, EDC_WORDS) > 0 && !strcmp(g_out[0].what, "New Hummer: added"), "now %s", g_out[0].what);
+    Is(EdnKind(&L, 2, 6, NTH_ENEMY, 1, EDN_WHAT_OF(4, 0)), E(EDN_KIND), "no such kind");
+    Is(EdnKind(&L, 2, 6, NTH_ENEMY, 1, -1), E(EDN_KIND), "kind -1");
+    Is(EdnVisit(&L, 2, 6, NTH_ENEMY, 1, 2), 0, "visit");
+    CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 2, "second");
+    Is(EdnVisit(&L, 2, 6, NTH_ENEMY, 1, 3), E(EDN_BADVISIT), "visit 3");
+    Is(EdnVisit(&L, 2, 6, NTH_ENEMY, 1, 256), E(EDN_BADVISIT), "visit 256");
+    at[0] = at[1] = at[2] = 0;
+    Is(EdnVisit(&L, 2, 6, NTH_ENEMY, 1, 0), 0, "both");
+    Is(EdnTurn(&L, 2, 6, NTH_ENEMY, 1, 360, 0), 0, "turn 0");
+    Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0), 0, "to 0");
+    t = Got(2, 6, NTH_ENEMY, 1);
+    CHECK(L.n == 1 && !t.visit && !t.x && !t.y && !t.z && !t.turn && t.type == 3, "only what it is stays: %d", L.n);
+    Taken("zeros");
+    at[0] = F(0x7FC00000u), Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0), EDC_NUMBER, "not a number");
+    at[0] = 100001.0f, Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0), EDC_NUMBER, "outside");
+    at[0] = -100000.0f, Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0), 0, "the edge");
+    Is(EdnAway(&L, 2, 6, NTH_ENEMY, 1), 0, "away");
+    CHECK(!L.n && !EdcCount(&L, 0, 0), "gone");
+    Is(EdnAway(&L, 2, 6, NTH_ENEMY, 1), E(EDN_GONE), "away twice");
+    Is(EdnKind(&L, 2, 6, NTH_ENEMY, 1, EDN_DEF_ENEMY), E(EDN_GONE), "kind of nothing");
+    Is(EdnVisit(&L, 2, 6, NTH_ENEMY, 1, 1), E(EDN_GONE), "visit of nothing");
+    Is(EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0), E(EDN_GONE), "place of nothing");
+    Is(EdnTurn(&L, 2, 6, NTH_ENEMY, 1, 1, 0), E(EDN_GONE), "turn of nothing");
+    CHECK(EdcUndo(&L) && Got(2, 6, NTH_ENEMY, 1).x == -100000, "undo of away");
+
+    // not wanted after all
+    EdcReset(&L);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot);
+    at[0] = 5, at[1] = 6, at[2] = 7, EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 1);
+    Is(EdnCancel(&L, 2, 6, NTH_ENEMY, 1), 0, "cancel");
+    CHECK(!L.n && !L.nSteps && !L.nEnt && !EdcAgain(&L) && !EdcUndo(&L), "cancel leaves no step");
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot);
+    Is(EdnCancel(&L, 2, 6, NTH_ENEMY, 1), 0, "cancel of an older one");
+    CHECK(EdcCount(&L, 2, 6) == 1 && L.nSteps == 3 && EdcUndo(&L) && EdcCount(&L, 2, 6) == 2, "it is a step of its own");
+    EdcReset(&L);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot), EdcUndo(&L);
+    Is(EdnCancel(&L, 2, 6, NTH_ENEMY, 1), 0, "cancel behind an undo");
+    CHECK(!L.n && L.nSteps == 2, "not the add-step any more: %d", L.nSteps);
+    EdcReset(&L);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), EdnTurn(&L, 2, 6, NTH_ENEMY, 1, 90, 0);
+    Is(EdnCancel(&L, 2, 6, NTH_ENEMY, 1), 0, "cancel after a turn");
+    CHECK(!L.n && L.nSteps == 3, "turn kept as a step: %d", L.nSteps);
+
+    EdcReset(&L);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), EdnKind(&L, 2, 6, NTH_ENEMY, 1, EDN_WHAT_OF(2, 0));
+    Is(EdnCancel(&L, 2, 6, NTH_ENEMY, 1), 0, "cancel after a change of kind");
+    CHECK(!L.n && L.nSteps == 3, "a change of kind is not the adding: %d %d", L.n, L.nSteps);
+    // a list that is not whole is not read
+    EdcReset(&L);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot);
+    for (i = 0; i < L.n && L.w[i].va != EdnVa(NTH_ENEMY, 2, 6, 1, EDN_Z); ++i) {}
+    CHECK(i < L.n && EdnNthList(&L, 1, &all) && all.n == 1, "whole");
+    L.w[i].now = 200000u;
+    CHECK(!EdnNthList(&L, 1, &all), "a number outside the limits");
+
+    // slots
+    EdcReset(&L);
+    g_taken[NTH_ENEMY] = 1u << 1 | 1u << 3, g_taken[NTH_ITEM] = 0;
+    Is(EdnAdd(&L, 2, 6, NTH_ENEMY, EDN_DEF_ENEMY, at, 0, Bit, NULL, &slot), 0, "bit");
+    CHECK(slot == 2, "the set bit is passed over: %d", slot);
+    Is(EdnAdd(&L, 2, 6, NTH_ENEMY, EDN_DEF_ENEMY, at, 0, Bit, NULL, &slot), 0, "bit 2");
+    CHECK(slot == 4, "next free: %d", slot);
+    Is(EdnAdd(&L, 2, 6, NTH_ITEM, 9, at, 0, Bit, NULL, &slot), 0, "items have bits of their own");
+    CHECK(slot == 1, "item slot %d", slot);
+    g_taken[NTH_ENEMY] = 0x1FEu;
+    Is(EdnAdd(&L, 2, 6, NTH_ENEMY, EDN_DEF_ENEMY, at, 0, Bit, NULL, &slot), E(EDN_SPENT), "all bits set");
+    CHECK(!slot, "no slot");
+    g_taken[NTH_ENEMY] = 0;
+    for (i = 0; i < 6; ++i) Is(Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), 0, "up to 8");
+    CHECK(EdcCount(&L, 2, 6) == 9, "8 and a pickup: %d", EdcCount(&L, 2, 6));
+    n = L.nSteps;
+    Is(Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), E(EDN_FULL8E), "the ninth");
+    CHECK(L.nSteps == n && !slot, "refused: no step");
+    for (i = 0; i < 7; ++i) Is(Add(2, 6, NTH_ITEM, 1 + i % 5, &slot), 0, "pickups up to 8");
+    Is(Add(2, 6, NTH_ITEM, 9, &slot), E(EDN_FULL8I), "the ninth pickup");
+    Is(Add(2, 4, NTH_ITEM, 9, &slot), 0, "another room");
+    Taken("full room");
+    CHECK(EdnRoom(&L, 2, 6, all.t, NTH_MAX) == 16 && EdnRoom(&L, 0, 0, all.t, NTH_MAX) == 17 && EdnRoom(&L, 2, 4, all.t, NTH_MAX) == 1 && all.t[0].room == 4 && EdnRoom(&L, 2, 6, all.t, 3) == 3, "rooms");
+
+    // why not
+    EdcReset(&L);
+    Is(Add(1, 6, NTH_ITEM, 9, &slot), E(EDN_302), "302");
+    Is(Add(10, 6, NTH_ITEM, 9, &slot), E(EDN_302), "302 too");
+    Is(Add(9, 6, NTH_ITEM, 9, &slot), E(EDN_WORLD), "world 9");
+    Is(Add(0, 6, NTH_ITEM, 9, &slot), E(EDN_WORLD), "world 0");
+    Is(Add(2, 0, NTH_ITEM, 9, &slot), E(EDN_ROOM), "room 0");
+    Is(Add(2, 49, NTH_ITEM, 9, &slot), E(EDN_ROOM), "no room 49");
+    Is(Add(2, 6, NTH_ITEM, 6, &slot), E(EDN_KIND), "item 6");
+    Is(Add(2, 6, NTH_ENEMY, 9, &slot), E(EDN_KIND), "kind 9");
+    Is(Add(2, 6, 2, 9, &slot), E(EDN_KIND), "no sort");
+    at[0] = F(0x7FC00000u), Is(EdnAdd(&L, 2, 6, NTH_ITEM, 9, at, 0, NULL, NULL, &slot), EDC_NUMBER, "no place");
+    at[0] = 0, Is(EdnAdd(&L, 2, 6, NTH_ITEM, 9, at, F(0x7FC00000u), NULL, NULL, &slot), EDC_NUMBER, "no turn");
+    CHECK(!L.n && !L.nSteps, "refused: nothing");
+    room = Closed(&stage);
+    CHECK(room, "a closed room");
+    Is(Add(stage, room, NTH_ENEMY, EDN_DEF_ENEMY, &slot), E(EDN_CLOSED), "closed");
+    Is(Add(stage, room, NTH_ITEM, 9, &slot), 0, "pickups in a closed room");
+    // the editor counts on this: no room is there on one visit only
+    for (stage = 2; stage <= 5; ++stage)
+        for (room = 1; room < NTH_ROOMS; ++room) CHECK(NthRoomOk(stage, room, 1) == NthRoomOk(stage, room, 2), "%d:%d differs by visit", stage, room);
+
+    // the whole pack is full
+    memset(&all, 0, sizeof all);
+    for (stage = 2; stage <= 8 && all.n < NTH_MAX; ++stage)
+        for (room = 1; room < NTH_ROOMS && all.n < NTH_MAX; ++room)
+            if (NthRoomOk(stage, room, 0))
+                for (i = 1; i <= 8 && all.n < NTH_MAX; ++i) {
+                    NthThing *h = &all.t[all.n++];
+                    h->sort = NTH_ITEM, h->world = (unsigned char)stage, h->room = (unsigned char)room, h->slot = (unsigned char)i, h->item = 9, h->x = i;
+                }
+    CHECK(all.n == NTH_MAX, "made %d", all.n);
+    EdcReset(&L);
+    CHECK(EdcMap(&L, Rd, NULL) && EdnTakeIn(&L, &all) && !L.nSteps && !EdcUndo(&L), "256 taken in");
+    CHECK(EdnNthList(&L, 9, &back) && back.n == all.n && back.id == 9 && !memcmp(back.t, all.t, (size_t)all.n * sizeof all.t[0]), "the same list back");
+    CHECK(EdnSumOf(&all) == EdcSum(&L) && EdnSumOf(&all) != 0 && EdcCount(&L, 0, 0) == NTH_MAX, "sum and count");
+    Taken("256");
+    Is(Add(8, 1, NTH_ENEMY, EDN_DEF_ENEMY, &slot), NthEnemyRoomOk(8, 1, 0) ? E(EDN_FULL) : E(slot), "257th");
+    EdcJudge(&L);
+
+    // a pack's numbers, then its new things: both stay
+    {
+        const Item *x = Movable(0, ED_F_CAREFUL | ED_F_WALL);
+        PlcWord w[8];
+        float p[3];
+        unsigned long long sum;
+        EdcReset(&L);
+        CHECK(EdcMap(&L, Rd, NULL), "map");
+        memcpy(p, x->t.place, 12), p[0] += 100;
+        Is(EdcMove(&L, Rd, NULL, x->stage, x->room, x->half, &x->t, p, 0), 0, "stock move");
+        for (i = 0, n = 0; i < L.n && n < 8; ++i) w[n].va = L.w[i].va, w[n].was = L.w[i].stock, w[n].now = L.w[i].now, w[n++].line = 0;
+        sum = EdcSumOf(w, n);
+        CHECK(EdcTakeIn(&L, Rd, NULL, w, n), "take in");
+        all.n = 3;
+        CHECK(EdnTakeIn(&L, &all) && EdcSum(&L) == sum + EdnSumOf(&all) && L.n > n && EdcCount(&L, 0, 0) == 4, "both");
+        CHECK(EdnTakeIn(&L, &all) && EdcSum(&L) == sum + EdnSumOf(&all), "twice is once");
+        all.t[2].turn = 360;
+        CHECK(!EdnTakeIn(&L, &all) && EdcSum(&L) == sum && L.n == n, "a bad one: none of them");
+        all.t[2].turn = 0, all.t[2].item = 6;
+        CHECK(!EdnTakeIn(&L, &all) && L.n == n, "a bad item");
+        all.t[2].item = 9;
+        all.n = NTH_MAX + 1;
+        CHECK(!EdnTakeIn(&L, &all), "too many");
+        all.n = 3;
+        EdnTakeIn(&L, &all);
+        all.n = 2;
+        CHECK(EdnTakeIn(&L, &all) && EdcSum(&L) == sum + EdnSumOf(&all), "fewer: the others are gone");
+        Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot);
+        CHECK(L.nSteps == 1 && EdnTakeIn(&L, &all) && !L.nSteps && !L.at && !L.nEnt && !EdcUndo(&L), "taken in: nothing to undo");
+        all.n = 3;
+        EdnTakeIn(&L, &all);
+        CHECK(EdcRoomBack(&L, 2, all.t[0].room) == 0 && EdnRoom(&L, 2, all.t[0].room, back.t, NTH_MAX) == 0 && L.n == (x->stage == 2 && x->room == all.t[0].room ? 0 : n), "room back takes the new ones: %d", L.n);
+    }
+
+    // the list's entries and the old calls on them
+    EdcReset(&L);
+    EdcMap(&L, Rd, NULL);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot);
+    m = EdListNew(all.t, EdnRoom(&L, 2, 6, all.t, NTH_MAX), 2, 6, 0, ED_OK, th, 40);
+    CHECK(m == 2 && !strcmp(th[0].name, "New Sniffer Dog 1") && !strcmp(th[1].name, "New Nutrition Drink 1"), "entries %d %s %s", m, th[0].name, th[1].name);
+    CHECK(EdnSortOf(&th[0]) == NTH_ENEMY && EdnSortOf(&th[1]) == NTH_ITEM && EdnSlotOf(&th[0]) == 1 && EdnSlotOf(&th[1]) == 1, "whose");
+    at[0] = 11, at[1] = 22, at[2] = 33;
+    Is(EdcMove(&L, Rd, NULL, 2, 6, 0, &th[0], at, 0), 0, "move by the old call");
+    Is(EdcTurn(&L, Rd, NULL, 2, 6, 0, &th[0], -EDC_PI / 2, 0), 0, "turn by the old call");
+    t = Got(2, 6, NTH_ENEMY, 1);
+    CHECK(t.x == 11 && t.y == 22 && t.z == 33 && t.turn == 270, "%d %d %d %d", t.x, t.y, t.z, t.turn);
+    Is(EdcTurn(&L, Rd, NULL, 2, 6, 0, &th[0], F(0x7FC00000u), 0), EDC_NUMBER, "no turn");
+    Is(EdcItem(&L, Rd, NULL, 2, 6, 0, &th[1], 11), 0, "item by the old call");
+    CHECK(Got(2, 6, NTH_ITEM, 1).item == 11, "the item");
+    Is(EdcItem(&L, Rd, NULL, 2, 6, 0, &th[1], 7), EDC_ITEM, "item 7");
+    Is(EdcItem(&L, Rd, NULL, 2, 6, 0, &th[0], 9), ED_W_ONLYPICKUP, "a dog holds nothing");
+    Is(EdcLock(&L, Rd, NULL, 2, 6, 0, &th[0], 1), ED_W_ONLYDOOR, "a dog is no door");
+    n = L.nSteps;
+    Is(EdcBack(&L, Rd, NULL, 2, 6, 0, &th[0]), 0, "back");
+    Is(EdcAway(&L, Rd, NULL, 2, 6, 0, &th[0], 0), 0, "bring");
+    CHECK(L.nSteps == n && EdcCount(&L, 2, 6) == 2, "back and bring change nothing");
+    Is(EdcAway(&L, Rd, NULL, 2, 6, 0, &th[1], 1), 0, "away by the old call");
+    CHECK(EdcCount(&L, 2, 6) == 1, "gone");
+    EdcUndo(&L);
+    m = EdListNew(all.t, EdnRoom(&L, 2, 6, all.t, NTH_MAX), 2, 6, 0, ED_W_PACK, th, 40);
+    Is(EdcMove(&L, Rd, NULL, 2, 6, 0, &th[0], at, 0), ED_W_PACK, "another pack's: move");
+    Is(EdcTurn(&L, Rd, NULL, 2, 6, 0, &th[0], 1, 0), ED_W_PACK, ".. turn");
+    Is(EdcAway(&L, Rd, NULL, 2, 6, 0, &th[0], 1), ED_W_PACK, ".. away");
+    Is(EdcItem(&L, Rd, NULL, 2, 6, 0, &th[1], 9), ED_W_PACK, ".. item");
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &th[0], 0, r, 16);
+    CHECK(n == 2 && r[1].kind == EDP_TEXT && !strcmp(r[1].name, "This belongs to the pack in use"), ".. rows %d", n);
+    Is(EdpStep(&L, Rd, NULL, 2, 6, 0, &th[0], 0, EDP_ID_AWAY, 0, 0), ED_W_PACK, ".. step");
+
+    // the panel
+    EdcReset(&L);
+    EdcMap(&L, Rd, NULL);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot);
+    m = EdListNew(all.t, EdnRoom(&L, 2, 6, all.t, NTH_MAX), 2, 6, 0, ED_OK, th, 40);
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &th[0], 0, r, 16);
+    CHECK(n == 5 && !strcmp(r[0].name, "New Sniffer Dog 1") && r[1].id == EDP_ID_KIND && r[2].id == EDP_ID_VISIT && r[3].id == EDP_ID_TURN && r[4].id == EDP_ID_AWAY, "rows %d", n);
+    CHECK(!strcmp(r[1].name, "Kind") && !strcmp(Val(r, n, EDP_ID_KIND), "Sniffer Dog") && !strcmp(Val(r, n, EDP_ID_VISIT), "Both") && !strcmp(Val(r, n, EDP_ID_TURN), "0") &&
+          !strcmp(r[4].name, "Take it away") && r[2].on, "values %s %s", r[1].value, r[2].value);
+#define STEP(k, id, dir, big) Is(EdpStep(&L, Rd, NULL, 2, 6, 0, &th[k], 0, id, dir, big), 0, "panel step")
+    STEP(0, EDP_ID_KIND, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).look == 1, "tough");
+    STEP(0, EDP_ID_KIND, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "round to the first");
+    STEP(0, EDP_ID_KIND, -1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 10 && Got(2, 6, NTH_ENEMY, 1).look == 1, "and back");
+    STEP(0, EDP_ID_KIND, 0, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "Enter goes on");
+    for (i = 0; i < 7; ++i) STEP(0, EDP_ID_KIND, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "seven kinds");
+    STEP(0, EDP_ID_VISIT, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 1, "first");
+    STEP(0, EDP_ID_VISIT, 0, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 2, "second");
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &th[0], 0, r, 16);
+    CHECK(!strcmp(Val(r, n, EDP_ID_VISIT), "Second") && !strcmp(Val(r, n, EDP_ID_KIND), "Whitestool"), "%s", Val(r, n, EDP_ID_VISIT));
+    STEP(0, EDP_ID_VISIT, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 0, "round");
+    STEP(0, EDP_ID_VISIT, -1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 2, "backwards");
+    STEP(0, EDP_ID_TURN, -1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).turn == 355, "5 left");
+    STEP(0, EDP_ID_TURN, 1, 1);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).turn == 10, "15 right");
+    n = L.nSteps;
+    STEP(0, EDP_ID_TURN, 0, 0), STEP(0, EDP_ID_ITEM, 1, 0), STEP(0, EDP_ID_BACK, 0, 0), STEP(1, EDP_ID_KIND, 1, 0);
+    CHECK(L.nSteps == n, "these do nothing");
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &th[1], 0, r, 16);
+    CHECK(n == 5 && r[1].id == EDP_ID_ITEM && !strcmp(r[1].value, "Nutrition Drink"), "pickup rows %d", n);
+    STEP(1, EDP_ID_ITEM, 1, 0);
+    CHECK(Got(2, 6, NTH_ITEM, 1).item == 10, "next item");
+    STEP(1, EDP_ID_ITEM, 1, 0), STEP(1, EDP_ID_ITEM, 1, 0);
+    CHECK(Got(2, 6, NTH_ITEM, 1).item == 1, "round");
+    STEP(1, EDP_ID_ITEM, -1, 0);
+    CHECK(Got(2, 6, NTH_ITEM, 1).item == 11, "round back");
+    for (i = 0; i < 9; ++i) STEP(1, EDP_ID_ITEM, 0, 0);
+    CHECK(Got(2, 6, NTH_ITEM, 1).item == 11, "nine items");
+    CHECK(!EdpRows(&L, Rd, NULL, 2, 6, 0, &th[1], 1, r, 16), "no page 2 for a pickup");
+    m = EdListNew(all.t, EdnRoom(&L, 2, 6, all.t, NTH_MAX), 2, 6, 0, ED_OK, th, 40);
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &th[0], 1, r, 16);
+    CHECK(n >= 5 && Row(r, n, EDP_ID_HEALTH) && HasRow(r, n, "These count for all of its kind"), "page 2 as for enemies");
+    i = L.n;
+    Is(EdpStep(&L, Rd, NULL, 2, 6, 0, &th[0], 1, EDP_ID_HEALTH, 1, 0), 0, "its health");
+    CHECK(L.n > i, "the numbers of the kind changed");
+    Taken("kind numbers and new things");
+    STEP(0, EDP_ID_AWAY, 0, 0);
+    CHECK(!EdnRead(&L, 2, 6, NTH_ENEMY, 1, &t), "taken away");
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &th[0], 0, r, 16);
+    CHECK(n == 2 && !strcmp(r[1].name, "It is not there any more"), "rows of nothing");
+    Is(EdpStep(&L, Rd, NULL, 2, 6, 0, &th[0], 0, EDP_ID_TURN, 1, 0), E(EDN_GONE), "step of nothing");
+    EdcReset(&L);
+    EdcMap(&L, Rd, NULL);
+    for (room = 1; room < NTH_ROOMS && !NthEnemyRoomOk(7, room, 0); ++room) {}
+    Is(Add(7, room, NTH_ENEMY, EDN_DEF_ENEMY, &slot), 0, "world 7");
+    EdListNew(all.t, EdnRoom(&L, 7, room, all.t, NTH_MAX), 7, room, 0, ED_OK, th, 4);
+    n = EdpRows(&L, Rd, NULL, 7, room, 0, th, 0, r, 16);
+    CHECK(n == 4 && !Row(r, n, EDP_ID_VISIT), "no visit in world 7: %d", n);
+    Is(EdpStep(&L, Rd, NULL, 7, room, 0, th, 0, EDP_ID_VISIT, 1, 0), 0, "nothing");
+    CHECK(Got(7, room, NTH_ENEMY, 1).visit == 0, "still 0");
+    Is(EdnVisit(&L, 7, room, NTH_ENEMY, 1, 1), E(EDN_BADVISIT), "no visits there");
+    EdcReset(&L);
+    EdcMap(&L, Rd, NULL);
+}
+
+// a change of a new thing, at random: most of them on a few rooms, so that they meet
+static int NewChange(void)
+{
+    static const int kRoom[4][2] = { { 2, 6 }, { 2, 4 }, { 3, 1 }, { 7, 1 } };
+    static const int kWhat[8] = { EDN_WHAT_OF(2, 0), EDN_WHAT_OF(3, 0), EDN_WHAT_OF(8, 1), EDN_WHAT_OF(10, 0), 9, 1, 11, 6 };
+    const int r = (int)Rnd(4), stage = kRoom[r][0], room = kRoom[r][1], sort = (int)Rnd(2), slot = 1 + (int)Rnd(3);
+    const int what = sort ? kWhat[4 + Rnd(4)] : kWhat[Rnd(4)];
+    float at[3];
+    at[0] = (float)((int)Rnd(5) - 2) * 100, at[1] = Rnd(3) ? 0.0f : -1250.0f, at[2] = (float)Rnd(5000);
+    switch (Rnd(8)) {
+    case 0: case 1: return EdnAdd(&L, stage, room, sort, what, at, (float)Rnd(1200) / 100 - 6, NULL, NULL, NULL);
+    case 2: return Rnd(2) ? EdnAway(&L, stage, room, sort, slot) : EdnCancel(&L, stage, room, sort, slot);
+    case 3: return EdnKind(&L, stage, room, sort, slot, what);
+    case 4: return EdnVisit(&L, stage, room, sort, slot, (int)Rnd(3));
+    case 5: return EdnPlace(&L, stage, room, sort, slot, at, (int)Rnd(2));
+    case 6: return EdnTurn(&L, stage, room, sort, slot, (int)Rnd(720) - 360, (int)Rnd(2));
+    default: return Rnd(4) ? EdnPlace(&L, stage, room, sort, slot, at, 1) : EdcRoomBack(&L, stage, room);
+    }
+}
+// 10000 mixes of old and new changes, in runs short enough that no step falls out: undo to the start = the empty list
+static void NewRandom(void)
+{
+    static Snap state[128];
+    int run, it, at, top, most = 0;
+    for (run = 0; run < 100; ++run) {
+        int hot[6];
+        for (it = 0; it < 6; ++it) hot[it] = (int)Rnd(g_nPool);
+        EdcReset(&L);
+        CHECK(EdcMap(&L, Rd, NULL), "map");
+        state[0] = Take(), at = top = 0;
+        for (it = 0; it < 100; ++it) {
+            const int what = (int)Rnd(12);
+            if (what == 0) at -= EdcUndo(&L);
+            else if (what == 1) at += EdcAgain(&L);
+            else {
+                const int old = what < 5, before = L.nSteps, why = old ? Change(&g_pool[hot[Rnd(6)]], (int)Rnd(8), 0) : NewChange();
+                const Snap s = Take();
+                CHECK(why != EDC_READER && why != EDC_BROKEN, "run %d it %d: %d", run, it, why);
+                if (why) CHECK(Same(s, state[at]), "run %d it %d: refused but changed", run, it);
+                if (!Same(s, state[at])) {
+                    if (L.at == at + 1) state[++at] = s, top = at;
+                    else if (L.at == at && at) state[at] = s, top = at;   // (joined a drag)
+                    else if (L.at == at - 1) --at, top = at;             // (a cancel, or a drag back to its beginning)
+                    else CHECK(0, "run %d it %d: steps %d %d %d", run, it, before, L.at, at);
+                } else if (L.at != at) at = L.at, top = L.nSteps;  // (a drag back to where it began)
+                if (!why && L.nSteps < top) top = L.nSteps;
+            }
+            CHECK(L.at == at && Same(Take(), state[at]), "run %d it %d: not the model's state", run, it);
+            if (L.n > most) most = L.n;
+        }
+        Taken("new and old");
+        while (EdcAgain(&L)) {}
+        while (EdcUndo(&L)) {}
+        CHECK(!L.n && !EdcCount(&L, 0, 0), "run %d: undo to the start leaves %d", run, L.n);
+    }
+    CHECK(most > 60, "too little happened: %d", most);
+    EdcReset(&L);
+    EdcMap(&L, Rd, NULL);
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "sh4.exe";
@@ -725,6 +1122,8 @@ int main(int argc, char **argv)
     Full();
     Guard();
     Rules();
+    New();
+    NewRandom();
     printf("%d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;
 }
