@@ -55,6 +55,20 @@ static void GrpBegin(GrpJob *j, const SeeTri *tri, int nt, Group *g, int maxG, u
     j->hash = (int *)p, p += 4 * (size_t)j->hashN, j->cls = (unsigned char *)p;
     memset(j->hash, -1, 4 * (size_t)j->hashN);
 }
+// v3.109.0 WALLS: the walls and the floor of a small room, each a flat piece of its own by its edges, were things (nothing of them reaches GRP_THING_SIZE), and
+// what stands on a thing is one with it: floor, walls, ceiling and furniture went as one group when the eye stood behind one of the walls, with the lantern's
+// light and her shadow on it (7:11, 7:1A, 7:21: her own floor away in 63 to 78 % of the pictures). A flat piece as long and as high as a wall is a wall, one as wide both ways is a floor
+#define GRP_SLAB 60.0f         // so thin at most
+#define GRP_SLAB_HIGH 400.0f   // so high at least: higher than she is, no cupboard's back
+#define GRP_SLAB_WIDE 450.0f   // a floor: both ways
+static int GrpSlab(const Group *g)  // its n, d0 .. d1, u0 .. u1, area and level are known
+{
+    const float x = g->hi[0] - g->lo[0], y = g->hi[1] - g->lo[1], z = g->hi[2] - g->lo[2];
+    if (g->kind != GRP_THING) return g->kind;
+    if (y < GRP_SLAB && x > GRP_SLAB_WIDE && z > GRP_SLAB_WIDE && g->level > 0.6f * x * z && g->level > 0.7f * g->area) return GRP_FLOOR;
+    if (y > GRP_SLAB_HIGH && fabsf(g->n[1]) < 0.1f && g->d1 - g->d0 < GRP_SLAB && g->u1 - g->u0 > GRP_WALL_LONG && g->area - g->level > 0.6f * y * (g->u1 - g->u0)) return GRP_WALL;
+    return GRP_THING;
+}
 static int GrpRoot(int *uf, int a) { while (uf[a] != a) a = uf[a] = uf[uf[a]]; return a; }
 static void GrpCorner(const SeeTri *t, int k, float *p) { int q; for (q = 0; q < 3; ++q) p[q] = t->a[q] + (k == 1 ? t->u[q] : k == 2 ? t->v[q] : 0.0f); }
 static int GrpPlace(const float *p, int *q) { int k; for (k = 0; k < 3; ++k) q[k] = (int)floorf(p[k] * 4.0f + 0.5f); return (int)((unsigned)q[0] * 73856093u ^ (unsigned)q[1] * 19349663u ^ (unsigned)q[2] * 83492791u); }
@@ -261,7 +275,7 @@ static int GrpTouch(GrpJob *j, const SeeMesh *m, int g0)
 // A curtain, a fence, a cage: one object by its edges, but it has a far side. An upright thing so wide that one can stand in it, open in the middle (no lid,
 // no floor of its own: a car, a crate, a platform have one) and with something on opposite sides is cut into its sides, where it has turned by about 35
 // degrees (in plan, over the pleats). Group.next leads round its sides; Group.in is the place inside. walls_show.h: from outside it is one object still.
-#define GRP_RING_WIDE 500.0f
+#define GRP_RING_WIDE 450.0f  // (v3.109.0 WALLS: 500 until then: the room 7:21 is 499 wide)
 #define GRP_RING_HIGH 200.0f
 enum { GRP_CELLS = 16, GRP_CELLN = GRP_CELLS * GRP_CELLS, GRP_SIDES = 12, GRP_RINGMOST = 48 };
 typedef struct { float cell[GRP_CELLN][6]; float all, near_[4], middle; int g; } GrpRing;  // cell: the upright area there and its moments (a, x, z, xx, xz, zz); all; by the sides x0 x1 z0 z1; level area in the middle
@@ -552,6 +566,7 @@ static int GrpStep(GrpJob *j)
                 if (d > g->u1) g->u1 = d;
             }
         }
+        for (i = end < j->nt ? j->ng : 1; i < j->ng; ++i) j->g[i].kind = GrpSlab(&j->g[i]);  // v3.109.0 WALLS
         for (i = from ? j->ng : 1; i < j->ng; ++i) j->uf[i] = i;  // (the groups by their place in x: sorted in the next step)
         GRP_NEXT(j->nt)
     case 17: {  // a shell sort, one gap a slice

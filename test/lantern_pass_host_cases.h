@@ -97,6 +97,43 @@ static int Fade(void)  // what walls.inc says while the parts are drawn, put int
     if (g_fadeAll == 1 && g_lpa.n) { LpaPart *const q = &g_lpaPart[g_lpa.n - 1]; q->faded = 0, LpaFaded(q->part + 4, 1), CK(!q->faded, "another part"), LpaFaded(q->part, 0), CK(q->faded == 2, "a thing"), LpaFaded(q->part, 1), CK(q->faded == 1, "a room's part"); }
     return 0;
 }
+// v3.109.0 WALLS: the faint layer of See Through Walls gets the pass's light with the pass's shadows: every part of the room is also written down for it, whole:
+// its picture must be the scene's, pixel for pixel, room and figures' shadows and all
+static int g_layAll, g_layLit;
+static void SeenBoth(void *dev, const BYTE *part, int lit, const BYTE *frame, const float w[3][4], const float *mn, const float *mx)
+{
+    const int was = g_lpa.n;
+    LpaPartSeen(dev, part, lit, frame, w, mn, mx);
+    if (!g_layAll || g_lpa.passed == g_fxFrame) return;
+    if (was == g_lpa.n && S.rs[27]) return;
+    g_stlOn = 1, g_stwLamp = g_lpa.n > was ? g_lpa.n : 0;
+    if (g_stl.frame != g_fxFrame) StlDrop();
+    if (StlTake(dev, 5, 0, (UINT)*(const int *)(frame - (lit ? 0x1C : 0x10)))) StlPiece(0, (UINT)*(const int *)(frame - (lit ? 0x18 : 0x0C)) - 2, 255);
+}
+static int LayOff(const float (*a)[3], const float (*b)[3]) { int i, k, n = 0; for (i = 0; i < W * H; ++i) for (k = 0; k < 3; ++k) if (!g_soft[i] && fabsf(a[i][k] - b[i][k]) > .003f) { ++n; break; } return n; }
+static void Layer(void)
+{
+    static float scene[W * H][3];
+    const DWORD op1 = S.ts[1][1];
+    int i, dark, refs;
+    S.ts[1][1] = 1;  // (DISABLE, as the game has it: the layer takes no part with a second stage)
+    Picture(), memcpy(scene, g_col, sizeof scene), refs = Refs();
+    if (!StlMake(&g_dev)) { CK(0, "the layer's targets"); return; }
+    refs = Refs(), g_drkLpPart = SeenBoth, g_layAll = 1;
+    for (i = 0; i < 2; ++i) {
+        Picture(), dark = LayOff(Col(g_layCol), Col(g_dark));
+        CK(Same(Col(scene), Col(g_col)) && !g_onLayer, "the scene is lit as without the layer");
+        CK(g_stl.n > 3 && g_stl.lit == g_stl.n && dark > 300, "%d parts lie in the layer, %d lit; %d pixels have light of the lantern", g_stl.n, g_stl.lit, dark);
+        CK(LayOff(Col(g_layCol), Col(g_col)) == 0, "%d pixels of the layer are not as the scene", LayOff(Col(g_layCol), Col(g_col)));
+        CK(StencilEmpty(), "the game's stencil is empty"), Check("the layer");
+    }
+    // refused in the middle: the scene keeps its light, the layer comes without, the third time for good
+    for (i = 0; i < 3; ++i) g_failRt = 1, Picture(), CK(!g_onLayer && g_stlLitBad == i + 1 && !g_stl.lit && Same(Col(scene), Col(g_col)) && !g_lpaBad, "refused %d", i), g_failRt = 0, Check("the layer refused");
+    memset(g_layCol, 0, sizeof g_layCol), Picture(), CK(!g_stl.lit && Same(Col(scene), Col(g_col)), "three times: not asked any more");
+    g_layAll = 0, g_drkLpPart = LpaPartSeen, g_stlLitBad = 0, g_stlOn = 0, StlFree(), Picture();
+    CK(Same(Col(scene), Col(g_col)) && g_ds2Obj.ref == 1 && g_rt2Obj.ref == 1, "and all is given back");
+    S.ts[1][1] = op1;
+}
 static double DarkSum(void) { double s = 0; int i; for (i = 0; i < W * H; ++i) s += g_dark[i][0] + g_dark[i][1] + g_dark[i][2]; return s; }
 static StwRun g_run[2];
 static StwPart *g_half;
@@ -557,6 +594,7 @@ static void Cases(int part)
     }
     if (part == PART_ALL || part == PART_MENU) Menus();  // v3.102.0 FLICK
     if (part == PART_ALL || part == PART_ROOM) {
+    Layer();  // v3.109.0 WALLS
     // See Through Walls: what is on its way is not lit
     {
         const BYTE *p = NULL;

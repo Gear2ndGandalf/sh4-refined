@@ -433,6 +433,7 @@ static void TestMade(void)  // v3.95.0 MERGE: filled patterns: 64 places that ar
     }
 }
 
+#define DISP_VAL 4  // v3.109.0 OPT: Display's Aspect Ratio row (a value row), below the three blue rows and Resolution
 #define DESC_ROWS(lp, n) (96.0f + (float)(OlPitchFor(lp, n) * ((n) - 1)) + 30.0f)
 static void Desc(int lp, int id, char *out, DfPlan *p, float *y)  // descfit.inc DescPlanFor's box
 {
@@ -618,17 +619,17 @@ int main(int argc, char **argv)
     }
     {   // the text of an id changes while the page is open (a number row): cut again, the old bytes stay
         const int lp = LP_DISPLAY;
-        const int id = (int)g_pg[lp].r[1].v[0], k = id - MSG_BASE;
+        const int id = (int)g_pg[lp].r[DISP_VAL].v[0], k = id - MSG_BASE;
         BYTE *was = g_txt[k], other[300], held[WF_TEXT];
         const BYTE *p;
         Drawn d;
         g_txt[k] = other;
         Encode(other, sizeof other, "Zahl eins mit sehr vielen Buchstaben und noch viel mehr Buchstaben, die nicht passen");
-        VbxForget(lp), DrawRow(lp, 1, 0, &d);
+        VbxForget(lp), DrawRow(lp, DISP_VAL, 0, &d);
         p = d.value, memcpy(held, p, sizeof held);
         CHECK(Dots(d.value, other) > 5, "a changing value is not cut");
         Encode(other, sizeof other, "Nummer zwei mit sehr vielen Buchstaben und noch viel mehr Buchstaben, die nicht passen");
-        DrawRow(lp, 1, 0, &d);
+        DrawRow(lp, DISP_VAL, 0, &d);
         CHECK(Dots(d.value, other) > 5 && !memcmp(p, held, sizeof held), "a changed value shows its old text");
         g_txt[k] = was;
     }
@@ -685,7 +686,7 @@ int main(int argc, char **argv)
         CHECK(!bad, "%d of 1000 swaps went wrong", bad);
     }
     {   // English on a page that does not fit (a player's own long name): v3.94.0's box and the whole text, as ever
-        const int lp = LP_DISPLAY, k = (int)g_pg[lp].r[1].v[0] - MSG_BASE, kl = g_pg[lp].r[1].label - MSG_BASE;
+        const int lp = LP_DISPLAY, k = (int)g_pg[lp].r[DISP_VAL].v[0] - MSG_BASE, kl = g_pg[lp].r[DISP_VAL].label - MSG_BASE;
         BYTE *was = g_txt[k], *wasL = g_txt[kl], other[300], label[300];
         const LONG cuts = g_wfCuts;
         VbxBox b;
@@ -693,7 +694,7 @@ int main(int argc, char **argv)
         g_txt[k] = other;
         Encode(other, sizeof other, "A name of a device with many more letters than the page has room for");
         g_txt[kl] = label, Encode(label, sizeof label, "A label that is much too long for the page");
-        VbxForget(lp), DrawRow(lp, 1, 0, &d);
+        VbxForget(lp), DrawRow(lp, DISP_VAL, 0, &d);
         PageBox(&b, lp);
         CHECK(!b.fits && !memcmp(&b, &g_vbxBox[lp], sizeof b) && d.value == other && d.label == label && g_wfCuts == cuts, "English: a wide value is not drawn as in v3.94.0");
         g_txt[k] = was, g_txt[kl] = wasL, VbxForget(lp);

@@ -2,7 +2,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
-#include "../src/fogfloor_sim.h"
+#include "../src/fog_sim.h"  // (v3.109.0 MIST: with fogfield_sim.h and fogfloor_sim.h in it)
 #include "coll_make.h"
 static int g_n, g_fail;
 #define CHECK(c, ...) do { static int s_said; ++g_n; if (!(c)) { ++g_fail; if (s_said++ < 3) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
@@ -145,6 +145,89 @@ static void TestUpper(void)
     Room(), M.n = 0, CmQuad(&C, -900, -900, 900, 900, 0, 0), Stair(-150, 150, 100, 0, 16, 32, 50), CmQuad(&C, -900, 900, 900, 2600, -512, -512), CmQuad(&C, -900, 700, -500, 900, -540, -540), CmQuad(&C, 500, -900, 900, -600, -500, -500);
     MmQuad(&M, -900, -900, 900, 900, 0, 0), MmQuad(&M, -900, 900, 900, 2600, -512, -512), MmQuad(&M, -900, 700, -500, 900, -540, -540), MmQuad(&M, 500, -900, 900, -600, -500, -500);
     CHECK(Seen() && K(-512, -700, 840) > 0.7f && K(-512, 700, -750) == 0, "a ledge at the gallery, one across the hall (%g, %g)", K(-512, -700, 840), K(-512, 700, -750));
+    F.out = 1;  // v3.109.0 MIST: and the same under the open sky (4:21, the round roof)
+    CHECK(Seen() && K(-512, 0, 1700) > 0.95f && K(-512, 700, -750) == 0, "under the open sky: the gallery %g, the ledge across it %g", K(-512, 0, 1700), K(-512, 700, -750));
+    F.out = 0;
+}
+// v3.109.0 MIST: rounded ground (the Forest World): the mist lies on the hill that is DRAWN, also beside the path, and on no tree, stump or lid
+static float HillY(float z) { return z < 0 ? -0.9f * z : z < 3000 ? -260.0f * sinf(z * 3.14159f / 3000.0f) : -0.9f * (z - 3000.0f); }  // (a dip before it, 0.9 = 42 degrees; a bank behind it)
+static float Ground(float x, float z) { float y = 1e9f; if (F.n && F.L[F.n - 1].ground) FfdAt(&F, &F.L[F.n - 1], x, z, &y); return y; }
+static void Hill(int lids)
+{
+    int i;
+    Room(), M.n = 0;
+    for (i = 0; i < 30; ++i) CmQuad(&C, -400, 100.0f * i, 400, 100.0f * (i + 1), HillY(100.0f * i), HillY(100.0f * (i + 1))), CmSoil(&C);
+    for (i = -5; i < 35; ++i) MmQuad(&M, -1000, 100.0f * i, 1000, 100.0f * (i + 1), HillY(100.0f * i), HillY(100.0f * (i + 1)));
+    MmQuad(&M, 500, 1300, 740, 1540, HillY(1420) - 70, HillY(1420) - 70);     // a stump beside the path, a step over the ground
+    MmQuad(&M, -900, 600, -500, 1000, HillY(800) - 420, HillY(800) - 420);    // a tree's crown
+    if (lids) CmQuad(&C, -400, -100, 400, 900, -620, -620), CmQuad(&C, -400, 1800, 400, 2900, -900, -1200), CmSoil(&C);  // nothing is drawn there: a level one, one of soil at a slope
+}
+static void TestHill(void)
+{
+    float x, z, off = 0, jump = 0, was;
+    int lids;
+    F.out = 0;
+    for (lids = 0; lids < 2; ++lids) {
+        Hill(lids); CHECK(Seen() && F.n == 1 && F.L[0].ground, "a hill%s: its ground and nothing else (%d layers)", lids ? " with lids over it" : "", F.n);
+        for (off = jump = 0, x = -850; x <= 850; x += 50)
+            for (was = Ground(x, -400), z = -400; z <= 3400; z += 20) {
+                const float y = Ground(x, z);
+                off = fmaxf(off, fabsf(y - HillY(z))), jump = fmaxf(jump, fabsf(y - was)), was = y;
+            }
+        CHECK(off < 30.0f, "the mist lies on the drawn hill, also past the path (%.0f off)", off);
+        CHECK(jump < 24.0f, "without a step (%.0f in 20 units)", jump);
+        CHECK(fabsf(Ground(620, 1420) - HillY(1420)) < 20, "not on the stump (%.0f over the ground)", HillY(1420) - Ground(620, 1420));
+        CHECK(fabsf(Ground(-700, 800) - HillY(800)) < 20, "nor on the tree (%.0f over the ground)", HillY(800) - Ground(-700, 800));
+    }
+    // F: the bank rises past the eye: the mist goes up it, also over the horizon (it ended in a level line at the height of the eye)
+    Hill(0), Seen();
+    {
+        const float feet[3] = { 0, HillY(2500), 2500 }, eye[3] = { 0, feet[1] - 150, 2300 };
+        const float V[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -eye[0], -eye[1], -eye[2], 1 }, P[16] = { 1, 0, 0, 0, 0, -1.8f, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0 };
+        const FogFloorT fl = kFogFloor[FOG_GR_LOW];
+        static FogGroundT g;
+        FogRayT ray;
+        float a, was = -1, most = 0;
+        CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 200, 0, 0, &g) == 1, "the camera is taken");
+        FogGroundPlace(&g, feet[1], 1, 0), FogGroundField(&g, &F, 0), FogGroundFloor(&g, &fl);
+        CHECK(g.fld == &F, "the room's map is asked");
+        for (z = 3050; z <= 3440; z += 10) {  // up the bank: her line of sight to it, what hides the place it meets
+            const float w = z - eye[2], y = (HillY(z) - eye[1]) / w;  // (down is positive)
+            FogRayMake(&g, 0.5f, 0.5f + 0.5f * 1.8f * y, &ray);
+            CHECK(fabsf(ray.m - y) < 1e-3f, "the ray (%g, %g)", ray.m, y);
+            a = ray.fn ? FogFieldHide(&g, &ray, w - 2) : 0;
+            CHECK(a > 0.3f, "mist on the bank at z %.0f, %.0f over the eye (%.2f)", z, eye[1] - HillY(z), a);
+            most = was < 0 ? 0 : fmaxf(most, fabsf(a - was)), was = a;
+        }
+        CHECK(most < 0.12f, "without a line across it (%.2f in 10 units)", most);
+    }
+    // a room of level floors with one ramp: no second mist over the whole room at the ramp's height
+    Room(), M.n = 0, CmQuad(&C, -2000, -2000, 2000, 2000, 0, 0), CmQuad(&C, -300, 2000, 300, 3000, -40, -190), CmQuad(&C, -300, 3000, 300, 3600, -190, -190);
+    MmQuad(&M, -2000, -2000, 2000, 2000, 0, 0), MmQuad(&M, -300, 2000, 300, 3000, -40, -190), MmQuad(&M, -300, 3000, 300, 3600, -190, -190);
+    CHECK(Seen() && F.L[F.n - 1].ground && FfdAt(&F, &F.L[F.n - 1], 0, 2700, NULL) > 0.9f, "the ramp has its mist");
+    for (off = 0, x = -1900; x < 1900; x += 100) for (z = -1900; z < 1800; z += 100) off = fmaxf(off, FfdAt(&F, &F.L[F.n - 1], x, z, NULL));
+    CHECK(off < 0.05f && K(0, 0, 0) == 1, "and the hall only its own (%.2f)", off);
+}
+// v3.109.0 MIST: 5:18: floors at 320, 285 and 256 are one floor with kerbs, not two mists; and the line where the room ends beside the void
+static void TestKerbs(void)
+{
+    const FfdLayer l = { 0 };
+    float t, a, lo = 1e9f, hi = -1e9f;
+    int i, j;
+    F.out = 0;
+    Room(), M.n = 0;
+    CmQuad(&C, -1000, -600, -700, 600, 320, 320), CmQuad(&C, -700, -600, 0, 600, 285, 285), CmQuad(&C, 0, -600, 1000, 600, 256, 256);
+    MmQuad(&M, -1000, -600, -700, 600, 320, 320), MmQuad(&M, -700, -600, 0, 600, 285, 285), MmQuad(&M, 0, -600, 1000, 600, 256, 256);
+    CHECK(Seen() && F.n == 1 && F.L[0].y == 285, "floors a kerb apart: one mist (%d layers)", F.n);
+    CHECK(K(285, 250, 0) > 0.9f && K(285, -850, 0) > 0.9f, "on all of them");
+    memset(&F, 0, sizeof F), F.nx = F.nz = 40, F.cell = 40;
+    for (j = 0; j < 40; ++j) for (i = 0; i < 40; ++i) if (i + j < 40 && i >= 10) F.bed[(j * 40 + i) >> 3] |= 1 << ((j * 40 + i) & 7);
+    for (a = -200; a <= 200; a += 5) {  // across the slanting edge, side by side
+        for (t = 200; t > -200 && !FfdBed(&F, &l, 1000 + a + 0.7071f * t, 600 - a + 0.7071f * t); t -= 1) {}
+        lo = fminf(lo, t), hi = fmaxf(hi, t);
+    }
+    CHECK(hi - lo < 14, "a slanting edge has no steps (%.0f units)", hi - lo);
+    CHECK(FfdBed(&F, &l, 405, 300) && !FfdBed(&F, &l, 395, 300), "a straight one lies where the floor ends, half a cell past the last middle");
 }
 int main(void)
 {
@@ -153,6 +236,8 @@ int main(void)
     int i, hz;
     TestSeen();  // v3.93.1 MIST
     TestUpper();  // v3.95.1 MIST
+    TestHill();  // v3.109.0 MIST
+    TestKerbs();
     if (getenv("SEEN")) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
     // one level floor: her feet to the bit, whatever they are near it
     Room(), CmQuad(&C, -500, -500, 500, 500, 0.0095f, 0.0095f);

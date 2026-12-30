@@ -114,6 +114,71 @@ int main(void)
         for (i = k = 0; i < g_tn; ++i) for (j = 0; j < i; ++j) k += (s_part[0][i] == s_part[0][j]) != (s_part[1][i] == s_part[1][j]);
         T(!k, "%d pairs of triangles are together in one order of the triangles and not in the other", k);
     }
+    // ---- v3.109.0 WALLS: a cell narrower than GRP_THING_SIZE, its walls and its floor flat pieces of their own (7:1A, 7:21): walls and a floor, not things. The eye
+    // behind one of the walls: that wall goes, the floor she stands on, the bed and the other walls stay
+    {
+        SeeView v;
+        int of[6], y;
+        g_tn = 0, g_w.ni = 0, g_w.room.nt = 0;
+        Bx(-230, 0, -300, 230, 7, 300);                                                                          // the floor
+        Bx(-250, -545, 301, 250, 0, 316), Bx(-250, -545, -316, 250, 0, -301);                                     // north, south
+        Bx(-246, -545, -300, -231, 0, 300), Bx(231, -545, -300, 246, 0, 300);                                     // west, east
+        Bx(-220, -60, 60, -110, -1, 290);                                                                         // a bed
+        MakeGroups();
+        for (i = 0; i < 6; ++i) of[i] = Root(g_of[12 * i]);
+        T(g_grp[of[0]].kind == GRP_FLOOR, "the cell's floor is a floor (%d)", g_grp[of[0]].kind);
+        for (i = 1; i < 5; ++i) T(g_grp[of[i]].kind == GRP_WALL && of[i] != of[0], "the cell's wall %d is a wall of its own (%d, group %d, the floor %d)", i, g_grp[of[i]].kind, of[i], of[0]);
+        for (y = 0; y < 4; ++y) {
+            static const int behind[4] = { 2, 3, 1, 4 };  // looking north: the south wall is behind her ...
+            View(&v, 1.5707963f * y, 0.1f, 520, 0), memset(&c, 0, sizeof c), ShowForget(&c);
+            for (k = 0; k < 60; ++k) ShowStep(&g_w, &v, &c, g_grp, g_ng, 1, 1 / 60.0f);
+            T(ShowLevel(&c, g_grp, of[behind[y]]) == 255 && !ShowLevel(&c, g_grp, of[0]), "looking %d: the wall behind her %d, her floor %d", y, ShowLevel(&c, g_grp, of[behind[y]]), ShowLevel(&c, g_grp, of[0]));
+            for (i = 1; i < 5; ++i) if (i != behind[y]) T(!ShowLevel(&c, g_grp, of[i]), "looking %d: wall %d stays (%d)", y, i, ShowLevel(&c, g_grp, of[i]));
+        }
+    }
+    // ... and with its walls in one piece, 499 wide, as 7:21 has them (GRP_RING_WIDE): four sides, the floor apart from them
+    {
+        SeeView v;
+        int of[5];
+        g_tn = 0, g_w.ni = 0, g_w.room.nt = 0;
+        for (i = 0; i < 4; ++i) { Up(-249.5f, 339, 249.5f, 339, -545.0f + 136.25f * i, -408.75f + 136.25f * i), Up(-249.5f, -339, 249.5f, -339, -545.0f + 136.25f * i, -408.75f + 136.25f * i); }
+        for (i = 0; i < 4; ++i) { Up(-249.5f, -339, -249.5f, 339, -545.0f + 136.25f * i, -408.75f + 136.25f * i), Up(249.5f, -339, 249.5f, 339, -545.0f + 136.25f * i, -408.75f + 136.25f * i); }
+        Bx(-232, 0, -308, 232, 7, 308);
+        MakeGroups();
+        for (i = 0; i < 2; ++i) of[i] = g_of[2 * i], of[2 + i] = g_of[16 + 2 * i];  // north, south, west, east
+        of[4] = Root(g_of[32]);
+        T(of[0] != of[1] && of[2] != of[3] && of[0] != of[2] && of[1] != of[3], "the ring's sides are groups %d %d %d %d", of[0], of[1], of[2], of[3]);
+        View(&v, 0, 0.1f, 520, 0), memset(&c, 0, sizeof c), ShowForget(&c);
+        for (k = 0; k < 60; ++k) ShowStep(&g_w, &v, &c, g_grp, g_ng, 1, 1 / 60.0f);
+        T(ShowLevel(&c, g_grp, of[1]) == 255 && !ShowLevel(&c, g_grp, of[0]) && !ShowLevel(&c, g_grp, of[4]), "the ring: behind her %d, before her %d, her floor %d", ShowLevel(&c, g_grp, of[1]), ShowLevel(&c, g_grp, of[0]), ShowLevel(&c, g_grp, of[4]));
+    }
+    // ---- v3.109.0 WALLS: the faint layer thins out before the eye stands in it: smooth, by a wall's depth (a slanting one: not by its box), 0 inside
+    {
+        Group q[3];
+        float at[3] = { 0, -200, 0 }, was = -1, most = 0;
+        memset(q, 0, sizeof q);
+        q[1].kind = GRP_WALL, q[1].n[0] = q[1].n[2] = 0.70710678f, q[1].d0 = -10, q[1].d1 = 10;  // through 0, 0, 0 at 45 degrees
+        q[1].lo[0] = q[1].lo[2] = -900, q[1].hi[0] = q[1].hi[2] = 900, q[1].lo[1] = -600;
+        q[2].kind = GRP_THING, q[2].parent = 1, q[2].lo[0] = 5000, q[2].hi[0] = 5010, q[2].hi[1] = q[2].hi[2] = 20;  // hangs on it
+        for (i = 0; i < 400; ++i) {
+            float w;
+            at[0] = at[2] = (float)i, w = ShowNearOf(q, 1, at);
+            T(w >= was && w >= 0 && w <= 1 && w == ShowNearOf(q, 2, at), "at %d: %.3f behind %.3f", i, w, was);
+            if (was >= 0 && w - was > most) most = w - was;
+            was = w;
+        }
+        T(was == 1 && most < 0.02f, "all of it at 400, %.3f a step at most", most);
+        at[0] = at[2] = 12, T(ShowNearOf(q, 1, at) == 0, "close to it: nothing");
+        at[0] = 20, at[2] = -20, T(ShowNearOf(q, 1, at) == 0, "in it: nothing");
+        {
+            const float a[3] = { 300, -200, 10 }, b[3] = { 10, -300, 200 }, c_[3] = { -300, -200, 100 }, low[3] = { 0, 200, 0 };
+            T(ShowLitOf(q, 1, a, b) == 1 && !ShowLitOf(q, 1, a, c_) && ShowLitOf(q, 2, a, b) == 1 && !ShowLitOf(q, 2, c_, b), "a wall and what hangs on it: the lamp on the eye's side of its plane");
+            for (was = -1, most = 0, i = -100; i <= 100; ++i) { const float l[3] = { (float)i, -200, 0 }, w = ShowLitOf(q, 1, a, l), v = ShowLitBox(low, b, a, l); T(w >= was && v >= 0 && v <= 1, "the lamp comes over the wall's line: %d", i); if (was >= 0 && w - was > most) most = w - was; was = w; }
+            T(was == 1 && most > 0 && most < 0.03f, "... smooth: %.3f a unit at most", most);
+            q[1].kind = GRP_FLOOR, q[1].lo[1] = -5, q[1].hi[1] = 5;
+            T(ShowLitOf(q, 1, a, c_) == 1 && !ShowLitOf(q, 1, low, c_), "a floor: from above, not from below");
+        }
+    }
     // ---- a curtain round her: only the side between the eye and her goes. She stands outside it: it is an object, all of it goes
     for (k = 0; k < 8; ++k) {
         const int out = k & 1;

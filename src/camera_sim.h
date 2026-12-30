@@ -378,14 +378,18 @@ static int CamKeepRayFn(void *ctx, const float *seg, float *plane)
     if (k->hit) memcpy(k->plane, plane, sizeof k->plane);
     return k->hit;
 }
-static int CamSeeRay(CamState *s, float dist, const float *S, const float *D, float wl, float margin, CamRayFn ray, void *ctx, float *res, float *hit)
+static int CamSeeRay(CamState *s, float dist, const float *S, const float *D, float wl, float margin, float high, CamRayFn ray, void *ctx, float *res, float *hit)  // high: S over her feet
 {
+    float own, stop;
     CamKeepRay k = { ray, ctx, 0, { 0.0f, 0.0f, 0.0f, 0.0f } };
     CamRay(S, D, wl, margin, CamKeepRayFn, &k, res, hit);
     if (!k.hit) return 0;
     s->stwWall = *hit;  // v3.91 WALLS: the opening (walls.inc) asks whether the eye stands behind it
     memcpy(s->stwPlane, k.plane, sizeof s->stwPlane);
-    return StwBoom(dist, wl, k.plane, res, hit);
+    own = *res, stop = *hit;
+    if (!StwBoom(dist, wl, k.plane, res, hit)) return 0;
+    *res = StwGround(*res, own, D[1], high), *hit = StwGround(*hit, stop, D[1], high);  // v3.109.0 WALLS: never under the ground
+    return 1;
 }
 // The eye. R / F = the camera's right and forward rows (0x4FEEF0: rows right, down, forward), pos = the player's
 // position, hy = CamHeight's height, coll = the room collision file (a change snaps), collLoaded = it is loaded.
@@ -438,7 +442,7 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
     wl = sqrtf(D[0] * D[0] + D[1] * D[1] + D[2] * D[2]);
     for (k = 0; k < 3; ++k) D[k] /= wl;
     if (!c->see) CamRay(S, D, wl, c->margin, ray, ctx, &res, &hit);
-    else if (CamSeeRay(s, c->dist, S, D, wl, c->margin, ray, ctx, &res, &hit)) *flags |= CAMF_PAST;  // v3.89 W
+    else if (CamSeeRay(s, c->dist, S, D, wl, c->margin, hp, ray, ctx, &res, &hit)) *flags |= CAMF_PAST;  // v3.89 W
     if (c->ceil > 0.0f && D[1] < 0.0f) {  // the collision has no ceilings: stay within CeilingLimit above the feet
         float lim = -(c->ceil - hp) / D[1];
         if (!(0.0f < lim)) lim = 0.0f;

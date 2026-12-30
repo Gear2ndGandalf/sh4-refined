@@ -130,7 +130,16 @@ static int g_stands = 1;
 static int DrkRoomStands(void) { return g_stands; }
 static DWORD g_tick = 9000;
 #define GetTickCount() g_tick
+static float g_near0 = -2, g_near1 = -1;  // v3.109.0 WALLS: the old cases look at a wall from close by: its layer does not thin out there; the case of its own: walls_faint_cases.h
+#define SHOW_NEAR0 g_near0
+#define SHOW_NEAR1 g_near1
 #include "../src/walls.inc"
+#ifndef STW_NOLAYER
+static float g_lampAt[3], g_pane[2] = { 1, 1 };
+static int g_lampOn;
+static const float *DrkLampAt(void) { return g_lampOn ? g_lampAt : NULL; }
+static float DrkPane(float lit) { return g_pane[0] + (g_pane[1] - g_pane[0]) * lit; }
+#endif
 // /DSTW_NOLAYER: against v3.91.2's sources, which have no faint layer: the argument "faint" runs, and must fail there
 #ifdef STW_NOLAYER
 enum { STL_NC = 96 };

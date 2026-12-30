@@ -354,11 +354,14 @@ enum { FFK_NONE, FFK_FLOOR, FFK_GROUND, FFK_STAIR, FFK_LOOSE };
 // own model is laid over the map's grid once a room: every surface that is level or nearly so, its height in each cell
 #define FFV_ENT 65000            // (the most in the game: 50846)
 #define FFV_LEVEL 0.90f          // cosine: up to 25 degrees (the Forest's ground)
+#define FFV_BANK 0.50f           // v3.109.0 MIST: ... and up to 60 in a room of uneven ground: the banks beside its paths (FfdGround alone asks for those)
 typedef struct {
     int ok, n, tris, nx, nz;     // ok 0: no model, or one that cannot be read: the collision file alone, as v3.93.0
     float x0, z0, cell;
     unsigned short head[FFD_SIDE * FFD_SIDE], next[FFV_ENT];  // 1 ..: an entry; 0: none
     short y[FFV_ENT];
+    int banks;                   // v3.109.0 MIST: 1: the steeper surfaces are in it too ...
+    unsigned char bank[FFV_ENT]; // ... marked 1: FfvAt does not see them
 } FfvGrid;
 typedef struct { float y, lo, hi; int ground, ends, at, unseen; float bx[4]; } FfdLayer;  // v3.93.1 MIST: unseen: nothing of it is drawn (the tower's storeys); bx: where it has mist or a floor, x0 z0 x1 z1  // y: its height; ground: gy has it, from lo (the highest) to hi; ends: past FFD_END nothing; at: its map in m
 typedef struct {
@@ -484,8 +487,9 @@ static void FfvTri(FfvGrid *v, const float *a, const float *b, const float *c)
     const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     float x0, x1, z0, z1, gx, gz, k;
+    const int bank = !(ny * ny > FFV_LEVEL * FFV_LEVEL * (nx * nx + ny * ny + nz * nz));  // v3.109.0 MIST
     int i, j, i0, i1, j0, j1;
-    if (!(ny * ny > FFV_LEVEL * FFV_LEVEL * (nx * nx + ny * ny + nz * nz)) || !(ny * ny > 1.0f)) return;  // (a wall; NaN too)
+    if ((bank && (!v->banks || !(ny * ny > FFV_BANK * FFV_BANK * (nx * nx + ny * ny + nz * nz)))) || !(ny * ny > 1.0f)) return;  // (a wall; NaN too)
     x0 = a[0] < b[0] ? a[0] : b[0], x0 = c[0] < x0 ? c[0] : x0, x1 = a[0] > b[0] ? a[0] : b[0], x1 = c[0] > x1 ? c[0] : x1;
     z0 = a[2] < b[2] ? a[2] : b[2], z0 = c[2] < z0 ? c[2] : z0, z1 = a[2] > b[2] ? a[2] : b[2], z1 = c[2] > z1 ? c[2] : z1;
     x0 = (x0 - v->x0) / v->cell - 0.5f, x1 = (x1 - v->x0) / v->cell - 0.5f, z0 = (z0 - v->z0) / v->cell - 0.5f, z1 = (z1 - v->z0) / v->cell - 0.5f;
@@ -502,10 +506,10 @@ static void FfvTri(FfvGrid *v, const float *a, const float *b, const float *c)
             int o;
             if (s < -1e-4f || t < -1e-4f || s + t > 1.0001f) continue;
             for (o = *h; o; o = v->next[o])
-                if (fabsf((float)v->y[o] - y) < 4.0f) break;
+                if (v->bank[o] <= bank && fabsf((float)v->y[o] - y) < 4.0f) break;
             if (o || !(fabsf(y) < 32000.0f)) continue;
             if (++v->n >= FFV_ENT) { v->ok = -1; return; }
-            v->y[v->n] = (short)y, v->next[v->n] = *h, *h = (unsigned short)v->n;
+            v->y[v->n] = (short)y, v->bank[v->n] = (unsigned char)bank, v->next[v->n] = *h, *h = (unsigned short)v->n;
         }
 }
 // model: 0xFC030001, the room's own and its extra one (dark_sim.h DsScan has the form); the caller guards the reads. Lists 0 and 1: the third is glass and water
@@ -540,9 +544,11 @@ static void FfvModel(FfvGrid *v, const unsigned char *m)
 }
 static int FfvBuild(FfvGrid *v, const FflRoom *r, const unsigned char *model, const unsigned char *extra)
 {
-    int i;
+    int i, soil = 0;
     v->ok = v->n = v->tris = 0;
     if (!r->ok) return 0;
+    for (i = 0; i < r->nEnt; ++i) soil += (r->e[i].sl & FFL_SOIL) && (r->e[i].sl & 127) >= 3;
+    v->banks = (float)soil * r->cell * r->cell >= FFL_BIG;  // v3.109.0 MIST
     FfdGrid(r, &v->x0, &v->z0, &v->cell, &v->nx, &v->nz);
     if (v->nx > FFD_SIDE || v->nz > FFD_SIDE) return 0;
     for (i = 0; i < v->nx * v->nz; ++i) v->head[i] = 0;
@@ -555,7 +561,7 @@ static __forceinline int FfvAt(const FfvGrid *v, int c, float y, float up, float
 {
     int o;
     for (o = v->head[c]; o; o = v->next[o])
-        if ((float)v->y[o] >= y - up && (float)v->y[o] <= y + down) return 1;
+        if ((float)v->y[o] >= y - up && (float)v->y[o] <= y + down && !v->bank[o]) return 1;
     return 0;
 }
 static __forceinline int FfvCell(const FfvGrid *v, float x, float z)  // -1: outside
@@ -571,7 +577,8 @@ static __forceinline int FfvCell(const FfvGrid *v, float x, float z)  // -1: out
 #define FFV_NEAR 30.0f
 #define FFV_THING_LO 100.0f
 #define FFV_THING_HI 500.0f
-static int FfdDrawn(const FfvGrid *v, const FflRoom *r, const unsigned char *k, const unsigned short *patch, const unsigned short *at, int np, unsigned char *no)
+// v3.109.0 MIST: ground: some of the uneven ground is drawn: then the room is known, though every level patch of it is a lid (the Forest)
+static int FfdDrawn(const FfvGrid *v, const FflRoom *r, const unsigned char *k, const unsigned short *patch, const unsigned short *at, int np, unsigned char *no, int ground)
 {
     static struct { int n, flat, hit, near_, rim, step, drop, zone; } s_t[512];  // (game thread only)
     int all[FFL_ZONES] = { 0 }, stair[FFL_ZONES] = { 0 }, some[FFL_ZONES] = { 0 }, i, p, q, left = 0;
@@ -611,7 +618,7 @@ static int FfdDrawn(const FfvGrid *v, const FflRoom *r, const unsigned char *k, 
             if (!i) { if (z >= 0) some[z] |= is; continue; }
             no[p] = (!is && !hung) || thing, left += !no[p];
         }
-    return left > 0 || !np;
+    return left > 0 || !np || ground;
 }
 // v3.93.1 MIST: the floor as it is drawn: from the cells of the collision file (st 1) on over every cell with the same floor in it, and under the things that stand
 // on it (something drawn up to FFV_TALL over it): there is no collision floor under a parked car or behind it. A cell with nothing drawn at all is none
@@ -657,6 +664,42 @@ static void FfdJoin(int nx, int nz, unsigned char *st, unsigned short *q)
         }
     for (i = 0; i < nx * nz; ++i) if (st[i] == 6) st[i] = 0;
 }
+// v3.109.0 MIST: is a run of ground (q, n of cells) drawn? The Forest's real ground 91 to 99 % of it, the lids over it (soil too, 700 to 1800 up) 0 to 4 %
+static int FfdRunSeen(const FfvGrid *v, const FflRoom *r, const unsigned short *at, const unsigned short *q, int n)
+{
+    int i, hit = 0;
+    for (i = 0; i < n; ++i) {
+        const int c = at[q[i]], o = FfvCell(v, r->x0 + ((float)(c % r->nx) + 0.5f) * r->cell, r->z0 + ((float)(c / r->nx) + 0.5f) * r->cell);
+        hit += o >= 0 && FfvAt(v, o, r->e[q[i]].y, FFL_KERB, FFL_KERB);
+    }
+    return 2 * hit >= n;
+}
+// v3.109.0 MIST: the ground's heights (gy; st 1: from the collision file) as they are drawn: there, and from there on over the hills beside the paths, cell by
+// cell, as far as the drawn ground goes (st 4). The LOWEST surface within a step: the ground goes on under a rock or a stump. What it does not reach keeps st 0.
+// Until now the nearest walkable height was held there: the banks cut through the mist in a line, and it hung in the air over a dip
+#define FFD_GROUND_ON 45.0f
+#define FFD_GROUND_STEP 1.2f     // (50 degrees)
+static void FfdGround(const FfvGrid *v, unsigned char *st, float *gy, unsigned short *q)
+{
+    const float step = FFD_GROUND_STEP * v->cell;
+    int i, d, o, n = 0;
+    for (i = 0; i < v->nx * v->nz; ++i)
+        if (st[i] == 1) {
+            float best = FFD_GROUND_ON, y = gy[i];
+            for (o = v->head[i]; o; o = v->next[o])
+                if (fabsf((float)v->y[o] - gy[i]) < best) best = fabsf((float)v->y[o] - gy[i]), y = (float)v->y[o];
+            gy[i] = y, q[n++] = (unsigned short)i;
+        }
+    for (i = 0; i < n; ++i)
+        for (d = 0; d < 4; ++d) {
+            const int x = q[i] % v->nx + (d == 0) - (d == 1), z = q[i] / v->nx + (d == 2) - (d == 3), c = z * v->nx + x;
+            float y = -1e9f;
+            if (x < 0 || z < 0 || x >= v->nx || z >= v->nz || st[c]) continue;
+            for (o = v->head[c]; o; o = v->next[o])
+                if (fabsf((float)v->y[o] - gy[q[i]]) <= step && (float)v->y[o] > y) y = (float)v->y[o];
+            if (y > -1e8f) st[c] = 4, gy[c] = y, q[n++] = (unsigned short)c;
+        }
+}
 static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, unsigned size)
 {
     static unsigned short s_at[FFL_ENT], s_q[FFL_ENT], s_patch[FFL_ENT];  // (game thread only)
@@ -669,7 +712,8 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
     const float a1 = r->cell * r->cell;
     const int b = (int)ceilf(FFD_WIDE / r->cell - 0.01f) > 2 ? (int)ceilf(FFD_WIDE / r->cell - 0.01f) : 2;
     int i, j, h, n, np = 0, ground = 0, rad, pass, drawn = 0;
-    float all;
+    float all, hill = 0.0f, flat = 0.0f;  // v3.109.0 MIST: hill, flat: the ground's area, the level floors'
+    int known = 0, few;
     FfdRun u;
     f->ok = f->n = f->stairs = f->open = f->plain = 0;
     if (!r->ok || !r->nEnt) return 0;
@@ -677,6 +721,11 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
     for (i = 0; i < r->nx * r->nz; ++i)
         for (h = r->head[i]; h >= 0; h = r->e[h].next) s_at[h] = (unsigned short)i;
     memset(s_k, 0, sizeof s_k), memset(s_seen, 0, sizeof s_seen), memset(s_patch, 0, sizeof s_patch);
+    if (f->vis && f->vis->ok) {  // v3.109.0 MIST: does the model say anything about this room (a tenth of all that is in the file)
+        for (i = 0; i < r->nEnt; ++i) s_q[i] = (unsigned short)i;
+        for (i = n = 0; i < r->nEnt; i += 16) n += FfdRunSeen(f->vis, r, s_at, s_q + i, 1);
+        known = 160 * n >= r->nEnt;
+    }
     for (i = 0; i < r->nEnt; ++i) {  // 1. the sloped runs
         int k;
         if (s_seen[i] || (r->e[i].sl & 127) < 3) continue;
@@ -685,8 +734,9 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
         else if (u.hi - u.lo < FFD_CLIMB) k = FFK_LOOSE;
         else if (u.sum >= FFD_STEEP * (float)n || (float)u.over >= 0.5f * FFD_OVER * (float)n || u.hi - u.lo >= FFD_LONG) k = FFK_STAIR;
         else k = (float)n * a1 >= FFL_BIG ? FFK_GROUND : FFK_LOOSE;
+        if (k == FFK_GROUND && known && !FfdRunSeen(f->vis, r, s_at, s_q, n)) k = FFK_LOOSE;  // v3.109.0 MIST: (a lid)
         for (j = 0; j < n; ++j) s_k[s_q[j]] = (unsigned char)k;
-        ground |= k == FFK_GROUND;
+        ground |= k == FFK_GROUND, hill += k == FFK_GROUND ? (float)n * a1 : 0.0f;
         if (k == FFK_STAIR && r->e[i].zone >= 0 && u.hi - u.lo >= FFL_STOREY) walk[r->e[i].zone] = 1;
     }
     for (pass = 0; pass < 2; ++pass) {  // 2. the level places: the large ones, then those she can walk to
@@ -766,7 +816,7 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
         for (j = 0; j < n; ++j) s_k[s_q[j]] = (unsigned char)k;
         if (k == FFK_STAIR) f->stairs += n, stair[r->e[i].zone >= 0 ? r->e[i].zone : FFL_ZONES - 1] = 1;
     }
-    if (f->vis && f->vis->ok) drawn = FfdDrawn(f->vis, r, s_k, s_patch, s_at, np, s_no);  // v3.93.1 MIST
+    if (f->vis && f->vis->ok) drawn = FfdDrawn(f->vis, r, s_k, s_patch, s_at, np, s_no, ground);  // v3.93.1 MIST
 #ifdef FFD_SAY
     FFD_SAY(f, r, s_k, s_patch, s_at, np);
 #endif
@@ -787,7 +837,8 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
             if (s_p[i].L == -1 && s_p[lo].y - s_p[i].y <= FFL_KERB && s_p[i].a > best) best = s_p[i].a, j = i;
         l = &f->L[f->n], l->y = s_p[j].y, l->ground = l->unseen = 0;
         for (i = 1; i <= np; ++i)
-            if (s_p[i].L == -1 && s_p[lo].y - s_p[i].y <= FFL_KERB) s_p[i].L = f->n, all += s_p[i].a, soil += s_p[i].a * s_p[i].soil, way |= s_p[i].zone >= 0 && stair[s_p[i].zone];
+            // v3.109.0 MIST: or a kerb over the height it gets: 5:18's floors at 320, 285 and 256 were two mists, with a jagged edge where they met
+            if (s_p[i].L == -1 && (s_p[lo].y - s_p[i].y <= FFL_KERB || l->y - s_p[i].y <= FFL_KERB)) s_p[i].L = f->n, all += s_p[i].a, soil += s_p[i].a * s_p[i].soil, way |= s_p[i].zone >= 0 && stair[s_p[i].zone];
         if (f->n && ((all < FFL_BIG && f->L[f->n - 1].y - l->y < FFL_LARGE_H) || (all < FFL_LARGE && !way && f->L[f->n - 1].y - l->y < FFL_STOREY + 40.0f))) {  // (a step's platform; a large piece of furniture: no height of its own)
             for (i = 1; i <= np; ++i)
                 if (s_p[i].L == f->n) s_p[i].L = -2;
@@ -797,8 +848,10 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
     }
     if (ground) {
         FfdLayer *l = &f->L[f->n++];
-        l->ground = 1, l->ends = l->unseen = 0, l->y = l->hi = -1e9f, l->lo = 1e9f;
-        for (i = 0; i < f->n - 1; ++i) f->L[i].ends = 1;
+        for (i = 1; i <= np; ++i) flat += s_p[i].L >= 0 ? s_p[i].a : 0.0f;
+        few = known && hill < flat;  // v3.109.0 MIST: a few ramps between level floors (3:17): theirs alone, no second mist over the whole room at the ramps' heights
+        l->ground = 1, l->ends = few, l->unseen = 0, l->y = l->hi = -1e9f, l->lo = 1e9f;
+        for (i = 0; i < f->n - 1 && !few; ++i) f->L[i].ends = 1;
         for (i = 0; i < r->nEnt; ++i)
             if (s_k[i] == FFK_GROUND) l->lo = r->e[i].y < l->lo ? r->e[i].y : l->lo, l->hi = r->e[i].y > l->hi ? r->e[i].y : l->hi;
         l->y = l->hi;
@@ -828,18 +881,25 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
                             if (k == FFK_GROUND && (!one || r->e[h].y > f->gy[c])) f->gy[c] = r->e[h].y, one = 1;
                         } else if (k == FFK_STAIR && t > FFL_KERB && t < FFD_LOW) no = 2;  // (the lower treads, also over a floor that goes on under them)
                         else if (l->ground ? k == FFK_GROUND : k == FFK_FLOOR && s_p[s_patch[h]].L == n) one = own = 1;
+                        else if (l->ground && l->ends) no = 1;  // v3.109.0 MIST
                         else if (fabsf(t) <= FFL_KERB) one |= k != FFK_STAIR;  // (a tread: as the nearest place beside it: the first one still has mist)
                         else if (t < FFD_LOW && k != FFK_LOOSE && !(k == FFK_FLOOR && s_p[s_patch[h]].L < 0)) no = 1;
                     }
-                    if (one && no < 2) s_st[c] = own || !n || l->ground || f->out ? 1 : 6;  // (6: only at its height: FfdJoin)
+                    if (one && no < 2) s_st[c] = own || !n || l->ground || f->out == 2 ? 1 : 6;  // (6: only at its height: FfdJoin; v3.109.0 MIST: under the open sky too)
                     else if (no) s_st[c] = 2;
                 }
             if (l->ground && !pass) {
-                FfdFill(f->nx, f->nz, s_st, s_d, f->gy), FfdBlur(f->nx, f->nz, f->gy, s_a, 1);
+                if (known && !l->ends) FfdGround(f->vis, s_st, f->gy, s_q);  // v3.109.0 MIST
+                FfdFill(f->nx, f->nz, s_st, s_d, f->gy);
+                memcpy(s_b, f->gy, sizeof s_b), FfdBlur(f->nx, f->nz, f->gy, s_a, 1);
+                for (i = 0; i < f->nx * f->nz; ++i)
+                    if (s_d[i] == 0.0f && known) f->gy[i] = s_b[i];  // v3.109.0 MIST: (known heights are the drawn ones: only what was filled in is smoothed)
+                for (i = 0; i < f->nx * f->nz; ++i) l->lo = f->gy[i] < l->lo ? f->gy[i] : l->lo, l->hi = f->gy[i] > l->hi ? f->gy[i] : l->hi;
+                l->y = l->hi;
                 for (i = 0; i < f->nx * f->nz; ++i) s_st[i] = s_d[i] == 0.0f;
             }
         }
-        if (n > 0 && !l->ground && !f->out) FfdJoin(f->nx, f->nz, s_st, s_q);  // v3.95.1 MIST
+        if (n > 0 && !l->ground && f->out != 2) FfdJoin(f->nx, f->nz, s_st, s_q);  // v3.95.1 MIST; v3.109.0 MIST: + under the open sky (4:21: flecks on the ledge of the round wall)
         if (drawn && !l->ground) l->unseen = FfdSpread(f->vis, l->y, s_st, s_o, s_q, n > 0 && !f->out);  // v3.93.1 MIST
         tight = drawn && !l->ground && !l->unseen && !f->out;
         for (i = 0; i < f->nx * f->nz; ++i)
@@ -881,16 +941,18 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
     }
     return f->ok = 1;
 }
-static __forceinline int FfdBed(const FflField *f, const FfdLayer *l, float x, float z)  // v3.95.1 MIST: + half a cell round it (a cell counts by its middle)
+// v3.95.1 MIST: + half a cell round it (a cell counts by its middle). v3.109.0 MIST: the line half way between the cells' middles, not the cells' own corners:
+// beside the round walls of the Water Prison the mist stood out over the void in steps
+static __forceinline int FfdBed(const FflField *f, const FfdLayer *l, float x, float z)
 {
-    const float u = (x - f->x0) / f->cell, v = (z - f->z0) / f->cell;
+    const float u = (x - f->x0) / f->cell - 0.5f, v = (z - f->z0) / f->cell - 0.5f, fu = u - floorf(u), fv = v - floorf(v);
+    float sum = 0.0f;
     int k;
     for (k = 0; k < 4; ++k) {
-        const float a = u + (k & 1 ? 0.5f : -0.5f), b = v + (k & 2 ? 0.5f : -0.5f);
-        const int i = (int)a, j = (int)b, c = l->at + j * f->nx + i;
-        if (a > 0.0f && b > 0.0f && i < f->nx && j < f->nz && (f->bed[c >> 3] >> (c & 7) & 1)) return 1;
+        const int i = (int)floorf(u) + (k & 1), j = (int)floorf(v) + (k >> 1), c = l->at + j * f->nx + i;
+        if (i >= 0 && j >= 0 && i < f->nx && j < f->nz && (f->bed[c >> 3] >> (c & 7) & 1)) sum += (k & 1 ? fu : 1.0f - fu) * (k >> 1 ? fv : 1.0f - fv);
     }
-    return 0;
+    return sum >= 0.42f;
 }
 static __forceinline int FfdSolid(const FflField *f, const FfdLayer *l, float x, float z)
 {

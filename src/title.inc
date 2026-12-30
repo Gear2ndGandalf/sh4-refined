@@ -1,4 +1,4 @@
-// title.inc: v3.103.0 TITLE: the title menu's row "Play As: Henry / Eileen" and the word "Refined" / "Refined Eileen" under the logo.
+// title.inc: v3.103.0 TITLE: the title menu's row Play As (v3.109.0: it shows the name alone, Henry or Eileen) and the word "Refined" / "Refined Eileen" under the logo.
 // Included last (after menu.inc: perows.inc, words.inc, wordfit.inc). Everything goes in at the first frame end (FrameEndC), so after Playable Eileen's start.
 // - The row: the input function 0x528A50 reads its rows from a table; it reads ours now (g_ttlItem: the game's five, with our row between Load and Options
 //   while Playable Eileen is there), and its answer is counted back to the game's five, so 0x52A760 and everything behind it stay as they are.
@@ -30,7 +30,7 @@ static TtlFn0 g_ttlDrawTramp;                   // the game's own row draw
 static DWORD g_ttlAshNext = 0x52A560;           // what stood at 0x52AAE7, when the word is not ours
 static struct { int there; int(__cdecl *on)(void), (__cdecl *locked)(void), (__cdecl *ask)(int, int), (__cdecl *status)(TtlPeStatus *); LONG asked; int want; } g_ttlPe;
 static const char kTtlWho[2][8] = { { 'H', 'e', 'n', 'r', 'y' }, { 'E', 'i', 'l', 'e', 'e', 'n' } };  // names, never translated: no strings, so tools\gen_words_keys.py does not take them for words
-static BYTE g_ttlTxt[4][24];                    // Play As | : | Henry | Eileen
+static BYTE g_ttlTxt[2][24];                    // Henry | Eileen
 static struct { int on; float xl, xr, y; DWORD col; } g_ttlArrow;  // this frame's two arrows: drawn behind the title's picture
 
 int __stdcall SH4R_TitleWord(void) { return g_ttlWordOn == 1; }  // winmm.def @207: 1 = SH4 Refined draws the word under the logo; the same from the first title frame on
@@ -175,14 +175,8 @@ static void TtlOwnRow(int y, DWORD col, int arrows)
 {
     int row;
     const int who = TtlWho(&row);
-    const BYTE *label = WdBytes(g_ttlTxt[0]), *const val = g_ttlTxt[2 + who];  // (the two names stay)
-    float wl, wc, wv, x;
-    if (WdOn()) label = WfPmFit(label, 240);
-    wl = LabelW(label), wc = LabelW(g_ttlTxt[1]), wv = LabelW(val);
-    x = 256.0f - (wl + wc + 30.0f + wv) * 0.5f;
-    TtlText(-1, EM_RAW(label), (int)(x + 0.5f), y, 0, col);
-    TtlText(-1, EM_RAW(g_ttlTxt[1]), (int)(x + wl + 0.5f), y, 0, col);
-    x += wl + wc + 30.0f;
+    const BYTE *const val = g_ttlTxt[who];      // a name, in every language the same  // v3.109.0: the name alone, no "Play As:"
+    const float wv = LabelW(val), x = 256.0f - wv * 0.5f;
     TtlText(-1, EM_RAW(val), (int)(x + 0.5f), y, 0, col);
     if (arrows) g_ttlArrow.on = 1, g_ttlArrow.xl = x - 11.0f, g_ttlArrow.xr = x + wv + 11.0f, g_ttlArrow.y = y + 18.0f, g_ttlArrow.col = (DWORD)TTL_ALPHA << 24 | (col & 0xFFFFFF);
 }
@@ -495,8 +489,7 @@ static void TtlInstall(void)
     g_ttlPlayAs = GetPrivateProfileIntA("Interface", "TitlePlayAs", 1, g_iniPath) != 0;
     g_ttlWordIni = GetPrivateProfileIntA("Interface", "TitleWord", 1, g_iniPath) != 0;
     TtlPeLook();
-    Encode(g_ttlTxt[0], sizeof g_ttlTxt[0], OLW_PLAYER_PLAY_AS_L), Encode(g_ttlTxt[1], sizeof g_ttlTxt[1], ":");
-    Encode(g_ttlTxt[2], sizeof g_ttlTxt[2], kTtlWho[0]), Encode(g_ttlTxt[3], sizeof g_ttlTxt[3], kTtlWho[1]);
+    Encode(g_ttlTxt[0], sizeof g_ttlTxt[0], kTtlWho[0]), Encode(g_ttlTxt[1], sizeof g_ttlTxt[1], kTtlWho[1]);
     if (g_ttlWordIni) InterlockedExchange(&g_ttlWordOn, TtlWordInstall(&hers));
     if (g_ttlPlayAs && g_ttlPe.there) {
         g_ttlMenuOn = TtlMenuInstall();

@@ -449,6 +449,10 @@ static int DrkPart(const BYTE *part, int entry, int slot, BYTE *frame)  // 1 = o
     ++g_drkF.ours;
     return 1;
 }
+// v3.109.0 WALLS: for walls.inc: where the lantern is, NULL: it has no light pass of its own in this picture
+static const float *DrkLampAt(void) { return g_drkCarryOut && g_drkF.act && DsCarryOk(&g_drkCarry) ? g_drkCarry.p : NULL; }
+// a wall of Pitch Black that no lantern lights is a black pane: it shows nothing and took a quarter of the picture's light, which came and went with it
+static float DrkPane(float lit) { return !g_drkF.act ? 1.0f : 1.0f - g_drkNow.pitch * (DsCarryOk(&g_drkCarry) ? 1.0f - lit : 1.0f); }
 static int DrkPartOn(const BYTE *part, int entry, int slot, BYTE *frame)
 {
     int r = 0;

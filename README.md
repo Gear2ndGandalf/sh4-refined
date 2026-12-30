@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.108.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.108.0** adds the row Companion for Playable Eileen v1.55.0 or later. New, not yet tested in game.
-- While you play Eileen, choose who walks with you: Eileen or Henry. The row stands under Play As, in Options > Gameplay > Player and on the page Eileen of the floating menu.
-- With Henry at your side the page Eileen names him, and "He Is Unhurt" works for him.
-- Without Playable Eileen, or with an older version of it, nothing changes.
+**v3.109.0** mends Low Mist and See Through Walls, and tidies the Options. New, not yet tested in game.
+- Low Mist follows the hills of the Forest World and no longer hangs in the air above trees and rocks.
+- Fog and Depth of Field are no longer missing in some small rooms.
+- See Through Walls: no black flicker with the lantern, no camera under the ground, and small rooms no longer fade as one piece.
+- Options: the blue rows, which open another page, stand at the top of every page.
+- Title menu: the row shows only the name of who you play.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

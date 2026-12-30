@@ -113,7 +113,7 @@ static void PeoBind(void)  // which rows are there, their labels and words
     }
 }
 
-// the pages: composed from the template as OlDyRefill does, but the rows before the first of hers are never touched
+// the pages: composed from the template as OlDyRefill does (v3.109.0 OPT: her folder "Eileen" is the Player page's first row, blue first)
 static void PeoRefill(int lp)
 {
     const int f = lp == LP_PEILEEN;
@@ -235,7 +235,9 @@ static void PeoDrop(int lp)  // PrwOn() fell while page lp is on the screen: the
     } else {
         if (g_lpCount[lp] == g_peoTpl[0].n - PEO_FIRST_IN_FOLDER - 1) return;  // (none of hers is there)
         cur = *(int *)(obj + 0x38 * slot + 0x30);
+        const int top = g_olKind[lp][0] == OLK_DYN && g_olArg[lp][0] == PEO_FOLDER;  // v3.109.0 OPT: her folder stands above the rows that stay
         PeoRefill(lp);
+        if (top && cur > 0) --cur;  // v3.109.0 OPT: the cursor stays on its row
         if (cur < 0 || cur >= g_lpCount[lp]) cur = g_lpCount[lp] - 1;
         g_lcursor[lp] = (short)cur;
         LoadSlot(slot, lp);

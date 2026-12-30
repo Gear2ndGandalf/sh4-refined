@@ -39,7 +39,7 @@ typedef struct {
     UINT stride, st1, base, low, nv;
     DWORD type, vs, rs[STL_NR], ts[STL_NT];
     float c[STL_NC][4];
-    int run, runs;
+    int run, runs, lamp;                  // lamp (v3.109.0 WALLS): its number in the lantern's own pass + 1, 0: that has no light for it
 } StlPart;
 typedef struct { UINT at, prims; int a; } StlRun;  // a: how much stays, 0 .. 255
 static volatile LONG g_stlFaint = 25;     // [Camera] SeeThroughFaint: percent that stay
@@ -49,7 +49,7 @@ static LONG g_stlSeen = -100;             // the last picture in which our late 
 static struct { void *dev, *tex, *surf, *ds; UINT w, h; DWORD zf; } g_stlRt;
 static StlPart *g_stlPart;                // STL_PARTS of them, made when first needed
 static StlRun g_stlRun[STL_RUNS];
-static struct { int n, runs, bad; LONG frame; void *zs; Viewport8 vp; } g_stl;
+static struct { int n, runs, bad, lit; LONG frame; void *zs; Viewport8 vp; } g_stl;  // lit (v3.109.0 WALLS): so many of them lie in our picture already, with the lantern's light
 static struct {
     int saved, mark;
     DWORD rs[STL_NR], rs2[STL_NR2], ts[STL_NT], ts2[STL_NT2], vs, ps;
@@ -74,7 +74,7 @@ static void StlDrop(void)  // the list (guarded as StwTexFree: forgotten if its 
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         if (LogQuota(&g_stlQ, 10)) Log("see through walls: a part of an older Direct3D device was gone already: forgotten");
     }
-    g_stl.n = g_stl.runs = g_stl.bad = 0;
+    g_stl.n = g_stl.runs = g_stl.bad = g_stl.lit = 0;
 }
 static void StlFree(void)  // everything on the device: a reset, another device, the row Off
 {
@@ -126,13 +126,20 @@ static void StlFrame(void *dev, int act, int look)
     if (g_stl.n || g_stl.bad) StlDrop();  // (the late call of that picture never came, or the room is drawn for another view: that view's walls do not lie over this one)
     g_stlOn = act && !look && g_stlFaint > 0 && !g_stlOff && since > 0 && since <= 2 && StlMake(dev);  // (our call stands and has not been here yet in this picture)
 }
-static int StlStays(int level, int big)  // how much of it is there, 0 .. 255. level: how far it is gone; big: how far the large one is gone that it is or hangs on (0: it is small)
+static int StlStays(int level, int big, float near_)  // near_ (v3.109.0 WALLS): 0 .. 1, ShowNear. How much of it is there, 0 .. 255. level: how far it is gone; big: how far the large one is gone that it is or hangs on (0: it is small)
 {
-    const float gone = level > 0 ? (float)(level - 1) / 254.0f : 0.0f, faint = big > 0 ? 0.01f * (float)g_stlFaint * (float)(big - 1) / 254.0f : 0.0f;
+    const float gone = level > 0 ? (float)(level - 1) / 254.0f : 0.0f, faint = big > 0 ? 0.01f * (float)g_stlFaint * (float)(big - 1) / 254.0f * near_ : 0.0f;
     return (int)(255.0f * (1.0f - gone + faint) + 0.5f);  // (a poster that began to go before its wall: no jump when that follows)
 }
 // The part as it stands on the device now; its pieces follow by StlPiece. 0 = it goes completely
 static int StlNone(int why) { g_stl.bad = why, g_stl.frame = g_fxFrame; return 0; }  // never half a wall: no layer in this picture. 1 = refused, 2 = too much
+// v3.109.0 WALLS: while the lantern has a light pass of its own, the rooms' shader leaves it out, and that pass lights only what stands whole: a wall or floor lost
+// the lantern's light in the first picture of its way (0.004 gone) and lay as a black pane over the view, a quarter of all light away, until it stood again.
+// Now the pass lights our picture, too, with the same shadows on it (StlLitBegin, StlLitEnd: lantern_pass.inc LpaPass). The way before that, the light from the
+// rooms' shader, was worse: it knows no shadow, so a post in the dark lit up in the picture in which it began to go (3:1: the light of the view 12 -> 21).
+// What looks away from the lantern is black in Pitch Black, before it goes and on its way: nothing of that stays (DrkPane).
+static const float *DrkLampAt(void);  // where the lantern is, NULL: it has no light pass of its own in this picture
+static float DrkPane(float lit);      // lit 0 .. 1 (ShowLitOf): this much of the faint share stays
 static int StlTake(void *dev, DWORD type, UINT low, UINT nv)
 {
     StlPart *q;
@@ -144,7 +151,7 @@ static int StlTake(void *dev, DWORD type, UINT low, UINT nv)
     if (g_stl.n >= STL_PARTS) return StlNone(2);
     q = &g_stlPart[g_stl.n];
     memset(q, 0, sizeof *q);
-    q->type = type, q->low = low, q->nv = nv, q->run = g_stl.runs;
+    q->type = type, q->low = low, q->nv = nv, q->run = g_stl.runs, q->lamp = g_stwLamp;
     for (i = 0; i < STL_NR; ++i) if (!STL_OK(STW_GETRS(dev, kStlRs[i], &q->rs[i]), "GetRenderState", kStlRs[i])) return StlNone(1);
     for (i = 0; i < STL_NT; ++i) if (!STL_OK(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, kStlTs[i], &q->ts[i]), "GetTextureStageState", kStlTs[i])) return StlNone(1);
     if (!STL_OK(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 1, 1, &op1), "GetTextureStageState, stage 1,", 1) || !STL_OK(((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &ps), "GetPixelShader", 0) ||
@@ -293,10 +300,44 @@ static int StlPlay(void *dev, const StlPart *q, int what, int one)  // one: ever
     if (what == STLW_DIRECT) StlTs(dev, 1, 1, 1), StlTs(dev, 1, 4, 1);
     return k;
 }
+// The solid parts and what lies on them, from number `from` on, into our picture; it stays the target. one: every piece has the same share. 0 = refused
+static int StlPicture(void *dev, int from, int one)
+{
+    int i;
+    DWORD far_ = 0;
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+    STW_SETRS(dev, 29, 0), STW_SETRS(dev, 137, 0), STW_SETRS(dev, 171, 1 /*ADD*/), STW_SETRS(dev, 52, 0), STW_SETRS(dev, 47, 0);
+    StlTs(dev, 1, 1, 1 /*DISABLE*/), StlTs(dev, 1, 4, 1), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, NULL);
+    for (i = 0; i < g_stl.n; ++i) if (g_stlPart[i].runs && !g_stlPart[i].rs[STLR_BLEND]) far_ = g_stlPart[i].rs[STLR_ZF] == 4 || g_stlPart[i].rs[STLR_ZF] == 2;  // (the game's depth runs backwards: 0 is far)
+    if (!STL_OK(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlRt.surf, g_stlRt.ds), "SetRenderTarget, ours", 0) || !STL_OK(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp), "SetViewport", 0) ||
+        (!from && !STL_OK(((StlClear_t)VT(dev, STLV_CLEAR))(dev, 0, NULL, 3 /*TARGET | ZBUFFER*/, 0, far_ ? 1.0f : 0.0f, 0), "Clear", 3))) return 0;
+    for (i = from; i < g_stl.n; ++i) if (!g_stlPart[i].rs[STLR_BLEND] && !StlPlay(dev, &g_stlPart[i], STLW_PICTURE, one)) return 0;
+    for (i = from; i < g_stl.n; ++i) if (!one && !g_stlPart[i].rs[STLR_BLEND] && g_stlPart[i].rs[STLR_TEST] && !StlPlay(dev, &g_stlPart[i], STLW_ALPHA, one)) return 0;
+    for (i = from; i < g_stl.n; ++i) if (g_stlPart[i].rs[STLR_BLEND] && !StlPlay(dev, &g_stlPart[i], STLW_PICTURE, one)) return 0;
+    return 1;
+}
+// v3.109.0 WALLS: the lantern's own light pass, behind its work on the scene (lantern_pass.inc LpaPass). 1 = our picture is drawn and is the target, with its own
+// depth and stencil: the caller lights it as it lit the scene, and calls StlLitEnd in any case. 0 = nothing to light, or refused: the layer comes without that light
+static int g_stlLitBad;
+static int StlLitBegin(void *dev)
+{
+    int i, some = 0;
+    if (g_stlLitBad >= 3 || !g_stlOn || g_stlOff || g_stl.bad || g_stl.lit || g_stl.frame != g_fxFrame || g_stlRt.dev != dev || !g_stlRt.tex) return 0;
+    for (i = 0; i < g_stl.n; ++i) some |= g_stlPart[i].runs && g_stlPart[i].lamp && !g_stlPart[i].rs[STLR_BLEND];
+    if (!some || !StlSave(dev)) return 0;
+    if (g_stlKeep.ds == g_stl.zs && StlPicture(dev, 0, 0)) return 1;
+    ++g_stlLitBad, StlBack(dev);
+    return 0;
+}
+static void StlLitEnd(void *dev, int ok)  // all as before StlLitBegin
+{
+    if (ok) g_stl.lit = g_stl.n;
+    else if (++g_stlLitBad == 3 && LogQuota(&g_stlQ, 10)) Log("see through walls: the lantern's light on the faint layer was refused three times: it comes without it for this session");
+    StlBack(dev);
+}
 static int StlDraw(void *dev)  // 0 = the device refused something
 {
-    int i, share = -1, one = 1, solid = 0, blended = 0;
-    DWORD far_ = 0;
+    int i, share = -1, one = !g_stl.lit, solid = 0, blended = 0;
     if (g_stlRt.dev != dev || !g_stlRt.tex || g_stlKeep.ds != g_stl.zs) return 0;  // (the room was drawn into another depth buffer)
     for (i = 0; i < g_stl.runs; ++i) {
         if (share < 0) share = g_stlRun[i].a;
@@ -305,20 +346,13 @@ static int StlDraw(void *dev)  // 0 = the device refused something
     if (share < 0) return 1;
     for (i = 0; i < g_stl.n; ++i) if (g_stlPart[i].runs) {
         if (g_stlPart[i].rs[STLR_BLEND]) ++blended;
-        else ++solid, far_ = g_stlPart[i].rs[STLR_ZF] == 4 || g_stlPart[i].rs[STLR_ZF] == 2;  // (the game's depth runs backwards: 0 is far)
+        else ++solid;
     }
+    if (solid && g_stl.lit < g_stl.n && !StlPicture(dev, g_stl.lit, one)) return 0;  // (what the lantern has lit is there already)
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
     STW_SETRS(dev, 29, 0), STW_SETRS(dev, 137, 0), STW_SETRS(dev, 171, 1 /*ADD*/), STW_SETRS(dev, 52, 0), STW_SETRS(dev, 47, 0);
     StlTs(dev, 1, 1, 1 /*DISABLE*/), StlTs(dev, 1, 4, 1), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL), ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, NULL);
-    if (solid) {
-        if (!STL_OK(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlRt.surf, g_stlRt.ds), "SetRenderTarget, ours", 0) || !STL_OK(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp), "SetViewport", 0) ||
-            !STL_OK(((StlClear_t)VT(dev, STLV_CLEAR))(dev, 0, NULL, 3 /*TARGET | ZBUFFER*/, 0, far_ ? 1.0f : 0.0f, 0), "Clear", 3)) return 0;
-        for (i = 0; i < g_stl.n; ++i) if (!g_stlPart[i].rs[STLR_BLEND] && !StlPlay(dev, &g_stlPart[i], STLW_PICTURE, one)) return 0;
-        for (i = 0; i < g_stl.n; ++i) if (!one && !g_stlPart[i].rs[STLR_BLEND] && g_stlPart[i].rs[STLR_TEST] && !StlPlay(dev, &g_stlPart[i], STLW_ALPHA, one)) return 0;
-        for (i = 0; i < g_stl.n; ++i) if (g_stlPart[i].rs[STLR_BLEND] && !StlPlay(dev, &g_stlPart[i], STLW_PICTURE, one)) return 0;
-        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
-        if (!STL_OK(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlKeep.rt, g_stlKeep.ds), "SetRenderTarget, the game's", 0)) return 0;
-    }
+    if (solid && !STL_OK(((StlSetRt_t)VT(dev, STLV_SETRT))(dev, g_stlKeep.rt, g_stlKeep.ds), "SetRenderTarget, the game's", 0)) return 0;
     if (!STL_OK(((Viewport_t)VT(dev, STLV_SETVP))(dev, &g_stl.vp), "SetViewport", 0)) return 0;
     g_stlKeep.mark = 1;
     if (!StlQuad(dev, 0, STW_BIT | STL_BLEND, 0)) return 0;  // (whatever the shadows left in our bits)

@@ -104,7 +104,7 @@ static double RefEyeStep(RefEye *e, const CamCfg *c, const float *S, const float
         if (nb < 0) hit = fmin(wl, fmax(0, na / (na - nb) * (wl + c->margin) - 2));
         if (nb < c->margin) res = na <= c->margin ? 0 : fmin(wl, (na - c->margin) / (na - nb) * (wl + c->margin));
         *wall = hit;
-        if (fabs(pl[1]) < fmax(fabs(pl[0]), fabs(pl[2]))) { const double t = fmin(wl, 0.55 * c->dist); res = fmax(res, t), hit = fmax(hit, t); }
+        if (fabs(pl[1]) < fmax(fabs(pl[0]), fabs(pl[2]))) { const double t = fmin(wl, 0.55 * c->dist); if (D[1] > 0) { const double g = (280.0 - 30.0) / D[1], r0 = res, h0 = hit; res = fmin(fmax(res, t), fmax(g, r0)), hit = fmin(fmax(hit, t), fmax(g, h0)); } else res = fmax(res, t), hit = fmax(hit, t); }  // v3.109.0 WALLS: + the ground
     } else *wall = 1e30;
     if (D[1] < 0) { const double lim = top / -D[1]; res = fmin(res, lim), hit = fmin(hit, lim); }
     if (!e->set) e->cur = res, e->set = 1;
@@ -191,6 +191,27 @@ int main(void)
         }
         if (known) T(!diff, "no wall in the way: %d of 60000 eyes differ from the old camera", diff);
         else T(worst < 0.1 && wworst < 0.1 && past > 5000, "the eye is at most %.3f from the rule's, the wall %.3f (%d of 60000 past a wall)", worst, wworst, past);
+    }
+
+    // ---- v3.109.0 WALLS: an eye that looks up from behind a wall stays over the ground, comes down calmly, and is held by nothing else than before
+    {
+        CamState s;
+        CamCfg c = Cfg(STW_WIDE);
+        float lowest = 1e9f, was = 0, most = 0;
+        int past = 0;
+        memset(&s, 0, sizeof s), s.wReset = 1;
+        g_boxN = 0, AddBox(-5000, -2000, -3000, 5000, 5, -90), AddBox(-5000, 0.5f, -5000, 5000, 900, 5000);  // a wall close behind her, a floor on both sides of it
+        for (i = 0; i <= 600; ++i) {
+            const float p = -0.2f - 1.0f * (i < 300 ? i : 600 - i) / 300.0f, F[3] = { 0, sinf(p), cosf(p) };
+            float e[3];
+            CamEye(&s, &c, kR, F, kPos, 0.0f, 1, 1, 0.5f, Ray, NULL, e, &fl);
+            if (!(fl & CAMF_FP)) past += StwBlocked(s.curB, s.stwWall), lowest = -e[1] < lowest ? -e[1] : lowest;
+            if (i && fabsf(s.curB - was) > most) most = fabsf(s.curB - was);
+            was = s.curB;
+        }
+        T(past > 300 && lowest > STW_GROUND - 1.0f && lowest < 60.0f, "looking up past a wall: the eye comes down to %.1f over her feet, not under them (%d of 601 past the wall)", lowest, past);
+        T(most < 25.0f, "and without a jump (at most %.1f in one picture)", most);
+        T(StwGround(400, 100, 0.0f, 280) == 400 && StwGround(400, 100, -0.5f, 280) == 400 && StwGround(400, 100, 1.0f, 280) == 250 && StwGround(400, 300, 1.0f, 280) == 300 && StwGround(200, 100, 1.0f, 280) == 200, "level or up: free; down: 30 over the feet; never less than the wall itself gives");
     }
 
     // ---- sight tests start on her side of the wall

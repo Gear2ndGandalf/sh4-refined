@@ -274,6 +274,23 @@ static BYTE *RoomFile(const char *name, BYTE **coll)
 }
 static void Coll(const BYTE *c) { M(0x12F6D70) = (DWORD)(ULONG_PTR)c, M(0x12F6D74) = (DWORD)(ULONG_PTR)c + *(const DWORD *)(c + 4), M(0x12F6D78) = c[2] & 2 ? (DWORD)(ULONG_PTR)c + *(const DWORD *)(c + 8) : 0; }  // as 0x561A20
 static void Quick(int n0) { int i; g_shade = 0; for (i = 0; n0 < 0 ? i < -n0 && g_drm.state != DRM_READY : i < n0 - 1; ++i) Picture(); g_shade = 1, Picture(); }  // pictures nobody looks at, then one
+// v3.109.0 WALLS: what walls.inc asks: where the lantern is while it has its own light pass; how much of a wall that looks away from it stays: nothing in Pitch Black
+static int CaFrame(void *dev) { (void)dev; return 1; }
+static void Carry(void)
+{
+    static const char *const kStep[3] = { "Low", "High", "Pitch Black" };
+    int k, i;
+    g_drkFault = g_drkFails = g_drkRefused = g_anoms = g_failMake = 0;
+    memset(&g_lan, 0, sizeof g_lan), g_lan.on = 1, g_lan.r = 900, g_lan.p[0] = 40, g_lan.p[1] = -150, g_lan.p[2] = 30, g_lan.rgb[0] = .5f, g_lan.rgb[1] = .4f, g_lan.rgb[2] = .3f;
+    for (k = 0; k < 3; ++k) {
+        Set(kStep[k]);
+        for (i = 0; i < 60; ++i) Picture();
+        g_drkLpFrame = CaFrame, Picture(), g_drkLpFrame = NULL;
+        T(DrkLampAt() == g_drkCarry.p, "%s: with the pass the lantern is where it is", kStep[k]), Picture();  // and a picture without the pass again
+        T(!DrkLampAt() && DrkPane(1) == 1.0f && DrkPane(0) == (k == 2 ? 0.0f : 1.0f) && DrkPane(.5f) == (k == 2 ? .5f : 1.0f), "%s: the pane", kStep[k]);
+    }
+    g_lan.on = 0, Picture(), T(DrkPane(1) == 0.0f && !DrkLampAt(), "Pitch Black without a lantern: no pane at all");
+}
 static void Mesh(void)
 {
     static float light[2][16];
@@ -897,6 +914,7 @@ int main(void)
         for (i = 0; i < 4; ++i) Picture(), T(SameAsGame(), "Pitch Black's program cannot be made: the game's picture");
         T(g_drkFault && g_anoms == 1 && StockSite(), "... off for the session, said once"), g_failMake = 0;
     }
+    Carry();  // v3.109.0 WALLS
     Mesh();  // v3.91 MESH
     printf("dark_host_test: %d checks, %d failed (%d parts, %d vertices a picture)\n", n, bad, g_refDraws, g_outN);
     return bad != 0;

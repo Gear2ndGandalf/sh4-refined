@@ -726,6 +726,20 @@ static void TestProbe(void)
     in.hist[DofProbeCodeOf(27000.0f)] = in.n - 5, in.hist[3] = 5;
     in.figMin = -1;
     CHECK(DofProbeVerdict(&in, 1500.0f, &share) == DOFP_FLAT && share > 0.99f, "overwritten: flat");
+    // v3.109.0 MIST: the numbers of 4:2B, 5:06 and 2:17: walls close by all round, she stands among them: no flat depth
+    for (c = 0; c < 3; ++c) {
+        static const int kNear[3] = { 0, 7, 5 };
+        memset(&in, 0, sizeof in), in.n = 576, in.hist[2] = 576 - kNear[c], in.hist[1] = kNear[c], in.figN = 8, in.figMin = c ? 1 : 2;
+        CHECK(DofProbeVerdict(&in, 470.0f, &share) == DOFP_OK, "a small room seen from close by: its depth is good (%d)", c);
+    }
+    CHECK(DofProbeVerdict(&in, 5000.0f, &share) == DOFP_FLAT, "she is somewhere else than that one depth: flat");
+    in.figN = 0;
+    CHECK(DofProbeVerdict(&in, 470.0f, &share) == DOFP_FLAT, "nothing seen of her: flat, as before");
+    for (c = 0; c <= DOF_PROBE_N; c += DOF_PROBE_N) {
+        memset(&in, 0, sizeof in), in.n = in.hist[c] = 576, in.figN = 9, in.figMin = c;
+        CHECK(DofProbeVerdict(&in, c ? 40000.0f : 100.0f, &share) == DOFP_FLAT, "a cleared depth stays flat (%d)", c);
+    }
+    memset(&in, 0, sizeof in);
     // a room: spread codes, her figure at code 3 (F 1500: expected 3)
     memset(&in, 0, sizeof in);
     in.n = 576;

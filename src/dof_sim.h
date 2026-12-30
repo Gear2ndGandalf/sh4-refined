@@ -909,14 +909,17 @@ typedef struct {
 static int DofProbeVerdict(const DofProbeIn *in, float F, float *share)
 {
     unsigned best = 0;
-    int c, exp;
+    int c, exp, at = 0;
     *share = 0.0f;
     if (in->n < DOF_PROBE_MIN) return DOFP_FEW;
     for (c = 0; c <= DOF_PROBE_N; ++c)
-        if (in->hist[c] > best) best = in->hist[c];
+        if (in->hist[c] > best) best = in->hist[c], at = c;
     *share = (float)best / (float)in->n;
-    if (*share >= DOF_PROBE_FLAT) return DOFP_FLAT;
     exp = DofProbeCodeOf(F);
+    // v3.109.0 MIST: a cleared or overwritten depth is the nearest or the farthest there is (code 0 or 8; the light grid's 7). One code between them, with her figure where she stands,
+    // is a room seen from close by: every wall 400 to 900 away. Six rooms and more had no fog and no depth of field for that (2:17, 4:13, 4:1D, 4:2B, 5:06, 5:0A),
+    // as the door she came through had it
+    if (*share >= DOF_PROBE_FLAT && (at == 0 || at >= DOF_PROBE_N - 1 || in->figN <= 0 || in->figMin < exp - 1 || in->figMin > exp + 1 || !(F > 0.0f))) return DOFP_FLAT;
     if (in->figN > 0 && in->figMin >= 0 && F > 0.0f && in->figMin > exp + 1) return DOFP_PLAYER;
     return DOFP_OK;
 }

@@ -139,6 +139,14 @@ static void Faint(void)
     }
     T(hers > 1500 && !wrong, "(1) of %d pixels of her behind the wall %d are not 3/4 her and 1/4 wall (%.0f of 255 off)", hers, wrong, worst);
     T(!memcmp(g_goneZ, g_wasZ, W * H * 4), "(1) the depth buffer is the one with the wall gone");
+    for (i = 0; i < 3; ++i) {  // v3.109.0 WALLS: the eye close to it; a black pane of Pitch Black (it looks away from the lantern, which is on her side); the lantern on the eye's side: it stays
+        if (!i) g_near0 = 90000, g_near1 = 90001;
+        else g_near0 = -2, g_near1 = -1, g_lampOn = 1, g_pane[0] = 0, memcpy(g_lampAt, i == 1 ? at : eye, 12);
+        FFrame(), FFrame();
+        for (p = dirty = 0; p < W * H; ++p) dirty += g_her[p] && g_goneZ[p] != g_refZ[p] && Off(g_gone[p], g_col[p]) > 1;
+        T(i < 2 ? !dirty : dirty > 1000, "(1) case %d: %d pixels of her have some of the wall", i, dirty);
+    }
+    g_lampOn = 0, g_pane[0] = 1, FFrame(), FFrame();
 #ifndef STW_NOLAYER
     {   // what it costs, in calls to the device
         int room[2], late, parts;
@@ -215,8 +223,26 @@ static void Faint(void)
         T(gone >= 1 && !large && !g_lateDraws, "(5) %d crates go, %d of them count as large, %d draws late", gone, large, g_lateDraws);
         Scene(0), FRestart(), Look2(eye, at), FFrame(), FSettle(), l2 = RawLevel(P_DOOR, 0, &b2);
         T(l2 == 255 && b2 == 255, "(5) the door stays with its wall (%d, large %d)", l2, b2);
-        T(StlStays(255, 255) == 64 && !StlStays(255, 0) && StlStays(1, 1) == 255 && StlStays(1, 0) == 255 && StlStays(128, 128) == 159 && StlStays(255, 128) == 32 && !StlStays(255, 1), "(5) the shares");
+        T(StlStays(255, 255, 1.0f) == 64 && !StlStays(255, 0, 1.0f) && StlStays(1, 1, 1.0f) == 255 && StlStays(1, 0, 1.0f) == 255 && StlStays(128, 128, 1.0f) == 159 && StlStays(255, 128, 1.0f) == 32 && !StlStays(255, 1, 1.0f), "(5) the shares"), T(!StlStays(255, 255, 0.0f) && StlStays(255, 255, 0.5f) == 32 && StlStays(1, 255, 0.0f) == 255, "(5) v3.109.0 WALLS: close to the eye nothing of it stays");
         { const float lo[3] = { 0, 0, 0 }, a[3] = { 310, 305, 5 }, b[3] = { 299, 900, 100 }, c[3] = { 8, 1000, 301 }; T(ShowBigBox(lo, a) && !ShowBigBox(lo, b) && ShowBigBox(lo, c), "(5) as large as a wall: 300 both ways"); }
+    }
+    // (5) v3.109.0 WALLS: the lantern's pass has our picture drawn early (StlLitBegin, StlLitEnd), so that it can light it: the scene as it was, and the late call the same to the bit
+    {
+        float *const s_a = (float *)malloc((size_t)W * H * 12);
+        int lit = 0, same = 1, was = 1;
+        for (k = 0; k < 2; ++k) {
+            Scene(0), FRestart(), Look2(eye, at), FFrame(), FSettle(), g_faint = 1, g_oldTex.ref = g_vbRef = g_partIb.ref = 1, Pictures();
+            if (k) {
+                memcpy(g_new, g_col, W * H * 12), memcpy(g_wasZ, g_z, W * H * 4);
+                for (i = 0; i < g_stl.n; ++i) g_stlPart[i].lamp = i + 1;
+                g_late = 1, lit = StlLitBegin(DEV);
+                if (lit) StlLitEnd(DEV, 1);
+                g_late = 0, was = !memcmp(g_new, g_col, W * H * 12) && !memcmp(g_wasZ, g_z, W * H * 4), lit = lit && g_stl.lit == g_stl.n && g_stl.n > 0;
+            }
+            g_late = 1, StlLate(), g_late = 0, memcpy(g_mat, MF(0xED8510), 64), ++g_fxFrame;
+            if (!k) memcpy(s_a, g_col, W * H * 12); else same = !memcmp(s_a, g_col, W * H * 12);
+        }
+        free(s_a), T(lit && was && same, "(5) lit early: %d, the scene untouched %d, the late picture the same %d", lit, was, same);
     }
     // (6) nothing in the way: the game's picture, no draw, no query of ours
     { const float in[3] = { 30, -300, -90 }; Scene(0), FRestart(), Look2(in, at), FSettle(), FFrame(), memcpy(g_new, g_col, W * H * 12), k = g_lateDraws, FOwn(); T(!k && !memcmp(g_new, g_ref, W * H * 12), "(6) nothing in the way: bit for bit the game's"); }

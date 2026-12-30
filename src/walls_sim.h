@@ -51,6 +51,18 @@ static int StwBoom(float dist, float wl, const float *plane, float *res, float *
     *res = keep;
     return 1;
 }
+// v3.109.0 WALLS: behind a wall the collision knows no floor any more: an eye that looks up sank under the ground there (6 % of the pictures of a camera that
+// goes round in all rooms; the floor then went, with its light and shadows, and came back). It stays this far over her feet, as a floor on this side of the wall
+// would keep it. down: how much of a step along the boom goes downwards (D[1]); high: the boom's start over her feet; own: how far the eye may go without us.
+#define STW_GROUND 30.0f
+static float StwGround(float res, float own, float down, float high)
+{
+    float lim;
+    if (!(down > 1e-4f)) return res;
+    lim = (high - STW_GROUND) / down;
+    if (!(lim > own)) lim = own;
+    return res > lim ? lim : res;
+}
 // the camera stands farther back than the first wall on its way (back, wall: from the shoulder)
 static int StwBlocked(float back, float wall) { return back > wall + 1.0f; }
 

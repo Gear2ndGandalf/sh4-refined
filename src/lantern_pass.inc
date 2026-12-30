@@ -461,10 +461,12 @@ static void LpaPartSeen(void *dev, const BYTE *part, int lit, const BYTE *frame,
     ++g_lpa.n;  // (what it holds is given back with the list)
     if (bad || !q->tex || !q->vb || !q->ib) q->ni = 0, g_lpa.left += bad;
 }
-static void LpaFaded(const BYTE *part, int room)  // walls.inc: this part, or groups of it, are on their way
+static int LpaFaded(const BYTE *part, int room)  // walls.inc: this part, or groups of it, are on their way. Its number + 1, 0: no light on it
 {
     LpaPart *const q = g_lpa.n ? &g_lpaPart[g_lpa.n - 1] : NULL;
-    if (q && q->part == part && g_lpa.passed != g_fxFrame) q->faded = room ? 1 : 2;
+    if (!q || q->part != part || g_lpa.passed == g_fxFrame) return 0;
+    q->faded = room ? 1 : 2;
+    return g_lpa.n;
 }
 static int LpaOwed(void) { return g_drkCarryOut && !g_lpaOff && g_lpa.frame == g_fxFrame && g_lpa.passed != g_fxFrame; }
 static int LpaFigure(const BYTE *model, int hers, const float *at)  // lantern.inc LanTake: 1 = written down; the caller goes on with the game's own light
@@ -492,6 +494,7 @@ static const DWORD kLpaRs[] = { 24, 25, 34 /*FOGCOLOR*/, 53, 54, 55, 56, 57, 58,
 enum { LPA_NSAVE = sizeof kLpaRs / sizeof kLpaRs[0] };
 static struct {
     int saved, game, pieces;              // pieces: of the volume, so far in this picture
+    int own, nv, ni;                      // v3.109.0 WALLS: its first piece lies in our buffers: so many corners and indices
     FxSaved sv;
     DofHfDev hf;
     DWORD rs[LPA_NSAVE];
@@ -624,9 +627,15 @@ no:
     if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: the volume's buffers could not be %s (%08lX): drawn from memory instead (slower with dgVoodoo2)", what, hr);
     return 0;
 }
-static int LpaFlush(void *ctx, LpOut *o)  // a piece of the room's volume: what lies behind the picture's surface is counted, one way round up, the other down
+static int LpaPiece(void *ctx, const LpOut *o, int own);
+static int LpaFlush(void *ctx, LpOut *o)  // a piece of the room's volume
 {
     const int own = !g_lpaKeep.pieces++ && LpaUpload(ctx, o);
+    if (own) g_lpaKeep.own = 1, g_lpaKeep.nv = o->nv, g_lpaKeep.ni = o->ni;
+    return LpaPiece(ctx, o, own);
+}
+static int LpaPiece(void *ctx, const LpOut *o, int own)  // what lies behind the picture's surface is counted, one way round up, the other down
+{
     HRESULT hr;
     int k;
     if (own && (FAILED(hr = ((SpSetStream_t)VT(ctx, SPV_SETSTREAM))(ctx, 0, g_lpaRes.vb, 12)) || FAILED(hr = ((DofSetIdx_t)VT(ctx, DOFVT_SETIDX))(ctx, g_lpaRes.ib, 0))))
@@ -643,13 +652,11 @@ static int LpaFlush(void *ctx, LpOut *o)  // a piece of the room's volume: what 
     return 1;
 }
 #include "lantern_soft.inc"  // v3.95.1 SOFT
-static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  // one part once more. 0 = refused. mask (v3.95.1 SOFT): into the soft edge's mask
+static int LpaLightSet(void *dev, const LpaPart *q, const float p[3], int mask)  // all that a part's light needs but its indices. 0 = refused
 {
-    const LpaDip_t dip = (LpaDip_t)VT(dev, LPAV_DIP);
     float c[11][4], l[4][4];
     HRESULT hr;
-    int i, k;
-    if (!q->ni || q->faded == 2 || (mask && q->rs[1])) return 1;  // (what can be seen through lies on something that is in the mask)
+    int i;
     memcpy(c, q->c, sizeof c);
     for (i = 0; i < 4; ++i) c[9][i] += LPA_NEARER * c[10][i];
     LpLightRows(q->w, p, g_drkCarry.r, l), l[3][0] = l[3][1] = l[3][2] = 1.0f, l[3][3] = 0.5f;
@@ -662,6 +669,15 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  //
     for (i = 1; i < LPA_NTSS; ++i) if (FAILED(hr = ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, kLpaPartTss[i], q->tss[i]))) return LpaNo(hr, "SetTextureStageState", "stage 0, state %lu = %lu", kLpaPartTss[i], q->tss[i]);
     LpaTex(dev, 0, q->tex);
     if (FAILED(hr = ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, q->vb, q->stride))) return LpaNo(hr, "SetStreamSource", "a part's corners, %u bytes each", q->stride);
+    return 1;
+}
+static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  // one part once more. 0 = refused. mask (v3.95.1 SOFT): into the soft edge's mask
+{
+    const LpaDip_t dip = (LpaDip_t)VT(dev, LPAV_DIP);
+    HRESULT hr;
+    int i, k;
+    if (!q->ni || q->faded == 2 || (mask && q->rs[1])) return 1;  // (what can be seen through lies on something that is in the mask)
+    if (!LpaLightSet(dev, q, p, mask)) return 0;
     if (!q->faded) {
         if (FAILED(hr = ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, q->ib, q->base))) return LpaNo(hr, "SetIndices", "a part's, base %u", q->base);
         if (FAILED(hr = dip(dev, 5, 0, (UINT)q->nv, 0, (UINT)q->ni - 2))) return LpaNo(hr, "DrawIndexedPrimitive", "a part's strip: %d corners, %d indices", q->nv, q->ni);
@@ -683,7 +699,37 @@ static int LpaLight(void *dev, const LpaPart *q, const float p[3], int mask)  //
     }
     return 1;
 }
-static int LpaDraw(void *dev)  // 0 = the device refused something
+// v3.109.0 WALLS: the same light on the faint layer of See Through Walls: its pieces, from the last one on (walls_layer.inc)
+static int LpaLayer(void *dev, const float p[3])
+{
+    const LpaDip_t dip = (LpaDip_t)VT(dev, LPAV_DIP);
+    HRESULT hr;
+    int i, k;
+    for (i = g_stl.n - 1; i >= 0; --i) {
+        const StlPart *const s = &g_stlPart[i];
+        const LpaPart *const q = s->runs && s->lamp > 0 && s->lamp <= g_lpa.n ? &g_lpaPart[s->lamp - 1] : NULL;
+        if (!q || !q->ni) continue;
+        if (!LpaLightSet(dev, q, p, 0)) return 0;
+        if (FAILED(hr = ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, s->ib, s->base))) return LpaNo(hr, "SetIndices", "a part of the faint layer");
+        for (k = 0; k < s->runs; ++k) {
+            const StlRun *const r = &g_stlRun[s->run + k];
+            if (FAILED(hr = dip(dev, s->type, s->low, s->nv, r->at, r->prims))) return LpaNo(hr, "DrawIndexedPrimitive", "a part of the faint layer: %u triangles from %u", r->prims, r->at);
+            ++g_lpaSt.draws;
+        }
+    }
+    return 1;
+}
+static void LpaAsFound(void *dev)  // the states in which the pass found the device (its target and viewport stay): the game's volumes are drawn with some of them
+{
+    const FxSaved *const s = &g_lpaKeep.sv;
+    int i;
+    for (i = 0; i < LPA_NSAVE; ++i) LpaRs(dev, kLpaRs[i], g_lpaKeep.rs[i]);
+    for (i = 0; i < 4; ++i) LpaTex(dev, (DWORD)i, s->tex[i]);
+    for (i = 0; i < FX_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kFxTss[i][0], kFxTss[i][1], s->tss[i]);
+    for (i = 0; i < FX_NRS; ++i) LpaRs(dev, kFxRs[i], s->rs[i]);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, s->vs), ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, s->ps);
+}
+static int LpaDraw(void *dev, int layer)  // 0 = the device refused something. layer (v3.109.0 WALLS): the target is the faint layer's picture, and that is lit
 {
     static const float white[4] = { 1, 1, 1, 1 };
     const float lift = LpaLiftNow();  // v3.102.0 NITE
@@ -708,18 +754,23 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0))) return LpaNo(hr, "SetPixelShader", "none");
     for (i = 0; i < 4; ++i) LpaTex(dev, (DWORD)i, NULL);
     o.v = g_lpaRes.v, o.ix = g_lpaRes.ix, o.away = LpFarOf(g_lpa.cam, p);
-    g_lpaKeep.pieces = 0;
-    i = LpVolume(&g_lpa.job->w, &g_lpa.job->k, p, g_drkCarry.r, plane, 5, &o, LpaFlush, dev, &n);
+    if (layer && g_lpaKeep.own && g_lpaKeep.pieces == 1) {  // (the volume of the scene, still in our buffers)
+        o.nv = g_lpaKeep.nv, o.ni = g_lpaKeep.ni, memset(&n, 0, sizeof n);
+        i = LpaPiece(dev, &o, 1);
+    } else {
+        if (!layer) g_lpaKeep.pieces = g_lpaKeep.own = 0;  // (the layer: from memory: no second DISCARD in one picture)
+        i = LpVolume(&g_lpa.job->w, &g_lpa.job->k, p, g_drkCarry.r, plane, 5, &o, LpaFlush, dev, &n);
+    }
     LpaLoose(dev);
     if (!i)  // (0 comes from LpaFlush, which has named its call already; else these words)
         return LpaNo(0, "LpVolume (no call of the device)", "%d flat pieces, %d triangles, %d sides, piece %d", n.facets, n.tris, n.sides, n.pieces);
     g_lpaSt.tris += 2 * n.tris + 2 * n.sides, g_lpaSt.sides += n.sides, g_lpaSt.facets += n.facets, g_lpaSt.pieces += n.pieces;
-    soft = LsSoft(dev, p);  // v3.95.1 SOFT: 0 also: Shadow Edge is Stock
+    soft = !layer && LsSoft(dev, p);  // v3.95.1 SOFT: 0 also: Shadow Edge is Stock
     // the light
     FxBase(dev);
     LpaRs(dev, 7, 1), LpaRs(dev, 23, 7), LpaRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/), LpaRs(dev, 34, 0);
     LpaRs(dev, 52, 1), LpaRs(dev, 53, 1), LpaRs(dev, 54, 1), LpaRs(dev, 55, 1), LpaRs(dev, 56, 3 /*EQUAL*/), LpaRs(dev, 59, 0xFF);
-    if (soft) LpaRs(dev, 168, 7);  // (the alpha there says where the shadows lie)
+    if (soft || layer) LpaRs(dev, 168, 7);  // (the alpha there says where the shadows lie; the layer's: how much of it stays)
     LpaTex(dev, 1, lift > 0.0f ? g_lpaRes.left : g_lpaRes.map), LpaTex(dev, 2, g_lpaRes.map);
     for (i = 0; i < 3; ++i) pc[0][i] = g_drkCarry.rgb[i] < 1.0f ? g_drkCarry.rgb[i] : 1.0f;
     pc[0][3] = 1.0f, memcpy(pc[1], white, 16);
@@ -728,9 +779,23 @@ static int LpaDraw(void *dev)  // 0 = the device refused something
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vs))) return LpaNo(hr, "SetVertexShader", "the light's, %lX", g_lpaRes.vs);
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, lift > 0.0f ? g_lpaRes.psLift : g_lpaRes.ps))) return LpaNo(hr, "SetPixelShader", "the light's, %lX", lift > 0.0f ? g_lpaRes.psLift : g_lpaRes.ps);
     // the last part first, and an opaque one marks its pixels: where two lie in the same place only the one that is seen gets the light, once
+    if (layer) return LpaLayer(dev, p) && !g_lpaNo.call;
     for (i = g_lpa.n - 1; i >= 0; --i) if (!LpaLight(dev, &g_lpaPart[i], p, 0)) return 0;
     if (soft && !LsAdd(dev)) return 0;
     return !g_lpaNo.call;  // (a state or a picture that was refused on the way)
+}
+static void LpaOnLayer(void *dev)  // v3.109.0 WALLS: a refusal here costs the faint layer its light, nothing else
+{
+    int ok = 0;
+    if (!StlLitBegin(dev)) return;
+    __try {
+        LpaAsFound(dev);
+        ok = LpaDraw(dev, 1);
+    } __finally {
+        LpaLoose(dev);
+        StlLitEnd(dev, ok);
+        g_lpaNo.call = NULL;
+    }
 }
 static void LpaPass(void)
 {
@@ -748,7 +813,8 @@ static void LpaPass(void)
             else if (g_lpa.camera && g_lpa.n) {
                 if (!LpaSave(dev)) r = 0;
                 else {
-                    r = LpaDraw(dev);
+                    r = LpaDraw(dev, 0);
+                    if (r) LpaOnLayer(dev);
                     ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_lpaKeep.vpWhole);
                     if (!LpaClear(dev)) r = 0;  // v3.91.3: marks left behind would count for the next one who uses the stencil
                 }

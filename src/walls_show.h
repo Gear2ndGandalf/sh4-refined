@@ -194,6 +194,51 @@ static int ShowBig(const Show *c, const Group *g, int id)  // how far the large 
     const int up = g[id].parent;
     return ShowIsBig(&g[id]) ? ShowLevel(c, g, id) : up && ShowIsBig(&g[up]) ? c->level[up] : 0;
 }
+// v3.109.0 WALLS: the faint layer of what the eye stands in or close to: its near end is cut off in front of the eye, so its triangles lay as large panes over the
+// picture, now half of it, now all, a quarter of the light each (2:7, a camera that sinks: 31 of 100 pictures jumped by more than 3 %). It thins out with the way to
+// the eye: a wall by its own depth, anything else by its box. 0 (nothing of it stays) .. 1 (all of its share)
+#ifndef SHOW_NEAR0  // (test\walls_host_test.c sets its own)
+#define SHOW_NEAR0 30.0f
+#define SHOW_NEAR1 180.0f
+#endif
+static float ShowNear(float d) { const float t = (d - SHOW_NEAR0) / (SHOW_NEAR1 - SHOW_NEAR0); return !(t > 0.0f) ? 0.0f : t < 1.0f ? t * t * (3.0f - 2.0f * t) : 1.0f; }
+static float ShowNearBox(const float *lo, const float *hi, const float *eye)
+{
+    float s = 0.0f;
+    int k;
+    for (k = 0; k < 3; ++k) { const float d = eye[k] < lo[k] ? lo[k] - eye[k] : eye[k] > hi[k] ? eye[k] - hi[k] : 0.0f; s += d * d; }
+    return ShowNear(sqrtf(s));
+}
+static float ShowNearOf(const Group *g, int id, const float *eye)  // of the large one that this group is, or hangs on
+{
+    const Group *const q = !ShowIsBig(&g[id]) && g[id].parent ? &g[g[id].parent] : &g[id];
+    const float box = ShowNearBox(q->lo, q->hi, eye);
+    if (q->kind == GRP_WALL && box < 1.0f) {
+        const float at = SeeDot(q->n, eye), d = at < q->d0 ? q->d0 - at : at > q->d1 ? at - q->d1 : 0.0f, w = ShowNear(d);
+        return w > box ? w : box;
+    }
+    return box;
+}
+// v3.109.0 WALLS: does the eye see the side of it that a lamp here lights? 0 .. 1 (what looks away from the lantern is black in Pitch Black, dark.inc DrkPane).
+// Not from one to the other at once: she walks past the end of a wall, and the lamp comes over the line on which it stands
+#define SHOW_LIT 40.0f    // so far on either side of a plane
+#define SHOW_LITK 0.25f   // ... and for a box: the cosine between eye and lamp, seen from its middle
+static float ShowSoft(float t) { return !(t > -1.0f) ? 0.0f : t < 1.0f ? (t = 0.5f + 0.5f * t, t * t * (3.0f - 2.0f * t)) : 1.0f; }
+static float ShowLitBox(const float *lo, const float *hi, const float *eye, const float *lamp)
+{
+    float s = 0.0f, a = 0.0f, b = 0.0f;
+    int k;
+    for (k = 0; k < 3; ++k) { const float m = 0.5f * (lo[k] + hi[k]), x = eye[k] - m, y = lamp[k] - m; s += x * y, a += x * x, b += y * y; }
+    return a > 0.0f && b > 0.0f ? ShowSoft(s / (sqrtf(a * b) * SHOW_LITK)) : 1.0f;
+}
+static float ShowLitOf(const Group *g, int id, const float *eye, const float *lamp)
+{
+    const Group *const q = !ShowIsBig(&g[id]) && g[id].parent ? &g[g[id].parent] : &g[id];
+    const float m = 0.5f * (q->lo[1] + q->hi[1]);
+    if (q->kind == GRP_WALL) return ShowSoft((SeeDot(q->n, eye) > q->d ? 1.0f : -1.0f) * (SeeDot(q->n, lamp) - q->d) / SHOW_LIT);
+    if (q->kind == GRP_FLOOR) return ShowSoft((eye[1] > m ? 1.0f : -1.0f) * (lamp[1] - m) / SHOW_LIT);
+    return ShowLitBox(q->lo, q->hi, eye, lamp);
+}
 // a thing with a matrix of its own (a door): hangs it on a wall that goes? how far that one is gone
 static int ShowHung(const Show *c, const Group *g, const float *lo, const float *hi)
 {

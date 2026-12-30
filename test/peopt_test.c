@@ -255,11 +255,57 @@ static char *Expected(void)  // v3.96.0's dump with these changes
     return out;
 }
 // v3.106.0 CHP: the Randomizer, Chances and the pages under it are new (chpwalk_test, layout_sim_test have them): left out of the comparison, by number
+// v3.109.0 OPT: on every page the blue rows now stand first, in their old order: the same turn on v3.96.0's dump (and the row a child
+// page names in its parent moves with it)
+static void BlueFirst(char *d)
+{
+    static char out[420000], line[400][700];
+    static int isRow[400], blue[400], map[64][16];
+    int n = 0, pass;
+    char *p = d;
+    size_t len;
+    memset(map, -1, sizeof map);
+    while (*p && n < 400 * 4) {  // pass 0: the turn of each page's rows
+        static char blu[16][700], wht[16][700];
+        static int bo[16], wo[16];
+        int lp = -1, nb = 0, nw = 0, k = 0, i;
+        if (sscanf(p, "page %d ", &lp) != 1) break;
+        p += strcspn(p, "\n") + 1;
+        for (; !strncmp(p, "  kind ", 7); p += len + 1, ++k) {
+            len = strcspn(p, "\n");
+            if (strstr(p, " | blue 1") && strstr(p, " | blue 1") < p + len) memcpy(blu[nb], p, len), blu[nb][len] = 0, bo[nb++] = k;
+            else memcpy(wht[nw], p, len), wht[nw][len] = 0, wo[nw++] = k;
+        }
+        for (i = 0; i < nb; ++i) map[lp][bo[i]] = i;
+        for (i = 0; i < nw; ++i) map[lp][wo[i]] = nb + i;
+        if (!strncmp(p, "  end ", 6)) p += strcspn(p, "\n") + 1;
+    }
+    for (pass = 0, p = d, n = 0; *p;) {  // pass 1: written again
+        static char blu[16][700], wht[16][700];
+        int lp, rows, par, row, at = 0, nb = 0, nw = 0, i;
+        if (sscanf(p, "page %d rows %d parent %d row %d%n", &lp, &rows, &par, &row, &at) != 4) break;
+        len = strcspn(p, "\n");
+        if (par >= 0 && par < 64 && row >= 0 && row < 16 && map[par][row] >= 0) row = map[par][row];
+        n += sprintf(out + n, "page %d rows %d parent %d row %d%.*s\n", lp, rows, par, row, (int)(len - at), p + at);
+        for (p += len + 1; !strncmp(p, "  kind ", 7); p += len + 1) {
+            char *const b = strstr(p, " | blue 1");
+            len = strcspn(p, "\n");
+            if (b && b < p + len) memcpy(blu[nb], p, len), blu[nb++][len] = 0;
+            else memcpy(wht[nw], p, len), wht[nw++][len] = 0;
+        }
+        for (i = 0; i < nb; ++i) n += sprintf(out + n, "%s\n", blu[i]);
+        for (i = 0; i < nw; ++i) n += sprintf(out + n, "%s\n", wht[i]);
+        if (!strncmp(p, "  end ", 6)) len = strcspn(p, "\n"), n += sprintf(out + n, "%.*s\n", (int)len, p), p += len + 1;
+    }
+    strcpy(d, out);
+}
 static int NewPage(const char *s) { int lp; return sscanf(s, "page %d ", &lp) == 1 && (lp == LP_RANDO || lp == LP_FREE23 || (lp >= LP_CHANCES && lp <= LP_ENEMYSP)); }
 static void Same(const char *when, int skipPlayer)  // the dump against v3.96.0's; skipPlayer: pages 10 and 41 are hers
 {
-    const char *a = Expected(), *b = Dump();
+    char *exp = Expected();
+    const char *a, *b;
     int line = 0, skip = 0, bad = 0;
+    BlueFirst(exp), a = exp, b = Dump();  // v3.109.0 OPT
     for (;;) {
         char x[600], y[600];
         size_t n;
@@ -306,16 +352,16 @@ static void TestWithout(void)
 }
 static void TestWith(void)
 {
-    static const char *const kP[] = { "Play As", "Companion", "Eileen", "Skip Scenes", "Skip Movies", "Skip Peepholes" };
+    static const char *const kP[] = { "Eileen", "Play As", "Companion", "Skip Scenes", "Skip Movies", "Skip Peepholes" };
     static const char *const kF[] = { "Outfit", "Blood", "Condition", "Grace Period", "Eileen", "Eileen In Scenes", "Eileen In Endings", "Fits" };
     static const char *const kV[] = { "Casual", "Bloody", "Healthy", "Both", "Hidden", "On", "On", "On" };
     int i, r;
     Back0(), Fresh(), Open(), Same("with her, the other pages", 1);
     Player();
     CHECK(g_lpCount[LP_PLAYER] == 11 && g_lpCount[LP_PEILEEN] == 9, "11 and 9 rows (%d, %d)", g_lpCount[LP_PLAYER], g_lpCount[LP_PEILEEN]);
-    for (i = 0; i < 6; ++i) CHECK(!strcmp(Label(LP_PLAYER, 4 + i), kP[i]), "Player row %d: %s", 4 + i, Label(LP_PLAYER, 4 + i));
-    CHECK(g_olKind[LP_PLAYER][10] == OLK_BACK && OlBlue(LP_PLAYER, 6) && !OlBlue(LP_PLAYER, 5) && !OlBlue(LP_PLAYER, 4) && !strcmp(Line(LP_PLAYER, 6), OLW_PLAYER_EILEEN_D), "Back last, the folder blue, its line");
-    CHECK(!strcmp(Value(LP_PLAYER, 4), "Henry") && !strcmp(Line(LP_PLAYER, 4), "Who you are. The change waits for a safe moment."), "Play As: %s, %s", Value(LP_PLAYER, 4), Line(LP_PLAYER, 4));
+    for (i = 0; i < 6; ++i) CHECK(!strcmp(Label(LP_PLAYER, i ? 4 + i : 0), kP[i]), "Player row %d: %s", i ? 4 + i : 0, Label(LP_PLAYER, i ? 4 + i : 0));
+    CHECK(g_olKind[LP_PLAYER][10] == OLK_BACK && OlBlue(LP_PLAYER, 0) && !OlBlue(LP_PLAYER, 5) && !OlBlue(LP_PLAYER, 1) && !strcmp(Line(LP_PLAYER, 0), OLW_PLAYER_EILEEN_D), "Back last, the folder blue, its line");
+    CHECK(!strcmp(Value(LP_PLAYER, 5), "Henry") && !strcmp(Line(LP_PLAYER, 5), "Who you are. The change waits for a safe moment."), "Play As: %s, %s", Value(LP_PLAYER, 5), Line(LP_PLAYER, 5));
     CHECK(g_dy[24].grey && g_dy[25].grey && !g_dy[23].grey && !strcmp(Line(LP_PLAYER, RowOf(LP_PLAYER, 24)), "Needs Skip Scenes On"), "Skip Movies grey, its reason: %s", Line(LP_PLAYER, RowOf(LP_PLAYER, 24)));
     // a step: at once, held, yellow; the greys follow
     Press(LP_PLAYER, 24, 1);
@@ -326,21 +372,21 @@ static void TestWith(void)
     Press(LP_PLAYER, 23, 0);
     CHECK(!PeoChanged() && !g_dy[23].yellow && g_dy[24].grey, "stepped back: no question, not yellow, grey again");
     // v3.108.0 COMPANION: grey while Henry is played; with Eileen a step is held like the others and says when it comes
-    CHECK(g_dy[22].grey && !strcmp(Value(LP_PLAYER, 5), "Eileen") && !strcmp(Line(LP_PLAYER, 5), "Only while you play Eileen"), "Companion: %s, %s", Value(LP_PLAYER, 5), Line(LP_PLAYER, 5));
+    CHECK(g_dy[22].grey && !strcmp(Value(LP_PLAYER, 6), "Eileen") && !strcmp(Line(LP_PLAYER, 6), "Only while you play Eileen"), "Companion: %s, %s", Value(LP_PLAYER, 6), Line(LP_PLAYER, 6));
     i = g_psSets, Press(LP_PLAYER, 22, 1), CHECK(g_greyBuzz == 2 && g_psSets == i, "grey: nothing is set");
-    Press(LP_PLAYER, 21, 1), CHECK(!g_dy[22].grey && !strcmp(Line(LP_PLAYER, 5), "Who walks with you when you play Eileen."), "usable with Eileen: %s", Line(LP_PLAYER, 5));
-    Press(LP_PLAYER, 22, 1), CHECK(g_psV[12] == 1.0f && g_psIni[12] == 0.0f && g_dy[22].yellow && !strcmp(Value(LP_PLAYER, 5), "Henry") && !strcmp(Line(LP_PLAYER, 5), "Henry comes with you from the next door on."), "Henry: %s, %s", Value(LP_PLAYER, 5), Line(LP_PLAYER, 5));
-    PeoLeave(0, "t"), CHECK(g_psV[12] == 0.0f && g_psV[0] == 0.0f && !PeoChanged() && !strcmp(Value(LP_PLAYER, 5), "Eileen"), "No: Eileen again");
+    Press(LP_PLAYER, 21, 1), CHECK(!g_dy[22].grey && !strcmp(Line(LP_PLAYER, 6), "Who walks with you when you play Eileen."), "usable with Eileen: %s", Line(LP_PLAYER, 6));
+    Press(LP_PLAYER, 22, 1), CHECK(g_psV[12] == 1.0f && g_psIni[12] == 0.0f && g_dy[22].yellow && !strcmp(Value(LP_PLAYER, 6), "Henry") && !strcmp(Line(LP_PLAYER, 6), "Henry comes with you from the next door on."), "Henry: %s, %s", Value(LP_PLAYER, 6), Line(LP_PLAYER, 6));
+    PeoLeave(0, "t"), CHECK(g_psV[12] == 0.0f && g_psV[0] == 0.0f && !PeoChanged() && !strcmp(Value(LP_PLAYER, 6), "Eileen"), "No: Eileen again");
     memset(g_psSettled, 0, sizeof g_psSettled);
     // the note
     g_psNote = 1, Press(LP_PLAYER, 21, 1);
-    CHECK(!strcmp(Value(LP_PLAYER, 4), "Eileen") && !strcmp(Line(LP_PLAYER, 4), "Waits for a safe moment"), "Play As waits: %s", Line(LP_PLAYER, 4));
+    CHECK(!strcmp(Value(LP_PLAYER, 5), "Eileen") && !strcmp(Line(LP_PLAYER, 5), "Waits for a safe moment"), "Play As waits: %s", Line(LP_PLAYER, 5));
     g_psWhy = 1, PeoFrame(LP_PLAYER);
-    CHECK(g_dy[21].grey && !strcmp(Line(LP_PLAYER, 4), "Locked in the last fight"), "a reason that comes by itself shows in the next frame");
+    CHECK(g_dy[21].grey && !strcmp(Line(LP_PLAYER, 5), "Locked in the last fight"), "a reason that comes by itself shows in the next frame");
     g_psWhy = g_psNote = 0;
     // refused though not grey
     PeoFrame(LP_PLAYER), g_psRefuse = 1, i = (int)g_psV[0], Press(LP_PLAYER, 21, 1);
-    CHECK(g_buzz == 1 && (int)g_psV[0] == i && !strcmp(Value(LP_PLAYER, 4), i ? "Eileen" : "Henry"), "refused: her value stays on the row");
+    CHECK(g_buzz == 1 && (int)g_psV[0] == i && !strcmp(Value(LP_PLAYER, 5), i ? "Eileen" : "Henry"), "refused: her value stays on the row");
     g_psRefuse = 0;
     // the folder
     CHECK(Press(LP_PLAYER, PEO_FOLDER, 1) == 4 && g_subReq == (REQ_OPEN | LP_PEILEEN), "the folder row asks for page 41");
@@ -357,7 +403,7 @@ static void TestWith(void)
     g_psV[4] = -1.0f, PeoFrame(LP_PEILEEN), Press(LP_PEILEEN, 29, 0);
     CHECK(!strcmp(Value(LP_PEILEEN, 3), "Off"), "left of Custom: %s", Value(LP_PEILEEN, 3));
     Go(REQ_BACK);
-    CHECK(g_lpage == LP_PLAYER && g_lcursor[LP_PLAYER] == 6, "Back lands on the folder row (%d)", g_lcursor[LP_PLAYER]);
+    CHECK(g_lpage == LP_PLAYER && g_lcursor[LP_PLAYER] == 0, "Back lands on the folder row (%d)", g_lcursor[LP_PLAYER]);
     // Custom at the opening: No gives it back, never as a number
     Back0(), g_psV[4] = g_psIni[4] = -1.0f, Player(), Go(REQ_OPEN | LP_PEILEEN), PeoFrame(LP_PEILEEN);
     r = RowOf(LP_PEILEEN, 29);
@@ -366,7 +412,7 @@ static void TestWith(void)
     i = g_psSets, PeoLeave(0, "t"), CHECK(g_psV[4] == -1.0f && g_psSets == i && !strcmp(Value(LP_PEILEEN, r), "Custom") && !PeoChanged(), "No: Custom again, nothing set value by value");
     // the pack page's refill must not take her rows' slots; one row less; no fade route
     Back0(), Open(), OlDyRefill(LP_YCONTENT), CHECK(g_dy[21].shown && g_dy[22].shown && g_dy[34].shown, "Custom Content's refill leaves her slots");
-    g_psShown = 0xFFF, Player(), CHECK(g_lpCount[LP_PLAYER] == 10 && RowOf(LP_PLAYER, 22) < 0 && RowOf(LP_PLAYER, 21) == 4 && RowOf(LP_PLAYER, PEO_FOLDER) == 5, "v3.108.0: an older version of hers has no row Companion");
+    g_psShown = 0xFFF, Player(), CHECK(g_lpCount[LP_PLAYER] == 10 && RowOf(LP_PLAYER, 22) < 0 && RowOf(LP_PLAYER, 21) == 5 && RowOf(LP_PLAYER, PEO_FOLDER) == 0, "v3.108.0: an older version of hers has no row Companion");
     g_psShown = 0x1FFF & ~(1 << 8), Player(), CHECK(g_lpCount[LP_PLAYER] == 10 && RowOf(LP_PLAYER, 23) < 0, "a row of ours is left out");
     g_psShown = 1, Player(), CHECK(g_lpCount[LP_PLAYER] == 6 && RowOf(LP_PLAYER, PEO_FOLDER) < 0 && g_lpCount[LP_PEILEEN] == 0, "no row for the folder: no folder");
     Back0(), g_subScreenOn = 0, Open(), CHECK(RowOf(LP_PLAYER, PEO_FOLDER) < 0, "no fade route: no folder"), g_subScreenOn = 1, Fresh();
@@ -406,6 +452,9 @@ static void TestWays(void)
     CHECK(g_lpage == LP_PLAYER && g_lpCount[LP_PLAYER] == 5, "and ends on the Player page");
     Back0(), Player(), g_psOn = 0, g_pending = 0, g_loaded = -1, PeoFrame(LP_PLAYER), PeoFrameEnd(), CHECK(g_loaded == -1, "never while a page slides"), g_pending = -1;
     Back0(), g_psOn = 0, Open(), Go(REQ_JUMP | LP_GAMEPLAY), g_psOn = 1, Go(REQ_OPEN | LP_PLAYER), PeoFrame(LP_PLAYER), CHECK(g_lpCount[LP_PLAYER] == 11 && !PeoChanged(), "she comes while Options is open: rows at the next load, not yellow");
+    g_psOn = 1, Fresh(), Back0(), Player(), g_psOn = 0, PeoFrame(LP_PLAYER), *(int *)(g_menu + 0x38 + 0x30) = 2, *(int *)(g_menu + 0xFC) = 1, PeoFrameEnd();
+    CHECK(g_lcursor[LP_PLAYER] == 1, "v3.109.0 OPT: gone with the cursor on Regeneration: it stays there, one row up (%d)", g_lcursor[LP_PLAYER]);
+    g_psOn = 1;
     // the calls in the dll's own code, each in its place
     c = ReadAll(PEO_SRC_DIR "/sh4windowmod.c");
 #define INFN(fn, what, msg) p = strstr(c, fn), CHECK(p != NULL, "%s", fn), q = p ? strstr(p, "\n}") : NULL, p = p ? strstr(p, what) : NULL, CHECK(p && q && p < q, msg)

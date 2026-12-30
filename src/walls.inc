@@ -86,7 +86,8 @@ static const struct { DWORD va; BYTE b[5]; } kStwOuter[2] = { { 0x42490E, { 0xE8
 typedef HRESULT(STDMETHODCALLTYPE *StwDip_t)(void *, DWORD, UINT, UINT, UINT, UINT);
 enum { STWV_DIP = 71, STWV_MAKEIB = 24, STWV_SETIDX = 85, STWV_GETIDX = 86, STWB_LOCK = 11, STWB_UNLOCK = 12 };
 static HRESULT __stdcall StwDip(const BYTE *part, void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims);
-static void (*g_stwFaded)(const BYTE *part, int room);  // v3.92 L6: lantern_pass.inc (NULL while it is off): this part, or groups of it, are on their way
+static int (*g_stwFaded)(const BYTE *part, int room);  // v3.92 L6: lantern_pass.inc (NULL while it is off): this part, or groups of it, are on their way; v3.109.0 WALLS: its number there + 1, 0: no light on it
+static int g_stwLamp;  // ... for walls_layer.inc StlTake
 // The game's call with the part before its arguments. StwDip takes them all off the stack, as the device's function does; it keeps ebx, esi, edi, ebp,
 // and nothing else lives across that call in the game's code.
 static __declspec(naked) void hkStwPlain(void)  // 4246A2: edi = the part
@@ -480,9 +481,13 @@ static int StwRunsDraw(void *dev, const StwRun *run, int n, void *ib, UINT nv)
         if (k == i) ++k;
     }
     if (g_stlOn) {  // v3.91.3 WALL: the rest late, as one faint layer; what cannot be written down is gone
+        const float *const lamp = DrkLampAt();
         if (!g_dofHfGameHeld && StlTake(dev, 4, 0, nv))
             for (i = 0; i < n; ++i)
-                if (g_stwWorld.now_[i]) StlPiece(3u * (UINT)run[i].at, (UINT)run[i].n, StlStays(g_stwWorld.now_[i], ShowBig(&g_stwShow, g_stwWorld.grp, run[i].group)));
+                if (g_stwWorld.now_[i]) {  // v3.109.0 WALLS: less of it close to the eye, and nothing of a black one
+                    const float pane = DrkPane(lamp ? ShowLitOf(g_stwWorld.grp, run[i].group, g_stwF.eye, lamp) : 1.0f);
+                    StlPiece(3u * (UINT)run[i].at, (UINT)run[i].n, StlStays(g_stwWorld.now_[i], ShowBig(&g_stwShow, g_stwWorld.grp, run[i].group), ShowNearOf(g_stwWorld.grp, run[i].group, g_stwF.eye) * pane));
+                }
         return 1;
     }
     for (i = 0; i < n; ++i) {  // what is on its way: all groups that are equally far (sixteen steps) together
@@ -520,7 +525,9 @@ static int StwDrawPart(void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT p
     memset(&g_stwKeep, 0, sizeof g_stwKeep);
     if (!q) {  // a thing: all of it
         if (g_stlOn) {  // v3.91.3 WALL
-            const int a = StlStays(g_stwPart.level, g_stwPart.big);
+            const float *const lamp = DrkLampAt();
+            const float pane = DrkPane(lamp ? ShowLitBox(g_stwPart.lo, g_stwPart.hi, g_stwF.eye, lamp) : 1.0f);  // v3.109.0 WALLS
+            const int a = StlStays(g_stwPart.level, g_stwPart.big, ShowNearBox(g_stwPart.lo, g_stwPart.hi, g_stwF.eye) * pane);
             if (a && !g_dofHfGameHeld && StlTake(dev, type, low, nv)) StlPiece(at, prims, a);
             return 1;
         }
@@ -545,7 +552,7 @@ static HRESULT __stdcall StwDip(const BYTE *part, void *dev, DWORD type, UINT lo
 {
     int done = 0;
     if (StwWants(part)) {
-        if (g_stwFaded && !g_dofHfGameHeld) g_stwFaded(part, g_stwPart.room != NULL);  // v3.92 L6
+        g_stwLamp = g_stwFaded && !g_dofHfGameHeld ? g_stwFaded(part, g_stwPart.room != NULL) : 0;  // v3.92 L6
         g_stwBusy = 1;
         __try {
             __try {

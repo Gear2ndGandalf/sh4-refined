@@ -4,6 +4,27 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+**Low Mist**
+- In the Forest World it follows the ground: it climbs the hills instead of ending in a level line, and no longer hangs in the air above trees and rocks.
+- The red or grey flecks on the round wall of the Water Prison's roof are gone, and beside the void there the mist ends more smoothly.
+- In the Building World it no longer breaks in a jagged edge between two floors.
+
+**Fog and Depth of Field**
+- Both were missing for the whole stay in some small rooms, when you came in with every wall close to you. They are there now.
+
+**See Through Walls**
+- Walls and floors that fade keep the lantern's light, with your shadow and the room's shadows on them. Before, a wall that began to fade turned black for a moment, and the picture flickered.
+- The camera no longer sinks under the ground when it looks up at you from past a wall, so the floor under your feet stays, and the lantern's shadows no longer flicker there.
+- In small rooms, such as the Hospital's, the walls, the floor and the furniture no longer fade together as one piece.
+- A fading wall right in front of the camera thins out instead of lying over the picture.
+- Still open: on open stairs the camera can still go below the steps, and the game's own lamp shadows are missing on what fades.
+
+**Menus**
+- Options: on every page the blue rows, which open another page, now stand at the top.
+- Title menu: with Playable Eileen installed, the row shows only the name, Henry or Eileen. Left and Right change it, as before.
+
 ## v3.108.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Henry at Eileen's side, in the menus**

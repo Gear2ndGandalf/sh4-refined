@@ -109,7 +109,7 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
     for (i = 0; i < f->n; ++i) {
         const FfdLayer *const l = &f->L[i];
         const float y = FogFieldY(g, l), h0 = y - g->c, hT = l->ground ? l->lo - g->c : h0;  // hT: the ground's highest place
-        float a, b, hit = 1e9f, seen = 0.0f, w, st, lw = 0.0f, lh = 0.0f, in = -1.0f;
+        float a, b, hit = 1e9f, seen = 0.0f, w, st, lw = 0.0f, lh = 0.0f, in = -1.0f, last = 0.0f;
         int cross = 0, all = 1, c;
         if (m > 1e-6f) {
             if (h0 <= 0.0f) continue;
@@ -118,10 +118,12 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
         } else {
             if (h0 <= 0.0f && !(m < -1e-6f)) continue;
             a = h0 <= 0.0f ? h0 / m : hT <= H ? 0.0f : m + kw > 1e-6f && kw > 0.0f ? (hT - H + kw * w0) / (m + kw) : 1e9f;
-            b = m < -1e-6f ? (H - h0) / -m : 1e9f;
+            // v3.109.0 MIST: hT, not h0: a ray over the horizon still meets the hills that rise past the eye. With the ground's lowest place it met none: the mist ended
+            // in a level line at the height of the eye, straight across every slope (the same number for a level floor)
+            b = m < -1e-6f ? (H - hT) / -m : 1e9f;
             if (h0 <= 0.0f) b = (H - h0) / (-m - kb);  // (v3.93.1 MIST)
             if (-m < kw + 1e-6f && kw > 0.0f) b = 1e9f;  // (flatter than its top: it comes back into it far off)
-            else if (b > w0 && kw > 0.0f) b = (H - h0 - kw * w0) / (-m - kw);
+            else if (b > w0 && kw > 0.0f) b = (H - hT - kw * w0) / (-m - kw);
             if (a == 0.0f && b < 0.0f) continue;
         }
         if (l->ends)  // only as far as its map goes
@@ -151,6 +153,10 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             float gy = l->y, k = FfdAt(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz, l->ground ? &gy : NULL), h = l->ground ? gy - g->c - m * w : h0 - m * w;
             if (l->ground && h <= 0.0f && c) {
                 hit = lh > h ? lw + (w - lw) * lh / (lh - h) : w, b = hit, cross = 1, FogFieldPut(W, &n, hit);
+                if (in < 0.0f) {  // v3.109.0 MIST: from over the mist to under the ground in one step (a steep bank): it had none there, a hole in it
+                    in = lw + (hit - lw) * (lh > H ? (lh - H) / lh : 0.0f), FogFieldPut(W, &n, in);
+                    k = FfdAt(f, l, g->ex[0] + hit * mx, g->ex[1] + hit * mz, NULL), seen = k > seen ? k : seen;
+                }
                 if (in >= 0.0f)
                     for (j = 1; j < 8; ++j) FogFieldPut(W, &n, in + (hit - in) * (float)j / 8.0f);
                 break;
@@ -158,6 +164,7 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             if (!l->ground || h < H + kw * (w > w0 ? w - w0 : 0.0f)) {
                 if (in < 0.0f) in = l->ground && c ? lw : w, FogFieldPut(W, &n, in);
                 if (k > seen) seen = k;
+                last = w;
                 all &= k > 0.998f, FogFieldPut(W, &n, w);
             } else in = -1.0f;
             lw = w, lh = h;
@@ -171,8 +178,9 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             continue;
         }
         A[na].l = l, A[na].h0 = h0, A[na].a = a, A[na].b = b, A[na].low = i == 0 || l->ground;
-        A[na].tot = FogFieldTot(g, xr, yr, hit < 1e8f ? hit : cross || !(m > 1e-6f) ? 1e7f : (l->ground ? hT : h0) / m) * (1.0f - FogEaseT((a / s - 7500.0f) / (FOG_FLD_FAR - 7500.0f)));
+        A[na].tot = FogFieldTot(g, xr, yr, hit < 1e8f ? hit : l->ground && !(m > 1e-6f) && last > 0.0f ? last : cross || !(m > 1e-6f) ? 1e7f : (l->ground ? hT : h0) / m) * (1.0f - FogEaseT((a / s - 7500.0f) / (FOG_FLD_FAR - 7500.0f)));
         A[na].sh = m < -1e-6f ? FogEaseT((H - (h0 > 0.0f ? h0 : 0.0f)) / (-m * FOG_LOW_OUT * s)) : 1.0f;
+        if (l->ground) A[na].sh = hit < 1e8f || !g->in ? 1.0f : FogLowOut(g, g->eyeY - g->c > 0.0f ? g->eyeY - g->c : 0.0f, m);  // v3.109.0 MIST: (by the ground under the eye, not by the lowest)
         if (kw > 0.0f && m < -1e-6f && b > w0) A[na].sh = 1.0f;
         // from below: only past the floor's edge (v3.93.1 MIST: from however far below: the gate house's roof lost its band against the sky with the eye
         // 350 under it; a storey nothing is drawn for keeps that)
@@ -222,7 +230,7 @@ static float FogFieldLeave(const FogGroundT *g, float xr, float yr, const FogRay
         const float h0 = FogFieldY(g, l) - g->c, hT = l->ground ? l->lo - g->c : h0;
         float a, b, w, st;
         if (m > 1e-6f) a = hT > H ? (hT - H) / m : 0.0f, b = h0 / m;
-        else if (m < -1e-6f) a = h0 < 0.0f ? h0 / m : 0.0f, b = (H - h0) / -m;
+        else if (m < -1e-6f) a = h0 < 0.0f ? h0 / m : 0.0f, b = (H - hT) / -m;  // v3.109.0 MIST: hT
         else a = 0.0f, b = h0 > 0.0f && hT < H ? FOG_FLD_FAR * g->s : 0.0f;
         for (c = 0; c < 2; ++c) {  // (no farther than the map)
             const float e = c ? g->ex[1] - f->z0 : g->ex[0] - f->x0, v = c ? mz : mx, L = (float)(c ? f->nz : f->nx) * f->cell;

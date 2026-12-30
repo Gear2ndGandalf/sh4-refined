@@ -317,6 +317,22 @@ static void TestPlacement(int moves)
 // v3.73 (CONTRACT_P3P4.md 6.3): pages 39 .. 42 hold only rows of their own page's dynamic slots (39: 0 .. 5, 40: 6 .. 15,
 // 41: 16 .. 24, 42: 25 .. 34), each slot placed once over all pages, DY_N 35; no dynamic row anywhere else
 // v3.74 MENU374B: + pages 43 / 44 (a pack's cheats): each holds slots 35 .. 44 once (shared: never on screen together)
+// v3.109.0 OPT: on every page and in both layouts no blue row stands below a row that is not blue (Player > Eileen, slot 34, is drawn blue
+// too: layout.inc OlBlue; so is Custom Content > Cheats, slot 1)
+static void TestBlueFirst(int moves)
+{
+    int lp, r;
+    const OlRowDef *d;
+    for (lp = 0; lp < LP_MAX; ++lp) {
+        int white = -1;
+        if (!kOlPage[lp].rows) continue;
+        for (r = 0; (d = ROW(lp, r)) != 0; ++r) {
+            const int blue = OlBlueKind(d->kind) || (d->kind == OLK_DYN && (d->arg == 34 || (lp == LP_YCONTENT && d->arg == 1)));
+            if (!blue && white < 0) white = r;
+            CHECK(!blue || white < 0, "v3.109.0 OPT: moves %d: page %d (%s): blue row %d (%s) below the row %d that is not blue", moves, lp, kOlPage[lp].title, r, d->pn ? d->pn : "-", white);
+        }
+    }
+}
 static void TestDyn(int moves)
 {
     static const int kLo[6] = { 0, 0, 0, 0, 36, 0 }, kHi[6] = { 1, -1, -1, -1, 44, -1 };  // v3.74 PACKS374: 39 Packs / Cheats, 43 the cheats; 40 .. 42 / 44 none
@@ -452,30 +468,30 @@ static void TestExactPlan(void)
 // "+" = Exit / Back)
 typedef struct { int lp; const char *rows[12]; } Interim54;
 static const Interim54 kV354[] = {
-    { LP_DISPLAY, { "display/Resolution", "display/Aspect Ratio", "display/Display Mode", "display/Monitor", "display/Frame Rate",
-                    "display/Brightness", "display/Gamma", "sound/Sound Mode", "sound/Music Volume", "sound/SFX Volume", "+" } },
-    { LP_CONTROLS, { "controls/Default Speed", "controls/Vibration", "controls/Analog Movement", "room302/Head Bob",
-                     "room302/Turn or Strafe", "room302/Invert Look", "controls/Buttons" /* v3.77 BLUE377: one blue block */, "controls/Camera", "controls/Room 302", "+" } },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
-    { LP_CAMERA, { "controls/World FOV", "controls/Room 302 FOV", "controls/Map Shortcut" /* v3.66 IN366 */, "camera/Camera Mode", "camera/Distance", "camera/Side", "camera/Height",
-                   "camera/Tilt Down", "camera/Fixed Angles", "camera/Steering", "+" } },  // v3.64 OL364: OA1-1's fallback (both FOVs here), OA1-2 Camera Mode
+    { LP_DISPLAY, { /* v3.109.0 OPT: blue first */ "display/Brightness", "display/Gamma", "display/Resolution", "display/Aspect Ratio", "display/Display Mode", "display/Monitor", "display/Frame Rate",
+                    "sound/Sound Mode", "sound/Music Volume", "sound/SFX Volume", "+" } },
+    { LP_CONTROLS, { /* v3.109.0 OPT: blue first */ "controls/Buttons", "controls/Camera", "controls/Room 302", "controls/Default Speed", "controls/Vibration", "controls/Analog Movement", "room302/Head Bob",
+                     "room302/Turn or Strafe", "room302/Invert Look", "+" } },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
+    { LP_CAMERA, { /* v3.109.0 OPT: blue first */ "camera/Steering", "controls/World FOV", "controls/Room 302 FOV", "controls/Map Shortcut" /* v3.66 IN366 */, "camera/Camera Mode", "camera/Distance", "camera/Side", "camera/Height",
+                   "camera/Tilt Down", "camera/Fixed Angles", "+" } },  // v3.64 OL364: OA1-1's fallback (both FOVs here), OA1-2 Camera Mode
     { LP_STEER, { "steering/Turn Speed", "steering/Tilt Speed", "steering/Invert Turn", "steering/Invert Tilt", "steering/Mouse Camera", "steering/Mouse Sensitivity" /* v3.84 MC */, "steering/Wall Zoom", "steering/See Through Walls" /* v3.89 W */,
                   "steering/Wall Margin", "+" } },
-    { LP_R302, { /* v3.64 OL364: - Field of View (OA1-1) */ "room302/Look Down", "room302/Look Up", "room302/Look Smoothing", "room302/Walk Speed",
-                 "room302/Henry's Body", "room302/Eileen's Body", "+" } },  // v3.62 HY362: + Henry's Body; v3.94.0 MENU: + Eileen's
+    { LP_R302, { /* v3.109.0 OPT: blue first */ "room302/Henry's Body", "room302/Eileen's Body", /* v3.64 OL364: - Field of View (OA1-1) */ "room302/Look Down", "room302/Look Up", "room302/Look Smoothing", "room302/Walk Speed",
+                 "+" } },  // v3.62 HY362: + Henry's Body; v3.94.0 MENU: + Eileen's
     { LP_HBODY, { "henrybody/Show Body" /* v3.64 OL364: OA1-7 */, "henrybody/Hide Head", "henrybody/Eye Height", "henrybody/Camera Ahead",
                   "henrybody/Body Down", "henrybody/Near Clip", "henrybody/Henry's Hand" /* v3.100.0 HENRY */, "+" } },  // v3.62 HY362
     { LP_EBODY, { "eileenbody/Show Body", "eileenbody/Hide Head", "eileenbody/Eye Height", "eileenbody/Camera Ahead",
                   "eileenbody/Camera Feel", "eileenbody/Arm Reach", "eileenbody/Arm Reach Near",
                   "eileenbody/Arm Reach Delay", "eileenbody/Analog Walk" /* v3.98.0 MOVE */, "+" } },  // v3.94.0 MENU; v3.98.0 ARM: + the hand
-    { LP_INTERFACE, { "interface/Language", "interface/Menu Words" /* v3.95.0 LOAD */, "interface/Health Gauge", "interface/Item Icons", "grain/Film Grain",
-                      "shadows/Shadows", "gameplay/Blood Colour", "interface/HUD" /* v3.86 U6: was Health Bars >, Curse Meter */, "interface/Subtitles",
-                      "interface/Pause Menu", "+" } },  // v3.64 OL364: Subtitles by the folders (OA1-5)
+    { LP_INTERFACE, { /* v3.109.0 OPT: blue first */ "interface/HUD", "interface/Subtitles", "interface/Pause Menu", "interface/Language", "interface/Menu Words" /* v3.95.0 LOAD */, "interface/Health Gauge", "interface/Item Icons", "grain/Film Grain",
+                      "shadows/Shadows", "gameplay/Blood Colour", 
+                      "+" } },  // v3.64 OL364: Subtitles by the folders (OA1-5)
     { LP_SUBT, { "subtitles/Size", "subtitles/Colour", "subtitles/Edge", "subtitles/Box", "subtitles/Appear", "subtitles/Vanish", "+" } },
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.63.3 HW3633: - HUD Width (hidden)  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)  // v3.63 HW363: + HUD Width
-    { LP_SOUND, { "sound/Stereo Width", "sound/Voice Volume" /* v3.73 P1 */, "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Wide Screen" /* v3.69: was Cut-scene View, Menu Sides */, "display/Frame Pacing" /* v3.70 P5 */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
-    { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Toggle Vision", "effects/Bloom", "effects/Colour Grade",
-                    "effects/Otherworld Lens", "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "effects/Environment", "+" } },  // v3.80 L0: Toggle Vision (was Powers > Spirit Key), Setup (Cutscene Filter, Preview moved)
+    { LP_SOUND, { /* v3.109.0 OPT: blue first */ "display/Wide Screen", "sound/Stereo Width", "sound/Voice Volume" /* v3.73 P1 */, "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Frame Pacing" /* v3.70 P5 */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
+    { LP_EFFECTS, { /* v3.109.0 OPT: blue first */ "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "effects/Environment", "effects/Filter", "effects/Filter Strength", "effects/Toggle Vision", "effects/Bloom", "effects/Colour Grade",
+                    "effects/Otherworld Lens", "+" } },  // v3.80 L0: Toggle Vision (was Powers > Spirit Key), Setup (Cutscene Filter, Preview moved)
     { LP_FOG, { "fog/Fog", "fog/Density", "fog/Colour", "fog/Complex Fog", "fog/Scatter", "fog/Wisps", "fog/Ground Fog", "fog/In Cutscenes", "+" } },  // v3.84 PAGE
     { LP_FXSETUP, { "setup/Fog" /* v3.84 PAGE: the folder to the Fog page */, "setup/Darkness", "setup/Lantern" /* v3.91 LANT */, "setup/Vision Duration", "setup/Vision Cooldown", "setup/Cutscene Filter", "setup/Preview", "+" } },  // v3.84 PAGE: the Fog folder first (the five fog rows moved to the Fog page; v3.83 EN had them here)
      // v3.80 L0; v3.81 L0: + Darkness
@@ -485,20 +501,20 @@ static const Interim54 kV354[] = {
     { LP_SHADOWS, { "shadows/Edge", "shadows/Darkness", "+" } },
     { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer",
                      "gameplay/Custom Content", "gameplay/Log Detail" /* v3.68 C */, "gameplay/About", "+" } },  // v3.66 PK366: + About (L365-8)
-    { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip",
-                   "player/Play As", "player/Companion" /* v3.108.0 */, "player/Eileen", "player/Skip Scenes", "player/Skip Movies", "player/Skip Peepholes" /* v3.97.0 OPTIONS: only with Playable Eileen */, "+" } },  // v3.64 OL364: - Medallion (OA1-4)
+    { LP_PLAYER, { /* v3.109.0 OPT: blue first */ "player/Eileen", "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip",
+                   "player/Play As", "player/Companion" /* v3.108.0 */, "player/Skip Scenes", "player/Skip Movies", "player/Skip Peepholes" /* v3.97.0 OPTIONS: only with Playable Eileen */, "+" } },  // v3.64 OL364: - Medallion (OA1-4)
     { LP_COMBAT, { "combat/Difficulty" /* v3.81 L0 */, "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
                    "combat/Unbreakable" /* v3.65 RZ365A */, "combat/Medallion" /* v3.80 L0 */, "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
     { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Discard Broken" /* v3.65 RZ365A */, "+" } },  // v3.80 L0: - Supply Drops, Medallion, Supply Weights
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "enemies/Obscure Victims", "enemies/Seen in Visions", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)  // v3.83 OV: + Obscure Victims
     { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport", "+" } },  // v3.80 L0: - the Spirit Key folder
-    { LP_RANDO, { "rando/Items", "rando/Include Room", "rando/Enemies", "rando/Spawn Site",
-                  "rando/Eileen Outfit", "rando/Reroll", "rando/Random Music", "rando/Random Sounds" /* v3.106.0 SFX */, "rando/Chances" /* v3.78 CH378 */, "rando/Roll Now", "+" } },  // v3.80 L0: - Item Types, Enemy Types
+    { LP_RANDO, { /* v3.109.0 OPT: blue first */ "rando/Chances", "rando/Items", "rando/Include Room", "rando/Enemies", "rando/Spawn Site",
+                  "rando/Eileen Outfit", "rando/Reroll", "rando/Random Music", "rando/Random Sounds" /* v3.106.0 SFX */, "rando/Roll Now", "+" } },  // v3.80 L0: - Item Types, Enemy Types
     // v3.69: the two new folder pages (the same in both layouts)
     { LP_WIDESCREEN, { "widescreen/Cutscenes", "widescreen/Movies", "widescreen/Menus", "+" } },
-    { LP_YCONTENT, { "ycontent/Packs", "ycontent/Cheats", "+" } },  // v3.74 PACKS374: Custom Content (dynamic rows)
+    { LP_YCONTENT, { "ycontent/Cheats", "ycontent/Packs", "+" } },  // v3.74 PACKS374: Custom Content (dynamic rows)
     // v3.74 PACKS374: 40, 41, 42 and 44 unused (only their Back row)
-    { LP_CHANCES, { "chances/Preset", "chances/Save Preset", "chances/Item Drops", "chances/World Items", "chances/Enemy Spawns", "chances/One Weapon Mode", "chances/Weapon Limits", "+" } },  // v3.106.0 CHP
+    { LP_CHANCES, { /* v3.109.0 OPT: blue first */ "chances/Item Drops", "chances/World Items", "chances/Enemy Spawns", "chances/Preset", "chances/Save Preset", "chances/One Weapon Mode", "chances/Weapon Limits", "+" } },  // v3.106.0 CHP
     { LP_DROPS, { "drops/Drop Rate", "drops/Item", "drops/Rarity", "drops/Enemy", "drops/Chance", "drops/Reset This Item", "drops/Reset This Page", "+" } },  // v3.106.0 CHP
     { LP_ITEMSP, { "itemspawns/Item", "itemspawns/Rarity", "itemspawns/Chance", "itemspawns/Reset This Item", "itemspawns/Reset This Page", "+" } },  // v3.106.0 CHP
     { LP_ENEMYSP, { "enemyspawns/Enemy", "enemyspawns/Chance", "enemyspawns/Ghosts Appear", "enemyspawns/Reset This Page", "+" } },  // v3.106.0 CHP
@@ -511,8 +527,8 @@ static const Interim54 kV354[] = {
                     "pack/Cheat 8", "pack/Cheat 9", "+" } },
     { LP_YC_PACK2, { "+" } },
     { LP_HEALTHBARS, { "healthbars/Health Bars", "healthbars/Opacity", "healthbars/Placement", "+" } },  /* v3.83 HB */
-    { LP_HUD, { "hud/HUD Look", "hud/HUD Style", "hud/Colours", "hud/Size", "hud/Opacity", "hud/Charge Ring", "hud/Regen Effect", "hud/Curse Meter", "hud/Examine Icon",
-                "hud/Health Bars", "+" } },  // v3.86 U6
+    { LP_HUD, { /* v3.109.0 OPT: blue first */ "hud/Colours", "hud/Health Bars", "hud/HUD Look", "hud/HUD Style", "hud/Size", "hud/Opacity", "hud/Charge Ring", "hud/Regen Effect", "hud/Curse Meter", "hud/Examine Icon",
+                "+" } },  // v3.86 U6
     { LP_HUDCOL, { "hudcolours/Health", "hudcolours/Outline", "hudcolours/Ring", "hudcolours/Belt Colours", "hudcolours/Weapon Cursor", "hudcolours/Item Cursor", "+" } },  // v3.86 U6
     { LP_FREE26, { "+" } }, { LP_FREE29, { "+" } }, { LP_FREE30, { "+" } }, { LP_FREE31, { "+" } }, { LP_FREE32, { "+" } }, { LP_FREE33, { "+" } }, { LP_FREE34, { "+" } }, { LP_FREE35, { "+" } }, { LP_FREE36, { "+" } }, { LP_FREE37, { "+" } },  // v3.80 L0: the unused ids
 };
@@ -538,7 +554,7 @@ static void TestExactV354(void)
     for (lp = 0, i = 0; lp < LP_MAX; ++lp) i += kOlPage[lp].rows != 0;
     CHECK(pages == i && pages == 50, "v3.54: all %d pages listed (%d)", i, pages);  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ the three dynamic pages)  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (+ the 16 L365 pages)  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
     // the combo row and the fallback names
-    CHECK(ROW(LP_INTERFACE, 8)->kind == OLK_COMBO && ROW(LP_INTERFACE, 8)->arg == LP_SUBT /* v3.95.0 LOAD: row 8 */, "v3.54: Interface's Subtitles is the combo row");  // v3.86 U6: row 7  // v3.64 OL364: row 8 (OA1-5; was 1)
+    CHECK(ROW(LP_INTERFACE, 1)->kind == OLK_COMBO && ROW(LP_INTERFACE, 1)->arg == LP_SUBT /* v3.109.0 OPT: row 1 (blue first) */, "v3.54: Interface's Subtitles is the combo row");  // v3.86 U6: row 7  // v3.64 OL364: row 8 (OA1-5; was 1)
     CHECK(!strcmp(OlTitle(LP_MENUS, 0), "Menus") && !strcmp(OlTitle(LP_MENUS, 1), "Pause Menu"), "the Pause Menu folder: Menus with StockMoves=0");
 }
 
@@ -603,7 +619,7 @@ static void TestChancesG2(void)
     // the three folders that grey (look.inc LK65: Items Off, Enemies Off, Drop Rate Off) are the Chances page's rows
     for (i = 0, r = 0; (d = ROW(LP_CHANCES, r)) != 0; ++r) i += d->kind == OLK_FOLDER && (d->arg == LP_ITEMSP || d->arg == LP_ENEMYSP || d->arg == LP_DROPS);
     CHECK(i == 3, "Chances holds the Item Drops, World Items and Enemy Spawns folders (%d)", i);
-    CHECK(ROW(LP_CHANCES, 1)->arg == CNR_SAVEP && ROW(LP_CHANCES, 2)->arg == LP_DROPS && ROW(LP_CHANCES, 3)->arg == LP_ITEMSP && ROW(LP_CHANCES, 4)->arg == LP_ENEMYSP, "Item Drops, World Items, Enemy Spawns follow Save Preset");
+    CHECK(ROW(LP_CHANCES, 0)->arg == LP_DROPS && ROW(LP_CHANCES, 1)->arg == LP_ITEMSP && ROW(LP_CHANCES, 2)->arg == LP_ENEMYSP && ROW(LP_CHANCES, 4)->arg == CNR_SAVEP, "v3.109.0 OPT: Item Drops, World Items, Enemy Spawns first, then Preset, Save Preset");
 }
 
 // v3.75 Z: a grey row buzzes once per press (V-D1-N01 / D1-03): the page input calls the row every frame of a hold, so the buzz asks the
@@ -623,7 +639,7 @@ int main(void)
     for (moves = 1; moves >= 0; --moves) {
         TestTree(moves);
         TestRows(moves);
-        TestDyn(moves);  // v3.73
+        TestDyn(moves), TestBlueFirst(moves);  // v3.73
         TestGreyBuzz();  // v3.75 Z
         TestPlacement(moves);
         t[moves] = TestTitles(moves);
@@ -649,17 +665,17 @@ int main(void)
               "v3.68 C / v3.69 P1, P5 / v3.70 P5: the five sources are the last (Your Content, Log Detail, Movies, Your Cheats, Frame Pacing)");
     }
     {   // v3.69: Gameplay > Your Content is a folder (page 39) holding the switch, Your Cheats and Back; Display > Wide Screen (page 38)
-        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 7);  /* v3.77 BLUE377: Wide Screen after Renderer */  // v3.70 P5: row 6 (Frame Pacing is row 5)
+        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 0);  /* v3.109.0 OPT: Wide Screen is the first row */  // v3.70 P5: row 6 (Frame Pacing is row 5)
         CHECK(yc && yc->kind == OLK_FOLDER && yc->arg == LP_YCONTENT && !strcmp(yc->pn, "Custom Content"), "v3.69: Gameplay row 8 is the Your Content folder");
-        CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 1) == 3 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->kind == OLK_DYN && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->arg == 0 &&
-              OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->kind == OLK_DYN && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->arg == 1 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 2)->kind == OLK_BACK,  // v3.74 PACKS374
+        CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 1) == 3 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->kind == OLK_DYN && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->arg == 1 &&
+              OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->kind == OLK_DYN && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->arg == 0 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 2)->kind == OLK_BACK,  // v3.74 PACKS374
               "v3.69: Your Content: the switch, Your Cheats, (v3.73: packs 1-5, More Packs, Presets, Reload Now), Back (both layouts)");
         CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 0) == 3 && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER,
               "v3.69: StockMoves=0: Your Content is the folder after Randomizer");
         CHECK(ws && ws->kind == OLK_FOLDER && ws->arg == LP_WIDESCREEN && !strcmp(ws->pn, "Wide Screen") && OlRowCount(kOlPage[LP_DISPLAY].rows, 1) == 11,
-              "v3.69 / v3.70 P5: Display row 7 is the Wide Screen folder (Display 11 rows with Frame Pacing)");
-        CHECK(OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 5) && OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 5)->src == OLS_PACING &&
-              OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 4)->src == OLS_FPS, "v3.70 P5: Frame Pacing right under Frame Rate (StockMoves=1)");
+              "v3.69 / v3.70 P5: Display row 0 is the Wide Screen folder (Display 11 rows with Frame Pacing)");
+        CHECK(OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 8) && OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 8)->src == OLS_PACING &&
+              OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 7)->src == OLS_FPS, "v3.70 P5: Frame Pacing right under Frame Rate (StockMoves=1)");
         CHECK(OlRowCount(kOlPage[LP_WIDESCREEN].rows, 1) == 4 && OlRowCount(kOlPage[LP_WIDESCREEN].rows, 0) == 4 &&
               OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 0)->src == OLS_CUTVIEW && OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 1)->src == OLS_MOVIES &&
               OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 2)->src == OLS_CUTSIDES && OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 3)->kind == OLK_BACK,

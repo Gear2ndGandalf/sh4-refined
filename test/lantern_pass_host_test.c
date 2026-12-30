@@ -108,7 +108,7 @@ static HRESULT __stdcall DMakeBuf(void *d, UINT n, DWORD a, DWORD b, DWORD c, vo
 static HRESULT __stdcall ODesc(Obj *t, UINT l, FxSurfDesc8 *o) { (void)l; memset(o, 0, sizeof *o); o->fmt = 21, o->w = t->w, o->h = t->h; return 0; }
 static HRESULT __stdcall OLock(Obj *t, UINT l, void *o, const RECT *r, DWORD f) { struct { int pitch; void *bits; } *q = o; (void)l, (void)r, (void)f; q->pitch = (int)(4 * t->w), q->bits = t->mem; return 0; }
 static HRESULT __stdcall OUnlock(Obj *t, UINT l) { (void)t, (void)l; return 0; }
-static HRESULT __stdcall DsDesc(Obj *t, FxSurfDesc8 *o) { (void)t; memset(o, 0, sizeof *o); o->fmt = 75 /*D24S8*/; return 0; }
+static HRESULT __stdcall DsDesc(Obj *t, FxSurfDesc8 *o) { (void)t; memset(o, 0, sizeof *o); o->fmt = 75 /*D24S8*/, o->w = W, o->h = H; return 0; }
 static HRESULT __stdcall BLock(Obj *b, UINT o, UINT n, BYTE **p, DWORD f)
 {
     if (b->kind == 3) {
@@ -123,8 +123,27 @@ static HRESULT __stdcall BUnlock(Obj *b) { (void)b; return 0; }
 static HRESULT __stdcall DGetDs(void *d, void **o) { (void)d; *o = &g_dsObj, ++g_dsObj.ref; return 0; }
 static HRESULT __stdcall DGetRt(void *d, void **o) { (void)d; *o = &g_rtObj, ++g_rtObj.ref; return 0; }  // v3.91.3 SKY: the back buffer is the target
 static HRESULT __stdcall DGetBb(void *d, UINT i, int k, void **o) { (void)i, (void)k; return DGetRt(d, o); }
+// v3.109.0 WALLS: a second target with its own depth: the faint layer's picture. What the pixels are written to is swapped with it
+static Obj g_ds2Obj = { NULL, 1, 3 }, g_rt2Obj = { NULL, 1, 3 };
+static int g_onLayer, g_failRt;
+static float g_layCol[W * H][3], g_layZ[W * H];
+static BYTE g_laySt[W * H];
+static void Swap(void *a, void *b, size_t n) { BYTE *p = a, *q = b; while (n--) { const BYTE t = *p; *p++ = *q, *q++ = t; } }
+static HRESULT __stdcall DSetRt2(void *d, Obj *rt, Obj *ds)
+{
+    const int to = rt == &g_rt2Obj;
+    (void)d;
+    if (g_failRt && !--g_failRt) return E_FAIL;
+    CK(to ? ds == &g_ds2Obj : rt == &g_rtObj && ds == &g_dsObj, "a target with its own depth");
+    if (to != g_onLayer) Swap(g_col, g_layCol, sizeof g_layCol), Swap(g_z, g_layZ, sizeof g_layZ), Swap(g_st, g_laySt, sizeof g_laySt), g_onLayer = to;
+    S.vp.x = S.vp.y = 0, S.vp.w = W, S.vp.h = H;
+    return 0;
+}
+static HRESULT __stdcall DMakeDs(void *d, UINT w, UINT h, DWORD f, DWORD ms, Obj **o) { (void)d, (void)w, (void)h, (void)f, (void)ms; ++g_ds2Obj.ref, *o = &g_ds2Obj; return 0; }
+static HRESULT __stdcall OLevel(Obj *t, UINT l, Obj **o) { (void)t, (void)l; ++g_rt2Obj.ref, *o = &g_rt2Obj; return 0; }
 static HRESULT __stdcall DClear(void *d, DWORD n, const void *r, DWORD f, DWORD c, float z, DWORD s)
 {
+    if (f == 3 && g_onLayer) { int i; memset(g_col, 0, sizeof g_col); for (i = 0; i < W * H; ++i) g_z[i] = z; return 0; }
     (void)d, (void)n, (void)r, (void)c, (void)z;
     if (f == 1 && g_drkF.parts == 1) return 0;  // v3.91.3 SKY: the background before the first part (dark_sky_host_test.c); no picture's colour is kept here
     ++g_clears, Hash(36, f, s);
@@ -259,7 +278,7 @@ depth:
     if (S.rs[171] != 1 && S.rs[27]) Trap(700 + S.rs[171]);
     for (k = 0; k < 3; ++k) {
         const float fs = !S.rs[27] || S.rs[19] == 2 ? 1 : S.rs[19] == 5 ? src[3] : S.rs[19] == 6 ? 1 - src[3] : 0, fd = !S.rs[27] ? 0 : S.rs[20] == 2 ? 1 : S.rs[20] == 6 ? 1 - src[3] : S.rs[20] == 5 ? src[3] : 0, q = src[k] * fs + g_col[at][k] * fd;
-        g_col[at][k] = q > 1 ? 1 : q;
+        if (S.rs[168] >> k & 1) g_col[at][k] = q > 1 ? 1 : q;  // (v3.109.0 WALLS: the mask)
     }
 }
 static void Tri(const Vx *v)  // screen space (x, y the pixel centres at whole numbers), z
@@ -394,8 +413,9 @@ static void DevMake(void)
         if (i < 20) ds[i] = t;
     }
     VirtualProtect(g_thunk, sizeof g_thunk, PAGE_EXECUTE_READWRITE, (DWORD *)&i);
-    ds[2] = ORel, ds[8] = DsDesc, g_dsObj.vt = g_rtObj.vt = ds;
+    ds[2] = ORel, ds[8] = DsDesc, g_dsObj.vt = g_rtObj.vt = g_ds2Obj.vt = g_rt2Obj.vt = ds;
     g_vtO[1] = ORef, g_vtO[2] = ORel, g_vtO[11] = BLock, g_vtO[12] = BUnlock, g_vtO[14] = ODesc, g_vtO[16] = OLock, g_vtO[17] = OUnlock;
+    g_vtO[15] = OLevel, g_vt[26] = DMakeDs, g_vt[31] = DSetRt2;  // v3.109.0 WALLS
     g_vt[3] = DCoop, g_vt[20] = DMakeTex, g_vt[23] = g_vt[24] = DMakeBuf, g_vt[16] = DGetBb, g_vt[32] = DGetRt, g_vt[33] = DGetDs, g_vt[36] = DClear, g_vt[40] = DSetVp, g_vt[41] = DGetVp, g_vt[50] = DSetRs, g_vt[51] = DGetRs;
     g_vt[60] = DGetTex, g_vt[61] = DSetTex, g_vt[62] = DGetTs, g_vt[63] = DSetTs, g_vt[71] = DDip, g_vt[73] = DUp, g_vt[75] = DMakeVs, g_vt[76] = DSetVs, g_vt[77] = DGetVs, g_vt[78] = DDel;
     g_vt[79] = DVsc, g_vt[80] = DGetVsc, g_vt[83] = DSetStream, g_vt[84] = DGetStream, g_vt[85] = DSetIx, g_vt[86] = DGetIx, g_vt[87] = DMakePs, g_vt[88] = DSetPs, g_vt[89] = DGetPs, g_vt[90] = DDel, g_vt[91] = DPsc, g_vt[92] = DGetPsc;

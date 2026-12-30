@@ -236,8 +236,9 @@ static void TestRows(int kind)
     Start(kind), TtlInstall();
     CK(g_ttlMenuOn && SH4R_TitleWord() == 1, "both are in");
     ToMenu();
-    CK(g_txts == 8 && NameIs("Henry") && !strcmp(Enc((BYTE *)(ULONG_PTR)g_txt[3].id), "Play As") && Name()->y == TTL_Y(3), "six rows, Play As behind Load (%d texts)", g_txts);
-    CK(g_txt[0].id == 0xC6 && g_txt[2].id == 0xC8 && g_txt[6].id == 0xC9 && g_txt[7].id == 0x30 && g_txt[7].y == 0xDD + 132, "the others round it");
+    CK(g_txts == 6 && NameIs("Henry") && Name() == &g_txt[3] && Name()->y == TTL_Y(3), "six rows, the name alone behind Load (%d texts)", g_txts);  // v3.109.0: no "Play As:"
+    CK(fabsf(Name()->x + LabelW((BYTE *)(ULONG_PTR)Name()->id) * 0.5f - 256.0f) <= 1.0f, "the name stands in the middle, as the other rows (x %d)", Name()->x);
+    CK(g_txt[0].id == 0xC6 && g_txt[2].id == 0xC8 && g_txt[4].id == 0xC9 && g_txt[5].id == 0x30 && g_txt[5].y == 0xDD + 132, "the others round it");
     CK(!P.drew && WordN() == REFINED, "her word is out, ours is there (%d, %d pieces)", P.drew, WordN());
     CK(Cur() == 0 && !g_tris, "the first row, no arrows");
     Move(2, 1), Move(2, 2), Move(2, 3);
@@ -268,7 +269,7 @@ static void TestRows(int kind)
     In.dir = 8, Frame(), CK(P.saved + P.note == 4, "left / right do nothing there");
     Move(2, 2), Move(2, 0), Move(1, 2);
     In.right = 1, Frame(), Frame(), Frame(), Frame();
-    CK(g_txts == 8 && Cur() == 0 && NameIs("Henry"), "back: six rows again");
+    CK(g_txts == 6 && Cur() == 0 && NameIs("Henry"), "back: six rows again");
     // where each row leads, and where the cursor stands after it
     for (i = 0; i < 6; ++i) for (k = 0; k < 2; ++k) {
         if (i == 3) continue;
@@ -286,7 +287,7 @@ static void TestRows(int kind)
         else continue;
         ToMenu();
         CK(Cur() == (k ? 1 : i), "back from it: the cursor on row %d", Cur());
-        CK(g_txts == 8, "six rows after coming back (%d)", g_txts);
+        CK(g_txts == 6, "six rows after coming back (%d)", g_txts);
     }
 }
 static void TestGrey(int kind, int locked, int refused)
@@ -294,7 +295,7 @@ static void TestGrey(int kind, int locked, int refused)
     int i, r;
     Start(kind), P.on = P.want = 1, TtlInstall(), P.locked = locked, P.status = refused ? -1 : 0;
     ToMenu();
-    CK(NameIs("Eileen") && WordN() == REFINED_EILEEN && g_txts == 8 && Name()->col == 0x101010, "a grey row that says who plays");
+    CK(NameIs("Eileen") && WordN() == REFINED_EILEEN && g_txts == 6 && Name()->col == 0x101010, "a grey row that says who plays");
     Move(2, 1), Move(2, 2), Move(2, 4), Move(1, 2), Move(2, 4), Move(2, 5), Move(2, 0), Move(1, 5), Move(1, 4), Move(1, 2);
     In.down = 1, Frame(), Frame(), CK(Cur() == 4, "the wheel passes it"), In.up = 1, Frame(), Frame(), CK(Cur() == 2, "and back");
     for (i = 0; i < 20; ++i) In.mx = 300, In.my = (float)(TTL_Y(3) + 9 + i % 14), In.moved = 1, Frame(), CK(Cur() == 2 && !g_snds, "the mouse does not take it, and makes no noise");
@@ -323,7 +324,7 @@ static void TestPlaces(void)
     Start(HER_NEW), g_list.count = 3, TtlInstall(), CK(SH4R_TitleWord() == 0, "a call into her dll that she does not list");
     g_iniText = "[Interface]\nTitleWord=0\n";
     Start(HER_NEW), TtlInstall(), ToMenu();
-    CK(SH4R_TitleWord() == 0 && P.drew && !WordN() && g_txts == 8, "TitleWord=0: her own word, the row all the same (%d, %d)", P.drew, WordN());
+    CK(SH4R_TitleWord() == 0 && P.drew && !WordN() && g_txts == 6, "TitleWord=0: her own word, the row all the same (%d, %d)", P.drew, WordN());
     Move(2, 1), Move(2, 2), Move(2, 3), CK(g_tris == 4, "with its arrows");
     Start(HER_NONE), TtlInstall(), ToMenu(), CK(!WordN() && g_sprs == 1 && TtlCallee(0x52AAE7) == 0x52A560, "TitleWord=0 without her: nothing");
     g_iniText = "[Interface]\nTitlePlayAs=0\n";

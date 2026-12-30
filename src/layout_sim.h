@@ -300,6 +300,10 @@ typedef struct {
 static char g_olAboutDesc[160] = OLW_GAMEPLAY_ABOUT_D;
 
 static const OlRowDef kOlDisplay[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF_M(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: the folder holding Cut-scene View, Movies and Menu Sides (Display 10; StockMoves=0: on Sound, as Renderer)
+    OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
+    OLR(OLK_SCREEN, OLS_GAMMA, 0, 0, 0, "display", "Gamma"),
     OLV(OLS_RES, "display", "Resolution"),  // row 0 (R0: the exit scan's page 0 row 0 call carries Aspect Ratio / Display Mode / Monitor)
     OLV(OLS_ASPECT, "display", "Aspect Ratio"),
     OLV(OLS_DISPMODE, "display", "Display Mode"),
@@ -307,14 +311,17 @@ static const OlRowDef kOlDisplay[] = {
     OLV(OLS_FPS, "display", "Frame Rate"),
     OLV_M(OLS_PACING, "display", "Frame Pacing"),  // v3.70 P5 (Display 11; StockMoves=0: on Sound, as Renderer)
     OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.77 BLUE377: before the blue folders (one block: Wide Screen, Brightness, Gamma)  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
-    OLF_M(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: the folder holding Cut-scene View, Movies and Menu Sides (Display 10; StockMoves=0: on Sound, as Renderer)
-    OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
-    OLR(OLK_SCREEN, OLS_GAMMA, 0, 0, 0, "display", "Gamma"),
     OLV_S(OLS_SNDMODE, "sound", "Sound Mode"),  // interim (StockMoves=0): value-only, no Enter
     OLV_S(OLS_BGM, "sound", "Music Volume"),     // interim (StockMoves=0): still "BGM Volume" (the bar is drawn by label id 0x25)
     OLV_S(OLS_SE, "sound", "SFX Volume"),    // interim (StockMoves=0): still "SE Volume" (0x26)
     OL_EXIT, OL_END };
 static const OlRowDef kOlControls[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLR(OLK_SCREEN, OLS_BUTTONS, 0, 0, 0, "controls", "Buttons"),  // v3.77 BLUE377: with Camera and Room 302 as one blue block (was row 0)
+    OLF(LP_CAMERA, OLW_CONTROLS_CAMERA_L, OLW_CONTROLS_CAMERA_D, "controls", "Camera"),
+    OLF_S(LP_R302, OLW_CONTROLS_ROOM_302_L, 0, "controls", "Room 302"),  // (its line: room302.inc R3DescFolder, Playable Eileen's)
+    OLF_M(LP_R302, OLW_CONTROLS_ROOM_302_L, OLW_CONTROLS_ROOM_302_D, "controls", "Room 302"),  // v3.55 OL56: the plan's line (the folder
+                                                                                              // holds rows Playable Eileen never owns now)
     OLV(OLS_DEFSPEED, "controls", "Default Speed"),
     OLV(OLS_VIB, "controls", "Vibration"),
     OLV(OLS_OMNI, "controls", "Analog Movement"),
@@ -325,13 +332,10 @@ static const OlRowDef kOlControls[] = {
     OLR_M(OLK_VALUE, OLS_FOV, 0, OLW_CONTROLS_WORLD_FOV_L, 0, "controls", "World FOV"),  // v3.64 OL364
     OLR_M(OLK_VALUE, OLS_FOVFP, 0, OLW_CONTROLS_ROOM_302_FOV_L, 0, "controls", "Room 302 FOV"),  // v3.64 OL364
     OLV_M(OLS_MAPSC, "controls", "Map Shortcut"),  // v3.66 IN366: (StockMoves=0: on Camera, FALLBACK_RELIEF)  // v3.77 BLUE377: above the blue folders (was the last row)
-    OLR(OLK_SCREEN, OLS_BUTTONS, 0, 0, 0, "controls", "Buttons"),  // v3.77 BLUE377: with Camera and Room 302 as one blue block (was row 0)
-    OLF(LP_CAMERA, OLW_CONTROLS_CAMERA_L, OLW_CONTROLS_CAMERA_D, "controls", "Camera"),
-    OLF_S(LP_R302, OLW_CONTROLS_ROOM_302_L, 0, "controls", "Room 302"),  // (its line: room302.inc R3DescFolder, Playable Eileen's)
-    OLF_M(LP_R302, OLW_CONTROLS_ROOM_302_L, OLW_CONTROLS_ROOM_302_D, "controls", "Room 302"),  // v3.55 OL56: the plan's line (the folder
-                                                                                              // holds rows Playable Eileen never owns now)
     OL_EXIT, OL_END };
 static const OlRowDef kOlCamera[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF(LP_STEER, OLW_CAMERA_STEERING_L, OLW_CAMERA_STEERING_D, "camera", "Steering"),
     // v3.64 OL364: OA1-1's fallback (StockMoves=0: Room 302's three stock rows stay on Controls): both FOV rows here, together
     OLR_S(OLK_VALUE, OLS_FOV, 0, OLW_CONTROLS_WORLD_FOV_L, 0, "controls", "World FOV"),  // v3.64 OL364
     OLR_S(OLK_VALUE, OLS_FOVFP, 0, OLW_CONTROLS_ROOM_302_FOV_L, 0, "controls", "Room 302 FOV"),  // v3.64 OL364
@@ -342,7 +346,6 @@ static const OlRowDef kOlCamera[] = {
     OLC(OL_CAM_HEIGHT, OLW_CAMERA_HEIGHT_L, OLW_CAMERA_HEIGHT_D, "camera", "Height"),
     OLC(OL_CAM_TILT, OLW_CAMERA_TILT_DOWN_L, OLW_CAMERA_TILT_DOWN_D, "camera", "Tilt Down"),
     OLC(OL_CAM_FIXED, OLW_CAMERA_FIXED_ANGLES_L, OLW_CAMERA_FIXED_ANGLES_D, "camera", "Fixed Angles"),
-    OLF(LP_STEER, OLW_CAMERA_STEERING_L, OLW_CAMERA_STEERING_D, "camera", "Steering"),
     OL_BACK(OLW_BACK_CONTROLS), OL_END };
 static const OlRowDef kOlSteer[] = {
     OLC(OL_CAM_TURN, OLW_STEERING_TURN_SPEED_L, OLW_STEERING_TURN_SPEED_D, "steering", "Turn Speed"),
@@ -356,6 +359,9 @@ static const OlRowDef kOlSteer[] = {
     OLC(OL_CAM_MARGIN, OLW_STEERING_WALL_MARGIN_L, OLW_STEERING_WALL_MARGIN_D, "steering", "Wall Margin"),
     OL_BACK(OLW_BACK_CAMERA), OL_END };
 static const OlRowDef kOlR302[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF(LP_HBODY, OLW_ROOM302_HENRY_S_BODY_L, OLW_ROOM302_HENRY_S_BODY_D, "room302", "Henry's Body"),  // v3.62 HY362
+    OLF(LP_EBODY, OLW_ROOM302_EILEEN_S_BODY_L, OLW_ROOM302_EILEEN_S_BODY_D, "room302", "Eileen's Body"),  // v3.94.0 MENU
     // v3.64 OL364: Field of View moved to Controls as Room 302 FOV (OA1-1)
     OLV(OLS_R3_DOWN, "room302", "Look Down"),
     OLV(OLS_R3_UP, "room302", "Look Up"),
@@ -364,8 +370,6 @@ static const OlRowDef kOlR302[] = {
     OLV_M(OLS_HEADBOB, "room302", "Head Bob"),        // the stock Head Motion record (cfg+0x08)
     OLV_M(OLS_LEFTRIGHT, "room302", "Turn or Strafe"),  // the stock First Person Movement record (cfg+0x17)  // v3.57 OLP1
     OLV(OLS_R3_WALK, "room302", "Walk Speed"),
-    OLF(LP_HBODY, OLW_ROOM302_HENRY_S_BODY_L, OLW_ROOM302_HENRY_S_BODY_D, "room302", "Henry's Body"),  // v3.62 HY362
-    OLF(LP_EBODY, OLW_ROOM302_EILEEN_S_BODY_L, OLW_ROOM302_EILEEN_S_BODY_D, "room302", "Eileen's Body"),  // v3.94.0 MENU
     OL_BACK(OLW_BACK_CONTROLS), OL_END };
 static const OlRowDef kOlHBody[] = {  // v3.62 HY362: Room 302 > Henry's Body (hbody.inc's records on the Room 302 origin page)
     OLV(OLS_HB_BODY, "henrybody", "Show Body" /* v3.64 OL364: OA1-7 (was First Person Body) */), OLV(OLS_HB_HEAD, "henrybody", "Hide Head"),
@@ -382,6 +386,12 @@ static const OlRowDef kOlEBody[] = {  // v3.94.0 MENU: Room 302 > Eileen's Body 
     OLV(OLS_EB_PAD, "eileenbody", "Analog Walk"),  // v3.98.0 MOVE
     OL_BACK(OLW_BACK_ROOM_302), OL_END };
 static const OlRowDef kOlInterface[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF(LP_HUD, OLW_INTERFACE_HUD_L, OLW_INTERFACE_HUD_D, "interface", "HUD"),  // v3.86 U6: a folder in the place of Health Bars > and Curse Meter (Interface 9 / 10 rows)
+    OLF_M(LP_SUBT, OLW_INTERFACE_SUBTITLES_L, OLW_INTERFACE_SUBTITLES_D, "interface", "Subtitles"),  // v3.55 OL56 (R5, Q2): a pure folder  // v3.64 OL364: OA1-5
+    { OLK_COMBO, OLS_SUBTITLES, LP_SUBT, 0, 0, "interface", "Subtitles", "subtitles", "Subtitles", OLM_STOCK },  // the combo row (StockMoves=0)  // v3.64 OL364: OA1-5
+    OLF_M(LP_MENUS, OLW_INTERFACE_PAUSE_MENU_L, OLW_INTERFACE_PAUSE_MENU_D, "interface", "Pause Menu"),  // v3.55 OL56: Pause Menu again
+    OLF_S(LP_MENUS, OLW_MENUS_L, OLW_MENUS_D, "interface", "Pause Menu"),  // PLAN section 4's fallback (StockMoves=0): renamed Menus
     OLV(OLS_LANG, "interface", "Language"),
     OLV(OLS_MENUWORDS, "interface", "Menu Words"),  // v3.95.0 LOAD
     // v3.64 OL364: Subtitles moved down to the folders (OA1-5, L1: a page's folder rows together, after its value rows)
@@ -390,14 +400,9 @@ static const OlRowDef kOlInterface[] = {
     OLR_S(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_SWITCH_D, "grain", "Film Grain"),  // interim (StockMoves=0): a plain switch (stock input)
     OLR_S(OLK_VALUE, OLS_SHADOW_SW, 0, 0, OLW_SHADOWS_SWITCH_D, "shadows", "Shadows"),  // interim (StockMoves=0)
     OLV_S(OLS_BLOOD, "gameplay", "Blood Colour"),  // interim (StockMoves=0)
-    OLF(LP_HUD, OLW_INTERFACE_HUD_L, OLW_INTERFACE_HUD_D, "interface", "HUD"),  // v3.86 U6: a folder in the place of Health Bars > and Curse Meter (Interface 9 / 10 rows)
     // v3.63.3 HW3633: HUD Width hidden (Interface back to 10)
     OLV_M(OLS_MENUFONT, "interface", "Menu Font"),  // v3.55 OL56: back on Interface (R5 freed its rows)
     OLV_M(OLS_STARTUP, "interface", "Start-Up"),
-    OLF_M(LP_SUBT, OLW_INTERFACE_SUBTITLES_L, OLW_INTERFACE_SUBTITLES_D, "interface", "Subtitles"),  // v3.55 OL56 (R5, Q2): a pure folder  // v3.64 OL364: OA1-5
-    { OLK_COMBO, OLS_SUBTITLES, LP_SUBT, 0, 0, "interface", "Subtitles", "subtitles", "Subtitles", OLM_STOCK },  // the combo row (StockMoves=0)  // v3.64 OL364: OA1-5
-    OLF_M(LP_MENUS, OLW_INTERFACE_PAUSE_MENU_L, OLW_INTERFACE_PAUSE_MENU_D, "interface", "Pause Menu"),  // v3.55 OL56: Pause Menu again
-    OLF_S(LP_MENUS, OLW_MENUS_L, OLW_MENUS_D, "interface", "Pause Menu"),  // PLAN section 4's fallback (StockMoves=0): renamed Menus
     OL_EXIT, OL_END };
 static const OlRowDef kOlSubt[] = {
     OLV_M(OLS_SUBTITLES, "subtitles", "Subtitles"),  // v3.55 OL56 (R5): the stock switch (cfg+0x12), the stock input 0x524AF0
@@ -410,16 +415,17 @@ static const OlRowDef kOlHealthBars[] = {  // v3.83 HB: HUD > Health Bars (page 
     OLV(OLS_HBPLACE, "healthbars", "Placement"),    // [Gameplay] HealthBarPlacement (grey while Health Bars is Off)
     OL_BACK(OLW_BACK_HUD), OL_END };
 static const OlRowDef kOlHud[] = {  // v3.86 U6: Interface > HUD (page id 27; hudset.inc; Curse Meter: hudbars.inc)
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF(LP_HUDCOL, OLW_HUD_COLOURS_L, OLW_HUD_COLOURS_D, "hud", "Colours"),
+    OLF(LP_HEALTHBARS, OLW_HUD_HEALTH_BARS_L, OLW_HUD_HEALTH_BARS_D, "hud", "Health Bars"),
     OLV(OLS_HUDLOOK, "hud", "HUD Look"),  // v3.91 LOOK
     OLV(OLS_HUDSTYLE, "hud", "HUD Style"),
-    OLF(LP_HUDCOL, OLW_HUD_COLOURS_L, OLW_HUD_COLOURS_D, "hud", "Colours"),
     OLV(OLS_HUDSIZE, "hud", "Size"),            // these four are grey with HUD Style Stock
     OLV(OLS_HUDOPAC, "hud", "Opacity"),
     OLV(OLS_HUDCHARGE, "hud", "Charge Ring"),
     OLV(OLS_HUDREGEN, "hud", "Regen Effect"),
     OLV(OLS_CURSE, "hud", "Curse Meter"),       // was Interface > Curse Meter
     OLV(OLS_HUDEYE, "hud", "Examine Icon"),
-    OLF(LP_HEALTHBARS, OLW_HUD_HEALTH_BARS_L, OLW_HUD_HEALTH_BARS_D, "hud", "Health Bars"),
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
 static const OlRowDef kOlHudCol[] = {  // v3.86 U6: HUD > Colours (page id 28)
     OLV(OLS_HUDCOLOUR, "hudcolours", "Health"),  // these three are grey with HUD Style Stock; the word is drawn in its colour
@@ -438,6 +444,8 @@ static const OlRowDef kOlMenus[] = {
     // v3.63.3 HW3633: HUD Width hidden (Menus back to 10 with StockMoves=0)
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
 static const OlRowDef kOlSound[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF_S(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display: Renderer, Wide Screen)  // v3.62 WS362 / v3.61 WS361: was the Cut-scene View and Menu Sides rows
     OLV_M(OLS_SNDMODE, "sound", "Sound Mode"),  // v3.55 OL56 (R5): the stock Sound record (SndRowIn, cfg+0x0C), value-only
     OLV(OLS_WIDTH, "sound", "Stereo Width"),  // v3.64 OL364: OA1-6 under Sound Mode (it greys with Mono; a live page's order is free: the stock records keep their origin row)
     OLR_M(OLK_VALUE, OLS_BGM, 0, OLW_SOUND_MUSIC_VOLUME_L, 0, "sound", "Music Volume"),      // the stock BGM Volume record: its bar
@@ -448,16 +456,16 @@ static const OlRowDef kOlSound[] = {
     OLV(OLS_SNDDEV, "sound", "Audio Device"),  // v3.60 SD360: Default / the output devices (sndfollow.inc SdvIn)
     OLV_S(OLS_RENDERER, "display", "Renderer"),  // v3.58 PV358: interim (StockMoves=0): PLAN section 4's Display fallback (the sound
                                                  // rows stay: 12 -> 11); Effects holds 11 of its own now, so Renderer comes here (was Effects)
-    OLF_S(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display: Renderer, Wide Screen)  // v3.62 WS362 / v3.61 WS361: was the Cut-scene View and Menu Sides rows
     OLV_S(OLS_PACING, "display", "Frame Pacing"),  // v3.70 P5: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display)
     OL_EXIT, OL_END };
 static const OlRowDef kOlEffects[] = {  // v3.80 L0 (LAYOUT_380 section 5): Toggle Vision under Filter Strength; Cutscene Filter and Preview moved to Setup
-    OLV(OLS_FILTER, "effects", "Filter"), OLV(OLS_FSTR, "effects", "Filter Strength"), OLV(OLS_SPKEY, "effects", "Toggle Vision"),
-    OLV(OLS_BLOOM, "effects", "Bloom"), OLV(OLS_GRADE, "effects", "Colour Grade"), OLV(OLS_LENS, "effects", "Otherworld Lens"),
+    // v3.109.0 OPT: the page's blue rows first, in their old order
     OLF(LP_GRAIN, OLW_EFFECTS_FILM_GRAIN_L, OLW_EFFECTS_FILM_GRAIN_D, "effects", "Film Grain"),  // v3.64 OL364: was row 0
     OLF(LP_DOF, OLW_EFFECTS_DEPTH_OF_FIELD_L, OLW_EFFECTS_DEPTH_OF_FIELD_D, "effects", "Depth of Field"),  // v3.58 PV358
     OLF(LP_SHADOWS, OLW_EFFECTS_SHADOWS_L, OLW_EFFECTS_SHADOWS_D, "effects", "Shadows"),
     OLF(LP_FXSETUP, OLW_EFFECTS_ENVIRONMENT_L, OLW_EFFECTS_ENVIRONMENT_D, "effects", "Environment"),  // v3.80 L0; v3.83 EN: renamed (was Setup)
+    OLV(OLS_FILTER, "effects", "Filter"), OLV(OLS_FSTR, "effects", "Filter Strength"), OLV(OLS_SPKEY, "effects", "Toggle Vision"),
+    OLV(OLS_BLOOM, "effects", "Bloom"), OLV(OLS_GRADE, "effects", "Colour Grade"), OLV(OLS_LENS, "effects", "Otherworld Lens"),
     OL_EXIT, OL_END };
 static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the records stay on their origin pages)
     OLF(LP_FOG, OLW_SETUP_FOG_L, OLW_SETUP_FOG_D, "setup", "Fog"),  // v3.84 PAGE: the five fog rows (v3.83 EN) moved to the Fog page (id 24); this folder is first
@@ -507,7 +515,8 @@ static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page
     // v3.74 PACKS374 (staging/v374/PACKS374_SPEC.md): Packs (dynamic slot 0: Off / each pack, packrows.inc PkPacksInput) and
     // Cheats (slot 1: drawn blue as a folder, opens page 43 bound to the active pack). Gone: Your Content, Your Cheats, the
     // pack rows, More Packs, Presets, Reload Now
-    OLDYN(0, "ycontent", "Packs"), OLDYN(1, "ycontent", "Cheats"),
+    // v3.109.0 OPT: Cheats (blue) first, as on every page; while it is grey (no pack chosen) the page opens on Packs (sh4windowmod.c SubScreen)
+    OLDYN(1, "ycontent", "Cheats"), OLDYN(0, "ycontent", "Packs"),
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 // v3.74 PACKS374: pages 40, 41, 42 and 44 are UNUSED (their ids stay so no other page is renumbered): no row opens them
 // (OlUnusedPage), each holds only its Back row
@@ -522,9 +531,11 @@ static const OlRowDef kOlPresetsMore[] = { OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlPack[] = { OL_PACK_ROWS("pack"), OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
 static const OlRowDef kOlPackMore[] = { OL_BACK(OLW_BACK_MORE_PACKS), OL_END };
 static const OlRowDef kOlPlayer[] = {
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLDYN(34, "player", "Eileen"),  // only with Playable Eileen (peopt.inc)
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
     OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"),
-    OLDYN(21, "player", "Play As"), OLDYN(22, "player", "Companion"), OLDYN(34, "player", "Eileen"), OLDYN(23, "player", "Skip Scenes"), OLDYN(24, "player", "Skip Movies"),  // v3.97.0 OPTIONS: only with Playable Eileen (peopt.inc)
+    OLDYN(21, "player", "Play As"), OLDYN(22, "player", "Companion"), OLDYN(23, "player", "Skip Scenes"), OLDYN(24, "player", "Skip Movies"),  // v3.97.0 OPTIONS: only with Playable Eileen (peopt.inc)
     OLDYN(25, "player", "Skip Peepholes"),
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlCombat[] = {
@@ -547,12 +558,13 @@ static const OlRowDef kOlPowers[] = {
     OLV(OLS_ECHON, "powers", "Echo Count"), OLV(OLS_GT, "powers", "Ghost Teleport"),  // v3.80 L0: - the Spirit Key folder (Effects > Toggle Vision, Setup)
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlRando[] = {  // v3.56 RI356: no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
+    // v3.109.0 OPT: the page's blue rows first, in their old order
+    OLF(LP_CHANCES, OLW_RANDO_CHANCES_L, OLW_RANDO_CHANCES_D, "rando", "Chances"),  // v3.78 CH378: the third blue folder
     // v3.106.0 CHP: One Weapon Mode and Weapon Limits went to Chances (9 rows)
     OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_R302, "rando", "Include Room"),
     OLV(OLS_RZ_MON, "rando", "Enemies"), OLV(OLS_RZ_GHOSTS, "rando", "Spawn Site"), OLV(OLS_RZ_OUTFIT, "rando", "Eileen Outfit"),
     OLV(OLS_RZ_PERVISIT, "rando", "Reroll"),  // v3.57 OLP1: the plan's name (was Reroll Visits)
     OLV(OLS_RZ_MUSIC, "rando", "Random Music"), OLV(OLS_RZ_SOUNDS, "rando", "Random Sounds"),  // v3.106.0 SFX: the floating menu's settings
-    OLF(LP_CHANCES, OLW_RANDO_CHANCES_L, OLW_RANDO_CHANCES_D, "rando", "Chances"),  // v3.78 CH378: the third blue folder
     OLA(OLS_RZ_ROLLNOW, OLW_RANDO_ROLL_NOW_L, OLW_RANDO_ROLL_NOW_D, "rando", "Roll Now"),  // v3.65 RZ365A
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 // v3.80 L0: the 15 unused ids (22, 24 .. 37): a Back row only, like pages 40, 41, 42 and 44 (OlUnusedPage); layout.inc builds no page for a folder with Back alone
@@ -561,11 +573,12 @@ static const OlRowDef kOlUnused[] = { OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 // v3.106.0 CHP: Randomizer > Chances (45) and its three pages: Item Drops (46), World Items (47), Enemy Spawns (49)
 #define OLCH(arg, label, desc, pp, pn) OLR(OLK_CHANCE, OLS_NONE, arg, label, desc, pp, pn)
 static const OlRowDef kOlChances[] = {
-    OLCH(CNR_PRESET, OLW_CHANCES_PRESET_L, OLW_CHANCES_PRESET_D, "chances", "Preset"),
-    OLCH(CNR_SAVEP, OLW_CHANCES_SAVE_PRESET_L, OLW_CHANCES_SAVE_PRESET_D, "chances", "Save Preset"),  // v3.103.0 CH
+    // v3.109.0 OPT: the page's blue rows first, in their old order
     OLF(LP_DROPS, OLW_CHANCES_ITEM_DROPS_L, OLW_CHANCES_ITEM_DROPS_D, "chances", "Item Drops"),
     OLF(LP_ITEMSP, OLW_CHANCES_WORLD_ITEMS_L, OLW_CHANCES_WORLD_ITEMS_D, "chances", "World Items"),
     OLF(LP_ENEMYSP, OLW_CHANCES_ENEMY_SPAWNS_L, OLW_CHANCES_ENEMY_SPAWNS_D, "chances", "Enemy Spawns"),
+    OLCH(CNR_PRESET, OLW_CHANCES_PRESET_L, OLW_CHANCES_PRESET_D, "chances", "Preset"),
+    OLCH(CNR_SAVEP, OLW_CHANCES_SAVE_PRESET_L, OLW_CHANCES_SAVE_PRESET_D, "chances", "Save Preset"),  // v3.103.0 CH
     OLV(OLS_RZ_ONEWPN_I, "chances", "One Weapon Mode"), OLV(OLS_RZ_LIMITS_I, "chances", "Weapon Limits"),  // (from the Randomizer page)
     OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
 static const OlRowDef kOlDrops[] = {
@@ -742,6 +755,7 @@ static int OlParent(int lp, int moves)
 {
     return lp >= 0 && lp < LP_MAX ? (!moves && kOlPage[lp].parentStock ? kOlPage[lp].parentStock : kOlPage[lp].parent) : -1;
 }
+// v3.109.0 OPT: on every Options page the blue rows (OlBlueKind, and Player's dynamic folder Eileen) stand first, in one block; one stays: Custom Content > Cheats, under its Packs row
 static int OlBlueKind(int kind) { return kind == OLK_SCREEN || kind == OLK_COMBO || kind == OLK_FOLDER; }  // drawn blue
 static int OlOpensKind(int kind) { return kind == OLK_COMBO || kind == OLK_FOLDER; }  // Enter opens page arg
 // the top page of lp (walks the tree; -1 = none within 4 levels)
