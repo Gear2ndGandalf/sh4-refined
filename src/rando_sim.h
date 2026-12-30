@@ -559,9 +559,13 @@ typedef struct { const unsigned char *base; unsigned lo, hi; } RzWin;
 #define RZ_DATA_LO 0x00618000u    // the pickup scripts / records (0x618C60..), the item tables 0x62D5E0 / 0x62DD18
 #define RZ_SCRIPT_LO 0x0065540Cu  // the room scripts' object (data_map: 0x0065540C .. 0x00694B78)
 #define RZ_SCRIPT_HI 0x00694B78u
+// v3.110.0 EDITOR E1: a pack's list may have changed an enemy's or a pickup's word (places.inc PlcWas): the scans read the game's own
+// number there, so a world is still known as the stock one. NULL = no pack
+static int (*g_rzWas)(unsigned va, unsigned *v);
 static int RzRd(const RzWin *w, unsigned va, unsigned *out)
 {
     if (va < w->lo || va > w->hi - 4u || (va & 3u)) return 0;
+    if (g_rzWas && va >= RZ_SCRIPT_LO && g_rzWas(va, out)) return 1;
     memcpy(out, w->base + (va - w->lo), 4);
     return 1;
 }
@@ -746,7 +750,10 @@ static int g_rzScanHers;  // v3.105.0 EILEEN WPN: 1 = RzScanRoom also records he
 // v3.69 P4: RZK_KEYED = a weapon spot with a story key (Weapon Limits Off only)
 static int g_rzScanKeyed;  // v3.69 P4: 1 = RzScanRoom also records the keyed spots (after the others in s[], in nKeyed); 0 = the stock scan
 // va = the item word; recVa / rec = the record word and its stock value (weapon spots; 0 for plain)
-typedef struct { unsigned va, recVa, rec; unsigned short room, n, taken; unsigned char item, kind; } RzSlot;
+// v3.110.0 EDITOR E1: held (randomizer.inc RzHeldMarks, before each plan): RZ_HELD_ITEM = a pack chose its item: out of the draw;
+// RZ_HELD_ANY = a pack holds any number of it: nothing promised lies there
+enum { RZ_HELD_ITEM = 1, RZ_HELD_ANY = 2 };
+typedef struct { unsigned va, recVa, rec; unsigned short room, n, taken; unsigned char item, kind, held; } RzSlot;
 typedef struct {
     int n, nPlain, nWeapon, nKeyed, overflow, kind4, rooms, bad;  // bad: a read outside the window, a room >= 256, the guard
     unsigned roomStart[RZ_ROOMS];         // gRoomScripts' value for the room (0 = none): the word after its tag 0
@@ -1132,6 +1139,7 @@ static int RzModeRefillSlot(int gameMode, int stage, const RzSlot *s)
 static int RzInPool(const RzPlanIn *in, int stage, const RzSlot *s)
 {
     if (in->mode == RZI_OFF || RzOneChoiceSlot(in->gameMode, stage, s)) return 0;
+    if (s->held & RZ_HELD_ITEM) return 0;  // v3.110.0 EDITOR E1
     if (RzModeRefillSlot(in->gameMode, stage, s)) return 0;  // v3.65 FIX1 R1
     if (s->kind == RZK_KEYED)  // v3.69 P4: Off only; the bathroom's pipe also needs game mode 0 / 2 and the flag clear
         return in->limitsOff && in->wt != NULL && !in->weaponsOut && (!RzIsBathSlot(stage, s) || (in->gameMode != 1 && in->pipeClear));

@@ -157,6 +157,7 @@ static void RzPlanHers(const RzPlanIn *in, int stage, int visit, const RzScan *v
     {
         unsigned char res[RZ_VMAX];
         memcpy(res, no, sizeof res);
+        for (i = 0; i < v->n && i < RZ_VMAX; ++i) res[i] |= v->s[i].held;  // v3.110.0 EDITOR E1: a pack holds it (it may lie out of reach): no promise there
         for (k = 0; k < WT_N_HERS; ++k) {
             due[k] = world >= 0 && !RzhOwnObject(k, stage, visit) && (in->mode == RZP_WORLD ? RzhStageOf(k, stage) : world >= home[k]);
             prim[k] = due[k] ? RzhLeast(in->seed, stage, visit, k, v, ord, m, res) : -1;
@@ -179,7 +180,7 @@ static void RzPlanHers(const RzPlanIn *in, int stage, int visit, const RzScan *v
             }
             if (i < 0) how = RZH_SPARE, i = RzhLeast(in->seed, stage, visit, k, v, ord, m, res);
             if (i < 0) {  // (the last way: a slot kept for one she has)
-                for (a = 0; a < v->n && a < RZ_VMAX; ++a) r2[a] = (unsigned char)(no[a] | gone[a]);
+                for (a = 0; a < v->n && a < RZ_VMAX; ++a) r2[a] = (unsigned char)(no[a] | gone[a] | v->s[a].held);  // v3.110.0 EDITOR E1: + held
                 for (a = 0; a < WT_N_HERS; ++a)
                     if (a != k && prim[a] >= 0 && (show >> a & 1u) && st->hersSlot[a] < 0) r2[prim[a]] = 1;
                 i = RzhLeast(in->seed, stage, visit, k, v, ord, m, r2);

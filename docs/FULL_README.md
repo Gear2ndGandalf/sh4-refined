@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.109.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.110.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.109.0 dll except for its time stamps.
+>   v3.110.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0).** Low Mist and See Through Walls mended, Options tidied; see "Details for v3.109.0" below. v3.108.0: the row Companion for Playable Eileen v1.55.0 or later; see "Details for v3.108.0" below. v3.107.0: the randomizer's presets in the floating menu; see "Details for v3.107.0" below. v3.106.0: New Chances pages with pictures and pie charts, Random Music repaired, Random Sounds; see "Details for v3.106.0" below. v3.105.0: Eileen's own weapons in the item randomizer, and content packs can move things in the rooms; see "Details for v3.105.0" below. v3.104.0: Play As: act as an enemy or another person from the floating menu; see "Details for v3.104.0" below. v3.103.0: Items grouped by rarity, five presets of your own, Henry or Eileen on the title menu, and a still 4K picture behind the Options; see "Details for v3.103.0" below. v3.102.0: All cheats work with Playable Eileen, the lantern lights dark walls without flickering shadows, Voice Volume rules cutscenes, and one installer for both mods; see "Details for v3.102.0" below. v3.101.1: Cutscenes are never darker than Low, so they are no longer black with Darkness at Pitch Black; see "Details for v3.101.1" below. v3.101.0: HD textures leave about 500 MB more memory free in Room 302 with dgVoodoo2 when `[Textures] Pool=1` is set, and pictures load smaller instead of risking a crash when memory runs short; see "Details for v3.101.0" below. v3.100.1: Files the game keeps in memory are no longer damaged when it moves them (black spikes or bars on characters, broken bits of a room), and an enemy is no longer mistaken for Cynthia after the Subway World; see "Details for v3.100.1" below. v3.100.0: Henry can reach for doors and things in Room 302 (new row Henry's Hand, off by default), and the depth of field has a Focus Radius choice; see "Details for v3.100.0" below. v3.99.0: Lens Effects work with anti-aliasing, your shadow stays on floors the game marks as shade, the volume bars follow a held mouse button, and Load Game is silent until the room starts; see "Details for v3.99.0" below. v3.98.0: with Playable Eileen v1.45.0 or newer, Eileen's reaching hand and her walk in Room 302 run in SH4 Refined and feel as before, with four new rows on the page Eileen's Body; see "Details for v3.98.0" below. v3.97.0: with Playable Eileen v1.45.0 or newer, all her settings stand in SH4 Refined's own menus: the floating menu's Eileen tab, and Options > Gameplay > Player; see "Details for v3.97.0" below. v3.96.0: Camera Feel in Eileen's first-person view of Room 302 is the same at every frame rate; without Playable Eileen, Henry steps in his ready stance at 60, 120 and 180 fps too when Lock-On Walk is Off, and a dodge goes to the side you push; see "Details for v3.96.0" below. v3.95.1: repairs after the play of v3.94.0 and v3.95.0: the Lantern hangs before you, so that your face is lit, and its own shadows have slightly soft edges; your shadow no longer vanishes between two lamps; Low Mist leaves no black strips beside walls and stays on its floor; See Through Walls opens the living red walls of the Subway World too; see "Details for v3.95.1" below. v3.95.0: SH4 Refined's own menu words can be translated: Interface > Menu Words offers English and every installed pack with a translation, beside any art pack; a list of every text for translators ships beside the custom content guide; see "Details for v3.95.0" below. v3.94.0: Eileen's own body when you look down in Room 302 (needs a coming Playable Eileen; nothing changes with the versions out today), with its page Eileen's Body; Voice Volume also lowers the talks in the rooms, Eileen's lines on the way, the clean radio pieces, the cassette and the whispers; see "Details for v3.94.0" below. v3.93.1: repairs after the first play of v3.93.0: you are no longer black beside your own Lantern, which is held further out; people and doors in cutscenes are lit; Low Mist is seen from below, lies on real floors only and hides the end of the water; the faint wall of See Through Walls appears with dgVoodoo2; Lens Strength reads Low, Medium, High; see "Details for v3.93.1" below. v3.93.0: A Lens Effect, something on the glass in front of you: Rain (it was a Grain Type before), Frost that creeps in and draws back while you run, Breath that fogs a corner, or Cracks that grow as your health drops (Options > Effects > Film Grain, off by default); see "Details for v3.93.0" below. v3.91.3: You are no longer black from behind in Pitch Black with the Lantern on, far things no longer stand out against the black sky, a wall that hides you stays there very faint, shadows change softly from one lamp to the next, and the Lantern can have a light of its own that walls stop (experimental, off by default: [ScreenEffects] LanternPass); see "Details for v3.91.3" below. v3.91.2: Low Mist lies on the floors of the world, our fogs hide its edge, See Through Walls takes whole objects, the Lantern reaches farther and burns in cutscenes, the floating menu opens over game text; see "Details for v3.91.2" below. v3.91.1: Repairs to See Through Walls, the Lantern and the fog; see "Details for v3.91.1" below. v3.91.0: a true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.110.0 (new, not yet tested in game; the last tested version is v3.101.0).** Packs may change enemies, pickups and doors; see "Details for v3.110.0" below. v3.109.0: Low Mist and See Through Walls mended, Options tidied; see "Details for v3.109.0" below. v3.108.0: the row Companion for Playable Eileen v1.55.0 or later; see "Details for v3.108.0" below. v3.107.0: the randomizer's presets in the floating menu; see "Details for v3.107.0" below. v3.106.0: New Chances pages with pictures and pie charts, Random Music repaired, Random Sounds; see "Details for v3.106.0" below. v3.105.0: Eileen's own weapons in the item randomizer, and content packs can move things in the rooms; see "Details for v3.105.0" below. v3.104.0: Play As: act as an enemy or another person from the floating menu; see "Details for v3.104.0" below. v3.103.0: Items grouped by rarity, five presets of your own, Henry or Eileen on the title menu, and a still 4K picture behind the Options; see "Details for v3.103.0" below. v3.102.0: All cheats work with Playable Eileen, the lantern lights dark walls without flickering shadows, Voice Volume rules cutscenes, and one installer for both mods; see "Details for v3.102.0" below. v3.101.1: Cutscenes are never darker than Low, so they are no longer black with Darkness at Pitch Black; see "Details for v3.101.1" below. v3.101.0: HD textures leave about 500 MB more memory free in Room 302 with dgVoodoo2 when `[Textures] Pool=1` is set, and pictures load smaller instead of risking a crash when memory runs short; see "Details for v3.101.0" below. v3.100.1: Files the game keeps in memory are no longer damaged when it moves them (black spikes or bars on characters, broken bits of a room), and an enemy is no longer mistaken for Cynthia after the Subway World; see "Details for v3.100.1" below. v3.100.0: Henry can reach for doors and things in Room 302 (new row Henry's Hand, off by default), and the depth of field has a Focus Radius choice; see "Details for v3.100.0" below. v3.99.0: Lens Effects work with anti-aliasing, your shadow stays on floors the game marks as shade, the volume bars follow a held mouse button, and Load Game is silent until the room starts; see "Details for v3.99.0" below. v3.98.0: with Playable Eileen v1.45.0 or newer, Eileen's reaching hand and her walk in Room 302 run in SH4 Refined and feel as before, with four new rows on the page Eileen's Body; see "Details for v3.98.0" below. v3.97.0: with Playable Eileen v1.45.0 or newer, all her settings stand in SH4 Refined's own menus: the floating menu's Eileen tab, and Options > Gameplay > Player; see "Details for v3.97.0" below. v3.96.0: Camera Feel in Eileen's first-person view of Room 302 is the same at every frame rate; without Playable Eileen, Henry steps in his ready stance at 60, 120 and 180 fps too when Lock-On Walk is Off, and a dodge goes to the side you push; see "Details for v3.96.0" below. v3.95.1: repairs after the play of v3.94.0 and v3.95.0: the Lantern hangs before you, so that your face is lit, and its own shadows have slightly soft edges; your shadow no longer vanishes between two lamps; Low Mist leaves no black strips beside walls and stays on its floor; See Through Walls opens the living red walls of the Subway World too; see "Details for v3.95.1" below. v3.95.0: SH4 Refined's own menu words can be translated: Interface > Menu Words offers English and every installed pack with a translation, beside any art pack; a list of every text for translators ships beside the custom content guide; see "Details for v3.95.0" below. v3.94.0: Eileen's own body when you look down in Room 302 (needs a coming Playable Eileen; nothing changes with the versions out today), with its page Eileen's Body; Voice Volume also lowers the talks in the rooms, Eileen's lines on the way, the clean radio pieces, the cassette and the whispers; see "Details for v3.94.0" below. v3.93.1: repairs after the first play of v3.93.0: you are no longer black beside your own Lantern, which is held further out; people and doors in cutscenes are lit; Low Mist is seen from below, lies on real floors only and hides the end of the water; the faint wall of See Through Walls appears with dgVoodoo2; Lens Strength reads Low, Medium, High; see "Details for v3.93.1" below. v3.93.0: A Lens Effect, something on the glass in front of you: Rain (it was a Grain Type before), Frost that creeps in and draws back while you run, Breath that fogs a corner, or Cracks that grow as your health drops (Options > Effects > Film Grain, off by default); see "Details for v3.93.0" below. v3.91.3: You are no longer black from behind in Pitch Black with the Lantern on, far things no longer stand out against the black sky, a wall that hides you stays there very faint, shadows change softly from one lamp to the next, and the Lantern can have a light of its own that walls stop (experimental, off by default: [ScreenEffects] LanternPass); see "Details for v3.91.3" below. v3.91.2: Low Mist lies on the floors of the world, our fogs hide its edge, See Through Walls takes whole objects, the Lantern reaches farther and burns in cutscenes, the floating menu opens over game text; see "Details for v3.91.2" below. v3.91.1: Repairs to See Through Walls, the Lantern and the fog; see "Details for v3.91.1" below. v3.91.0: a true Darkness, a floating menu with 13 tabs and more rows, 13 new cheats and a HUD Look row; see "Details for v3.91.0" below. v3.90.0: repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1659,7 +1659,13 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
-## Details for v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## Details for v3.110.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+- **Packs can do more than move things.** The place list of a content pack may now also: take an enemy out of a room (not one that the story may wait for), change what an ordinary pickup holds, change the health, speed and damage of a kind of enemy, and lock a door for good or open one that was locked. This is the ground for the editor that will come into the game itself.
+- A file with anything else in it is still refused as a whole, and the log says which line and why. With the pack off, everything is as before. A pack can lock a door that you need: Travel in the floating menu gets you out. See "Place lists" in the README.
+- The Randomizer works beside such packs: what a pack took out or chose is left alone. Supply Drops looks at the changed health and damage.
+
+## Details for v3.109.0 (released 2026-12-30; not yet tested in game)
 
 **Low Mist**
 - In the Forest World it follows the ground: it climbs the hills instead of ending in a level line, and no longer hangs in the air above trees and rocks.
@@ -5935,7 +5941,7 @@ SH4Refined\custom\
   Perfect End Strange Memos\         a pack = any other folder, with the same kind folders inside
     pack.txt                         optional: name=, author=, version=, url=, description= (logged)
     widescreen\5b12cc95feadefc9.dds
-    places\my rooms.patch.txt        optional (v3.105.0): moves enemies and things of the rooms, see "Place lists"
+    places\my rooms.patch.txt        optional (v3.105.0): moves enemies and things of the rooms (v3.110.0: and more), see "Place lists"
   _Old Experiments\                  a folder starting with "_" is off
 ```
 For each picture on its own: your loose files, then the packs in `load_order.txt` order, then the other packs A..Z, then
@@ -5976,13 +5982,93 @@ new places and turns to enemies, items and other things that a room holds.
 - **To use one:** put the file into the pack's folder `places`, choose the pack in Options > Gameplay > Custom Content > Packs, leave
   the Options, then enter the room again. A changed file is read at the next Options exit. There is no key and no row: the pack is
   the switch. Loose files (without a pack) are not read.
-- **What it may do:** only change the place (x, y, z) and the turn of things that stand in the game's room tables. A file that
-  changes anything else, was made for another exe, is cut or was edited by hand is refused whole; the log says why in one line
-  (`places: ...`). Limits: 2 MB, 40000 lines, places within 100000, turns within 100 radians. The game's own file is never changed.
+- **What it may do:** change the place (x, y, z) and the turn of things that stand in the game's room tables, and since v3.110.0 the
+  four things under "More than places" below. A file that changes anything else, was made for another exe, is cut or no longer
+  fits its own sum is refused whole; the log says which line and why (`places: ...`). Limits: 2 MB, 40000 lines, places within 100000, turns
+  within 100 radians. The game's own file is never changed.
 - **Off or another pack:** the game's own places are back at once, seen at the next entry into the room.
 - **The game's rules still hold:** an enemy that you killed stays dead, and one that you have met and left alive may stand where you
   left it (your save remembers it).
 - **With the Randomizer:** Spawn Site leaves what a pack placed where the pack put it; Enemies may still change who stands there.
+  An enemy that a pack took out stays out, with Enemies, Spawn Site and Enemy Copies too. A pickup whose item a pack chose keeps that
+  item; all others are drawn as always. One of Playable Eileen's weapons that the Randomizer promises never lies on a pickup that a
+  pack moved or changed.
+
+#### More than places (v3.110.0)
+The file has the same form: one line a change, `<address> <length> <new bytes> <old bytes>` in hex, lowest byte first, addresses
+ascending. The last line counts the lines before it and carries their sum (FNV-1a, 64 bit): it finds a cut or a mistyped file, it
+does not say who made it. The game's bytes must stand there as the file says, and the file is judged by its result: if one line is not
+allowed, nothing of the file is used. SH4 Refined before v3.110.0 refuses such a file whole, so put plain moves into a file of
+their own (`1 places.patch.txt`) and the rest into a second one (`2 more.patch.txt`). Two files must not change the same thing.
+
+| What | Allowed | Seen |
+|---|---|---|
+| An enemy is not there | the number behind command 12 of an enemy in the room table becomes 0; not for enemies that the game may wait for | at the next entry into the room |
+| What a pickup holds | only pickups without a record of their own (bullets, drinks, candles ..; no weapons, no key items); new item 1 to 5 or 8 to 11 | at the next entry into the room |
+| Health, speed and damage of an enemy kind | the table at `005B8D80`, per kind and look, for Easy, Normal and Hard; health 1 to 100000, speed and damage 0 to 10 times the game's own | health at the enemy's birth, speed and damage at once |
+| Door locks | a row of a lock table must end as "locked for good" or as "always open" | at once |
+
+- **Taken out:** nothing is written into your save; without the pack the enemy is back. A file is refused if it takes out Walter, One
+  Truth, the helper, Andrew's ghost in the Water Prison World (it gives a key), or any enemy but a ghost that has a story flag, a shared
+  number or an event mode, because the game may wait for it.
+- **Pickups:** 1 Pistol Bullets, 2 Revolver Bullets, 3 Silver Bullets, 4 Holy Candle, 5 Sword of Obedience, 8 Saint Medallion, 9 Nutrition
+  Drink, 10 Ampoule, 11 Portable Medical Kit. Some pickups stand in the list of both visits to a world and are the same pickup: change both to
+  the same item, or the file is refused. One that you have already taken stays taken.
+- **Enemy numbers** count for every enemy of that kind and look. Not every number does something: Gum Heads, Wall Men and Twin
+  Victims take their damage from another table, and some kinds, dogs among them, go as fast as their animation. **Enemy Health in the floating menu
+  multiplies on top of the pack's health.** Supply Drops looks at the new health and damage: a stronger enemy may drop better things.
+- **Locks:** "locked for good" is type 4 with the message `00618B40`, both together (type 3 with `00618B28` or `00618B40` is fine too).
+  The type alone would crash the game at the door, so half a pair is refused. "Always open" is type 5 with the first, third and fifth
+  argument 0. A door that never opens in the game cannot be opened (often there is no room behind it). 22 doorways hold two or three doors
+  for different parts of the story: they can only be locked, all of them together. A pack can lock you in: floating menu > Travel
+  gets you out. The story does not notice a door that a pack opened.
+
+An enemy that is not there:
+```
+sh4patch 1
+exe 2793472 4e657c292036af18
+# the dog of the ticket hall (Subway World) is not there
+00680008 04 00000000 1F000000
+end 4 7ec644ecd5939340
+```
+Another item in a pickup (both halves of the world):
+```
+sh4patch 1
+exe 2793472 4e657c292036af18
+# Blocked street exit (Subway World), both halves: a Portable Medical Kit for the Pistol Bullets
+00680904 04 0B000000 01000000
+00685044 04 0B000000 01000000
+end 5 7d75282dcbeed558
+```
+An enemy kind with other numbers:
+```
+sh4patch 1
+exe 2793472 4e657c292036af18
+# Sniffer Dog, first look, Normal: health 120 to 240, damage 10 to 15
+005B9988 04 00007043 0000F042
+005B999C 04 00007041 00002041
+end 5 b454dbcefb349517
+```
+A door locked for good:
+```
+sh4patch 1
+exe 2793472 4e657c292036af18
+# the later Ticket hall to the Station office (Subway World): locked for good
+00633D04 04 04000000 01000000
+00633D08 04 408B6100 4F080000
+end 5 4be2eaae2e225a46
+```
+The same door always open:
+```
+sh4patch 1
+exe 2793472 4e657c292036af18
+# the same door always open
+00633D04 04 05000000 01000000
+00633D08 04 00000000 4F080000
+00633D10 04 00000000 F88A6100
+00633D18 04 00000000 40BC6200
+end 7 ef2d24ea44781b4d
+```
 
 ### The memo, step by step (Perfect End Strange's white memo)
 1. The white memo is `shiromemo`, key `5b12cc95feadefc9`.
@@ -6688,6 +6774,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.110.0 (2026-12-29; new, not yet tested in game; the last tested version is v3.101.0): Packs may change enemies, pickups and doors.
 - v3.109.0 (2026-12-29; new, not yet tested in game; the last tested version is v3.101.0): Low Mist and See Through Walls mended, Options tidied.
 - v3.108.0 (2026-12-29; new, not yet tested in game; the last tested version is v3.101.0): the row Companion for Playable Eileen v1.55.0 or later.
 - v3.107.0 (2026-12-29; new, not yet tested in game; the last tested version is v3.101.0): the randomizer's presets in the floating menu.

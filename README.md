@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.110.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.109.0** mends Low Mist and See Through Walls, and tidies the Options. New, not yet tested in game.
-- Low Mist follows the hills of the Forest World and no longer hangs in the air above trees and rocks.
-- Fog and Depth of Field are no longer missing in some small rooms.
-- See Through Walls: no black flicker with the lantern, no camera under the ground, and small rooms no longer fade as one piece.
-- Options: the blue rows, which open another page, stand at the top of every page.
-- Title menu: the row shows only the name of who you play.
+**v3.110.0** lets content packs change more of the game. New, not yet tested in game.
+- The place list of a pack may take an enemy out of a room, change what an ordinary pickup holds, change the health, speed and damage of a kind of enemy, and lock a door for good or open it.
+- Enemies that the story may wait for stay, key items cannot be changed, and with the pack off everything is as before.
+- This is the ground for the editor inside the game, which comes next.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

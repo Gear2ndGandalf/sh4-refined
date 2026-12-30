@@ -1503,6 +1503,11 @@ static void DropBuildTiers(void)
     }
     Log("supply drops: gauges (type/variant hp+damage=gauge tier, Normal row): %s", line);
 }
+// v3.110.0 EDITOR E1: a pack changed the enemy table, or its numbers went (places.inc, a frame end): the tiers again
+static void DropStatsAgain(void)
+{
+    if (g_dropInstalled) DropBuildTiers();
+}
 // the stat variant of a live being: types whose create stores it (0x45B730 -> work+0x40: 5, 7, 8, 0xB-0xD), else the
 // variant whose max HP at the current difficulty (0x468E00) is the being's
 static int DropVariantOf(int type, const BYTE *w, float hpMax)

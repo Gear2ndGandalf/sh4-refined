@@ -4,6 +4,11 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.110.0 (new, not yet tested in game; the last tested version is v3.101.0)
+- **Packs can do more than move things.** The place list of a content pack may now also: take an enemy out of a room (not one that the story may wait for), change what an ordinary pickup holds, change the health, speed and damage of a kind of enemy, and lock a door for good or open one that was locked. This is the ground for the editor that will come into the game itself.
+- A file with anything else in it is still refused as a whole, and the log says which line and why. With the pack off, everything is as before. A pack can lock a door that you need: Travel in the floating menu gets you out. See "Place lists" in the README.
+- The Randomizer works beside such packs: what a pack took out or chose is left alone. Supply Drops looks at the changed health and damage.
+
 ## v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **Low Mist**

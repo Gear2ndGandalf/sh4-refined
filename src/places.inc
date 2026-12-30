@@ -1,15 +1,21 @@
 // ================================================================ v3.105.0 PLACES: a pack's place lists (custom\<pack>\places\*.patch.txt)
 // A pack may move the enemies and things of the rooms: SH4 Unreal's editor writes the list, this file reads it. The pure
-// rules (the file, the words it may touch, write and take back) are in places_sim.h.
+// rules (the file, the words it may touch, write and take back) are in places_sim.h. v3.110.0 EDITOR E1: a list may also take
+// an enemy out, change what a plain pickup holds, an enemy kind's health / speeds / damages, and lock or open doors.
 // - When: CuRescanNow (custom.inc: a frame end, the game thread, never inside a room's build): the first frame, every
 //   Options exit, every change of the pack. The same files (name, size, time) as before: nothing is read or written.
-// - What: only the x / y / z words of command 8 and the turn of command 9 in the room scripts, over the old bytes only, a
-//   file whole or not at all. They stay in the scripts; the game reads them at the next entry into the room.
+// - What: only the words places_sim.h names, over the old bytes only, a file whole or not at all. The room scripts' stay
+//   there; the game reads them at the next entry into the room. v3.110.0 EDITOR E1: the enemy table (.rdata: Poke) is read at a
+//   birth (health) or at each use (speed, damage), a lock at each use of the door.
 // - Back: before anything else is written, when the pack or its files are gone or changed, and at the dll's end; a word
 //   that another writer changed since is left.
 // - The Randomizer (its words stand in the scripts only while a room is built, over the pack's): Spawn Site leaves an
 //   object with a number of a pack alone (PlcHolds: rzmon.inc, rzlooks.inc), Enemies may change who stands there; the
 //   places its scan of the stage holds are read again after a change (rzmon.inc RmPlacesAgain).
+//   v3.110.0 EDITOR E1: its scans compare a world with the stock counts, so they get the game's own number for an enemy taken
+//   out and for a changed pickup (g_rzWas); then an enemy taken out is no source (PlcOut), a changed pickup is out of the
+//   draw, and nothing promised is laid on a pickup that a pack holds in any way (randomizer.inc RzHeldMarks).
+// - v3.110.0 EDITOR E1: Supply Drops' tiers come from the enemy table: made again after a change (drops.inc DropStatsAgain).
 // - No such file: one empty folder listing at a re-read, an int test at a room load, nothing per frame.
 #include "places_sim.h"
 #ifndef PLC_MEM  // (test\places_test.c: the same addresses in its own image)
@@ -22,8 +28,42 @@ static int g_plcN, g_plcOff;  // g_plcOff: faulted, off for the session
 static PlcU64 g_plcKey;      // the files of the last reading (0 = none, or read again next time)
 static volatile LONG g_plcLogQ;
 static void RmPlacesAgain(void);  // rzmon.inc
+static void DropStatsAgain(void);  // v3.110.0 EDITOR E1: drops.inc
 
-static int PlcHolds(unsigned va) { return g_plcN && PlcMapHeld(g_plcMap, va); }  // va = the x, y or z word of a placement
+static int PlcHolds(unsigned va) { return g_plcN && PlcMapHeld(g_plcMap, va); }  // va = any word of an object
+// v3.110.0 EDITOR E1: the word at va is a pack's number of this kind (PLK_*)
+static int PlcIsOf(unsigned va, unsigned kind)
+{
+    const unsigned f = g_plcN ? PlcField(g_plcMap, va) : 0;
+    return (f & PLC_FORCE) && PLK_OF(f) == kind;
+}
+static int PlcOut(unsigned va) { return PlcIsOf(va, PLK_THERE); }        // va = an enemy's level word: a pack took it out
+static int PlcItemHeld(unsigned va) { return PlcIsOf(va, PLK_ITEM); }    // va = a pickup's item word: a pack chose the item
+static int PlcWas(unsigned va, unsigned *v)  // rando_sim.h g_rzWas: the game's own number where a pack's stands (never for places)
+{
+    int i;
+    if (PlcOut(va)) return *v = 0x1Fu, 1;  // (PlcMapMake: a level word is a field only with this number)
+    if (PlcItemHeld(va))
+        for (i = 0; i < g_plcN; ++i)
+            if (g_plcW[i].va == va) return *v = g_plcW[i].was, 1;
+    return 0;
+}
+static int PlcPutGame(unsigned char *at, unsigned va, unsigned v)  // .data plainly, the enemy table (.rdata) through Poke
+{
+    if (va < PLC_STAT_HI) return Poke(va, &v, 4);
+    *(volatile unsigned *)at = v;
+    return 1;
+}
+static int PlcStatsIn(void)  // numbers of the enemy table in force
+{
+    int i, n = 0;
+    for (i = 0; i < g_plcN; ++i) n += g_plcW[i].va < PLC_STAT_HI;
+    return n;
+}
+static void PlcOutSay(int stage, int room, int n)
+{
+    if (n && LogQuota(&g_plcLogQ, 200)) Log("places: room %d:%d: %d enemy(ies) taken out by a pack: Enemies, Spawn Site and Copies leave the spot alone", stage, room, n);
+}
 static void PlcKeptSay(int stage, int room, int n)
 {
     if (n && LogQuota(&g_plcLogQ, 200)) Log("places: room %d:%d: %d enemy(ies) placed by a pack: Spawn Site leaves them there", stage, room, n);
@@ -57,8 +97,9 @@ static int PlcExe(unsigned *size, PlcU64 *mark)  // this exe's file, read once
 static int PlcTakeBack(void)  // returns the words left to another writer
 {
     const int n = g_plcN;
-    const int other = n ? PlcBack(PLC_MEM, g_plcW, n) : 0;
+    const int other = n ? PlcBack(PLC_MEM, g_plcW, n, PlcPutGame) : 0;
     g_plcN = 0;
+    g_rzWas = NULL;  // v3.110.0 EDITOR E1
     free(g_plcW), g_plcW = NULL;
     free(g_plcMap), g_plcMap = NULL;
     return other;
@@ -86,8 +127,11 @@ static void PlcOne(const PlcFile *f, int cap)  // one file: read, judged, writte
     } else if (PlcParse(b, got, size, mark, PLC_MEM, g_plcMap, g_plcW + g_plcN, cap - g_plcN, &r)) {
         const int n0 = g_plcN;
         g_plcN += r.n;  // (first: a fault while writing takes back what stands there)
-        PlcWrite(PLC_MEM, g_plcMap, g_plcW + n0, r.n);
-        Log("places: %s: taken: %d number(s) of %d thing(s) changed; seen at the next entry into their rooms", CuRel(f->path), r.n, r.things);
+        if (PlcWrite(PLC_MEM, g_plcMap, g_plcW + n0, r.n, PlcPutGame))
+            Log("places: %s: taken: %d number(s) of %d thing(s) changed (places %d, turns %d, enemies taken out %d, pickups %d, enemy kinds' numbers %d, "
+                "door locks %d); seen at the next entry into their rooms%s", CuRel(f->path), r.n, r.things, r.num[PLK_PLACE], r.num[PLK_TURN],
+                r.num[PLK_THERE], r.num[PLK_ITEM], r.num[PLK_STAT], r.num[PLK_LOCK], r.num[PLK_STAT] + r.num[PLK_LOCK] ? ", locks, speed and damage at once" : "");
+        else g_plcN = n0, r.why = PLC_PAGE;  // v3.110.0 EDITOR E1: (what was written is back)
     }
     free(b);
     if (r.why) {
@@ -102,7 +146,7 @@ static void PlcReloadC(const char *why)
 {
     static PlcFile s_f[PLC_FILES];
     PlcU64 key = PLC_FNV0;
-    int k, i, n = 0, more = 0, was;
+    int k, i, n = 0, more = 0, was, stats;
     if (g_cuEnabled)
         for (k = 1; k < g_cuLayerN; ++k) {  // the packs in use (never the loose files)
             char dir[MAX_PATH];
@@ -127,7 +171,7 @@ static void PlcReloadC(const char *why)
         }
     if (!n) key = 0;
     if (key == g_plcKey && (n || !g_plcN)) return;
-    was = g_plcN;
+    was = g_plcN, stats = PlcStatsIn();
     g_plcKey = key;
     if (was) {
         const int other = PlcTakeBack();
@@ -138,15 +182,17 @@ static void PlcReloadC(const char *why)
         for (k = 0; k < PLC_STARTS; ++k) start[k] = RzScript(k % 13, k / 13);
         g_plcMap = (PlcMap *)malloc(sizeof *g_plcMap);
         if (g_plcMap && PlcMapMake(g_plcMap, PLC_MEM, start, PLC_STARTS)) {
-            const int cap = 3 * g_plcMap->places + g_plcMap->turns;
+            const int cap = g_plcMap->words;
             g_plcW = (PlcWord *)malloc(cap * sizeof *g_plcW);
             for (i = 0; i < n && g_plcW; ++i) PlcOne(&s_f[i], cap);
         }
         if (!g_plcW) Log("places: the room tables are not the game's own (or no memory): %d place list(s) not read", n);
         if (more) Log("places: %d more place list(s) not read: %d at most", more, PLC_FILES);
         if (!g_plcN) PlcTakeBack();  // (nothing in force: the memory goes)
+        else g_rzWas = PlcWas;  // v3.110.0 EDITOR E1
     }
     if (was || g_plcN) RmPlacesAgain();
+    if (stats || PlcStatsIn()) DropStatsAgain();  // v3.110.0 EDITOR E1
 }
 static void PlcReload(const char *why)  // custom.inc CuRescanNow
 {
@@ -162,16 +208,16 @@ static void PlcReload(const char *why)  // custom.inc CuRescanNow
         LogAnomaly("places", "faulted (code %08lX): place lists are off for this session", GetExceptionCode());
         __try {
             PlcTakeBack();
-            RmPlacesAgain();
+            RmPlacesAgain(), DropStatsAgain();
         } __except (EXCEPTION_EXECUTE_HANDLER) {
-            g_plcN = 0;
+            g_plcN = 0, g_rzWas = NULL;
         }
     }
 }
 static void PlcEnd(void)  // the dll's end (no log: at a process end its lock may be held)
 {
     __try {
-        if (g_plcN) PlcBack(PLC_MEM, g_plcW, g_plcN);
+        if (g_plcN) PlcBack(PLC_MEM, g_plcW, g_plcN, PlcPutGame);
         g_plcN = 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }

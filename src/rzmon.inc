@@ -183,6 +183,20 @@ static void RmPlacesAgain(void)
         for (i = 0; i < g_rmScan[v].n; ++i)
             if (g_rmScan[v].s[i].yVa) memcpy(g_rmScan[v].s[i].pos, (const void *)(ULONG_PTR)(g_rmScan[v].s[i].yVa - 4u), 12);
 }
+// v3.110.0 EDITOR E1: the room's source placements (idx, in script order) without the ones a pack took out (*out counts them):
+// the game never makes those, so there is nothing to retype, to move or to copy
+static int RmRoomIdx(int vis, int room, int *idx, int *out)
+{
+    int i, m = 0;
+    *out = 0;
+    for (i = 0; i < g_rmScan[vis].n && m < RM_ROOM_MAX; ++i) {
+        const RmSlot *s = &g_rmScan[vis].s[i];
+        if (s->room != room) continue;
+        if (s->diffVa && PlcOut(s->diffVa)) ++*out;
+        else idx[m++] = i;  // (script order: the scan walks a room's objects in order)
+    }
+    return m;
+}
 static int RmVisOf(int room, unsigned start)  // which half's scan the room's script start belongs to (-1 = neither)
 {
     if (room <= 0 || room >= RZ_ROOMS || !start) return -1;
@@ -1305,8 +1319,8 @@ static void RmBeforeScriptC(int room, int d)
         return;
     }
     if (!g_rmVisitOk[vis]) return;
-    for (i = 0; i < g_rmScan[vis].n && m < RM_ROOM_MAX; ++i)
-        if (g_rmScan[vis].s[i].room == room) idx[m++] = i;  // (script order: the scan walks a room's objects in order)
+    m = RmRoomIdx(vis, room, idx, &i);  // v3.110.0 EDITOR E1: (was the loop itself)
+    PlcOutSay(stage, room, i);
     if (!m) {  // v3.75 R2 (U-4): a room with enemy placements but no source says why they stay (was silent)
         char why[200];
         const int n = RmLeftSay(&g_rmScan[vis], room, why, sizeof why);

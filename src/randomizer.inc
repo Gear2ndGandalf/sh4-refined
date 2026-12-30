@@ -1072,6 +1072,19 @@ static void RzScanStage(int stage)  // (no word of ours is in the scripts now: R
     // v3.65 RZ365B: Same World's set = the stock items of the visits that are the stock scripts (RzWorldMaskOf)
     g_rzScanMask = RzWorldMaskOf(g_rzVisitOk[0] ? &g_rzScan[0] : NULL, g_rzVisitOk[1] ? &g_rzScan[1] : NULL);
 }
+// v3.110.0 EDITOR E1: which pickups of the scans a pack's list holds now (places.inc); before every plan, for a pack may come and
+// go while the stage is loaded
+static int PlcHolds(unsigned va);
+static int PlcItemHeld(unsigned va);
+static void RzHeldMarks(void)
+{
+    int v, i;
+    for (v = 0; v < 2; ++v)
+        for (i = 0; i < g_rzScan[v].n && i < RZ_VMAX; ++i) {
+            RzSlot *s = &g_rzScan[v].s[i];
+            s->held = (unsigned char)((PlcItemHeld(s->va) ? RZ_HELD_ITEM : 0) | (PlcHolds(s->va) ? RZ_HELD_ANY : 0));
+        }
+}
 // v3.65 RZ365B: the plan's Item Types state (game thread; RzPlanNow writes, RzBeforeScriptC / RzMenuItemMask read)
 static unsigned g_rzShares[WT_N_ITEMS];  // the shares of every room (Reroll Off / By World / By Room without a reroll)
 static int g_rzSharesOn;                 // 0 = nothing eligible is on (WTP_EMPTY)
@@ -1161,6 +1174,7 @@ static void RzPlanNow(int stage, int mode)
     unsigned key, eh = 0;
     int v, flags, i;
     if (stage != g_rzScanStage) RzScanStage(stage);
+    RzHeldMarks();  // v3.110.0 EDITOR E1
     memset(&in, 0, sizeof in);
     in.mode = mode, in.seed = seed;
     in.roomSalt = byRoom && stage >= 0 && stage < WV_STAGES ? g_wvVis.room[stage] : NULL;  // v3.56 MERGE: part 2 of the one rule
@@ -1451,7 +1465,7 @@ static void RzBeforeScriptC(int room, int d)
     const int stage = (int)*(volatile DWORD *)0xFD5A90;
     unsigned start, rk = 0, ebuf[WT_N_ITEMS];
     const unsigned *e;
-    int visit, i, mode, pooled = 0, changed = 0, other = 0, weapons = 0, oneChoice = 0, spotsKept = 0, fitAny[WT_N_ITEMS];
+    int visit, i, mode, pooled = 0, changed = 0, other = 0, weapons = 0, oneChoice = 0, spotsKept = 0, packs = 0, fitAny[WT_N_ITEMS];
     char list[900];
     int o = 0;
     // v3.65 FIX1: RzNewGameSeed moved to RzBeforeScript's top (it also runs when the items faulted or the build is nested)
@@ -1492,7 +1506,8 @@ static void RzBeforeScriptC(int room, int d)
         if (s->room != room) continue;
         if (RzIsBathSlot(stage, s)) g_rzBathItem = 0x12;  // (fix 2: set again below from what the slot really holds)
         if (!g_rzPool[visit][i]) {  // v3.65 RZ365B: kept out of the pool (counted for the room's lines)
-            if (RzOneChoiceSlot(RzGameMode(), stage, s)) ++oneChoice;
+            if (s->held & RZ_HELD_ITEM) ++packs;  // v3.110.0 EDITOR E1
+            else if (RzOneChoiceSlot(RzGameMode(), stage, s)) ++oneChoice;
             else if (s->kind == RZK_WEAPON && RzWeaponsOut()) ++spotsKept;
             continue;
         }
@@ -1578,6 +1593,8 @@ static void RzBeforeScriptC(int room, int d)
     if (spotsKept && LogQuota(&g_rzQuotaW, 4000))
         Log("randomizer: room %d:%d (#%u): %d weapon spot(s) kept stock (One Weapon: OneWeaponWeapons Off)", stage, room, rk,
             spotsKept);
+    if (packs && LogQuota(&g_rzQuotaW, 4000))  // v3.110.0 EDITOR E1
+        Log("randomizer: room %d:%d (#%u): %d pickup(s) hold what a pack chose: kept out of the pool", stage, room, rk, packs);
     if (!pooled) return;
     ++g_rzRoomsPooled;
     g_rzChanged += changed;

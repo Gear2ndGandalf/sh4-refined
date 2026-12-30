@@ -343,7 +343,8 @@ static int Before(float x, float z, float yaw)  // v3.95.1 FRONT: the lantern be
     const float a = g_drkCarry.p[0] - (x - 49 * cosf(yaw) + 115 * sinf(yaw)), b = g_drkCarry.p[1] + 224.8f, c = g_drkCarry.p[2] - (z + 49 * sinf(yaw) + 115 * cosf(yaw));
     return g_drkCarry.on && a * a + b * b + c * c < 4;
 }
-static void Secs(float s) { const DWORD t = GetTickCount(); while ((float)(GetTickCount() - t) < 1000 * s) Sleep(40), Next(1); }
+// by the time the lantern counts (one picture never for more than LAN_DT_MAX), not by the clock: on a busy PC a picture may take longer than that
+static void Secs(float s) { float a = FxSecs(), b; int n = 2000; while (s > 0.0f && n--) Sleep(40), Next(1), b = FxSecs(), s -= b - a < LAN_DT_MAX ? b - a : LAN_DT_MAX, a = b; }
 static void TestCutscene(void)
 {
     const float full = kLanGain[LAN_LONG] * kLanRgb[0];

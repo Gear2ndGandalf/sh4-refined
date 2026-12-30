@@ -502,6 +502,7 @@ typedef struct {
     unsigned char event;           // v3.51 SN351: an event dog (RmEventDogMode): rolled only once story flag 0x130 is set
     short kill;                    // v3.58 RZ358: its kill index (commands 0x10 / 0x2A, ObjInfo +0x20; 0 = none)
     unsigned char hang;            // v3.75 R2: a hanging placement (RmHangMode), a source only with RmScan.hangOk
+    unsigned diffVa;               // v3.110.0 EDITOR E1: its level word (command 12), 0 = none: places.inc PlcOut asks it
 } RmSlot;
 // v3.75 R2: why a room's enemy placement is no source (RmWhyNot; the room line of a room without one): a type never changed,
 // an event / boss spawn mode, on a wall or ceiling, a story flag or id override, a variant past the stat rows, the rest
@@ -526,7 +527,7 @@ typedef struct {
 } RmScan;
 typedef struct {
     int kind, tcmds, cmd6, cmd0a, funcs, modes, overs, flags, diffs, posN, type;
-    unsigned typeVa, mw, modeVa, diff, yVa, pos[3];
+    unsigned typeVa, mw, modeVa, diff, yVa, pos[3], diffVa;  // v3.110.0 EDITOR E1: + diffVa
     unsigned kill;  // v3.58 RZ358: the kill index (0x52C530 cases 0x10 / 0x2A: the last one written)
 } RmObj;
 static int RmTypeOfRow(unsigned p)  // command 6's row pointer -> the type (-1 = not a row of the table)
@@ -586,7 +587,7 @@ static void RmObjFlush(const RmObj *o, int stage, int room, int n, RmScan *out)
         RmSlot *s = &out->s[out->n++];
         s->typeVa = o->typeVa, s->modeVa = o->modeVa, s->yVa = o->yVa, s->mw = o->mw;
         memcpy(s->pos, o->pos, sizeof s->pos);
-        s->room = (unsigned short)room, s->n = (unsigned short)n;
+        s->room = (unsigned short)room, s->n = (unsigned short)n, s->diffVa = o->diffVa;
         s->type = (unsigned char)o->type, s->variant = (unsigned char)(o->mw >> 8 & 0xFu);
         s->event = (unsigned char)RmEventDogMode(o->type, o->mw);  // v3.51 SN351
         s->kill = (short)(o->kill <= 0x7FFFu ? o->kill : 0);      // v3.58 RZ358
@@ -642,7 +643,7 @@ static void RmScanRoom(const RzWin *w, unsigned p, int stage, int room, RmScan *
             ++o.modes;
             break;
         case 0x0C: case 0x0E:
-            if (num >= 1 && RzRd(w, p + 4, &o.diff)) ++o.diffs;
+            if (num >= 1 && RzRd(w, p + 4, &o.diff)) ++o.diffs, o.diffVa = p + 4;
             break;
         case 0x0F: case 0x29: ++o.overs; break;
         case 0x19: case 0x26: if (num >= 1 && RzRd(w, p + 4, &a) && a) o.flags = 1; break;
