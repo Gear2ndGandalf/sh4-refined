@@ -375,7 +375,12 @@ static void EfOnSnapshot(const BYTE *blk)
 static const DWORD g_efSaveFn = 0x465410, g_efLoadFn = 0x464740;  // EnemyManagerSave / EnemyManagerLoad (stock, checked)
 static void __cdecl EfMgrSave(void *dst)
 {
-    ((void(__cdecl *)(void *))g_efSaveFn)(dst);
+    const int trial = g_edy && EdySaveBegin();  // v3.111.0 EDITOR E5: a save never holds what a trial changed
+    __try {
+        ((void(__cdecl *)(void *))g_efSaveFn)(dst);
+    } __finally {
+        if (trial) EdySaveEnd();
+    }
     PcpMgrSave(dst);  // v3.62 EN362: the pinned copies' side file (pincopy.inc: its own tests and fault flag)
     if (dst == (void *)0x107D450) {  // v3.65 FIX1 R4: the seed in force kept under this image's key (randomizer.inc)
         __try {
@@ -454,6 +459,7 @@ static void __cdecl EfMgrLoad(void *src)
             have = 0;
         }
     }
+    if (g_edy) EdyLoad();  // v3.111.0 EDITOR E5: a load ends a trial
     ((void(__cdecl *)(void *))g_efLoadFn)(src);
     PcpMgrLoad(src);  // v3.62 EN362: the pinned copies' side file (pincopy.inc: its own tests and fault flag)
     if (src == (void *)0x107D450) {  // v3.65 FIX1 R4: this save's seed back (randomizer.inc), before its room's plan

@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.110.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.111.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.110.0** lets content packs change more of the game. New, not yet tested in game.
-- The place list of a pack may take an enemy out of a room, change what an ordinary pickup holds, change the health, speed and damage of a kind of enemy, and lock a door for good or open it.
-- Enemies that the story may wait for stay, key items cannot be changed, and with the pack off everything is as before.
-- This is the ground for the editor inside the game, which comes next.
+**v3.111.0** brings an editor into the game. New, not yet tested in game.
+- Floating menu (F8), page Travel, row "Editor": fly through the room you are in, move and turn enemies and things, take enemies out, choose what a pickup holds, change the health, speed and damage of a kind of enemy, lock or open doors.
+- "Play it" loads the room again with your changes, "Save as a pack" makes a content pack of them that you can share.
+- Mouse and keyboard or a controller; more light for dark rooms, undo and redo.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

@@ -28,6 +28,7 @@ static int g_plcN, g_plcOff;  // g_plcOff: faulted, off for the session
 static PlcU64 g_plcKey;      // the files of the last reading (0 = none, or read again next time)
 static volatile LONG g_plcLogQ;
 static void RmPlacesAgain(void);  // rzmon.inc
+static int (*g_plcTrial)(const char *why, int same);  // v3.111.0 EDITOR E5: set while the editor's trial stands in g_plcW (edplay.inc); returns 1 = it stays
 static void DropStatsAgain(void);  // v3.110.0 EDITOR E1: drops.inc
 
 static int PlcHolds(unsigned va) { return g_plcN && PlcMapHeld(g_plcMap, va); }  // va = any word of an object
@@ -170,6 +171,7 @@ static void PlcReloadC(const char *why)
             free(v);
         }
     if (!n) key = 0;
+    if (g_plcTrial && g_plcTrial(why, key == g_plcKey)) return;  // v3.111.0 EDITOR E5: another pack: the trial has ended, the old pack's numbers stand
     if (key == g_plcKey && (n || !g_plcN)) return;
     was = g_plcN, stats = PlcStatsIn();
     g_plcKey = key;

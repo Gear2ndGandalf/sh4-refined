@@ -1167,7 +1167,7 @@ TEXT_THE_CHEST_OPENS	src:menucheat.inc	The chest opens
 TEXT_ON_THE_WAY	src:menucheat.inc	On the way
 TEXT_EVERYBODY_FALLS	src:menucheat_a.inc	Everybody falls
 TEXT_NOBODY_HERE_TO_DEFEAT	src:menucheat_a.inc	Nobody here to defeat
-WORD_NOT_RIGHT_NOW	src:menu_sim.h	Not right now
+WORD_NOT_RIGHT_NOW	src:edplay.inc	Not right now
 TEXT_NO_COPY_OF_THE_SAVE_WAS_MADE	src:menucheat_b.inc	No copy of the save was made
 TEXT_UNLOCKED_SAVE_THE_GAME_TO_KEEP_THEM	src:menucheat_b.inc	Unlocked. Save the game to keep them.
 TEXT_REFUSED_NO_COPY_OF_THE_SAVE_COULD_BE_MADE	src:menucheat_copy.inc	Refused: no copy of the save could be made
@@ -1596,7 +1596,7 @@ TEXT_IT_CANNOT_COME_CHOOSE_ANOTHER_ONE	src:playas.inc	It cannot come. Choose ano
 TEXT_IT_COMES_BEHIND_THE_NEXT_DOOR	src:playas.inc	It comes behind the next door.
 TEXT_NOT_HERE_IT_COMES_BEHIND_THE_NEXT_DOOR	src:playas.inc	Not here. It comes behind the next door.
 TEXT_NOT_IN_A_GAME_3	src:playas.inc	Not in a game.
-TEXT_NOT_IN_ROOM_302	src:playas.inc	Not in Room 302.
+TEXT_NOT_IN_ROOM_302	src:edplay.inc	Not in Room 302.
 TEXT_NOT_IN_THIS_WORLD	src:playas.inc	Not in this world.
 TEXT_NOT_DURING_A_SCENE_2	src:playas.inc	Not during a scene.
 TEXT_NOT_RIGHT_NOW	src:playas.inc	Not right now.
@@ -1727,3 +1727,99 @@ TEXT_HENRY_S_FILE_CANNOT_BE_USED_EILEEN_STAYS	src:words_eileen.txt	Henry's file 
 TEXT_HENRY_S_FILE_IS_MISSING	src:words_eileen.txt	Henry's file is missing
 TEXT_SHE_IS_IN_THE_ENDINGS_IN_PLACE_OF_HENRY	src:words_eileen.txt	She is in the endings in place of Henry.
 TEXT_NEEDS_COMPANION_EILEEN	src:words_eileen.txt	Needs Companion Eileen
+TEXT_ROOM_302_CANNOT_BE_EDITED_YET	src:editor.inc	Room 302 cannot be edited yet
+TEXT_NEEDS_THE_MOVING_PICTURE_BEHIND_THE_MENU	src:editor.inc	Needs the moving picture behind the menu
+TEXT_NOT_WHILE_THE_GAME_HOLDS_THE_CAMERA	src:editor.inc	Not while the game holds the camera
+TEXT_CLOSE_THE_MESSAGE_FIRST	src:editor.inc	Close the message first
+TEXT_THE_THINGS_IN_THIS_ROOM_CANNOT_BE_READ	src:editor.inc	The things in this room cannot be read
+TEXT_THE_EDITOR_HAD_TO_CLOSE	src:editor.inc	The editor had to close
+TEXT_THE_GAME_S_WORLD_ENDS_THERE	src:editor.inc	The game's world ends there
+TEXT_THERE_IS_NO_FLOOR_HERE	src:editor.inc	There is no floor here
+TEXT_THERE_IS_A_WALL_IN_THE_WAY	src:editor.inc	There is a wall in the way
+TEXT_NOTHING_TO_UNDO	src:editor.inc	Nothing to undo
+TEXT_NOTHING_TO_DO_AGAIN	src:editor.inc	Nothing to do again
+TEXT_NOTHING_WAS_CHANGED_HERE	src:editor.inc	Nothing was changed here
+TEXT_KEEP_THESE_CHANGES	src:editor.inc	Keep these changes?
+TEXT_KEEP_THEM	src:editor.inc	Keep them
+TEXT_THROW_THEM_AWAY	src:editor.inc	Throw them away
+TEXT_GO_ON_EDITING	src:editor.inc	Go on editing
+TEXT_THINGS_IN_THIS_ROOM	src:editor.inc	Things in this room
+TEXT_NOTHING_HERE_CAN_BE_EDITED	src:editor.inc	Nothing here can be edited
+TEXT_PICKUPS	src:editor.inc	Pickups
+TEXT_DOORS	src:editor.inc	Doors
+TEXT_OTHER	src:editor.inc	Other
+TEXT_PLAY_IT	src:editor.inc	Play it
+TEXT_SAVE_AS_A_PACK	src:editor.inc	Save as a pack
+TEXT_THIS_ROOM_BACK_TO_THE_ORIGINAL	src:editor.inc	This room back to the original
+TEXT_LEAVE_THE_EDITOR	src:editor.inc	Leave the editor
+TEXT_NOTHING_CHOSEN	src:editor.inc	Nothing chosen
+TEXT_CHANGED	src:editor.inc	changed
+TEXT_THIS_ONE	src:editor.inc	This one
+TEXT_ALL_OF_ITS_KIND	src:editor.inc	All of its kind
+TEXT_SPEED	src:editor.inc	Speed
+TEXT_LIGHT	src:editor.inc	Light
+TEXT_THERE_IS_NOTHING_TO_SAVE_YET	src:editor.inc	There is nothing to save yet
+TEXT_SAVED_THE_PACK_S_IS_IN_USE_FROM_THE_NEXT_ROOM_ON	src:editor.inc	Saved: the pack "%s" is in use from the next room on
+TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF	src:editor.inc	Saved as "%s", which is in use now. "%s" is off
+TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF	src:editor.inc	Saved: the pack "%s". Your own files are switched off
+TEXT_THERE_IS_NO_FOLDER_TO_SAVE_PACKS_IN	src:editor.inc	There is no folder to save packs in
+TEXT_THIS_CANNOT_BE_DONE_NOW	src:editor.inc	This cannot be done now
+TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH	src:editor.inc	Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   B: light   H: back to the start   Enter: more   Esc: leave
+TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T	src:editor.inc	Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
+TEXT_DRAG_IT_ALONG_THE_FLOOR_LET_GO_PUT_DOWN_ESC_BACK	src:editor.inc	Drag it along the floor   Let go: put down   Esc: back to where it was
+TEXT_UP_DOWN_ENTER_FLY_THERE_ESC_BACK	src:editor.inc	Up / Down   Enter: fly there   Esc: back
+TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_ENTER_DO_IT_TAB_OTHER	src:editor.inc	Up / Down   Left / Right: change   Enter: do it   Tab: other page   Esc: back
+TEXT_UP_DOWN_ENTER	src:editor.inc	Up / Down   Enter
+TEXT_LEFT_STICK_FLY_RIGHT_STICK_LOOK_TRIGGERS_DOWN_UP	src:editor.inc	Left stick: fly   Right stick: look   Triggers: down, up   {0}: choose   {2}: light   {3}: list   {4}: play it   {1}: leave
+TEXT_2_TAKE_HOLD_D_PAD_PANEL_3_LIST_1_LET_GO	src:editor.inc	{2}: take hold   D-pad: panel   {3}: list   {1}: let go
+TEXT_LEFT_STICK_MOVE_RIGHT_STICK_TURN_TRIGGERS_HEIGHT	src:editor.inc	Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: back
+TEXT_UP_DOWN_0_FLY_THERE_1_BACK	src:editor.inc	Up / Down   {0}: fly there   {1}: back
+TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_0_DO_IT_5_OTHER_PAGE_1	src:editor.inc	Up / Down   Left / Right: change   {0}: do it   {5}: other page   {1}: back
+TEXT_UP_DOWN_0_YES_1_GO_ON_EDITING	src:editor.inc	Up / Down   {0}: yes   {1}: go on editing
+TEXT_YOUR_CHANGES_ARE_IN_THE_GAME_ALREADY	src:edplay.inc	Your changes are in the game already.
+TEXT_NOT_WHILE_YOU_PLAY_AS_AN_ENEMY	src:edplay.inc	Not while you play as an enemy.
+TEXT_NOT_HERE_OR_NOT_AT_THIS_MOMENT	src:edplay.inc	Not here, or not at this moment.
+TEXT_THERE_IS_NOTHING_TO_TRY_YET	src:edplay.inc	There is nothing to try yet.
+TEXT_NOT_IN_THIS_GAME_A_SAVE_COULD_NOT_BE_KEPT_CLEAN	src:edplay.inc	Not in this game: a save could not be kept clean.
+TEXT_THERE_IS_NOT_ENOUGH_MEMORY	src:edplay.inc	There is not enough memory.
+TEXT_THE_GAME_WOULD_NOT_TAKE_ONE_OF_THESE_CHANGES	src:edplay.inc	The game would not take one of these changes.
+TEXT_THE_CHANGES_COULD_NOT_BE_WRITTEN	src:edplay.inc	The changes could not be written.
+TEXT_NOT_WITH_THIS_GAME_FILE_ITS_ROOM_LISTS_ARE_DIFFE	src:edplay.inc	Not with this game file: its room lists are different.
+TEXT_YOUR_SAVE_COULD_NOT_BE_COPIED_FIRST	src:edplay.inc	Your save could not be copied first.
+TEXT_THIS_BELONGS_TO_THE_STORY_SO_IT_STAYS	src:edlist_sim.h	This belongs to the story, so it stays
+TEXT_NOTES_AND_SPOTS_TO_LOOK_AT_COME_LATER	src:edlist_sim.h	Notes and spots to look at come later
+TEXT_THIS_THING_HAS_NO_PLACE_OF_ITS_OWN	src:edlist_sim.h	This thing has no place of its own
+TEXT_THIS_THING_HAS_NO_DIRECTION_OF_ITS_OWN	src:edlist_sim.h	This thing has no direction of its own
+TEXT_A_DOOR_CANNOT_BE_MOVED_OR_TURNED	src:edlist_sim.h	A door cannot be moved or turned
+TEXT_ONLY_A_MONSTER_CAN_BE_TAKEN_AWAY	src:edlist_sim.h	Only a monster can be taken away
+TEXT_ONLY_A_PICKUP_HOLDS_AN_ITEM	src:edlist_sim.h	Only a pickup holds an item
+TEXT_ONLY_A_DOOR_CAN_BE_LOCKED_OR_OPENED	src:edlist_sim.h	Only a door can be locked or opened
+TEXT_GHOSTS_AND_WALTER_STAY_AS_THE_GAME_HAS_THEM	src:edlist_sim.h	Ghosts and Walter stay as the game has them
+TEXT_ONLY_ORDINARY_MONSTERS_CAN_BE_CHANGED_SO_FAR	src:edlist_sim.h	Only ordinary monsters can be changed so far
+TEXT_THE_STORY_MAY_WAIT_FOR_THIS_ONE_TO_DIE	src:edlist_sim.h	The story may wait for this one to die
+TEXT_THIS_ONE_HAS_NO_SWITCH_FOR_BEING_THERE	src:edlist_sim.h	This one has no switch for being there
+TEXT_THIS_SPOT_HAS_A_STORY_OF_ITS_OWN_SO_IT_STAYS	src:edlist_sim.h	This spot has a story of its own, so it stays
+TEXT_WEAPONS_AND_STORY_ITEMS_STAY_WHERE_THEY_ARE	src:edlist_sim.h	Weapons and story items stay where they are
+TEXT_SOME_NEED_THE_SWORD_OF_OBEDIENCE_SO_IT_STAYS	src:edlist_sim.h	Some need the Sword of Obedience, so it stays
+TEXT_ONLY_HEALING_ITEMS_AMMO_AND_CHARMS_CAN_CHANGE	src:edlist_sim.h	Only healing items, ammo and charms can change
+TEXT_THERE_IS_NO_ROOM_BEHIND_THIS_DOOR	src:edlist_sim.h	There is no room behind this door
+TEXT_THIS_DOOR_HAS_NO_LOCK_TO_CHANGE_YET	src:edlist_sim.h	This door has no lock to change yet
+TEXT_THE_GAME_NEVER_LETS_THIS_DOOR_OPEN	src:edlist_sim.h	The game never lets this door open
+TEXT_THIS_DOOR_IS_LOCKED_FOR_GOOD_ALREADY	src:edlist_sim.h	This door is locked for good already
+TEXT_THE_STORY_SWAPS_THIS_DOOR_IT_CAN_ONLY_BE_LOCKED	src:edlist_sim.h	The story swaps this door, it can only be locked
+TEXT_THE_STORY_SWAPS_THIS_DOOR_SO_IT_STAYS	src:edlist_sim.h	The story swaps this door, so it stays
+TEXT_THE_STORY_USES_THIS_THING_SO_IT_STAYS	src:edlist_sim.h	The story uses this thing, so it stays
+TEXT_STORY_FIGHTS_KEEP_THEIR_HEALTH_FOR_NOW	src:edlist_sim.h	Story fights keep their health for now
+TEXT_CHANGING_SPEED_DOES_NOTHING_FOR_THIS_MONSTER	src:edlist_sim.h	Changing speed does nothing for this monster
+TEXT_ITS_DAMAGE_IS_SET_BY_EACH_ATTACK_NOT_HERE	src:edlist_sim.h	Its damage is set by each attack, not here
+TEXT_THIS_ONE_HAS_NO_NUMBERS_TO_CHANGE	src:edlist_sim.h	This one has no numbers to change
+TEXT_WALTER_KEEPS_HIS_OWN_HEALTH_FOR_NOW	src:edlist_sim.h	Walter keeps his own health for now
+TEXT_THAT_IS_TOO_FAR_FROM_WHERE_THE_GAME_HAS_IT	src:edchange_sim.h	That is too far from where the game has it
+TEXT_THAT_IS_OUTSIDE_THE_GAME_S_WORLD	src:edchange_sim.h	That is outside the game's world
+TEXT_THAT_ITEM_CANNOT_LIE_THERE	src:edchange_sim.h	That item cannot lie there
+TEXT_THAT_IS_MORE_OR_LESS_THAN_CAN_BE_CHOSEN	src:edchange_sim.h	That is more or less than can be chosen
+TEXT_THAT_IS_NOT_A_CHOICE_FOR_A_DOOR	src:edchange_sim.h	That is not a choice for a door
+TEXT_THERE_ARE_TOO_MANY_CHANGES_SAVE_THEM_AS_A_PACK	src:edchange_sim.h	There are too many changes. Save them as a pack
+TEXT_THE_GAME_CANNOT_TAKE_THIS_CHANGE	src:edchange_sim.h	The game cannot take this change
+TEXT_THIS_GAME_FILE_CANNOT_BE_EDITED	src:edchange_sim.h	This game file cannot be edited
+TEXT_YOUR_CHANGES_ARE_IN_WHAT_YOU_PICK_UP_NOW_STAYS_P	src:edplay.inc	Your changes are in. What you pick up now stays picked up.

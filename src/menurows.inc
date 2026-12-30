@@ -22,7 +22,7 @@ static int MfSizeGet(void);                    // v3.91 ROWS: menu.inc: [Menu] S
 static void MfSizeApply(int size, int save);   // v3.91 ROWS: menu.inc: the window at that size at once, staying under the pointer
 static const int kMrSize[4] = { 0, 100, 125, 150 };  // v3.91 ROWS: Menu Size's values; the ini holds the number
 // actions of this file, beside MQ_*; the arg of an action or list row = action << 16 | index
-enum { MRA_SEED = 100, MRA_PLACE_SAVE, MRA_DEFEAT, MRA_CHB, MRA_PRESET };  // v3.87 M2B: MRA_MORE (More in Options) is gone: it only closed the menu
+enum { MRA_SEED = 100, MRA_PLACE_SAVE, MRA_DEFEAT, MRA_CHB, MRA_PRESET, MRA_EDITOR };  // v3.87 M2B: MRA_MORE (More in Options) is gone: it only closed the menu
 #define MA(a, i) ((a) << 16 | (i))
 
 // ---------------------------------------------------------------- the two lists as data
@@ -868,6 +868,9 @@ static const char *MrActWhy(int arg)
     }
     if (a == MRA_DEFEAT) return McaActWhy(MCAQ_DEFEAT, 0);  // v3.91 CHA
     if (a == MRA_CHB) return McbActWhy(i, 0);                // v3.91 CHB: Unlock Extras, Copy My Save
+#ifdef EDE_HOOKS
+    if (a == MRA_EDITOR) return EdeRowWhy();                 // v3.111.0 EDITOR E3
+#endif
     return McActWhy(a, i);
 }
 
@@ -1064,6 +1067,9 @@ static MfRow g_mrDef[] = {
     MOC("Subtitle Edge", OLW_SUBTITLES_EDGE_D, MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_EDGE)),  // v3.91 ROWS
     MOC("Subtitle Box", OLW_SUBTITLES_BOX_D, MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_BOX)),  // v3.91 ROWS
     // Travel: the places, then World with its rooms right below (MfPageBuild)
+#ifdef EDE_HOOKS
+    MOA("Editor", "Fly through this room and change what is in it.", MFP_TRAVEL, MF_NOW, 0, MRA_EDITOR, 0),  // v3.111.0 EDITOR E3: first of its page (MfRowsInit)
+#endif
     MOC("Place", g_mrPlaceHelp, MFP_TRAVEL, MF_NOW, MO_PLACE),
     MOA("Remember Here", "Keeps this spot as the chosen place.", MFP_TRAVEL, MF_NOW, 0, MRA_PLACE_SAVE, 0),
     MOA("Go to Place", g_mrGoHelp, MFP_TRAVEL, MF_ONCLOSE, MFR_QUEUED | MFR_ASK, MQ_PLACE_GO, 0),
@@ -1363,6 +1369,9 @@ static void MfRowsInit(void)
                 if (kCamRowKey[v] == (r->arg & 0xFF) && CamIsRange(v) && (kCamLo[v] > r->lo || kCamHi[v] < r->hi))  // v3.91 ROWS: none for Wall Margin
                     r->mark0 = kCamLo[v], r->mark1 = kCamHi[v];
     }
+#ifdef EDE_HOOKS
+    if (!EdeOffered()) ++g_mrFirst[MFP_TRAVEL], --g_mrCount[MFP_TRAVEL];  // v3.111.0 EDITOR E3: the hidden [Menu] Editor=0: no row
+#endif
     MfPageBuild(MFP_ITEMS);
     MfPageBuild(MFP_TRAVEL);
     if (g_iniCreated) MrTabsSeen();  // v3.91 TABS: a new install has no old tabs to be told about
@@ -1485,6 +1494,9 @@ static int MfRowAct(const MfRow *r)
         MfCloseSoon();
         return 1;
     case MRA_CHB: return McbAct(i, 0, 0);  // v3.91 CHB: at once, the menu stays open
+#ifdef EDE_HOOKS
+    case MRA_EDITOR: return EdeOpen();     // v3.111.0 EDITOR E3: in this window's place
+#endif
     }
     if (!McAct(a, i, a == MQ_GIVE ? g_mrAmount : 1)) return 0;
     MfCloseSoon();

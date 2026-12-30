@@ -3960,6 +3960,7 @@ static void EnmLoadWatch(const char *where)
 static int EnmRoomHookIn(void) { return g_enmInstalled; }  // v3.74.0 RM374 (poke.inc)
 static void __cdecl EnmWrap(int room)
 {
+    if (g_edy) EdyRoomLoad(room);  // v3.111.0 EDITOR E5: before all else: a trial's numbers and records come or go (edplay.inc)
     TpkRoomLoad();  // v3.74.0 RM374: the poke receiver's remake of textures the game keeps loaded (poke.inc; a flag only)
     int wv = WV_FIRST;  // v3.56 MERGE (RI356 + ER356): the world-visit rule first, ONE call per room load (worldvisit.inc: every
     __try {             // reader of the visit comes after it); its kind for Enemies Return, read before 0x52CA00 resets its source
@@ -4128,6 +4129,7 @@ static __declspec(naked) void hkEmPool(void)
 static void __cdecl EnmSaveRecord(BYTE *task, int type)
 {
     if (PaIsMade(task)) return;  // v3.102.0 PLAYAS: a being made for the player is in no save
+    if (g_edy && EdySaveSkip(task, type)) return;  // v3.111.0 EDITOR E5: a trial's enemies are in no save
     __try {
         if (task && EnmIsCopyId(ENM_ID(task))) {
             if (!g_enmLogged[10]++) Log("enemies: a save: the copies are left out of it");

@@ -152,7 +152,7 @@ static const char *const kWhere[MFP_N] = {
     "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
     "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
     "Music Volume|SFX Volume|Voice Volume|Sound Output|Night Mode|Stereo Width|Room Reverb|[Subtitles]|Subtitles|Subtitle Size|Subtitle Colour|Subtitle Edge|Subtitle Box",  // v3.91 ROWS
-    "Place|Remember Here|Go to Place|Go Back|World",
+    "Editor|Place|Remember Here|Go to Place|Go Back|World",  // v3.111.0 EDITOR: + Editor
     "Her Health|Her Curse|She Is Unhurt|She Is Uncursed|She Follows|Her Weapon|Her Outfit",
     "Menu Size|Frame Rate|Difficulty|Keep Cheats|[Controls]|Vibration|Lock-On Walk|Map Shortcut|Default Speed|Analog Movement|[Vision key]|Toggle Vision|Vision Duration|Vision Cooldown|[Story and save]|Choose Ending|Unlock Extras|Copy My Save",  // v3.91 ROWS
 };
@@ -175,7 +175,7 @@ static void TestWhere(void)
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 178, "%d rows", rows);  // v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
+    CK(rows == 179, "%d rows", rows);  // v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen
@@ -689,6 +689,12 @@ int main(int argc, char **argv)
 #ifdef MF_SANDBOX
     f_mc[MC_GAME_FOG] = 1;
 #endif
+    if (argc > 2 && !strcmp(argv[2], "noeditor")) {  // v3.111.0 EDITOR: [Menu] Editor=0: the row is gone, the others stand as before (a start of its own: the rows are made once)
+        g_edeKey = 0, MfRowsInit(), MfPageBuild(MFP_TRAVEL);
+        CK(g_mrCount[MFP_TRAVEL] == 5 && !strcmp(MfRowAt(MFP_TRAVEL, 0)->label, "Place") && !strcmp(MfRowAt(MFP_TRAVEL, 4)->label, "World"), "Editor=0: %d rows, first %s", g_mrCount[MFP_TRAVEL], MfRowAt(MFP_TRAVEL, 0)->label);
+        printf("Editor=0: %d checks, %d bad\n", g_n, g_bad);
+        return g_bad != 0;
+    }
     MfRowsInit();
     if (argc > 2 && !strcmp(argv[2], "table")) { Table(); return 0; }
     MfPageBuild(MFP_TRAVEL); CK(kMrStage[g_mrWorld] == 4, "Travel starts at world %d", kMrStage[g_mrWorld]);  // v3.87 CR2: the player's world, not the one asked for

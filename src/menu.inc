@@ -184,6 +184,9 @@ static void MhOff(const char *where, DWORD code)  // a fault: the game gets its 
 {
     const int was = MfOpen();
     g_mhOff = 1;
+#ifdef EDE_HOOKS
+    EdeEnd("a fault of the menu");             // v3.111.0 EDITOR E3: before the world may move
+#endif
     if (code) LogAnomaly("floating menu", "%s faulted (code %08lX): the menu is off until the game is started again", where, code);
     else LogAnomaly("floating menu", "%s: the menu is off until the game is started again", where);
     __try {
@@ -272,6 +275,9 @@ static void MhTick(unsigned now)
     if (gap > 250) g_mhSt.t0 += gap, g_mhDrawT = now;  // no ticks for a while (a device reset, the window dragged): that time does not count
     MhGate(&g);
     c = MfStTick(&g_mhSt, MfWhyNot(&g), MhOwn(), g.movie || g.loading || g.roomChange || g.dying || g.phase == 1, now, &say);
+#ifdef EDE_HOOKS
+    if (c == MFC_LEFT || c == MFC_FORGET || c == MFC_CANCEL) EdeEnd("the overlay ended");  // v3.111.0 EDITOR E3
+#endif
     if (c == MFC_LEFT || c == MFC_FORGET || c == MFC_CANCEL) MhTextBack();  // v3.91.2 MTEXT: a tick after the closing press, before the game's step
     switch (c) {
     case MFC_OPEN:
@@ -345,6 +351,9 @@ static void MfTick(void)
     // v3.88 MERGE: the menu ends inside MhTick, MfRowsTick ran before it: a queued journey would go one tick before the settings that waited for the
     // same closing, which then came into force during the room change. So the queue goes when nothing waits any more (open: its clock must run)
     if (MfOpen() || !MfRowsWait() || MH_SUB == 1) McQueueTick();  // it waits by itself until the menu has gone
+#ifdef EDE_HOOKS
+    if (g_edy) EdyTick();                      // v3.111.0 EDITOR E5: the editor's trial (edplay.inc; own __try): it waits for the closing too
+#endif
 }
 
 // ================================================================ the input
@@ -405,6 +414,10 @@ static void MhStickPoll(const BYTE *in)
     g_mhIn.sx = g_mhStick.x, g_mhIn.sy = g_mhStick.y;
     if (g_mhStick.x != 0.0f || g_mhStick.y != 0.0f) g_mhIsPad = 1, g_mhMouseOn = 0;
 }
+#ifdef EDE_HOOKS
+#include "editor.inc"  // v3.111.0 EDITOR E3: the in-game editor: a mode of this menu (its overlay, its input, its ways out)
+#include "editor_light.inc"
+#endif
 static void MhPoll(void)
 {
     const unsigned now = GetTickCount();
@@ -444,6 +457,13 @@ static void MhPoll(void)
     }
     if (g_mhSt.st != MFS_OPEN) return;
     // ---- open: the controls for MhFrame's next step, nothing for the game
+#ifdef EDE_HOOKS
+    if (g_edeOn) {                             // v3.111.0 EDITOR E3
+        EdePoll(in, now, front);
+        MhBlankPad();
+        return;
+    }
+#endif
     if (!front) {
         MfKeysDead(&g_mhKeys);
         MfStickDead(&g_mhStick);               // v3.102.0 STICK
@@ -566,6 +586,12 @@ static void MhFrameC(void)
     MhFreeze();                                // v3.91.2 MTEXT
     in = g_mhIn;
     g_mhIn.press = 0, g_mhIn.wheel = g_mhIn.moved = g_mhIn.home = 0;
+#ifdef EDE_HOOKS
+    if (g_edeOn) {                             // v3.111.0 EDITOR E3: the editor in the window's place
+        g_mhStepT = now;
+        if (EdeFrame(front)) ev = MFE_CLOSE;
+    } else
+#endif
     if (!front) {
         if (g_mhFrontWas) MfUiDrop(&g_mhUi, now), MhPlaceFlush();
         g_mhFrontWas = 0, g_mhStepT = now;
@@ -617,6 +643,9 @@ static void MhFrameC(void)
         LogV("floating menu: closed after %u ms: the game's text goes on", now - g_mhOpenT);
         return;
     }
+#ifdef EDE_HOOKS
+    EdeEnd("the menu closed");                 // v3.111.0 EDITOR E3: (a queued row's MfCloseSoon: not by its own way out)
+#endif
     MfLiveLeave();                             // in the same tick as the leave call (menulive.inc); MfRepair does the rest at the next tick
     ((MhFn0)0x4F8E60)();                       // sub-mode 8; the next tick is play again
     LogV("floating menu: closed after %u ms", now - g_mhOpenT);
@@ -708,6 +737,17 @@ static void MhDraw(void)
         HstLookMake(&look, &pick, vision, fsK);
         look.cells = cells;
     }
+#ifdef EDE_HOOKS
+    if (g_edeOn) {                             // v3.111.0 EDITOR E3: over the finished picture and its filters, as the window
+        HstBegin(&b, g_mhVtx, MF_VTX, FxW(), FxH());
+        EdeLightDraw(dev);
+        EdeDraw(&b, &look, HstFontNow(), now);
+        if (b.lost && !s_lost++) LogAnomaly("editor", "%d triangles did not fit (%d vertices, %d segments)", b.lost, b.n, b.nseg);
+        look.style = g_mhPicStyle;
+        if (HstDraw(dev, &b, &look)) g_mhDrawT = now;
+        return;
+    }
+#endif
     memset(&v, 0, sizeof v);
     v.g = &g, v.p = &g_mhPage, v.ui = &g_mhUi, v.an = &g_mhAn;
     v.sample = MhSample;

@@ -3507,3 +3507,195 @@ TEXT_HENRY_S_FILE_IS_MISSING =
 TEXT_SHE_IS_IN_THE_ENDINGS_IN_PLACE_OF_HENRY = 
 # Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Companion Eileen
 TEXT_NEEDS_COMPANION_EILEEN = 
+# Options (notice, best up to 52): Room 302 cannot be edited yet
+TEXT_ROOM_302_CANNOT_BE_EDITED_YET = 
+# Options (notice, best up to 52): Needs the moving picture behind the menu
+TEXT_NEEDS_THE_MOVING_PICTURE_BEHIND_THE_MENU = 
+# Options (notice, best up to 52): Not while the game holds the camera
+TEXT_NOT_WHILE_THE_GAME_HOLDS_THE_CAMERA = 
+# Options (notice, best up to 52): Close the message first
+TEXT_CLOSE_THE_MESSAGE_FIRST = 
+# Options (notice, best up to 52): The things in this room cannot be read
+TEXT_THE_THINGS_IN_THIS_ROOM_CANNOT_BE_READ = 
+# Options (notice, best up to 52): The editor had to close
+TEXT_THE_EDITOR_HAD_TO_CLOSE = 
+# Options (notice, best up to 52): The game's world ends there
+TEXT_THE_GAME_S_WORLD_ENDS_THERE = 
+# Options (notice, best up to 52): There is no floor here
+TEXT_THERE_IS_NO_FLOOR_HERE = 
+# Options (notice, best up to 52): There is a wall in the way
+TEXT_THERE_IS_A_WALL_IN_THE_WAY = 
+# Options (notice, best up to 52): Nothing to undo
+TEXT_NOTHING_TO_UNDO = 
+# Options (notice, best up to 52): Nothing to do again
+TEXT_NOTHING_TO_DO_AGAIN = 
+# Options (notice, best up to 52): Nothing was changed here
+TEXT_NOTHING_WAS_CHANGED_HERE = 
+# Options (notice, best up to 52): Keep these changes?
+TEXT_KEEP_THESE_CHANGES = 
+# Options (notice, best up to 52): Keep them
+TEXT_KEEP_THEM = 
+# Options (notice, best up to 52): Throw them away
+TEXT_THROW_THEM_AWAY = 
+# Options (notice, best up to 52): Go on editing
+TEXT_GO_ON_EDITING = 
+# Options (notice, best up to 52): Things in this room
+TEXT_THINGS_IN_THIS_ROOM = 
+# Options (notice, best up to 52): Nothing here can be edited
+TEXT_NOTHING_HERE_CAN_BE_EDITED = 
+# Options (notice, best up to 52): Pickups
+TEXT_PICKUPS = 
+# Options (notice, best up to 52): Doors
+TEXT_DOORS = 
+# Options (notice, best up to 52): Other
+TEXT_OTHER = 
+# Options (notice, best up to 52): Play it
+TEXT_PLAY_IT = 
+# Options (notice, best up to 52): Save as a pack
+TEXT_SAVE_AS_A_PACK = 
+# Options (notice, best up to 52): This room back to the original
+TEXT_THIS_ROOM_BACK_TO_THE_ORIGINAL = 
+# Options (notice, best up to 52): Leave the editor
+TEXT_LEAVE_THE_EDITOR = 
+# Options (notice, best up to 52): Nothing chosen
+TEXT_NOTHING_CHOSEN = 
+# Options (notice, best up to 52): changed
+TEXT_CHANGED = 
+# Options (notice, best up to 52): This one
+TEXT_THIS_ONE = 
+# Options (notice, best up to 52): All of its kind
+TEXT_ALL_OF_ITS_KIND = 
+# Options (notice, best up to 52): Speed
+TEXT_SPEED = 
+# Options (notice, best up to 52): Light
+TEXT_LIGHT = 
+# Options (notice, best up to 52): There is nothing to save yet
+TEXT_THERE_IS_NOTHING_TO_SAVE_YET = 
+# Options (notice, best up to 52): Saved: the pack "%s" is in use from the next room on
+TEXT_SAVED_THE_PACK_S_IS_IN_USE_FROM_THE_NEXT_ROOM_ON = 
+# Options (notice, best up to 52): Saved as "%s", which is in use now. "%s" is off
+TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF = 
+# Options (notice, best up to 53): Saved: the pack "%s". Your own files are switched off
+TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF = 
+# Options (notice, best up to 52): There is no folder to save packs in
+TEXT_THERE_IS_NO_FOLDER_TO_SAVE_PACKS_IN = 
+# Options (notice, best up to 52): This cannot be done now
+TEXT_THIS_CANNOT_BE_DONE_NOW = 
+# Options (notice, best up to 144): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   B: light   H: back to the start   Enter: more   Esc: leave
+TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH = 
+# Options (notice, best up to 106): Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
+TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T = 
+# Options (notice, best up to 70): Drag it along the floor   Let go: put down   Esc: back to where it was
+TEXT_DRAG_IT_ALONG_THE_FLOOR_LET_GO_PUT_DOWN_ESC_BACK = 
+# Options (notice, best up to 52): Up / Down   Enter: fly there   Esc: back
+TEXT_UP_DOWN_ENTER_FLY_THERE_ESC_BACK = 
+# Options (notice, best up to 77): Up / Down   Left / Right: change   Enter: do it   Tab: other page   Esc: back
+TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_ENTER_DO_IT_TAB_OTHER = 
+# Options (notice, best up to 52): Up / Down   Enter
+TEXT_UP_DOWN_ENTER = 
+# Options (notice, best up to 123): Left stick: fly   Right stick: look   Triggers: down, up   {0}: choose   {2}: light   {3}: list   {4}: play it   {1}: leave
+TEXT_LEFT_STICK_FLY_RIGHT_STICK_LOOK_TRIGGERS_DOWN_UP = 
+# Options (notice, best up to 55): {2}: take hold   D-pad: panel   {3}: list   {1}: let go
+TEXT_2_TAKE_HOLD_D_PAD_PANEL_3_LIST_1_LET_GO = 
+# Options (notice, best up to 102): Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: back
+TEXT_LEFT_STICK_MOVE_RIGHT_STICK_TURN_TRIGGERS_HEIGHT = 
+# Options (notice, best up to 52): Up / Down   {0}: fly there   {1}: back
+TEXT_UP_DOWN_0_FLY_THERE_1_BACK = 
+# Options (notice, best up to 75): Up / Down   Left / Right: change   {0}: do it   {5}: other page   {1}: back
+TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_0_DO_IT_5_OTHER_PAGE_1 = 
+# Options (notice, best up to 52): Up / Down   {0}: yes   {1}: go on editing
+TEXT_UP_DOWN_0_YES_1_GO_ON_EDITING = 
+# Options (notice, best up to 52): Your changes are in the game already.
+TEXT_YOUR_CHANGES_ARE_IN_THE_GAME_ALREADY = 
+# Options (notice, best up to 52): Not while you play as an enemy.
+TEXT_NOT_WHILE_YOU_PLAY_AS_AN_ENEMY = 
+# Options (notice, best up to 52): Not here, or not at this moment.
+TEXT_NOT_HERE_OR_NOT_AT_THIS_MOMENT = 
+# Options (notice, best up to 52): There is nothing to try yet.
+TEXT_THERE_IS_NOTHING_TO_TRY_YET = 
+# Options (notice, best up to 52): Not in this game: a save could not be kept clean.
+TEXT_NOT_IN_THIS_GAME_A_SAVE_COULD_NOT_BE_KEPT_CLEAN = 
+# Options (notice, best up to 52): There is not enough memory.
+TEXT_THERE_IS_NOT_ENOUGH_MEMORY = 
+# Options (notice, best up to 52): The game would not take one of these changes.
+TEXT_THE_GAME_WOULD_NOT_TAKE_ONE_OF_THESE_CHANGES = 
+# Options (notice, best up to 52): The changes could not be written.
+TEXT_THE_CHANGES_COULD_NOT_BE_WRITTEN = 
+# Options (notice, best up to 54): Not with this game file: its room lists are different.
+TEXT_NOT_WITH_THIS_GAME_FILE_ITS_ROOM_LISTS_ARE_DIFFE = 
+# Options (notice, best up to 52): Your save could not be copied first.
+TEXT_YOUR_SAVE_COULD_NOT_BE_COPIED_FIRST = 
+# Options (notice, best up to 52): This belongs to the story, so it stays
+TEXT_THIS_BELONGS_TO_THE_STORY_SO_IT_STAYS = 
+# Options (notice, best up to 52): Notes and spots to look at come later
+TEXT_NOTES_AND_SPOTS_TO_LOOK_AT_COME_LATER = 
+# Options (notice, best up to 52): This thing has no place of its own
+TEXT_THIS_THING_HAS_NO_PLACE_OF_ITS_OWN = 
+# Options (notice, best up to 52): This thing has no direction of its own
+TEXT_THIS_THING_HAS_NO_DIRECTION_OF_ITS_OWN = 
+# Options (notice, best up to 52): A door cannot be moved or turned
+TEXT_A_DOOR_CANNOT_BE_MOVED_OR_TURNED = 
+# Options (notice, best up to 52): Only a monster can be taken away
+TEXT_ONLY_A_MONSTER_CAN_BE_TAKEN_AWAY = 
+# Options (notice, best up to 52): Only a pickup holds an item
+TEXT_ONLY_A_PICKUP_HOLDS_AN_ITEM = 
+# Options (notice, best up to 52): Only a door can be locked or opened
+TEXT_ONLY_A_DOOR_CAN_BE_LOCKED_OR_OPENED = 
+# Options (notice, best up to 52): Ghosts and Walter stay as the game has them
+TEXT_GHOSTS_AND_WALTER_STAY_AS_THE_GAME_HAS_THEM = 
+# Options (notice, best up to 52): Only ordinary monsters can be changed so far
+TEXT_ONLY_ORDINARY_MONSTERS_CAN_BE_CHANGED_SO_FAR = 
+# Options (notice, best up to 52): The story may wait for this one to die
+TEXT_THE_STORY_MAY_WAIT_FOR_THIS_ONE_TO_DIE = 
+# Options (notice, best up to 52): This one has no switch for being there
+TEXT_THIS_ONE_HAS_NO_SWITCH_FOR_BEING_THERE = 
+# Options (notice, best up to 52): This spot has a story of its own, so it stays
+TEXT_THIS_SPOT_HAS_A_STORY_OF_ITS_OWN_SO_IT_STAYS = 
+# Options (notice, best up to 52): Weapons and story items stay where they are
+TEXT_WEAPONS_AND_STORY_ITEMS_STAY_WHERE_THEY_ARE = 
+# Options (notice, best up to 52): Some need the Sword of Obedience, so it stays
+TEXT_SOME_NEED_THE_SWORD_OF_OBEDIENCE_SO_IT_STAYS = 
+# Options (notice, best up to 52): Only healing items, ammo and charms can change
+TEXT_ONLY_HEALING_ITEMS_AMMO_AND_CHARMS_CAN_CHANGE = 
+# Options (notice, best up to 52): There is no room behind this door
+TEXT_THERE_IS_NO_ROOM_BEHIND_THIS_DOOR = 
+# Options (notice, best up to 52): This door has no lock to change yet
+TEXT_THIS_DOOR_HAS_NO_LOCK_TO_CHANGE_YET = 
+# Options (notice, best up to 52): The game never lets this door open
+TEXT_THE_GAME_NEVER_LETS_THIS_DOOR_OPEN = 
+# Options (notice, best up to 52): This door is locked for good already
+TEXT_THIS_DOOR_IS_LOCKED_FOR_GOOD_ALREADY = 
+# Options (notice, best up to 52): The story swaps this door, it can only be locked
+TEXT_THE_STORY_SWAPS_THIS_DOOR_IT_CAN_ONLY_BE_LOCKED = 
+# Options (notice, best up to 52): The story swaps this door, so it stays
+TEXT_THE_STORY_SWAPS_THIS_DOOR_SO_IT_STAYS = 
+# Options (notice, best up to 52): The story uses this thing, so it stays
+TEXT_THE_STORY_USES_THIS_THING_SO_IT_STAYS = 
+# Options (notice, best up to 52): Story fights keep their health for now
+TEXT_STORY_FIGHTS_KEEP_THEIR_HEALTH_FOR_NOW = 
+# Options (notice, best up to 52): Changing speed does nothing for this monster
+TEXT_CHANGING_SPEED_DOES_NOTHING_FOR_THIS_MONSTER = 
+# Options (notice, best up to 52): Its damage is set by each attack, not here
+TEXT_ITS_DAMAGE_IS_SET_BY_EACH_ATTACK_NOT_HERE = 
+# Options (notice, best up to 52): This one has no numbers to change
+TEXT_THIS_ONE_HAS_NO_NUMBERS_TO_CHANGE = 
+# Options (notice, best up to 52): Walter keeps his own health for now
+TEXT_WALTER_KEEPS_HIS_OWN_HEALTH_FOR_NOW = 
+# Options (notice, best up to 52): That is too far from where the game has it
+TEXT_THAT_IS_TOO_FAR_FROM_WHERE_THE_GAME_HAS_IT = 
+# Options (notice, best up to 52): That is outside the game's world
+TEXT_THAT_IS_OUTSIDE_THE_GAME_S_WORLD = 
+# Options (notice, best up to 52): That item cannot lie there
+TEXT_THAT_ITEM_CANNOT_LIE_THERE = 
+# Options (notice, best up to 52): That is more or less than can be chosen
+TEXT_THAT_IS_MORE_OR_LESS_THAN_CAN_BE_CHOSEN = 
+# Options (notice, best up to 52): That is not a choice for a door
+TEXT_THAT_IS_NOT_A_CHOICE_FOR_A_DOOR = 
+# Options (notice, best up to 52): There are too many changes. Save them as a pack
+TEXT_THERE_ARE_TOO_MANY_CHANGES_SAVE_THEM_AS_A_PACK = 
+# Options (notice, best up to 52): The game cannot take this change
+TEXT_THE_GAME_CANNOT_TAKE_THIS_CHANGE = 
+# Options (notice, best up to 52): This game file cannot be edited
+TEXT_THIS_GAME_FILE_CANNOT_BE_EDITED = 
+# Options (notice, best up to 58): Your changes are in. What you pick up now stays picked up.
+TEXT_YOUR_CHANGES_ARE_IN_WHAT_YOU_PICK_UP_NOW_STAYS_P = 

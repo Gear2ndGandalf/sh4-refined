@@ -43,6 +43,7 @@ discard.inc DcTick 4 pause tick; its own overlay is not up with the menu
 dof.inc DofFrame 2 window depth of field: a changed setting shows at once
 dof.inc DofMode 1 pause an Options page
 drops.inc DropTickC 4 pause tick
+edplay.inc EdyTickC 1 pause v3.111.0 EDITOR E5: tick: her place is given back once play runs
 echo.inc EchoTickC 1 pause tick
 echo.inc EchoDrawFrame 1 window the Echo double; its age is the tick's clock
 echo.inc RfWarmFrame 1 window the effects made ready at a room's first frame; served long ago

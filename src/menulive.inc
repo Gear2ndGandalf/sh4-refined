@@ -253,6 +253,12 @@ static void MfCamRefresh(void)
 {
     const DWORD now = GetTickCount(), stage = *ML_STAGE;
     int asked = 0;
+#ifdef EDE_HOOKS
+    if (g_edeOn) {                             // v3.111.0 EDITOR E3: the free camera
+        EdeView();
+        return;
+    }
+#endif
     if (memcmp(&g_mfCam, &g_cam, sizeof g_cam)) {
         asked = (g_mfCam.side != g_cam.side ? CAMF_SIDE : 0) | (g_mfCam.dist != g_cam.dist ? CAMF_BOOM : 0);
         g_mfCam = g_cam, MlCamStart(&g_mfCamRun, now);
