@@ -232,7 +232,10 @@ static void TestHide(void)
     CHECK(HyHideWhy(&in) == HYH_STATE, "state >= 100 next");
     in.pstate = 99;
     CHECK(HyHideWhy(&in) == HYH_SCRIPT, "scripted next");
-    in.scripted = 0;
+    in.scripted = 0, in.peep = 1;
+    CHECK(HyHideWhy(&in) == HYH_SCENECAM && HyHideWhyFar(&in, 96.0f) == HYH_SCENECAM, "v3.112.0: a look through a peephole, with every camera his own: hidden, hers too");
+    in.peep = 0;
+    CHECK(HyHideWhy(&in) == HYH_SHOW, "... and shown after it");
     in.rc[1] = 1.5f;
     CHECK(HyHideWhy(&in) == HYH_SCENECAM, "render camera 1.5 off: a scene camera");
     in.rc[1] = 0.9f;

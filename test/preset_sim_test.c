@@ -110,6 +110,7 @@ static void TestKeyRules(void)
     CHECK(Chk("Window", "MonitorPath", "x") == PK_SKIP_DENIED && Chk("window", "monitor", "1") == PK_SKIP_DENIED &&
               Chk("Window", "MonitorName", "x") == PK_SKIP_DENIED, "[Window] Monitor* denied");
     CHECK(Chk("Sound", "Device", "x") == PK_SKIP_DENIED && Chk("Sound", "DeviceName", "x") == PK_SKIP_DENIED, "[Sound] Device* denied");
+    CHECK(Chk("Interface", "TitleMenu", "Stock") == PK_SKIP_DENIED && Chk("interface", "titlemenu", "Full") == PK_SKIP_DENIED && Chk("Interface", "TitleWord", "1") != PK_SKIP_DENIED, "[Interface] TitleMenu denied (v3.112.0)");
     CHECK(Chk("NoSuchSection", "Key", "1") == PK_SKIP_SECTION, "unknown section");
     CHECK(Chk("Gameplay", "NoSuchKey", "1") == PK_SKIP_KEY || Chk("Camera", "NoSuchKey", "1") == PK_SKIP_KEY, "unknown key");
     CHECK(Chk("Preset", "Name", "x") == PK_RESERVED, "[Preset] reserved");
@@ -458,6 +459,8 @@ static void TestTable(void)
         CHECK(Chk("Custom", "Enabled", "1") == PK_SKIP_DENIED && Chk("Window", "MonitorPath", "x") == PK_SKIP_DENIED &&
                   Chk("Textures", "Folder", "x") == PK_SKIP_DENIED && Chk("Sound", "DeviceName", "x") == PK_SKIP_DENIED, "denied keys through the table");
         CHECK(Chk("Gameplay", "MoveSpeed", "x1.5") == PK_OK && Chk("Camera", "Distance", "1.5") == PK_SKIP_VALUE, "real keys: MoveSpeed, Distance");
+        CHECK(Chk("ScreenEffects", "LanternPass", "1") == PK_OK && Chk("ScreenEffects", "LanternPass", "0") == PK_OK && Chk("ScreenEffects", "LanternPass", "On") == PK_SKIP_VALUE && Chk("ScreenEffects", "Lantern", "Long") == PK_OK, "[ScreenEffects] LanternPass as Lantern (v3.112.0 LSH)");
+        CHECK(Find("Interface", "TitleMenu") < 0 && Find("ScreenEffects", "LanternPass") >= 0, "Title Menu is not in the table, Lantern Shadows is (v3.112.0)");
         // v3.75 B1-02: a pack (or preset) cannot switch Save Banks or the log level
         CHECK(Chk("SaveBanks", "Enabled", "On") == PK_SKIP_DENIED && Chk("Log", "Level", "4") == PK_SKIP_DENIED &&
                   Find("SaveBanks", "Enabled") < 0 && Find("Log", "Level") < 0, "Save Banks and Log Level are denied, not in the table");

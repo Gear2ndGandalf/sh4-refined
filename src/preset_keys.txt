@@ -250,6 +250,7 @@
 [ScreenEffects] FogWisps
 [ScreenEffects] Grading
 [ScreenEffects] Lantern
+[ScreenEffects] LanternPass
 [ScreenEffects] Lens
 [ScreenEffects] LensEffect
 [ScreenEffects] LensStrength

@@ -224,7 +224,7 @@ static char *Expected(void)  // v3.96.0's dump with these changes
 {
     static char out[420000];
     const char *a = g_gold;
-    int n = 0, on25 = 0, on17 = 0, on14 = 0;  // v3.100.0 JOIN
+    int n = 0, on25 = 0, on17 = 0, on14 = 0, on2 = 0, on20 = 0;  // v3.100.0 JOIN  // v3.112.0 TITLE: and page 2 (Interface) has Title Menu right before Start-Up; LSH: page 20 (Environment) Lantern Shadows right behind Lantern
     size_t i, len;
     while (*a) {
         char x[600], was[80], now[80], *q;
@@ -233,6 +233,8 @@ static char *Expected(void)  // v3.96.0's dump with these changes
             int g, rw, at;
             if (!strncmp(x, "page 45 rows 6 ", 15)) x[13] = '7';
             if (sscanf(x, "page %d rows %*d parent 45 row %d%n", &g, &rw, &at) == 2) { char y[600]; strcpy(y, x + at), q = strstr(x, " parent 45 row "), sprintf(q, " parent 45 row %d%s", rw + 1, y); }
+            // v3.112.0 TITLE: the folders of page 2 that stood behind Start-Up (its row 6) stand one row lower
+            if (sscanf(x, "page %d rows %*d parent 2 row %d%n", &g, &rw, &at) == 2 && rw >= 6) { char y[600]; strcpy(y, x + at), q = strstr(x, " parent 2 row "), sprintf(q, " parent 2 row %d%s", rw + 1, y); }
             if (sscanf(x, "  kind 12 arg %d src 0 op -1,-1 | %*X%n", &g, &at) == 1 && g >= 25) { char y[600]; strcpy(y, x + at), sprintf(x, "  kind 12 arg %d src 0 op -1,-1 | %X%s", g + 1, 0x4001 + g, y); }
         }
         if (!strncmp(x, "page ", 5)) {
@@ -241,11 +243,17 @@ static char *Expected(void)  // v3.96.0's dump with these changes
             if (on25) { n += sprintf(out + n, "page 25 rows %d %s\n", 6 + (int)EB_ADDED, x + 15); continue; }
             on14 = !strncmp(x, "page 14 rows 3 ", 15);
             if (on14) { n += sprintf(out + n, "page 14 rows 4 %s\n", x + 15); continue; }
+            on2 = !strncmp(x, "page 2 rows 10 ", 15);
+            if (on2) { n += sprintf(out + n, "page 2 rows 11 %s\n", x + 15); continue; }
+            on20 = !strncmp(x, "page 20 rows 8 ", 15);
+            if (on20) { n += sprintf(out + n, "page 20 rows 9 %s\n", x + 15); continue; }
         }
         if (on25 && !strncmp(x, "  kind 7 ", 9))
             for (i = 0; i < EB_ADDED; ++i) StandIn(now, kEbNew[i]), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", kEbNew[i], (signed char)kEbNew[i], now);
         if (on14 && !strncmp(x, "  kind 7 ", 9))
             StandIn(now, OLS_DOFRAD), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_DOFRAD, (signed char)OLS_DOFRAD, now);
+        if (on2 && sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_STARTUP) StandIn(now, OLS_TITLEMENU), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_TITLEMENU, (signed char)OLS_TITLEMENU, now);
+        if (on20 && sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_SPDUR) StandIn(now, OLS_LANPASS), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_LANPASS, (signed char)OLS_LANPASS, now);
         if (on17 && !strncmp(x, "  kind 7 ", 9)) StandIn(now, OLS_HB_HAND), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_HB_HAND, (signed char)OLS_HB_HAND, now);
         StandIn(was, PEO_OLD_N - 1), StandIn(now, OLS_N - 1);  // (the last record)
         if (!strncmp(x, "  kind 8 ", 9) && (q = strstr(x, was)) != NULL) { n += sprintf(out + n, "%.*s%s%s\n", (int)(q - x), x, now, q + strlen(was)); continue; }

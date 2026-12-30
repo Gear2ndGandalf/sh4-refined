@@ -493,6 +493,7 @@ static void HyShowHide(void)
     in.cutscene = *(volatile const int *)0xFD5C20 != 0;
     in.pstate = *(const int *)(HY_P + 0x214);
     in.scripted = *(const int *)(HY_P + 0x218) != 0;
+    in.peep = *(volatile const int *)0xFD5BE8 != 0;  // v3.112.0 PEEP
     for (k = 0; k < 3; ++k) in.rc[k] = rc[12 + k], in.dc[k] = dc[12 + k];
     in.px = *(const float *)(HY_P + 0x40), in.pz = *(const float *)(HY_P + 0x48);
     // v3.94.0 CORE: her eye goes further ahead of her; and Playable Eileen asks no more than these reasons (hers: age for the log only)

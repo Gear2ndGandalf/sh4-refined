@@ -291,6 +291,8 @@ typedef struct {
     int cutscene;         // [0xFD5C20] != 0
     int pstate;           // [P+0x214]
     int scripted;         // [P+0x218] != 0
+    int peep;             // v3.112.0 PEEP: [0xFD5BE8] != 0: a look through the front door's peephole or the hole in the wall. The plain look runs in play, with
+                          // the player's own camera handed on: nothing else here tells it, and the hand that pressed stood before the glass
     float rc[3], dc[3];   // the render camera's eye 0x12E3E30 [12..14], the drawn camera's 0xFD5AC0 [12..14]
     float px, pz;         // P+0x40, P+0x48
 } HyHideIn;
@@ -300,6 +302,7 @@ static int HyHideWhyFar(const HyHideIn *in, float dist)  // v3.94.0 CORE: + dist
     if (in->cutscene) return HYH_CUTSCENE;
     if (in->pstate >= 100) return HYH_STATE;
     if (in->scripted) return HYH_SCRIPT;
+    if (in->peep) return HYH_SCENECAM;
     if (!(fabsf(in->rc[0] - in->dc[0]) <= 1.0f && fabsf(in->rc[1] - in->dc[1]) <= 1.0f && fabsf(in->rc[2] - in->dc[2]) <= 1.0f))
         return HYH_SCENECAM;  // (a NaN counts as another camera)
     ex = in->dc[0] - in->px, ez = in->dc[2] - in->pz;

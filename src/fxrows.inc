@@ -15,7 +15,8 @@
 #define FXR_LENS 6      // v3.93 LENS: Effects > Film Grain > Lens Effect, Lens Strength (lens.inc)
 #define FXR_LENSSTR 7
 #define FXR_FOCUS 8    // v3.100.0 FOCUS: Effects > Depth of Field > Focus Radius (dof.inc reads it each frame)
-#define FXR_N 9
+#define FXR_LPASS 9    // v3.112.0 LSH: Effects > Environment > Lantern Shadows ([ScreenEffects] LanternPass=0|1; lantern_pass.inc)
+#define FXR_N 10
 #include "dof_sim.h"     // v3.100.0 FOCUS: the row's words are the radius presets' names (kDofRadPresetName)
 static const char *DofRadRowWhy(void);  // v3.100.0 FOCUS: dof.inc: why the row is grey (NULL: it is not)
 #include "dark_sim.h"      // v3.91 DROW: the row's words are the true Darkness' steps (DS_*)
@@ -24,7 +25,8 @@ static int DrkIniLevel(int *old);   // v3.91 DROW: dark.inc: the step the ini ho
 static void DrkRowSet(int v);       // ... the row changed: the drawing follows
 static const char *DrkRowWhy(void);  // ... why the row is grey (NULL: it is not)
 #include "lantern_sim.h"   // v3.91 LANT: the Lantern row's words (LAN_*)
-static void LanRowSet(void);        // v3.91 LANT: lantern.inc: the Lantern or the Darkness row changed
+static void LanRowSet(void);        // v3.91 LANT: lantern.inc: the Lantern, the Lantern Shadows or the Darkness row changed
+static int g_lanFault, g_lpaOff;    // v3.112.0 LSH: lantern.inc, lantern_pass.inc: off for this session (the same; tentative)
 #include "lens_sim.h"      // v3.93 LENS: the rows' words (LENS_*, LENSS_*)
 static void LensRowSet(void);       // v3.93 LENS: lens.inc: one of the two rows changed
 static int g_fxOn;                  // screenfx.inc (the same; tentative)
@@ -34,12 +36,13 @@ enum { FXR_LH_OFF, FXR_LH_LOW, FXR_LH_HIGH, FXR_LH_N };                         
 enum { FXR_OO_OFF, FXR_OO_ON, FXR_OO_N };                                       // [ScreenEffects] FogCutscenes: Off / On
 static const char *const kFxrLhName[FXR_LH_N] = { "Off", "Low", "High" };
 static const char *const kFxrOoName[FXR_OO_N] = { "Off", "On" };
-static const char *const *const kFxrWords[FXR_N] = { kDsName, kFxrStyleName, kFxrLhName, kFxrLhName, kFxrOoName, kLanName, kLensName, kLensStrName, kDofRadPresetName };
-static const int kFxrCount[FXR_N] = { FXR_DARK_N, FXR_STYLE_N, FXR_LH_N, FXR_LH_N, FXR_OO_N, LAN_N, LENS_N, LENSS_N, DOFRP_N };
-static const int kFxrDef[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF, LENS_OFF, LENSS_NORMAL, DOFRP_NORMAL };  // Wisps and Ground Fog default Low (the user, 2026-12-20); the rest Off
-static const char *const kFxrKey[FXR_N] = { "DarkLevel", "FogStyle", "FogWisps", "FogGround", "FogCutscenes", "Lantern", "LensEffect", "LensStrength", "FocusRadius" };
+static const char *const kFxr01Name[FXR_OO_N] = { "0", "1" };                    // v3.112.0 LSH: [ScreenEffects] LanternPass (the hidden key of v3.91.3 keeps its values)
+static const char *const *const kFxrWords[FXR_N] = { kDsName, kFxrStyleName, kFxrLhName, kFxrLhName, kFxrOoName, kLanName, kLensName, kLensStrName, kDofRadPresetName, kFxr01Name };
+static const int kFxrCount[FXR_N] = { FXR_DARK_N, FXR_STYLE_N, FXR_LH_N, FXR_LH_N, FXR_OO_N, LAN_N, LENS_N, LENSS_N, DOFRP_N, FXR_OO_N };
+static const int kFxrDef[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF, LENS_OFF, LENSS_NORMAL, DOFRP_NORMAL, FXR_OO_OFF };  // Wisps and Ground Fog default Low (the user, 2026-12-20); the rest Off
+static const char *const kFxrKey[FXR_N] = { "DarkLevel", "FogStyle", "FogWisps", "FogGround", "FogCutscenes", "Lantern", "LensEffect", "LensStrength", "FocusRadius", "LanternPass" };
 static volatile LONG g_fogWisps = FXR_LH_LOW, g_fogGround = FXR_LH_LOW, g_fogCutscenes = FXR_OO_OFF;  // v3.84 PAGE: for the fog's draw units (Off 0, Low 1, High 2; Cutscenes Off 0, On 1)
-static volatile LONG g_fxr[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF, LENS_OFF, LENSS_NORMAL, DOFRP_NORMAL };
+static volatile LONG g_fxr[FXR_N] = { 0, 0, FXR_LH_LOW, FXR_LH_LOW, FXR_OO_OFF, LAN_OFF, LENS_OFF, LENSS_NORMAL, DOFRP_NORMAL, FXR_OO_OFF };
 static int Ol4Add(const char *s);  // layout.inc: the layout's text pool
 static LONG g_fxrSnap[FXR_N];
 static int g_fxrRead;
@@ -49,6 +52,7 @@ static int FxrParse(int r, const char *s)  // the value by its ini word (case-in
 {
     int i;
     if (!s) return -1;
+    if (r == FXR_LPASS && s[0] >= '0' && s[0] <= '9') return atoi(s) != 0;  // v3.112.0 LSH: any number, as the hidden key was read
     for (i = 0; i < kFxrCount[r]; ++i)
         if (!_stricmp(s, kFxrWords[r][i])) return i;
     if (r == FXR_LENSSTR && !_stricmp(s, LENS_STR_WAS)) return LENSS_NORMAL;  // v3.93.1 NAMES
@@ -137,15 +141,19 @@ static void FxrDarkShow(int v)  // v3.91 DROW: the ini was edited outside the ga
 {
     if (g_fxrRead && v >= 0 && v < FXR_DARK_N && v != g_fxr[FXR_DARK]) g_fxrSnap[FXR_DARK] = v, InterlockedExchange(&g_fxr[FXR_DARK], v);
 }
-static void FxrLanternShow(void)  // v3.91 LANT: the same for the Lantern row (lantern.inc LanReadIni)
+static void FxrLanternShow(void)  // v3.91 LANT: the same for the Lantern row and Lantern Shadows (v3.112.0) (lantern.inc LanReadIni)
 {
+    static const int kR[] = { FXR_LANT, FXR_LPASS };
     char b[32];
-    int v;
+    int i, v;
     if (!g_fxrRead) return;
-    IniStr("ScreenEffects", kFxrKey[FXR_LANT], b, sizeof b);
-    v = FxrParse(FXR_LANT, b);
-    if (v < 0) v = LAN_OFF;
-    if (v != g_fxr[FXR_LANT]) g_fxrSnap[FXR_LANT] = v, InterlockedExchange(&g_fxr[FXR_LANT], v);
+    for (i = 0; i < 2; ++i) {
+        const int r = kR[i];
+        IniStr("ScreenEffects", kFxrKey[r], b, sizeof b);
+        v = FxrParse(r, b);
+        if (v < 0) v = kFxrDef[r];
+        if (v != g_fxr[r]) g_fxrSnap[r] = v, InterlockedExchange(&g_fxr[r], v);
+    }
 }
 static int FxrFogStyle(void) { return FxrGet(FXR_STYLE); }     // for unit F2: 0 Simple, 1 Complex
 static void FxrSet(int r, int v, int save)
@@ -160,7 +168,7 @@ static void FxrSet(int r, int v, int save)
                 kFxrKey[r], kFxrWords[r][v], GetLastError());
     }
     if (r == FXR_DARK) DrkRowSet(v);  // v3.91 DROW: live
-    if (r == FXR_LANT || r == FXR_DARK) LanRowSet();  // v3.91 LANT: live
+    if (r == FXR_LANT || r == FXR_DARK || r == FXR_LPASS) LanRowSet();  // v3.91 LANT: live
     if (r == FXR_LENS || r == FXR_LENSSTR) LensRowSet();  // v3.93 LENS
     LogV("fxrows: %s %s", kFxrKey[r], kFxrWords[r][v]);
 }
@@ -175,7 +183,8 @@ static void FxrIdsMake(void)  // v3.91 PITCH: the rows' general lines are not po
         { OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_V_LONG },
         { OLW_GRAIN_LENS_EFFECT_V_OFF, OLW_GRAIN_LENS_EFFECT_V_RAIN, OLW_GRAIN_LENS_EFFECT_V_FROST, OLW_GRAIN_LENS_EFFECT_V_BREATH, OLW_GRAIN_LENS_EFFECT_V_CRACKS },  // v3.93 LENS
         { OLW_GRAIN_LENS_STRENGTH_V_LOW, OLW_GRAIN_LENS_STRENGTH_V_MEDIUM, OLW_GRAIN_LENS_STRENGTH_V_HIGH },
-        { OLW_DOF_FOCUS_RADIUS_V_NARROW, OLW_DOF_FOCUS_RADIUS_V_NORMAL, OLW_DOF_FOCUS_RADIUS_V_WIDE } };  // v3.91 LANT  // v3.100.0 FOCUS
+        { OLW_DOF_FOCUS_RADIUS_V_NARROW, OLW_DOF_FOCUS_RADIUS_V_NORMAL, OLW_DOF_FOCUS_RADIUS_V_WIDE },
+        { OLW_SETUP_LANTERN_SHADOWS_V_OFF, OLW_SETUP_LANTERN_SHADOWS_V_ON } };  // v3.91 LANT  // v3.100.0 FOCUS
     static const char *const kL[FXR_N][FXR_DARK_N] = {
         { OLW_SETUP_DARKNESS_VD_OFF, OLW_SETUP_DARKNESS_VD_LOW, OLW_SETUP_DARKNESS_VD_MEDIUM, OLW_SETUP_DARKNESS_VD_HIGH, OLW_SETUP_DARKNESS_VD_ULTRA, OLW_SETUP_DARKNESS_VD_PITCH_BLACK },  // v3.91 DROW
         { OLW_FOG_COMPLEX_FOG_VD_OFF, OLW_FOG_COMPLEX_FOG_VD_ON },
@@ -185,7 +194,8 @@ static void FxrIdsMake(void)  // v3.91 PITCH: the rows' general lines are not po
         { OLW_SETUP_LANTERN_VD_OFF, OLW_SETUP_LANTERN_VD_SHORT, OLW_SETUP_LANTERN_VD_LONG },
         { OLW_GRAIN_LENS_EFFECT_VD_OFF, OLW_GRAIN_LENS_EFFECT_VD_RAIN, OLW_GRAIN_LENS_EFFECT_VD_FROST, OLW_GRAIN_LENS_EFFECT_VD_BREATH, OLW_GRAIN_LENS_EFFECT_VD_CRACKS },  // v3.93 LENS
         { OLW_GRAIN_LENS_STRENGTH_VD_LOW, OLW_GRAIN_LENS_STRENGTH_VD_MEDIUM, OLW_GRAIN_LENS_STRENGTH_VD_HIGH },
-        { OLW_DOF_FOCUS_RADIUS_VD_NARROW, OLW_DOF_FOCUS_RADIUS_VD_NORMAL, OLW_DOF_FOCUS_RADIUS_VD_WIDE } };  // v3.91 LANT  // v3.100.0 FOCUS
+        { OLW_DOF_FOCUS_RADIUS_VD_NARROW, OLW_DOF_FOCUS_RADIUS_VD_NORMAL, OLW_DOF_FOCUS_RADIUS_VD_WIDE },
+        { OLW_SETUP_LANTERN_SHADOWS_VD_OFF, OLW_SETUP_LANTERN_SHADOWS_VD_ON } };  // v3.91 LANT  // v3.100.0 FOCUS
     int r, v;
     if (g_fxrIdsMade) return;
     for (r = 0; r < FXR_N; ++r) {
@@ -205,6 +215,8 @@ static const char *FxrFogWhy(int r)
 {
     if (r == FXR_DARK) return DrkRowWhy();  // v3.91 DROW: PostEffects=0, or off for this session
     if (r == FXR_LANT) return DrkRowWhy() ? DrkRowWhy() : FxrDark() == DS_OFF ? OLW_DARK_FIRST : NULL;  // v3.91 LANT
+    if (r == FXR_LPASS)  // v3.112.0 LSH: the pass or the lantern gave up for this session (its line is in the log); then as the Lantern row; then the lantern itself
+        return DrkRowWhy() ? DrkRowWhy() : g_lpaOff || g_lanFault ? OLW_OFF_SESSION : FxrDark() == DS_OFF ? OLW_DARK_FIRST : FxrGet(FXR_LANT) == LAN_OFF ? OLW_LANTERN_FIRST : NULL;
     if (r == FXR_LENS || r == FXR_LENSSTR)  // v3.93 LENS
         return !g_fxOn ? OLW_OFF_SESSION : r == FXR_LENSSTR && FxrGet(FXR_LENS) == LENS_OFF ? OLW_LENS_FIRST : NULL;
     if (r == FXR_FOCUS) return DofRadRowWhy();  // v3.100.0 FOCUS
@@ -225,7 +237,8 @@ static int FxrRowDesc(int r)
     FxrIdsMake();
     if (r == FXR_DARK && FxrFogWhy(r))  // v3.91 DROW (both names written out: tools\ol4_budget.py counts them)
         return Ol4Add(!strcmp(FxrFogWhy(r), OLW_OFF_SESSION) ? OLW_OFF_SESSION : OLW_DARK_NOPOST);
-    if (r == FXR_LANT && FxrFogWhy(r))  // v3.91 LANT
+    if (r == FXR_LPASS && FxrFogWhy(r) && !strcmp(FxrFogWhy(r), OLW_LANTERN_FIRST)) return Ol4Add(OLW_LANTERN_FIRST);  // v3.112.0 LSH
+    if ((r == FXR_LANT || r == FXR_LPASS) && FxrFogWhy(r))  // v3.91 LANT
         return Ol4Add(!strcmp(FxrFogWhy(r), OLW_DARK_FIRST) ? OLW_DARK_FIRST : !strcmp(FxrFogWhy(r), OLW_OFF_SESSION) ? OLW_OFF_SESSION : OLW_DARK_NOPOST);
     if ((r == FXR_LENS || r == FXR_LENSSTR) && FxrFogWhy(r))  // v3.93 LENS
         return Ol4Add(!strcmp(FxrFogWhy(r), OLW_LENS_FIRST) ? OLW_LENS_FIRST : OLW_OFF_SESSION);
@@ -239,12 +252,12 @@ static int FxrRowDesc(int r)
     static int __cdecl FxrIn##n(BYTE *c, int k) { (void)c; (void)k; return FxrRowIn(n); } \
     static int __cdecl FxrGet##n(void) { return FxrGet(n); } \
     static int __cdecl FxrDesc##n(void) { return FxrRowDesc(n); }
-FXR_ROWFN(0) FXR_ROWFN(1) FXR_ROWFN(2) FXR_ROWFN(3) FXR_ROWFN(4) FXR_ROWFN(5) FXR_ROWFN(6) FXR_ROWFN(7) FXR_ROWFN(8)
+FXR_ROWFN(0) FXR_ROWFN(1) FXR_ROWFN(2) FXR_ROWFN(3) FXR_ROWFN(4) FXR_ROWFN(5) FXR_ROWFN(6) FXR_ROWFN(7) FXR_ROWFN(8) FXR_ROWFN(9)
 // layout.inc OlSrcNew: row r (FXR_DARK / FXR_STYLE) into the page's record r7, label = its text id
 static void FxrFillRow(int r, DWORD *r7, int label)
 {
-    static const void *const kIn[FXR_N] = { FxrIn0, FxrIn1, FxrIn2, FxrIn3, FxrIn4, FxrIn5, FxrIn6, FxrIn7, FxrIn8 }, *const kGet[FXR_N] = { FxrGet0, FxrGet1, FxrGet2, FxrGet3, FxrGet4, FxrGet5, FxrGet6, FxrGet7, FxrGet8 },
-                             *const kDesc[FXR_N] = { FxrDesc0, FxrDesc1, FxrDesc2, FxrDesc3, FxrDesc4, FxrDesc5, FxrDesc6, FxrDesc7, FxrDesc8 };
+    static const void *const kIn[FXR_N] = { FxrIn0, FxrIn1, FxrIn2, FxrIn3, FxrIn4, FxrIn5, FxrIn6, FxrIn7, FxrIn8, FxrIn9 }, *const kGet[FXR_N] = { FxrGet0, FxrGet1, FxrGet2, FxrGet3, FxrGet4, FxrGet5, FxrGet6, FxrGet7, FxrGet8, FxrGet9 },
+                             *const kDesc[FXR_N] = { FxrDesc0, FxrDesc1, FxrDesc2, FxrDesc3, FxrDesc4, FxrDesc5, FxrDesc6, FxrDesc7, FxrDesc8, FxrDesc9 };
     FxrIdsMake();
     FillRow(r7, kIn[r], kGet[r], g_fxrIds[r], kFxrCount[r], label, kDesc[r]);
 }
@@ -259,6 +272,7 @@ static int FxrRowOfFn(DWORD fn)
     return fn == (DWORD)(ULONG_PTR)FxrIn0 ? FXR_DARK : fn == (DWORD)(ULONG_PTR)FxrIn1 ? 1 :  // v3.91 DROW
             fn == (DWORD)(ULONG_PTR)FxrIn2 ? 2 : fn == (DWORD)(ULONG_PTR)FxrIn3 ? 3 : fn == (DWORD)(ULONG_PTR)FxrIn4 ? 4 :
             fn == (DWORD)(ULONG_PTR)FxrIn5 ? FXR_LANT :  // v3.91 LANT
+            fn == (DWORD)(ULONG_PTR)FxrIn9 ? FXR_LPASS :  // v3.112.0 LSH
             fn == (DWORD)(ULONG_PTR)FxrIn6 ? FXR_LENS : fn == (DWORD)(ULONG_PTR)FxrIn7 ? FXR_LENSSTR :
             fn == (DWORD)(ULONG_PTR)FxrIn8 ? FXR_FOCUS : -1;  // v3.100.0 FOCUS  // v3.93 LENS
 }

@@ -55,7 +55,8 @@ WEIGHT_SECTIONS = {'randomizeritems', 'randomizerenemies', 'supplyweights'}
 DENY_SECTIONS = {'custom', 'savebanks'}  # v3.75 B1-02: save banks (kept equal to preset_sim.h PsDenied)
 DENY_KEYS = {('log', 'level'), ('textures', 'folder'), ('window', 'monitor'), ('window', 'monitorname'), ('window', 'monitorpath'),
              ('sound', 'device'), ('sound', 'devicename'),
-             ('options', 'menuwords')}  # v3.95.0 LOAD: Menu Words, the player's language
+             ('options', 'menuwords'),  # v3.95.0 LOAD: Menu Words, the player's language
+             ('interface', 'titlemenu')}  # v3.112.0: Title Menu
 # v3.80 L0: the four graph-style keys are the player's own view: a preset or pack never carries them (LAYOUT_380 section 4; v3.79's list
 # had none), so the rows that own them (Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns) do not whitelist them
 SKIP_KEYS = {('randomizer', 'graphdrops'), ('randomizer', 'graphrarity'), ('randomizer', 'graphitems'), ('randomizer', 'graphenemies')}

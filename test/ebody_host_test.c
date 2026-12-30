@@ -573,6 +573,8 @@ static void RowsAndScenes(void)
     // a cutscene, a scene camera, an event, scripted; a collapse keeps her shown
     MI(0xFD5C20) = 1, Frame(); T(g_hy.hidden && !SH4R_Room302Eileen.shown && SH4R_Room302Eileen.built && g_near == 50 && SH4R_Room302Eileen.bobMul == 3 && !g_drew);
     MI(0xFD5C20) = 0, Frame(); T(!g_hy.hidden && g_near == 5);
+    MI(0xFD5BE8) = 1, Frame(); T(g_hy.hidden && g_hy.why == HYH_SCENECAM && !SH4R_Room302Eileen.shown && g_near == 50 && !g_drew);  // v3.112.0 PEEP: a look through a peephole
+    MI(0xFD5BE8) = 0, Frame(); T(!g_hy.hidden && g_near == 5);
     g_scene = 1, Frame(); T(g_hy.why == HYH_SCENECAM); g_scene = 0;
     MI(P0 + 0x214) = 100, Frame(); T(g_hy.why == HYH_STATE);
     MI(P0 + 0x214) = 78, g_peState.collapse = 2, g_peState.drop = 24.5f, MF(P0 + 0x44) += 24.5f, Frame();

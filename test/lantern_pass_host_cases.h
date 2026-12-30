@@ -371,7 +371,8 @@ static void Lift(void)
     for (i = 1, at = 0; i < 6; ++i) at += n[i] > 20;
     CK(at == 5 && n[6] > 20 && n[7] > 20, "every grey in the light in the light (%d %d %d %d %d %d %d)", n[1], n[2], n[3], n[4], n[5], n[6], n[7]);
     printf("   the lift: pixels in the light by grey 10: %d, 24: %d, 40: %d, 64: %d, 100: %d, 140: %d, 220: %d; %d wrong\n", n[1], n[2], n[3], n[4], n[5], n[6], n[7], bad);
-    for (i = 0; i < 3; ++i) InterlockedExchange(&g_fx[FX_FILTER], kF[i]), Picture(), CK(!g_drkCarryOut || Same(Col(g_flat), Col(g_col)), "filter %ld: the picture it had", kF[i]), CK(LpaLiftNow() == 0, "no lift under it");
+    for (i = 0; i < 3; ++i) InterlockedExchange(&g_fx[FX_FILTER], kF[i]), Picture(), CK(!g_drkCarryOut || Same(Col(g_flat), Col(g_col)), "filter %ld: the picture it had", kF[i]), CK(LpaLiftNow() == 0, "no lift under it"),
+        CK((kF[i] == FXF_GHOST) == !g_drkCarryOut, "filter %ld: only Spirit Vision has the simpler light", kF[i]);
     InterlockedExchange(&g_fx[FX_FILTER], f0);
     LpaLiftDrop(DEV), g_failMake = 1, Picture(), g_failMake = 0, why = g_lpaRes.noLift, Picture();
     CK(why && g_drkCarryOut && !g_lpaBad && !g_lpaRes.left && !g_lpaRes.psLift && Same(Col(g_flat), Col(g_col)), "refused: the light as it was, nothing counted (%d)", why), Check("no lift shader");
@@ -539,6 +540,16 @@ static void Cases(int part)
     SetKey("LanternPass", "0"), LanReadIni(0), Picture(), Picture(), g_hashOn = 1, g_hash = 1, Picture(), g_hashOn = 0;
     CK(Same(Col(g_old), Col(g_col)) && g_hash == h0, "the key off again: the calls and the picture of before (%08X, %08X)", g_hash, h0);
     SetKey("LanternPass", "1"), LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "on again: the same picture");
+    // v3.112.0 LSH: the same by the row Lantern Shadows, twice: Off gives back every site, thing and state, On makes them anew
+    for (i = 0; i < 2; ++i) {
+        const int hooks = g_drkLpFrame && g_drkLpPart && g_drkLpDrop && g_stwFaded;
+        FxrSet(FXR_LPASS, 0, 1);
+        CK(hooks && !g_lpaOn && !g_lpaIn && !g_lpaOff && SiteOk(&kLpaSite) && !g_drkLpFrame && !g_drkLpPart && !g_drkLpDrop && !g_stwFaded && !g_drkCarryOut, "the row Off: the game's bytes, nobody is asked any more");
+        CK(!g_lpa.job && !g_lpaRes.map && !g_lpaRes.left && !g_lpaRes.vs && !g_lpaRes.vsVol && !g_lpaRes.ps && !g_lpaRes.psLift && !OWN_BUFS && Refs() == refs, "... and nothing of the pass is left (%d, %d)", Refs(), refs);
+        g_mid = 1, Check("the row Off"), Picture(), CK(Same(Col(g_old), Col(g_col)), "... the picture without the pass");
+        FxrSet(FXR_LPASS, 1, 1), CK(g_lpaOn && g_lpaIn && LpaOurs() && !FxrFogWhy(FXR_LPASS), "the row On: the call is ours again");
+        Wait(), CK(g_drkCarryOut && !g_lpaBad && Same(Col(g_off), Col(g_col)), "... and the same picture as before"), Check("the row On");
+    }
     // (after the comparison of the calls: the game has two sets of buffers for the volumes in turn, and these pictures shift the turn)
     JoinS1(), Picture(), CK(Same(Col(g_off), Col(g_col)), "without S1 again: the same picture");
     Lift();  // v3.102.0 NITE
@@ -581,7 +592,7 @@ static void Cases(int part)
     CK(Refs() == refs + (g_lpaRes.map != NULL) + (g_lpaRes.left != NULL) + OWN_BUFS, "nothing kept from the game's things (%d, %d)", Refs(), refs);
     // three times: for good
     g_lpaBad = 2, g_lpa.skip = 0, Picture(), Picture(), g_armFail = 14, g_edge = Arm, Picture(), g_edge = NULL, g_failDraw = 0;
-    CK(g_lpaOff, "the third refusal: off for the session"), Picture(), CK(Same(Col(g_old), Col(g_col)), "the old picture");
+    CK(g_lpaOff, "the third refusal: off for the session"), CK(FxrFogWhy(FXR_LPASS) && !strcmp(FxrFogWhy(FXR_LPASS), OLW_OFF_SESSION), "... and the row Lantern Shadows says so"), Picture(), CK(Same(Col(g_old), Col(g_col)), "the old picture");
     LanReadIni(0), CK(!g_lpaIn && SiteOk(&kLpaSite), "and the site is given back at the next change");
     g_lpaOff = g_lpaBad = 0, LanReadIni(0), Wait(), CK(Same(Col(g_off), Col(g_col)), "(on again for the test)");
     // a lost device and its reset
@@ -653,6 +664,6 @@ static void Cases(int part)
     SetKey("LanternPass", "0"), LanReadIni(0);
     CK(!g_lpa.job && !g_lpaRes.map && (part == PART_ALL || part >= PART_AT || Refs() == refs) && SiteOk(&kLpaSite), "nothing is left at the end of this part (%d, %d)", Refs(), refs);  // (another room: the game has made its own buffers for it)
     // foreign bytes
-    *(BYTE *)0x4EF761 ^= 1, SetKey("LanternPass", "1"), LanReadIni(0), CK(!g_lpaIn && g_lpaOff && *(BYTE *)0x4EF761 == (0x0B ^ 1), "foreign bytes: nothing patched");
+    *(BYTE *)0x4EF761 ^= 1, SetKey("LanternPass", "1"), LanReadIni(0), CK(!g_lpaIn && g_lpaOff && *(BYTE *)0x4EF761 == (0x0B ^ 1), "foreign bytes: nothing patched"), CK(FxrFogWhy(FXR_LPASS) && !strcmp(FxrFogWhy(FXR_LPASS), OLW_OFF_SESSION), "... and the row says so");
     *(BYTE *)0x4EF761 ^= 1;
 }

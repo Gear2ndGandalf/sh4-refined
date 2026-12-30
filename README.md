@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.111.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.112.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -40,6 +40,7 @@ Every option is described in the [full README](docs/FULL_README.md).
 1. Close the game. Download the zip from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
    and unpack all of it.
 2. Open the `SH4Refined-v<version>` folder and double-click `Install SH4 Refined.cmd`. It finds the game and backs up anything it replaces.
+   It also asks whether to download Playable Eileen, a separate mod; Enter leaves it out.
 3. Start the game and open Options.
 
 To update, do the same with the new zip, or run `SH4Refined\Tools\Update SH4 Refined.cmd` in the game folder. Your
@@ -52,10 +53,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.111.0** brings an editor into the game. New, not yet tested in game.
-- Floating menu (F8), page Travel, row "Editor": fly through the room you are in, move and turn enemies and things, take enemies out, choose what a pickup holds, change the health, speed and damage of a kind of enemy, lock or open doors.
-- "Play it" loads the room again with your changes, "Save as a pack" makes a content pack of them that you can share.
-- Mouse and keyboard or a controller; more light for dark rooms, undo and redo.
+**v3.112.0** adds two settings, one installer for both mods, and mends the hand in the peephole. New, not yet tested in game.
+- The installer can download and install Playable Eileen, the separate mod that lets you play as Eileen.
+- Options > Interface > Title Menu: take the word under the logo away, or everything SH4 Refined adds to the title screen.
+- The hand of First Person Hands no longer stays in the picture while you look through a peephole.
+- Options > Effects > Environment > Lantern Shadows: walls and furniture throw real shadows in the lantern's light (Off at first).
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
@@ -65,7 +67,8 @@ Older versions are in the [changelog](CHANGELOG.md).
 - Settings are in `SH4Refined\SH4Refined.ini`. The log is `SH4Refined\logs\SH4Refined.log`. Your saves stay in `save\`.
 - Custom content: the how-to is `SH4Refined\data\custom_example\README.txt` in the zip. Choose a pack under
   Options > Gameplay > Custom Content.
-- SH4 Refined works with or without the separate Playable Eileen mod.
+- Want to play as Eileen? [Playable Eileen](https://github.com/Gear2ndGandalf/sh4-playable-eileen) is a separate mod. SH4 Refined
+  works with or without it, and its installer can download and install it for you (from v3.112.0).
 - Building it yourself: Visual Studio 2022 with the C++ desktop tools, then `build.cmd`. Notes are in the
   [full README](docs/FULL_README.md#build).
 

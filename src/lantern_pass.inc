@@ -1,4 +1,4 @@
-// ================================================================ v3.92 L6: the lantern's own light pass (hidden: [ScreenEffects] LanternPass, 0)
+// ================================================================ v3.92 L6: the lantern's own light pass ([ScreenEffects] LanternPass, 0; v3.112.0: Effects > Environment > Lantern Shadows)
 // Off: nothing here runs, no byte of the game is ours for it, the lantern is added corner by corner in the rooms' shader as in v3.91.
 // On, in play, while the lantern burns: the rooms' shader leaves it out (dark.inc g_drkCarryOut) and its light is added afterwards, pixel by
 // pixel, only where no shadow of the lantern lies. The rules: lantern_pass_sim.h (test\lantern_pass_test.c); this file over a device:
@@ -416,6 +416,7 @@ static int LpaFrame(void *dev)
     // have had it, and just these two were lit the old way: one picture without shadows. It is not in a cutscene's list, and that one draws on in the picture in which the
     // scene ends, with phase 0 already. Should the call fail to come all the same, the old rule holds until it has come again
     if (g_lanIn.scene || phase != 0 || g_fxEndPhase == 1 || (g_lpa.miss && g_fxFrame - g_lpa.passed > 1)) return 0;
+    if (g_fx[FX_FILTER] == FXF_GHOST) return 0;  // v3.112.0: Spirit Vision draws a line along every sharp edge: our shadows stood on the floor as outlines. The simpler light has none
     if (DrkLost(dev) || !LpaMake(dev)) return 0;
     if (g_lpa.passed != g_fxFrame) g_lpa.due = g_fxFrame;
     if (!g_lpa.said) {
@@ -859,7 +860,7 @@ static void LpaReadLift(void)  // v3.102.0 NITE: lantern.inc LanReadIni
     GetPrivateProfileStringA("ScreenEffects", "LanternLift", "", b, sizeof b, g_iniPath);
     g_lpaLift = b[0] ? LpLiftOf((float)atof(b)) : LP_LIFT_DEF;
 }
-static void LpaApply(void)  // lantern.inc LanRowSet: the key, the Lantern row or the Darkness row changed
+static void LpaApply(void)  // lantern.inc LanRowSet: Lantern Shadows (the key), the Lantern row or the Darkness row changed
 {
     const int want = g_lpaOn && !g_lpaOff && !g_lanFault && g_drkLevel != DS_OFF && g_lanStep != LAN_OFF;
     int k;

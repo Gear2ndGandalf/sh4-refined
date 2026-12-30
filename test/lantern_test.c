@@ -119,6 +119,70 @@ static void TestRow(void)
     CK(!g_lanShIn && g_lanShOff && *(BYTE *)0x55C8A4 == 0x18, "foreign bytes: nothing patched at all");
     *(BYTE *)0x55C9E0 ^= 1, g_lanShOff = 0, FxrSet(FXR_LANT, 0, 1);
 }
+// v3.112.0 LSH: Options > Effects > Environment > Lantern Shadows ([ScreenEffects] LanternPass=0|1)
+static int g_lsDir, g_lsSnd;
+static int __cdecl LsDirs(int k) { (void)k; return g_lsDir; }
+static int __cdecl NoKey(int a, int b) { (void)a; (void)b; return 0; }
+static void __cdecl Sound(int id) { g_lsSnd = id; }
+static int PressLs(int dir) { g_lsSnd = 0, g_lsDir = dir, FxrIn9(NULL, 2), g_lsDir = 0; return FxrGet(FXR_LPASS); }
+static int LineLs(const char *s)
+{
+    char o[80];
+    const BYTE *const t = MsgText(FxrRowDesc(FXR_LPASS));
+    int i;
+    for (i = 0; i < 79 && t[2 + i] != 0xFF; ++i) o[i] = t[2 + i] ? (char)(0x100 - t[2 + i]) : ' ';
+    o[i] = 0;
+    return !strcmp(o, s) ? 1 : (printf("line: \"%s\"\n", o), 0);
+}
+static int GreyLs(const char *s) { const int v = FxrGet(FXR_LPASS); return FxrFogWhy(FXR_LPASS) && FogLkGrey(LP_FXSETUP, 0) && LineLs(s) && PressLs(8) == v && g_lsSnd == 0x9C44; }  // drawn grey, its line, a press only buzzes
+static void TestShadowsRow(void)
+{
+    static const DWORD kAt[3] = { 0x5542C0, 0x4F84A0, 0x56CC40 };
+    const void *const kTo[3] = { LsDirs, NoKey, Sound };
+    static DWORD rec[7];
+    DWORD *const tab = g_lpTable[LP_FXSETUP];
+    const int tabN = g_lpCount[LP_FXSETUP], snap = g_snapOn;
+    BYTE was[3][5];
+    int i;
+    for (i = 0; i < 3; ++i) {
+        const DWORD rel = (DWORD)(ULONG_PTR)kTo[i] - (kAt[i] + 5);
+        memcpy(was[i], (void *)(ULONG_PTR)kAt[i], 5), *(BYTE *)(ULONG_PTR)kAt[i] = 0xE9, memcpy((void *)(ULONG_PTR)(kAt[i] + 1), &rel, 4);
+    }
+    CK(!FxrGet(FXR_LPASS) && !g_lpaOn && !g_lpaIn && SiteOk(&kLpaSite), "default Off, the game's bytes at 4EF760");
+    CK(OlRowNth(kOlPage[LP_FXSETUP].rows, 1, 3)->src == OLS_LANPASS && OlSrcNew(OLS_LANPASS, rec, OlRowNth(kOlPage[LP_FXSETUP].rows, 1, 3)) && rec[0] == (DWORD)(ULONG_PTR)FxrIn9 && FxrRowOfFn(rec[0]) == FXR_LPASS, "the row's record; Options greys it by the same rule");
+    g_lpTable[LP_FXSETUP] = rec, g_lpCount[LP_FXSETUP] = 1;
+    // grey, and what the line says
+    FxrSet(FXR_DARK, DS_OFF, 1), FxrSet(FXR_LANT, LAN_LONG, 1); CK(GreyLs("Turn Darkness on first."), "Darkness Off");
+    FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_OFF, 1); CK(GreyLs("Turn the Lantern on first."), "Lantern Off");
+    FxrSet(FXR_LANT, LAN_LONG, 1); CK(!FxrFogWhy(FXR_LPASS) && !FogLkGrey(LP_FXSETUP, 0) && LineLs("Off: it shines through thin walls. Costs least."), "both on: the row is free");
+    // a press: at once, kept in the file
+    FxrSnapshot(), g_snapOn = 1;
+    CK(PressLs(8) == 1 && g_lsSnd == 0x9C43 && g_lpaOn && g_lpaIn && LpaOurs() && !g_lpaOff && !strcmp(Ini("LanternPass"), "1"), "On: the pass is in, LanternPass=%s (%d %d %d)", Ini("LanternPass"), g_lpaOn, g_lpaIn, g_lpaOff);
+    CK(LineLs("On: walls and figures stop it. Costs graphics power.") && OlSrcChanged(OLS_LANPASS) && !FxrFogWhy(FXR_LPASS), "its line, its mark");
+    CK(PressLs(8) == 0 && !g_lpaOn && !g_lpaIn && SiteOk(&kLpaSite) && !strcmp(Ini("LanternPass"), "0") && !OlSrcChanged(OLS_LANPASS), "Off: the game's bytes, LanternPass=%s", Ini("LanternPass"));
+    CK(PressLs(4) == 1 && LpaOurs() && !g_lpaOff, "On again in the same session");
+    FxrDiscard(); CK(!FxrGet(FXR_LPASS) && !g_lpaIn && SiteOk(&kLpaSite) && !strcmp(Ini("LanternPass"), "0"), "No at the exit: Off again");
+    g_snapOn = snap;
+    // Lantern and Darkness take it out and bring it back; the choice stays
+    FxrSet(FXR_LPASS, 1, 1), FxrSet(FXR_LANT, LAN_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite) && FxrGet(FXR_LPASS) == 1, "Lantern Off: out, the choice stays");
+    FxrSet(FXR_LANT, LAN_SHORT, 1); CK(g_lpaIn && LpaOurs(), "Lantern on: in"); FxrSet(FXR_DARK, DS_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite), "Darkness Off: out");
+    FxrSet(FXR_DARK, DS_HIGH, 1); CK(g_lpaIn, "and in");
+    // the file, by hand
+    SetKey("LanternPass", "0"), LanReadIni(0); CK(!FxrGet(FXR_LPASS) && !g_lpaOn && !g_lpaIn, "an edit of the file: the row follows");
+    SetKey("LanternPass", "1"), g_fxrRead = 0, LanReadIni(1); CK(FxrGet(FXR_LPASS) == 1 && g_lpaOn && g_lpaIn && !strcmp(Ini("LanternPass"), "1"), "a player who had set the hidden key keeps it");
+    SetKey("LanternPass", "2"), LanReadIni(0); CK(FxrGet(FXR_LPASS) == 1 && g_lpaOn, "any number but 0 is On, as before v3.112.0");
+    SetKey("LanternPass", "banana"), LanReadIni(0); CK(!FxrGet(FXR_LPASS) && !g_lpaOn && !g_lpaIn, "nonsense: Off");
+    // given up for this session
+    FxrSet(FXR_LPASS, 1, 1), LpaDie("the test");
+    CK(g_lpaOff && GreyLs("Off this session. See SH4Refined.log.") && !strcmp(Ini("LanternPass"), "1"), "the pass gave up: grey, the choice stays for the next start");
+    FxrSet(FXR_LANT, LAN_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite) && GreyLs("Off this session. See SH4Refined.log."), "also with Lantern Off; the game's bytes"); FxrSet(FXR_LANT, LAN_LONG, 1); CK(!g_lpaIn, "for good");
+    g_lpaOff = 0, g_lanFault = 1; CK(GreyLs("Off this session. See SH4Refined.log."), "the lantern itself gave up"); g_lanFault = 0;
+    g_ppResetHook = 0, g_ppOn = 0, i = g_drkInstalled, g_drkInstalled = 1; CK(GreyLs("PostEffects=0 in SH4Refined.ini."), "PostEffects=0"); g_drkInstalled = i, g_ppResetHook = g_ppOn = 1;
+    FxrSet(FXR_LPASS, 0, 1), FxrSet(FXR_LANT, LAN_OFF, 1);
+    CK(SiteOk(&kLpaSite) && StockSites(), "the test leaves the game's bytes");
+    g_lpTable[LP_FXSETUP] = tab, g_lpCount[LP_FXSETUP] = tabN;
+    for (i = 0; i < 3; ++i) memcpy((void *)(ULONG_PTR)kAt[i], was[i], 5);
+}
 static void TestLight(void)
 {
     float d[3];
@@ -618,6 +682,7 @@ int main(int argc, char **argv)
     MfRowsInit();
     D(0xFD6C78) = 1;  // the room is drawn
     TestRow();
+    TestShadowsRow();  // v3.112.0 LSH
     TestLight();
     TestShadow();
     TestDraw();

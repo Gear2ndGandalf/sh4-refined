@@ -460,6 +460,14 @@
 #define OLW_INTERFACE_MENU_FONT_VD_CRIMSON           "Crimson: a heavier book serif, in HD."  /* Interface / Menu Font / Crimson */
 #define OLW_INTERFACE_MENU_FONT_V_CUSTOM             "Custom"  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_VD_CUSTOM            "Custom: the sheet SH4Refined.ini names."  /* Interface / Menu Font / Custom */
+#define OLW_INTERFACE_TITLE_MENU_L                   "Title Menu"  /* Interface / Title Menu */
+#define OLW_INTERFACE_TITLE_MENU_D                   "What SH4 Refined adds to the title menu."  /* Interface / Title Menu */
+#define OLW_INTERFACE_TITLE_MENU_V_FULL              "Full"  /* Interface / Title Menu */
+#define OLW_INTERFACE_TITLE_MENU_VD_FULL             "Full: the word under the logo, and who you play."  /* Interface / Title Menu / Full */
+#define OLW_INTERFACE_TITLE_MENU_V_NO_WORD           "No Word"  /* Interface / Title Menu */
+#define OLW_INTERFACE_TITLE_MENU_VD_NO_WORD          "No Word: who you play, no word under the logo."  /* Interface / Title Menu / No Word */
+#define OLW_INTERFACE_TITLE_MENU_V_STOCK             "Stock"  /* Interface / Title Menu */
+#define OLW_INTERFACE_TITLE_MENU_VD_STOCK            "Stock: the title menu as the game made it."  /* Interface / Title Menu / Stock */
 #define OLW_INTERFACE_START_UP_L                     "Start-Up"  /* Interface / Start-Up */
 #define OLW_INTERFACE_START_UP_D                     "What plays before the title. Next start."  /* Interface / Start-Up */
 #define OLW_INTERFACE_START_UP_V_FULL                "Full"  /* Interface / Start-Up */
@@ -748,6 +756,12 @@
 #define OLW_SETUP_LANTERN_VD_SHORT                   "Short: lights about 4 metres around you."  /* Effects > Environment / Lantern / Short */
 #define OLW_SETUP_LANTERN_V_LONG                     "Long"  /* Effects > Environment / Lantern */
 #define OLW_SETUP_LANTERN_VD_LONG                    "Long: lights about 7 metres around you."  /* Effects > Environment / Lantern / Long */
+#define OLW_SETUP_LANTERN_SHADOWS_L                  "Lantern Shadows"  /* Effects > Environment / Lantern Shadows */
+#define OLW_SETUP_LANTERN_SHADOWS_D                  "Walls, furniture and figures stop its light."  /* Effects > Environment / Lantern Shadows */
+#define OLW_SETUP_LANTERN_SHADOWS_V_OFF              "Off"  /* Effects > Environment / Lantern Shadows */
+#define OLW_SETUP_LANTERN_SHADOWS_VD_OFF             "Off: it shines through thin walls. Costs least."  /* Effects > Environment / Lantern Shadows / Off */
+#define OLW_SETUP_LANTERN_SHADOWS_V_ON               "On"  /* Effects > Environment / Lantern Shadows */
+#define OLW_SETUP_LANTERN_SHADOWS_VD_ON              "On: walls and figures stop it. Costs graphics power."  /* Effects > Environment / Lantern Shadows / On */
 #define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Environment / Vision Duration */
@@ -1865,6 +1879,11 @@
 #define OLW_CHPW_VICTIMS                             "VICTIMS"  /* R1 */
 #define OLW_CHPW_STORY_GHOSTS                        "STORY GHOSTS"  /* R1 */
 #define OLW_CHPW_RATIO                               "MONSTERS : VICTIMS"  /* R1 */
+#define OLW_TITLEMENU_WORD_D                         "Full: SH4 Refined's word under the logo."  /* R1 */
+#define OLW_TITLEMENU_NAME_D                         "Full: who you play, as a line of the menu."  /* R1 */
+#define OLW_TITLEMENU_NO_NAME_D                      "Stock: no line with who you play."  /* R1 */
+#define OLW_TITLEMENU_GREY                           "SH4 Refined adds nothing to the title now."  /* R1 */
+#define OLW_LANTERN_FIRST                            "Turn the Lantern on first."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2323,6 +2342,14 @@
     X('D', OLW_INTERFACE_MENU_FONT_VD_CRIMSON, "OLW_INTERFACE_MENU_FONT_VD_CRIMSON") \
     X('V', OLW_INTERFACE_MENU_FONT_V_CUSTOM, "OLW_INTERFACE_MENU_FONT_V_CUSTOM") \
     X('D', OLW_INTERFACE_MENU_FONT_VD_CUSTOM, "OLW_INTERFACE_MENU_FONT_VD_CUSTOM") \
+    X('L', OLW_INTERFACE_TITLE_MENU_L, "OLW_INTERFACE_TITLE_MENU_L") \
+    X('D', OLW_INTERFACE_TITLE_MENU_D, "OLW_INTERFACE_TITLE_MENU_D") \
+    X('V', OLW_INTERFACE_TITLE_MENU_V_FULL, "OLW_INTERFACE_TITLE_MENU_V_FULL") \
+    X('D', OLW_INTERFACE_TITLE_MENU_VD_FULL, "OLW_INTERFACE_TITLE_MENU_VD_FULL") \
+    X('V', OLW_INTERFACE_TITLE_MENU_V_NO_WORD, "OLW_INTERFACE_TITLE_MENU_V_NO_WORD") \
+    X('D', OLW_INTERFACE_TITLE_MENU_VD_NO_WORD, "OLW_INTERFACE_TITLE_MENU_VD_NO_WORD") \
+    X('V', OLW_INTERFACE_TITLE_MENU_V_STOCK, "OLW_INTERFACE_TITLE_MENU_V_STOCK") \
+    X('D', OLW_INTERFACE_TITLE_MENU_VD_STOCK, "OLW_INTERFACE_TITLE_MENU_VD_STOCK") \
     X('L', OLW_INTERFACE_START_UP_L, "OLW_INTERFACE_START_UP_L") \
     X('D', OLW_INTERFACE_START_UP_D, "OLW_INTERFACE_START_UP_D") \
     X('V', OLW_INTERFACE_START_UP_V_FULL, "OLW_INTERFACE_START_UP_V_FULL") \
@@ -2611,6 +2638,12 @@
     X('D', OLW_SETUP_LANTERN_VD_SHORT, "OLW_SETUP_LANTERN_VD_SHORT") \
     X('V', OLW_SETUP_LANTERN_V_LONG, "OLW_SETUP_LANTERN_V_LONG") \
     X('D', OLW_SETUP_LANTERN_VD_LONG, "OLW_SETUP_LANTERN_VD_LONG") \
+    X('L', OLW_SETUP_LANTERN_SHADOWS_L, "OLW_SETUP_LANTERN_SHADOWS_L") \
+    X('D', OLW_SETUP_LANTERN_SHADOWS_D, "OLW_SETUP_LANTERN_SHADOWS_D") \
+    X('V', OLW_SETUP_LANTERN_SHADOWS_V_OFF, "OLW_SETUP_LANTERN_SHADOWS_V_OFF") \
+    X('D', OLW_SETUP_LANTERN_SHADOWS_VD_OFF, "OLW_SETUP_LANTERN_SHADOWS_VD_OFF") \
+    X('V', OLW_SETUP_LANTERN_SHADOWS_V_ON, "OLW_SETUP_LANTERN_SHADOWS_V_ON") \
+    X('D', OLW_SETUP_LANTERN_SHADOWS_VD_ON, "OLW_SETUP_LANTERN_SHADOWS_VD_ON") \
     X('L', OLW_SETUP_VISION_DURATION_L, "OLW_SETUP_VISION_DURATION_L") \
     X('D', OLW_SETUP_VISION_DURATION_D, "OLW_SETUP_VISION_DURATION_D") \
     X('V', OLW_SETUP_VISION_DURATION_V_OFF, "OLW_SETUP_VISION_DURATION_V_OFF") \
@@ -3728,6 +3761,11 @@
     X('T', OLW_CHPW_VICTIMS, "OLW_CHPW_VICTIMS") \
     X('T', OLW_CHPW_STORY_GHOSTS, "OLW_CHPW_STORY_GHOSTS") \
     X('T', OLW_CHPW_RATIO, "OLW_CHPW_RATIO") \
+    X('D', OLW_TITLEMENU_WORD_D, "OLW_TITLEMENU_WORD_D") \
+    X('D', OLW_TITLEMENU_NAME_D, "OLW_TITLEMENU_NAME_D") \
+    X('D', OLW_TITLEMENU_NO_NAME_D, "OLW_TITLEMENU_NO_NAME_D") \
+    X('D', OLW_TITLEMENU_GREY, "OLW_TITLEMENU_GREY") \
+    X('D', OLW_LANTERN_FIRST, "OLW_LANTERN_FIRST") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3754,6 +3792,7 @@ enum {
     OLM_PAUSE_EILEEN,  /* Interface > Pause Menu > Eileen: [ExtraMenu] Eileen */
     OLM_EFFECTS_FILTER,  /* Effects > Filter: [ScreenEffects] Filter */
     OLM_EFFECTS_TOGGLE_VISION,  /* Effects > Toggle Vision: [Gameplay] SpiritKey (key kept; the old word On reads as Spirit Vision; hidden SpiritKeyBind, SpiritKeyPad kept) */
+    OLM_SETUP_LANTERN_SHADOWS,  /* Effects > Environment > Lantern Shadows: [ScreenEffects] LanternPass (Off default) */
     OLM_SETUP_VISION_DURATION,  /* Effects > Environment > Vision Duration: [Gameplay] SpiritDuration (key kept; Off or seconds; another number reads as the nearest) */
     OLM_SETUP_VISION_COOLDOWN,  /* Effects > Environment > Vision Cooldown: [Gameplay] SpiritCooldown (key kept; Off or seconds; another number reads as the nearest) */
     OLM_SETUP_PREVIEW,  /* Effects > Environment > Preview: [ScreenEffects] Preview (v3.56's hidden PreviewScene Scene / Picture read once as Live, the old key removed) */
@@ -3912,6 +3951,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Health Gauge", 'v', "") \
     X("interface", "Item Icons", 'v', "") \
     X("interface", "Menu Font", 'v', "") \
+    X("interface", "Title Menu", 'v', "") \
     X("interface", "Start-Up", 'v', "") \
     X("subtitles", "Subtitles", 'v', "") \
     X("subtitles", "Size", 'v', "") \
@@ -3949,6 +3989,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("setup", "Fog", 'f', "fog") \
     X("setup", "Darkness", 'v', "") \
     X("setup", "Lantern", 'v', "") \
+    X("setup", "Lantern Shadows", 'v', "") \
     X("setup", "Vision Duration", 'v', "") \
     X("setup", "Vision Cooldown", 'v', "") \
     X("setup", "Cutscene Filter", 'v', "") \
@@ -4191,6 +4232,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_CORMORANT, OLW_INTERFACE_MENU_FONT_VD_CORMORANT) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_CRIMSON, OLW_INTERFACE_MENU_FONT_VD_CRIMSON) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_CUSTOM, OLW_INTERFACE_MENU_FONT_VD_CUSTOM) \
+    X("interface", "Title Menu", OLW_INTERFACE_TITLE_MENU_D, OLW_INTERFACE_TITLE_MENU_V_FULL, OLW_INTERFACE_TITLE_MENU_VD_FULL) \
+    X("interface", "Title Menu", OLW_INTERFACE_TITLE_MENU_D, OLW_INTERFACE_TITLE_MENU_V_NO_WORD, OLW_INTERFACE_TITLE_MENU_VD_NO_WORD) \
+    X("interface", "Title Menu", OLW_INTERFACE_TITLE_MENU_D, OLW_INTERFACE_TITLE_MENU_V_STOCK, OLW_INTERFACE_TITLE_MENU_VD_STOCK) \
     X("interface", "Start-Up", OLW_INTERFACE_START_UP_D, OLW_INTERFACE_START_UP_V_FULL, OLW_INTERFACE_START_UP_VD_FULL) \
     X("interface", "Start-Up", OLW_INTERFACE_START_UP_D, OLW_INTERFACE_START_UP_V_SKIP_LOGOS, OLW_INTERFACE_START_UP_VD_SKIP_LOGOS) \
     X("interface", "Start-Up", OLW_INTERFACE_START_UP_D, OLW_INTERFACE_START_UP_V_FAST, OLW_INTERFACE_START_UP_VD_FAST) \
@@ -4293,6 +4337,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_VD_OFF) \
     X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_VD_SHORT) \
     X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_LONG, OLW_SETUP_LANTERN_VD_LONG) \
+    X("setup", "Lantern Shadows", OLW_SETUP_LANTERN_SHADOWS_D, OLW_SETUP_LANTERN_SHADOWS_V_OFF, OLW_SETUP_LANTERN_SHADOWS_VD_OFF) \
+    X("setup", "Lantern Shadows", OLW_SETUP_LANTERN_SHADOWS_D, OLW_SETUP_LANTERN_SHADOWS_V_ON, OLW_SETUP_LANTERN_SHADOWS_VD_ON) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_OFF, OLW_SETUP_VISION_DURATION_VD_OFF) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_10_S, OLW_SETUP_VISION_DURATION_VD_10_S) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_20_S, OLW_SETUP_VISION_DURATION_VD_20_S) \
@@ -4733,6 +4779,8 @@ static const OlMapEntry kOlMap[] = {
     { OLM_EFFECTS_FILTER, "Infrared Film", "Infrared Vision" },
     { OLM_EFFECTS_TOGGLE_VISION, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_TOGGLE_VISION, "Thermal", "Thermal Vision" },
+    { OLM_SETUP_LANTERN_SHADOWS, "0", "Off" },
+    { OLM_SETUP_LANTERN_SHADOWS, "1", "On" },
     { OLM_SETUP_VISION_DURATION, "10", "10 s" },
     { OLM_SETUP_VISION_DURATION, "20", "20 s" },
     { OLM_SETUP_VISION_DURATION, "30", "30 s" },

@@ -258,6 +258,8 @@ enum {
     OLS_DOFRAD,  // v3.100.0 FOCUS: Effects > Depth of Field > Focus Radius (fxrows.inc FxrFillRow; no origin page: OlSrcNew)
     OLS_HB_HAND,  // v3.100.0 HENRY: his reaching hand (hbody.inc HyIn6); at the end: no other source's number moves
     OLS_RZ_MUSIC, OLS_RZ_SOUNDS,  // v3.106.0 SFX: Gameplay > Randomizer > Random Music / Random Sounds (menucheat_b.inc McbOlFill; no origin page: OlSrcNew); at the end
+    OLS_TITLEMENU,  // v3.112.0 TITLE: Interface > Title Menu ([Interface] TitleMenu; title.inc TtmFillRow; no origin page: OlSrcNew); at the end
+    OLS_LANPASS,  // v3.112.0 LSH: Effects > Environment > Lantern Shadows ([ScreenEffects] LanternPass; fxrows.inc FxrFillRow; no origin page: OlSrcNew); at the end
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -402,6 +404,7 @@ static const OlRowDef kOlInterface[] = {
     OLV_S(OLS_BLOOD, "gameplay", "Blood Colour"),  // interim (StockMoves=0)
     // v3.63.3 HW3633: HUD Width hidden (Interface back to 10)
     OLV_M(OLS_MENUFONT, "interface", "Menu Font"),  // v3.55 OL56: back on Interface (R5 freed its rows)
+    OLV_M(OLS_TITLEMENU, "interface", "Title Menu"),  // v3.112.0 TITLE (11 rows)
     OLV_M(OLS_STARTUP, "interface", "Start-Up"),
     OL_EXIT, OL_END };
 static const OlRowDef kOlSubt[] = {
@@ -440,6 +443,7 @@ static const OlRowDef kOlMenus[] = {
     OLV(OLS_EM3, "pause", "Quick Save"), OLV(OLS_EM4, "pause", "Quick Load"), OLV(OLS_EM5, "pause", "Eileen"),  // v3.56 MN356: was "Eileen Outfit"
     OLV(OLS_SAVEBANKS, "pause", "Save Banks"),
     OLV_S(OLS_MENUFONT, "interface", "Menu Font"),  // interim (StockMoves=0): PLAN section 4's Interface fallback (13 -> 11 rows)
+    OLV_S(OLS_TITLEMENU, "interface", "Title Menu"),  // v3.112.0 TITLE: interim (StockMoves=0): the same (Menus 11)
     OLV_S(OLS_STARTUP, "interface", "Start-Up"),    // interim (StockMoves=0): the same
     // v3.63.3 HW3633: HUD Width hidden (Menus back to 10 with StockMoves=0)
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
@@ -471,6 +475,7 @@ static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the
     OLF(LP_FOG, OLW_SETUP_FOG_L, OLW_SETUP_FOG_D, "setup", "Fog"),  // v3.84 PAGE: the five fog rows (v3.83 EN) moved to the Fog page (id 24); this folder is first
     OLV(OLS_DARK, "setup", "Darkness"),  // v3.81 L0: the Effects page is full (11 rows): Darkness sits here; v3.83 EN: above the timers
     OLV(OLS_LANTERN, "setup", "Lantern"),  // v3.91 LANT
+    OLV(OLS_LANPASS, "setup", "Lantern Shadows"),  // v3.112.0 LSH
     OLV(OLS_SPDUR, "setup", "Vision Duration"), OLV(OLS_SPCOOL, "setup", "Vision Cooldown"),  // v3.62 SK362 (was Powers > Spirit Key > Duration / Cooldown)
     OLV(OLS_CUT, "setup", "Cutscene Filter"), OLV(OLS_PREVIEW, "setup", "Preview"),  // v3.58 PV358 (were Effects rows)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
@@ -705,6 +710,7 @@ static const OlInterim kOlInterim[] = {
     { "shadows", "Shadows", "interface", "R5 moves the stock Realtime Shadow switch" },
     { "gameplay", "Blood Colour", "interface", "R5 moves the stock Blood Colour row" },
     { "interface", "Menu Font", "pause", "PLAN 4 fallback: Interface 13 -> 11, Menu Font into Menus" },
+    { "interface", "Title Menu", "pause", "PLAN 4 fallback: the same" },  // v3.112.0 TITLE
     { "interface", "Start-Up", "pause", "PLAN 4 fallback: the same" },
     // v3.63.3 HW3633: HUD Width hidden (no interim place)
 };

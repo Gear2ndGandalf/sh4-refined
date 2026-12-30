@@ -72,7 +72,7 @@ DISPLAY_FRAME_RATE_VD_180 =
 DISPLAY_FRAME_PACING_L = 
 # Display / Frame Pacing (line, best up to 52): Evens out how long each picture stays on screen.
 DISPLAY_FRAME_PACING_D = 
-# 81 places, first Display / Frame Pacing (value, best up to 13): Off
+# 82 places, first Display / Frame Pacing (value, best up to 13): Off
 WORD_OFF = 
 # Display / Frame Pacing / Off (line, best up to 52): Off: the game's own timing, as before.
 DISPLAY_FRAME_PACING_VD_OFF = 
@@ -92,7 +92,7 @@ DISPLAY_RENDERER_VD_DIRECT3D_11 =
 DISPLAY_RENDERER_V_DIRECT3D_12 = 
 # Display / Renderer / Direct3D 12 (line, best up to 52): Direct3D 12: stutters entering rooms. Next start.
 DISPLAY_RENDERER_VD_DIRECT3D_12 = 
-# 7 places, first Display / Renderer (value, best up to 13): Stock
+# 8 places, first Display / Renderer (value, best up to 13): Stock
 WORD_STOCK = 
 # Display / Renderer / Stock (line, best up to 52): Stock: the game's own Direct3D 9. Next start.
 DISPLAY_RENDERER_VD_STOCK = 
@@ -184,7 +184,7 @@ CONTROLS_ANALOG_MOVEMENT_L =
 CONTROLS_ANALOG_MOVEMENT_D = 
 # Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
 CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
-# 40 places, first Controls / Analog Movement (value, best up to 13): On
+# 41 places, first Controls / Analog Movement (value, best up to 13): On
 WORD_ON = 
 # Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
 CONTROLS_ANALOG_MOVEMENT_VD_ON = 
@@ -370,7 +370,7 @@ ROOM302_HEAD_BOB_VD_OFF =
 ROOM302_HEAD_BOB_V_SLIGHT = 
 # Controls > Room 302 / Head Bob / Slight (line, best up to 52): Slight: a little bob.
 ROOM302_HEAD_BOB_VD_SLIGHT = 
-# 2 places, first Controls > Room 302 / Head Bob (value, best up to 13): Full
+# 3 places, first Controls > Room 302 / Head Bob (value, best up to 13): Full
 WORD_FULL = 
 # Controls > Room 302 / Head Bob / Full (line, best up to 52): Full: the game's own bob.
 ROOM302_HEAD_BOB_VD_FULL = 
@@ -3699,3 +3699,33 @@ TEXT_THE_GAME_CANNOT_TAKE_THIS_CHANGE =
 TEXT_THIS_GAME_FILE_CANNOT_BE_EDITED = 
 # Options (notice, best up to 58): Your changes are in. What you pick up now stays picked up.
 TEXT_YOUR_CHANGES_ARE_IN_WHAT_YOU_PICK_UP_NOW_STAYS_P = 
+# Interface / Title Menu (label, best up to 18): Title Menu
+INTERFACE_TITLE_MENU_L = 
+# Interface / Title Menu (line, best up to 52): What SH4 Refined adds to the title menu.
+INTERFACE_TITLE_MENU_D = 
+# Interface / Title Menu / Full (line, best up to 52): Full: the word under the logo, and who you play.
+INTERFACE_TITLE_MENU_VD_FULL = 
+# Interface / Title Menu (value, best up to 13): No Word
+INTERFACE_TITLE_MENU_V_NO_WORD = 
+# Interface / Title Menu / No Word (line, best up to 52): No Word: who you play, no word under the logo.
+INTERFACE_TITLE_MENU_VD_NO_WORD = 
+# Interface / Title Menu / Stock (line, best up to 52): Stock: the title menu as the game made it.
+INTERFACE_TITLE_MENU_VD_STOCK = 
+# Options, several pages (line, best up to 52): Full: SH4 Refined's word under the logo.
+TITLEMENU_WORD_D = 
+# Options, several pages (line, best up to 52): Full: who you play, as a line of the menu.
+TITLEMENU_NAME_D = 
+# Options, several pages (line, best up to 52): Stock: no line with who you play.
+TITLEMENU_NO_NAME_D = 
+# Options, several pages (line, best up to 52): SH4 Refined adds nothing to the title now.
+TITLEMENU_GREY = 
+# Effects > Environment / Lantern Shadows (label, best up to 18): Lantern Shadows
+SETUP_LANTERN_SHADOWS_L = 
+# Effects > Environment / Lantern Shadows (line, best up to 52): Walls, furniture and figures stop its light.
+SETUP_LANTERN_SHADOWS_D = 
+# Effects > Environment / Lantern Shadows / Off (line, best up to 52): Off: it shines through thin walls. Costs least.
+SETUP_LANTERN_SHADOWS_VD_OFF = 
+# Effects > Environment / Lantern Shadows / On (line, best up to 52): On: walls and figures stop it. Costs graphics power.
+SETUP_LANTERN_SHADOWS_VD_ON = 
+# Options, several pages (line, best up to 52): Turn the Lantern on first.
+LANTERN_FIRST = 

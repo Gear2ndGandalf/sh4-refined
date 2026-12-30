@@ -599,7 +599,7 @@ static void LanShApply(void)
         return;
     }
 }
-static void LanRowSet(void)  // fxrows.inc: the Lantern row or the Darkness row changed
+static void LanRowSet(void)  // fxrows.inc: the Lantern row, Lantern Shadows (v3.112.0) or the Darkness row changed
 {
     const LONG v = FxrGet(FXR_LANT);
     if (v != g_lanStep) {
@@ -607,6 +607,7 @@ static void LanRowSet(void)  // fxrows.inc: the Lantern row or the Darkness row 
         if (LogQuota(&g_lanQ, 10)) Log("lantern: %s%s", kLanName[v], v && g_drkLevel == DS_OFF ? " (it burns while Darkness is on)" : "");
     }
     LanShApply();
+    g_lpaOn = FxrGet(FXR_LPASS);  // v3.112.0 LSH: the row Lantern Shadows ([ScreenEffects] LanternPass)
     LpaApply();  // v3.92 L6
 }
 static void LsReadIni(void);  // v3.95.1 SOFT: lantern_soft.inc
@@ -616,7 +617,6 @@ static void LanReadIni(int atInit)  // the start, and an edit of the ini outside
     int f = (int)GetPrivateProfileIntA("ScreenEffects", "LanternFlicker", 100, g_iniPath);
     g_lanFlick = f < 0 ? 0 : f > 100 ? 100 : f;
     g_lanShadow = GetPrivateProfileIntA("ScreenEffects", "LanternShadow", 1, g_iniPath) != 0;
-    g_lpaOn = GetPrivateProfileIntA("ScreenEffects", "LanternPass", 0, g_iniPath) != 0;  // v3.92 L6
     LsReadIni();  // v3.95.1 SOFT
     LpaReadLift();  // v3.102.0 NITE
     if (!atInit) FxrLanternShow();

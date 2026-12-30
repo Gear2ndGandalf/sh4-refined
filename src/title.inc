@@ -7,6 +7,8 @@
 //   had (an older one, or no floating menu): SH4PE_RequestEnabled(want, 1), which she takes up at the next New Game or Load; until then our last choice counts.
 // - The word is put together from the letters of the logo's own texture at run time, piece by piece at each draw of the logo (sprite, zoom ghost, flicker, ash),
 //   so its fades, flicker, zoom and ash play on it. F = an E without its lower arm on the foot of an I; D = an I and the right half of an O.
+// - v3.112.0: Options > Interface > Title Menu ([Interface] TitleMenu: Full, No Word, Stock) leaves out the word, or the word and the row. The places stay
+//   ours and draw nothing then (SH4R_TitleWord() stays 1), so she does not draw her own word in their place.
 // - One owner: the logo's five draws and the ash call are the game's or hers (she only draws "EILEEN" behind them). Ours take their place and call the game's
 //   functions. Anything else found there: nothing is written, the word stays hers. SH4R_TitleWord() = 1 tells her to leave hers out.
 #define TTL_WIDGET ((void *)0x1092920)          // the title's cursor list
@@ -80,6 +82,106 @@ static void TtlChange(int who)
     if (ok) *(volatile int *)0x1093A44 = 0;     // the row's pulse from its start, as after a move
     Log("title: Play As %s%s", want ? "Eileen" : "Henry", ok ? "" : ": Playable Eileen refused it");
 }
+// ---------------------------------------------------------------- v3.112.0 TITLE: Options > Interface > Title Menu ([Interface] TitleMenu)
+enum { TTM_FULL, TTM_NOWORD, TTM_STOCK, TTM_N };
+#define TTM_WORD 1                              // what can be left out: our word | the line with the name
+#define TTM_NAME 2
+static const char *const kTtmName[TTM_N] = { "Full", "No Word", "Stock" };  // the ini's words
+static volatile LONG g_ttm, g_ttmSnap;          // what the ini says | as the Options opened
+static int g_ttmRead, g_ttmIdsMade;
+static DWORD g_ttmIds[TTM_N], g_ttmLine[TTM_N], g_ttmWordD, g_ttmNameD, g_ttmNoNameD, g_ttmGrey;
+
+static int TtmGet(void)
+{
+    char s[64];
+    int i;
+    if (g_ttmRead) return g_ttm;
+    g_ttmRead = 1;
+    IniStr("Interface", "TitleMenu", s, sizeof s);
+    for (i = 0; i < TTM_N && _stricmp(s, kTtmName[i]); ++i) {}
+    if (i == TTM_N) Log("title: [Interface] TitleMenu=\"%s\" is not Full, No Word or Stock: Full (the default)", s), i = TTM_FULL;
+    InterlockedExchange(&g_ttm, i);
+    return i;
+}
+static int TtmCan(void)                         // what is there to leave out (TTM_WORD, TTM_NAME): asked anew each time, as the title does
+{
+    int row = 0;
+    __try {
+        if (g_ttlMenuOn) TtlWho(&row);          // (no row: a fault, or one of hers without a switch)
+    } __except (TtlFault("who plays", GetExceptionCode())) {
+        row = 0;
+    }
+    return (g_ttlWordOn == 1 ? TTM_WORD : 0) | (row ? TTM_NAME : 0);
+}
+static int TtmShown(int v, int can)             // the offered value that does the same: all three are offered only with both parts
+{
+    if (!can) return TTM_STOCK;
+    return v != TTM_NOWORD || can == (TTM_WORD | TTM_NAME) ? v : can == TTM_WORD ? TTM_STOCK : TTM_FULL;
+}
+static void TtmSet(int v, const char *from)
+{
+    const int was = TtmGet();
+    if (v < 0 || v >= TTM_N || v == was) return;
+    InterlockedExchange(&g_ttm, v);
+    if (!g_iniFallback && !WritePrivateProfileStringA("Interface", "TitleMenu", kTtmName[v], g_iniPath)) {
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 5)) Log("title: Title Menu %s (%s) applies now but could not be saved in SH4Refined.ini (error %lu)", kTtmName[v], from, GetLastError());
+    } else {
+        Log("title: Title Menu %s (was %s; %s)", kTtmName[v], kTtmName[was], from);
+    }
+}
+static void TtmIdsMake(void)
+{
+    if (g_ttmIdsMade) return;
+    g_ttmIds[TTM_FULL] = (DWORD)Ol4Add(OLW_INTERFACE_TITLE_MENU_V_FULL);
+    g_ttmIds[TTM_NOWORD] = (DWORD)Ol4Add(OLW_INTERFACE_TITLE_MENU_V_NO_WORD);
+    g_ttmIds[TTM_STOCK] = (DWORD)Ol4Add(OLW_INTERFACE_TITLE_MENU_V_STOCK);
+    g_ttmLine[TTM_FULL] = (DWORD)Ol4Add(OLW_INTERFACE_TITLE_MENU_VD_FULL);
+    g_ttmLine[TTM_NOWORD] = (DWORD)Ol4Add(OLW_INTERFACE_TITLE_MENU_VD_NO_WORD);
+    g_ttmLine[TTM_STOCK] = (DWORD)Ol4Add(OLW_INTERFACE_TITLE_MENU_VD_STOCK);
+    g_ttmWordD = (DWORD)Ol4Add(OLW_TITLEMENU_WORD_D);
+    g_ttmNameD = (DWORD)Ol4Add(OLW_TITLEMENU_NAME_D);
+    g_ttmNoNameD = (DWORD)Ol4Add(OLW_TITLEMENU_NO_NAME_D);
+    g_ttmGrey = (DWORD)Ol4Add(OLW_TITLEMENU_GREY);
+    g_ttmIdsMade = 1;
+}
+static int __cdecl TtmRowIn(BYTE *cfg, int count)
+{
+    const int can = TtmCan(), now = TtmShown(TtmGet(), can);
+    int v;
+    (void)cfg;
+    (void)count;
+    if (!can) return GreyRowBuzz();
+    if (can == (TTM_WORD | TTM_NAME)) v = StepValue(now, TTM_N);
+    else if ((v = StepValue(now == TTM_STOCK, 2)) > 0) v = TTM_STOCK;
+    if (v < 0) return 0;
+    if (g_snapOn && v == TtmShown(g_ttmSnap, can)) v = g_ttmSnap;  // back at what it was: the file's own word again (a No Word that stands for Stock here)
+    TtmSet(v, "Options");
+    return 0;
+}
+static int __cdecl TtmRowGet(void) { return TtmShown(TtmGet(), TtmCan()); }
+static int __cdecl TtmRowDesc(void)
+{
+    const int can = TtmCan(), v = TtmShown(TtmGet(), can);
+    TtmIdsMake();
+    if (!can) return (int)g_ttmGrey;
+    if (can == TTM_WORD && v == TTM_FULL) return (int)g_ttmWordD;
+    if (can == TTM_NAME) return (int)(v == TTM_FULL ? g_ttmNameD : g_ttmNoNameD);  // (a word under the logo is hers then: not a word about it)
+    return (int)g_ttmLine[v];
+}
+static void TtmFillRow(DWORD *r, int label)     // layout.inc OlSrcNew
+{
+    TtmIdsMake();
+    FillRow(r, TtmRowIn, TtmRowGet, g_ttmIds, TTM_N, label, TtmRowDesc);
+}
+static int TtmLkGrey(int page, int row)         // look.inc LkRowGrey: nothing to leave out
+{
+    if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
+    return g_lpTable[page][7 * row] == (DWORD)(ULONG_PTR)TtmRowIn && !TtmCan();
+}
+static void TtmSnapshot(void) { InterlockedExchange(&g_ttmSnap, TtmGet()); }  // ResetPages
+static int TtmChanged(void) { return g_snapOn && TtmGet() != g_ttmSnap; }     // PadChanged, layout.inc OlSrcChanged
+static void TtmDiscard(void) { if (TtmChanged()) TtmSet(g_ttmSnap, "Options: No at the exit"); }
 // ---------------------------------------------------------------- the menu
 static int TtlStepNow(void)
 {
@@ -115,7 +217,7 @@ static int TtlBefore(void)                      // 1 = this frame's input was ou
     g_ttlStep = TtlStepNow();
     if (!g_ttlStep) {                           // the list is about to be made
         TtlWho(&row);
-        row = g_ttlPlayAs && row;
+        row = g_ttlPlayAs && row && TtmGet() != TTM_STOCK;
         if (row && !g_ttlRow && TTL_CURSOR >= TTL_ROW) ++TTL_CURSOR;
         if (!row && g_ttlRow && TTL_CURSOR >= TTL_ROW) --TTL_CURSOR;
         TtlTable(g_ttlRow = row);
@@ -285,7 +387,7 @@ static int TtlLogoOwn(void)                     // the player put a picture of t
 static int TtlWordNow(void)                     // the pieces to draw, for who is chosen at this moment
 {
     int row;
-    if (g_ttlWordOn != 1) return 0;
+    if (g_ttlWordOn != 1 || TtmGet() != TTM_FULL) return 0;
     if (g_ttlStale) {
         const int own = TtlLogoOwn();
         if (own && !g_ttlOwnLogo) Log("title: the logo is a picture of your own: no word under it");
@@ -496,8 +598,8 @@ static void TtlInstall(void)
         if (g_ttlMenuOn && g_ttlWordOn != 1 && (TtlCallee(0x52AAE7) == 0x52A560 || TtlHers(0x52AAE7)))  // the arrows: behind what stands there
             g_ttlAshNext = TtlCallee(0x52AAE7), PokeBranch(0x52AAE7, 0xE8, TtlAsh, 5);
     }
-    Log("title: the word under the logo %s%s ([Interface] TitleWord=%d); the row Play As %s ([Interface] TitlePlayAs=%d)", g_ttlWordOn == 1 ? "is SH4 Refined's" : "is left alone",
-        hers ? ", in place of Playable Eileen's" : "", g_ttlWordIni, g_ttlMenuOn ? "is in" : g_ttlPe.there ? "is not in" : "is not needed without Playable Eileen", g_ttlPlayAs);
+    Log("title: the word under the logo %s%s ([Interface] TitleWord=%d); the row Play As %s ([Interface] TitlePlayAs=%d); Title Menu %s", g_ttlWordOn == 1 ? "is SH4 Refined's" : "is left alone",
+        hers ? ", in place of Playable Eileen's" : "", g_ttlWordIni, g_ttlMenuOn ? "is in" : g_ttlPe.there ? "is not in" : "is not needed without Playable Eileen", g_ttlPlayAs, kTtmName[TtmGet()]);
 }
 static void TtlFrameEnd(void)                   // FrameEndC: the first one comes before the title, and after every dll's start
 {

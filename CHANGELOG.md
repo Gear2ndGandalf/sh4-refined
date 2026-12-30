@@ -4,7 +4,15 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.111.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.112.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **Title Menu** (new row, Options > Interface): what SH4 Refined adds to the title screen. "Full" as before: the word under the logo and the line that chooses who you play. "No Word" leaves the word away. "Stock" is the title menu as the game made it. It changes at once, also when you open the Options from the title.
+- **No hand in the peephole any more.** With First Person Hands on, the hand stayed in the picture while you looked through the peephole of Room 302's front door or through the hole in the wall. It is hidden now for as long as you look, for Henry and for Eileen.
+- **Lantern Shadows** (new row, Options > Effects > Environment, below Lantern; Off at first): walls, furniture and figures really stop the lantern's light. With Off it can shine through thin walls, as up to now. It needs Darkness and the Lantern, and takes some more work from the graphics card. Until now it was a hidden line of the settings file.
+- **The editor** knows 82 more names in the first visit to the Subway: "Examine King Line entrance" instead of "Examine point 12". They come from the SH4 Unreal project.
+- **One installer for both mods.** `Install SH4 Refined.cmd` now looks up the newest version of [Playable Eileen](https://github.com/Gear2ndGandalf/sh4-playable-eileen), the separate mod that lets you play as Eileen Galvin, and asks whether to download and install it too. Enter leaves it out. The download is checked before it is used; without a connection SH4 Refined installs as always.
+- v3.101.1 to v3.107.0 are now marked as tested in the game.
+
+## v3.111.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **An editor inside the game.** Floating menu (F8), page Travel, the first row "Editor". The game stands still while you fly through the room and change what is in it: move and turn enemies and things, take enemies out, choose what a pickup holds, change the health, speed and damage of a kind of enemy, lock or open doors. Mouse and keyboard or a controller; the line at the bottom names the keys.
 - **Play it** (F5) loads the room again with your changes, so that you can try them at once. **Save as a pack** makes a content pack of them ("My Edit 1", 2, ...) and puts it in use; copy its folder to share it. A pack made by somebody else is never written over.
 - B makes the picture in the editor brighter (twice, four, eight times), H flies back to where you began, Ctrl+Z and Ctrl+Y undo and do again.
@@ -12,12 +20,12 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - Not seen yet: changed speed and damage in a real fight (the game's own numbers were read back and are right), and the editor with a real controller. The Cheats page of Custom Content stays until the editor can do what it does.
 - `[Menu] Editor=0` in `SH4Refined.ini` takes the row away. See "The editor in the game" in the README.
 
-## v3.110.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.110.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Packs can do more than move things.** The place list of a content pack may now also: take an enemy out of a room (not one that the story may wait for), change what an ordinary pickup holds, change the health, speed and damage of a kind of enemy, and lock a door for good or open one that was locked. This is the ground for the editor that will come into the game itself.
 - A file with anything else in it is still refused as a whole, and the log says which line and why. With the pack off, everything is as before. A pack can lock a door that you need: Travel in the floating menu gets you out. See "Place lists" in the README.
 - The Randomizer works beside such packs: what a pack took out or chose is left alone. Supply Drops looks at the changed health and damage.
 
-## v3.109.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.109.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 **Low Mist**
 - In the Forest World it follows the ground: it climbs the hills instead of ending in a level line, and no longer hangs in the air above trees and rocks.
@@ -38,7 +46,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - Options: on every page the blue rows, which open another page, now stand at the top.
 - Title menu: with Playable Eileen installed, the row shows only the name, Henry or Eileen. Left and Right change it, as before.
 
-## v3.108.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.108.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 **Henry at Eileen's side, in the menus**
 - With Playable Eileen v1.55.0 or later: a new row Companion under Play As, in Options > Gameplay > Player and on the page Eileen of the floating menu. It says who walks with you while you play Eileen: Eileen or Henry. The change comes with the next door.
@@ -46,7 +54,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - His weapon keeps its shadow on dark floors, as Eileen's does.
 - Without Playable Eileen, or with an older version of it, nothing changes.
 
-## v3.107.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.107.0 (tested in game)
 
 **The randomizer's presets in the floating menu**
 - The page Random starts with Preset, Load Preset and Drop Rate. Pick a preset with Left and Right (nothing changes yet), then choose Load Preset and confirm. The menu says how many settings changed.
@@ -57,7 +65,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **For makers of content packs**
 - The guide in `SH4Refined\data\custom_example` now explains place lists (the folder "places" of a pack).
 
-## v3.106.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.106.0 (tested in game)
 
 **Randomizer: new Chances pages**
 - Three pages instead of the old lists: Item Drops (what enemies leave), World Items (what lies in the rooms) and Enemy Spawns (which enemies appear).
@@ -75,7 +83,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - Enemies and things sound like others of their kind. "Everything" also takes Henry's voice, steps and the menus. Spoken lines stay, and so do Playable Eileen's voice and weapons.
 - Both are in the floating menu and on Options > Gameplay > Randomizer.
 
-## v3.105.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.105.0 (tested in game)
 
 **Playable Eileen: her own weapons in the item randomizer**
 - With Items on, Eileen's Bag, the Submachine Gun, the Nightstick, the Riding Crop and the Chain can now lie anywhere in the world, and each one is laid out for you at least once in a game (walk past it, and it lies again in a later world). The chain also keeps its own place in the Forest World.
@@ -89,7 +97,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - A list that would change anything but places and turns is refused as a whole, and the log says why.
 - Enemies placed by a pack stay there with Spawn Site on; the randomizer still chooses which enemy it is.
 
-## v3.104.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.104.0 (tested in game)
 
 **Play As: enemies and other people**
 - New section at the end of the page Enemies in the floating menu: play as an enemy or person in this room, or as any of 17 kinds of beings (28 looks). You walk and strike as that being, and the others can strike you.
@@ -102,7 +110,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **Fixed**
 - Travel and F9 could crash the game if Henry was defeated in the very moment the room change began. He can no longer be hurt while the change is under way; in the new room everything is as before.
 
-## v3.103.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.103.0 (tested in game)
 
 **Chances**
 - Item Rarity > Item: the items now come rarity by rarity: all Common ones, then Uncommon, Rare, Legendary, Mythic and Any Kill. The line below says where you are, for example "Rare: 3 of 8." An item whose rarity you just changed is left from its old place, so you can change a whole group one after the other.
@@ -122,7 +130,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **Options menu**
 - The wavy background is replaced by a still 4K picture: Room 302's door with its chains, seen from inside, and somebody outside. It fills wide screens too, up to 32:9.
 
-## v3.102.0 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.102.0 (tested in game)
 
 **Cheats with Playable Eileen**
 - Player Size, Endless Candles and Regeneration now work with Playable Eileen too, On or Off. Before, their rows were grey while she was installed.
@@ -149,7 +157,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 **Installing**
 - One installer for both mods: put the Playable Eileen zip beside SH4 Refined's installer, and it offers to install or update her as well. Without her zip it works as before.
 
-## v3.101.1 (new, not yet tested in game; the last tested version is v3.101.0)
+## v3.101.1 (tested in game)
 
 **Darkness in cutscenes**
 - Cutscenes are no longer black with the Darkness row at Pitch Black. Their shots are often out of reach of your own light, so whole scenes went by with only the subtitles to see. A cutscene is now never darker than Low, also at Medium, High and Ultra. As soon as you play again, it is as dark as you chose.

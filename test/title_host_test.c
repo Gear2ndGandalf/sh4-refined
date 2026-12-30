@@ -170,6 +170,7 @@ static void Start(int kind)                     // the exe as it starts, her pla
     Image(), Leaves();
     memset(&P, 0, sizeof P), memset(&In, 0, sizeof In), P.kind = kind, g_seed = 7;
     memset(&g_ttlPe, 0, sizeof g_ttlPe), g_ttlMenuOn = g_ttlRow = g_ttlGrey = g_ttlDead = 0, g_ttlWordOn = 0, g_ttlLaid = -1, g_ttlStale = 1, g_ttlAshNext = 0x52A560, g_trampUsed = 0, g_faultText = 0;
+    g_ttmRead = 0, g_ttm = g_ttmSnap = 0, g_snapOn = 0;
     memset(&g_list, 0, sizeof g_list), g_list.magic = 0x45504853, g_list.version = 1;
     SH4R_Rows.takes = 0, g_prwN = 0, g_prwT = NULL;
     if (kind) {
@@ -382,6 +383,117 @@ static void TestFault(void)
     Move(2, 4), In.ok = 1, Frame(), i = Leave();
     CK(i == 5 && Chosen() == 3, "and still lead where they should (%d)", i);
 }
+// v3.112.0: Options > Interface > Title Menu ([Interface] TitleMenu)
+static const char *FileWord(void) { static char b[64]; GetPrivateProfileStringA("Interface", "TitleMenu", "(none)", b, sizeof b, g_iniPath); return b; }
+static int LineIs(const char *s) { static char o[80]; const BYTE *const t = MsgText(TtmRowDesc()); int i; for (i = 0; i < 79 && t[2 + i] != 0xFF; ++i) o[i] = t[2 + i] ? (char)(0x100 - t[2 + i]) : ' '; o[i] = 0; if (!strcmp(o, s)) return 1; printf("line: \"%s\"\n", o); return 0; }
+static void OptOpen(void) { TtmSnapshot(), g_snapOn = 1; }
+static int Press(int dir) { g_snds = 0, In.dir = dir, TtmRowIn(NULL, TTM_N), In.dir = 0; return TtmRowGet(); }  // one press on the Options row -> the value it shows
+static void Pick(int v) { int i; for (i = 0; i < 3 && TtmRowGet() != v; ++i) Press(8); CK(TtmRowGet() == v, "the value %d cannot be chosen", v); }
+static void Idle(void) { G(0x10928A4) = 1; CK(Leave() == 2, "a minute without a press: the movie"); }  // the title is left with the cursor where it stands
+static void Again(int mode) { ((TtlFn1)0x555C50)(0), ((TtlFn1)0x527A50)(mode), ToMenu(); }  // ... and comes back
+static void Shows(int kind, int v, const char *at)  // the title as the value v wants it, her word out
+{
+    const int name = kind == HER_NEW && v != TTM_STOCK;
+    CK(g_txts == 5 + name && (Name() != NULL) == name, "%s: value %d: %d rows", at, v, g_txts);
+    if (!name) CK(g_txt[0].y == 0xE2 && g_txt[4].y == 0xE2 + 4 * 28 && g_txt[3].id == 0xC9, "%s: value %d: the game's own places", at, v);
+    CK(WordN() == (v == TTM_FULL ? REFINED : 0) && (v == TTM_FULL || g_sprs == 1), "%s: value %d: %d pieces, %d sprites", at, v, WordN(), g_sprs);
+    CK(SH4R_TitleWord() == 1 && !P.drew, "%s: value %d: her word stays out (%d)", at, v, P.drew);
+}
+static int Ash(int *mode) { int i, r = 0, most = 0; for (i = 0; i < 400 && !r; ++i) { r = Frame(); if (g_tiles > most) most = g_tiles; } *mode = r; return most; }  // the title is left: the most tiles in a frame
+static void TestValue(int kind, int v)          // from the file: the whole title, intro to ash
+{
+    static const char *const kIni[TTM_N] = { "[Interface]\nTitleMenu=Full\n", "[Interface]\nTitleMenu=no word\n", "[Interface]\nTitleMenu=STOCK\n" };
+    static const int kRow6[6] = { 6, 6, 4, 0, 5, 7 }, kRow5[5] = { 6, 6, 4, 5, 7 };
+    const int is = kind != HER_NEW && v == TTM_NOWORD ? TTM_STOCK : v, n = kind == HER_NEW && v != TTM_STOCK ? 6 : 5;
+    static int s_plain;                         // the ash of the game's logo alone
+    int i, q = 0, r, most;
+    if (!s_plain) g_iniText = "[Interface]\nTitleWord=0\n", Start(HER_NONE), TtlInstall(), ToMenu(), Move(2, 1), Move(2, 2), In.ok = 1, Frame(), s_plain = Ash(&r), CK(s_plain >= 1024, "the game's ash: %d", s_plain);
+    g_iniText = kIni[v], Start(kind), TtlInstall();
+    for (i = 0; i < 400; ++i) { Frame(); if (g_quads > q) q = g_quads; }
+    CK(q && (v == TTM_FULL ? q % (REFINED + 1) == 0 : q <= 3), "value %d: %d flicker quads", v, q);
+    Start(kind), TtlInstall(), ToMenu(), Shows(kind, is, "from the file");
+    CK(TtmRowGet() == is && !_stricmp(FileWord(), kTtmName[v]), "the row shows %d (want %d), the file keeps \"%s\"", TtmRowGet(), is, FileWord());
+    for (i = 2; i < n; ++i) {                   // each row leads where it should
+        if (n == 6 && i == TTL_ROW) continue;
+        Start(kind), TtlInstall(), ToMenu();
+        while (Cur() != i) { const int was = Cur(); In.dir = 2, Frame(), Frame(); if (Cur() == was) { CK(0, "stuck on row %d", was); break; } }
+        In.ok = 1, Frame(), most = Ash(&r);
+        CK(r == (n == 6 ? kRow6 : kRow5)[i], "value %d: row %d leads to mode %d", v, i, r);
+        CK(!P.drew && (v == TTM_FULL ? most > s_plain + 100 : most == s_plain && !g_ttlTiles), "value %d: the ash (%d tiles, the logo's %d), nothing of hers (%d)", v, most, s_plain, P.drew);
+    }
+    g_iniText = "";
+}
+static void TestTurn(int kind)                  // from each value to each other one, with the cursor on every row, and by the row Options itself
+{
+    static const int kWas[2] = { TTM_FULL, TTM_STOCK };
+    int a, b, c, save, n = kind == HER_NEW ? TTM_N : 2;
+    for (a = 0; a < n; ++a) for (b = 0; b < n; ++b) {
+        const int from = n == 2 ? kWas[a] : a, to = n == 2 ? kWas[b] : b, r0 = kind == HER_NEW && from != TTM_STOCK, r1 = kind == HER_NEW && to != TTM_STOCK;
+        for (c = 0; c < 5 + r0; ++c) {
+            const int five = r0 && c > TTL_ROW ? c - 1 : c;     // the game's row it stands on (the name's own: Load, the row before it, once it is gone)
+            const int want = r0 && c == TTL_ROW ? r1 ? TTL_ROW : TTL_ROW - 1 : r1 && five >= TTL_ROW ? five + 1 : five;
+            Start(kind), TtlInstall(), Pick(from), ToMenu();
+            while (Cur() < c) { const int was = Cur(); In.dir = 2, Frame(), Frame(); if (Cur() == was) break; }
+            CK(Cur() == c, "the cursor on row %d (%d)", c, Cur()), Shows(kind, from, "before");
+            Idle(), OptOpen(), Pick(to), Again(2);
+            CK(Cur() == want, "%d -> %d, the cursor on row %d: comes back on %d, not %d", from, to, c, Cur(), want), Shows(kind, to, "after");
+        }
+        for (save = 0; save < 2; ++save) {      // through Options (with a save the game itself goes to Continue)
+            Start(kind), TtlInstall(), Pick(from), In.save = save, ToMenu();
+            while (Cur() < 3 + r0) { const int was = Cur(); In.dir = 2, Frame(), Frame(); if (Cur() == was) break; }
+            In.ok = 1, Frame(), CK(Leave() == 5 && Chosen() == 3, "Options");
+            OptOpen(), Pick(to), Again(5);
+            CK(Cur() == (save ? 1 : 3 + r1), "%d -> %d through Options: the cursor on row %d", from, to, Cur()), Shows(kind, to, "after Options");
+            if (!save) In.ok = 1, Frame(), CK(Leave() == 5 && Chosen() == 3, "and it is Options again");
+        }
+    }
+}
+static void TestRowWords(void)                  // the row in Options: what it offers, says and saves
+{
+    static DWORD rec[7];
+    DWORD *const was = g_lpTable[2];
+    const int wasN = g_lpCount[2];
+    Start(HER_NEW), TtlInstall(), TtmFillRow(rec, 1), g_lpTable[2] = rec, g_lpCount[2] = 1, OptOpen();
+    CK(TtmRowGet() == TTM_FULL && !strcmp(FileWord(), "Full") && !TtmChanged() && !TtmLkGrey(2, 0), "without the key: Full, and the key is added (\"%s\")", FileWord());
+    CK(LineIs("Full: the word under the logo, and who you play."), "Full's line");
+    CK(Press(8) == TTM_NOWORD && !strcmp(FileWord(), "No Word") && TtmChanged() && LineIs("No Word: who you play, no word under the logo."), "right: No Word (\"%s\")", FileWord());
+    CK(Press(8) == TTM_STOCK && !strcmp(FileWord(), "Stock") && LineIs("Stock: the title menu as the game made it."), "right: Stock (\"%s\")", FileWord());
+    CK(Press(8) == TTM_FULL && !strcmp(FileWord(), "Full") && !TtmChanged(), "right: Full again, nothing changed");
+    CK(Press(4) == TTM_STOCK && Press(4) == TTM_NOWORD && Press(4) == TTM_FULL, "and left");
+    CK(Press(0) == TTM_FULL && !g_snds, "no press, no change");
+    Press(8), TtmDiscard(), CK(TtmRowGet() == TTM_FULL && !strcmp(FileWord(), "Full") && !TtmChanged(), "No at the exit: Full again");
+    // no Playable Eileen (or one of hers without a switch, or no row wanted): Full and Stock
+    g_iniText = "[Interface]\nTitleMenu=No Word\n";
+    Start(HER_NONE), TtlInstall(), OptOpen();
+    CK(TtmRowGet() == TTM_STOCK && LineIs("Stock: the title menu as the game made it.") && !strcmp(FileWord(), "No Word"), "without her No Word is Stock, the file keeps it");
+    CK(Press(8) == TTM_FULL && TtmChanged() && !strcmp(FileWord(), "Full") && LineIs("Full: SH4 Refined's word under the logo."), "one press: Full");
+    CK(Press(8) == TTM_STOCK && !TtmChanged() && !strcmp(FileWord(), "No Word"), "and back: the file's own word (\"%s\")", FileWord());
+    CK(Press(4) == TTM_FULL && Press(4) == TTM_STOCK && !TtmLkGrey(2, 0), "left too");
+    Start(HER_ANCIENT), TtlInstall(), ToMenu(), CK(TtmRowGet() == TTM_STOCK && g_txts == 5 && g_sprs == 1 && !P.drew, "one without a switch: the same");
+    g_iniText = "[Interface]\nTitleMenu=Banana\n";
+    Start(HER_NEW), TtlInstall(), ToMenu(), Shows(HER_NEW, TTM_FULL, "an unknown word"), CK(TtmRowGet() == TTM_FULL && !strcmp(FileWord(), "Banana"), "an unknown word is Full");
+    // the hidden keys
+    g_iniText = "[Interface]\nTitlePlayAs=0\nTitleMenu=No Word\n";
+    Start(HER_NEW), TtlInstall(), OptOpen(), ToMenu(), CK(g_txts == 5 && g_sprs == 1 && !P.drew && TtmRowGet() == TTM_STOCK, "TitlePlayAs=0: No Word is Stock, her word is out");
+    CK(Press(8) == TTM_FULL && LineIs("Full: SH4 Refined's word under the logo."), "Full is the word alone"), Frame(), CK(WordN() == REFINED && g_txts == 5, "and there it is");
+    CK(Press(8) == TTM_STOCK, "two values");
+    g_iniText = "[Interface]\nTitleWord=0\nTitleMenu=No Word\n";
+    Start(HER_NEW), TtlInstall(), OptOpen(), ToMenu();
+    CK(g_txts == 6 && P.drew && !WordN() && SH4R_TitleWord() == 0 && TtmRowGet() == TTM_FULL && LineIs("Full: who you play, as a line of the menu."), "TitleWord=0: the row is about the line, her word is hers");
+    CK(Press(8) == TTM_STOCK && LineIs("Stock: no line with who you play."), "Stock"), Idle(), Again(2), CK(g_txts == 5 && !Name() && P.drew, "the line is gone (%d)", g_txts);
+    CK(Press(8) == TTM_FULL, "two values"), Idle(), Again(2), CK(g_txts == 6 && Name(), "and back");
+    for (int k = 0; k < 2; ++k) {
+        g_iniText = k ? "[Interface]\nTitleWord=0\n" : "[Interface]\nTitleWord=0\nTitlePlayAs=0\n";
+        Start(k ? HER_NONE : HER_NEW), TtlInstall(), TtmFillRow(rec, 1), OptOpen(), ToMenu();
+        CK(TtmLkGrey(2, 0) && !TtmLkGrey(2, 1) && !TtmLkGrey(1, 0) && TtmRowGet() == TTM_STOCK && LineIs("SH4 Refined adds nothing to the title now."), "nothing to choose: grey");
+        CK(Press(8) == TTM_STOCK && g_snds == 1 && g_snd[0] == 0x9C44 && !TtmChanged() && !strcmp(FileWord(), "Full") && g_txts == 5, "a press buzzes and changes nothing");
+    }
+    g_iniText = "";
+    // a fault while the title shows: grey, no crash
+    Start(HER_NEW), TtlInstall(), OptOpen(), ToMenu(), Move(2, 1), g_faultText = 1, Frame(), g_faultText = 0, Frame();
+    CK(g_ttlDead && TtmLkGrey(2, 0) && TtmRowGet() == TTM_STOCK && Press(8) == TTM_STOCK && !strcmp(FileWord(), "Full"), "after a fault: grey");
+    g_lpTable[2] = was, g_lpCount[2] = wasN, g_snapOn = 0;
+}
 static int TestReal(const char *dll)            // her own dll over the same image: do we take the places, and does her table take the choice?
 {
     BYTE *peb; void *was; HMODULE h; const CamPeList *L; int i, row; char p[MAX_PATH], b[32];
@@ -486,7 +598,8 @@ int main(int argc, char **argv)
     g_exe = (HMODULE)0x400000, g_gateHooks = 1;
     GetFullPathNameA("out\\title_test.ini", sizeof g_iniPath, g_iniPath, NULL);
     if (argc > 3 && argv[3][0]) TestReal(argv[3]);
-    else TestNone(), TestRows(HER_NEW), TestRows(HER_OLD), TestGrey(HER_NEW, 1, 0), TestGrey(HER_NEW, 0, 1), TestGrey(HER_OLD, 1, 0), TestOld(), TestPlaces(), TestDraw(), TestFault(), TestTexts();
+    else TestNone(), TestRows(HER_NEW), TestRows(HER_OLD), TestGrey(HER_NEW, 1, 0), TestGrey(HER_NEW, 0, 1), TestGrey(HER_OLD, 1, 0), TestOld(), TestPlaces(), TestDraw(), TestFault(), TestRowWords(),
+        TestValue(HER_NEW, 0), TestValue(HER_NEW, 1), TestValue(HER_NEW, 2), TestValue(HER_NONE, 0), TestValue(HER_NONE, 1), TestValue(HER_NONE, 2), TestTurn(HER_NEW), TestTurn(HER_NONE), TestTexts();
     printf("title_host_test: %d checks, %d bad\n", g_n, g_bad);
     ExitProcess(g_bad != 0);
 }

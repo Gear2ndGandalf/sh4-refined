@@ -70,6 +70,9 @@
     and undoes itself when something fails. Afterwards [Textures] Pack=1 is written into SH4Refined\SH4Refined.ini, only
     when that file is there and has no Pack line of its own. -Update takes it only when it is newer than the one in the
     game. -Uninstall asks (default No) whether to remove it too; its own uninstaller does that.
+    v3.112: when no package of it lies there, the installer looks up its newest release on GitHub (one request to
+    api.github.com) and asks (default No) whether to download it. The download is checked against that release's own
+    SHA256SUMS.txt. Nothing is looked up with -NoEileen, -WhatIf or -Update, or when nobody can answer.
 
 .PARAMETER WithEileen
     Install Playable Eileen too when its package lies beside this installer, without asking (with -Uninstall: remove it too).
@@ -277,7 +280,7 @@ $VcRedistUrl      = 'https://aka.ms/vs/17/release/vc_redist.x86.exe'
 $ReleasesUrl      = 'https://github.com/Gear2ndGandalf/sh4-refined/releases'
 # v3.102: Playable Eileen. $EileenRepo = the repository ("owner/name") whose newest release may be downloaded when no package
 # lies beside the installer; empty = the download is switched off and no text speaks of one.
-$EileenRepo       = ''
+$EileenRepo       = 'Gear2ndGandalf/sh4-playable-eileen'               # v3.112.0: public since 2026-12-30
 $EileenMinRefined = [version]'3.98.0'                                    # when its package names none
 $EileenUninstRel  = 'PlayableEileen_Uninstall\Uninstall_PlayableEileen.ps1'
 $EileenJournalRel = 'PlayableEileen_install_not_finished.txt'            # there = its last installation was cut off
@@ -3121,9 +3124,16 @@ function Test-HttpsUrl([string]$Url) {
     return ([Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$u) -and $u.Scheme -eq 'https')
 }
 
+# v3.112: the download of Playable Eileen comes from GitHub's own addresses or not at all, also after a redirect.
+function Test-GitHubUrl([string]$Url) {
+    return ((Test-HttpsUrl $Url) -and ([Uri]$Url).IsDefaultPort -and
+            ([Uri]$Url).Host -match '^(api\.github\.com|github\.com|[a-z0-9-]+\.githubusercontent\.com)$')
+}
+
 # GET over https into a file, every redirect checked. With -TestEileenFrom the last part of the address is a file in that folder.
 function Save-EileenUrl([string]$Url, [string]$File, [long]$MaxBytes) {
     if (-not (Test-HttpsUrl $Url)) { throw 'an address that is not https' }
+    if (-not (Test-GitHubUrl $Url)) { throw 'an address that is not on GitHub' }
     if ($TestEileenFrom) {
         $src = Join-Path $TestEileenFrom ([Uri]$Url).Segments[-1]
         if (-not [System.IO.File]::Exists($src)) { throw 'not found' }
@@ -3144,7 +3154,7 @@ function Save-EileenUrl([string]$Url, [string]$File, [long]$MaxBytes) {
             if ($code -lt 300 -or $code -ge 400) { break }
             $Url = (New-Object Uri((New-Object Uri($Url)), [string]$resp.Headers['Location'])).AbsoluteUri
             $resp.Close(); $resp = $null
-            if ($hop -ge 5 -or -not (Test-HttpsUrl $Url)) { throw 'an address that is not allowed' }
+            if ($hop -ge 5 -or -not (Test-GitHubUrl $Url)) { throw 'an address that is not allowed' }
         }
         $len = $resp.ContentLength
         $in = $resp.GetResponseStream()
@@ -3172,6 +3182,7 @@ function Request-EileenDownload {
     }
     if ($Update) { return $null }                                    # an update takes it only from a package beside the installer
     if (-not $WithEileen -and -not $TestYes -and (Test-NoConsole)) { return $null }     # nobody to ask: nothing is fetched
+    $asked = [bool]$WithEileen                                      # false = the player has not said yet that they want it
     try {
         $work = New-EileenWork
         $json = [System.IO.Path]::Combine($work, 'latest.json')
@@ -3180,6 +3191,9 @@ function Request-EileenDownload {
         $zip = @($rel.assets | Where-Object { $_.name -match '^Playable-Eileen-v\d+\.\d+\.\d+\.zip$' })
         $sum = @($rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' })
         if ($zip.Count -ne 1 -or $sum.Count -ne 1) { throw 'its newest release is not complete' }
+        foreach ($a in $zip[0], $sum[0]) {                           # v3.112: files of that repository's releases only
+            if (-not ([string]$a.browser_download_url).StartsWith("https://github.com/$EileenRepo/releases/download/", [System.StringComparison]::OrdinalIgnoreCase)) { throw 'its newest release names an address that is not its own' }
+        }
         $v = [version]([regex]::Match($zip[0].name, '\d+\.\d+\.\d+').Value)
         $size = [long]$zip[0].size
         if ($size -lt 1 -or $size -gt 1GB) { throw 'its newest release has a size that cannot be right' }
@@ -3188,6 +3202,7 @@ function Request-EileenDownload {
         $q = "Playable Eileen v$v can be downloaded ($(Get-SizeText $size))."
         if ($WithEileen) { Write-Info "$q It is downloaded and installed too." }
         elseif (-not (Read-YesNo "$q Download and install it too?")) { Remove-EileenWork; return $null }
+        $asked = $true
         $file = [System.IO.Path]::Combine($work, $zip[0].name)
         Save-EileenUrl $sum[0].browser_download_url ([System.IO.Path]::Combine($work, 'SHA256SUMS.txt')) 1MB
         Save-EileenUrl $zip[0].browser_download_url $file $size
@@ -3198,6 +3213,10 @@ function Request-EileenDownload {
         return $e
     } catch {
         Remove-EileenWork
+        if (-not $asked) {                                           # v3.112: no connection and nobody asked for it: one quiet line
+            Write-Info "Playable Eileen (optional, a separate mod) could not be looked up now. Its page: https://github.com/$EileenRepo"
+            return $null
+        }
         $script:EileenState = 'failed'
         Write-Warn "Playable Eileen could not be downloaded ($($_.Exception.Message)). SH4 Refined is installed as usual."
         return $null

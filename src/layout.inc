@@ -417,6 +417,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_MOUSESENS: *a = CmIn1; break;
     case OLS_RZ_MUSIC: *a = McbOlMusicIn; break;  // v3.106.0 SFX
     case OLS_RZ_SOUNDS: *a = McbOlSoundsIn; break;
+    case OLS_LANPASS: *a = FxrIn9; break;   // v3.112.0 LSH: Effects > Environment > Lantern Shadows (fxrows.inc)
+    case OLS_TITLEMENU: *a = TtmRowIn; break;  // v3.112.0 TITLE: Interface > Title Menu (title.inc; no origin page)
     case OLS_SEETHRU: *a = StwIn; break;     // v3.89 W: Controls > Camera > Steering > See Through Walls (walls.inc)
     case OLS_HUDSTYLE: *a = HstIn0; break;  // v3.86 U6: Interface > HUD, HUD > Colours (hudset.inc; no origin page)
     case OLS_HUDCOLOUR: *a = HstIn1; break;
@@ -457,6 +459,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_FOGSTYLE: FxrFillRow(FXR_STYLE, r, label); return 1;
     case OLS_DIFF: DifFillRow(r, label); return 1;  // v3.81 L0 (difficulty.inc)
     case OLS_MENUWORDS: WdFillRow(r, label); return 1;  // v3.95.0 LOAD (words.inc)
+    case OLS_TITLEMENU: TtmFillRow(r, label); return 1;  // v3.112.0 TITLE (title.inc)
     case OLS_OBSCURE: ObFillRow(r, label); return 1;  // v3.83 OV (obscure.inc)
     case OLS_OBREVEAL: ObRevFillRow(r, label); return 1;  // v3.84 OB (obscure.inc)
     case OLS_HBOPAC: HbxFillRow(HBX_OPAC, r, label); return 1;  // v3.83 HB (hudbars.inc)
@@ -468,6 +471,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_LENSFX: FxrFillRow(FXR_LENS, r, label); return 1;  // v3.93 LENS
     case OLS_LENSSTR: FxrFillRow(FXR_LENSSTR, r, label); return 1;
     case OLS_LANTERN: FxrFillRow(FXR_LANT, r, label); return 1;  // v3.91 LANT
+    case OLS_LANPASS: FxrFillRow(FXR_LPASS, r, label); return 1;  // v3.112.0 LSH
     case OLS_MOUSECAM: CmFillRow(0, r, label); return 1;   // v3.84 MC (camera.inc)
     case OLS_MOUSESENS: CmFillRow(1, r, label); return 1;
     case OLS_RZ_MUSIC: case OLS_RZ_SOUNDS: McbOlFillRow(s == OLS_RZ_SOUNDS, r, label); return 1;  // v3.106.0 SFX
@@ -504,6 +508,7 @@ static int OlSrcChanged(int s)
     case OLS_FOGSTYLE: return FxrRowChanged(FXR_STYLE);
     case OLS_DIFF: return DifRowChanged();
     case OLS_MENUWORDS: return WdChanged();  // v3.95.0 LOAD
+    case OLS_TITLEMENU: return TtmChanged();  // v3.112.0 TITLE
     case OLS_OBSCURE: return ObRowChanged();  // v3.83 OV
     case OLS_OBREVEAL: return ObRevRowChanged();  // v3.84 OB
     case OLS_HBOPAC: return HbxRowChanged(HBX_OPAC);  // v3.83 HB
@@ -514,6 +519,7 @@ static int OlSrcChanged(int s)
     case OLS_LENSFX: return FxrRowChanged(FXR_LENS);  // v3.93 LENS
     case OLS_LENSSTR: return FxrRowChanged(FXR_LENSSTR);
     case OLS_LANTERN: return FxrRowChanged(FXR_LANT);  // v3.91 LANT
+    case OLS_LANPASS: return FxrRowChanged(FXR_LPASS);  // v3.112.0 LSH
     case OLS_MOUSECAM: return CmRowChanged(0);   // v3.84 MC
     case OLS_MOUSESENS: return CmRowChanged(1);
     case OLS_RZ_MUSIC: case OLS_RZ_SOUNDS: return McbOlRowChanged(s == OLS_RZ_SOUNDS);  // v3.106.0 SFX
