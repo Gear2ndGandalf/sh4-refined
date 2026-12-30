@@ -28,8 +28,11 @@ static EdeKeys EdeKeysStep(EdeHeld *h, EdeKeys down, EdeKeys *press)
     return live;
 }
 
-enum { EDE_CLOSED, EDE_LOOK, EDE_CHOSEN, EDE_HELD, EDE_LIST, EDE_PANEL, EDE_ASK, EDE_STATES };
+enum { EDE_CLOSED, EDE_LOOK, EDE_CHOSEN, EDE_HELD, EDE_LIST, EDE_PANEL, EDE_ASK, EDE_NAME, EDE_OURS, EDE_STATES };  // NAME: a pack's name is typed; OURS: the editor has a pack of that name already
 enum { EDE_ASK_KEEP, EDE_ASK_DROP, EDE_ASK_STAY, EDE_ASK_N };
+enum { EDE_NAME_LINE, EDE_NAME_SAVE, EDE_NAME_NOT, EDE_NAME_N };  // v3.114.0 A1: the lines of the two small windows
+enum { EDE_OURS_ADD, EDE_OURS_OTHER, EDE_OURS_N };
+static int EdeAskRows(int st) { return st == EDE_ASK ? EDE_ASK_N : st == EDE_NAME ? EDE_NAME_N : st == EDE_OURS ? EDE_OURS_N : 0; }  // 0 = no question
 // what the host has to do (EdeOut.act)
 #define EDE_O_CLOSE  0x0001u
 #define EDE_O_DROP   0x0002u   // with CLOSE: the changes of this opening are thrown away
@@ -50,6 +53,11 @@ enum { EDE_ASK_KEEP, EDE_ASK_DROP, EDE_ASK_STAY, EDE_ASK_N };
 #define EDE_O_HOME   0x10000u  // the camera flies back to where it was when the editor opened
 #define EDE_O_ADD    0x20000u  // v3.113.0: a line "New ..." of the list was chosen (sort); the host makes it and calls EdeHoldNew, or says why not
 #define EDE_O_NOPUT  0x40000u  // the new thing in the hand cannot be put down here: it stays in the hand
+#define EDE_O_SPIN   0x80000u  // v3.114.0 A1: the ring is dragged: the turn follows the pointer; snap: whole steps of 15 degrees
+#define EDE_O_NAMEOK 0x100000u // save under the name that stands there (the host shuts the window, or it stays open)
+#define EDE_O_NAMENO 0x200000u // nothing is saved
+#define EDE_O_ADDTO  0x400000u // into the pack that has the name
+#define EDE_O_RENAME 0x800000u // another name
 
 typedef struct {
     EdeKeys live, press;
@@ -59,6 +67,8 @@ typedef struct {
     int wheel, pad, away;      // pad: the controller is in use; away: another window is in front
     float lx, ly, rx, ry;      // the sticks, -1 .. 1, up = -1
     int hover;                 // the mark under the pointer or the cross, -1 none
+    int ring;                  // v3.114.0 A1: the pointer is on the ring of the chosen thing (and on no sign, no window)
+    int typed;                 // NAME: 1 Enter, 2 Esc or the typing was stopped
     int row, rowDir;           // the panel's, the list's or the question's line under the pointer, -1 none, -2 = the window but no line; its arrow
 } EdeIn;
 typedef struct {
@@ -85,6 +95,7 @@ typedef struct {
     int byPad;                 // HELD: by the controller
     int down; float x0, y0;    // the mouse button went down on the chosen thing here
     int carry, follow;         // HELD: a new thing that was not put down yet: no button holds it; follow: it goes where the pointer is (x0, y0: where that was)
+    int ring, back, mrUp;      // v3.114.0 A1: HELD by its ring; the state behind NAME and OURS; the right button let go of the ring: no looking round before it is up
     float keyT;                // how long a small-step key is down
     EdeRep rep;
 } EdeSt;
@@ -195,7 +206,7 @@ static int EdeRowGo(EdeKeys ok, int n, int at, int step)  // round and round ove
 
 // ---------------------------------------------------------------- the state machine
 static void EdeOpenSt(EdeSt *s) { memset(s, 0, sizeof *s), s->st = EDE_LOOK, s->sel = -1; }
-static void EdeRest(EdeSt *s) { s->st = s->sel >= 0 ? EDE_CHOSEN : EDE_LOOK, s->down = 0, s->carry = 0, s->keyT = 0.0f; }
+static void EdeRest(EdeSt *s) { s->st = s->sel >= 0 ? EDE_CHOSEN : EDE_LOOK, s->down = 0, s->carry = 0, s->ring = 0, s->keyT = 0.0f; }
 static void EdeChoose(EdeSt *s, int i, EdeOut *o)
 {
     if (i != s->sel) s->page = 0, s->focus = 0;
@@ -220,13 +231,18 @@ static void EdePanelIn(EdeSt *s, const EdeWorld *w)
 // dirty0: whether there was something to ask about before it was made
 static void EdeHoldNew(EdeSt *s, int i, float mx, float my, int pad, int dirty0)
 {
-    s->sel = i, s->page = 0, s->focus = 0, s->st = EDE_HELD, s->carry = 1, s->follow = 0, s->byPad = pad, s->down = 0, s->keyT = 0.0f, s->x0 = mx, s->y0 = my, s->dirty0 = dirty0;
+    s->sel = i, s->page = 0, s->focus = 0, s->st = EDE_HELD, s->ring = 0, s->carry = 1, s->follow = 0, s->byPad = pad, s->down = 0, s->keyT = 0.0f, s->x0 = mx, s->y0 = my, s->dirty0 = dirty0;
 }
 static int EdeCanMove(const EdeSt *s, const EdeWorld *w) { return s->sel >= 0 && s->sel < w->n && w->m[s->sel].move; }
 static void EdeGrab(EdeSt *s, const EdeWorld *w, int pad, EdeOut *o)
 {
     if (!EdeCanMove(s, w)) { o->act |= EDE_O_DENY, s->down = 0; return; }
     s->st = EDE_HELD, s->byPad = pad, s->down = 0, s->carry = 0, s->keyT = 0.0f;
+    o->act |= EDE_O_GRAB, o->fresh = 1, s->dirty0 = s->dirty;
+}
+static void EdeRingTake(EdeSt *s, EdeOut *o)      // v3.114.0 A1: by the ring, at once: it turns with the pointer, so there is nothing to begin with a jump
+{
+    s->st = EDE_HELD, s->byPad = 0, s->down = 0, s->carry = 0, s->ring = 1, s->keyT = 0.0f;
     o->act |= EDE_O_GRAB, o->fresh = 1, s->dirty0 = s->dirty;
 }
 #define EDE_IS(set, k) (((set) & EDE_B(k)) != 0)
@@ -258,10 +274,10 @@ static void EdeFlyIn(const EdeSt *s, const EdeIn *in, EdeOut *o)
     const EdeKeys k = in->live;
     const int stick = !(s->st == EDE_HELD && s->byPad);
     float l;
-    if (s->st == EDE_LIST || s->st == EDE_ASK || s->st == EDE_CLOSED) return;
+    if (s->st == EDE_LIST || EdeAskRows(s->st) || s->st == EDE_CLOSED) return;
     if (!EDE_IS(k, EDE_K_CTRL))
         o->flyAhead = (float)EDE_DIR(k, EDE_K_BACK, EDE_K_FWD), o->flySide = (float)EDE_DIR(k, EDE_K_LEFT, EDE_K_RIGHT), o->flyUp = (float)EDE_DIR(k, EDE_K_DOWN, EDE_K_UP);
-    if (EDE_IS(k, EDE_K_MR)) o->yaw = in->dx, o->pitch = in->dy;
+    if (EDE_IS(k, EDE_K_MR) && !s->mrUp) o->yaw = in->dx, o->pitch = in->dy;
     if (stick) {
         o->flyAhead -= in->ly, o->flySide += in->lx, o->flyUp += (float)EDE_DIR(k, EDE_K_PLT, EDE_K_PRT);
         o->yaw += in->rx * 2.2f * in->dt, o->pitch += in->ry * 1.6f * in->dt;
@@ -281,8 +297,10 @@ static void EdeStep(EdeSt *s, const EdeIn *in, const EdeWorld *w, EdeOut *o)
     o->fresh = s->st != EDE_HELD && (!(k & EDE_NUDGE) || ((p & EDE_NUDGE) && !(k & ~p & EDE_NUDGE)));
     if (s->st == EDE_CLOSED) return;
     if (s->sel >= w->n) s->sel = -1, EdeRest(s);
+    if (!EDE_IS(k, EDE_K_MR)) s->mrUp = 0;
     if (in->away) {                               // another window: nothing stays in the hand
         if (s->st == EDE_HELD) EdeLetBack(s, o);
+        if (s->st == EDE_NAME) o->act |= EDE_O_NAMENO, s->st = s->back;
         s->down = 0, s->rep.dir = 0;
         return;
     }
@@ -296,6 +314,17 @@ static void EdeStep(EdeSt *s, const EdeIn *in, const EdeWorld *w, EdeOut *o)
         else if (!ok) break;
         if (s->ask == EDE_ASK_STAY) EdeRest(s);
         else o->act |= EDE_O_CLOSE | (s->ask == EDE_ASK_DROP ? EDE_O_DROP : 0u);
+        return;
+    case EDE_NAME:                                // v3.114.0 A1: letters, Enter and Esc come as the window's messages (typed)
+        if (in->typed == 2 || EDE_IS(p, EDE_K_PB) || (click && in->row == EDE_NAME_NOT)) o->act |= EDE_O_NAMENO, s->st = s->back;
+        else if (in->typed == 1 || EDE_IS(p, EDE_K_PA) || (click && in->row == EDE_NAME_SAVE)) o->act |= EDE_O_NAMEOK;
+        return;
+    case EDE_OURS:
+        if (cancel) { o->act |= EDE_O_NAMENO, s->st = s->back; return; }
+        if (EDE_DIR(p, EDE_K_AU, EDE_K_AD) + EDE_DIR(p, EDE_K_PU, EDE_K_PD)) s->ask = !s->ask;
+        if (click && in->row >= 0 && in->row < EDE_OURS_N) s->ask = in->row;
+        else if (!ok) return;
+        o->act |= s->ask == EDE_OURS_ADD ? EDE_O_ADDTO : EDE_O_RENAME;
         return;
     case EDE_LIST:
         if (cancel || EDE_IS(p, EDE_K_L) || EDE_IS(p, EDE_K_PY)) { EdeRest(s); break; }
@@ -312,6 +341,12 @@ static void EdeStep(EdeSt *s, const EdeIn *in, const EdeWorld *w, EdeOut *o)
         o->act |= EDE_O_FLYTO;
         return;                                   // (the same press is not used twice)
     case EDE_HELD:
+        if (s->ring) {
+            if (cancel || EDE_IS(p, EDE_K_MR)) s->mrUp = EDE_IS(k, EDE_K_MR), EdeLetBack(s, o);
+            else if (!EDE_IS(k, EDE_K_ML)) o->act |= EDE_O_PUT, EdeRest(s);
+            else o->act |= EDE_O_SPIN, o->snap = EDE_IS(k, EDE_K_CTRL);
+            break;
+        }
         if (EDE_IS(p, EDE_K_ESC) || EDE_IS(p, EDE_K_PB)) { EdeLetBack(s, o); break; }
         if (s->carry) {
             if (in->pad != s->byPad) s->byPad = in->pad, s->follow = 0, s->x0 = in->mx, s->y0 = in->my;  // (the pointer is elsewhere, but nobody moved it)
@@ -340,6 +375,7 @@ static void EdeStep(EdeSt *s, const EdeIn *in, const EdeWorld *w, EdeOut *o)
         if (cancel) { EdeRest(s); return; }
         if (EDE_IS(k, EDE_K_CTRL) && (p & (EDE_B(EDE_K_Z) | EDE_B(EDE_K_Y)))) { o->act |= EDE_IS(p, EDE_K_Z) ? EDE_O_UNDO : EDE_O_AGAIN; return; }
         if (w->pages > 1 && (EDE_IS(p, EDE_K_TAB) || EDE_IS(p, EDE_K_PLB) || EDE_IS(p, EDE_K_PRB))) { s->page = !s->page, s->focus = 0, o->act |= EDE_O_PICKED; return; }
+        if (EDE_IS(p, EDE_K_F5)) { o->act |= EDE_O_PLAY; return; }  // v3.114.0: from the panel too (the help names the key)
         if (EDE_IS(p, EDE_K_PX)) { EdeGrab(s, w, 1, o); return; }
         if (click && in->row != -1) goto row;
         if (click) goto click;
@@ -359,6 +395,7 @@ row:
         }
         if (click) {
 click:
+            if (in->ring && in->hover < 0 && s->sel >= 0) { EdeRingTake(s, o); break; }
             if (in->hover >= 0) {
                 if (in->hover != s->sel || s->st == EDE_PANEL) EdeChoose(s, in->hover, o);
                 s->down = 1, s->x0 = in->mx, s->y0 = in->my;
@@ -414,6 +451,12 @@ typedef struct {
     int fly; float t, from[5], to[5];
     int box; float lo[3], hi[3];
 } EdeCam;
+// v3.114.0 B1: 1 = the picture is not the player's own view now. Room 302 (stage 1) has the first person: there the rig does not run (its
+// words are old), and what has the view instead is asked of the game (held302: window, peephole, hole in the wall, a turn to a thing)
+static int EdeViewTaken(int stage, int script, int hooked, const void *last, const void *rig, int held302)
+{
+    return stage == 1 ? held302 : script || (hooked && last && last != rig);
+}
 static void EdeCamFrom(EdeCam *c, const float *m)  // m: rows right, down, forward, the eye (0x4F7080)
 {
     float p = m[9];
@@ -564,6 +607,84 @@ static float EdeKindSize(const EdThing *t)
 static void EdeRingAt(const float *p, float r, float a, float *q) { q[0] = p[0] + sinf(a) * r, q[1] = p[1] - 3.0f, q[2] = p[2] + cosf(a) * r; }  // a: as a turn, 0 = along +z
 #define EDE_RING 20            // pieces of a ring
 #define EDE_NOSE 1.6f          // how far the line of its direction goes, in rings
+// ---- v3.114.0 A1: turning by the ring. s[0 .. EDE_RING + 4): the ring on the screen, then the foot, the end of the direction's line, the two sides of its tip
+#define EDE_RING_PT (EDE_RING + 4)
+#define EDE_RING_BAND 8.0f     // how far beside its line the pointer still has it, at 1080p: 16 pixels in all
+#define EDE_RING_LEAST 48.0f   // the chosen thing's ring is never smaller than this on the screen: it stays clear of the thing's own sign
+#define EDE_FLAT 0.10f         // the eye less than this above (or under) the floor of the ring, for one away: the ring is a line
+static float EdeRingSize(float r, float w, float kx, float u)  // w: how far away, kx: EdeLens
+{
+    const float least = EDE_RING_LEAST * u * w / (fabsf(kx) > 1.0f ? fabsf(kx) : 1.0f);
+    return EdeFinite(least) && least > r ? least : r;
+}
+static float EdeSegDist2(const float *a, const float *b, float x, float y)
+{
+    const float dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+    float t = l > 0.0f ? ((x - a[0]) * dx + (y - a[1]) * dy) / l : 0.0f;
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    return (a[0] + t * dx - x) * (a[0] + t * dx - x) + (a[1] + t * dy - y) * (a[1] + t * dy - y);
+}
+static int EdeRingHit(float (*s)[2], const int *ok, float x, float y, float r)  // on the ring's line, or on the tip that looks out of it
+{
+    int k;
+    for (k = 0; k < EDE_RING; ++k)
+        if (ok[k] && ok[(k + 1) % EDE_RING] && EdeSegDist2(s[k], s[(k + 1) % EDE_RING], x, y) <= r * r) return 1;
+    if (ok[EDE_RING] && ok[EDE_RING + 1]) {
+        float a[2];
+        for (k = 0; k < 2; ++k) a[k] = s[EDE_RING][k] + (s[EDE_RING + 1][k] - s[EDE_RING][k]) / EDE_NOSE;
+        if (EdeSegDist2(a, s[EDE_RING + 1], x, y) <= r * r) return 1;
+    }
+    return 0;
+}
+typedef struct { int on; float last, x, sum; } EdeSpin;  // on: 1 = last is the pointer's angle on the floor, 2 = by the way sideways; sum: turned since the ring was taken
+// Each frame adds what the pointer went round the foot since the last one, so nothing jumps: not when the ring is taken beside its tip, not when the way
+// of measuring changes. Flat view, foot behind the camera, pointer over the horizon: sideways, as the near side of the ring goes. r: the ring, px: on the screen
+static float EdeSpinStep(EdeSpin *s, const EdeLens *l, const float *foot, float r, float px, float x, float y)
+{
+    const float *const eye = &l->m[12];
+    const float dx = foot[0] - eye[0], dy = foot[1] - eye[1], dz = foot[2] - eye[2];
+    float d[3], a = 0.0f;
+    int on = 2;
+    if (dx * l->m[8] + dy * l->m[9] + dz * l->m[10] > 0.0f && fabsf(dy) > EDE_FLAT * sqrtf(dx * dx + dz * dz) && EdeRay(l, x, y, d) && d[1] * dy > 0.0f && fabsf(d[1]) > 0.02f) {
+        const float k = dy / d[1], qx = eye[0] + d[0] * k - foot[0], qz = eye[2] + d[2] * k - foot[2];
+        on = qx * qx + qz * qz < 0.04f * r * r ? 0 : 1;  // (over the foot itself: no angle; it goes on from where the pointer comes out)
+        a = atan2f(qx, qz);
+    }
+    if (on == 1 && s->on == 1) s->sum += EdeWrap(a - s->last);
+    if (on == 2 && s->on == 2) s->sum -= (x - s->x) / (px > 20.0f ? px : 20.0f);
+    s->on = on, s->last = a, s->x = x;
+    return s->sum;
+}
+static float EdeTurnStep(float a) { return EdeWrap(floorf(EdeWrap(a) / EDE_SNAP + 0.5f) * EDE_SNAP); }  // the nearest whole 15 degrees
+// ---- the letters of a pack's name (Latin-1, as the menu's font has them): what edsave_sim.h EdsSafeName leaves as it is. 32 of them are never over its 64 bytes
+static int EdeNameTakes(const char *name, size_t n, unsigned c)
+{
+    if (n >= 32 || c < 0x20 || c > 0xFF || (c >= 0x7F && c < 0xC0) || c == 0xD7 || c == 0xF7) return 0;
+    if (c < 0x7F && strchr("<>:\"/\\|?*=[]", (int)c)) return 0;
+    if (!n && strchr(" .-_;#'", (int)c)) return 0;
+    return !(c == ' ' && name[n - 1] == ' ');
+}
+static void EdeNameUtf8(const char *in, char *out, size_t cap)  // Latin-1 to UTF-8
+{
+    size_t n = 0;
+    for (; *in && n + 2 < cap; ++in) {
+        const unsigned char c = (unsigned char)*in;
+        if (c < 0x80) out[n++] = (char)c;
+        else out[n++] = (char)(0xC0 | c >> 6), out[n++] = (char)(0x80 | (c & 0x3F));
+    }
+    out[n] = 0;
+}
+static void EdeNameShown(const char *in, char *out, size_t cap)  // UTF-8 to what the font can show ("?" for the rest)
+{
+    size_t n = 0;
+    while (*in && n + 1 < cap) {
+        const unsigned char c = (unsigned char)*in++;
+        if (c < 0x80) { out[n++] = (char)c; continue; }
+        out[n++] = (c == 0xC2 || c == 0xC3) && ((unsigned char)*in & 0xC0) == 0x80 ? (char)((c & 3) << 6 | (*in & 0x3F)) : '?';
+        while (((unsigned char)*in & 0xC0) == 0x80) ++in;
+    }
+    out[n] = 0;
+}
 // a warning only, it may stay: nearer than 400 to a door, more than 4 new enemies at once. t[0 .. n): the room's things, i: a new enemy that stands at p
 enum { EDE_W_NONE, EDE_W_DOOR, EDE_W_MANY };
 #define EDE_NEAR_DOOR 400.0f

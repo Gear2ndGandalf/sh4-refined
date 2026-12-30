@@ -1596,7 +1596,7 @@ TEXT_IT_CANNOT_COME_CHOOSE_ANOTHER_ONE	src:playas.inc	It cannot come. Choose ano
 TEXT_IT_COMES_BEHIND_THE_NEXT_DOOR	src:playas.inc	It comes behind the next door.
 TEXT_NOT_HERE_IT_COMES_BEHIND_THE_NEXT_DOOR	src:playas.inc	Not here. It comes behind the next door.
 TEXT_NOT_IN_A_GAME_3	src:playas.inc	Not in a game.
-TEXT_NOT_IN_ROOM_302	src:edplay.inc	Not in Room 302.
+TEXT_NOT_IN_ROOM_302	src:playas.inc	Not in Room 302.
 TEXT_NOT_IN_THIS_WORLD	src:playas.inc	Not in this world.
 TEXT_NOT_DURING_A_SCENE_2	src:playas.inc	Not during a scene.
 TEXT_NOT_RIGHT_NOW	src:playas.inc	Not right now.
@@ -1727,7 +1727,6 @@ TEXT_HENRY_S_FILE_CANNOT_BE_USED_EILEEN_STAYS	src:words_eileen.txt	Henry's file 
 TEXT_HENRY_S_FILE_IS_MISSING	src:words_eileen.txt	Henry's file is missing
 TEXT_SHE_IS_IN_THE_ENDINGS_IN_PLACE_OF_HENRY	src:words_eileen.txt	She is in the endings in place of Henry.
 TEXT_NEEDS_COMPANION_EILEEN	src:words_eileen.txt	Needs Companion Eileen
-TEXT_ROOM_302_CANNOT_BE_EDITED_YET	src:editor.inc	Room 302 cannot be edited yet
 TEXT_NEEDS_THE_MOVING_PICTURE_BEHIND_THE_MENU	src:editor.inc	Needs the moving picture behind the menu
 TEXT_NOT_WHILE_THE_GAME_HOLDS_THE_CAMERA	src:editor.inc	Not while the game holds the camera
 TEXT_CLOSE_THE_MESSAGE_FIRST	src:editor.inc	Close the message first
@@ -1764,7 +1763,6 @@ TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF	src:editor.inc	Saved as "%s", which
 TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF	src:editor.inc	Saved: the pack "%s". Your own files are switched off
 TEXT_THERE_IS_NO_FOLDER_TO_SAVE_PACKS_IN	src:editor.inc	There is no folder to save packs in
 TEXT_THIS_CANNOT_BE_DONE_NOW	src:editor.inc	This cannot be done now
-TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T	src:editor.inc	Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
 TEXT_DRAG_IT_ALONG_THE_FLOOR_LET_GO_PUT_DOWN_ESC_BACK	src:editor.inc	Drag it along the floor   Let go: put down   Esc: back to where it was
 TEXT_UP_DOWN_ENTER_FLY_THERE_ESC_BACK	src:editor.inc	Up / Down   Enter: fly there   Esc: back
 TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_ENTER_DO_IT_TAB_OTHER	src:editor.inc	Up / Down   Left / Right: change   Enter: do it   Tab: other page   Esc: back
@@ -1859,3 +1857,390 @@ TEXT_THAT_CANNOT_BE_ADDED	src:ednew_sim.h	That cannot be added
 TEXT_THIS_ROOM_IS_NOT_THERE_ON_THAT_VISIT	src:ednew_sim.h	This room is not there on that visit
 TEXT_IT_IS_NOT_THERE_ANY_MORE	src:ednew_sim.h	It is not there any more
 TEXT_THIS_BELONGS_TO_THE_PACK_IN_USE	src:edlist_sim.h	This belongs to the pack in use
+TEXT_NOTHING_CAN_BE_EDITED_INSIDE_A_HOLE	src:editor.inc	Nothing can be edited inside a hole
+TEXT_NOT_BEFORE_HENRY_WAKES_UP_2	src:edplay.inc	Not before Henry wakes up.
+TEXT_THE_DOORS_OF_ROOM_302_STAY_AS_THEY_ARE	src:edlist_sim.h	The doors of Room 302 stay as they are
+TEXT_MOVE_ROUND_IT_TURN_CTRL_STEPS_OF_15_DEGREES_LET	src:editor.inc	Move round it: turn   Ctrl: steps of 15 degrees   Let go: done   Esc or right mouse button: back to the turn it had
+TEXT_SAVE_UNDER_ANOTHER_NAME	src:editor.inc	Save under another name
+TEXT_A_NAME_FOR_THE_PACK	src:editor.inc	A name for the pack
+TEXT_SAVE	src:editor.inc	Save
+TEXT_DO_NOT_SAVE	src:editor.inc	Do not save
+TEXT_YOU_HAVE_A_PACK_WITH_THIS_NAME_ALREADY	src:editor.inc	You have a pack with this name already
+TEXT_ADD_TO_IT	src:editor.inc	Add to it
+TEXT_ANOTHER_NAME	src:editor.inc	Another name
+TEXT_TYPE_A_NAME_FIRST	src:editor.inc	Type a name first
+TEXT_ANOTHER_PACK_HAS_THIS_NAME_PLEASE_TYPE_ANOTHER_O	src:editor.inc	Another pack has this name. Please type another one
+TEXT_THIS_PACK_WAS_CHANGED_BY_HAND_AND_STAYS_AS_IT_IS	src:editor.inc	This pack was changed by hand and stays as it is. Please save under a new name
+TEXT_NOTHING_CAN_BE_ADDED_TO_THAT_PACK	src:editor.inc	Nothing can be added to that pack
+TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_DRAG	src:editor.inc	Drag or arrow keys: move   Page Up / Down: height   Drag the ring or R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
+TEXT_TYPE_A_NAME_ENTER_SAVE_UNDER_THIS_NAME_ESC_DO_NO	src:editor.inc	Type a name   Enter: save under this name   Esc: do not save
+TEXT_UP_DOWN_ENTER_ESC_DO_NOT_SAVE	src:editor.inc	Up / Down   Enter   Esc: do not save
+TEXT_0_SAVE_UNDER_THIS_NAME_1_DO_NOT_SAVE_ANOTHER_NAM	src:editor.inc	{0}: save under this name   {1}: do not save   Another name can only be typed on a keyboard
+TEXT_UP_DOWN_0_YES_1_DO_NOT_SAVE	src:editor.inc	Up / Down   {0}: yes   {1}: do not save
+TEXT_TAKE_IT_AWAY	src:edpanel_sim.h	Take it away
+TEXT_BRING_IT_BACK	src:edpanel_sim.h	Bring it back
+TEXT_BACK_TO_THE_ORIGINAL	src:edpanel_sim.h	Back to the original
+TEXT_WHAT_IT_HOLDS	src:edpanel_sim.h	What it holds
+TEXT_THIS_DOOR	src:edpanel_sim.h	This door
+TEXT_AS_IN_THE_GAME	src:edpanel_sim.h	As in the game
+TEXT_LOCKED_FOR_GOOD	src:edpanel_sim.h	Locked for good
+TEXT_ALWAYS_OPEN	src:edpanel_sim.h	Always open
+TEXT_FOR	src:edpanel_sim.h	For
+TEXT_ALL_LEVELS	src:edpanel_sim.h	All levels
+TEXT_DAMAGE	src:edpanel_sim.h	Damage
+TEXT_THESE_COUNT_FOR_ALL_OF_ITS_KIND	src:edpanel_sim.h	These count for all of its kind
+TEXT_THIS_DOOR_MAY_STAY_SHUT	src:edpanel_sim.h	This door may stay shut:
+TEXT_THE_STORY_ASKS_FOR_MORE	src:edpanel_sim.h	the story asks for more
+TEXT_ONLY_ON_THIS_VISIT	src:edpanel_sim.h	Only on this visit
+TEXT_PLACE_2	src:edpanel_sim.h	Place
+TEXT_MIXED	src:edpanel_sim.h	Mixed
+TEXT_TAKEN_AWAY	src:edpanel_sim.h	Taken away
+TEXT_IN_THE_GAME	src:edpanel_sim.h	In the game
+TEXT_KIND	src:edpanel_sim.h	Kind
+TEXT_VISIT	src:edpanel_sim.h	Visit
+TEXT_FIRST	src:edpanel_sim.h	First
+TEXT_ONLY_THERE_AS_HELP_AFTER_FAILED_TRIES	src:edpanel_sim.h	Only there as help after failed tries
+TEXT_ONLY_IN_ONE_WEAPON_MODE_WITH_THE_PISTOL	src:edpanel_sim.h	Only in One Weapon Mode with the pistol
+TEXT_THING	src:edlist_sim.h	Thing %d
+TEXT_START_PLACE	src:edlist_sim.h	Start place %d
+TEXT_MONSTER	src:edlist_sim.h	Monster %d
+TEXT_MODEL	src:edlist_sim.h	Model %d
+TEXT_PICKUP	src:edlist_sim.h	Pickup %d
+TEXT_LOOK_SPOT	src:edlist_sim.h	Look spot %d
+TEXT_TASK	src:edlist_sim.h	Task %d
+TEXT_EXAMINE_POINT	src:edlist_sim.h	Examine point %d
+TEXT_MEMO	src:edlist_sim.h	Memo %d
+TEXT_EVENT	src:edlist_sim.h	Event %d
+TEXT_EVENT_TASK	src:edlist_sim.h	Event task %d
+TEXT_CAMERA_ZONE	src:edlist_sim.h	Camera zone %d
+TEXT_ITEM	src:edlist_sim.h	Item %d
+TEXT_DOOR	src:edlist_sim.h	Door %d
+TEXT_DOOR_TO	src:edlist_sim.h	Door to %s
+TEXT_DOOR_TO_ROOM	src:edlist_sim.h	Door to room %d
+TEXT_FLYER	src:edlist_sim.h	Flyer
+TEXT_HANGING_FIGURE	src:edlist_sim.h	Hanging figure
+TEXT_ONE_TRUTH	src:edlist_sim.h	One Truth
+TEXT_WALL_MAN	src:edlist_sim.h	Wall Man
+TEXT_BOTTOM_TWIN_VICTIM	src:edlist_sim.h	Bottom (Twin Victim)
+TEXT_TOUGH_SNIFFER_DOG	src:edlist_sim.h	Tough Sniffer Dog
+TEXT_SNIFFER_DOG	src:edlist_sim.h	Sniffer Dog
+TEXT_VICTIM	src:edlist_sim.h	Victim
+TEXT_PATIENT	src:edlist_sim.h	Patient
+TEXT_HELPER	src:edlist_sim.h	Helper
+TEXT_NEW_ENEMY	src:edlist_sim.h	New enemy
+TEXT_NEW_PICKUP	src:edlist_sim.h	New pickup
+TEXT_PORTABLE_MEDICAL_KIT	src:newthings_sim.h	Portable Medical Kit
+TEXT_THERE_ARE_TOO_MANY_CHANGES_FOR_ONE_PACK	src:edsave_sim.h	There are too many changes for one pack.
+TEXT_ONE_OF_THE_CHANGES_IS_NOT_USABLE	src:edsave_sim.h	One of the changes is not usable.
+TEXT_TWO_CHANGES_ARE_FOR_THE_SAME_PLACE_IN_THE_GAME	src:edsave_sim.h	Two changes are for the same place in the game.
+TEXT_THERE_IS_NOT_ENOUGH_MEMORY_TO_SAVE	src:edsave_sim.h	There is not enough memory to save.
+TEXT_THE_EDITOR_S_LIST_IS_NOT_ONE_OF_THIS_EDITOR	src:edsave_sim.h	The editor's list is not one of this editor.
+TEXT_THE_EDITOR_S_LIST_WAS_MADE_FOR_ANOTHER_GAME_FILE	src:edsave_sim.h	The editor's list was made for another game file.
+TEXT_THE_EDITOR_S_LIST_IS_CUT_SHORT	src:edsave_sim.h	The editor's list is cut short.
+TEXT_THE_EDITOR_S_LIST_IS_DAMAGED	src:edsave_sim.h	The editor's list is damaged.
+TEXT_THE_EDITOR_S_LIST_IS_TOO_LARGE	src:edsave_sim.h	The editor's list is too large.
+TEXT_THE_NEW_THINGS_CANNOT_BE_SAVED	src:edsave_sim.h	The new things cannot be saved.
+TEXT_THE_DISK_IS_FULL_NOTHING_WAS_SAVED	src:edsave.inc	The disk is full: nothing was saved.
+TEXT_WINDOWS_DOES_NOT_ALLOW_WRITING_THERE_READ_ONLY_F	src:edsave.inc	Windows does not allow writing there (read-only folder or disk): nothing was saved.
+TEXT_ANOTHER_PROGRAM_HOLDS_A_FILE_OF_THIS_PACK_OPEN_N	src:edsave.inc	Another program holds a file of this pack open: nothing was saved.
+TEXT_WHAT_WAS_WRITTEN_COULD_NOT_BE_READ_BACK_THE_SAME	src:edsave.inc	What was written could not be read back the same: nothing was saved.
+TEXT_THE_PACK_COULD_NOT_BE_WRITTEN_WINDOWS_ERROR_NOTH	src:edsave.inc	The pack could not be written (Windows error %lu): nothing was saved.
+TEXT_PAPER_CUTTING_KNIFE	src:ednames_table.inc	Paper-Cutting Knife
+TEXT_BROKEN_WINE_BOTTLE	src:ednames_table.inc	Broken Wine Bottle
+TEXT_KEYS_OF_LIBERATION	src:ednames_table.inc	Keys of Liberation
+TEXT_LYNCH_STREET_LINE_COIN	src:ednames_table.inc	Lynch Street Line Coin
+TEXT_CHOCOLATE_MILK	src:ednames_table.inc	Chocolate Milk
+TEXT_BLOOD_INSCRIBED_SPADE	src:ednames_table.inc	Blood-Inscribed Spade
+TEXT_RUSTED_BLOODY_KEY	src:ednames_table.inc	Rusted Bloody Key
+TEXT_RED_PAPER	src:ednames_table.inc	Red Paper
+TEXT_TORN_RED_PAPER	src:ednames_table.inc	Torn Red Paper
+TEXT_SUPERINTENDENT_S_KEY	src:ednames_table.inc	Superintendent's Key
+TEXT_LOCKER_KEY_106	src:ednames_table.inc	Locker Key #106
+TEXT_DOLL_KEY	src:ednames_table.inc	Doll Key
+TEXT_SUCCUBUS_TALISMAN	src:ednames_table.inc	Succubus Talisman
+TEXT_HOSPITAL_ROOM_KEY	src:ednames_table.inc	Hospital Room Key
+TEXT_SMALL_KEY	src:ednames_table.inc	Small Key
+TEXT_CYNTHIA_S_COMMUTER_TICKET	src:ednames_table.inc	Cynthia's Commuter Ticket
+TEXT_SHABBY_DOLL	src:ednames_table.inc	Shabby Doll
+TEXT_APARTMENT_KEYS	src:ednames_table.inc	Apartment Keys
+TEXT_CRESTED_MEDALLION	src:ednames_table.inc	Crested Medallion
+TEXT_PICKAXE_OF_HOPE	src:ednames_table.inc	Pickaxe of Hope
+TEXT_UMBILICAL_CORD	src:ednames_table.inc	Umbilical Cord
+TEXT_TOY_KEY	src:ednames_table.inc	Toy Key
+TEXT_FILTHY_COIN	src:ednames_table.inc	Filthy Coin
+TEXT_1_COIN	src:ednames_table.inc	1 Coin
+TEXT_MURDER_SCENE_KEY	src:ednames_table.inc	Murder Scene Key
+TEXT_TRAIN_HANDLE	src:ednames_table.inc	Train Handle
+TEXT_DOLL_S_HEAD	src:ednames_table.inc	Doll's Head
+TEXT_DOLL_S_RIGHT_ARM	src:ednames_table.inc	Doll's Right Arm
+TEXT_DOLL_S_LEFT_ARM	src:ednames_table.inc	Doll's Left Arm
+TEXT_DOLL_S_RIGHT_LEG	src:ednames_table.inc	Doll's Right Leg
+TEXT_DOLL_S_LEFT_LEG	src:ednames_table.inc	Doll's Left Leg
+TEXT_WATER_PRISON_GENERATOR_ROOM_KEY	src:ednames_table.inc	Water Prison Generator Room Key
+TEXT_PRISONER_S_SHIRT	src:ednames_table.inc	Prisoner's Shirt
+TEXT_BILLIARD_BALL	src:ednames_table.inc	Billiard Ball
+TEXT_STUFFED_CAT	src:ednames_table.inc	Stuffed Cat
+TEXT_VOLLEYBALL	src:ednames_table.inc	Volleyball
+TEXT_CAKE_CANDLES	src:ednames_table.inc	Cake Candles
+TEXT_GHOST_S_KEY	src:ednames_table.inc	Ghost's Key
+TEXT_DIRTY_STONE	src:ednames_table.inc	Dirty Stone
+TEXT_TEMPTATION_PLACARD	src:ednames_table.inc	Temptation Placard
+TEXT_SOURCE_PLACARD	src:ednames_table.inc	Source Placard
+TEXT_WATCHFULNESS_PLACARD	src:ednames_table.inc	Watchfulness Placard
+TEXT_CHAOS_PLACARD	src:ednames_table.inc	Chaos Placard
+TEXT_ALBERT_S_SPORTS_KEY	src:ednames_table.inc	Albert's Sports Key
+TEXT_NURSE_S_UNIFORM	src:ednames_table.inc	Nurse's Uniform
+TEXT_WATER_PRISON_EXIT_KEY	src:ednames_table.inc	Water Prison Exit Key
+TEXT_THE_LIVING_ROOM	src:ednames_table.inc	the living room
+TEXT_THE_BEDROOM	src:ednames_table.inc	the bedroom
+TEXT_THE_BATHROOM	src:ednames_table.inc	the bathroom
+TEXT_THE_LAUNDRY_ROOM	src:ednames_table.inc	the laundry room
+TEXT_THE_HIDDEN_ROOM	src:ednames_table.inc	the hidden room
+TEXT_THE_STATION_HALL_WITH_DEAD_END_EXIT	src:ednames_table.inc	the station hall with dead-end exit
+TEXT_THE_PASSAGE_BY_THE_TOILETS	src:ednames_table.inc	the passage by the toilets
+TEXT_THE_TOILETS	src:ednames_table.inc	the toilets
+TEXT_THE_TICKET_HALL	src:ednames_table.inc	the ticket hall
+TEXT_THE_BLOCKED_STREET_EXIT	src:ednames_table.inc	the blocked street exit
+TEXT_THE_STAIRS_TO_THE_PLATFORMS	src:ednames_table.inc	the stairs to the platforms
+TEXT_PLATFORM_A	src:ednames_table.inc	platform A
+TEXT_PLATFORM_B_WITH_VENDING_MACHINE	src:ednames_table.inc	platform B with vending machine
+TEXT_THE_PASSAGE_WITH_HOLE	src:ednames_table.inc	the passage with hole
+TEXT_THE_SIDE_PASSAGE	src:ednames_table.inc	the side passage
+TEXT_THE_LOWER_PASSAGE	src:ednames_table.inc	the lower passage
+TEXT_THE_LONG_ESCALATOR	src:ednames_table.inc	the long escalator
+TEXT_THE_LOWER_PLATFORM_WITH_TRAIN	src:ednames_table.inc	the lower platform with train
+TEXT_TRAIN_CAR_1	src:ednames_table.inc	train car 1
+TEXT_TRAIN_CAR_2	src:ednames_table.inc	train car 2
+TEXT_TRAIN_CAR_3	src:ednames_table.inc	train car 3
+TEXT_TRAIN_CAR_4	src:ednames_table.inc	train car 4
+TEXT_THE_START_OF_THE_SECOND_VISIT_HOLE	src:ednames_table.inc	the start of the second visit, hole
+TEXT_THE_TICKET_HALL_LATER_VERSION	src:ednames_table.inc	the ticket hall, later version
+TEXT_PLATFORM_B_LATER_VERSION	src:ednames_table.inc	platform B, later version
+TEXT_THE_LOWER_PLATFORM_TRAIN_MOVED	src:ednames_table.inc	the lower platform, train moved
+TEXT_THE_ROOM_BY_THE_TUNNEL_WITH_HOLE	src:ednames_table.inc	the room by the tunnel with hole
+TEXT_THE_STATION_OFFICE	src:ednames_table.inc	the station office
+TEXT_THE_TICKET_HALL_SECOND_VISIT	src:ednames_table.inc	the ticket hall, second visit
+TEXT_THE_CLIFF_PATH	src:ednames_table.inc	the cliff path
+TEXT_THE_PATH_WITH_DANGER_SIGN	src:ednames_table.inc	the path with danger sign
+TEXT_THE_FACTORY_SITE	src:ednames_table.inc	the factory site
+TEXT_THE_FACTORY_SITE_SECOND_PART	src:ednames_table.inc	the factory site, second part
+TEXT_JASPER_S_CAR	src:ednames_table.inc	Jasper's car
+TEXT_MOTHER_STONE	src:ednames_table.inc	Mother Stone
+TEXT_FOREST_PATH_7	src:ednames_table.inc	forest path 7
+TEXT_THE_WISH_HOUSE_GATE	src:ednames_table.inc	the Wish House gate
+TEXT_THE_WISH_HOUSE_YARD	src:ednames_table.inc	the Wish House yard
+TEXT_FOREST_PATH_10	src:ednames_table.inc	forest path 10
+TEXT_THE_WORK_SITE_WITH_DRUM_CANS	src:ednames_table.inc	the work site with drum cans
+TEXT_FOREST_PATH_12	src:ednames_table.inc	forest path 12
+TEXT_THE_LOOPING_PATH	src:ednames_table.inc	the looping path
+TEXT_FOREST_PATH_14	src:ednames_table.inc	forest path 14
+TEXT_FOREST_PATH_15	src:ednames_table.inc	forest path 15
+TEXT_THE_TOLUCA_LAKE_SHORE	src:ednames_table.inc	the Toluca Lake shore
+TEXT_THE_CLEARING_WITH_ROOT_ARM	src:ednames_table.inc	the clearing with root arm
+TEXT_THE_PATH_WITH_CANDLESTICKS	src:ednames_table.inc	the path with candlesticks
+TEXT_THE_GRAVEYARD	src:ednames_table.inc	the graveyard
+TEXT_INSIDE_WISH_HOUSE	src:ednames_table.inc	inside Wish House
+TEXT_WISH_HOUSE_JASPER_S_ROOM	src:ednames_table.inc	Wish House: Jasper's room
+TEXT_UNDER_WISH_HOUSE_ALTAR	src:ednames_table.inc	Under Wish House: altar
+TEXT_THE_BURNT_WISH_HOUSE_YARD	src:ednames_table.inc	the burnt Wish House yard
+TEXT_THE_1ST_FLOOR_CORRIDOR	src:ednames_table.inc	the 1st floor corridor
+TEXT_THE_1ST_FLOOR_CELL_ROOM_2	src:ednames_table.inc	the 1st floor cell (room 2)
+TEXT_THE_1ST_FLOOR_SURVEILLANCE_ROOM	src:ednames_table.inc	the 1st floor surveillance room
+TEXT_THE_1ST_FLOOR_CELL_ROOM_4	src:ednames_table.inc	the 1st floor cell (room 4)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_5	src:ednames_table.inc	the 1st floor cell (room 5)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_6	src:ednames_table.inc	the 1st floor cell (room 6)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_7	src:ednames_table.inc	the 1st floor cell (room 7)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_8	src:ednames_table.inc	the 1st floor cell (room 8)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_9	src:ednames_table.inc	the 1st floor cell (room 9)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_10	src:ednames_table.inc	the 1st floor cell (room 10)
+TEXT_THE_2ND_FLOOR_CORRIDOR	src:ednames_table.inc	the 2nd floor corridor
+TEXT_THE_2ND_FLOOR_CELL_ROOM_12	src:ednames_table.inc	the 2nd floor cell (room 12)
+TEXT_THE_2ND_FLOOR_SURVEILLANCE_ROOM	src:ednames_table.inc	the 2nd floor surveillance room
+TEXT_THE_2ND_FLOOR_CELL_ROOM_14	src:ednames_table.inc	the 2nd floor cell (room 14)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_15	src:ednames_table.inc	the 2nd floor cell (room 15)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_16	src:ednames_table.inc	the 2nd floor cell (room 16)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_17	src:ednames_table.inc	the 2nd floor cell (room 17)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_18	src:ednames_table.inc	the 2nd floor cell (room 18)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_19	src:ednames_table.inc	the 2nd floor cell (room 19)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_20	src:ednames_table.inc	the 2nd floor cell (room 20)
+TEXT_THE_3RD_FLOOR_CORRIDOR	src:ednames_table.inc	the 3rd floor corridor
+TEXT_THE_3RD_FLOOR_CELL_ROOM_22	src:ednames_table.inc	the 3rd floor cell (room 22)
+TEXT_THE_3RD_FLOOR_SURVEILLANCE_ROOM	src:ednames_table.inc	the 3rd floor surveillance room
+TEXT_THE_3RD_FLOOR_CELL_ROOM_24	src:ednames_table.inc	the 3rd floor cell (room 24)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_25	src:ednames_table.inc	the 3rd floor cell (room 25)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_26	src:ednames_table.inc	the 3rd floor cell (room 26)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_27	src:ednames_table.inc	the 3rd floor cell (room 27)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_28	src:ednames_table.inc	the 3rd floor cell (room 28)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_29	src:ednames_table.inc	the 3rd floor cell (room 29)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_30	src:ednames_table.inc	the 3rd floor cell (room 30)
+TEXT_THE_OUTER_STAIRS_UPPER_PART	src:ednames_table.inc	the outer stairs, upper part
+TEXT_THE_WATERWHEEL_ROOM	src:ednames_table.inc	the waterwheel room
+TEXT_THE_ROOF_WITH_SLUICE_GATE	src:ednames_table.inc	the roof with sluice gate
+TEXT_THE_ENTRANCE_1ST_FLOOR_OUTSIDE	src:ednames_table.inc	the entrance, 1st floor outside
+TEXT_THE_BASEMENT_CORRIDOR	src:ednames_table.inc	the basement corridor
+TEXT_THE_DINING_ROOM	src:ednames_table.inc	the dining room
+TEXT_THE_BASEMENT_SIDE_ROOM	src:ednames_table.inc	the basement side room
+TEXT_THE_KITCHEN	src:ednames_table.inc	the kitchen
+TEXT_THE_DEATH_CHAMBER	src:ednames_table.inc	the death chamber
+TEXT_THE_OUTER_STAIRS_LOWER_PART	src:ednames_table.inc	the outer stairs, lower part
+TEXT_GENERATOR_ROOM_1	src:ednames_table.inc	generator room 1
+TEXT_GENERATOR_ROOM_2	src:ednames_table.inc	generator room 2
+TEXT_THE_ROOM_BY_THE_ROOF_WITH_HOLE	src:ednames_table.inc	the room by the roof with hole
+TEXT_THE_ROOF_WITH_CAR	src:ednames_table.inc	the roof with car
+TEXT_STAIRS_2	src:ednames_table.inc	stairs 2
+TEXT_THE_LANDING_WITH_HOLE	src:ednames_table.inc	the landing with hole
+TEXT_THE_CORRIDOR_TO_THE_ELEVATOR	src:ednames_table.inc	the corridor to the elevator
+TEXT_THE_STOREROOM_WITH_BOXES	src:ednames_table.inc	the storeroom with boxes
+TEXT_THE_YARD_WITH_GARBAGE	src:ednames_table.inc	the yard with garbage
+TEXT_THE_BIRTHDAY_CAKE_ROOM	src:ednames_table.inc	the birthday cake room
+TEXT_THE_SPORTS_SHOP	src:ednames_table.inc	the sports shop
+TEXT_THE_BACK_ROOM_OF_SPORTS_SHOP	src:ednames_table.inc	the back room of sports shop
+TEXT_PASSAGE_10	src:ednames_table.inc	passage 10
+TEXT_THE_ROOM_WITH_FALLING_WATER	src:ednames_table.inc	the room with falling water
+TEXT_THE_ELEVATOR	src:ednames_table.inc	the elevator
+TEXT_THE_ROOM_BY_THE_ELEVATOR	src:ednames_table.inc	the room by the elevator
+TEXT_THE_BAR_WITH_BILLIARD_TABLE	src:ednames_table.inc	the bar with billiard table
+TEXT_THE_ROOM_BEHIND_DOOR_207	src:ednames_table.inc	the room behind door 207
+TEXT_THE_COLLAPSED_STAIRWAY_WITH_DOOR_207	src:ednames_table.inc	the collapsed stairway with door 207
+TEXT_THE_PASSAGE_WITH_FAN	src:ednames_table.inc	the passage with fan
+TEXT_THE_STARTING_ROOF	src:ednames_table.inc	the starting roof
+TEXT_THE_STAIRS_ABOVE_THE_SPORTS_SHOP	src:ednames_table.inc	the stairs above the sports shop
+TEXT_THE_STAIRS_BY_THE_PET_SHOP	src:ednames_table.inc	the stairs by the pet shop
+TEXT_THE_LONG_STAIRS_WITH_MANY_DOORS	src:ednames_table.inc	the long stairs with many doors
+TEXT_STAIRS_22	src:ednames_table.inc	stairs 22
+TEXT_THE_PET_SHOP	src:ednames_table.inc	the pet shop
+TEXT_THE_CLOCK_ROOM	src:ednames_table.inc	the clock room
+TEXT_STAIRS_25	src:ednames_table.inc	stairs 25
+TEXT_PASSAGE_26	src:ednames_table.inc	passage 26
+TEXT_THE_ROOM_WITH_BROKEN_WALL_HOLE	src:ednames_table.inc	the room with broken wall, hole
+TEXT_THE_PET_SHOP_SECOND_VISIT	src:ednames_table.inc	the pet shop, second visit
+TEXT_THE_ENTRANCE_HALL_AND_STAIRS	src:ednames_table.inc	the entrance hall and stairs
+TEXT_THE_1ST_FLOOR_CORRIDOR_EAST	src:ednames_table.inc	the 1st floor corridor, east
+TEXT_THE_1ST_FLOOR_CORRIDOR_WEST	src:ednames_table.inc	the 1st floor corridor, west
+TEXT_ROOM_103	src:ednames_table.inc	room 103
+TEXT_ROOM_102	src:ednames_table.inc	room 102
+TEXT_ROOM_101	src:ednames_table.inc	room 101
+TEXT_ROOM_106	src:ednames_table.inc	room 106
+TEXT_ROOM_107	src:ednames_table.inc	room 107
+TEXT_ROOM_105_SUPERINTENDENT	src:ednames_table.inc	room 105 (superintendent)
+TEXT_ROOM_104	src:ednames_table.inc	room 104
+TEXT_THE_2ND_FLOOR_CORRIDOR_EAST	src:ednames_table.inc	the 2nd floor corridor, east
+TEXT_THE_2ND_FLOOR_CORRIDOR_WEST	src:ednames_table.inc	the 2nd floor corridor, west
+TEXT_ROOM_203	src:ednames_table.inc	room 203
+TEXT_ROOM_202	src:ednames_table.inc	room 202
+TEXT_ROOM_201	src:ednames_table.inc	room 201
+TEXT_ROOM_206	src:ednames_table.inc	room 206
+TEXT_ROOM_207_RICHARD	src:ednames_table.inc	room 207 (Richard)
+TEXT_ROOM_205	src:ednames_table.inc	room 205
+TEXT_ROOM_204	src:ednames_table.inc	room 204
+TEXT_ROOM_303_EILEEN	src:ednames_table.inc	room 303 (Eileen)
+TEXT_ROOM_301_MIKE	src:ednames_table.inc	room 301 (Mike)
+TEXT_ROOM_304	src:ednames_table.inc	room 304
+TEXT_THE_OPERATING_ROOM	src:ednames_table.inc	the operating room
+TEXT_THE_WARD_WITH_WHEELED_BED	src:ednames_table.inc	the ward with wheeled bed
+TEXT_THE_1ST_FLOOR_ROOM_3	src:ednames_table.inc	the 1st floor room 3
+TEXT_THE_MEDICAL_SUPPLY_ROOM	src:ednames_table.inc	the medical supply room
+TEXT_THE_ROOM_WITH_HOLE	src:ednames_table.inc	the room with hole
+TEXT_THE_EXAMINATION_ROOM	src:ednames_table.inc	the examination room
+TEXT_THE_STAIRS_BETWEEN_THE_FLOORS	src:ednames_table.inc	the stairs between the floors
+TEXT_THE_OFFICE	src:ednames_table.inc	the office
+TEXT_EILEEN_S_ROOM	src:ednames_table.inc	Eileen's room
+TEXT_2ND_FLOOR_WET_WITH_RAIN	src:ednames_table.inc	2nd floor: wet with rain
+TEXT_THE_2ND_FLOOR_ROOM_12	src:ednames_table.inc	the 2nd floor room 12
+TEXT_2ND_FLOOR_TRAP_FLOOR	src:ednames_table.inc	2nd floor: trap floor
+TEXT_2ND_FLOOR_CAGE_WITH_KEY	src:ednames_table.inc	2nd floor: cage with key
+TEXT_2ND_FLOOR_DRIED_FLOWERS	src:ednames_table.inc	2nd floor: dried flowers
+TEXT_2ND_FLOOR_LONG_CORD	src:ednames_table.inc	2nd floor: long cord
+TEXT_2ND_FLOOR_WIRE_NET	src:ednames_table.inc	2nd floor: wire net
+TEXT_THE_2ND_FLOOR_ROOM_18	src:ednames_table.inc	the 2nd floor room 18
+TEXT_2ND_FLOOR_DEAD_BODY	src:ednames_table.inc	2nd floor: dead body
+TEXT_2ND_FLOOR_GIANT_HEAD	src:ednames_table.inc	2nd floor: giant head
+TEXT_2ND_FLOOR_SWINGING_THINGS	src:ednames_table.inc	2nd floor: swinging things
+TEXT_2ND_FLOOR_STERILE_ROOM_1	src:ednames_table.inc	2nd floor: sterile room 1
+TEXT_2ND_FLOOR_STERILE_ROOM_2	src:ednames_table.inc	2nd floor: sterile room 2
+TEXT_2ND_FLOOR_SKIN_AND_MEDICINES	src:ednames_table.inc	2nd floor: skin and medicines
+TEXT_2ND_FLOOR_X_RAYS	src:ednames_table.inc	2nd floor: X-rays
+TEXT_2ND_FLOOR_PADDED_WALLS	src:ednames_table.inc	2nd floor: padded walls
+TEXT_2ND_FLOOR_BROKEN_BED	src:ednames_table.inc	2nd floor: broken bed
+TEXT_2ND_FLOOR_LEGS_UNDER_CLOTH	src:ednames_table.inc	2nd floor: legs under cloth
+TEXT_2ND_FLOOR_AFTERNOON_LIGHT	src:ednames_table.inc	2nd floor: afternoon light
+TEXT_2ND_FLOOR_SKIN	src:ednames_table.inc	2nd floor: skin
+TEXT_THE_2ND_FLOOR_ROOM_31	src:ednames_table.inc	the 2nd floor room 31
+TEXT_THE_STAIRS_DOWN_END_OF_HOSPITAL	src:ednames_table.inc	the stairs down, end of hospital
+TEXT_ROOM_302	src:ednames_table.inc	room 302
+TEXT_ROOM_302_OF_THE_PAST	src:ednames_table.inc	room 302 of the past
+TEXT_THE_ROOM_BEFORE_THE_FINAL_FIGHT	src:ednames_table.inc	the room before the final fight
+TEXT_SPIRAL_STAIRS_HOSPITAL_TO_SUBWAY	src:ednames_table.inc	Spiral stairs: Hospital to Subway
+TEXT_SPIRAL_STAIRS_SUBWAY_TO_FOREST	src:ednames_table.inc	Spiral stairs: Subway to Forest
+TEXT_SPIRAL_STAIRS_AFTER_THE_FOREST	src:ednames_table.inc	Spiral stairs: after the Forest
+TEXT_SPIRAL_STAIRS_WATER_PRISON_TO_BUILDING	src:ednames_table.inc	Spiral stairs: Water Prison to Building
+TEXT_SPIRAL_STAIRS_LAST_ONE_TO_APARTMENTS	src:ednames_table.inc	Spiral stairs: last one, to Apartments
+TEXT_THE_LANDING_BEFORE_THE_WATER_PRISON	src:ednames_table.inc	the landing before the Water Prison
+TEXT_THE_PASSAGE_AFTER_THE_BUILDING	src:ednames_table.inc	the passage after the Building
+TEXT_SUBWAY_ARRIVAL_CUTSCENE	src:ednames_table.inc	Subway arrival cutscene
+TEXT_CUTSCENE_2	src:ednames_table.inc	Cutscene 2
+TEXT_CYNTHIA_JOINS	src:ednames_table.inc	Cynthia joins
+TEXT_EXAMINE_DOWN_ESCALATOR	src:ednames_table.inc	Examine down escalator
+TEXT_EXAMINE_COLLAPSED_COLUMN	src:ednames_table.inc	Examine collapsed column
+TEXT_EXAMINE_STATION_VIEW	src:ednames_table.inc	Examine station view
+TEXT_EXAMINE_BIG_PIPE	src:ednames_table.inc	Examine big pipe
+TEXT_EXAMINE_BIG_PIPE_2	src:ednames_table.inc	Examine big pipe 2
+TEXT_EXAMINE_BIG_PIPE_3	src:ednames_table.inc	Examine big pipe 3
+TEXT_EXAMINE_BIG_PIPE_4	src:ednames_table.inc	Examine big pipe 4
+TEXT_EXAMINE_INFORMATION_SIGN	src:ednames_table.inc	Examine information sign
+TEXT_EXAMINE_INFORMATION_SIGN_2	src:ednames_table.inc	Examine information sign 2
+TEXT_EXAMINE_POSTER	src:ednames_table.inc	Examine poster
+TEXT_EXAMINE_POSTER_2	src:ednames_table.inc	Examine poster 2
+TEXT_EXAMINE_POSTER_3	src:ednames_table.inc	Examine poster 3
+TEXT_EXAMINE_ADVERTISEMENT	src:ednames_table.inc	Examine advertisement
+TEXT_EXAMINE_ADVERTISEMENT_2	src:ednames_table.inc	Examine advertisement 2
+TEXT_EXAMINE_ADVERTISEMENT_3	src:ednames_table.inc	Examine advertisement 3
+TEXT_CUTSCENE_3	src:ednames_table.inc	Cutscene 3
+TEXT_EXAMINE_HOLE	src:ednames_table.inc	Examine hole
+TEXT_EXAMINE_TOILET_STALL	src:ednames_table.inc	Examine toilet stall
+TEXT_EXAMINE_TOILET_STALL_2	src:ednames_table.inc	Examine toilet stall 2
+TEXT_EXAMINE_MANNEQUIN_FIRST	src:ednames_table.inc	Examine mannequin first
+TEXT_EXAMINE_MANNEQUIN	src:ednames_table.inc	Examine mannequin
+TEXT_EXAMINE_TURNSTILE_USE_COIN	src:ednames_table.inc	Examine turnstile use coin
+TEXT_EXAMINE_TURNSTILE_USE_COIN_2	src:ednames_table.inc	Examine turnstile use coin 2
+TEXT_EXAMINE_TURNSTILE_USE_COIN_3	src:ednames_table.inc	Examine turnstile use coin 3
+TEXT_EXAMINE_LYNCH_LINE_COIN_DISPENSER	src:ednames_table.inc	Examine Lynch Line coin dispenser
+TEXT_EXAMINE_LYNCH_LINE_COIN_DISPENSER_2	src:ednames_table.inc	Examine Lynch Line coin dispenser 2
+TEXT_EXAMINE_KING_LINE_COIN_DISPENSER	src:ednames_table.inc	Examine King Line coin dispenser
+TEXT_EXAMINE_KING_LINE_COIN_DISPENSER_2	src:ednames_table.inc	Examine King Line coin dispenser 2
+TEXT_EXAMINE_TURNSTILE	src:ednames_table.inc	Examine turnstile
+TEXT_EXAMINE_LYNCH_LINE_ENTRANCE	src:ednames_table.inc	Examine Lynch Line entrance
+TEXT_EXAMINE_LYNCH_LINE_EXIT	src:ednames_table.inc	Examine Lynch Line exit
+TEXT_EXAMINE_LYNCH_LINE_EXIT_2	src:ednames_table.inc	Examine Lynch Line exit 2
+TEXT_EXAMINE_KING_LINE_ENTRANCE	src:ednames_table.inc	Examine King Line entrance
+TEXT_EXAMINE_KING_LINE_ENTRANCE_2	src:ednames_table.inc	Examine King Line entrance 2
+TEXT_EXAMINE_KING_LINE_EXIT	src:ednames_table.inc	Examine King Line exit
+TEXT_EXAMINE_KING_LINE_EXIT_2	src:ednames_table.inc	Examine King Line exit 2
+TEXT_EXAMINE_BROKEN_PAY_PHONE	src:ednames_table.inc	Examine broken pay phone
+TEXT_EXAMINE_BROKEN_PAY_PHONE_2	src:ednames_table.inc	Examine broken pay phone 2
+TEXT_EXAMINE_NO_STATION_EMPLOYEES	src:ednames_table.inc	Examine no station employees
+TEXT_EXAMINE_NO_STATION_EMPLOYEES_2	src:ednames_table.inc	Examine no station employees 2
+TEXT_EXAMINE_STATION_GUIDE	src:ednames_table.inc	Examine station guide
+TEXT_EXAMINE_STATION_GUIDE_2	src:ednames_table.inc	Examine station guide 2
+TEXT_PASS_THE_TURNSTILE	src:ednames_table.inc	Pass the turnstile
+TEXT_PASS_THE_TURNSTILE_2	src:ednames_table.inc	Pass the turnstile 2
+TEXT_EXAMINE_DEAD_END_TO_THE_STREET	src:ednames_table.inc	Examine dead end to the street
+TEXT_EXAMINE_DEAD_END_TO_THE_STREET_2	src:ednames_table.inc	Examine dead end to the street 2
+TEXT_WALK_SCENE	src:ednames_table.inc	Walk scene
+TEXT_CARRY_SCENE	src:ednames_table.inc	Carry scene
+TEXT_FILM_7	src:ednames_table.inc	Film 7
+TEXT_EXAMINE_RUBBLE	src:ednames_table.inc	Examine rubble
+TEXT_EXAMINE_RUBBLE_2	src:ednames_table.inc	Examine rubble 2
+TEXT_EXAMINE_WEIRD_STUFF	src:ednames_table.inc	Examine weird stuff
+TEXT_WAS	src:edpanel_sim.h	%s (was %s)
+TEXT_MOVED	src:edpanel_sim.h	Moved %d
+TEXT_THE_PATH_TO_THE_GAME_S_FOLDER_IS_TOO_LONG_FOR_WI	src:edsave.inc	The path to the game's folder is too long for Windows: nothing was saved.
+TEXT_THE_EDITOR_S_LIST_OF_THAT_PACK_CANNOT_BE_READ_NO	src:edsave.inc	The editor's list of that pack cannot be read now: nothing was saved.
+TEXT_A_LINK_STANDS_IN_THIS_PACK_THE_EDITOR_DOES_NOT_W	src:edsave.inc	A link stands in this pack: the editor does not write through it.
+TEXT_A_LINK_OR_FOLDER_STANDS_WHERE_A_FILE_OF_THIS_PAC	src:edsave.inc	A link or folder stands where a file of this pack belongs: nothing was saved.
+TEXT_A_FILE_OF_THIS_PACK_CANNOT_BE_READ_NOW_NOTHING_W	src:edsave.inc	A file of this pack cannot be read now: nothing was saved.
+TEXT_A_FILE_OF_THIS_PACK_IS_READ_ONLY_NOTHING_WAS_SAV	src:edsave.inc	A file of this pack is read-only: nothing was saved.
+TEXT_MY_EDIT_1_TO_99_ARE_ALL_TAKEN_GIVE_THE_PACK_A_NA	src:edsave.inc	My Edit 1 to 99 are all taken: give the pack a name of its own.
+TEXT_THE_EDITOR_S_LIST_IN_THIS_PACK_IS_DAMAGED_SAVE_U	src:edsave.inc	The editor's list in this pack is damaged: save under another name.
+TEXT_A_CHANGE_LIST_IN_THIS_PACK_WAS_ADDED_OR_EDITED_B	src:edsave.inc	A change list in this pack was added or edited by hand: save under another name.
+TEXT_NEW	src:edlist_sim.h	New %s %d

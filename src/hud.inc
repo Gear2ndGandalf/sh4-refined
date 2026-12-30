@@ -177,7 +177,7 @@ static void HudSay(int pe, unsigned own, int result)  // one line a change of ow
     if (result == HUDW_OURS) strcpy_s(plus, sizeof plus, "SH4 Refined's");
     else sprintf_s(plus, sizeof plus, "%s (%s)", pe == HUDP_OLD || pe == HUDP_NEW ? "Playable Eileen's" : "the game's gauge", kHudWhy[result]);
     Log("hud: %s: health %s, player's curse ring %s, belt colours %s, examine icon %s", kHudPeName[pe], plus,
-        pe == HUDP_NONE || pe == HUDP_OFF ? "none" : result == HUDW_OURS && (own & HUDB_CURSE) ? "SH4 Refined's" : "Playable Eileen's",
+        pe == HUDP_NONE || pe == HUDP_OFF ? "none" : (result == HUDW_OURS || result == HUDW_STOCK) && (own & HUDB_CURSE) ? "SH4 Refined's" : "Playable Eileen's",
         own & HUDB_BELT ? "SH4 Refined's" : "Playable Eileen's", own & HUDB_ICON ? "SH4 Refined's" : "Playable Eileen's");
 }
 // v3.87 M2B: the world stands (the floating menu is up). Health that a row has just changed is no hit and no heal: it is simply there.
@@ -233,8 +233,9 @@ static void HudFrameC(void)
     f.target = f.cells = f.hpOk = 0;
     if (!MfOpen()) g_hudRingPlay = phase == 0 && HUD_ON;  // v3.98.0 HUD: the ring's own gates; under our menu: when it stood before
     ring = (f.own & HUDB_CURSE) && HudRingOpen(phase, on, *(volatile int *)0x12E3E2C == 1, sample || ((live || willLive) && g_hudRingPlay));
-    if ((f.open || ring) && (f.own & HUDB_PLUS)) {
+    if ((f.open || ring) && (f.own & (HUDB_PLUS | HUDB_CURSE))) {
         HudPick(&pick);
+        if (pick.style <= HSS_STOCK) pick.style = HSS_GLASS;  // v3.114.0 RING: Style Stock has no look of its own for the ring
         f.cells = dev ? HstCells(dev, &pick) : 0;  // (while a new style is made: the one on screen)
         f.hpOk = HudHp(pl, &hp);  // v3.102.0 PLAYAS
         f.target = dev && W >= 64.0f && H >= 64.0f && FxOnBackBuffer(dev);
@@ -274,7 +275,8 @@ static void HudFrameC(void)
             g_hudShut = 0;
         }
     }
-    if (ring && res == HUDW_CLOSED) {                // v3.98.0 HUD: the gauge is hidden (story bit, its visible word), her ring is not: the ring alone
+    if (ring && (res == HUDW_CLOSED || res == HUDW_STOCK)) {  // v3.98.0 HUD: the gauge is hidden (story bit, its visible word), her ring is not: the ring
+                                                              // alone; v3.114.0 RING: also beside the game's own gauge (Style Stock)
         ringOk = 0;
         if (f.cells && f.target) {
             HstLookMake(&look, &pick, HstVisionNow(&fsK), fsK);
@@ -292,7 +294,8 @@ static void HudFrameC(void)
     if (!ringOk) f.own &= ~(unsigned)HUDB_CURSE;   // v3.98.0 HUD: she draws hers in this frame
     if (!f.open && !MfStands()) g_hudShut = 1;     // (v3.87 M2B: the menu's one frame of photo before it lives closes nothing)
     g_hudSilent = HudSilence(res);
-    if (res != HUDW_OURS && res != HUDW_CLOSED) f.own &= ~(unsigned)(HUDB_PLUS | HUDB_CURSE);  // PE reads this in the same frame: she draws hers
+    if (res == HUDW_STOCK) f.own &= ~(unsigned)HUDB_PLUS;  // v3.114.0 RING: the ring stays ours
+    else if (res != HUDW_OURS && res != HUDW_CLOSED) f.own &= ~(unsigned)(HUDB_PLUS | HUDB_CURSE);  // PE reads this in the same frame: she draws hers
     SH4R_Hud.owns = (LONG)f.own;
     SH4R_Hud.drawn = (LONG)(res == HUDW_OURS ? f.own : f.own & (HUDB_BELT | HUDB_ICON));
     HudSay(pe, HudOwnNow(pe), res);
@@ -444,16 +447,16 @@ static void __cdecl HudSampleDraw(void)  // screenfx.inc hkFxPageFrame, under th
 static void HudInit(void)  // sh4windowmod.c Init, after GameplayInstall (g_peIni) and SparkleInstall (the HUD call)
 {
     HudImpText t;
-    int v[HUDR_N], i, pe = 0, start;
+    int v[HUDR_N], i, pe = 0, hers = 0, start;
     HudHidden h;
     if (!g_iniFallback && (g_iniCreated || !HudHiddenNow()->keysFound) && GetFileAttributesA(g_peIni) != INVALID_FILE_ATTRIBUTES) {
         for (i = 0; i < HUDI_N; ++i) GetPrivateProfileStringA(kHudImp[i].sec, kHudImp[i].key, "", t[i], sizeof t[i], g_peIni);
-        pe = HudImport(t, v, &h);
+        pe = HudImport(t, v, &h), hers = 1;
     }
-    start = HudStartWith(g_iniCreated, g_iniFallback, HudHiddenNow()->keysFound, pe);
+    start = HudStartWith(g_iniCreated, g_iniFallback, HudHiddenNow()->keysFound, pe, hers);
     if (start == HUDS_IMPORT) HudSetAll(v, &h, 1);
-    else if (start == HUDS_STOCK) {
-        for (i = 0; i < HUDR_N; ++i) v[i] = kHudSetOld[i];
+    else if (start == HUDS_STOCK || start == HUDS_NEW) {
+        for (i = 0; i < HUDR_N; ++i) v[i] = start == HUDS_NEW ? kHudSetNew[i] : kHudSetOld[i];
         HudSetAll(v, NULL, 1);
     }
     g_hudIn = g_spInstalled;
@@ -462,6 +465,6 @@ static void HudInit(void)  // sh4windowmod.c Init, after GameplayInstall (g_peIn
     Log("hud: Style %s (%s / %s / %s), %s; %s; %s", HudRowWord(HUDR_STYLE, HudRowGet(HUDR_STYLE)), HudRowWord(HUDR_COLOUR, HudRowGet(HUDR_COLOUR)),
         HudRowWord(HUDR_LINE, HudRowGet(HUDR_LINE)), HudRowWord(HUDR_RING, HudRowGet(HUDR_RING)),
         start == HUDS_IMPORT ? "taken over once from Playable Eileen's settings (her file is only read)" :
-        start == HUDS_STOCK ? "no [HUD] keys and no HUD of Playable Eileen: the game's own HUD, as before" : "from SH4Refined.ini",
+        start == HUDS_NEW ? "no [HUD] keys, Playable Eileen without a HUD of her own: as in a new install" : start == HUDS_STOCK ? "no [HUD] keys and no HUD of Playable Eileen: the game's own HUD, as before" : "from SH4Refined.ini",
         kHudPeName[HudPe()], g_hudIn ? "drawn before the game's HUD call" : "the HUD call is not hooked: the game's own HUD stays");
 }

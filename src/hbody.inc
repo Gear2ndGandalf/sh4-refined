@@ -710,6 +710,30 @@ static void HyFaulted(const char *where)
     HyFaultedOf(HY_WHO_HENRY, where);
 }
 
+// v3.114.0 B1: the editor in the game (editor.inc) flies away from the eyes: the body has no head then and is moved along with the drawn camera
+// (HyFoldDraw), so it is not drawn while the editor is open. The world stands meanwhile: HyShowHide does not run, g_hy.hidden stays as it was
+static int g_hyAside;
+static void HyStandAside(int on)
+{
+    if (!on == !g_hyAside) return;
+    __try {
+        if (on) {
+            if (HY_STAGE != 1 || !g_hy.built || g_hy.hidden || !HyBodyOurs()) return;
+            g_hyAside = 1;
+            ((HyFnIPI)0x55C420)(HY_OBJ, 1);
+        } else {
+            g_hyAside = 0;
+            if (HY_STAGE == 1 && g_hy.built && !g_hy.hidden && HyBodyOurs()) ((HyFnIPI)0x55C420)(HY_OBJ, 0);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_hyAside = 0;
+    }
+}
+static int HyViewTaken(void)  // v3.114.0 B1: Room 302's view is not his eyes' now: a window or hole look, the peephole, a turn to a thing (as quicksave.inc)
+{
+    return FovViewNow() != 0 || *(volatile const int *)0xFD5BE8 != 0 || *(volatile const int *)0x13D7B14 == 1;
+}
+
 // ---------------------------------------------------------------- the table's callbacks (Playable Eileen v1.26+, game thread)
 static int HyPeCalls(void)  // the PE callbacks act only while Playable Eileen is the host
 {

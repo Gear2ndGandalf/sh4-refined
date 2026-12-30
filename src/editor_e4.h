@@ -5,6 +5,46 @@
 #if __has_include("edpanel_sim.h") && !defined(EDE_STANDIN)
 #include "edchange_sim.h"
 #include "edpanel_sim.h"
+// v3.114.0 A1: "Add to it": l holds the other pack's changes (EdcTakeIn, EdnTakeIn), mine come on top. Where both changed the same thing, mine count and
+// the other's go as a whole (never the height of the one with the place of the other); an enemy's numbers are each on their own. New things: the other pack's
+// keep their numbers (the save game remembers by them who was killed); one of mine whose number is taken, or spent in this save (bit: of the OTHER pack's
+// id), gets a free one; one that is there exactly alike is not put there twice. EDC_OK, or why not: l is not to be used then
+static int EdcJoin(EdcList *l, const EdcList *mine, EdnBit bit, void *ctx)
+{
+    static NthList a, b;
+    static unsigned char later[NTH_MAX];
+    const int m = EdcWhere(mine, EDN_LO);
+    int i, k;
+    if (!EdnNthList(l, 0, &a) || !EdnNthList(mine, 0, &b)) return EDC_READER;
+    l->n = EdcWhere(l, EDN_LO);
+    for (i = 0; i < m; ++i) {
+        const EdcWord *const w = &mine->w[i];
+        EdcEnt e;
+        for (k = l->n - 1; k >= 0 && w->kind != EDS_STAT; --k)
+            if (l->w[k].thing == w->thing && l->w[k].kind == w->kind && !EdcHas(mine, l->w[k].va)) memmove(&l->w[k], &l->w[k + 1], (size_t)(--l->n - k) * sizeof l->w[0]);
+        if (!EdcHas(l, w->va) && l->n >= EDC_WORDS) return EDC_FULL;
+        memset(&e, 0, sizeof e), e.w = *w;
+        EdcSet(l, &e, w->now);
+    }
+    for (i = 0; i < b.n; ++i) {
+        const NthThing *const t = &b.t[i];
+        for (k = 0; k < a.n && NthCompare(&a.t[k], t); ++k) {}
+        later[i] = k < a.n ? (memcmp(&a.t[k], t, sizeof *t) ? 1 : 2) : bit && bit(ctx, t->sort, t->world, t->room, t->slot);
+    }
+    for (i = 0; i < b.n; ++i) {
+        if (later[i]) continue;
+        if (a.n >= NTH_MAX) return EDC_OF_EDN(EDN_FULL);
+        a.t[a.n++] = b.t[i];
+    }
+    for (i = 0; i < b.n; ++i) {
+        int slot, why;
+        if (later[i] != 1) continue;
+        why = EdnCanAdd(b.t[i].world, b.t[i].room, b.t[i].sort, a.t, a.n, bit, ctx, &slot);
+        if (why) return EDC_OF_EDN(why);
+        b.t[i].slot = (unsigned char)slot, a.t[a.n++] = b.t[i];
+    }
+    return !EdnTakeIn(l, &a) ? EDC_FULL : EdcJudge(l) ? EDC_OK : EDC_READER;
+}
 #else
 #define EDE_IS_STANDIN
 enum { EDC_OK = 0, EDC_FAR = ED_W_N, EDC_FULL, EDC_N };

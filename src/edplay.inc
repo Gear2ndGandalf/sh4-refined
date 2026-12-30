@@ -5,6 +5,7 @@
 //   refusal has changed nothing. Then the pack's numbers go back and the pack's and the trial's stand as one list in
 //   places.inc's own g_plcW / g_plcMap: the Randomizer, Supply Drops and PlcEnd see the trial as a pack. The pack's list waits
 //   in g_edyPack, never freed: the way back needs no memory and no file.
+// - v3.114.0 B1: Room 302 too: its own rooms change by the same request, the start of a visit (GameRoom302Step0Start) does not run again.
 // - The room again: EdyTick asks for it once the menu has gone and nothing else runs (0x449E40, 0x4F7220: menucheat.inc McGo).
 //   EdyRoomLoad (EnmWrap) stands between the old room's exit, which writes its enemies' records, and the new one's build.
 // - The way out, whichever comes first: any room load (also the same room), EdyStop, another pack (places.inc g_plcTrial), a
@@ -46,6 +47,14 @@ static void EdyAsk(int room)
     ((void(__cdecl *)(int, int))0x4F7220)(room, 0);
     ((void(__cdecl *)(void))0x52CF60)();               // PlayerNoDamageOn, as McGo: a death in between clears the room asked for
 }
+static void EdyStay(const McPlace *p)  // v3.114.0 B1: Room 302: the new room puts him there itself, eyes and body together (as McGo's journey to a kept place)
+{
+    static __declspec(align(16)) float pos[4];
+    pos[0] = p->x, pos[1] = p->y, pos[2] = p->z, pos[3] = 1.0f;
+    ((void(__cdecl *)(float *, float))0x52CEE0)(pos, p->yaw);  // after 0x4F7220
+}
+static int EdyAsleep(void) { return McAsleep(1, McFlag); }  // v3.114.0 B1: the opening nightmare and the waking up
+static int EdyView302(void) { return HyViewTaken(); }
 static void EdyPut(const McPlace *p)
 {
     static __declspec(align(16)) float pos[4];
@@ -71,7 +80,7 @@ static volatile LONG g_edyLogQ;
 
 enum { EDW_ONE, EDW_302, EDW_PLAYAS, EDW_MOMENT, EDW_EMPTY, EDW_GUARD, EDW_MEM, EDW_REFUSED, EDW_WRITE, EDW_LISTS, EDW_COPY, EDW_NEWOFF };
 static const char *const kEdyWhy[] = {
-    "Your changes are in the game already.", "Not in Room 302.", "Not while you play as an enemy.", "Not here, or not at this moment.",
+    "Your changes are in the game already.", "Not before Henry wakes up.", "Not while you play as an enemy.", "Not here, or not at this moment.",
     "There is nothing to try yet.", "Not in this game: a save could not be kept clean.", "There is not enough memory.", "The game would not take one of these changes.",
     "The changes could not be written.", "Not with this game file: its room lists are different.", "Your save could not be copied first.",
     "New enemies and pickups are off after an error." };
@@ -85,7 +94,8 @@ static int EdyWhyNot(const char **why)
     int w = -1;
     if (g_edyTab || g_edyLate) w = EDW_ONE;
     else if (EDY_I(0x1236D4C) != 6) w = EDW_MOMENT;
-    else if (EDY_I(0xFD5A90) == 1) w = EDW_302;
+    else if (EDY_I(0xFD5A90) == 1 && EdyAsleep()) w = EDW_302;     // v3.114.0 B1: (was: never there)
+    else if (EDY_I(0xFD5A90) == 1 && EdyView302()) w = EDW_MOMENT;
     else if (PaPlaying()) w = EDW_PLAYAS;
     else if (!EdyHooksIn() || g_plcOff) w = EDW_GUARD;
     else if (EDY_I(0xFD5A94) <= 0 || EdyHard() || g_rzStack.depth > 0 || EDY_MGR_STAGE < 0) w = EDW_MOMENT;
@@ -387,7 +397,10 @@ static void EdyTickC(void)
     if (g_edyTab == EDY_ASKED && !g_edyGo) {
         if (MfOpen()) { g_edyT0 = now; return; }  // (its clock stands)
         if (EDY_I(0xFD5A90) != g_edyStage || EDY_I(0xFD5A94) != g_edyRoom) EdyStopC("another room");
-        else if (EdyNow()) EdyAsk(g_edyRoom), g_edyGo = 1, g_edyT0 = now;
+        else if (EdyNow() && !(g_edyStage == 1 && EdyView302())) {
+            EdyAsk(g_edyRoom), g_edyGo = 1, g_edyT0 = now;
+            if (g_edyStage == 1 && g_edyHere) EdyStay(&g_edyAt);
+        }
         else if (now - g_edyT0 > EDY_WAIT_MS) EdyStopC("the room could not be loaded again now"), MfSay(kEdyNo);
         return;
     }
@@ -397,7 +410,7 @@ static void EdyTickC(void)
     }
     if (!g_edyPut && mode == 6 && !EDY_I(0xFD5C20) && !EDY_I(0xFD5AA0) && !EDY_I(0xFD5AA4)) {
         g_edyPut = 1;
-        if (g_edyHere) EdyPut(&g_edyAt);
+        if (g_edyHere && g_edyStage != 1) EdyPut(&g_edyAt);
         MfSay(kEdyIn);
     }
 }

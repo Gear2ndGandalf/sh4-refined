@@ -33,6 +33,7 @@ PLACES = {'chances_sim.h': 'Randomizer > Chances', 'chances.inc': 'Randomizer > 
           'hudbars.inc': 'HUD > Health Bars', 'packrows.inc': 'Interface > Custom content', 'randomizer.inc': 'Randomizer',
           'room302.inc': 'Room 302', 'subtitles.inc': 'Interface > Subtitles', 'preview.inc': 'Options, preview', 'pvlive.inc': 'Options, preview',
           'mapprompt.inc': 'Map', 'quicksave.inc': 'Quick save', 'teleport.inc': 'Cheats', 'menulive.inc': 'Options'}
+PLACES.update({f: 'Editor in the game' for f in ('editor.inc', 'edpanel_sim.h', 'edlist_sim.h', 'edchange_sim.h', 'ednew_sim.h', 'newthings_sim.h', 'edsave_sim.h', 'edsave.inc', 'edplay.inc', 'ednames_table.inc')})
 def place(x):  # where a text shows, for people: a source file or a version tag is no place
     x = re.sub(r'^(R\d+|v3\.[\d.]+)(?= |$)', 'Options, several pages', x)
     m = re.match(r'(\w+\.(?:inc|h|c))\b', x)
@@ -63,11 +64,64 @@ def read(p):
         return f.read().decode('utf-8', 'replace')
 
 
+NAMES = 'ednames_table.inc'  # v3.114.0 C1: the names of things: a section of their own at the end of the template
+
+
+def tables(tr, root, errors):
+    """v3.114.0 C1: words_sinks.txt "table <file> <name>" (a list, a text or a function: every literal in it) and
+    "args <file> <function> <n>" (argument n of every call of it): texts that are looked up where they are shown, out of the trace's reach"""
+    out = []
+
+    def strings(s, a, b, f):
+        i = a
+        while i < b:
+            v, line = '', s.l[i]
+            while i < b and tr.litof(s.t[i]) is not None:
+                v, i = v + tr.litof(s.t[i]), i + 1
+            if v:
+                out.append((v, f, line))
+            i += 1
+
+    for l in rows(os.path.join(root, 'tools', 'words_sinks.txt')):
+        c = l.split('\t')
+        if c[0] not in ('table', 'args'):
+            continue
+        s, n = tr.files.get(c[1]), len(out)
+        if s is not None and c[0] == 'table':
+            for name, _, a, b in s.fn:
+                if name == c[2]:
+                    strings(s, a, b, c[1])
+            if len(out) == n:
+                for i, t in enumerate(s.t):
+                    if t != c[2]:
+                        continue
+                    j = i + 1
+                    while j in s.m and s.t[j] == '[':
+                        j = s.m[j] + 1
+                    if j + 1 < len(s.t) and s.t[j] == '=':
+                        if s.t[j + 1] == '{':
+                            strings(s, j + 2, s.m[j + 1], c[1])
+                        else:
+                            strings(s, j + 1, s.t.index(';', j) if ',' not in s.t[j:j + 3] else j + 2, c[1])
+        elif s is not None:
+            for i, t in enumerate(s.t):
+                if t == c[2] and s.t[i + 1] == '(' and s.func(i) and int(c[3]) < len(s.args(i + 1)):
+                    a, b = s.args(i + 1)[int(c[3])]
+                    v = tr.lit(s, a, b)
+                    if v:
+                        out.append((v, c[1], s.l[a]))
+        if len(out) == n:
+            errors.append('words_sinks.txt: no text found: %s' % ' / '.join(c[:3]))
+    return out
+
+
 def sinks(root, errors):
     """tools\\words_sinks.txt -> {(file, function, expression): verdict}, {pattern: (letters, words for the translator)}"""
     calls, marks = {}, {}
     for l in rows(os.path.join(root, 'tools', 'words_sinks.txt')):
         c = l.split('\t')
+        if c[0] == 'table' and len(c) == 4 or c[0] == 'args' and len(c) == 5:
+            continue  # (tables() reads them)
         if c[0] == 'marks' and len(c) == 4 and re.fullmatch('[wlx]+', c[2]):
             marks[c[1]] = (c[2], c[3])
         elif len(c) >= 4 and c[3] in VERDICTS and (c[1:3] != ['*', '*'] or c[3] == 'menu'):
@@ -95,7 +149,11 @@ def texts(root, errors):
     if len(kinds) < 1000:
         errors.append('ol_words.h: only %d texts read' % len(kinds))
     calls, marks = sinks(root, errors)
-    found, loose = Trace(root).run(calls)
+    tr = Trace(root)
+    listed = tables(tr, root, errors)
+    found, loose = tr.run(calls)
+    for s, f, line in listed:  # v3.114.0 C1
+        found.setdefault(s, (f, line, any(m != "%%" for m in SPEC.findall(s)), "EdeW"))
     told = set()
     for (f, fn, e), (line, sink) in sorted(loose.items()):  # a text on its way to the screen that no string was found for
         k = next((k for k in ((f, fn, e), (f, '*', '*')) if k in calls), None)
@@ -109,7 +167,7 @@ def texts(root, errors):
     have = {x[0] for x in out} | people | {unc(l[1:-1]) for l in re.findall(r'^#define %s\s+("(?:[^"\\]|\\.)*")' % ABOUT, h, re.M)}
     for s, (f, line, pattern, sink) in found.items():
         if s not in have:
-            notice = sink in ('QsSay', 'MfSay') or s[-1:] in '.?' or len(s) > 24
+            notice = f != NAMES and (sink in ('QsSay', 'MfSay') or s[-1:] in '.?' or len(s) > 24)
             out.append((s, 'N' if notice else 'V', 'src:' + f, f))
     for l in rows(os.path.join(root, 'tools', 'words_eileen.txt')):  # v3.97.0 ROWS: Playable Eileen's settings, drawn from her table
         c = l.split('\t')
@@ -243,10 +301,15 @@ def build(root, init):
     tpl = ['# SH4 Refined words %s   language =    author = ' % VERSION,
            '# Save as <your pack>\\text\\refined.txt (UTF-8). Write your text after "=". Lines left empty stay English.',
            '# "best up to N": longer texts may wrap or be cut. Marks such as %d %s %g %% must stay, in the same order.', '']
-    for k in live:
+    named = lambda k: all(n == 'src:' + NAMES for n in k['names'])
+    said = False
+    for k in sorted(live, key=named):  # v3.114.0 C1: (a stable sort: the names of things last, else the order of the keys)
         e = cur.get(k['en'])
         if not e:
             continue
+        if named(k) and not said:
+            said = True
+            tpl += ['', '# ---- The names of rooms and things, as the editor in the game shows them', '']
         kind = min(e[0], key=lambda x: (LIMIT[x], 'LVDTSN'.index(x)))
         best = LIMIT[kind] if len(k['en']) <= LIMIT[kind] else len(k['en'])
         mk = marks.get(k['en'])

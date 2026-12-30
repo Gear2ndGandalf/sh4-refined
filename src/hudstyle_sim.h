@@ -2017,6 +2017,9 @@ static float HstTextN(HstBatch *b, const HstLook *l, const HstFont *f, float x, 
     const float w = HstTextWn(f, s, n, h, sheet), o = HstMaxF(1.0f, HstRound(h * 0.035f));
     if (n <= 0 || !HstFin(x) || !HstFin(y) || !HstFin(h) || !(h > 0.0f)) return 0.0f;
     x = HstRound(align == HSL_CENTRE ? x - 0.5f * w : align == HSL_RIGHT ? x - w : x), y = HstRound(y);
+#ifdef HST_SAW
+    HST_SAW(s, n, x, w, (float)b->w);  // v3.114.0 C1: test\editor_test.c looks at every drawn text
+#endif
     if (l->vision != HBT_SKETCH && (sheet || l->cells) && HstContrast(rgb, l->shadow) > 2.5f) HstTextRun(b, l->cells, f, x + o, y + o, h, s, n, sheet, HstC(l, l->shadow, 0.72f * HstSat(a)));
     HstTextRun(b, l->cells, f, x, y, h, s, n, sheet, HstC(l, rgb, a));
     return w;

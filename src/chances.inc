@@ -749,25 +749,22 @@ static int CnTypeMsg(UINT msg, WPARAM wp, LPARAM lp)
         CnTypeStart(0);
         return 1;
     }
-    switch (msg) {
-    case WM_KEYDOWN: r = g_cnEdEnd ? OPE_NONE : OpsEditKey(&g_cnEd, (unsigned)wp, (lp & 0x40000000) != 0); break;
-    case WM_CHAR: r = g_cnEdEnd ? OPE_NONE : OpsEditChar(&g_cnEd, (unsigned)wp); break;
-    case WM_SYSKEYDOWN: case WM_SYSKEYUP:
-        if (wp == VK_F4) return 0;  // Alt+F4 stays Windows'
-        break;
-    case WM_KEYUP: case WM_SYSCHAR: break;
-    default: return 0;
-    }
+    if (!OpsEditMsg(&g_cnEd, g_cnEdEnd, msg, (unsigned)wp, (long)lp, &r)) return 0;  // v3.114.0 A1: nametype_sim.h
     ++g_cnEdMsgs;
     if (r == OPE_KEEP || r == OPE_LEAVE) g_cnEdEnd = r;
     if (r == OPE_REFUSED) g_cnEdBuzz = 1;
     return 1;
+}
+static void CnTypeHandOver(void)               // v3.114.0 A1: the editor's typing ended: its last key is not the game's and no hotkey either (CnTypePoll waits)
+{
+    g_typing = 1, g_cnEdClean = 0, g_cnEdT = GetTickCount();
 }
 static void CnTypePoll(void)
 {
     const BYTE *const in = *(const BYTE *volatile *)0x6E8EA4;
     int d;
     if (g_cnEdAge < 999) ++g_cnEdAge;
+    if (g_typing == 2) return;                 // v3.114.0 A1: the editor has a pack's name typed (editor.inc)
     g_typeF2 = !g_typing && g_cnEdAge <= 8 && CnTypeReady() && InFront() && g_ops[(unsigned)g_cnSave < OPS_N ? g_cnSave : 0].state == OPS_OK;
     if (!g_typing && g_cnEdAge > 8) return;
     d = CnTypeDown(in);
@@ -801,6 +798,7 @@ static void CnTypePoll(void)
 #else
 static int CnTypeMsg(UINT msg, WPARAM wp, LPARAM lp) { (void)msg, (void)wp, (void)lp; return 0; }
 static void CnTypePoll(void) {}
+static void CnTypeHandOver(void) {}
 #endif
 static void CnSaveEnter(void)
 {

@@ -4,6 +4,18 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.114.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **Turn things with a ring (editor in the game).** What you chose has a ring around it, with an arrow that shows where it looks. Drag the ring and the thing turns; hold Ctrl for steps of 15 degrees; Esc or the right mouse button puts it back. R and T still turn it.
+- **Your packs get the name you type.** The first "Save as a pack" asks for a name, "My Edit 1" and so on is there already; Enter keeps it. "Save under another name" makes a second pack. If you have a pack of that name, you can add your changes to it. With a controller the proposed name is taken; another one needs a keyboard.
+- **The editor opens in Room 302.** You can fly through the flat and look at everything in it. Nearly all of it belongs to the story and stays; only nine pickups can be changed: the help after failed tries, and the pistol bullets of One Weapon Mode.
+- **Translators can translate the editor too:** its words and the names of its rooms and things are in the word files now. (The other pages of the floating menu stay English.)
+- **A crash of the original game is mended.** When more than five events wanted to start in the same moment, the game wrote over its own memory and ended. It could happen in Room 302 after jumps between worlds (Travel, the editor) before the intro was over. Now all of them start.
+- **With Playable Eileen and HUD Style Stock,** the played Eileen's curse ring is drawn by SH4 Refined too, beside the game's own health gauge, so it follows the vision filters like the rest of the HUD.
+- A new Playable Eileen beside older SH4 Refined settings now starts with the HUD of a new install (HUD Style Glass) instead of the game's own.
+- **For makers of packs: the page Custom Content > Cheats goes with the next version.** The editor in the game does its work now: enemy health, speed and damage, doors, pickups. A `cheats.ini` in a pack is not read any more from then on.
+- F5 (Play it) works while the editor's panel is open too.
+- Not seen yet: the ring and the name window with a real controller, a changed pickup of Room 302 in One Weapon Mode, and the ring from close to the floor.
+
 ## v3.113.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **New enemies and pickups in the editor.** Floating menu (F8), Travel, Editor, then N (controller: Y, the two top lines): "New enemy" and "New pickup" put something into the room that was never there. It hangs on your mouse or stick until you put it down; an arrow on the floor shows where it looks. Seven enemies (Sniffer Dog, Tough Sniffer Dog, Hummer, Gum Head, Twin Victim, Whitestool, Bottom) and nine pickups (bullets, Silver Bullets, Holy Candle, Sword of Obedience, Saint Medallion, Nutrition Drink, Ampoule, Portable Medical Kit). F5 plays it at once, "Save as a pack" keeps it.
 - Up to 8 new enemies and 8 new pickups in a room, 256 in a pack. What you kill or take is remembered in your save game; what you left alive stands there again, healthy. "Enemies Return" brings the killed ones back. They leave Supply Drops like other enemies of their kind. Another pack starts anew.

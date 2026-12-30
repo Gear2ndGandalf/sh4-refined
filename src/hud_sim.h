@@ -37,10 +37,8 @@ static int HudPeKind(int enabled, int loaded, int yields)
 static unsigned HudOwnBits(int pe, unsigned knows, int style, int works)
 {
     unsigned o = 0;
-    if (style > 0 && works) {
-        o |= HUDB_PLUS;
-        if (pe == HUDP_NEW && (knows & HUDB_CURSE)) o |= HUDB_CURSE;
-    }
+    if (style > 0 && works) o |= HUDB_PLUS;
+    if (works && pe == HUDP_NEW && (knows & HUDB_CURSE)) o |= HUDB_CURSE;  // v3.114.0 RING: with Style Stock too: the ring stands beside the game's own gauge
     if (pe == HUDP_NONE || pe == HUDP_OFF) o |= HUDB_BELT | HUDB_ICON;
     else if (pe == HUDP_NEW) o |= knows & (HUDB_BELT | HUDB_ICON);
     return o;
@@ -201,11 +199,12 @@ static int HudImport(HudImpText t, int v[HUDR_N], HudHidden *h)
 }
 // what the start does: created = SH4Refined.ini was made in this start (it holds the new install's ten rows); keys = keysFound;
 // fallback = the ini could not be written (nothing may be); pe = HudImport's answer
-enum { HUDS_KEEP, HUDS_IMPORT, HUDS_STOCK };
-static int HudStartWith(int created, int fallback, int keys, int pe)
+// hers = her settings file is there. v3.114.0 RING: without a HUD Style in it (new ones of v1.58.0 and later have none: the HUD is ours) = a new install's rows
+enum { HUDS_KEEP, HUDS_IMPORT, HUDS_STOCK, HUDS_NEW };
+static int HudStartWith(int created, int fallback, int keys, int pe, int hers)
 {
     if (fallback || (keys && !created)) return HUDS_KEEP;
-    return pe ? HUDS_IMPORT : created ? HUDS_KEEP : HUDS_STOCK;
+    return pe ? HUDS_IMPORT : created ? HUDS_KEEP : hers ? HUDS_NEW : HUDS_STOCK;
 }
 
 // ---------------------------------------------------------------- the sample on the pages HUD and HUD > Colours

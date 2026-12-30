@@ -4,5 +4,5 @@ setlocal
 call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
 cd /d "%~dp0"
 if not exist out mkdir out
-cl /nologo /O2 /MT /W3 /wd4748 editor_test.c /Fo"out\\" /Fe"out\editor_test.exe" /link /BASE:0x370000 /FIXED /DYNAMICBASE:NO /NXCOMPAT:NO || exit /b 1
+cl /nologo /O2 /MT /W3 /wd4748 editor_test.c /Fo"out\\" /Fe"out\editor_test.exe" /link /BASE:0x350000 /FIXED /DYNAMICBASE:NO /NXCOMPAT:NO || exit /b 1
 out\editor_test.exe %1

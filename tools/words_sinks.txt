@@ -101,6 +101,50 @@ custom.inc	CuScan	(char(*)[CU_NAME_MAX])calloc(n?n:1,CU_NAME_MAX)	name	v3.111.0:
 custom.inc	CuScan	v[i].name	name	v3.111.0: a pack's folder
 editor.inc	EdeSave	r.why	menu	v3.111.0 EDITOR: why it was not saved; floating menu, later
 edsave.inc	EdwSave	r->name	name	v3.111.0 EDITOR: the pack's name
-ednew_sim.h	EdnId	rnd(ctx)	number	v3.113.0: a random number, no text
+editor_sim.h	EdeNameShown	(c&3)<<6|(*in&0x3F)	name	v3.114.0: a pack's name as the player typed it
+editor_sim.h	EdeNameShown	in++	name	v3.114.0: a pack's name as the player typed it
 packrows.inc	PkPacksInput	g_cuPacks.r[i].folder	name	v3.111.0: a pack's folder
 u8path.inc	U8Normalize	malloc(n*3+4)	name	v3.111.0: a file's or a folder's name
+# v3.114.0 C1: the editor's words. They are looked up where they are shown (editor.inc EdeW): table <file> <list, text or function> <why>
+table	editor.inc	kEdeText	shown by the editor
+table	edpanel_sim.h	kEdpWords	shown by the editor
+table	edlist_sim.h	kEdWhy	shown by the editor
+table	edlist_sim.h	kEdNumName	shown by the editor
+table	edlist_sim.h	kEdItemNo	shown by the editor
+table	edlist_sim.h	kEdDoorName	shown by the editor
+table	edlist_sim.h	EdEnemyName	shown by the editor
+table	edlist_sim.h	kEdAddName	shown by the editor
+table	edchange_sim.h	kEdcWhy	shown by the editor
+table	ednew_sim.h	kEdnWhy	shown by the editor
+table	newthings_sim.h	kNthKinds	shown by the editor
+table	newthings_sim.h	kNthItems	shown by the editor
+table	edsave_sim.h	kEdsWhy	shown by the editor
+table	edsave.inc	EdwFailErr	shown by the editor
+table	edplay.inc	kEdyWhy	shown by the editor
+table	ednames_table.inc	kEdItemNames	shown by the editor
+table	ednames_table.inc	kEdRoomNames	shown by the editor
+table	ednames_table.inc	kEdObjNames	shown by the editor
+args	edpanel_sim.h	_snprintf	2	shown by the editor
+args	edsave.inc	EdwFail	1	shown by the editor
+args	edsave.inc	EdwFailHand	1	shown by the editor
+marks	Thing %d	x	%d = its number
+marks	Start place %d	x	%d = its number
+marks	Monster %d	x	%d = its number
+marks	Model %d	x	%d = its number
+marks	Pickup %d	x	%d = its number
+marks	Look spot %d	x	%d = its number
+marks	Task %d	x	%d = its number
+marks	Examine point %d	x	%d = its number
+marks	Memo %d	x	%d = its number
+marks	Event %d	x	%d = its number
+marks	Event task %d	x	%d = its number
+marks	Camera zone %d	x	%d = its number
+marks	Item %d	x	%d = its number
+marks	Door %d	x	%d = its number
+marks	Door to %s	w	%s = the room it leads to
+marks	Door to room %d	x	%d = the room's number
+marks	The pack could not be written (Windows error %lu): nothing was saved.	x	%lu = the number Windows gives
+marks	%s (was %s)	ww	the value now, then the value the game has
+marks	Moved %d	x	%d = how far
+table	edlist_sim.h	kEdNewName	shown by the editor
+marks	New %s %d	wx	%s = the kind, %d = its number

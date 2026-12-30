@@ -174,11 +174,11 @@ static int Frame(void)  // 1 = the word is as before afterwards
 // ---------------------------------------------------------------- the tests
 static void TestTable(void)
 {
-    static const unsigned kWant[HUDP_N] = { 1 | 4 | 8, 1 | 4 | 8, 1, 15 }, kStock[HUDP_N] = { 4 | 8, 4 | 8, 0, 4 | 8 };
+    static const unsigned kWant[HUDP_N] = { 1 | 4 | 8, 1 | 4 | 8, 1, 15 }, kStock[HUDP_N] = { 4 | 8, 4 | 8, 0, 2 | 4 | 8 };  // v3.114.0 RING: a new one's ring is ours with Style Stock too
     int pe, st, atlas, fault, gate, i, drawn = 0;
     CHECK(HudPeKind(-1, 0, 0) == HUDP_NONE && HudPeKind(-1, 1, 0) == HUDP_OLD && HudPeKind(0, 1, 1) == HUDP_OFF && HudPeKind(1, 1, 0) == HUDP_OLD && HudPeKind(1, 1, 1) == HUDP_NEW, "the kinds");
     for (pe = 0; pe < HUDP_N; ++pe) {
-        CHECK(HudOwnBits(pe, 15, 1, 1) == kWant[pe] && HudOwnBits(pe, 15, 0, 1) == kStock[pe] && HudOwnBits(pe, 15, 3, 0) == kStock[pe], "row %d of the table", pe);
+        CHECK(HudOwnBits(pe, 15, 1, 1) == kWant[pe] && HudOwnBits(pe, 15, 0, 1) == kStock[pe] && HudOwnBits(pe, 15, 3, 0) == (kStock[pe] & ~2u), "row %d of the table", pe);
         CHECK(!(HudOwnBits(pe, 0, 1, 1) & (pe == HUDP_NEW ? 14 : 0)), "a piece she does not know stays hers");
         for (st = 0; st < 5; ++st) for (atlas = 0; atlas < 2; ++atlas) for (fault = 0; fault < 7; ++fault) for (gate = 0; gate < 4; ++gate) {
             int ours, open = gate == 0, ok = 1;
@@ -197,12 +197,12 @@ static void TestTable(void)
             CHECK(i == 40, "PE %d style %d atlas %d fault %d gate %d frame %d: ours %d, other gauge %d, belt %d", pe, st, atlas, fault, gate, i, g_ourPlus, g_gauge, g_belt);
             CHECK(ok, "PE %d style %d fault %d: the word is as before", pe, st, fault);
             {   // v3.98.0 HUD: her ring does not ask the story bit nor the gauge's word (gates 2, 3): then ours stands without the plus. Never two, never none
-                const int can = pe == HUDP_NEW && st > 0 && atlas && !fault || (pe == HUDP_NEW && st > 0 && atlas && fault == 6 && gate > 1);
+                const int can = pe == HUDP_NEW && atlas && (!fault || (fault == 6 && (gate > 1 || !st)));
                 CHECK(g_peRing == (gate != 1 && (pe == HUDP_OLD || (pe == HUDP_NEW && !can))), "PE %d style %d fault %d gate %d: her curse ring %d (ours %d)", pe, st, fault, gate, g_peRing, can);
                 CHECK(gate == 1 || !can || (g_draws > drawn && (SH4R_Hud.owns & 2)), "PE %d style %d fault %d gate %d: ours is not there", pe, st, fault, gate);
             }
-            CHECK(g_hudOff == (st > 0 && (fault == 1 || (fault == 2 && (open || (pe == HUDP_NEW && gate > 1)) && atlas))), "off after a fault only");
-            CHECK((SH4R_Hud.owns & 3) == (!ours ? 0 : pe == HUDP_NEW ? 3 : 1) || !open, "the export says what this frame drew: %ld", SH4R_Hud.owns);
+            CHECK(g_hudOff == ((st > 0 && fault == 1) || (pe == HUDP_NEW && gate != 1 && (fault == 1 || (fault == 2 && atlas))) || (st > 0 && open && fault == 2 && atlas)), "off after a fault only");
+            CHECK((SH4R_Hud.owns & 3) == (!ours ? !st && pe == HUDP_NEW && atlas && (!fault || fault == 6) ? 2 : 0 : pe == HUDP_NEW ? 3 : 1) || !open, "the export says what this frame drew: %ld", SH4R_Hud.owns);
             g_hstOff = 0;
         }
     }
@@ -577,7 +577,11 @@ static void TestImport(void)
     GetPrivateProfileStringA("HUD", "Style", "", b, sizeof b, g_iniPath);
     CHECK(!strcmp(b, "Stock"), "... written: %s", b);
     Start("[Gameplay]\nX=1\n", "\x01\xFF[[[HUD\n=\nStyle\n[Curse\n", 0);
-    CHECK(RowsB(kHudSetOld), "a broken file of hers: as none");
+    CHECK(RowsB(kHudSetNew), "a broken file of hers: as one without a HUD Style");  // v3.114.0 RING
+    Start("[Gameplay]\nX=1\n", "[PlayableEileen]\nEnabled=1\n[Curse]\nMeter=Always\n", 0);
+    CHECK(RowsB(kHudSetNew), "Playable Eileen v1.58.0 and later, a file without a HUD of her own: a new install's rows");
+    GetPrivateProfileStringA("HUD", "Style", "", b, sizeof b, g_iniPath);
+    CHECK(!strcmp(b, "Glass"), "... written: %s", b);
     Start("[Gameplay]\nX=1\n", "[HUD]\nStyle=Purple\nScale=abc\nOpacity=\nX=nan\n", 0);
     CHECK(HudRowGet(HUDR_STYLE) == 1 && HudRowGet(HUDR_SIZE) == 2 && !HudRowGet(HUDR_OPAC) && HudHiddenNow()->x == 24, "nonsense values: her defaults");
     Start("[Gameplay]\nX=1\n", "[HUD]\nStyle=Original\n", 0);

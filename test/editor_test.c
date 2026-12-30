@@ -45,7 +45,20 @@ static unsigned EnmModeWord(const BYTE *t) { return *(const unsigned *)(t + 0x41
 static int PlcExe(unsigned *size, PlcU64 *mark) { *size = 100, *mark = 200; return 1; }
 static void PkPacksApply(const char *folder, int keySet, const char *from) { (void)keySet, (void)from, ++g_applies; strcpy_s(g_cuActive, sizeof g_cuActive, folder); }
 static void PkPacksName(const char *folder, char *out, size_t cap) { _snprintf_s(out, cap, _TRUNCATE, "The %s", folder); }
+static int g_view302, g_aside, g_asides;     // v3.114.0 B1: hbody.inc
+static int HyViewTaken(void) { return g_view302; }
+static void HyStandAside(int on) { g_aside = on, g_asides += on; }
+static int g_typing, g_ready = 1, g_handed; static int CnTypeReady(void) { return g_ready; } static void CnTypeHandOver(void) { g_typing = 1, ++g_handed; }  // (chances.inc)
 #define EDE_NO_DEVICE
+// v3.114.0 C1: the real words (editor_words_part.h): off (English) but in Words(); every drawn text is looked at
+#include <ctype.h>
+#include "../src/words_sim.h"
+static WdTable g_wt;
+static int g_wdOnT;
+static const char *WdWord(const char *s) { return g_wdOnT ? WdText(&g_wt, s) : s; }
+#define MH_OWN_WDWORD
+static void WordsSaw(const char *s, int n, float x, float w, float screen);
+#define HST_SAW(s, n, x, w, screen) WordsSaw(s, n, x, w, screen)
 #include "../src/editor_fwd.h"
 #define main menu_host_main
 #include "menu_host_test.c"
@@ -109,7 +122,7 @@ static void PureState(void)
     // undo and again; Ctrl keeps the letters from flying
     New(); On(EDE_K_CTRL); T(Tap(EDE_K_Z) == EDE_O_UNDO); T(Tap(EDE_K_Y) == EDE_O_AGAIN); On(EDE_K_FWD); Idle(); T(O.flyAhead == 0); Off(EDE_K_CTRL); Idle(); T(O.flyAhead == 1);
     New(); T(!(Tap(EDE_K_Z) & EDE_O_UNDO)); T(Tap(EDE_K_PL) == EDE_O_UNDO); T(Tap(EDE_K_PR) == EDE_O_AGAIN); S.sel = 1, S.st = EDE_CHOSEN; Idle(); T(!(Tap(EDE_K_PL) & EDE_O_UNDO) && S.st == EDE_PANEL);
-    New(); T(Tap(EDE_K_F5) == EDE_O_PLAY); T(Tap(EDE_K_PSTART) == EDE_O_PLAY);
+    New(); T(Tap(EDE_K_F5) == EDE_O_PLAY); T(Tap(EDE_K_PSTART) == EDE_O_PLAY); New(); S.sel = 1, S.st = EDE_PANEL; T(Tap(EDE_K_F5) == EDE_O_PLAY);
     // the controller: choose at the cross, take hold, move, height, turn, 15 degrees, put down, back
     New(); I.pad = 1, I.hover = 3; T(Tap(EDE_K_PA) & EDE_O_PICKED); T(S.sel == 3); T((Tap(EDE_K_PX) & EDE_O_GRAB) && S.st == EDE_HELD && S.byPad);
     I.ly = -1; Idle(); T(O.act == EDE_O_MOVE && O.ahead > 0 && O.flyAhead == 0); I.rx = 1; Idle(); T(O.act == EDE_O_MOVE && O.yaw == 0); I.ly = 0; Idle(); T(O.act == EDE_O_TURN && O.turn > 0); I.rx = 0;
@@ -227,6 +240,47 @@ static void PureRest(void)
         T(NR(b[1].wpos[0], 60, 1e-3) && NR(b[1].wpos[1], 25, 1e-3) && NR(b[1].wpos[2], 30, 1e-3) && (b[1].flags & EDE_BF_WPOS)); T(NR(b[2].wrot[1], 0.70710678, 1e-5) && (b[2].flags & EDE_BF_WROT));
         EdeBodyPose(w, 3, &root, b, p, NULL); T(root.rot[1] == 0 && b[1].wpos[0] == 10 && b[1].wpos[2] == 80);
     }
+}
+
+// ---- v3.114.0 A1: the ring, and the letters of a name
+static void CamAt(EdeLens *l, float yaw, float pitch, const float *eye) { static const float c[2] = { 960, 540 }, r[2] = { 1360, 540 }, d[2] = { 960, 940 }; EdeCam k; float m[16] = { 0 }; memset(&k, 0, sizeof k); k.yaw = yaw, k.pitch = pitch, memcpy(k.pos, eye, sizeof k.pos); EdeCamMat(&k, m); EdeLensOf(l, m, c, r, d, 0.25f); }  // (1600 pixels for one)
+static int OnPic(const EdeLens *l, const float *p, float *x, float *y) { const float *m = l->m; float v[3], a, b, z; int k; for (k = 0; k < 3; ++k) v[k] = p[k] - m[12 + k]; a = v[0] * m[0] + v[1] * m[1] + v[2] * m[2], b = v[0] * m[4] + v[1] * m[5] + v[2] * m[6], z = v[0] * m[8] + v[1] * m[9] + v[2] * m[10]; *x = l->cx + a / z * l->kx, *y = l->cy + b / z * l->ky; return z > 1; }
+static void PureRing(void)
+{
+    int i, k;
+    // taken at once, turned while the button is down, put down when it goes up; a sign under the pointer wins, the window too; nothing chosen: no ring
+    New(); S.sel = 1, S.st = EDE_CHOSEN; I.ring = 1, I.mx = 100; Idle(); T(!O.act); On(EDE_K_ML); Idle(); T(S.st == EDE_HELD && S.ring && O.act == EDE_O_GRAB && O.fresh); Idle(); T(O.act == EDE_O_SPIN && !O.snap && !O.fresh); On(EDE_K_CTRL); Idle(); T(O.act == EDE_O_SPIN && O.snap); Off(EDE_K_CTRL); Off(EDE_K_ML); Idle(); T(O.act == EDE_O_PUT && S.st == EDE_CHOSEN && S.sel == 1 && !S.ring);
+    New(); S.sel = 1, S.st = EDE_CHOSEN; I.ring = 1, I.hover = 2; On(EDE_K_ML); Idle(); T(S.sel == 2 && S.st == EDE_CHOSEN && !S.ring); New(); S.sel = 1, S.st = EDE_CHOSEN; I.ring = 1, I.hover = 1; On(EDE_K_ML); Idle(); I.mx = 20; Idle(); T(S.st == EDE_HELD && !S.ring);
+    New(); S.sel = 1, S.st = EDE_CHOSEN; I.ring = 1, I.row = -2; On(EDE_K_ML); Idle(); T(S.st == EDE_CHOSEN); New(); I.ring = 1; On(EDE_K_ML); Idle(); T(S.st == EDE_LOOK); New(); S.sel = 1, S.st = EDE_PANEL; I.ring = 1; On(EDE_K_ML); Idle(); T(S.st == EDE_HELD && S.ring);
+    // one that cannot be moved can still be turned; Esc, B, the right button, another window: back, and there was nothing to ask about
+    for (i = 0; i < 4; ++i) { New(); S.sel = 5, S.st = EDE_CHOSEN; I.ring = 1; On(EDE_K_ML); Idle(); T(S.st == EDE_HELD); S.dirty = 1; if (i == 3) I.away = 1; else On(i == 0 ? EDE_K_ESC : i == 1 ? EDE_K_PB : EDE_K_MR); I.dx = 0.5f; Idle(); T(O.act == EDE_O_CANCEL && !S.dirty && S.st == EDE_CHOSEN && !S.ring && O.yaw == 0);
+        if (i == 2) { I.ring = 0, I.dx = 0.5f; Idle(); T(!O.act && O.yaw == 0); Off(EDE_K_MR); Idle(); On(EDE_K_MR); I.dx = 0.5f; Idle(); T(O.yaw == 0.5f); } }
+    // the arrow keys do not move it meanwhile
+    New(); S.sel = 1, S.st = EDE_CHOSEN; I.ring = 1; On(EDE_K_ML); Idle(); T(!(Tap(EDE_K_AU) & EDE_O_MOVE));
+    // the band: at least ten pixels, scaled; the inside is free; the tip counts
+    { float s[EDE_RING_PT][2]; int ok[EDE_RING_PT]; for (k = 0; k < EDE_RING; ++k) s[k][0] = 100 * cosf(k * 2 * EDE_PI / EDE_RING), s[k][1] = 100 * sinf(k * 2 * EDE_PI / EDE_RING); s[EDE_RING][0] = s[EDE_RING][1] = 0, s[EDE_RING + 1][0] = 160, s[EDE_RING + 1][1] = 0; for (k = 0; k < EDE_RING_PT; ++k) ok[k] = 1;
+      T(2 * EDE_RING_BAND >= 10); T(EdeRingHit(s, ok, 0, 107, EDE_RING_BAND) && EdeRingHit(s, ok, 0, 93, EDE_RING_BAND) && EdeRingHit(s, ok, 0, -104, EDE_RING_BAND) && !EdeRingHit(s, ok, 0, 110, EDE_RING_BAND) && !EdeRingHit(s, ok, 0, 0, EDE_RING_BAND) && !EdeRingHit(s, ok, 60, 0, EDE_RING_BAND)); T(EdeRingHit(s, ok, 150, 5, EDE_RING_BAND) && EdeRingHit(s, ok, 0, 114, 2 * EDE_RING_BAND));
+      for (k = 0; k < EDE_RING_PT; ++k) ok[k] = 0; T(!EdeRingHit(s, ok, 0, 100, EDE_RING_BAND)); }
+    T(EdeRingSize(78, 400, 1600, 1) == 78 && NR(EdeRingSize(78, 8000, 1600, 1) * 1600 / 8000, EDE_RING_LEAST, 0.01) && NR(EdeRingSize(26, 4000, 3200, 2) * 3200 / 4000, 2 * EDE_RING_LEAST, 0.01)); T(EDE_RING_LEAST - EDE_RING_BAND > 26);  // (clear of its sign)
+    // round the foot: the turn is what the pointer went round it, from every side, wherever the ring was taken; two rounds are two rounds
+    for (i = 0; i < 4; ++i) { EdeLens l; EdeSpin q; const float yaw = 1.5f * i, foot[3] = { 100, 0, 50 }; float eye[3], g[3], x, y, a = 0, sum = 0, worst = 0; eye[0] = foot[0] - sinf(yaw) * 500, eye[1] = -400, eye[2] = foot[2] - cosf(yaw) * 500; CamAt(&l, yaw, 0.67f, eye); memset(&q, 0, sizeof q);
+        for (k = 0; k <= 100; ++k) { const float s0 = sum; a = 0.7f * i + k * 4 * EDE_PI / 100; g[0] = foot[0] + sinf(a) * 80, g[1] = 0, g[2] = foot[2] + cosf(a) * 80; T(OnPic(&l, g, &x, &y)); sum = EdeSpinStep(&q, &l, foot, 78, 200, x, y); if (fabsf(sum - s0) > worst) worst = fabsf(sum - s0); T(k || sum == 0); } T(NR(sum, 4 * EDE_PI, 0.01) && worst < 0.14f && q.on == 1); }
+    // over the foot itself nothing turns, and coming out on the other side does not throw it round
+    { EdeLens l; EdeSpin q = { 0 }; const float foot[3] = { 0, 0, 0 }, eye[3] = { 0, -500, -300 }; float g[3] = { 0, 0, 0 }, x, y, sum = 0; CamAt(&l, 0, 1.03f, eye); for (k = -20; k <= 20; ++k) { g[0] = 4.0f * k; OnPic(&l, g, &x, &y); sum = EdeSpinStep(&q, &l, foot, 78, 200, x, y); T(NR(sum, 0, 0.01)); } }
+    // flat, the foot behind the camera, the pointer over the horizon: by the way sideways, the near side goes along; no jump where one way of measuring takes over from the other
+    { EdeLens l; EdeSpin q = { 0 }; const float foot[3] = { 0, 0, 0 }, low[3] = { 0, -20, -500 }, past[3] = { 0, -300, 200 }, high[3] = { 0, -200, -500 }; float sum, s0; CamAt(&l, 0, 0, low); T(EdeSpinStep(&q, &l, foot, 78, 200, 900, 620) == 0); T(NR(EdeSpinStep(&q, &l, foot, 78, 200, 1000, 620), -0.5, 1e-4) && q.on == 2 && NR(EdeSpinStep(&q, &l, foot, 78, 200, 1000, 300), -0.5, 1e-4) && q.on == 2);
+      memset(&q, 0, sizeof q); CamAt(&l, 0, 0.3f, past); EdeSpinStep(&q, &l, foot, 78, 200, 900, 800); T(NR(EdeSpinStep(&q, &l, foot, 78, 200, 800, 800), 0.5, 1e-4) && q.on == 2);
+      memset(&q, 0, sizeof q); CamAt(&l, 0, 0, high); for (k = 0, sum = s0 = 0; k < 60; ++k, s0 = sum) { sum = EdeSpinStep(&q, &l, foot, 78, 200, 1000, 900.0f - 10 * k); T(EdeFinite(sum) && fabsf(sum - s0) < 0.5f); } T(q.on == 2); l.ok = 0; T(EdeFinite(EdeSpinStep(&q, &l, foot, 78, 0, 1000, 200))); }
+    // the near side of the ring follows the pointer in both ways of measuring
+    { EdeLens l; EdeSpin q = { 0 }; const float foot[3] = { 0, 0, 0 }, eye[3] = { 0, -400, -500 }; float g[3] = { 0, 0, -78 }, x, y; CamAt(&l, 0, 0.67f, eye); OnPic(&l, g, &x, &y); EdeSpinStep(&q, &l, foot, 78, 200, x, y); T(EdeSpinStep(&q, &l, foot, 78, 200, x + 20, y) < -0.05f && q.on == 1); }
+    T(NR(EdeTurnStep(0.12f), 0, 1e-5) && NR(EdeTurnStep(0.14f), EDE_SNAP, 1e-5) && NR(EdeTurnStep(-0.14f), -EDE_SNAP, 1e-5) && NR(fabsf(EdeTurnStep(3.12f)), EDE_PI, 1e-4));
+    // the name: what is taken comes out of EdsSafeName as it went in, for every letter; what it changes is refused
+    for (i = 1; i < 256; ++i) { char in[8] = { 'a', (char)i, 'b' }, u[24], o[EDS_NAME_BYTES + 1], back[24]; EdeNameUtf8(in, u, sizeof u); if (EdeNameTakes("a", 1, i)) { T(EdsSafeName(u, o) && !strcmp(u, o)); EdeNameShown(u, back, sizeof back); T(!strcmp(in, back)); } else if (i < 0x80) T(!EdsSafeName(u, o) || strcmp(u, o)); if (i < 0x80 && EdeNameTakes("", 0, i)) { u[0] = (char)i, u[1] = 'b', u[2] = 0; T(EdsSafeName(u, o) && !strcmp(u, o)); } }
+    T(!EdeNameTakes("a ", 2, ' ') && !EdeNameTakes("", 0, '.') && EdeNameTakes("a", 1, 0xE9) && !EdeNameTakes("a", 1, 0xFFFF)); { char in[33], u[80], o[EDS_NAME_BYTES + 1]; memset(in, 0xE9, 32), in[32] = 0; EdeNameUtf8(in, u, sizeof u); T(strlen(u) == 64 && EdsSafeName(u, o) && !strcmp(u, o)); T(!EdeNameTakes(in, 32, 'a')); } { char o[8]; EdeNameShown("\xE2\x82\xAC" "a", o, sizeof o); T(!strcmp(o, "?a")); }
+    // the two windows: Enter, Esc, A, B, a click on the lines; the state behind them comes back; another window: nothing is saved
+    for (i = 0; i < 7; ++i) { static const unsigned kW[7] = { EDE_O_NAMEOK, EDE_O_NAMENO, EDE_O_NAMEOK, EDE_O_NAMENO, EDE_O_NAMEOK, EDE_O_NAMENO, EDE_O_NAMENO }; New(); S.st = EDE_NAME, S.back = EDE_PANEL, S.sel = 1; Idle(); T(!O.act); if (i < 2) I.typed = 1 + i; else if (i == 2) On(EDE_K_PA); else if (i == 3) On(EDE_K_PB); else if (i == 6) I.away = 1; else On(EDE_K_ML), I.row = i == 4 ? EDE_NAME_SAVE : EDE_NAME_NOT; Idle(); T(O.act == kW[i] && S.st == (kW[i] == EDE_O_NAMEOK ? EDE_NAME : EDE_PANEL)); }
+    New(); S.st = EDE_NAME; I.row = EDE_NAME_LINE; T(!Tap(EDE_K_ML)); I.row = -1; T(!Tap(EDE_K_ML) && !Tap(EDE_K_F5) && !Tap(EDE_K_PX)); On(EDE_K_FWD); Idle(); T(O.flyAhead == 0);
+    New(); S.st = EDE_OURS, S.back = EDE_PANEL; T(Tap(EDE_K_ENTER) == EDE_O_ADDTO); Tap(EDE_K_PD); T(S.ask == EDE_OURS_OTHER && Tap(EDE_K_PA) == EDE_O_RENAME); I.row = 0; T(Tap(EDE_K_ML) == EDE_O_ADDTO); I.row = -1; T(Tap(EDE_K_ESC) == EDE_O_NAMENO && S.st == EDE_PANEL); New(); S.st = EDE_OURS; I.row = -2; T(!Tap(EDE_K_ML));
 }
 
 // ================================================================ part 2: the real host in a made-up room: the floor y 0, a wall at x = 3000, both 8000 wide
@@ -390,8 +444,12 @@ static void Host(const char *exe)
     // the panel: no second name, Enter goes on as Enter; a step of a row can be undone from there
     Room(); OpenEd(); g_edeSt.sel = g_dog, g_edeSt.st = EDE_CHOSEN, EdeFresh(); T(g_edeRows > 4 && strcmp(g_edeRow[0].name, g_edeThing[g_dog].name)); KeyTap(0x1C); T(g_edeSt.st == EDE_PANEL); for (i = 0; i < 9 && strcmp(g_edeRow[g_edeSt.focus].name, "Turn"); ++i) KeyTap(0xD0);
     T(i < 9); g_edeSt.dirty = 0; KeyTap(0xCD); T(EdcNow(&g_edeChanges, g_edeThing[g_dog].turnVa, NULL) && g_edeSt.dirty && !BodyKept()); Key(0x1D, 1), g_keyVk['Z'] = 1, Tick(1), Key(0x1D, 0), g_keyVk['Z'] = 0, Tick(1); T(BodyKept() && !EdcNow(&g_edeChanges, g_edeThing[g_dog].turnVa, NULL)); MfCloseSoon(), Tick(10);
+    // v3.114.0 B1: Room 302: its last view was not the rig's and the rig's words are old: that is no scripted view; a look out of the window is
+    Room(); M(0xFD5A90) = 1, M(0xFD5A94) = 1, M(0x1084350) = 1, g_camLastM = (float *)0x10834D0, g_asides = 0; F8(2); Tick(20); T(MfLive() && !EdeRowWhy()); g_view302 = 1; T(EdeRowWhy() && !EdeOpen() && !g_edeOn && !g_aside); g_view302 = 0;
+    T(EdeOpen() == 1 && g_edeOn && g_edeStage == 1 && g_edeN > 90 && g_aside == 1); Tick(2); T(ViewKept()); Key(0x11, 1), Tick(20), Key(0x11, 0), Tick(1); T(g_edeOn && !ViewKept() && g_aside == 1); T(g_camLastM == (float *)0x10834D0);
+    for (i = 0, v = 0; i < g_edeN; ++i) v += !g_edeMark[i].dim; T(v == 3); EdeEnd("test"); T(!g_edeOn && ViewKept() && !g_aside && g_asides == 1); MfCloseSoon(), Tick(10); T(ViewKept());
     // the grey row
-    Room(); F8(2); Tick(20); T(!EdeRowWhy()); M(0xFD5A90) = 1; T(EdeRowWhy() && !EdeOpen() && !g_edeOn); M(0xFD5A90) = 10; T(EdeRowWhy() != NULL); M(0xFD5A90) = 2; M(0x1084350) = 1; T(EdeRowWhy() != NULL); M(0x1084350) = 0; g_camLastM = g_baseM; T(EdeRowWhy() != NULL); g_camLastM = (float *)0x10843B0; g_mhText = 1; T(EdeRowWhy() != NULL); g_mhText = 0; g_mfLiveFault = 1; T(EdeRowWhy() != NULL); g_mfLiveFault = 0; T(!EdeRowWhy());
+    Room(); F8(2); Tick(20); T(!EdeRowWhy()); M(0xFD5A90) = 10; T(EdeRowWhy() && !EdeOpen() && !g_edeOn); M(0xFD5A90) = 2; M(0x1084350) = 1; T(EdeRowWhy() != NULL); M(0x1084350) = 0; g_camLastM = g_baseM; T(EdeRowWhy() != NULL); g_camLastM = (float *)0x10843B0; g_mhText = 1; T(EdeRowWhy() != NULL); g_mhText = 0; g_mfLiveFault = 1; T(EdeRowWhy() != NULL); g_mfLiveFault = 0; T(!EdeRowWhy());
     KeyTap(1); Tick(8); T(EdeRowWhy() != NULL);
     // a pack's words: the editor reads the game's own
     { PlcWord pw; unsigned x = 0; const unsigned va = g_edeThing[g_dog].placeVa; memset(&pw, 0, sizeof pw); pw.va = va, pw.was = 0x12345678; g_plcW = &pw, g_plcN = 1; EdeWasBits(); T(EdeRd(NULL, va, &x, 4) && x == 0x12345678); T(EdeRd(NULL, va + 4, &x, 4) && x != 0x12345678); { unsigned y[3]; T(EdeRd(NULL, va - 4, y, 12) && y[1] == 0x12345678); } g_plcN = 0, g_plcW = NULL; T(EdeRd(NULL, va, &x, 4) && x != 0x12345678); T(!EdeRd(NULL, 0x10, &x, 4)); }
@@ -419,6 +477,9 @@ static int ReadPack(void)                      // as the game does at the next f
 static void MoveDog(void) { HoldDog(); g_mlNow = 0; Tick(3); T(g_edeSt.st == EDE_CHOSEN && EdcNow(&g_edeChanges, g_edeThing[g_dog].placeVa, NULL)); }
 static int Said(const char *s) { return strstr(g_mhSay, s) != NULL; }
 static unsigned FileSum(const char *rel) { char q[MAX_PATH]; unsigned len, s; unsigned char *b; snprintf(q, sizeof q, "%s\\%s", g_cuDir, rel); b = EdwRead(q, 1 << 20, &len); s = b ? (unsigned)PlcFnv(PLC_FNV0, b, len) : 0; free(b); return s; }
+static void Msg(unsigned m, unsigned w) { EdeTypeMsg(m, w, 0); }
+static void Type(const char *t) { for (; *t; ++t) Msg(WM_KEYDOWN, 'A'), Msg(WM_CHAR, (unsigned char)*t), Msg(WM_KEYUP, 'A'); }
+static void SaveIt(void) { EdeSave(); if (g_edeSt.st == EDE_NAME) { Tick(1); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); } }
 static void Leave(void) { MfCloseSoon(), Tick(10); T(!MfOpen() && !g_edeOn && BodyKept()); }
 static void Packs(void)
 {
@@ -426,35 +487,35 @@ static void Packs(void)
     if (g_dog < 0) return;
     system("rmdir /s /q out\\edpacks 2>nul"), CreateDirectoryA("out\\edpacks", NULL), strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks"), g_plcW = g_rW, g_plcN = 0;
     // nothing changed: nothing to save; the trial is asked and says why it cannot be; the menu stays
-    Room(); g_stops = 0; OpenEd(); T(g_stops == 1); EdeSave(); T(Said("nothing to save") && !g_applies && !g_cuActive[0]); g_playOk = 0, EdePlay(), Tick(2); T(g_plays == 1 && g_playN == 0 && !g_playWhole && Said("Not here") && g_edeOn); g_playOk = 1;
+    Room(); g_stops = 0; OpenEd(); T(g_stops == 1); SaveIt(); T(Said("nothing to save") && !g_applies && !g_cuActive[0]); g_playOk = 0, EdePlay(), Tick(2); T(g_plays == 1 && g_playN == 0 && !g_playWhole && Said("Not here") && g_edeOn); g_playOk = 1;
     memcpy(stock, g_edeThing[g_dog].place, sizeof stock);
     // moved, tried: the menu closes, the trial gets the whole list; the changes stay
     MoveDog(); EdePlace(g_dog, a); EdePlay(); Tick(10); T(g_plays == 2 && g_playN == 3 && !g_playWhole && g_playStage == 2 && g_playRoom == 4 && !MfOpen() && !g_edeOn && BodyKept()); T(!memcmp(g_playC[0].now, &a[0], 4) && !memcmp(g_playC[0].old, &stock[0], 4));
     g_edy = 0, g_ticks = 0; Tick(5); T(!g_ticks); g_edy = 1; Tick(5); T(g_ticks == 5); g_edy = 0;
     // saved: a new pack, in use, no question at leaving; the real reader takes it and the game's numbers are the ones shown
-    OpenEd(); T(EdcNow(&g_edeChanges, g_edeThing[g_dog].placeVa, NULL)); g_edeSt.dirty = 1; EdeSave(); T(g_applies == 1 && !strcmp(g_cuActive, "My Edit 1") && !strcmp(g_edePack, "My Edit 1") && Said("My Edit 1") && !Said("off") && !g_edeSt.dirty);
+    OpenEd(); T(EdcNow(&g_edeChanges, g_edeThing[g_dog].placeVa, NULL)); g_edeSt.dirty = 1; SaveIt(); T(g_applies == 1 && !strcmp(g_cuActive, "My Edit 1") && !strcmp(g_edePack, "My Edit 1") && Said("My Edit 1") && !Said("off") && !g_edeSt.dirty);
     T(ReadPack() == 3); T(!memcmp((void *)(ULONG_PTR)g_edeThing[g_dog].placeVa, &a[0], 4)); Tick(2); { float x; T(EdeRd(NULL, g_edeThing[g_dog].placeVa, &x, 4) && x == stock[0]); }   // (read again while the editor is open: it still sees the game's own)
     KeyTap(1); KeyTap(1); Tick(8); T(!MfOpen());
     // opened again: the same list, and its steps can still be undone; then a second save into the same pack
-    OpenEd(); T(g_edeChanges.at > 0 && !strcmp(g_edePack, "My Edit 1")); EdePlace(g_dog, b); T(a[0] == b[0] && a[2] == b[2]); g_edeSt.sel = g_dog; T(EdeTurnTo(EdeTurnOf(g_dog) + 1)); EdeDone(); sum = FileSum("My Edit 1\\places\\1 places.patch.txt"); EdeSave(); T(g_applies == 2 && !strcmp(g_cuActive, "My Edit 1") && sum != FileSum("My Edit 1\\places\\1 places.patch.txt")); T(ReadPack() == 4); Leave();
+    OpenEd(); T(g_edeChanges.at > 0 && !strcmp(g_edePack, "My Edit 1")); EdePlace(g_dog, b); T(a[0] == b[0] && a[2] == b[2]); g_edeSt.sel = g_dog; T(EdeTurnTo(EdeTurnOf(g_dog) + 1)); EdeDone(); sum = FileSum("My Edit 1\\places\\1 places.patch.txt"); SaveIt(); T(g_applies == 2 && !strcmp(g_cuActive, "My Edit 1") && sum != FileSum("My Edit 1\\places\\1 places.patch.txt")); T(ReadPack() == 4); Leave();
     // the game started anew: the list comes from the pack's numbers; "original" is the game's own place, not the pack's
     Room(); T(!g_edeInited); OpenEd(); T(g_edeChanges.n == 4 && !g_edeChanges.nSteps && !strcmp(g_edePack, "My Edit 1") && !g_edeSt.dirty); T(EdcCount(&g_edeChanges, 2, 4) == 1); EdePlace(g_dog, b); T(a[0] == b[0] && a[2] == b[2]); T(g_edeThing[g_dog].place[0] == stock[0] && !BodyKept());
     // back to the original and tried: the trial must take the pack's numbers out, so it gets an empty list that stands for all; saved: the pack holds nothing
     EdcRoomBack(&g_edeChanges, 2, 4), EdeDone(); T(!g_edeChanges.n && BodyKept()); i = g_plays; EdePlay(); Tick(10); T(g_plays == i + 1 && g_playN == 0 && g_playWhole && !MfOpen());
-    OpenEd(); T(!g_edeChanges.n && !strcmp(g_edePack, "My Edit 1")); EdeSave(); T(!strcmp(g_cuActive, "My Edit 1") && Said("My Edit 1")); T(ReadPack() == 0); T(!memcmp((void *)(ULONG_PTR)g_edeThing[g_dog].placeVa, &stock[0], 4)); Leave();
+    OpenEd(); T(!g_edeChanges.n && !strcmp(g_edePack, "My Edit 1")); SaveIt(); T(!strcmp(g_cuActive, "My Edit 1") && Said("My Edit 1")); T(ReadPack() == 0); T(!memcmp((void *)(ULONG_PTR)g_edeThing[g_dog].placeVa, &stock[0], 4)); Leave();
     // changes that are not saved outlive another choice in Packs; saved ones do not: its pack is off, so the list is a new one
-    OpenEd(); MoveDog(); Leave(); strcpy_s(g_cuActive, sizeof g_cuActive, ""); OpenEd(); T(g_edeChanges.n == 3 && !strcmp(g_edePack, "My Edit 1")); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole); Tick(10); OpenEd(); EdeSave(); T(!strcmp(g_cuActive, "My Edit 1")); T(ReadPack() == 3); Leave();
+    OpenEd(); MoveDog(); Leave(); strcpy_s(g_cuActive, sizeof g_cuActive, ""); OpenEd(); T(g_edeChanges.n == 3 && !strcmp(g_edePack, "My Edit 1")); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole); Tick(10); OpenEd(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 1")); T(ReadPack() == 3); Leave();
     strcpy_s(g_cuActive, sizeof g_cuActive, ""), Unread(); OpenEd(); T(!g_edeChanges.n && !g_edePack[0]); Leave();
     // somebody else's pack in use: only what is new goes into a pack of the editor's, and it says that the other one is off
-    CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); Room(); OpenEd(); T(!g_edeChanges.n && !g_edePack[0]); MoveDog(); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole && g_playN == 3); Tick(10); OpenEd(); EdeSave(); T(!strcmp(g_cuActive, "My Edit 2") && Said("\"The Other\" is off")); T(ReadPack() == 3); Leave();
+    CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); Room(); OpenEd(); T(!g_edeChanges.n && !g_edePack[0]); MoveDog(); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole && g_playN == 3); Tick(10); OpenEd(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 2") && Said("\"The Other\" is off")); T(ReadPack() == 3); Leave();
     // a list of the pack changed by hand: it stays as it is, the changes go into a new pack
-    f = fopen("out\\edpacks\\My Edit 2\\places\\1 places.patch.txt", "ab"), fputs("# mine\n", f), fclose(f); was = FileSum("My Edit 2\\places\\1 places.patch.txt"); OpenEd(); T(!strcmp(g_edePack, "My Edit 2")); g_edeSt.sel = g_dog; T(EdeTurnTo(1)); EdeSave(); T(!strcmp(g_cuActive, "My Edit 3") && was == FileSum("My Edit 2\\places\\1 places.patch.txt")); T(ReadPack() == 4); Leave();
+    f = fopen("out\\edpacks\\My Edit 2\\places\\1 places.patch.txt", "ab"), fputs("# mine\n", f), fclose(f); was = FileSum("My Edit 2\\places\\1 places.patch.txt"); OpenEd(); T(!strcmp(g_edePack, "My Edit 2")); g_edeSt.sel = g_dog; T(EdeTurnTo(1)); SaveIt(); T(!strcmp(g_cuActive, "My Edit 3") && was == FileSum("My Edit 2\\places\\1 places.patch.txt")); T(ReadPack() == 4); Leave();
     // a save that fails says so and loses nothing: a program holds the file
-    OpenEd(); g_edeSt.sel = g_dog; T(EdeTurnTo(2)); g_edeSt.dirty = 1; k = g_applies; { HANDLE h = CreateFileA("out\\edpacks\\My Edit 3\\places\\1 places.patch.txt", GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL); EdeSave(); T(g_applies == k && g_edeSt.dirty && !Said("Saved") && !strcmp(g_edePack, "My Edit 3") && g_edeChanges.n == 4); CloseHandle(h); } EdeSave(); T(g_applies == k + 1 && Said("Saved")); ReadPack(); Leave();
+    OpenEd(); g_edeSt.sel = g_dog; T(EdeTurnTo(2)); g_edeSt.dirty = 1; k = g_applies; { HANDLE h = CreateFileA("out\\edpacks\\My Edit 3\\places\\1 places.patch.txt", GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL); SaveIt(); T(g_applies == k && g_edeSt.dirty && !Said("Saved") && !strcmp(g_edePack, "My Edit 3") && g_edeChanges.n == 4); CloseHandle(h); } SaveIt(); T(g_applies == k + 1 && Said("Saved")); ReadPack(); Leave();
     // the pack in use was cut off in the middle of a save: opened, it is whole again and read again
     snprintf(q, sizeof q, "%s\\My Edit 3\\places\\1 places.patch.txt", g_cuDir); { char q2[MAX_PATH]; snprintf(q2, sizeof q2, "%s.1a_2b_3.edold", q); T(MoveFileA(q, q2)); } Unread(); g_cuRescanAsk = 0, g_plcKey = 7; Room(); OpenEd(); T(GetFileAttributesA(q) != INVALID_FILE_ATTRIBUTES && g_cuRescanAsk == 1 && !g_plcKey); Leave(); T(ReadPack() == 4); OpenEd(); T(g_edeChanges.n == 4 && !strcmp(g_edePack, "My Edit 3")); Leave();
     // custom content off (a fault at the start): saved, and it says so; no folder: it says so
-    g_cuEnabled = 0; OpenEd(); EdeSave(); T(Said("switched off")); g_cuEnabled = 1; g_cuDir[0] = 0; EdeSave(); T(Said("no folder")); Leave(); strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks");
+    g_cuEnabled = 0; OpenEd(); SaveIt(); T(Said("switched off")); g_cuEnabled = 1; g_cuDir[0] = 0; SaveIt(); T(Said("no folder")); Leave(); strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks");
     Unread(), g_cuActive[0] = 0; system("rmdir /s /q out\\edpacks");
 }
 // ================================================================ v3.113.0: new enemies and pickups
@@ -534,19 +595,19 @@ static void NewThings(void)
     // ... not made: the reason stands at the thing until it is changed
     MfCloseSoon(), Tick(10); NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); EdePlay(); Tick(10); g_ntWhy[NTH_ENEMY][1] = "its place is inside a wall"; OpenEd2(); T(EdeNote(i, s, sizeof s) && !strcmp(s, "Not in the room now: its place is inside a wall") && g_edeMark[i].ring); g_edeSt.sel = i, g_edeSt.st = EDE_CHOSEN; Tick(2); KeyTap(0xCD); T(!EdeNotMade(i)); T(EdcUndo(&g_edeChanges)); EdeDone(); T(EdeNotMade(i) != NULL); g_playOk = 0; T(EdnTurn(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 77, 0) == EDC_OK); EdeDone(); EdePlay(); T(!EdeNotMade(i)); g_playOk = 1; MfCloseSoon(), Tick(10);
     // saved: the third file, a number of its own, no question; read by the real reader; opened again as it was; the game started anew: from the file, also with the maker off
-    NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); k = AddOne(NTH_ITEM); KeyTap(0x1C); T(g_edeId == 0); EdeSave(); T(!strcmp(g_cuActive, "My Edit 1") && g_edeId && !g_edeSt.dirty); T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 2 && g_nt.id == g_edeId); id = g_edeId; EdePlace(i, a); Leave();
+    NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); k = AddOne(NTH_ITEM); KeyTap(0x1C); T(g_edeId == 0); SaveIt(); T(!strcmp(g_cuActive, "My Edit 1") && g_edeId && !g_edeSt.dirty); T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 2 && g_nt.id == g_edeId); id = g_edeId; EdePlace(i, a); Leave();
     OpenEd2(); T(g_edeChanges.nSteps >= 2 && g_edeN == stock + 2 && !g_edeOther.n && g_edeId == id); Leave(); NoMaker(), g_ntIsOff = 1; Room(); OpenEd2(); T(!g_edeSt.dirty && g_edeN == stock + 2 && g_edeId == id && !g_edeChanges.nSteps && !strcmp(g_edePack, "My Edit 1")); EdePlace(i, b); T(!memcmp(a, b, sizeof a)); g_ntIsOff = 0;
     // ... tried: the list stands for all; the last new thing taken away and saved: the file goes, the number stays for this session
-    k = g_plays; EdePlay(); T(g_plays == k + 1 && g_playWhole && g_playNew.n == 2); Tick(10); OpenEd2(); T(EdcRoomBack(&g_edeChanges, 2, 4) == EDC_OK); EdeDone(); EdePlay(); T(g_playWhole && g_playNew.n == 0 && g_playN == 0); Tick(10); OpenEd2(); EdeSave(); snprintf(q, sizeof q, "%s\\My Edit 1\\places\\new.things.txt", g_cuDir); T(GetFileAttributesA(q) == INVALID_FILE_ATTRIBUTES && g_edeId == id); i = AddOne(NTH_ENEMY); KeyTap(0x1C); EdeSave(); T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 1 && g_nt.id == id); Leave();
+    k = g_plays; EdePlay(); T(g_plays == k + 1 && g_playWhole && g_playNew.n == 2); Tick(10); OpenEd2(); T(EdcRoomBack(&g_edeChanges, 2, 4) == EDC_OK); EdeDone(); EdePlay(); T(g_playWhole && g_playNew.n == 0 && g_playN == 0); Tick(10); OpenEd2(); SaveIt(); snprintf(q, sizeof q, "%s\\My Edit 1\\places\\new.things.txt", g_cuDir); T(GetFileAttributesA(q) == INVALID_FILE_ATTRIBUTES && g_edeId == id); i = AddOne(NTH_ENEMY); KeyTap(0x1C); SaveIt(); T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 1 && g_nt.id == id); Leave();
     // ... changed by hand: that pack stays, the save makes another one, with another number
-    f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(!EdwThings(g_cuDir, "My Edit 1", &g_nt)); OpenEd2(); T(!g_edePack[0] && !g_edeChanges.n && !g_edeId); i = AddOne(NTH_ENEMY); KeyTap(0x1C); EdeSave(); T(!strcmp(g_cuActive, "My Edit 2") && g_edeId && g_edeId != id); id = g_edeId;
-    snprintf(q, sizeof q, "%s\\My Edit 2\\places\\new.things.txt", g_cuDir), f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(EdnTurn(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 77, 0) == EDC_OK); EdeDone(); EdeSave(); T(!strcmp(g_cuActive, "My Edit 3") && g_edeId != id && EdwThings(g_cuDir, "My Edit 3", &g_nt) && g_nt.id == g_edeId); Leave();
+    f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(!EdwThings(g_cuDir, "My Edit 1", &g_nt)); OpenEd2(); T(!g_edePack[0] && !g_edeChanges.n && !g_edeId); i = AddOne(NTH_ENEMY); KeyTap(0x1C); SaveIt(); T(!strcmp(g_cuActive, "My Edit 2") && g_edeId && g_edeId != id); id = g_edeId;
+    snprintf(q, sizeof q, "%s\\My Edit 2\\places\\new.things.txt", g_cuDir), f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(EdnTurn(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 77, 0) == EDC_OK); EdeDone(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 3") && g_edeId != id && EdwThings(g_cuDir, "My Edit 3", &g_nt) && g_nt.id == g_edeId); Leave();
     // somebody else's pack: its new things are shown, not changed, in no way; their slots are not taken; its bodies stay as they are; a save of the editor's own puts it off
     NewRoom(); Leave(); CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); g_edePack[0] = 0; memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 3; for (k = 0; k < 3; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k == 1 ? 5 : 4, g_nt.t[k].slot = 1, g_nt.t[k].type = 10, g_nt.t[k].x = 300; g_nt.t[2].sort = NTH_ITEM, g_nt.t[2].type = 0, g_nt.t[2].item = 9;
     NewBody(1, 10, 0); OpenEd2(); T(g_edeN == stock + 2 && g_edeMark[stock].fresh == 2 && g_edeMark[stock].dim && !g_edeMark[stock].move && !g_edeMark[stock].ring && !g_edeMark[stock + 1].ring && NewKept() && !g_edeSt.dirty); T(EdeNote(stock, s, sizeof s) && strstr(s, "pack in use")); g_edeSt.sel = stock, g_edeSt.st = EDE_CHOSEN; Tick(1); g_mhSay[0] = 0; KeyTap(0xCD); T(Said("pack in use") && !g_edeChanges.n && NewKept());
     for (k = 0; k < g_edeRows; ++k) T(g_edeRow[k].id != EDP_ID_AWAY && g_edeRow[k].id != EDP_ID_KIND); g_edeSt.sel = -1, g_edeSt.st = EDE_LOOK; i = AddOne(NTH_ENEMY); T(i == stock && EdnSlotOf(&g_edeThing[i]) == 2 && g_edeN == stock + 3); KeyTap(0x1C); k = g_plays; EdePlay(); T(g_plays == k + 1 && !g_playWhole && g_playNew.n == 1 && Has2(&g_playNew, NTH_ENEMY, 2)); Tick(10); OpenEd2(); T(g_edeN == stock + 3);
     // ... a slot both have: the list's own is shown, once
-    a[0] = 700, a[1] = a[2] = 0; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &k) == EDC_OK && k == 1); EdeDone(); T(g_edeN == stock + 3 && g_edeMark[stock].fresh == 1); EdeSave(); T(!g_edeOther.n && g_edeN == stock + 2 && g_edeId != 5); Leave(); T(NewKept());
+    a[0] = 700, a[1] = a[2] = 0; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &k) == EDC_OK && k == 1); EdeDone(); T(g_edeN == stock + 3 && g_edeMark[stock].fresh == 1); SaveIt(); T(!g_edeOther.n && g_edeN == stock + 2 && g_edeId != 5); Leave(); T(NewKept());
     // ... a pack with many things elsewhere: this room's are all shown
     memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 21; for (k = 0; k < 21; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k < 8 ? 1 : k < 16 ? 2 : k < 20 ? 3 : 4, g_nt.t[k].slot = 1 + k % 8, g_nt.t[k].type = 10; g_cuActive[0] = 0, g_edePack[0] = 0; Room(); OpenEd2(); T(g_edeN == stock + 1 && g_edeMark[stock].fresh == 2); MfCloseSoon(), Tick(10); NoMaker();
     // sixteen of them, in every shape of the picture and under every special filter: all of the drawing fits; the sign, the plus and the ring are there
@@ -555,6 +616,73 @@ static void NewThings(void)
         for (k = g_edeStock; k < g_edeN; ++k) g_edeMark[k].ring = 0; Tick(1); T(g_lastN < with - 16 * EDE_RING * 3); i = g_lastN; for (k = g_edeStock; k < g_edeN; ++k) g_edeMark[k].fresh = 0; Tick(1); T(g_lastN <= i - 16 * 12); VkTap('N'); T(g_edeSt.st == EDE_LIST && g_lostN == 0 + g_lostN); MfCloseSoon(), Tick(10); g_vis = HBT_STOCK, g_w = 1280, g_h = 720; }
     NoMaker(), Unread(), g_cuActive[0] = 0; system("rmdir /s /q out\\edpacks");
 }
+// ================================================================ v3.114.0 A1: the ring and the names, in the made-up room
+static void RingAt(float a, float *x, float *y) { float p[3], w[3]; Viewport8 vp; memset(&vp, 0, sizeof vp); vp.w = (DWORD)g_w, vp.h = (DWORD)g_h; EdePlace(g_edeSt.sel, p); EdeRingAt(p, g_edeRingR, a, w); if (!SpProject(w, &vp, x, y, NULL)) *x = *y = -1; }
+static void Rings(void)
+{
+    float x, y, t0, sum = 0; int i, k, d;
+    if (g_dog < 0) return;
+    // chosen: a ring round its foot; the pointer lights it; dragged a quarter round: turned as much, one step; its body too; undone in one
+    NewRoom(); T(!g_edeRingOn); g_edeSt.sel = g_dog, g_edeSt.st = EDE_CHOSEN; EdeFresh(), Tick(2); T(g_edeRingOn && g_edeRingPx >= EDE_RING_LEAST - 0.01f); t0 = EdeTurnOf(g_dog); k = g_edeChanges.nSteps;
+    RingAt(2.6f, &x, &y); At(5, 5), Tick(2); T(!g_edeRingLit); T(!EdeOnRing(g_mhIn.mx, g_mhIn.my, -1, -1, 1)); At(x, y), Tick(2); T(g_edeRingLit && EdeOnRing(g_mhIn.mx, g_mhIn.my, -1, -1, 1)); T(!EdeOnRing(g_mhIn.mx, g_mhIn.my, -1, g_dog, 1) && !EdeOnRing(g_mhIn.mx, g_mhIn.my, -2, -1, 1));
+    g_mlNow = 1, Tick(2); T(g_edeSt.st == EDE_HELD && g_edeSt.ring && g_edeSt.sel == g_dog && EdeTurnOf(g_dog) == t0); for (i = 1; i <= 15; ++i) RingAt(2.6f + 0.1f * i, &x, &y), At(x, y), Tick(1); T(NR(EdeWrap(EdeTurnOf(g_dog) - t0), 1.5, 0.05)); T(!BodyKept()); { char h[256]; EdeHelp(h, sizeof h); T(strstr(h, "15 degrees")); }
+    g_mlNow = 0, Tick(2); T(g_edeSt.st == EDE_CHOSEN && g_edeChanges.nSteps == k + 1 && g_edeSt.dirty); T(EdcUndo(&g_edeChanges)); EdeDone(); T(EdeTurnOf(g_dog) == t0 && BodyKept() && !g_edeSt.dirty);
+    // Ctrl: whole steps of 15 degrees; the right button and Esc: the turn it had, and no step
+    for (d = 0; d < 3; ++d) { Tick(1); RingAt(2.6f, &x, &y), At(x, y), Tick(2), g_mlNow = 1, Tick(2); if (!d) Key(0x1D, 1); for (i = 1; i <= 9; ++i) RingAt(2.6f + 0.1f * i, &x, &y), At(x, y), Tick(1); if (!d) { sum = EdeTurnOf(g_dog) / EDE_SNAP; T(NR(sum, floorf(sum + 0.5f), 1e-3) && fabsf(EdeWrap(EdeTurnOf(g_dog) - t0)) > 0.7f); Key(0x1D, 0); KeyTap(1); }
+        else if (d == 1) MH_MOUSE[10] = 1, Tick(1), MH_MOUSE[10] = 0; else g_front = 0, Tick(2), g_front = 1; T(g_edeSt.st == EDE_CHOSEN && EdeTurnOf(g_dog) == t0 && g_edeChanges.nSteps == k && !g_edeSt.dirty && BodyKept()); g_mlNow = 0, Tick(2); T(g_edeSt.sel == g_dog); }
+    // in the hand it is lit too, by the mouse and by the controller
+    Leave(); NewRoom(); HoldDog(); T(g_edeRingLit); g_mlNow = 0, Tick(2); At(5, 5), Tick(2); T(!g_edeRingLit); Pad(2, 1), Tick(1), Pad(2, 0), Tick(2); T(g_edeSt.st == EDE_HELD && g_edeSt.byPad && g_edeRingLit); Pad(1, 1), Tick(1), Pad(1, 0), Tick(2); T(!g_edeRingLit); Leave(); NewRoom(); g_edeSt.sel = g_dog, g_edeSt.st = EDE_CHOSEN; EdeFresh(), Tick(2); k = g_edeChanges.nSteps;
+    // a click on the ring that goes nowhere changes nothing
+    RingAt(2.6f, &x, &y), At(x, y), Tick(2), g_mlNow = 1, Tick(2), g_mlNow = 0, Tick(2); T(g_edeSt.st == EDE_CHOSEN && g_edeChanges.nSteps == k && !g_edeSt.dirty);
+    // what cannot be turned has none; nor what is taken away; keys and controller turn as before
+    for (i = 0; i < g_edeN; ++i) { g_edeSt.sel = i, g_edeSt.st = EDE_CHOSEN; Tick(1); T(!g_edeRingOn || (g_edeThing[i].why[ED_CH_TURN] == ED_OK && (g_edeThing[i].flags & ED_F_PLACED))); } g_edeSt.sel = g_dog; EdeFresh(), Tick(1); T(g_edeRingOn); { const int w0 = g_edeThing[g_dog].why[ED_CH_TURN]; g_edeThing[g_dog].why[ED_CH_TURN] = ED_W_PACK; Tick(1); T(!g_edeRingOn && !EdeOnRing(x, y, -1, -1, 1)); g_edeThing[g_dog].why[ED_CH_TURN] = w0; }
+    // a new thing: whole degrees, and the slow drag loses nothing
+    Leave(); NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); T(g_edeSt.sel == i); Tick(1); T(g_edeRingOn); t0 = EdeTurnOf(i); k = g_edeChanges.nSteps; RingAt(2.6f, &x, &y), At(x, y), Tick(2), g_mlNow = 1, Tick(2); T(g_edeSt.ring); for (d = 1; d <= 200; ++d) RingAt(2.6f + 0.004f * d, &x, &y), At(x, y), Tick(1); T(NR(EdeWrap(EdeTurnOf(i) - t0), 0.8, 0.05)); g_mlNow = 0, Tick(2); T(g_edeChanges.nSteps == k + 1 && g_edeRest == 0); Leave();
+    // lit = more is drawn than not lit, in the shape of the text's colour, 16:9 and 4:3, every filter; nothing is lost
+    for (d = 0; d < 14; ++d) { static const float kW[2] = { 640, 3840 }, kH[2] = { 480, 2160 }; static const int kVis[7] = { HBT_STOCK, HBT_THERMAL, HBT_SPIRIT, HBT_NV, HBT_MONO, HBT_IR, HBT_SKETCH }; NewRoom(); g_w = kW[d & 1], g_h = kH[d & 1], g_vis = kVis[d / 2]; g_edeSt.sel = g_dog, g_edeSt.st = EDE_CHOSEN; Tick(2); i = g_lastN; T(g_edeRingOn); { const int w0 = g_edeThing[g_dog].why[ED_CH_TURN]; g_edeThing[g_dog].why[ED_CH_TURN] = ED_W_PACK; Tick(1); T(g_lastN < i - EDE_RING * 3); g_edeThing[g_dog].why[ED_CH_TURN] = w0; }
+        { HstBatch b1; HstLook lk; static HstVtx v[2][4000]; int z; memset(&lk, 0, sizeof lk); { HstPick pk; memset(&pk, 0, sizeof pk); pk.style = HSS_FLAT, pk.opacity = 1; HstLookMake(&lk, &pk, g_vis, 1); } T(HstContrast(lk.text, lk.shadow) > 2.5f || g_vis == HBT_SKETCH); for (z = 0; z < 2; ++z) HstBegin(&b1, v[z], 4000, g_w, g_h), EdeRingDraw(&b1, &lk, g_edeRingPt, g_edeRingOk, 0xE8503C, 1, z); T(memcmp(v[0], v[1], sizeof v[0]) != 0); } Leave(); }
+    NoMaker(); g_w = 1280, g_h = 720, g_vis = HBT_STOCK;
+}
+static char g_ini[4096]; static const char *Ini(const char *pack) { char q[MAX_PATH]; unsigned len; unsigned char *b; snprintf(q, sizeof q, "%s\\%s\\pack.ini", g_cuDir, pack); b = EdwRead(q, 4000, &len); g_ini[0] = 0; if (b) memcpy(g_ini, b, len), g_ini[len] = 0; free(b); return g_ini; }
+static void Turned(float a) { g_edeSt.sel = g_dog; EdeTurnTo(a), EdeDone(); }
+static int Row(int id) { int k; for (k = 0; k < g_edeRows; ++k) if (g_edeRow[k].id == id) return k; return -1; }
+static void Names(void)
+{
+    int k; char q[MAX_PATH]; unsigned id; NthList t; float a[3] = { 100, 0, 100 }, was; EdeOut o, more;
+    if (g_dog < 0) return;
+    system("rmdir /s /q out\\edpacks 2>nul"), CreateDirectoryA("out\\edpacks", NULL), strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks"), g_plcW = g_rW, g_plcN = 0;
+    // the first save asks: the next free name stands there, marked. The Enter that opened it is no answer; letters never move the camera; Esc: nothing is saved, the change stays
+    NewRoom(); Turned(1); T(Row(EDE_R_SAVEAS) < 0); k = g_applies; EdeSave(); T(g_edeSt.st == EDE_NAME && g_typing == 2 && g_edeName.fresh && !strcmp(g_edeName.s, "My Edit 1") && g_applies == k); Key(0x1C, 1); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_edeSt.st == EDE_NAME && g_applies == k); Key(0x1C, 0), Tick(1);
+    was = g_edeCam.pos[2]; Key(0x11, 1); Type("w"); Tick(3); Key(0x11, 0); Tick(1); T(g_edeCam.pos[2] == was && !strcmp(g_edeName.s, "w") && !g_edeName.fresh); Msg(WM_KEYDOWN, VK_BACK); T(!g_edeName.s[0]); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_edeSt.st == EDE_NAME && Said("Type a name first")); Type("a/b?"); T(!strcmp(g_edeName.s, "ab")); T(!EdeTypeMsg(WM_SYSKEYDOWN, VK_F4, 0) && EdeTypeMsg(WM_KEYDOWN, VK_F8, 0) && !EdeTypeMsg(WM_PAINT, 0, 0));
+    id = g_handed; Msg(WM_KEYDOWN, VK_ESCAPE); Key(1, 1); Tick(2); T(g_edeSt.st != EDE_NAME && g_edeOn && g_handed == (int)id + 1 && g_typing == 1 && g_applies == k && g_edeSt.dirty && !g_edePack[0]); Key(1, 0); Tick(2); T(g_edeOn && !EdeTypeMsg(WM_CHAR, 'a', 0));
+    // a name of one's own, with an accent: the folder and pack.ini have it; the next save does not ask; the row for another name is there
+    EdeSave(); Tick(1); Type("Caf"); { WCHAR w = 0xE9; char c = 0; BOOL no = 0; WideCharToMultiByte(CP_ACP, 0, &w, 1, &c, 1, NULL, NULL); (void)no; g_fontNow.ready = 1, g_fontNow.width[0xC9] = 10; if (GetACP() == 1252) { Msg(WM_CHAR, (unsigned char)c); T(!strcmp(g_edeName.s, "Caf\xE9")); g_fontNow.width[0xC9] = 0; Msg(WM_CHAR, (unsigned char)c); T(strlen(g_edeName.s) == 4); } else Type("e"); g_fontNow.ready = 0; }
+    Type(" 2"); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_applies == k + 1 && g_edeSt.st != EDE_NAME && !g_edeSt.dirty && g_typing == 1); if (GetACP() == 1252) { T(!strcmp(g_edePack, "Caf\xC3\xA9 2") && Said("Caf\xE9 2") && strstr(Ini(g_edePack), "name=Caf\xC3\xA9 2")); } T(Row(EDE_R_SAVEAS) == Row(EDE_R_SAVE) + 1); Turned(1.2f); EdeSave(); T(g_applies == k + 2 && g_edeSt.st != EDE_NAME);
+    // somebody else's folder: never written, the window stays open; the controller keeps the proposed name; B: nothing
+    CreateDirectoryA("out\\edpacks\\Theirs", NULL); strcpy_s(q, sizeof q, g_edePack); memset(&o, 0, sizeof o), memset(&more, 0, sizeof more); o.row = Row(EDE_R_SAVEAS); EdeRowDo(&o, 1, &more); Tick(1); T(g_edeSt.st == EDE_NAME && !strcmp(g_edeName.s, "My Edit 1")); Type("theirs"); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_edeSt.st == EDE_NAME && Said("Another pack has this name") && g_applies == k + 2 && !strcmp(q, g_edePack)); RemoveDirectoryA("out\\edpacks\\Theirs");
+    Pad(1, 1); Tick(1); Pad(1, 0); Tick(1); T(g_edeSt.st != EDE_NAME && g_applies == k + 2); EdeSaveNew(); Tick(1); Pad(0, 1); Tick(1); Pad(0, 0); Tick(1); T(g_applies == k + 3 && !strcmp(g_edePack, "My Edit 1") && EdwNameState(g_cuDir, q) == EDW_NAME_OURS); Leave();
+    // the window loses the front, or the menu closes while a name is typed: nothing is saved and the keys are the game's again
+    OpenEd(); Turned(0.5f); EdeSaveNew(); Tick(1); g_front = 0, Tick(2), g_front = 1; T(!g_edeName.on && g_typing == 1 && g_applies == k + 3 && g_edeSt.st != EDE_NAME); EdeSaveNew(); Tick(1); Leave(); T(!g_edeName.on && g_typing == 1 && g_applies == k + 3);
+    // no key messages at all: Enter still answers; none to be had from the start: saved under the proposed name without a question
+    OpenEd(); EdeSaveNew(); Tick(2); Key(0x1C, 1); Tick(8); Key(0x1C, 0); Tick(1); T(!g_edeName.on && g_applies == k + 4 && !strcmp(g_edePack, "My Edit 2")); g_ready = 0; EdeSaveNew(); g_ready = 1; T(!g_edeName.on && g_applies == k + 5 && !strcmp(g_edePack, "My Edit 3")); Leave();
+    // a pack of the editor's own has the name: asked; "Another name": what was typed stands there; "Add to it": both are in it, where both changed one thing this list counts
+    Unread(), g_cuActive[0] = 0, g_edePack[0] = 0; NewRoom(); MoveDog(); T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &k) == EDC_OK && k == 1); T(EdnAdd(&g_edeChanges, 2, 5, NTH_ITEM, EDN_DEF_ITEM, a, 0, NULL, NULL, &k) == EDC_OK); EdeDone(); g_edeSt.st = EDE_LOOK; EdeSave(); Tick(1); Type("Both"); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(!strcmp(g_edePack, "Both")); id = g_edeId; EdePlace(g_dog, a); was = a[0]; Leave();
+    Unread(), g_cuActive[0] = 0, g_edePack[0] = 0; NewRoom(); Turned(1); a[0] = 500, a[1] = 0, a[2] = 300; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_WHAT_OF(10, 1), a, 0, NULL, NULL, &k) == EDC_OK && k == 1); EdeDone(); NthMarkPut(g_ntBits, NTH_BLOCK_BYTES, id), NthBitSet(g_ntBits, NTH_BLOCK_BYTES, NTH_ENEMY, 2, 4, 2);
+    k = g_applies; EdeSave(); Tick(1); Type("both"); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_edeSt.st == EDE_OURS && g_applies == k); Tick(1); KeyTap(0xD0); KeyTap(0x1C); T(g_edeSt.st == EDE_NAME && !strcmp(g_edeName.s, "both") && !g_edeName.fresh); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_edeSt.st == EDE_OURS); Tick(1); KeyTap(1); T(g_edeOn && g_edeSt.st != EDE_OURS && g_applies == k); EdeSave(); Tick(1); Type("both"); Msg(WM_KEYDOWN, VK_RETURN); Tick(2); KeyTap(0x1C);
+    T(g_applies == k + 1 && !strcmp(g_edePack, "Both") && !strcmp(g_cuActive, "Both") && g_edeId == id && !g_edeSt.dirty); EdePlace(g_dog, a); T(a[0] == was && NR(EdeTurnOf(g_dog), 1, 1e-4)); T(EdwThings(g_cuDir, "Both", &t) && t.n == 3 && t.id == id && Has2(&t, NTH_ENEMY, 1) && Has2(&t, NTH_ENEMY, 3) && !Has2(&t, NTH_ENEMY, 2)); T(t.t[Has2(&t, NTH_ENEMY, 3) - 1].look == 1 && t.t[Has2(&t, NTH_ENEMY, 1) - 1].look == 0); T(ReadPack() == 4); Leave();
+    // ... both moved the dog: the place is this list's as a whole; the same thing twice is there once; the typed name is the pack that is open: saved, no question
+    Unread(), g_cuActive[0] = 0, g_edePack[0] = 0; NewRoom(); a[0] = g_edeThing[g_dog].place[0], a[1] = g_edeThing[g_dog].place[1], a[2] = g_edeThing[g_dog].place[2] + 40; g_edeSt.sel = g_dog; T(EdcMove(&g_edeChanges, EdeRd, NULL, 2, 4, 0, &g_edeThing[g_dog], a, 0) == EDC_OK); { int s1; NthThing one = t.t[Has2(&t, NTH_ENEMY, 1) - 1]; float p1[3]; p1[0] = (float)one.x, p1[1] = (float)one.y, p1[2] = (float)one.z; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, p1, 0, NULL, NULL, &s1) == EDC_OK && s1 == 1); } EdeDone();
+    strcpy_s(g_edeTo, sizeof g_edeTo, "Both"); g_edeSt.back = EDE_LOOK; EdeAddTo(); EdePlace(g_dog, a); T(a[0] == g_edeThing[g_dog].place[0] && a[2] == g_edeThing[g_dog].place[2] + 40 && NR(EdeTurnOf(g_dog), 1, 1e-4)); T(EdwThings(g_cuDir, "Both", &t) && t.n == 3); k = g_applies; Turned(2); EdeSaveNew(); Tick(1); Type("BOTH"); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); T(g_applies == k + 1 && g_edeSt.st != EDE_OURS && !strcmp(g_edePack, "Both")); Leave();
+    // ... changed by hand: nothing is added, nothing is lost
+    { FILE *f; unsigned s1; snprintf(q, sizeof q, "%s\\Both\\places\\1 places.patch.txt", g_cuDir), f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); s1 = FileSum("Both\\places\\1 places.patch.txt"); Unread(), g_cuActive[0] = 0, g_edePack[0] = 0; NewRoom(); Turned(0.3f); k = g_applies; strcpy_s(g_edeTo, sizeof g_edeTo, "Both"); g_edeSt.back = EDE_LOOK; EdeAddTo(); T(g_applies == k && g_edeChanges.n == 1 && g_edeSt.dirty && !g_edePack[0] && s1 == FileSum("Both\\places\\1 places.patch.txt") && Said("by hand")); Leave(); }
+    // ... no room for the eighth and ninth: it says so, nothing is written
+    Unread(), g_cuActive[0] = 0, g_edePack[0] = 0; NoMaker(); for (id = 0; id < 2; ++id) { int s1; NewRoom(); for (k = 0; k < 5; ++k) a[0] = 100.0f * k + id, a[1] = 0, a[2] = 0, TX(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &s1) == EDC_OK); EdeDone(); if (!id) { EdeSave(); Tick(1); Type("Full"); Msg(WM_KEYDOWN, VK_RETURN); Tick(1); Leave(), g_cuActive[0] = 0, g_edePack[0] = 0; } } k = g_applies; strcpy_s(g_edeTo, sizeof g_edeTo, "Full"); g_edeSt.back = EDE_LOOK; EdeAddTo(); T(g_applies == k && Said("8 new enemies") && g_edeMine.n == 5); T(EdwThings(g_cuDir, "Full", &t) && t.n == 5);
+    // the windows are drawn, whole, in both shapes of the picture
+    for (k = 0; k < 4; ++k) { g_w = k & 1 ? 3840.0f : 640.0f, g_h = k & 1 ? 2160.0f : 480.0f; EdeNameAsk(k & 2 ? "Name" : ""); Tick(1); { EdeGeo g; T(EdeGeoNow(&g) && g.shown == EDE_NAME_N && g.win.x >= 0 && g.win.x + g.win.w <= g_w); } T(g_lastN > 100); g_edeSt.st = EDE_OURS; Tick(1); T(g_lastN > 100); g_edeSt.st = EDE_LOOK, EdeTypeStop(); }
+    g_w = 1280, g_h = 720; Leave(); NoMaker(), Unread(), g_cuActive[0] = 0, g_edePack[0] = 0; system("rmdir /s /q out\\edpacks");
+}
+static int has2(const char *s) { for (; s[0] && s[1]; ++s) if (isalpha((unsigned char)s[0]) && isalpha((unsigned char)s[1])) return 1; return 0; }
+#include "editor_words_part.h"
 static LONG WINAPI Crash(EXCEPTION_POINTERS *e)
 {
     printf("FAIL: a crash, code %08lX at %p (%p), after %d checks\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void *)e->ExceptionRecord->ExceptionInformation[1], n);
@@ -567,10 +695,13 @@ int main(int argc, char **argv)
     const int r = (setvbuf(stdout, NULL, _IONBF, 0), menu_host_main());
     if (r == 2) return 2;  // (the block does not lie where the game's numbers are)
     printf("the menu's own checks with the editor in: %d, %d failed\n", n, bad), n0 = n;
-    PureState(), PureCamera(), PureRest(), printf("pure: %d\n", n - n0), n0 = n;
+    PureState(), PureCamera(), PureRest(), PureRing(), printf("pure: %d\n", n - n0), n0 = n;
     Host(argc > 1 ? argv[1] : "sh4.exe"), printf("host: %d\n", n - n0), n0 = n;
     Packs(), printf("packs: %d\n", n - n0), n0 = n;
-    NewThings(), printf("new things: %d\n", n - n0);
+    NewThings(), printf("new things: %d\n", n - n0), n0 = n;
+    Rings(), printf("ring: %d\n", n - n0), n0 = n;
+    Names(), printf("names: %d\n", n - n0), n0 = n;
+    Words(), printf("words checks: %d\n", n - n0);
     printf("editor_test: %d checks, %d failed%s\n", n, bad, r ? " (menu_host_test said no)" : "");
     return bad || r ? 1 : 0;
 }

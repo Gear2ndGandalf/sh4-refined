@@ -99,3 +99,5 @@ retired TEXT_NOTHING_COPIED_YET v3.106.0: its row, page or line is gone (the Cha
 retired TEXT_SAME_ENEMY_NOTHING_TO_PASTE v3.106.0: its row, page or line is gone (the Chances pages rebuilt: no Fine Tune and Item Rarity page, no copy and paste, no group rows, one kind of chart)
 retired TEXT_NO_FAMILY v3.106.0: its row, page or line is gone (the Chances pages rebuilt: no Fine Tune and Item Rarity page, no copy and paste, no group rows, one kind of chart)
 retired TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH v3.113.0: the help line names N: new now (a new key)
+retired TEXT_ROOM_302_CANNOT_BE_EDITED_YET v3.114.0 B1: the editor opens in Room 302 now; its doors and the way through a hole have their own sentences
+retired TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T v3.114.0 A1: the line names the ring now

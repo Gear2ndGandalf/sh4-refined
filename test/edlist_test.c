@@ -167,20 +167,47 @@ static void Stock(void)
 #define PIN_ITEM_NUMBER 4     // pickups of an item items_table.inc has no name for
 // every reason counted over all things and doors: a refusal rule taken out moves a number here
 static const int kPinWhy[ED_CH_N][ED_W_N] = {
-    [ED_CH_MOVE]  = { [ED_OK] = 862, [ED_W_R302] = 384, [ED_W_STORY] = 809, [ED_W_LATER] = 1045, [ED_W_NOPLACE] = 21, [ED_W_DOORSTILL] = 336,
-                      [ED_W_GHOST] = 79, [ED_W_SPECIAL] = 91, [ED_W_PUMOVE] = 103, [ED_W_SWORD] = 4, [ED_W_USED] = 64 },
-    [ED_CH_TURN]  = { [ED_OK] = 810, [ED_W_R302] = 384, [ED_W_STORY] = 809, [ED_W_LATER] = 1045, [ED_W_NOTURN] = 73, [ED_W_DOORSTILL] = 336,
-                      [ED_W_GHOST] = 79, [ED_W_SPECIAL] = 91, [ED_W_PUMOVE] = 103, [ED_W_SWORD] = 4, [ED_W_USED] = 64 },
-    [ED_CH_AWAY]  = { [ED_OK] = 496, [ED_W_R302] = 384, [ED_W_ONLYMONSTER] = 2632, [ED_W_GHOST] = 79, [ED_W_SPECIAL] = 91, [ED_W_WAITS] = 116 },
-    [ED_CH_ITEM]  = { [ED_OK] = 115, [ED_W_R302] = 384, [ED_W_ONLYPICKUP] = 3192, [ED_W_OWNSPOT] = 103, [ED_W_SWORD] = 4 },
-    [ED_CH_LOCK]  = { [ED_OK] = 88, [ED_W_R302] = 384, [ED_W_ONLYDOOR] = 3078, [ED_W_NOROOM] = 62, [ED_W_NOLOCK] = 152, [ED_W_SHUT] = 34 },
-    [ED_CH_OPEN]  = { [ED_OK] = 38, [ED_W_R302] = 384, [ED_W_ONLYDOOR] = 3078, [ED_W_NOROOM] = 62, [ED_W_NOLOCK] = 152, [ED_W_NEVER] = 34, [ED_W_SWAPLOCK] = 50 },
+    [ED_CH_MOVE] = { [ED_OK] = 880, [ED_W_STORY] = 941, [ED_W_LATER] = 1223, [ED_W_NOPLACE] = 37, [ED_W_DOORSTILL] = 340, [ED_W_GHOST] = 79, [ED_W_SPECIAL] = 91, [ED_W_OWNSPOT] = 20, [ED_W_PUMOVE] = 116, [ED_W_SWORD] = 4, [ED_W_USED] = 67 },
+    [ED_CH_TURN] = { [ED_OK] = 828, [ED_W_STORY] = 941, [ED_W_LATER] = 1223, [ED_W_NOTURN] = 89, [ED_W_DOORSTILL] = 340, [ED_W_GHOST] = 79, [ED_W_SPECIAL] = 91, [ED_W_OWNSPOT] = 20, [ED_W_PUMOVE] = 116, [ED_W_SWORD] = 4, [ED_W_USED] = 67 },
+    [ED_CH_AWAY] = { [ED_OK] = 496, [ED_W_ONLYMONSTER] = 3016, [ED_W_GHOST] = 79, [ED_W_SPECIAL] = 91, [ED_W_WAITS] = 116 },
+    [ED_CH_ITEM] = { [ED_OK] = 133, [ED_W_ONLYPICKUP] = 3525, [ED_W_OWNSPOT] = 136, [ED_W_SWORD] = 4 },
+    [ED_CH_LOCK] = { [ED_OK] = 88, [ED_W_R302] = 4, [ED_W_ONLYDOOR] = 3458, [ED_W_NOROOM] = 62, [ED_W_NOLOCK] = 152, [ED_W_SHUT] = 34 },
+    [ED_CH_OPEN] = { [ED_OK] = 38, [ED_W_R302] = 4, [ED_W_ONLYDOOR] = 3458, [ED_W_NOROOM] = 62, [ED_W_NOLOCK] = 152, [ED_W_NEVER] = 34, [ED_W_SWAPLOCK] = 50 },
 };
 static void Pins(void)
 {
     int k, i;
     for (k = 0; k < ED_CH_N; ++k)
         for (i = 0; i < ED_W_N; ++i) CHECK(g_hist[k][i] == kPinWhy[k][i], "change %d reason %d: %d, expected %d", k, i, g_hist[k][i], kPinWhy[k][i]);
+}
+// v3.114.0 B1: Room 302: nine pickups a half may change (3 of the help, 6 of the pistol mode); all else stays, with its own reason
+static void Flat302(void)
+{
+    int half, room, i, k;
+    for (half = 0; half < 2; ++half) {
+        int help = 0, pistol = 0, fridge = 0, doors = 0;
+        for (room = 1; room <= 5; ++room) {
+            const int n = List(1, room, half, NULL);
+            CHECK(n > 0, "302 room %d half %d", room, half);
+            for (i = 0; i < n; ++i) {
+                const EdThing *t = &g_list[i];
+                const int mine = t->flags & (ED_F_HELP | ED_F_PISTOL);
+                help += !!(t->flags & ED_F_HELP), pistol += !!(t->flags & ED_F_PISTOL);
+                CHECK(!(t->flags & ED_F_HELP) || room == 1, "help lies in the living room"); CHECK(!(t->flags & ED_F_PISTOL) || (room == 4 && t->item == 1), "bullets lie in the laundry room");
+                for (k = 0; k < ED_CH_N; ++k)
+                    CHECK((t->why[k] == ED_OK) == (mine && (k == ED_CH_MOVE || k == ED_CH_TURN || k == ED_CH_ITEM)), "302 half %d room %d #%d (%s): change %d gives %d", half, room, i, t->name, k, t->why[k]);
+                if (t->kind == ED_K_PICKUP && t->item == 9 && !mine) { ++fridge; CHECK(t->why[ED_CH_MOVE] == ED_W_OWNSPOT && t->why[ED_CH_TURN] == ED_W_OWNSPOT, "a drink in the fridge: %d", t->why[ED_CH_MOVE]); }
+                if (t->kind == ED_K_PICKUP && t->item == 0x10) CHECK(t->why[ED_CH_MOVE] == ED_W_PUMOVE, "the pistol");
+                if (t->kind == ED_K_DOOR) { ++doors; CHECK(t->why[ED_CH_LOCK] == ED_W_R302 && t->why[ED_CH_OPEN] == ED_W_R302, "its doors"); }
+            }
+        }
+        CHECK(help == 3 && pistol == 6 && fridge == 10 && doors == 8, "302 half %d: help %d pistol %d fridge %d doors %d", half, help, pistol, fridge, doors);
+    }
+    for (room = 1; room <= 11; ++room) {  // the way through a hole: nothing
+        const int n = List(10, room, 0, NULL);
+        for (i = 0; i < n; ++i)
+            for (k = 0; k < ED_CH_N; ++k) CHECK(g_list[i].why[k] != ED_OK, "10:%d #%d", room, i);
+    }
 }
 static void Texts(void)
 {
@@ -520,7 +547,7 @@ int main(int argc, char **argv)
         return printf("%d entries, err %d\n", n, err), 0;
     }
     Stock();
-    Pins();
+    Pins(), Flat302();
     Numbers();
     Names();
     MadeUp();

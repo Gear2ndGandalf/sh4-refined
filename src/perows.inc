@@ -22,7 +22,7 @@ static int PwFault(const char *what, DWORD code)
     if (!g_prwDead) {
         g_prwDead = 1, ++g_prwGen;
         InterlockedExchange(&SH4R_Rows.takes, 0);
-        LogAnomaly("eileen's settings", "Playable Eileen's %s faulted (code %08lX): her own menu shows them again for this session", what, code);
+        LogAnomaly("eileen's settings", "Playable Eileen's %s faulted (code %08lX): her own menu shows them again for this session (from v1.58.0 on: only her ini)", what, code);
     }
     return EXCEPTION_EXECUTE_HANDLER;
 }
@@ -86,7 +86,7 @@ static void PwLook(void)                        // looks for her table (at most 
     if (g_prwHave || g_prwT->ready != 1) return;
     bad = PwRead(g_prwT, &id);
     g_prwHave = bad ? -1 : 1, ++g_prwGen;
-    if (bad) Log("eileen's settings: Playable Eileen's table is not used (%s, row %lu): her own menu shows them", bad, id);
+    if (bad) Log("eileen's settings: Playable Eileen's table is not used (%s, row %lu): her own menu shows them (from v1.58.0 on: only her ini)", bad, id);
 }
 static const char *PwNo(void)                   // NULL = we show her rows now. Every fact is read anew
 {
@@ -210,7 +210,7 @@ static void PrwTick(void)
         InterlockedExchange(&SH4R_Rows.takes, !no);
         ++g_prwGen;
         if (!no && !s_said++) Log("eileen's settings: Playable Eileen's table (version %lu, %d rows) is shown in SH4 Refined's menus", g_prwT->version, g_prwN);
-        else if (LogQuota(&s_q, 20)) Log("eileen's settings: %s%s", no ? "Playable Eileen's own menu shows them: " : "shown in SH4 Refined's menus again", no ? no : "");
+        else if (LogQuota(&s_q, 20)) Log("eileen's settings: %s%s", no ? "Playable Eileen's own menu shows them (from v1.58.0 on: only her ini): " : "shown in SH4 Refined's menus again", no ? no : "");
     }
     if (no) return;
     if (g_prwT->changed != s_changed) s_changed = g_prwT->changed, ++g_prwGen;

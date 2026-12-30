@@ -2352,7 +2352,7 @@ TEXT_ON_THE_WAY =
 TEXT_EVERYBODY_FALLS = 
 # Cheats (notice, best up to 52): Nobody here to defeat
 TEXT_NOBODY_HERE_TO_DEFEAT = 
-# Options (notice, best up to 52): Not right now
+# Editor in the game (notice, best up to 52): Not right now
 WORD_NOT_RIGHT_NOW = 
 # Cheats (notice, best up to 52): No copy of the save was made
 TEXT_NO_COPY_OF_THE_SAVE_WAS_MADE = 
@@ -3507,195 +3507,191 @@ TEXT_HENRY_S_FILE_IS_MISSING =
 TEXT_SHE_IS_IN_THE_ENDINGS_IN_PLACE_OF_HENRY = 
 # Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Companion Eileen
 TEXT_NEEDS_COMPANION_EILEEN = 
-# Options (notice, best up to 52): Room 302 cannot be edited yet
-TEXT_ROOM_302_CANNOT_BE_EDITED_YET = 
-# Options (notice, best up to 52): Needs the moving picture behind the menu
+# Editor in the game (notice, best up to 52): Needs the moving picture behind the menu
 TEXT_NEEDS_THE_MOVING_PICTURE_BEHIND_THE_MENU = 
-# Options (notice, best up to 52): Not while the game holds the camera
+# Editor in the game (notice, best up to 52): Not while the game holds the camera
 TEXT_NOT_WHILE_THE_GAME_HOLDS_THE_CAMERA = 
-# Options (notice, best up to 52): Close the message first
+# Editor in the game (notice, best up to 52): Close the message first
 TEXT_CLOSE_THE_MESSAGE_FIRST = 
-# Options (notice, best up to 52): The things in this room cannot be read
+# Editor in the game (notice, best up to 52): The things in this room cannot be read
 TEXT_THE_THINGS_IN_THIS_ROOM_CANNOT_BE_READ = 
-# Options (notice, best up to 52): The editor had to close
+# Editor in the game (notice, best up to 52): The editor had to close
 TEXT_THE_EDITOR_HAD_TO_CLOSE = 
-# Options (notice, best up to 52): The game's world ends there
+# Editor in the game (notice, best up to 52): The game's world ends there
 TEXT_THE_GAME_S_WORLD_ENDS_THERE = 
-# Options (notice, best up to 52): There is no floor here
+# Editor in the game (notice, best up to 52): There is no floor here
 TEXT_THERE_IS_NO_FLOOR_HERE = 
-# Options (notice, best up to 52): There is a wall in the way
+# Editor in the game (notice, best up to 52): There is a wall in the way
 TEXT_THERE_IS_A_WALL_IN_THE_WAY = 
-# Options (notice, best up to 52): Nothing to undo
+# Editor in the game (notice, best up to 52): Nothing to undo
 TEXT_NOTHING_TO_UNDO = 
-# Options (notice, best up to 52): Nothing to do again
+# Editor in the game (notice, best up to 52): Nothing to do again
 TEXT_NOTHING_TO_DO_AGAIN = 
-# Options (notice, best up to 52): Nothing was changed here
+# Editor in the game (notice, best up to 52): Nothing was changed here
 TEXT_NOTHING_WAS_CHANGED_HERE = 
-# Options (notice, best up to 52): Keep these changes?
+# Editor in the game (notice, best up to 52): Keep these changes?
 TEXT_KEEP_THESE_CHANGES = 
-# Options (notice, best up to 52): Keep them
+# Editor in the game (notice, best up to 52): Keep them
 TEXT_KEEP_THEM = 
-# Options (notice, best up to 52): Throw them away
+# Editor in the game (notice, best up to 52): Throw them away
 TEXT_THROW_THEM_AWAY = 
-# Options (notice, best up to 52): Go on editing
+# Editor in the game (notice, best up to 52): Go on editing
 TEXT_GO_ON_EDITING = 
-# Options (notice, best up to 52): Things in this room
+# Editor in the game (notice, best up to 52): Things in this room
 TEXT_THINGS_IN_THIS_ROOM = 
-# Options (notice, best up to 52): Nothing here can be edited
+# Editor in the game (notice, best up to 52): Nothing here can be edited
 TEXT_NOTHING_HERE_CAN_BE_EDITED = 
-# Options (notice, best up to 52): Pickups
+# Editor in the game (notice, best up to 52): Pickups
 TEXT_PICKUPS = 
-# Options (notice, best up to 52): Doors
+# Editor in the game (notice, best up to 52): Doors
 TEXT_DOORS = 
-# Options (notice, best up to 52): Other
+# Editor in the game (notice, best up to 52): Other
 TEXT_OTHER = 
-# Options (notice, best up to 52): Play it
+# Editor in the game (notice, best up to 52): Play it
 TEXT_PLAY_IT = 
-# Options (notice, best up to 52): Save as a pack
+# Editor in the game (notice, best up to 52): Save as a pack
 TEXT_SAVE_AS_A_PACK = 
-# Options (notice, best up to 52): This room back to the original
+# Editor in the game (notice, best up to 52): This room back to the original
 TEXT_THIS_ROOM_BACK_TO_THE_ORIGINAL = 
-# Options (notice, best up to 52): Leave the editor
+# Editor in the game (notice, best up to 52): Leave the editor
 TEXT_LEAVE_THE_EDITOR = 
-# Options (notice, best up to 52): Nothing chosen
+# Editor in the game (notice, best up to 52): Nothing chosen
 TEXT_NOTHING_CHOSEN = 
-# Options (notice, best up to 52): changed
+# Editor in the game (notice, best up to 52): changed
 TEXT_CHANGED = 
-# Options (notice, best up to 52): This one
+# Editor in the game (notice, best up to 52): This one
 TEXT_THIS_ONE = 
-# Options (notice, best up to 52): All of its kind
+# Editor in the game (notice, best up to 52): All of its kind
 TEXT_ALL_OF_ITS_KIND = 
-# Options (notice, best up to 52): Speed
+# Editor in the game (notice, best up to 52): Speed
 TEXT_SPEED = 
-# Options (notice, best up to 52): Light
+# Editor in the game (notice, best up to 52): Light
 TEXT_LIGHT = 
-# Options (notice, best up to 52): There is nothing to save yet
+# Editor in the game (notice, best up to 52): There is nothing to save yet
 TEXT_THERE_IS_NOTHING_TO_SAVE_YET = 
-# Options (notice, best up to 52): Saved: the pack "%s" is in use from the next room on
+# Editor in the game (notice, best up to 52): Saved: the pack "%s" is in use from the next room on
 TEXT_SAVED_THE_PACK_S_IS_IN_USE_FROM_THE_NEXT_ROOM_ON = 
-# Options (notice, best up to 52): Saved as "%s", which is in use now. "%s" is off
+# Editor in the game (notice, best up to 52): Saved as "%s", which is in use now. "%s" is off
 TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF = 
-# Options (notice, best up to 53): Saved: the pack "%s". Your own files are switched off
+# Editor in the game (notice, best up to 53): Saved: the pack "%s". Your own files are switched off
 TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF = 
-# Options (notice, best up to 52): There is no folder to save packs in
+# Editor in the game (notice, best up to 52): There is no folder to save packs in
 TEXT_THERE_IS_NO_FOLDER_TO_SAVE_PACKS_IN = 
-# Options (notice, best up to 52): This cannot be done now
+# Editor in the game (notice, best up to 52): This cannot be done now
 TEXT_THIS_CANNOT_BE_DONE_NOW = 
-# Options (notice, best up to 106): Drag or arrow keys: move   Page Up / Down: height   R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
-TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T = 
-# Options (notice, best up to 70): Drag it along the floor   Let go: put down   Esc: back to where it was
+# Editor in the game (notice, best up to 70): Drag it along the floor   Let go: put down   Esc: back to where it was
 TEXT_DRAG_IT_ALONG_THE_FLOOR_LET_GO_PUT_DOWN_ESC_BACK = 
-# Options (notice, best up to 52): Up / Down   Enter: fly there   Esc: back
+# Editor in the game (notice, best up to 52): Up / Down   Enter: fly there   Esc: back
 TEXT_UP_DOWN_ENTER_FLY_THERE_ESC_BACK = 
-# Options (notice, best up to 77): Up / Down   Left / Right: change   Enter: do it   Tab: other page   Esc: back
+# Editor in the game (notice, best up to 77): Up / Down   Left / Right: change   Enter: do it   Tab: other page   Esc: back
 TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_ENTER_DO_IT_TAB_OTHER = 
-# Options (notice, best up to 52): Up / Down   Enter
+# Editor in the game (notice, best up to 52): Up / Down   Enter
 TEXT_UP_DOWN_ENTER = 
-# Options (notice, best up to 123): Left stick: fly   Right stick: look   Triggers: down, up   {0}: choose   {2}: light   {3}: list   {4}: play it   {1}: leave
+# Editor in the game (notice, best up to 123): Left stick: fly   Right stick: look   Triggers: down, up   {0}: choose   {2}: light   {3}: list   {4}: play it   {1}: leave
 TEXT_LEFT_STICK_FLY_RIGHT_STICK_LOOK_TRIGGERS_DOWN_UP = 
-# Options (notice, best up to 55): {2}: take hold   D-pad: panel   {3}: list   {1}: let go
+# Editor in the game (notice, best up to 55): {2}: take hold   D-pad: panel   {3}: list   {1}: let go
 TEXT_2_TAKE_HOLD_D_PAD_PANEL_3_LIST_1_LET_GO = 
-# Options (notice, best up to 102): Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: back
+# Editor in the game (notice, best up to 102): Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: back
 TEXT_LEFT_STICK_MOVE_RIGHT_STICK_TURN_TRIGGERS_HEIGHT = 
-# Options (notice, best up to 52): Up / Down   {0}: fly there   {1}: back
+# Editor in the game (notice, best up to 52): Up / Down   {0}: fly there   {1}: back
 TEXT_UP_DOWN_0_FLY_THERE_1_BACK = 
-# Options (notice, best up to 75): Up / Down   Left / Right: change   {0}: do it   {5}: other page   {1}: back
+# Editor in the game (notice, best up to 75): Up / Down   Left / Right: change   {0}: do it   {5}: other page   {1}: back
 TEXT_UP_DOWN_LEFT_RIGHT_CHANGE_0_DO_IT_5_OTHER_PAGE_1 = 
-# Options (notice, best up to 52): Up / Down   {0}: yes   {1}: go on editing
+# Editor in the game (notice, best up to 52): Up / Down   {0}: yes   {1}: go on editing
 TEXT_UP_DOWN_0_YES_1_GO_ON_EDITING = 
-# Options (notice, best up to 52): Your changes are in the game already.
+# Editor in the game (notice, best up to 52): Your changes are in the game already.
 TEXT_YOUR_CHANGES_ARE_IN_THE_GAME_ALREADY = 
-# Options (notice, best up to 52): Not while you play as an enemy.
+# Editor in the game (notice, best up to 52): Not while you play as an enemy.
 TEXT_NOT_WHILE_YOU_PLAY_AS_AN_ENEMY = 
-# Options (notice, best up to 52): Not here, or not at this moment.
+# Editor in the game (notice, best up to 52): Not here, or not at this moment.
 TEXT_NOT_HERE_OR_NOT_AT_THIS_MOMENT = 
-# Options (notice, best up to 52): There is nothing to try yet.
+# Editor in the game (notice, best up to 52): There is nothing to try yet.
 TEXT_THERE_IS_NOTHING_TO_TRY_YET = 
-# Options (notice, best up to 52): Not in this game: a save could not be kept clean.
+# Editor in the game (notice, best up to 52): Not in this game: a save could not be kept clean.
 TEXT_NOT_IN_THIS_GAME_A_SAVE_COULD_NOT_BE_KEPT_CLEAN = 
-# Options (notice, best up to 52): There is not enough memory.
+# Editor in the game (notice, best up to 52): There is not enough memory.
 TEXT_THERE_IS_NOT_ENOUGH_MEMORY = 
-# Options (notice, best up to 52): The game would not take one of these changes.
+# Editor in the game (notice, best up to 52): The game would not take one of these changes.
 TEXT_THE_GAME_WOULD_NOT_TAKE_ONE_OF_THESE_CHANGES = 
-# Options (notice, best up to 52): The changes could not be written.
+# Editor in the game (notice, best up to 52): The changes could not be written.
 TEXT_THE_CHANGES_COULD_NOT_BE_WRITTEN = 
-# Options (notice, best up to 54): Not with this game file: its room lists are different.
+# Editor in the game (notice, best up to 54): Not with this game file: its room lists are different.
 TEXT_NOT_WITH_THIS_GAME_FILE_ITS_ROOM_LISTS_ARE_DIFFE = 
-# Options (notice, best up to 52): Your save could not be copied first.
+# Editor in the game (notice, best up to 52): Your save could not be copied first.
 TEXT_YOUR_SAVE_COULD_NOT_BE_COPIED_FIRST = 
-# Options (notice, best up to 52): This belongs to the story, so it stays
+# Editor in the game (notice, best up to 52): This belongs to the story, so it stays
 TEXT_THIS_BELONGS_TO_THE_STORY_SO_IT_STAYS = 
-# Options (notice, best up to 52): Notes and spots to look at come later
+# Editor in the game (notice, best up to 52): Notes and spots to look at come later
 TEXT_NOTES_AND_SPOTS_TO_LOOK_AT_COME_LATER = 
-# Options (notice, best up to 52): This thing has no place of its own
+# Editor in the game (notice, best up to 52): This thing has no place of its own
 TEXT_THIS_THING_HAS_NO_PLACE_OF_ITS_OWN = 
-# Options (notice, best up to 52): This thing has no direction of its own
+# Editor in the game (notice, best up to 52): This thing has no direction of its own
 TEXT_THIS_THING_HAS_NO_DIRECTION_OF_ITS_OWN = 
-# Options (notice, best up to 52): A door cannot be moved or turned
+# Editor in the game (notice, best up to 52): A door cannot be moved or turned
 TEXT_A_DOOR_CANNOT_BE_MOVED_OR_TURNED = 
-# Options (notice, best up to 52): Only a monster can be taken away
+# Editor in the game (notice, best up to 52): Only a monster can be taken away
 TEXT_ONLY_A_MONSTER_CAN_BE_TAKEN_AWAY = 
-# Options (notice, best up to 52): Only a pickup holds an item
+# Editor in the game (notice, best up to 52): Only a pickup holds an item
 TEXT_ONLY_A_PICKUP_HOLDS_AN_ITEM = 
-# Options (notice, best up to 52): Only a door can be locked or opened
+# Editor in the game (notice, best up to 52): Only a door can be locked or opened
 TEXT_ONLY_A_DOOR_CAN_BE_LOCKED_OR_OPENED = 
-# Options (notice, best up to 52): Ghosts and Walter stay as the game has them
+# Editor in the game (notice, best up to 52): Ghosts and Walter stay as the game has them
 TEXT_GHOSTS_AND_WALTER_STAY_AS_THE_GAME_HAS_THEM = 
-# Options (notice, best up to 52): Only ordinary monsters can be changed so far
+# Editor in the game (notice, best up to 52): Only ordinary monsters can be changed so far
 TEXT_ONLY_ORDINARY_MONSTERS_CAN_BE_CHANGED_SO_FAR = 
-# Options (notice, best up to 52): The story may wait for this one to die
+# Editor in the game (notice, best up to 52): The story may wait for this one to die
 TEXT_THE_STORY_MAY_WAIT_FOR_THIS_ONE_TO_DIE = 
-# Options (notice, best up to 52): This one has no switch for being there
+# Editor in the game (notice, best up to 52): This one has no switch for being there
 TEXT_THIS_ONE_HAS_NO_SWITCH_FOR_BEING_THERE = 
-# Options (notice, best up to 52): This spot has a story of its own, so it stays
+# Editor in the game (notice, best up to 52): This spot has a story of its own, so it stays
 TEXT_THIS_SPOT_HAS_A_STORY_OF_ITS_OWN_SO_IT_STAYS = 
-# Options (notice, best up to 52): Weapons and story items stay where they are
+# Editor in the game (notice, best up to 52): Weapons and story items stay where they are
 TEXT_WEAPONS_AND_STORY_ITEMS_STAY_WHERE_THEY_ARE = 
-# Options (notice, best up to 52): Some need the Sword of Obedience, so it stays
+# Editor in the game (notice, best up to 52): Some need the Sword of Obedience, so it stays
 TEXT_SOME_NEED_THE_SWORD_OF_OBEDIENCE_SO_IT_STAYS = 
-# Options (notice, best up to 52): Only healing items, ammo and charms can change
+# Editor in the game (notice, best up to 52): Only healing items, ammo and charms can change
 TEXT_ONLY_HEALING_ITEMS_AMMO_AND_CHARMS_CAN_CHANGE = 
-# Options (notice, best up to 52): There is no room behind this door
+# Editor in the game (notice, best up to 52): There is no room behind this door
 TEXT_THERE_IS_NO_ROOM_BEHIND_THIS_DOOR = 
-# Options (notice, best up to 52): This door has no lock to change yet
+# Editor in the game (notice, best up to 52): This door has no lock to change yet
 TEXT_THIS_DOOR_HAS_NO_LOCK_TO_CHANGE_YET = 
-# Options (notice, best up to 52): The game never lets this door open
+# Editor in the game (notice, best up to 52): The game never lets this door open
 TEXT_THE_GAME_NEVER_LETS_THIS_DOOR_OPEN = 
-# Options (notice, best up to 52): This door is locked for good already
+# Editor in the game (notice, best up to 52): This door is locked for good already
 TEXT_THIS_DOOR_IS_LOCKED_FOR_GOOD_ALREADY = 
-# Options (notice, best up to 52): The story swaps this door, it can only be locked
+# Editor in the game (notice, best up to 52): The story swaps this door, it can only be locked
 TEXT_THE_STORY_SWAPS_THIS_DOOR_IT_CAN_ONLY_BE_LOCKED = 
-# Options (notice, best up to 52): The story swaps this door, so it stays
+# Editor in the game (notice, best up to 52): The story swaps this door, so it stays
 TEXT_THE_STORY_SWAPS_THIS_DOOR_SO_IT_STAYS = 
-# Options (notice, best up to 52): The story uses this thing, so it stays
+# Editor in the game (notice, best up to 52): The story uses this thing, so it stays
 TEXT_THE_STORY_USES_THIS_THING_SO_IT_STAYS = 
-# Options (notice, best up to 52): Story fights keep their health for now
+# Editor in the game (notice, best up to 52): Story fights keep their health for now
 TEXT_STORY_FIGHTS_KEEP_THEIR_HEALTH_FOR_NOW = 
-# Options (notice, best up to 52): Changing speed does nothing for this monster
+# Editor in the game (notice, best up to 52): Changing speed does nothing for this monster
 TEXT_CHANGING_SPEED_DOES_NOTHING_FOR_THIS_MONSTER = 
-# Options (notice, best up to 52): Its damage is set by each attack, not here
+# Editor in the game (notice, best up to 52): Its damage is set by each attack, not here
 TEXT_ITS_DAMAGE_IS_SET_BY_EACH_ATTACK_NOT_HERE = 
-# Options (notice, best up to 52): This one has no numbers to change
+# Editor in the game (notice, best up to 52): This one has no numbers to change
 TEXT_THIS_ONE_HAS_NO_NUMBERS_TO_CHANGE = 
-# Options (notice, best up to 52): Walter keeps his own health for now
+# Editor in the game (notice, best up to 52): Walter keeps his own health for now
 TEXT_WALTER_KEEPS_HIS_OWN_HEALTH_FOR_NOW = 
 # Options (notice, best up to 52): That is too far from where the game has it
 TEXT_THAT_IS_TOO_FAR_FROM_WHERE_THE_GAME_HAS_IT = 
-# Options (notice, best up to 52): That is outside the game's world
+# Editor in the game (notice, best up to 52): That is outside the game's world
 TEXT_THAT_IS_OUTSIDE_THE_GAME_S_WORLD = 
-# Options (notice, best up to 52): That item cannot lie there
+# Editor in the game (notice, best up to 52): That item cannot lie there
 TEXT_THAT_ITEM_CANNOT_LIE_THERE = 
-# Options (notice, best up to 52): That is more or less than can be chosen
+# Editor in the game (notice, best up to 52): That is more or less than can be chosen
 TEXT_THAT_IS_MORE_OR_LESS_THAN_CAN_BE_CHOSEN = 
-# Options (notice, best up to 52): That is not a choice for a door
+# Editor in the game (notice, best up to 52): That is not a choice for a door
 TEXT_THAT_IS_NOT_A_CHOICE_FOR_A_DOOR = 
 # Options (notice, best up to 52): There are too many changes. Save them as a pack
 TEXT_THERE_ARE_TOO_MANY_CHANGES_SAVE_THEM_AS_A_PACK = 
-# Options (notice, best up to 52): The game cannot take this change
+# Editor in the game (notice, best up to 52): The game cannot take this change
 TEXT_THE_GAME_CANNOT_TAKE_THIS_CHANGE = 
-# Options (notice, best up to 52): This game file cannot be edited
+# Editor in the game (notice, best up to 52): This game file cannot be edited
 TEXT_THIS_GAME_FILE_CANNOT_BE_EDITED = 
-# Options (notice, best up to 58): Your changes are in. What you pick up now stays picked up.
+# Editor in the game (notice, best up to 58): Your changes are in. What you pick up now stays picked up.
 TEXT_YOUR_CHANGES_ARE_IN_WHAT_YOU_PICK_UP_NOW_STAYS_P = 
 # Interface / Title Menu (label, best up to 18): Title Menu
 INTERFACE_TITLE_MENU_L = 
@@ -3727,47 +3723,844 @@ SETUP_LANTERN_SHADOWS_VD_OFF =
 SETUP_LANTERN_SHADOWS_VD_ON = 
 # Options, several pages (line, best up to 52): Turn the Lantern on first.
 LANTERN_FIRST = 
-# Options (notice, best up to 52): Look at the floor first
+# Editor in the game (notice, best up to 52): Look at the floor first
 TEXT_LOOK_AT_THE_FLOOR_FIRST = 
-# Options (notice, best up to 52): New things are off until the game is started again
+# Editor in the game (notice, best up to 52): New things are off until the game is started again
 TEXT_NEW_THINGS_ARE_OFF_UNTIL_THE_GAME_IS_STARTED_AGA = 
-# Options (notice, best up to 52): Not in the room now: %s
+# Editor in the game (notice, best up to 52): Not in the room now: %s
 TEXT_NOT_IN_THE_ROOM_NOW_S = 
-# Options (notice, best up to 52): Near a door: you may walk right into it
+# Editor in the game (notice, best up to 52): Near a door: you may walk right into it
 TEXT_NEAR_A_DOOR_YOU_MAY_WALK_RIGHT_INTO_IT = 
-# Options (notice, best up to 52): More than 4 new enemies here: it may run slower
+# Editor in the game (notice, best up to 52): More than 4 new enemies here: it may run slower
 TEXT_MORE_THAN_4_NEW_ENEMIES_HERE_IT_MAY_RUN_SLOWER = 
-# Options (notice, best up to 52): Not there on this visit
+# Editor in the game (notice, best up to 52): Not there on this visit
 TEXT_NOT_THERE_ON_THIS_VISIT = 
-# Options (notice, best up to 109): Mouse or arrow keys: move   Page Up / Down: height   R, T: turn   Enter or click: put down   Esc: add nothing
+# Editor in the game (notice, best up to 109): Mouse or arrow keys: move   Page Up / Down: height   R, T: turn   Enter or click: put down   Esc: add nothing
 TEXT_MOUSE_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_R_T = 
-# Options (notice, best up to 109): Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: add nothing
+# Editor in the game (notice, best up to 109): Left stick: move   Right stick: turn   Triggers: height   {5}: turn a step   {0}: put down   {1}: add nothing
 TEXT_LEFT_STICK_MOVE_RIGHT_STICK_TURN_TRIGGERS_HEIGHT_2 = 
-# Options (notice, best up to 153): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave
+# Editor in the game (notice, best up to 153): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave
 TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_2 = 
-# Options (notice, best up to 52): New enemies and pickups are off after an error.
+# Editor in the game (notice, best up to 52): New enemies and pickups are off after an error.
 TEXT_NEW_ENEMIES_AND_PICKUPS_ARE_OFF_AFTER_AN_ERROR = 
-# Options (notice, best up to 52): Nothing new can be put in Room 302
+# Editor in the game (notice, best up to 52): Nothing new can be put in Room 302
 TEXT_NOTHING_NEW_CAN_BE_PUT_IN_ROOM_302 = 
-# Options (notice, best up to 52): Nothing new can be put in this place
+# Editor in the game (notice, best up to 52): Nothing new can be put in this place
 TEXT_NOTHING_NEW_CAN_BE_PUT_IN_THIS_PLACE = 
-# Options (notice, best up to 52): Nothing new can be put in this room
+# Editor in the game (notice, best up to 52): Nothing new can be put in this room
 TEXT_NOTHING_NEW_CAN_BE_PUT_IN_THIS_ROOM = 
-# Options (notice, best up to 52): No new enemies here: the story needs this room
+# Editor in the game (notice, best up to 52): No new enemies here: the story needs this room
 TEXT_NO_NEW_ENEMIES_HERE_THE_STORY_NEEDS_THIS_ROOM = 
-# Options (notice, best up to 52): This room has 8 new enemies already
+# Editor in the game (notice, best up to 52): This room has 8 new enemies already
 TEXT_THIS_ROOM_HAS_8_NEW_ENEMIES_ALREADY = 
-# Options (notice, best up to 52): This room has 8 new pickups already
+# Editor in the game (notice, best up to 52): This room has 8 new pickups already
 TEXT_THIS_ROOM_HAS_8_NEW_PICKUPS_ALREADY = 
-# Options (notice, best up to 52): A pack holds 256 new things at most
+# Editor in the game (notice, best up to 52): A pack holds 256 new things at most
 TEXT_A_PACK_HOLDS_256_NEW_THINGS_AT_MOST = 
-# Options (notice, best up to 52): This save game has used up the new ones here
+# Editor in the game (notice, best up to 52): This save game has used up the new ones here
 TEXT_THIS_SAVE_GAME_HAS_USED_UP_THE_NEW_ONES_HERE = 
-# Options (notice, best up to 52): That cannot be added
+# Editor in the game (notice, best up to 52): That cannot be added
 TEXT_THAT_CANNOT_BE_ADDED = 
-# Options (notice, best up to 52): This room is not there on that visit
+# Editor in the game (notice, best up to 52): This room is not there on that visit
 TEXT_THIS_ROOM_IS_NOT_THERE_ON_THAT_VISIT = 
-# Options (notice, best up to 52): It is not there any more
+# Editor in the game (notice, best up to 52): It is not there any more
 TEXT_IT_IS_NOT_THERE_ANY_MORE = 
-# Options (notice, best up to 52): This belongs to the pack in use
+# Editor in the game (notice, best up to 52): This belongs to the pack in use
 TEXT_THIS_BELONGS_TO_THE_PACK_IN_USE = 
+# Editor in the game (notice, best up to 52): Nothing can be edited inside a hole
+TEXT_NOTHING_CAN_BE_EDITED_INSIDE_A_HOLE = 
+# Editor in the game (notice, best up to 52): Not before Henry wakes up.
+TEXT_NOT_BEFORE_HENRY_WAKES_UP_2 = 
+# Editor in the game (notice, best up to 52): The doors of Room 302 stay as they are
+TEXT_THE_DOORS_OF_ROOM_302_STAY_AS_THEY_ARE = 
+# Editor in the game (notice, best up to 115): Move round it: turn   Ctrl: steps of 15 degrees   Let go: done   Esc or right mouse button: back to the turn it had
+TEXT_MOVE_ROUND_IT_TURN_CTRL_STEPS_OF_15_DEGREES_LET = 
+# Editor in the game (notice, best up to 52): Save under another name
+TEXT_SAVE_UNDER_ANOTHER_NAME = 
+# Editor in the game (notice, best up to 52): A name for the pack
+TEXT_A_NAME_FOR_THE_PACK = 
+# Editor in the game (notice, best up to 52): Save
+TEXT_SAVE = 
+# Editor in the game (notice, best up to 52): Do not save
+TEXT_DO_NOT_SAVE = 
+# Editor in the game (notice, best up to 52): You have a pack with this name already
+TEXT_YOU_HAVE_A_PACK_WITH_THIS_NAME_ALREADY = 
+# Editor in the game (notice, best up to 52): Add to it
+TEXT_ADD_TO_IT = 
+# Editor in the game (notice, best up to 52): Another name
+TEXT_ANOTHER_NAME = 
+# Editor in the game (notice, best up to 52): Type a name first
+TEXT_TYPE_A_NAME_FIRST = 
+# Editor in the game (notice, best up to 52): Another pack has this name. Please type another one
+TEXT_ANOTHER_PACK_HAS_THIS_NAME_PLEASE_TYPE_ANOTHER_O = 
+# Editor in the game (notice, best up to 78): This pack was changed by hand and stays as it is. Please save under a new name
+TEXT_THIS_PACK_WAS_CHANGED_BY_HAND_AND_STAYS_AS_IT_IS = 
+# Editor in the game (notice, best up to 52): Nothing can be added to that pack
+TEXT_NOTHING_CAN_BE_ADDED_TO_THAT_PACK = 
+# Editor in the game (notice, best up to 123): Drag or arrow keys: move   Page Up / Down: height   Drag the ring or R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go
+TEXT_DRAG_OR_ARROW_KEYS_MOVE_PAGE_UP_DOWN_HEIGHT_DRAG = 
+# Editor in the game (notice, best up to 60): Type a name   Enter: save under this name   Esc: do not save
+TEXT_TYPE_A_NAME_ENTER_SAVE_UNDER_THIS_NAME_ESC_DO_NO = 
+# Editor in the game (notice, best up to 52): Up / Down   Enter   Esc: do not save
+TEXT_UP_DOWN_ENTER_ESC_DO_NOT_SAVE = 
+# Editor in the game (notice, best up to 91): {0}: save under this name   {1}: do not save   Another name can only be typed on a keyboard
+TEXT_0_SAVE_UNDER_THIS_NAME_1_DO_NOT_SAVE_ANOTHER_NAM = 
+# Editor in the game (notice, best up to 52): Up / Down   {0}: yes   {1}: do not save
+TEXT_UP_DOWN_0_YES_1_DO_NOT_SAVE = 
+# Editor in the game (value, best up to 13): Take it away
+TEXT_TAKE_IT_AWAY = 
+# Editor in the game (value, best up to 13): Bring it back
+TEXT_BRING_IT_BACK = 
+# Editor in the game (value, best up to 20): Back to the original
+TEXT_BACK_TO_THE_ORIGINAL = 
+# Editor in the game (value, best up to 13): What it holds
+TEXT_WHAT_IT_HOLDS = 
+# Editor in the game (value, best up to 13): This door
+TEXT_THIS_DOOR = 
+# Editor in the game (value, best up to 14): As in the game
+TEXT_AS_IN_THE_GAME = 
+# Editor in the game (value, best up to 15): Locked for good
+TEXT_LOCKED_FOR_GOOD = 
+# Editor in the game (value, best up to 13): Always open
+TEXT_ALWAYS_OPEN = 
+# Editor in the game (value, best up to 13): For
+TEXT_FOR = 
+# Editor in the game (value, best up to 13): All levels
+TEXT_ALL_LEVELS = 
+# Editor in the game (value, best up to 13): Damage
+TEXT_DAMAGE = 
+# Editor in the game (notice, best up to 52): These count for all of its kind
+TEXT_THESE_COUNT_FOR_ALL_OF_ITS_KIND = 
+# Editor in the game (value, best up to 24): This door may stay shut:
+TEXT_THIS_DOOR_MAY_STAY_SHUT = 
+# Editor in the game (value, best up to 23): the story asks for more
+TEXT_THE_STORY_ASKS_FOR_MORE = 
+# Editor in the game (value, best up to 18): Only on this visit
+TEXT_ONLY_ON_THIS_VISIT = 
+# Editor in the game (value, best up to 13): Place
+TEXT_PLACE_2 = 
+# Editor in the game (value, best up to 13): Mixed
+TEXT_MIXED = 
+# Editor in the game (value, best up to 13): Taken away
+TEXT_TAKEN_AWAY = 
+# Editor in the game (value, best up to 13): In the game
+TEXT_IN_THE_GAME = 
+# Editor in the game (value, best up to 13): Kind
+TEXT_KIND = 
+# Editor in the game (value, best up to 13): Visit
+TEXT_VISIT = 
+# Editor in the game (value, best up to 13): First
+TEXT_FIRST = 
+# Editor in the game (notice, best up to 52): Only there as help after failed tries
+TEXT_ONLY_THERE_AS_HELP_AFTER_FAILED_TRIES = 
+# Editor in the game (notice, best up to 52): Only in One Weapon Mode with the pistol
+TEXT_ONLY_IN_ONE_WEAPON_MODE_WITH_THE_PISTOL = 
+# Editor in the game (value, best up to 13): Thing %d
+#   the marks: %d = its number
+TEXT_THING = 
+# Editor in the game (value, best up to 14): Start place %d
+#   the marks: %d = its number
+TEXT_START_PLACE = 
+# Editor in the game (value, best up to 13): Monster %d
+#   the marks: %d = its number
+TEXT_MONSTER = 
+# Editor in the game (value, best up to 13): Model %d
+#   the marks: %d = its number
+TEXT_MODEL = 
+# Editor in the game (value, best up to 13): Pickup %d
+#   the marks: %d = its number
+TEXT_PICKUP = 
+# Editor in the game (value, best up to 13): Look spot %d
+#   the marks: %d = its number
+TEXT_LOOK_SPOT = 
+# Editor in the game (value, best up to 13): Task %d
+#   the marks: %d = its number
+TEXT_TASK = 
+# Editor in the game (value, best up to 16): Examine point %d
+#   the marks: %d = its number
+TEXT_EXAMINE_POINT = 
+# Editor in the game (value, best up to 13): Memo %d
+#   the marks: %d = its number
+TEXT_MEMO = 
+# Editor in the game (value, best up to 13): Event %d
+#   the marks: %d = its number
+TEXT_EVENT = 
+# Editor in the game (value, best up to 13): Event task %d
+#   the marks: %d = its number
+TEXT_EVENT_TASK = 
+# Editor in the game (value, best up to 14): Camera zone %d
+#   the marks: %d = its number
+TEXT_CAMERA_ZONE = 
+# Editor in the game (value, best up to 13): Item %d
+#   the marks: %d = its number
+TEXT_ITEM = 
+# Editor in the game (value, best up to 13): Door %d
+#   the marks: %d = its number
+TEXT_DOOR = 
+# Editor in the game (value, best up to 13): Door to %s
+#   the marks: %s = the room it leads to
+TEXT_DOOR_TO = 
+# Editor in the game (value, best up to 15): Door to room %d
+#   the marks: %d = the room's number
+TEXT_DOOR_TO_ROOM = 
+# Editor in the game (value, best up to 13): Flyer
+TEXT_FLYER = 
+# Editor in the game (value, best up to 14): Hanging figure
+TEXT_HANGING_FIGURE = 
+# Editor in the game (value, best up to 13): One Truth
+TEXT_ONE_TRUTH = 
+# Editor in the game (value, best up to 13): Wall Man
+TEXT_WALL_MAN = 
+# Editor in the game (value, best up to 20): Bottom (Twin Victim)
+TEXT_BOTTOM_TWIN_VICTIM = 
+# Editor in the game (value, best up to 17): Tough Sniffer Dog
+TEXT_TOUGH_SNIFFER_DOG = 
+# Editor in the game (value, best up to 13): Sniffer Dog
+TEXT_SNIFFER_DOG = 
+# Editor in the game (value, best up to 13): Victim
+TEXT_VICTIM = 
+# Editor in the game (value, best up to 13): Patient
+TEXT_PATIENT = 
+# Editor in the game (value, best up to 13): Helper
+TEXT_HELPER = 
+# Editor in the game (value, best up to 13): New enemy
+TEXT_NEW_ENEMY = 
+# Editor in the game (value, best up to 13): New pickup
+TEXT_NEW_PICKUP = 
+# Editor in the game (value, best up to 20): Portable Medical Kit
+TEXT_PORTABLE_MEDICAL_KIT = 
+# Editor in the game (notice, best up to 52): There are too many changes for one pack.
+TEXT_THERE_ARE_TOO_MANY_CHANGES_FOR_ONE_PACK = 
+# Editor in the game (notice, best up to 52): One of the changes is not usable.
+TEXT_ONE_OF_THE_CHANGES_IS_NOT_USABLE = 
+# Editor in the game (notice, best up to 52): Two changes are for the same place in the game.
+TEXT_TWO_CHANGES_ARE_FOR_THE_SAME_PLACE_IN_THE_GAME = 
+# Editor in the game (notice, best up to 52): There is not enough memory to save.
+TEXT_THERE_IS_NOT_ENOUGH_MEMORY_TO_SAVE = 
+# Editor in the game (notice, best up to 52): The editor's list is not one of this editor.
+TEXT_THE_EDITOR_S_LIST_IS_NOT_ONE_OF_THIS_EDITOR = 
+# Editor in the game (notice, best up to 52): The editor's list was made for another game file.
+TEXT_THE_EDITOR_S_LIST_WAS_MADE_FOR_ANOTHER_GAME_FILE = 
+# Editor in the game (notice, best up to 52): The editor's list is cut short.
+TEXT_THE_EDITOR_S_LIST_IS_CUT_SHORT = 
+# Editor in the game (notice, best up to 52): The editor's list is damaged.
+TEXT_THE_EDITOR_S_LIST_IS_DAMAGED = 
+# Editor in the game (notice, best up to 52): The editor's list is too large.
+TEXT_THE_EDITOR_S_LIST_IS_TOO_LARGE = 
+# Editor in the game (notice, best up to 52): The new things cannot be saved.
+TEXT_THE_NEW_THINGS_CANNOT_BE_SAVED = 
+# Editor in the game (notice, best up to 52): The disk is full: nothing was saved.
+TEXT_THE_DISK_IS_FULL_NOTHING_WAS_SAVED = 
+# Editor in the game (notice, best up to 83): Windows does not allow writing there (read-only folder or disk): nothing was saved.
+TEXT_WINDOWS_DOES_NOT_ALLOW_WRITING_THERE_READ_ONLY_F = 
+# Editor in the game (notice, best up to 66): Another program holds a file of this pack open: nothing was saved.
+TEXT_ANOTHER_PROGRAM_HOLDS_A_FILE_OF_THIS_PACK_OPEN_N = 
+# Editor in the game (notice, best up to 68): What was written could not be read back the same: nothing was saved.
+TEXT_WHAT_WAS_WRITTEN_COULD_NOT_BE_READ_BACK_THE_SAME = 
+# Editor in the game (notice, best up to 69): The pack could not be written (Windows error %lu): nothing was saved.
+#   the marks: %lu = the number Windows gives
+TEXT_THE_PACK_COULD_NOT_BE_WRITTEN_WINDOWS_ERROR_NOTH = 
+# Editor in the game (value, best up to 13): %s (was %s)
+#   the marks: the value now, then the value the game has
+TEXT_WAS = 
+# Editor in the game (value, best up to 13): Moved %d
+#   the marks: %d = how far
+TEXT_MOVED = 
+# Editor in the game (notice, best up to 73): The path to the game's folder is too long for Windows: nothing was saved.
+TEXT_THE_PATH_TO_THE_GAME_S_FOLDER_IS_TOO_LONG_FOR_WI = 
+# Editor in the game (notice, best up to 69): The editor's list of that pack cannot be read now: nothing was saved.
+TEXT_THE_EDITOR_S_LIST_OF_THAT_PACK_CANNOT_BE_READ_NO = 
+# Editor in the game (notice, best up to 65): A link stands in this pack: the editor does not write through it.
+TEXT_A_LINK_STANDS_IN_THIS_PACK_THE_EDITOR_DOES_NOT_W = 
+# Editor in the game (notice, best up to 77): A link or folder stands where a file of this pack belongs: nothing was saved.
+TEXT_A_LINK_OR_FOLDER_STANDS_WHERE_A_FILE_OF_THIS_PAC = 
+# Editor in the game (notice, best up to 58): A file of this pack cannot be read now: nothing was saved.
+TEXT_A_FILE_OF_THIS_PACK_CANNOT_BE_READ_NOW_NOTHING_W = 
+# Editor in the game (notice, best up to 52): A file of this pack is read-only: nothing was saved.
+TEXT_A_FILE_OF_THIS_PACK_IS_READ_ONLY_NOTHING_WAS_SAV = 
+# Editor in the game (notice, best up to 63): My Edit 1 to 99 are all taken: give the pack a name of its own.
+TEXT_MY_EDIT_1_TO_99_ARE_ALL_TAKEN_GIVE_THE_PACK_A_NA = 
+# Editor in the game (notice, best up to 67): The editor's list in this pack is damaged: save under another name.
+TEXT_THE_EDITOR_S_LIST_IN_THIS_PACK_IS_DAMAGED_SAVE_U = 
+# Editor in the game (notice, best up to 80): A change list in this pack was added or edited by hand: save under another name.
+TEXT_A_CHANGE_LIST_IN_THIS_PACK_WAS_ADDED_OR_EDITED_B = 
+# Editor in the game (value, best up to 13): New %s %d
+#   the marks: %s = the kind, %d = its number
+TEXT_NEW = 
+
+# ---- The names of rooms and things, as the editor in the game shows them
+
+# Editor in the game (value, best up to 19): Paper-Cutting Knife
+TEXT_PAPER_CUTTING_KNIFE = 
+# Editor in the game (value, best up to 18): Broken Wine Bottle
+TEXT_BROKEN_WINE_BOTTLE = 
+# Editor in the game (value, best up to 18): Keys of Liberation
+TEXT_KEYS_OF_LIBERATION = 
+# Editor in the game (value, best up to 22): Lynch Street Line Coin
+TEXT_LYNCH_STREET_LINE_COIN = 
+# Editor in the game (value, best up to 14): Chocolate Milk
+TEXT_CHOCOLATE_MILK = 
+# Editor in the game (value, best up to 21): Blood-Inscribed Spade
+TEXT_BLOOD_INSCRIBED_SPADE = 
+# Editor in the game (value, best up to 17): Rusted Bloody Key
+TEXT_RUSTED_BLOODY_KEY = 
+# Editor in the game (value, best up to 13): Red Paper
+TEXT_RED_PAPER = 
+# Editor in the game (value, best up to 14): Torn Red Paper
+TEXT_TORN_RED_PAPER = 
+# Editor in the game (value, best up to 20): Superintendent's Key
+TEXT_SUPERINTENDENT_S_KEY = 
+# Editor in the game (value, best up to 15): Locker Key #106
+TEXT_LOCKER_KEY_106 = 
+# Editor in the game (value, best up to 13): Doll Key
+TEXT_DOLL_KEY = 
+# Editor in the game (value, best up to 17): Succubus Talisman
+TEXT_SUCCUBUS_TALISMAN = 
+# Editor in the game (value, best up to 17): Hospital Room Key
+TEXT_HOSPITAL_ROOM_KEY = 
+# Editor in the game (value, best up to 13): Small Key
+TEXT_SMALL_KEY = 
+# Editor in the game (value, best up to 25): Cynthia's Commuter Ticket
+TEXT_CYNTHIA_S_COMMUTER_TICKET = 
+# Editor in the game (value, best up to 13): Shabby Doll
+TEXT_SHABBY_DOLL = 
+# Editor in the game (value, best up to 14): Apartment Keys
+TEXT_APARTMENT_KEYS = 
+# Editor in the game (value, best up to 17): Crested Medallion
+TEXT_CRESTED_MEDALLION = 
+# Editor in the game (value, best up to 15): Pickaxe of Hope
+TEXT_PICKAXE_OF_HOPE = 
+# Editor in the game (value, best up to 14): Umbilical Cord
+TEXT_UMBILICAL_CORD = 
+# Editor in the game (value, best up to 13): Toy Key
+TEXT_TOY_KEY = 
+# Editor in the game (value, best up to 13): Filthy Coin
+TEXT_FILTHY_COIN = 
+# Editor in the game (value, best up to 13): 1 Coin
+TEXT_1_COIN = 
+# Editor in the game (value, best up to 16): Murder Scene Key
+TEXT_MURDER_SCENE_KEY = 
+# Editor in the game (value, best up to 13): Train Handle
+TEXT_TRAIN_HANDLE = 
+# Editor in the game (value, best up to 13): Doll's Head
+TEXT_DOLL_S_HEAD = 
+# Editor in the game (value, best up to 16): Doll's Right Arm
+TEXT_DOLL_S_RIGHT_ARM = 
+# Editor in the game (value, best up to 15): Doll's Left Arm
+TEXT_DOLL_S_LEFT_ARM = 
+# Editor in the game (value, best up to 16): Doll's Right Leg
+TEXT_DOLL_S_RIGHT_LEG = 
+# Editor in the game (value, best up to 15): Doll's Left Leg
+TEXT_DOLL_S_LEFT_LEG = 
+# Editor in the game (value, best up to 31): Water Prison Generator Room Key
+TEXT_WATER_PRISON_GENERATOR_ROOM_KEY = 
+# Editor in the game (value, best up to 16): Prisoner's Shirt
+TEXT_PRISONER_S_SHIRT = 
+# Editor in the game (value, best up to 13): Billiard Ball
+TEXT_BILLIARD_BALL = 
+# Editor in the game (value, best up to 13): Stuffed Cat
+TEXT_STUFFED_CAT = 
+# Editor in the game (value, best up to 13): Volleyball
+TEXT_VOLLEYBALL = 
+# Editor in the game (value, best up to 13): Cake Candles
+TEXT_CAKE_CANDLES = 
+# Editor in the game (value, best up to 13): Ghost's Key
+TEXT_GHOST_S_KEY = 
+# Editor in the game (value, best up to 13): Dirty Stone
+TEXT_DIRTY_STONE = 
+# Editor in the game (value, best up to 18): Temptation Placard
+TEXT_TEMPTATION_PLACARD = 
+# Editor in the game (value, best up to 14): Source Placard
+TEXT_SOURCE_PLACARD = 
+# Editor in the game (value, best up to 20): Watchfulness Placard
+TEXT_WATCHFULNESS_PLACARD = 
+# Editor in the game (value, best up to 13): Chaos Placard
+TEXT_CHAOS_PLACARD = 
+# Editor in the game (value, best up to 19): Albert's Sports Key
+TEXT_ALBERT_S_SPORTS_KEY = 
+# Editor in the game (value, best up to 15): Nurse's Uniform
+TEXT_NURSE_S_UNIFORM = 
+# Editor in the game (value, best up to 21): Water Prison Exit Key
+TEXT_WATER_PRISON_EXIT_KEY = 
+# Editor in the game (value, best up to 15): the living room
+TEXT_THE_LIVING_ROOM = 
+# Editor in the game (value, best up to 13): the bedroom
+TEXT_THE_BEDROOM = 
+# Editor in the game (value, best up to 13): the bathroom
+TEXT_THE_BATHROOM = 
+# Editor in the game (value, best up to 16): the laundry room
+TEXT_THE_LAUNDRY_ROOM = 
+# Editor in the game (value, best up to 15): the hidden room
+TEXT_THE_HIDDEN_ROOM = 
+# Editor in the game (value, best up to 35): the station hall with dead-end exit
+TEXT_THE_STATION_HALL_WITH_DEAD_END_EXIT = 
+# Editor in the game (value, best up to 26): the passage by the toilets
+TEXT_THE_PASSAGE_BY_THE_TOILETS = 
+# Editor in the game (value, best up to 13): the toilets
+TEXT_THE_TOILETS = 
+# Editor in the game (value, best up to 15): the ticket hall
+TEXT_THE_TICKET_HALL = 
+# Editor in the game (value, best up to 23): the blocked street exit
+TEXT_THE_BLOCKED_STREET_EXIT = 
+# Editor in the game (value, best up to 27): the stairs to the platforms
+TEXT_THE_STAIRS_TO_THE_PLATFORMS = 
+# Editor in the game (value, best up to 13): platform A
+TEXT_PLATFORM_A = 
+# Editor in the game (value, best up to 31): platform B with vending machine
+TEXT_PLATFORM_B_WITH_VENDING_MACHINE = 
+# Editor in the game (value, best up to 21): the passage with hole
+TEXT_THE_PASSAGE_WITH_HOLE = 
+# Editor in the game (value, best up to 16): the side passage
+TEXT_THE_SIDE_PASSAGE = 
+# Editor in the game (value, best up to 17): the lower passage
+TEXT_THE_LOWER_PASSAGE = 
+# Editor in the game (value, best up to 18): the long escalator
+TEXT_THE_LONG_ESCALATOR = 
+# Editor in the game (value, best up to 29): the lower platform with train
+TEXT_THE_LOWER_PLATFORM_WITH_TRAIN = 
+# Editor in the game (value, best up to 13): train car 1
+TEXT_TRAIN_CAR_1 = 
+# Editor in the game (value, best up to 13): train car 2
+TEXT_TRAIN_CAR_2 = 
+# Editor in the game (value, best up to 13): train car 3
+TEXT_TRAIN_CAR_3 = 
+# Editor in the game (value, best up to 13): train car 4
+TEXT_TRAIN_CAR_4 = 
+# Editor in the game (value, best up to 35): the start of the second visit, hole
+TEXT_THE_START_OF_THE_SECOND_VISIT_HOLE = 
+# Editor in the game (value, best up to 30): the ticket hall, later version
+TEXT_THE_TICKET_HALL_LATER_VERSION = 
+# Editor in the game (value, best up to 25): platform B, later version
+TEXT_PLATFORM_B_LATER_VERSION = 
+# Editor in the game (value, best up to 31): the lower platform, train moved
+TEXT_THE_LOWER_PLATFORM_TRAIN_MOVED = 
+# Editor in the game (value, best up to 32): the room by the tunnel with hole
+TEXT_THE_ROOM_BY_THE_TUNNEL_WITH_HOLE = 
+# Editor in the game (value, best up to 18): the station office
+TEXT_THE_STATION_OFFICE = 
+# Editor in the game (value, best up to 29): the ticket hall, second visit
+TEXT_THE_TICKET_HALL_SECOND_VISIT = 
+# Editor in the game (value, best up to 14): the cliff path
+TEXT_THE_CLIFF_PATH = 
+# Editor in the game (value, best up to 25): the path with danger sign
+TEXT_THE_PATH_WITH_DANGER_SIGN = 
+# Editor in the game (value, best up to 16): the factory site
+TEXT_THE_FACTORY_SITE = 
+# Editor in the game (value, best up to 29): the factory site, second part
+TEXT_THE_FACTORY_SITE_SECOND_PART = 
+# Editor in the game (value, best up to 13): Jasper's car
+TEXT_JASPER_S_CAR = 
+# Editor in the game (value, best up to 13): Mother Stone
+TEXT_MOTHER_STONE = 
+# Editor in the game (value, best up to 13): forest path 7
+TEXT_FOREST_PATH_7 = 
+# Editor in the game (value, best up to 19): the Wish House gate
+TEXT_THE_WISH_HOUSE_GATE = 
+# Editor in the game (value, best up to 19): the Wish House yard
+TEXT_THE_WISH_HOUSE_YARD = 
+# Editor in the game (value, best up to 14): forest path 10
+TEXT_FOREST_PATH_10 = 
+# Editor in the game (value, best up to 28): the work site with drum cans
+TEXT_THE_WORK_SITE_WITH_DRUM_CANS = 
+# Editor in the game (value, best up to 14): forest path 12
+TEXT_FOREST_PATH_12 = 
+# Editor in the game (value, best up to 16): the looping path
+TEXT_THE_LOOPING_PATH = 
+# Editor in the game (value, best up to 14): forest path 14
+TEXT_FOREST_PATH_14 = 
+# Editor in the game (value, best up to 14): forest path 15
+TEXT_FOREST_PATH_15 = 
+# Editor in the game (value, best up to 21): the Toluca Lake shore
+TEXT_THE_TOLUCA_LAKE_SHORE = 
+# Editor in the game (value, best up to 26): the clearing with root arm
+TEXT_THE_CLEARING_WITH_ROOT_ARM = 
+# Editor in the game (value, best up to 26): the path with candlesticks
+TEXT_THE_PATH_WITH_CANDLESTICKS = 
+# Editor in the game (value, best up to 13): the graveyard
+TEXT_THE_GRAVEYARD = 
+# Editor in the game (value, best up to 17): inside Wish House
+TEXT_INSIDE_WISH_HOUSE = 
+# Editor in the game (value, best up to 25): Wish House: Jasper's room
+TEXT_WISH_HOUSE_JASPER_S_ROOM = 
+# Editor in the game (value, best up to 23): Under Wish House: altar
+TEXT_UNDER_WISH_HOUSE_ALTAR = 
+# Editor in the game (value, best up to 25): the burnt Wish House yard
+TEXT_THE_BURNT_WISH_HOUSE_YARD = 
+# Editor in the game (value, best up to 22): the 1st floor corridor
+TEXT_THE_1ST_FLOOR_CORRIDOR = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 2)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_2 = 
+# Editor in the game (value, best up to 31): the 1st floor surveillance room
+TEXT_THE_1ST_FLOOR_SURVEILLANCE_ROOM = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 4)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_4 = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 5)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_5 = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 6)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_6 = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 7)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_7 = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 8)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_8 = 
+# Editor in the game (value, best up to 27): the 1st floor cell (room 9)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_9 = 
+# Editor in the game (value, best up to 28): the 1st floor cell (room 10)
+TEXT_THE_1ST_FLOOR_CELL_ROOM_10 = 
+# Editor in the game (value, best up to 22): the 2nd floor corridor
+TEXT_THE_2ND_FLOOR_CORRIDOR = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 12)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_12 = 
+# Editor in the game (value, best up to 31): the 2nd floor surveillance room
+TEXT_THE_2ND_FLOOR_SURVEILLANCE_ROOM = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 14)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_14 = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 15)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_15 = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 16)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_16 = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 17)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_17 = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 18)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_18 = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 19)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_19 = 
+# Editor in the game (value, best up to 28): the 2nd floor cell (room 20)
+TEXT_THE_2ND_FLOOR_CELL_ROOM_20 = 
+# Editor in the game (value, best up to 22): the 3rd floor corridor
+TEXT_THE_3RD_FLOOR_CORRIDOR = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 22)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_22 = 
+# Editor in the game (value, best up to 31): the 3rd floor surveillance room
+TEXT_THE_3RD_FLOOR_SURVEILLANCE_ROOM = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 24)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_24 = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 25)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_25 = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 26)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_26 = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 27)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_27 = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 28)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_28 = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 29)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_29 = 
+# Editor in the game (value, best up to 28): the 3rd floor cell (room 30)
+TEXT_THE_3RD_FLOOR_CELL_ROOM_30 = 
+# Editor in the game (value, best up to 28): the outer stairs, upper part
+TEXT_THE_OUTER_STAIRS_UPPER_PART = 
+# Editor in the game (value, best up to 19): the waterwheel room
+TEXT_THE_WATERWHEEL_ROOM = 
+# Editor in the game (value, best up to 25): the roof with sluice gate
+TEXT_THE_ROOF_WITH_SLUICE_GATE = 
+# Editor in the game (value, best up to 31): the entrance, 1st floor outside
+TEXT_THE_ENTRANCE_1ST_FLOOR_OUTSIDE = 
+# Editor in the game (value, best up to 21): the basement corridor
+TEXT_THE_BASEMENT_CORRIDOR = 
+# Editor in the game (value, best up to 15): the dining room
+TEXT_THE_DINING_ROOM = 
+# Editor in the game (value, best up to 22): the basement side room
+TEXT_THE_BASEMENT_SIDE_ROOM = 
+# Editor in the game (value, best up to 13): the kitchen
+TEXT_THE_KITCHEN = 
+# Editor in the game (value, best up to 17): the death chamber
+TEXT_THE_DEATH_CHAMBER = 
+# Editor in the game (value, best up to 28): the outer stairs, lower part
+TEXT_THE_OUTER_STAIRS_LOWER_PART = 
+# Editor in the game (value, best up to 16): generator room 1
+TEXT_GENERATOR_ROOM_1 = 
+# Editor in the game (value, best up to 16): generator room 2
+TEXT_GENERATOR_ROOM_2 = 
+# Editor in the game (value, best up to 30): the room by the roof with hole
+TEXT_THE_ROOM_BY_THE_ROOF_WITH_HOLE = 
+# Editor in the game (value, best up to 17): the roof with car
+TEXT_THE_ROOF_WITH_CAR = 
+# Editor in the game (value, best up to 13): stairs 2
+TEXT_STAIRS_2 = 
+# Editor in the game (value, best up to 21): the landing with hole
+TEXT_THE_LANDING_WITH_HOLE = 
+# Editor in the game (value, best up to 28): the corridor to the elevator
+TEXT_THE_CORRIDOR_TO_THE_ELEVATOR = 
+# Editor in the game (value, best up to 24): the storeroom with boxes
+TEXT_THE_STOREROOM_WITH_BOXES = 
+# Editor in the game (value, best up to 21): the yard with garbage
+TEXT_THE_YARD_WITH_GARBAGE = 
+# Editor in the game (value, best up to 22): the birthday cake room
+TEXT_THE_BIRTHDAY_CAKE_ROOM = 
+# Editor in the game (value, best up to 15): the sports shop
+TEXT_THE_SPORTS_SHOP = 
+# Editor in the game (value, best up to 28): the back room of sports shop
+TEXT_THE_BACK_ROOM_OF_SPORTS_SHOP = 
+# Editor in the game (value, best up to 13): passage 10
+TEXT_PASSAGE_10 = 
+# Editor in the game (value, best up to 27): the room with falling water
+TEXT_THE_ROOM_WITH_FALLING_WATER = 
+# Editor in the game (value, best up to 13): the elevator
+TEXT_THE_ELEVATOR = 
+# Editor in the game (value, best up to 24): the room by the elevator
+TEXT_THE_ROOM_BY_THE_ELEVATOR = 
+# Editor in the game (value, best up to 27): the bar with billiard table
+TEXT_THE_BAR_WITH_BILLIARD_TABLE = 
+# Editor in the game (value, best up to 24): the room behind door 207
+TEXT_THE_ROOM_BEHIND_DOOR_207 = 
+# Editor in the game (value, best up to 36): the collapsed stairway with door 207
+TEXT_THE_COLLAPSED_STAIRWAY_WITH_DOOR_207 = 
+# Editor in the game (value, best up to 20): the passage with fan
+TEXT_THE_PASSAGE_WITH_FAN = 
+# Editor in the game (value, best up to 17): the starting roof
+TEXT_THE_STARTING_ROOF = 
+# Editor in the game (value, best up to 32): the stairs above the sports shop
+TEXT_THE_STAIRS_ABOVE_THE_SPORTS_SHOP = 
+# Editor in the game (value, best up to 26): the stairs by the pet shop
+TEXT_THE_STAIRS_BY_THE_PET_SHOP = 
+# Editor in the game (value, best up to 31): the long stairs with many doors
+TEXT_THE_LONG_STAIRS_WITH_MANY_DOORS = 
+# Editor in the game (value, best up to 13): stairs 22
+TEXT_STAIRS_22 = 
+# Editor in the game (value, best up to 13): the pet shop
+TEXT_THE_PET_SHOP = 
+# Editor in the game (value, best up to 14): the clock room
+TEXT_THE_CLOCK_ROOM = 
+# Editor in the game (value, best up to 13): stairs 25
+TEXT_STAIRS_25 = 
+# Editor in the game (value, best up to 13): passage 26
+TEXT_PASSAGE_26 = 
+# Editor in the game (value, best up to 31): the room with broken wall, hole
+TEXT_THE_ROOM_WITH_BROKEN_WALL_HOLE = 
+# Editor in the game (value, best up to 26): the pet shop, second visit
+TEXT_THE_PET_SHOP_SECOND_VISIT = 
+# Editor in the game (value, best up to 28): the entrance hall and stairs
+TEXT_THE_ENTRANCE_HALL_AND_STAIRS = 
+# Editor in the game (value, best up to 28): the 1st floor corridor, east
+TEXT_THE_1ST_FLOOR_CORRIDOR_EAST = 
+# Editor in the game (value, best up to 28): the 1st floor corridor, west
+TEXT_THE_1ST_FLOOR_CORRIDOR_WEST = 
+# Editor in the game (value, best up to 13): room 103
+TEXT_ROOM_103 = 
+# Editor in the game (value, best up to 13): room 102
+TEXT_ROOM_102 = 
+# Editor in the game (value, best up to 13): room 101
+TEXT_ROOM_101 = 
+# Editor in the game (value, best up to 13): room 106
+TEXT_ROOM_106 = 
+# Editor in the game (value, best up to 13): room 107
+TEXT_ROOM_107 = 
+# Editor in the game (value, best up to 25): room 105 (superintendent)
+TEXT_ROOM_105_SUPERINTENDENT = 
+# Editor in the game (value, best up to 13): room 104
+TEXT_ROOM_104 = 
+# Editor in the game (value, best up to 28): the 2nd floor corridor, east
+TEXT_THE_2ND_FLOOR_CORRIDOR_EAST = 
+# Editor in the game (value, best up to 28): the 2nd floor corridor, west
+TEXT_THE_2ND_FLOOR_CORRIDOR_WEST = 
+# Editor in the game (value, best up to 13): room 203
+TEXT_ROOM_203 = 
+# Editor in the game (value, best up to 13): room 202
+TEXT_ROOM_202 = 
+# Editor in the game (value, best up to 13): room 201
+TEXT_ROOM_201 = 
+# Editor in the game (value, best up to 13): room 206
+TEXT_ROOM_206 = 
+# Editor in the game (value, best up to 18): room 207 (Richard)
+TEXT_ROOM_207_RICHARD = 
+# Editor in the game (value, best up to 13): room 205
+TEXT_ROOM_205 = 
+# Editor in the game (value, best up to 13): room 204
+TEXT_ROOM_204 = 
+# Editor in the game (value, best up to 17): room 303 (Eileen)
+TEXT_ROOM_303_EILEEN = 
+# Editor in the game (value, best up to 15): room 301 (Mike)
+TEXT_ROOM_301_MIKE = 
+# Editor in the game (value, best up to 13): room 304
+TEXT_ROOM_304 = 
+# Editor in the game (value, best up to 18): the operating room
+TEXT_THE_OPERATING_ROOM = 
+# Editor in the game (value, best up to 25): the ward with wheeled bed
+TEXT_THE_WARD_WITH_WHEELED_BED = 
+# Editor in the game (value, best up to 20): the 1st floor room 3
+TEXT_THE_1ST_FLOOR_ROOM_3 = 
+# Editor in the game (value, best up to 23): the medical supply room
+TEXT_THE_MEDICAL_SUPPLY_ROOM = 
+# Editor in the game (value, best up to 18): the room with hole
+TEXT_THE_ROOM_WITH_HOLE = 
+# Editor in the game (value, best up to 20): the examination room
+TEXT_THE_EXAMINATION_ROOM = 
+# Editor in the game (value, best up to 29): the stairs between the floors
+TEXT_THE_STAIRS_BETWEEN_THE_FLOORS = 
+# Editor in the game (value, best up to 13): the office
+TEXT_THE_OFFICE = 
+# Editor in the game (value, best up to 13): Eileen's room
+TEXT_EILEEN_S_ROOM = 
+# Editor in the game (value, best up to 24): 2nd floor: wet with rain
+TEXT_2ND_FLOOR_WET_WITH_RAIN = 
+# Editor in the game (value, best up to 21): the 2nd floor room 12
+TEXT_THE_2ND_FLOOR_ROOM_12 = 
+# Editor in the game (value, best up to 21): 2nd floor: trap floor
+TEXT_2ND_FLOOR_TRAP_FLOOR = 
+# Editor in the game (value, best up to 24): 2nd floor: cage with key
+TEXT_2ND_FLOOR_CAGE_WITH_KEY = 
+# Editor in the game (value, best up to 24): 2nd floor: dried flowers
+TEXT_2ND_FLOOR_DRIED_FLOWERS = 
+# Editor in the game (value, best up to 20): 2nd floor: long cord
+TEXT_2ND_FLOOR_LONG_CORD = 
+# Editor in the game (value, best up to 19): 2nd floor: wire net
+TEXT_2ND_FLOOR_WIRE_NET = 
+# Editor in the game (value, best up to 21): the 2nd floor room 18
+TEXT_THE_2ND_FLOOR_ROOM_18 = 
+# Editor in the game (value, best up to 20): 2nd floor: dead body
+TEXT_2ND_FLOOR_DEAD_BODY = 
+# Editor in the game (value, best up to 21): 2nd floor: giant head
+TEXT_2ND_FLOOR_GIANT_HEAD = 
+# Editor in the game (value, best up to 26): 2nd floor: swinging things
+TEXT_2ND_FLOOR_SWINGING_THINGS = 
+# Editor in the game (value, best up to 25): 2nd floor: sterile room 1
+TEXT_2ND_FLOOR_STERILE_ROOM_1 = 
+# Editor in the game (value, best up to 25): 2nd floor: sterile room 2
+TEXT_2ND_FLOOR_STERILE_ROOM_2 = 
+# Editor in the game (value, best up to 29): 2nd floor: skin and medicines
+TEXT_2ND_FLOOR_SKIN_AND_MEDICINES = 
+# Editor in the game (value, best up to 17): 2nd floor: X-rays
+TEXT_2ND_FLOOR_X_RAYS = 
+# Editor in the game (value, best up to 23): 2nd floor: padded walls
+TEXT_2ND_FLOOR_PADDED_WALLS = 
+# Editor in the game (value, best up to 21): 2nd floor: broken bed
+TEXT_2ND_FLOOR_BROKEN_BED = 
+# Editor in the game (value, best up to 27): 2nd floor: legs under cloth
+TEXT_2ND_FLOOR_LEGS_UNDER_CLOTH = 
+# Editor in the game (value, best up to 26): 2nd floor: afternoon light
+TEXT_2ND_FLOOR_AFTERNOON_LIGHT = 
+# Editor in the game (value, best up to 15): 2nd floor: skin
+TEXT_2ND_FLOOR_SKIN = 
+# Editor in the game (value, best up to 21): the 2nd floor room 31
+TEXT_THE_2ND_FLOOR_ROOM_31 = 
+# Editor in the game (value, best up to 32): the stairs down, end of hospital
+TEXT_THE_STAIRS_DOWN_END_OF_HOSPITAL = 
+# Editor in the game (value, best up to 13): room 302
+TEXT_ROOM_302 = 
+# Editor in the game (value, best up to 20): room 302 of the past
+TEXT_ROOM_302_OF_THE_PAST = 
+# Editor in the game (value, best up to 31): the room before the final fight
+TEXT_THE_ROOM_BEFORE_THE_FINAL_FIGHT = 
+# Editor in the game (value, best up to 33): Spiral stairs: Hospital to Subway
+TEXT_SPIRAL_STAIRS_HOSPITAL_TO_SUBWAY = 
+# Editor in the game (value, best up to 31): Spiral stairs: Subway to Forest
+TEXT_SPIRAL_STAIRS_SUBWAY_TO_FOREST = 
+# Editor in the game (value, best up to 31): Spiral stairs: after the Forest
+TEXT_SPIRAL_STAIRS_AFTER_THE_FOREST = 
+# Editor in the game (value, best up to 39): Spiral stairs: Water Prison to Building
+TEXT_SPIRAL_STAIRS_WATER_PRISON_TO_BUILDING = 
+# Editor in the game (value, best up to 38): Spiral stairs: last one, to Apartments
+TEXT_SPIRAL_STAIRS_LAST_ONE_TO_APARTMENTS = 
+# Editor in the game (value, best up to 35): the landing before the Water Prison
+TEXT_THE_LANDING_BEFORE_THE_WATER_PRISON = 
+# Editor in the game (value, best up to 30): the passage after the Building
+TEXT_THE_PASSAGE_AFTER_THE_BUILDING = 
+# Editor in the game (value, best up to 23): Subway arrival cutscene
+TEXT_SUBWAY_ARRIVAL_CUTSCENE = 
+# Editor in the game (value, best up to 13): Cutscene 2
+TEXT_CUTSCENE_2 = 
+# Editor in the game (value, best up to 13): Cynthia joins
+TEXT_CYNTHIA_JOINS = 
+# Editor in the game (value, best up to 22): Examine down escalator
+TEXT_EXAMINE_DOWN_ESCALATOR = 
+# Editor in the game (value, best up to 24): Examine collapsed column
+TEXT_EXAMINE_COLLAPSED_COLUMN = 
+# Editor in the game (value, best up to 20): Examine station view
+TEXT_EXAMINE_STATION_VIEW = 
+# Editor in the game (value, best up to 16): Examine big pipe
+TEXT_EXAMINE_BIG_PIPE = 
+# Editor in the game (value, best up to 18): Examine big pipe 2
+TEXT_EXAMINE_BIG_PIPE_2 = 
+# Editor in the game (value, best up to 18): Examine big pipe 3
+TEXT_EXAMINE_BIG_PIPE_3 = 
+# Editor in the game (value, best up to 18): Examine big pipe 4
+TEXT_EXAMINE_BIG_PIPE_4 = 
+# Editor in the game (value, best up to 24): Examine information sign
+TEXT_EXAMINE_INFORMATION_SIGN = 
+# Editor in the game (value, best up to 26): Examine information sign 2
+TEXT_EXAMINE_INFORMATION_SIGN_2 = 
+# Editor in the game (value, best up to 14): Examine poster
+TEXT_EXAMINE_POSTER = 
+# Editor in the game (value, best up to 16): Examine poster 2
+TEXT_EXAMINE_POSTER_2 = 
+# Editor in the game (value, best up to 16): Examine poster 3
+TEXT_EXAMINE_POSTER_3 = 
+# Editor in the game (value, best up to 21): Examine advertisement
+TEXT_EXAMINE_ADVERTISEMENT = 
+# Editor in the game (value, best up to 23): Examine advertisement 2
+TEXT_EXAMINE_ADVERTISEMENT_2 = 
+# Editor in the game (value, best up to 23): Examine advertisement 3
+TEXT_EXAMINE_ADVERTISEMENT_3 = 
+# Editor in the game (value, best up to 13): Cutscene 3
+TEXT_CUTSCENE_3 = 
+# Editor in the game (value, best up to 13): Examine hole
+TEXT_EXAMINE_HOLE = 
+# Editor in the game (value, best up to 20): Examine toilet stall
+TEXT_EXAMINE_TOILET_STALL = 
+# Editor in the game (value, best up to 22): Examine toilet stall 2
+TEXT_EXAMINE_TOILET_STALL_2 = 
+# Editor in the game (value, best up to 23): Examine mannequin first
+TEXT_EXAMINE_MANNEQUIN_FIRST = 
+# Editor in the game (value, best up to 17): Examine mannequin
+TEXT_EXAMINE_MANNEQUIN = 
+# Editor in the game (value, best up to 26): Examine turnstile use coin
+TEXT_EXAMINE_TURNSTILE_USE_COIN = 
+# Editor in the game (value, best up to 28): Examine turnstile use coin 2
+TEXT_EXAMINE_TURNSTILE_USE_COIN_2 = 
+# Editor in the game (value, best up to 28): Examine turnstile use coin 3
+TEXT_EXAMINE_TURNSTILE_USE_COIN_3 = 
+# Editor in the game (value, best up to 33): Examine Lynch Line coin dispenser
+TEXT_EXAMINE_LYNCH_LINE_COIN_DISPENSER = 
+# Editor in the game (value, best up to 35): Examine Lynch Line coin dispenser 2
+TEXT_EXAMINE_LYNCH_LINE_COIN_DISPENSER_2 = 
+# Editor in the game (value, best up to 32): Examine King Line coin dispenser
+TEXT_EXAMINE_KING_LINE_COIN_DISPENSER = 
+# Editor in the game (value, best up to 34): Examine King Line coin dispenser 2
+TEXT_EXAMINE_KING_LINE_COIN_DISPENSER_2 = 
+# Editor in the game (value, best up to 17): Examine turnstile
+TEXT_EXAMINE_TURNSTILE = 
+# Editor in the game (value, best up to 27): Examine Lynch Line entrance
+TEXT_EXAMINE_LYNCH_LINE_ENTRANCE = 
+# Editor in the game (value, best up to 23): Examine Lynch Line exit
+TEXT_EXAMINE_LYNCH_LINE_EXIT = 
+# Editor in the game (value, best up to 25): Examine Lynch Line exit 2
+TEXT_EXAMINE_LYNCH_LINE_EXIT_2 = 
+# Editor in the game (value, best up to 26): Examine King Line entrance
+TEXT_EXAMINE_KING_LINE_ENTRANCE = 
+# Editor in the game (value, best up to 28): Examine King Line entrance 2
+TEXT_EXAMINE_KING_LINE_ENTRANCE_2 = 
+# Editor in the game (value, best up to 22): Examine King Line exit
+TEXT_EXAMINE_KING_LINE_EXIT = 
+# Editor in the game (value, best up to 24): Examine King Line exit 2
+TEXT_EXAMINE_KING_LINE_EXIT_2 = 
+# Editor in the game (value, best up to 24): Examine broken pay phone
+TEXT_EXAMINE_BROKEN_PAY_PHONE = 
+# Editor in the game (value, best up to 26): Examine broken pay phone 2
+TEXT_EXAMINE_BROKEN_PAY_PHONE_2 = 
+# Editor in the game (value, best up to 28): Examine no station employees
+TEXT_EXAMINE_NO_STATION_EMPLOYEES = 
+# Editor in the game (value, best up to 30): Examine no station employees 2
+TEXT_EXAMINE_NO_STATION_EMPLOYEES_2 = 
+# Editor in the game (value, best up to 21): Examine station guide
+TEXT_EXAMINE_STATION_GUIDE = 
+# Editor in the game (value, best up to 23): Examine station guide 2
+TEXT_EXAMINE_STATION_GUIDE_2 = 
+# Editor in the game (value, best up to 18): Pass the turnstile
+TEXT_PASS_THE_TURNSTILE = 
+# Editor in the game (value, best up to 20): Pass the turnstile 2
+TEXT_PASS_THE_TURNSTILE_2 = 
+# Editor in the game (value, best up to 30): Examine dead end to the street
+TEXT_EXAMINE_DEAD_END_TO_THE_STREET = 
+# Editor in the game (value, best up to 32): Examine dead end to the street 2
+TEXT_EXAMINE_DEAD_END_TO_THE_STREET_2 = 
+# Editor in the game (value, best up to 13): Walk scene
+TEXT_WALK_SCENE = 
+# Editor in the game (value, best up to 13): Carry scene
+TEXT_CARRY_SCENE = 
+# Editor in the game (value, best up to 13): Film 7
+TEXT_FILM_7 = 
+# Editor in the game (value, best up to 14): Examine rubble
+TEXT_EXAMINE_RUBBLE = 
+# Editor in the game (value, best up to 16): Examine rubble 2
+TEXT_EXAMINE_RUBBLE_2 = 
+# Editor in the game (value, best up to 19): Examine weird stuff
+TEXT_EXAMINE_WEIRD_STUFF = 

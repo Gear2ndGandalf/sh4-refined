@@ -728,6 +728,11 @@ V31001PARK = V333_END + """10:00:00.041 kept files: guard in (004173BE): a file 
 10:03:05.000 kept files: first repair: 12 write(s) into a kept file left out (last at 177B2C40), 30 made as in the stock game
 10:09:00.000 kept files session: 165 write(s) into kept files left out, 402 made as in the stock game
 """
+# v3.114.0 SIX: the event list's lines are no warnings
+V3114SIX = V333_END + """10:00:00.042 events in one tick: guard in (004F7370): room for 13 events that start together, the game's own list ends at five and overwrites its way back; hidden [Fixes] EventListGuard=0 turns it off
+10:03:05.000 events in one tick: first time: 6 together, the game's own list would have run over
+10:09:00.000 events in one tick session: at most 6 together, the longer list was full in 0 tick(s)
+"""
 # v3.50 RM350: the Monsters in a save-based game (the game's own records adopted), All Worlds, the reasons, in the dll's formats
 RM350_TAIL = ("; the game's own records: %d adopted (%d made as another type); stock type kept: %d rolled it, %d by a stock record, %d "
               "recorded elsewhere, %d for another writer's record, %d with no target")
@@ -4503,6 +4508,8 @@ def main():
     s, r = run(V31001PARK)  # v3.100.1 PARK
     s0, r0 = run(V333_END)
     check(list(s.warnings) == list(s0.warnings), "v3.100.1 PARK: the kept-file guard's lines are no warnings (%r)" % (list(s.warnings.values()),))
+    s, r = run(V3114SIX)  # v3.114.0 SIX
+    check(list(s.warnings) == list(s0.warnings), "v3.114.0 SIX: the event list's lines are no warnings (%r)" % (list(s.warnings.values()),))
     s, r = run(V333_END)
     check(s.rzm is None and 'randomizer monsters:' not in r, 'v3.49: no Monsters lines, no summary line')
     s, r = run(V349RZM + '''10:09:10.000 randomizer: monsters: room 5:3: 2 record(s) of another type that Refined did not make (another writer): those placements stay as placed, the records are kept
@@ -4648,14 +4655,14 @@ def main():
     s, r = run(V394EB.replace('yield 15', 'yield 7'))
     check('yield 7 (bit 8 clear)' in r, 'v3.94.0: a Playable Eileen that keeps her says so')
     on = "10:00:02.000 eileen's settings: Playable Eileen's table (version 1, 56 rows) is shown in SH4 Refined's menus\n"  # v3.97.0 ROWS
-    off = "10:00:03.000 eileen's settings: Playable Eileen's own menu shows them: the floating menu is off\n"
+    off = "10:00:03.000 eileen's settings: Playable Eileen's own menu shows them (from v1.58.0 on: only her ini): the floating menu is off\n"
     again = "10:00:04.000 eileen's settings: shown in SH4 Refined's menus again\n"
     s, r = run(V333_END + on + off + again)
     check(s.prw['on'][1:] == (1, 56) and len(s.prw['back']) == 1 and s.prw['again'] == 1 and "eileen's settings: 56 rows in SH4 Refined's menus since 10:00:02" in r and
           'given back 1 time(s): the floating menu is off' in r and 'FAIL: Play' not in r, "v3.97.0: her settings in our menus (%r)" % (s.prw,))
     s, r = run(V333_END + on + "10:00:05.000 ANOMALY: eileen's settings: Playable Eileen's why faulted (code C0000005): her own menu shows them again for this session\n")
     check("FAIL: Playable Eileen's why faulted (code C0000005)" in r and any("eileen's settings" in str(a) for a in s.anomalies), "v3.97.0: a fault in her dll is a FAIL and an anomaly (%r)" % (s.prw,))
-    s, r = run(V333_END + "10:00:02.000 eileen's settings: Playable Eileen's table is not used (an id twice, row 101): her own menu shows them\n")
+    s, r = run(V333_END + "10:00:02.000 eileen's settings: Playable Eileen's table is not used (an id twice, row 101): her own menu shows them (from v1.58.0 on: only her ini)\n")
     check('her table was refused (an id twice, row 101)' in r, "v3.97.0: a refused table (%r)" % (s.prw,))
     s, r = run(V333_END)
     check("eileen's settings" not in r, 'v3.97.0: no line of hers, no line')

@@ -56,6 +56,7 @@ static int LogQuota(volatile LONG *q, LONG m) { return InterlockedIncrement(q) <
 static DWORD FakeTick(void) { return g_now; }
 #define GetTickCount FakeTick
 // what hbody.inc finds around it in the dll
+static int FovViewNow(void) { return 0; }  // v3.114.0 (HyViewTaken: a look through the window or the peephole)
 typedef int(__cdecl *Fn0)(void);
 typedef int(__cdecl *Fn1)(int);
 typedef int(__cdecl *Fn2)(int, int);
@@ -517,6 +518,10 @@ static void Events(void)
     T(Stands(36) && !strstr(g_seq, "QueueIdle") && g_eyeOurs && g_eyeGot[0] == 100 && g_eyeGot[1] == -322);  // her height before she stands
     Frames(3);
     T(!g_hy.hidden && SH4R_Room302Eileen.shown == 1 && g_near == 5.0f && g_noShadow == 1 && g_eyeOurs && g_drew);
+    // v3.114.0 B1: the editor is open: not drawn, whoever closes it twice; the body's own state is not touched; hidden for another reason it stays hidden
+    HyStandAside(1); T(g_noDraw == 1 && !g_hy.hidden); HyStandAside(1); HyStandAside(0); T(g_noDraw == 0); g_noDraw = 7; HyStandAside(0); T(g_noDraw == 7); g_noDraw = 0;
+    g_hy.hidden = 1; HyStandAside(1); T(g_noDraw == 0 && !g_hyAside); g_hy.hidden = 0; HyStandAside(1); g_hy.hidden = 1; HyStandAside(0); T(g_noDraw == 1 && !g_hyAside); g_hy.hidden = 0, g_noDraw = 0;
+    MI(0xFD5A90) = 2; HyStandAside(1); T(g_noDraw == 0 && !g_hyAside); MI(0xFD5A90) = 1;
     T(SH4R_Room302Eileen.eyeY == -322 && SH4R_Room302Eileen.eyeSub == 322 && SH4R_Room302Eileen.bobMul == 0 && SH4R_Room302Eileen.feel == 1);
     T(g_eyeGot[0] == 102 && g_eyeGot[1] == -322 && g_eyeGot[2] == 203);
     Leave(); T(Clean() && Gone() && Stock());

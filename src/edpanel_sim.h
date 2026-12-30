@@ -12,14 +12,15 @@ typedef struct { int kind, id, on; char name[48], value[48]; const char *why; } 
 // every word the panel says of its own
 enum { EDP_W_AWAY, EDP_W_BRING, EDP_W_TURN, EDP_W_BACK, EDP_W_ITEM, EDP_W_DOOR, EDP_W_STOCK, EDP_W_SHUT, EDP_W_OPEN, EDP_W_FOR,
        EDP_W_ALL, EDP_W_EASY, EDP_W_NORMAL, EDP_W_HARD, EDP_W_HEALTH, EDP_W_SPEED, EDP_W_DAMAGE, EDP_W_KIND, EDP_W_CHECK1,
-       EDP_W_CHECK2, EDP_W_VISIT, EDP_W_PLACE, EDP_W_MOVED, EDP_W_MIXED, EDP_W_WAS, EDP_W_GONE, EDP_W_ITEMNO, EDP_W_ORIG,
-       EDP_W_NEWKIND, EDP_W_NEWVISIT, EDP_W_BOTH, EDP_W_FIRST, EDP_W_SECOND, EDP_W_N };
+       EDP_W_CHECK2, EDP_W_VISIT, EDP_W_PLACE, EDP_W_MIXED, EDP_W_GONE, EDP_W_ORIG,
+       EDP_W_NEWKIND, EDP_W_NEWVISIT, EDP_W_BOTH, EDP_W_FIRST, EDP_W_SECOND, EDP_W_HELP, EDP_W_PISTOL, EDP_W_N };
 static const char *const kEdpWords[EDP_W_N] = {
     "Take it away", "Bring it back", "Turn", "Back to the original", "What it holds", "This door", "As in the game",
     "Locked for good", "Always open", "For", "All levels", "Easy", "Normal", "Hard", "Health", "Speed", "Damage",
     "These count for all of its kind", "This door may stay shut:", "the story asks for more", "Only on this visit", "Place",
-    "Moved", "Mixed", "was", "Taken away", "Item", "In the game",
-    "Kind", "Visit", "Both", "First", "Second" };
+    "Mixed", "Taken away", "In the game",
+    "Kind", "Visit", "Both", "First", "Second",
+    "Only there as help after failed tries", "Only in One Weapon Mode with the pistol" };  // v3.114.0 B1: Room 302
 
 typedef struct { EdpRow *out; int cap, n; } EdpOut;
 static EdpRow *EdpAdd(EdpOut *o, int kind, int id, const char *name, int why)
@@ -33,7 +34,7 @@ static EdpRow *EdpAdd(EdpOut *o, int kind, int id, const char *name, int why)
 }
 static void EdpValue(EdpRow *r, const char *now, const char *was)  // was NULL = unchanged
 {
-    if (was) _snprintf(r->value, sizeof r->value - 1, "%s (%s %s)", now, kEdpWords[EDP_W_WAS], was);
+    if (was) _snprintf(r->value, sizeof r->value - 1, "%s (was %s)", now, was);
     else _snprintf(r->value, sizeof r->value - 1, "%s", now);
 }
 static unsigned EdpWord(const EdcList *l, EdRead rd, void *ctx, unsigned va, unsigned *stock)
@@ -53,7 +54,7 @@ static const char *EdpItem(int item, char *buf)
 {
     const char *s = EdItemNameOf(item);
     if (s) return s;
-    _snprintf(buf, 15, "%s %d", kEdpWords[EDP_W_ITEMNO], item), buf[15] = 0;
+    _snprintf(buf, 15, kEdItemNo, item), buf[15] = 0;
     return buf;
 }
 static int EdpDoorState(const EdcList *l, EdRead rd, void *ctx, const EdThing *t)
@@ -190,6 +191,7 @@ static int EdpRows(const EdcList *l, EdRead rd, void *ctx, int stage, int room, 
             v = t->itemVa ? EdpWord(l, rd, ctx, t->itemVa, &s) : (s = t->item);
             if (t->item) EdpValue(r, EdpItem((int)v, a), NULL);
             if (t->item && v != s) EdpValue(EdpAdd(&o, EDP_TEXT, EDP_ID_NOTE, kEdpWords[EDP_W_ORIG], 0), EdpItem((int)s, b), NULL);  // (two names do not fit beside each other)
+            if (t->flags & (ED_F_HELP | ED_F_PISTOL)) EdpAdd(&o, EDP_TEXT, EDP_ID_NOTE, kEdpWords[t->flags & ED_F_HELP ? EDP_W_HELP : EDP_W_PISTOL], 0);  // v3.114.0 B1
         }
         r = EdpAdd(&o, EDP_STEP, EDP_ID_TURN, kEdpWords[EDP_W_TURN], t->why[ED_CH_TURN]);
         if (t->turnVa) {
@@ -210,7 +212,7 @@ static int EdpRows(const EdcList *l, EdRead rd, void *ctx, int stage, int room, 
                     d += (x - t->place[i]) * (x - t->place[i]);
                 }
                 r = EdpAdd(&o, EDP_TEXT, EDP_ID_PLACE, kEdpWords[EDP_W_PLACE], 0);
-                _snprintf(a, sizeof a, "%s %d", kEdpWords[EDP_W_MOVED], EdRound((float)sqrt(d)));
+                _snprintf(a, sizeof a, "Moved %d", EdRound((float)sqrt(d)));
                 EdpValue(r, a, NULL);
             }
         }

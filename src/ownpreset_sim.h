@@ -7,6 +7,7 @@
 #ifndef OWNPRESET_SIM_H
 #define OWNPRESET_SIM_H
 #include "preset_sim.h"
+#include "nametype_sim.h"
 #define OPS_N 5
 #define OPS_NAME_MAX 13  // the value column's limit (gen_ol_words.py MAX V)
 #define OPS_WORDS 13
@@ -132,35 +133,8 @@ static int OpsRename(const char *text, size_t len, const char *name, char *out, 
     return (int)n;
 }
 // ---------------------------------------------------------------- v3.106.0 CHP: typing a name (the Save Preset row; chances.inc gives it the window's key messages)
-typedef struct { int on, slot, n, fresh; char s[OPS_NAME_MAX + 1]; } OpsEdit;  // fresh = the slot's own "My Preset N" stands there: the first letter takes its place
-enum { OPE_NONE, OPE_TYPED, OPE_REFUSED, OPE_KEEP, OPE_LEAVE };
-static void OpsEditStart(OpsEdit *e, int slot, const char *name, const char *own)
-{
-    memset(e, 0, sizeof *e);
-    e->on = 1, e->slot = slot, e->fresh = !name[0];
-    _snprintf_s(e->s, sizeof e->s, _TRUNCATE, "%s", name[0] ? name : own);
-    e->n = (int)strlen(e->s);
-}
-static int OpsEditChar(OpsEdit *e, unsigned c)  // WM_CHAR: a character of the player's own keyboard layout
-{
-    if (!e->on || c < 0x20 || c == 0x7F) return OPE_NONE;  // (Enter, Esc and Backspace come as keys; Ctrl + a letter is nothing)
-    if (!OpsNameTakes(e->s, e->fresh ? 0 : (size_t)e->n, c)) return OPE_REFUSED;
-    if (e->fresh) e->fresh = 0, e->n = 0;
-    e->s[e->n++] = (char)c, e->s[e->n] = 0;
-    return OPE_TYPED;
-}
-static int OpsEditKey(OpsEdit *e, unsigned vk, int repeat)  // WM_KEYDOWN; a held Enter or Esc from before is no answer
-{
-    if (!e->on) return OPE_NONE;
-    if (vk == 0x08) {
-        if (!e->n) return repeat ? OPE_NONE : OPE_REFUSED;
-        e->s[--e->n] = 0, e->fresh = 0;
-        return OPE_TYPED;
-    }
-    if (repeat || (vk != 0x0D && vk != 0x1B)) return OPE_NONE;
-    while (e->n && e->s[e->n - 1] == ' ') e->s[--e->n] = 0;
-    return vk == 0x0D ? OPE_KEEP : OPE_LEAVE;
-}
+// v3.114.0 A1: the typing itself is in nametype_sim.h, the editor's pack names use it too
+static void OpsEditStart(OpsEdit *e, int slot, const char *name, const char *own) { OpsEditBegin(e, OpsNameTakes, slot, name, own); }
 static const char *OpsEditName(const OpsEdit *e, const char *own) { return strcmp(e->s, own) ? e->s : ""; }  // what the file gets ("My Preset N" itself = no name)
 // the file's text. val[k] per kPkKeys index (NULL = the key is not written; every value was checked: one the parser would refuse makes the
 // save fail), fine = "Enemy.Item=value\0 ... \0" (NULL = none), name = the kept [Preset] Name or "". -1 = no text.

@@ -1212,6 +1212,7 @@ static void LhSessionEndC(const char *why)
     TpkSessionLine();  // v3.70 P1 PK370: the Texture Poke receiver's line (poke.inc)
     BgSessionLine();  // v3.66 MERGE: the bindings' line (bindguard.inc: live applies, guard restores, repairs, forced polls; X-IN's notes)
     KfgSessionLine();  // v3.100.1 PARK: the kept-file guard's counts (keptfile.inc)
+    SixSessionLine();  // v3.114.0 SIX: the longest list of a tick (sixreq.inc)
 }
 
 static void LhSessionEnd(const char *why)

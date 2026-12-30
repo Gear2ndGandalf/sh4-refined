@@ -24,7 +24,7 @@ enum { EDC_OK = 0, EDC_FAR = ED_W_N, EDC_NUMBER, EDC_ITEM, EDC_PERCENT, EDC_STAT
 extern const char *const kEdcWhy[];
 const char *const kEdcWhy[EDC_N] = {
     "",
-    "Room 302 cannot be edited yet",
+    "The doors of Room 302 stay as they are",
     "This belongs to the story, so it stays",
     "Notes and spots to look at come later",
     "This thing has no place of its own",

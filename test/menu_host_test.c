@@ -52,7 +52,9 @@ static int InFront(void) { return g_front; }
 static const char *QsGuardPassing(void) { return M(0x137F98C) ? "fading" : NULL; }
 static const char *SkNotLive(void) { return M(0xFD5C20) || M(0x107BF54) ? "menu" : NULL; }
 static void Encode(BYTE *o, size_t c, const char *s) { strcpy_s((char *)o, c, s); }
+#ifndef MH_OWN_WDWORD
 static const char *WdWord(const char *s) { return s; }  // v3.95.0 LOAD: words.inc (English)
+#endif
 static float g_w = 1280, g_h = 720; static float FxW(void) { return g_w; } static float FxH(void) { return g_h; }  // v3.88 P: other pictures too
 static int FxOnBackBuffer(void *d) { (void)d; return 1; }
 enum { PADFAM_GENERIC, PADFAM_XBOX, PADFAM_PS, PADFAM_NINTENDO, PADFAM_N };
@@ -68,7 +70,7 @@ static int g_hstEnable = 1, g_hstOff;
 static void HstWant(int user, int on, int style) { (void)user, (void)on, (void)style; }
 static int g_cells, g_baked, g_vis;  // v3.90 HUD: the sheet is there, whose it still is (0 = the style asked for), the filter's look
 static int HstCells(void *dev, HstPick *p) { (void)dev; if (g_baked) p->style = g_baked; return g_cells; }
-static const HstFont *HstFontNow(void) { static const HstFont f; return &f; }
+static HstFont g_fontNow; static const HstFont *HstFontNow(void) { return &g_fontNow; }
 static int HstVisionNow(float *fsK) { if (fsK) *fsK = 1.0f; return g_vis; }
 #include "../src/hudset_sim.h"
 static int g_hudV[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0 };

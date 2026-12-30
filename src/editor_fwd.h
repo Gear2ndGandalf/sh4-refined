@@ -13,4 +13,5 @@ static void EdePoll(const unsigned char *in, unsigned now, int front);  // menu.
 static int EdeFrame(int front);                // menu.inc MhFrameC: 1 = close now
 static void EdePlay(void);                     // unit E5 fills it: "Play it"
 static void EdeSave(void);                     // the main session fills it: "Save as a pack"
+static int EdeTypeMsg(unsigned msg, unsigned wp, long lp);  // v3.114.0 A1: HookProc: 1 = the message was for the name that is typed
 #endif

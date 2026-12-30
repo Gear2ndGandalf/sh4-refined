@@ -45,6 +45,8 @@ enum { ED_CH_MOVE, ED_CH_TURN, ED_CH_AWAY, ED_CH_ITEM, ED_CH_LOCK, ED_CH_OPEN, E
 #define ED_F_PLACED    0x0080u  // place[] is known
 #define ED_F_NEW       0x0100u  // v3.113.0: a new thing of a pack (EdListNew), n = EDN_ENTRY_N
 #define ED_F_NOTNOW    0x0200u  // .. that is not there on the visit being edited
+#define ED_F_HELP      0x0400u  // v3.114.0 B1: Room 302's three pickups that the game puts out only as help after failed tries (0x4F7850)
+#define ED_F_PISTOL    0x0800u  // .. and its bullets of One Weapon Mode with the pistol (0x4F78A0: mode 2)
 
 // ---------------------------------------------------------------- why not
 enum { ED_OK, ED_W_R302, ED_W_STORY, ED_W_LATER, ED_W_NOPLACE, ED_W_NOTURN, ED_W_DOORSTILL, ED_W_ONLYMONSTER, ED_W_ONLYPICKUP,
@@ -53,7 +55,7 @@ enum { ED_OK, ED_W_R302, ED_W_STORY, ED_W_LATER, ED_W_NOPLACE, ED_W_NOTURN, ED_W
        ED_W_NUMSTORY, ED_W_NUMSPEED, ED_W_NUMATTACK, ED_W_NUMNONE, ED_W_NUMWALTER, ED_W_PACK, ED_W_N };
 static const char *const kEdWhy[ED_W_N] = {
     "",
-    "Room 302 cannot be edited yet",                        // ED_W_R302
+    "The doors of Room 302 stay as they are",               // ED_W_R302 (v3.114.0 B1)
     "This belongs to the story, so it stays",               // ED_W_STORY
     "Notes and spots to look at come later",                // ED_W_LATER
     "This thing has no place of its own",                   // ED_W_NOPLACE
@@ -205,7 +207,7 @@ static const char *EdObjectName(unsigned key)  // a name from the further names 
 // ---------------------------------------------------------------- one object of a room script
 typedef struct {
     int kind, type, funcs, hasPlace, hasTurn, hasItem, hasThere, shared, story, record, tasktype;
-    unsigned place[3], turn, mode, there, item;
+    unsigned place[3], turn, mode, there, item, takenBit;
     unsigned placeVa, turnVa, thereVa, itemVa;
 } EdObj;
 // va = the address of the first argument, a = the arguments, c = how many were read
@@ -231,6 +233,7 @@ static void EdCommand(EdObj *o, int tag, unsigned va, const unsigned *a, int c)
     case 11: case 13: case 36: o->mode = a[0]; break;
     case 12: case 14: o->hasThere = 1, o->thereVa = va, o->there = a[0]; break;
     case 15: o->hasItem = 1, o->itemVa = va, o->item = a[0]; break;
+    case 27: o->takenBit = a[0]; break;  // v3.114.0 B1
     case 41: o->shared = 1; break;
     case 25: case 38: o->story = 1; break;
     case 24: case 32: o->record = a[0] != 0; break;
@@ -238,11 +241,6 @@ static void EdCommand(EdObj *o, int tag, unsigned va, const unsigned *a, int c)
     }
 }
 // ---------------------------------------------------------------- what may be changed
-static void EdAll(EdThing *t, int why)
-{
-    int i;
-    for (i = 0; i < ED_CH_N; ++i) t->why[i] = (unsigned char)why;
-}
 static void EdMoveTurn(EdThing *t, int why)
 {
     t->why[ED_CH_MOVE] = (unsigned char)(why ? why : t->placeVa ? ED_OK : ED_W_NOPLACE);
@@ -272,6 +270,9 @@ static void EdJudge(EdThing *t, const EdObj *o, int stage)
         EdMoveTurn(t, why);
         t->why[ED_CH_ITEM] = (unsigned char)(t->item == 5 ? ED_W_SWORD : !(t->flags & ED_F_PLAIN) ? ED_W_OWNSPOT :
                                              !t->itemVa || !(o->item >= 1u && o->item <= 11u && o->item != 6u && o->item != 7u) ? ED_W_PUKIND : ED_OK);
+        if (stage == 1 && (t->flags & ED_F_PLAIN)) {  // v3.114.0 B1: Room 302 has no other plain pickup (test\edlist_test.c counts them)
+            t->flags |= o->takenBit >= 0x27u && o->takenBit <= 0x29u ? ED_F_HELP : ED_F_PISTOL;
+        } else if (stage == 1 && t->item >= 1 && t->item <= 11) EdMoveTurn(t, ED_W_OWNSPOT);  // (the drinks in the fridge)
         break;
     case ED_K_MODEL:
         t->group = ED_GROUP_OTHER;
@@ -286,13 +287,15 @@ static void EdJudge(EdThing *t, const EdObj *o, int stage)
         EdMoveTurn(t, ED_W_STORY);
         break;
     }
-    if (stage == 1) EdAll(t, ED_W_R302);
 }
+// v3.114.0 C1: the names made with a number or a room: whole sentences, so a translator may turn them round (tools\gen_words_keys.py reads these)
+static const char *const kEdNumName[ED_K_DOOR] = { "Thing %d", "Start place %d", "Monster %d", "Model %d", "Pickup %d", "Look spot %d", "Task %d",
+                                                   "Examine point %d", "Memo %d", "Event %d", "Event task %d", "Camera zone %d" };
+static const char kEdItemNo[] = "Item %d";
+static const char *const kEdDoorName[3] = { "Door %d", "Door to %s", "Door to room %d" };
 // a thing's name: an enemy by its kind, a pickup by its item; else what it is and its number in the room
 static void EdName(EdThing *t)
 {
-    static const char *const kWhat[ED_K_DOOR] = { "Thing", "Start place", "Monster", "Model", "Pickup", "Look spot", "Task", "Examine point",
-                                                  "Memo", "Event", "Event task", "Camera zone" };
     const char *s = NULL;
     if (t->kind == ED_K_ENEMY) s = EdEnemyName(t->type, t->variant);
     else {
@@ -300,8 +303,8 @@ static void EdName(EdThing *t)
         if (!s && t->kind == ED_K_PICKUP && t->item) s = EdItemNameOf(t->item);
     }
     if (s) _snprintf(t->name, sizeof t->name - 1, "%s", s);
-    else if (t->kind == ED_K_PICKUP && t->item) _snprintf(t->name, sizeof t->name - 1, "Item %d", t->item);
-    else _snprintf(t->name, sizeof t->name - 1, "%s %d", kWhat[t->kind], t->n);
+    else if (t->kind == ED_K_PICKUP && t->item) _snprintf(t->name, sizeof t->name - 1, kEdItemNo, t->item);
+    else _snprintf(t->name, sizeof t->name - 1, kEdNumName[t->kind], t->n);
     t->name[sizeof t->name - 1] = 0;
 }
 
@@ -482,7 +485,7 @@ static void EdJudgeDoor(EdThing *t, int stage, int matesLockable)
         t->why[ED_CH_OPEN] = (unsigned char)(matesLockable ? ED_W_SWAPLOCK : ED_W_SWAP);
         t->why[ED_CH_LOCK] = (unsigned char)(matesLockable ? ED_OK : ED_W_SWAP);
     }
-    if (stage == 1) EdAll(t, ED_W_R302);
+    if (stage == 1) t->why[ED_CH_LOCK] = t->why[ED_CH_OPEN] = ED_W_R302;  // v3.114.0 B1: its rooms are one flat, the story walks through it
 }
 // the doors with this room on a side; 0 = broken (the ones added so far stay)
 static int EdDoors(EdRead rd, void *ctx, int stage, int room, int half, EdOut *out)
@@ -541,9 +544,9 @@ static int EdDoors(EdRead rd, void *ctx, int stage, int room, int half, EdOut *o
             }
         EdJudgeDoor(t, stage, lockable);
         other = r[0] == room ? r[1] : r[0];
-        if (!r[0] || !r[1]) _snprintf(t->name, sizeof t->name - 1, "Door %d", door);
-        else if ((to = EdRoomWords(stage, other)) != NULL) _snprintf(t->name, sizeof t->name - 1, "Door to %s", to);
-        else _snprintf(t->name, sizeof t->name - 1, "Door to room %d", other);
+        if (!r[0] || !r[1]) _snprintf(t->name, sizeof t->name - 1, kEdDoorName[0], door);
+        else if ((to = EdRoomWords(stage, other)) != NULL) _snprintf(t->name, sizeof t->name - 1, kEdDoorName[1], to);
+        else _snprintf(t->name, sizeof t->name - 1, kEdDoorName[2], other);
         t->name[sizeof t->name - 1] = 0;
         // two doors of one room with the same words get a number
         for (k = first, same = 1; k < out->count - 1; ++k) {
@@ -580,6 +583,7 @@ static int EdListRoom(EdRead rd, void *ctx, int stage, int room, int half, EdThi
 typedef struct { int sort, on; const char *name, *why; } EdAddLine;  // on 0 = grey, why says why
 #define ED_ADDS 2
 static const char *const kEdAddName[ED_ADDS] = { "New enemy", "New pickup" };  // [sort]
+static const char kEdNewName[] = "New %s %d";  // v3.114.0 C1: a new thing's name and its number
 // have[0 .. n): all new things of the editor's list (EdnNthList); bit: see EdnCanAdd (may be NULL)
 static void EdListAdds(int stage, int room, const NthThing *have, int n, EdnBit bit, void *ctx, EdAddLine out[ED_ADDS])
 {
@@ -621,7 +625,7 @@ static int EdListNew(const NthThing *have, int n, int stage, int room, int half,
         t->why[ED_CH_LOCK] = t->why[ED_CH_OPEN] = ED_W_ONLYDOOR;
         for (k = 0; k < count; ++k)
             if ((out[k].kind == t->kind && out[k].type == t->type && out[k].variant == t->variant && out[k].item == t->item)) ++same;
-        _snprintf(t->name, sizeof t->name - 1, "New %s %d", name, same);
+        _snprintf(t->name, sizeof t->name - 1, kEdNewName, name, same);
         ++count;
     }
     return count;

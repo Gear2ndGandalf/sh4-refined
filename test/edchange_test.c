@@ -369,7 +369,7 @@ static void Pool(void)
 {
     int stage, room, half, i, n;
     g_pool = (Item *)calloc(8000, sizeof *g_pool);
-    for (stage = 2; stage < ED_STAGES; ++stage)
+    for (stage = 1; stage < ED_STAGES; ++stage)  // (v3.114.0 B1: from Room 302 on)
         for (room = 1; room < 256; ++room)
             for (half = 0; half < 2; ++half) {
                 if (half && U(ED_SCRIPTS_1 + 4u * stage) == U(ED_SCRIPTS_2 + 4u * stage)) continue;
@@ -398,6 +398,28 @@ static int Change(const Item *x, int op, int hold)
     case 6: return EdcBack(&L, Rd, NULL, x->stage, x->room, x->half, t);
     default: return EdcRoomBack(&L, x->stage, x->room);
     }
+}
+// v3.114.0 B1: each of Room 302's nine pickups: moved, turned, another item; both halves change; the real reader takes the pack; the panel says when it is there
+static void Flat302(void)
+{
+    int i, k, n, seen = 0;
+    for (i = 0; i < g_nPool; ++i) {
+        const Item *x = &g_pool[i];
+        EdpRow r[24];
+        float p[3];
+        int help = 0, pistol = 0;
+        if (x->stage != 1) continue;
+        EdcReset(&L), memcpy(p, x->t.place, 12), p[0] += 30, p[1] += 5, p[2] -= 20;
+        CHECK(!EdcMove(&L, Rd, NULL, 1, x->room, x->half, &x->t, p, 0) && !EdcTurn(&L, Rd, NULL, 1, x->room, x->half, &x->t, 0.5f, 0) && !EdcItem(&L, Rd, NULL, 1, x->room, x->half, &x->t, x->t.item == 10 ? 9 : 10), "302: #%d", x->t.n);
+        n = Taken("302");
+        CHECK(n == 10, "302: #%d: %d words, not 5 for each visit", x->t.n, n);
+        n = EdpRows(&L, Rd, NULL, 1, x->room, x->half, &x->t, 0, r, 24);
+        for (k = 0; k < n; ++k) help += !strcmp(r[k].name, "Only there as help after failed tries"), pistol += !strcmp(r[k].name, "Only in One Weapon Mode with the pistol");
+        CHECK(help == (x->room == 1) && pistol == (x->room == 4), "302: #%d: the panel says when", x->t.n);
+        ++seen;
+    }
+    CHECK(seen == 18, "302: %d of 18", seen);
+    EdcReset(&L);
 }
 // random changes with undo and again against a plain model: a list of the states
 static void Random(void)
@@ -1116,7 +1138,7 @@ int main(int argc, char **argv)
     CHECK(g_done[0] > 500 && g_done[1] > 500 && g_done[2] > 300 && g_done[3] > 500 && g_done[4] > 80 && g_done[5] > 30 && g_both > 100 && g_only > 0, "too few");
     Numbers();
     Pool();
-    Random();
+    Flat302(), Random();
     TakeIn();
     Drag();
     Full();

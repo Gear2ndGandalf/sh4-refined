@@ -22,7 +22,7 @@ typedef struct { const char *key, *en; char kind; unsigned char best; const char
 #define WD_NOKEY 48            // texts noted that have no key
 #define WD_NOKEY_SAY 12        // of them named in the log
 typedef unsigned long long WdU64;
-#define WD_HASH 4096           // open addressing over the English; a power of two, over twice WD_KEYS_N
+#define WD_HASH 8192           // open addressing over the English; a power of two, over twice WD_KEYS_N
 typedef char WdHashBigEnough[WD_KEYS_N * 2 < WD_HASH ? 1 : -1];
 
 enum { WD_OK, WD_FILE_BIG, WD_FILE_UTF16 };

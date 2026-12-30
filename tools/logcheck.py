@@ -665,8 +665,8 @@ EB_HOST = re.compile(r"^eileen's body: host (.+?) \((at start|asked again|[^)]*)
                      r"SH4PE_Room302Eileen ([^;]+); Show Body (\d)")
 PRW_ON = re.compile(r"^eileen's settings: Playable Eileen's table \(version (\d+), (\d+) rows\) is shown in SH4 Refined's menus$")  # v3.97.0 ROWS (perows.inc)
 PRW_AGAIN = "eileen's settings: shown in SH4 Refined's menus again"
-PRW_OFF = re.compile(r"^eileen's settings: Playable Eileen's own menu shows them: (.+)$")
-PRW_BAD = re.compile(r"^eileen's settings: Playable Eileen's table is not used \((.+), row (\d+)\): her own menu shows them$")
+PRW_OFF = re.compile(r"^eileen's settings: Playable Eileen's own menu shows them(?: \(from v1\.58\.0 on: only her ini\))?: (.+)$")
+PRW_BAD = re.compile(r"^eileen's settings: Playable Eileen's table is not used \((.+), row (\d+)\): her own menu shows them(?: \(from v1\.58\.0 on: only her ini\))?$")
 # v3.98.0 JOIN: her reaching hand (earm.inc, bit 16) and her movement (emove.inc, bit 32) in Room 302
 EH_OURS = re.compile(r"^(?:eileen|henry)'s hand: SH4 Refined's \((.+?)\): 004F7452, 004F745B, 004F72D0, 004FFF21$")
 EH_DOOR = re.compile(r"^(?:eileen|henry)'s hand: door (\d+) pressed: (it waits for (?:her|his) hand|it does not open now: the game answers at once|no wait)$")

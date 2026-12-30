@@ -29,6 +29,10 @@ static int EdyHard(void) { return g_hard; }
 static int EdyNow(void) { GF(); return g_now; }
 static void EdyAsk(int room) { GF(), g_asked = room; }
 static void EdyPut(const McPlace *p) { GF(), ++g_puts, g_putAt = *p; }
+static int g_asleep, g_view302, g_stays; static McPlace g_stayAt;  // v3.114.0 B1
+static int EdyAsleep(void) { return g_asleep; }
+static int EdyView302(void) { return g_view302; }
+static void EdyStay(const McPlace *p) { GF(), g_stays += g_asked > 0, g_stayAt = *p; }
 static unsigned EdyTaskId(const unsigned char *t) { return ((const GMon *)t)->id; }
 static int EdyTaskState(const unsigned char *t) { return ((const GMon *)t)->state; }
 static int PaPlaying(void) { return g_playas; }
@@ -480,7 +484,9 @@ static void TestAround(void)
     // when not
 #define NOT(set, text) do { Clean(2, 4); set; why = ""; CHECK(EdyWhyNot(&why) && !strcmp(why, text) && !EdyStart(c, 2, 0, 2, 4) && !strcmp(EdyWhy(), text) && SameBase() && !EdyOn(), "not now: %s (%s)", text, why); } while (0)
     Clean(2, 4), CHECK(!EdyWhyNot(&why) && !why[0], "may: %s", why);
-    NOT(STAGE = 1, kEdyWhy[EDW_302]);
+    NOT((STAGE = 1, g_asleep = 1), kEdyWhy[EDW_302]);
+    NOT((STAGE = 1, g_asleep = 0, g_view302 = 1), kEdyWhy[EDW_MOMENT]);
+    g_asleep = g_view302 = 0;
     NOT(*(int *)At(0x1236D4C) = 3, kEdyWhy[EDW_MOMENT]);
     NOT(g_hard = 1, kEdyWhy[EDW_MOMENT]);
     NOT(g_playas = 1, kEdyWhy[EDW_PLAYAS]);
@@ -492,6 +498,23 @@ static void TestAround(void)
     g_copyOk = 0, CHECK(!EdyStart(c, 2, 0, 2, 4) && SameBase() && !strcmp(EdyWhy(), kEdyWhy[EDW_COPY]), "no copy of the save: no trial");
     Clean(2, 4), CHECK(EdyStart(c, 2, 0, 2, 4), "in"), why = "", CHECK(EdyWhyNot(&why) && !strcmp(why, kEdyWhy[EDW_ONE]) && !EdyStart(c, 1, 0, 2, 4) && InGame(c, 2), "no second one while one runs");
     EdyStop(NULL), CHECK(SameBase() && !g_edy, "stopped before the room came");
+    // v3.114.0 B1: Room 302: the drink of the living room; asked for when no look runs, he stays where he stood, nobody is put a second time
+    {
+        const TItem *t = NULL;
+        for (i = 0; i < g_itemN && !t; ++i)
+            if (g_item[i].stage == 1 && g_item[i].room == 1 && !g_item[i].half) t = &g_item[i];
+        CHECK(t != NULL, "a plain pickup of 302");
+        c[2] = Ch(t->va, 10);
+        for (i = 0; i < g_itemN; ++i)
+            if (g_item[i].stage == 1 && g_item[i].room == 1 && g_item[i].half && g_item[i].taken == t->taken) c[3] = Ch(g_item[i].va, 10);
+        Clean(1, 1), g_stays = 0, CHECK(EdyStart(c + 2, 2, 0, 1, 1) && InGame(c + 2, 2), "302: in: %s", EdyWhy());
+        g_view302 = 1, EdyTick(), CHECK(!g_asked && !g_stays && EdyOn(), "302: it waits while he looks through the window"), g_view302 = 0;
+        EdyTick(), CHECK(g_asked == 1 && g_stays == 1 && !memcmp(&g_stayAt, &g_hereAt, sizeof g_stayAt), "302: the same room, the same place, after the request");
+        GMove(1, 1), EdyTick(), CHECK(g_edyTab == EDY_IN && !g_puts && !strcmp(g_said, kEdyIn), "302: it stands; no second put");
+        GMove(1, 2), CHECK(!EdyOn() && SameBase(), "302: the bedroom ends it");
+        Clean(1, 1), g_stays = 0, g_hereOk = 0, CHECK(Play(c + 2, 2) && !g_stays && !g_puts, "302: no good place: as the game has it"), GMove(1, 2);
+        Clean(2, 4), g_stays = 0, CHECK(Play(c, 2) && !g_stays && g_puts == 1, "elsewhere as before"), GMove(2, 9);
+    }
     // the clocks
     Clean(2, 4), g_now = 0, EdyStart(c, 2, 0, 2, 4), g_menu = 1;
     for (i = 0; i < 20; ++i) g_tick += 1000, EdyTick();
