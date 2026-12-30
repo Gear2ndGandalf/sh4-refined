@@ -91,12 +91,13 @@ static void PsPackSync(const char *why);
 // refusal); PsArmFrame: look.inc once a frame (the cursor off the armed row, or another page, disarms)
 
 // ---------------------------------------------------------------- v3.97.0 OPTIONS: Playable Eileen's settings (peopt.inc)
-// slots 22 .. 33 = her 12 rows, 34 = the folder row (packrows.inc hides 2 .. 21 only); the texts of slots 2 .. 21 (no page has them) hold her words
-#define PEO_S0 22
-#define PEO_N 12
+// slots 21 .. 33 = her 13 rows, 34 = the folder row (packrows.inc hides 2 .. 20 only); the texts of slots 2 .. 20 (no page has them) hold her words
+// v3.108.0 COMPANION: Play As went from slot 22 to 21, the row Companion (her v1.55.0) has 22; one slot less for words
+#define PEO_S0 21
+#define PEO_N 13
 #define PEO_FOLDER 34
 #define PEO_WS0 2
-#define PEO_WSN 20
+#define PEO_WSN 19
 #define PEO_WMAX 8
 #define PEO_W_CUSTOM "Custom"
 #include "perows_fwd.h"

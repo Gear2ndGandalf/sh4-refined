@@ -4,6 +4,14 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.108.0 (new, not yet tested in game; the last tested version is v3.101.0)
+
+**Henry at Eileen's side, in the menus**
+- With Playable Eileen v1.55.0 or later: a new row Companion under Play As, in Options > Gameplay > Player and on the page Eileen of the floating menu. It says who walks with you while you play Eileen: Eileen or Henry. The change comes with the next door.
+- While Henry walks with you, the page Eileen names him: His Health, He Is Unhurt, He Follows. "He Is Unhurt" works for him.
+- His weapon keeps its shadow on dark floors, as Eileen's does.
+- Without Playable Eileen, or with an older version of it, nothing changes.
+
 ## v3.107.0 (new, not yet tested in game; the last tested version is v3.101.0)
 
 **The randomizer's presets in the floating menu**

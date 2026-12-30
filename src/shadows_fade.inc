@@ -385,12 +385,13 @@ static void ShfMask(void *dev, DWORD type, UINT start, UINT count)  // 0x55FE43,
 static BYTE *EchoPeWeapon(void);   // echo.inc
 #define SHF_MARK 0x100
 static int ShfShadeWho(const BYTE *task, const BYTE *model)  // 1 the player, 2 the weapon in hand, 3 Eileen, 4 her weapon, 5 a monster: dark because of the floor; 0 no
-{
+{   // v3.108.0 COMPANION: 4 = any weapon whose owner is the companion: Henry's (Playable Eileen v1.54.0) is an object of its own, not [0xFCE5B0]
     const BYTE *const her = *(const BYTE *const volatile *)(0x10A0F20 + 0x1B0), *eil = *(const BYTE *const volatile *)0xFCE6B4, *w;
     if (model == her) return 1;
     if (model == *(const BYTE *const volatile *)(0x10A0F20 + 0x340) || model == EchoPeWeapon()) return 2;
     w = eil && TaskSlotOk(eil) ? *(const BYTE *const *)(eil + 0x408) : NULL;
-    if (w && (task == eil || task == *(const BYTE *const volatile *)0xFCE5B0)) {
+    if (w && (task == eil || task == *(const BYTE *const volatile *)0xFCE5B0 ||
+              (*(const DWORD *)(task + 0x404) == 0x4456C0 && *(const BYTE *const *)(task + 0x408) == model && *(const BYTE *const *)(model + 0xF0) == w))) {
         const BYTE *const floor = *(const BYTE *const *)(w + 0x20C);
         if (task != eil) {  // (the weapon's work: the model first, its owner at +F0)
             if (*(const DWORD *)(task + 0x404) != 0x4456C0 || *(const BYTE *const *)(task + 0x408) != model || *(const BYTE *const *)(model + 0xF0) != w) return 0;

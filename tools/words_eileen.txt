@@ -1,5 +1,5 @@
 # v3.97.0 ROWS: the words of Playable Eileen's settings (her SH4PE_Rows), as SH4 Refined's menus show them; read by gen_words_keys.py. A copy of
-# SH4PlayableEileen staging\s88_remake\p1450\out_text\words.txt (v1.45.0) with kind (L label, V value, D line, T title, N notice) and place.
+# SH4PlayableEileen staging\s88_remake\cr1\out\send\words.txt (v1.55.0) with kind (L label, V value, D line, T title, N notice) and place.
 # KIND <tab> where <tab> English. After a new version of hers: tools\words_eileen.txt again, then gen_words_keys.py.
 T	a heading	Play As
 T	a heading	Her Look
@@ -10,6 +10,13 @@ T	a heading	Cutscenes
 D	top / Play As	Who you are. The change waits for a safe moment.
 V	top / Play As	Henry
 V	top / Play As	Eileen
+L	top / Companion	Companion
+D	top / Companion	Who walks with you when you play Eileen.
+N	top / Companion	Henry comes with you from the next door on.
+N	top / Companion	Eileen comes with you from the next door on.
+N	top / Companion	Henry leaves you at the next door.
+N	top / Companion	Henry's file cannot be used. Eileen stays.
+N	top / Companion	Henry's file is missing
 L	Her Look / Outfit	Outfit
 D	Her Look / Outfit	What she wears.
 V	Her Look / Outfit	Casual
@@ -118,7 +125,7 @@ D	At Your Side / Skip Talk	Skips her spoken lines.
 L	In Scenes / Eileen In Scenes	Eileen In Scenes
 D	In Scenes / Eileen In Scenes	She replaces Henry in story scenes.
 L	In Scenes / Eileen In Endings	Eileen In Endings
-D	In Scenes / Eileen In Endings	She is in the first part of the endings.
+D	In Scenes / Eileen In Endings	She is in the endings in place of Henry.
 L	In Scenes / Skip Scenes	Skip Scenes
 D	In Scenes / Skip Scenes	Skips every scene the game lets you skip.
 L	In Scenes / Skip Movies	Skip Movies
@@ -163,6 +170,7 @@ L	Colours / Outline	Outline
 D	Colours / Outline	The plus body and its outline.
 D	Colours / Chain Ring	The ring that fills as a swing charges.
 N	why a row is grey, or what it waits for	Needs Eileen At Your Side
+N	why a row is grey, or what it waits for	Needs Companion Eileen
 N	why a row is grey, or what it waits for	Needs Skip Scenes On
 N	why a row is grey, or what it waits for	Needs Mute Henry On
 N	why a row is grey, or what it waits for	Reading the file

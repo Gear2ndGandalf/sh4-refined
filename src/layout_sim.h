@@ -524,7 +524,7 @@ static const OlRowDef kOlPackMore[] = { OL_BACK(OLW_BACK_MORE_PACKS), OL_END };
 static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
     OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"),
-    OLDYN(22, "player", "Play As"), OLDYN(34, "player", "Eileen"), OLDYN(23, "player", "Skip Scenes"), OLDYN(24, "player", "Skip Movies"),  // v3.97.0 OPTIONS: only with Playable Eileen (peopt.inc)
+    OLDYN(21, "player", "Play As"), OLDYN(22, "player", "Companion"), OLDYN(34, "player", "Eileen"), OLDYN(23, "player", "Skip Scenes"), OLDYN(24, "player", "Skip Movies"),  // v3.97.0 OPTIONS: only with Playable Eileen (peopt.inc)
     OLDYN(25, "player", "Skip Peepholes"),
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlCombat[] = {

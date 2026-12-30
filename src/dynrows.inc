@@ -14,7 +14,7 @@ static const BYTE kDyRole[DY_N] = {
     // v3.74 PACKS374: slot 0 Packs, slot 1 Cheats (page 39); slots 2 .. 35 are not placed on any page (pages 40 .. 42 / 44 unused)
     DYR_PACKS, DYR_CHFOLDER, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE,                                            // 0 .. 5
     DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE,          // 6 .. 15
-    DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_PE, DYR_PE, DYR_PE,                          // 16 .. 24  // v3.97.0 OPTIONS: 22 .. 34 Playable Eileen's settings (peopt.inc)
+    DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_NONE, DYR_PE, DYR_PE, DYR_PE, DYR_PE,                            // 16 .. 24  // v3.97.0 OPTIONS: 21 .. 34 Playable Eileen's settings (peopt.inc; v3.108.0: + 21)
     DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE, DYR_PE,                                      // 25 .. 33
     DYR_PEFOLDER,  // 34  // v3.97.0 OPTIONS
     DYR_NONE, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT, DYR_CHEAT };  // 35 .. 44 pages 43 / 44 (v3.74)

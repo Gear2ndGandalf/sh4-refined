@@ -1239,7 +1239,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
     for (k = 0; k < PRP_N; ++k) {
         see[k] = PRP_SEE_OURS;
         for (i = 0; i < rows; ++i)
-            if (PwRowNo(i)->id == kPrsPair[k]) see[k] = PrsPair(use[i], PwStateOf(kPrsPair[k]), on >> k & 1), use[i] = (BYTE)(use[i] && (see[k] & PRP_SEE_HERS));
+            if (PwRowNo(i)->id == kPrsPair[k]) see[k] = PrsPair(k, use[i], PwStateOf(kPrsPair[k]), on >> k & 1), use[i] = (BYTE)(use[i] && (see[k] & PRP_SEE_HERS));
     }
     if (ix) for (i = 0; i < own; ++i) out[n++] = &g_mrDef[g_mrFirst[page] + i];
     for (g = 0; g < PRG_N; ++g) {
@@ -1264,6 +1264,27 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
     }
     return n;
 }
+// v3.108.0 COMPANION: Henry walks with her (or will, from the next door on): our rows of the one at your side say "his"
+static int g_mrHis;
+static int MrHis(void) { return PrwOn() && PrwGet(PRW_COMPANION) == 1.0f && PrwGet(PRW_PLAYAS) == 1.0f; }  // (-1 = she has no such row)
+static void MrHisWords(MfRow *r)
+{
+    if (r->get != McGet) return;
+    switch (r->arg) {
+    case MC_HER_HEALTH:
+        r->label = g_mrHis ? "His Health" : "Her Health";
+        r->help = g_mrHis ? "Henry's health now." : "Eileen's health now.";
+        break;
+    case MC_HER_UNHURT:
+        r->label = g_mrHis ? "He Is Unhurt" : "She Is Unhurt";
+        r->help = g_mrHis ? "Henry's health is filled all the time." : "Eileen's health is filled all the time.";
+        break;
+    case MC_HER_FOLLOWS:
+        r->label = g_mrHis ? "He Follows" : "She Follows";
+        r->help = g_mrHis ? "Henry comes along even when he is far away." : "Eileen comes along even when she is far away.";
+        break;
+    }
+}
 static void MrHerBuild(int ix)
 {
     int i;
@@ -1272,8 +1293,10 @@ static void MrHerBuild(int ix)
     g_mrListN[ix] = MrHerList(ix, 1, g_mrList[ix]);
     g_mrListGen[ix] = PrwGen();
     if (ix) return;
+    g_mrHis = g_mrListN[0] && MrHis();
     for (i = 0; i < g_mrCount[MFP_EILEEN]; ++i) {  // our outfit row is the companion's, her row Outfit is the played Eileen's
         MfRow *const r = &g_mrDef[g_mrFirst[MFP_EILEEN] + i];
+        MrHisWords(r);
         if (r->get != MrGet || r->arg != MO_OUTFIT) continue;
         r->label = g_mrListN[0] ? "Companion Outfit" : "Her Outfit";
         r->help = g_mrListN[0] ? "Eileen at your side. The Randomizer can overrule it." : "Default: the game decides. The Randomizer can overrule it.";
@@ -1288,7 +1311,7 @@ static int MfRowsMoved(int page)
     if (ix < 0 || g_mrListGen[ix] == PrwGen()) return 0;
     n = MrHerList(ix, 0, now);
     g_mrListGen[ix] = PrwGen();
-    return n != g_mrListN[ix] || memcmp(now, g_mrList[ix], n * sizeof now[0]) != 0;
+    return n != g_mrListN[ix] || (!ix && g_mrHis != (n && MrHis())) || memcmp(now, g_mrList[ix], n * sizeof now[0]) != 0;
 }
 
 // ---------------------------------------------------------------- the contract

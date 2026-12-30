@@ -31,6 +31,7 @@ row|504|Regen Delay|Seconds unhurt before healing starts.|1|1|0|3|0|4|30|120|5|6
 row|601|Idle Breath|How often she breathes while standing still.|3|1|0|1|3|5|0|3|1|2||Voice/IdleBreath|2|||Off,Rare,Normal,Often
 row|602|Dodge Breath|A soft breath on some of her dodges.|2|1|0|1|3|5|0|1|1|1||Voice/Enable|1|||Off,On
 row|603|Swing Sounds|One whoosh for every swing.|2|1|0|3|0|5|0|1|1|1||Combat/SwingSound|1|||Off,On
+row|709|Companion|Who walks with you when you play Eileen.|3|2|1|1|1|6|0|1|1|0||Companion/Body|0|||Eileen,Henry
 row|701|Eileen|Hidden keeps her story going unseen.|3|1|1|1|4|6|0|1|1|0||Ghost/Enable+Ghost/Hide|0|||Hidden,At Your Side
 row|702|Her Weapon|What she carries at your side.|3|1|0|2|0|6|0|5|1|0||Ghost/CompanionWeapon|0|Needs Eileen At Your Side||None,Bag,SMG,Stick,Crop,Chain
 row|703|Collision|Eileen and Cynthia block you and make way.|3|1|0|1|4|6|0|1|1|0||Ghost/CompanionBumps|0|||Solid,Pass Through
@@ -40,7 +41,7 @@ row|706|Never Cursed|Her curse stays at zero.|2|1|4|2|0|6|0|1|1|1||Ghost/LockCur
 row|707|Silent|Mutes her sounds.|2|1|0|1|4|6|0|1|1|1||Ghost/Silent|1|||Off,On
 row|708|Skip Talk|Skips her spoken lines.|2|1|0|1|4|6|0|1|1|1||Ghost/SkipTalk|1|||Off,On
 row|801|Eileen In Scenes|She replaces Henry in story scenes.|2|1|1|1|5|7|0|1|1|1||Cutscene/Enable|1|||Off,On
-row|802|Eileen In Endings|She is in the first part of the endings.|2|1|1|1|5|7|0|1|1|1||Cutscene/EndingScenes|1|||Off,On
+row|802|Eileen In Endings|She is in the endings in place of Henry.|2|1|1|1|5|7|0|1|1|1||Cutscene/EndingScenes|1|||Off,On
 row|803|Skip Scenes|Skips every scene the game lets you skip.|2|1|3|1|6|7|0|1|1|0||Cutscene/AutoSkip|0|||Off,On
 row|804|Skip Movies|Skip Scenes also skips movies and endings.|2|1|3|1|6|7|0|1|1|1||Cutscene/SkipMovies|1|Needs Skip Scenes On||Off,On
 row|805|Skip Peepholes|Skip Scenes also skips the peephole views.|2|1|3|1|6|7|0|1|1|1||Cutscene/SkipPeephole|1|Needs Skip Scenes On||Off,On

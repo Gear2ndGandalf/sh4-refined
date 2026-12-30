@@ -1,7 +1,7 @@
 // ================================================================ v3.97.0 OPTIONS: Playable Eileen's settings in Options
-// Gameplay > Player (page 10) gets Play As, the folder Eileen, Skip Scenes, Skip Movies and Skip Peepholes behind its own four rows; the
+// Gameplay > Player (page 10) gets Play As, Companion (v3.108.0, with her v1.55.0), the folder Eileen, Skip Scenes, Skip Movies and Skip Peepholes behind its own four rows; the
 // folder's page (41) holds Outfit, Blood, Condition, Grace Period, Eileen, Eileen In Scenes, Eileen In Endings and Fits. The rows are
-// dynamic rows (dynrows.inc, slots 22 .. 34); label, words, line and grey reason are hers, asked through perows_fwd.h. The texts stay English
+// dynamic rows (dynrows.inc, slots 21 .. 34); label, words, line and grey reason are hers, asked through perows_fwd.h. The texts stay English
 // in the slots: hkMsgLookup (words.inc WdMsg) translates every Options text when it is drawn.
 // - Only while PrwOn() and PrwShown(id). Without her PeoRefill leaves the four rows alone and puts Back behind them: page 10 is
 //   v3.96.0's, page 41 has no rows, as an unused id (test\peopt_test.c compares the built records with v3.96.0's).
@@ -13,9 +13,9 @@
 // Included by layout.inc after OlDyRefill. Prototypes, slots and the ids table: v373_iface.h. Game thread only.
 typedef char PeoFits[PEO_S0 + PEO_N == PEO_FOLDER && PEO_FOLDER < DY_N0 && PEO_WS0 + PEO_WSN <= PEO_S0 && LP_PEILEEN == 41 &&
                      LP_PEILEEN % 3 != LP_PLAYER % 3 ? 1 : -1];
-static const short kPeoId[PEO_N] = { PRW_PLAYAS, 803, 804, 805,               // slots 22 .. 25: the Player page
+static const short kPeoId[PEO_N] = { PRW_PLAYAS, PRW_COMPANION, 803, 804, 805,  // slots 21 .. 25: the Player page
                                      101, 102, 103, 501, 701, 801, 802, 1001 };  // slots 26 .. 33: the folder's page
-#define PEO_FIRST_IN_FOLDER 4
+#define PEO_FIRST_IN_FOLDER 5
 #ifndef PEO_MENU  // (the test has its own memory)
 #define PEO_MENU ((BYTE *)(ULONG_PTR)0x1091A20)                 // the Options object
 #define PEO_FADE (*(volatile int *)(ULONG_PTR)0x6550B4)         // its fade: 0 = shown, 0x80 = black (closed, or a sub-screen: +0x108 tells)

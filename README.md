@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.107.0 (new, not yet tested in game; the last tested version is v3.101.0)**
+**Current version: v3.108.0 (new, not yet tested in game; the last tested version is v3.101.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,11 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.107.0** puts the randomizer's presets in the floating menu. New, not yet tested in game.
-- Page Random starts with Preset, Load Preset and Drop Rate. Picking a preset changes nothing until you choose Load Preset and confirm.
-- Your own presets stand in the same list, under the names you gave them.
-- "Supply Drops" on the page Items is now called Drop Rate, as in the Options.
-- The guide for content packs now explains place lists.
+**v3.108.0** adds the row Companion for Playable Eileen v1.55.0 or later. New, not yet tested in game.
+- While you play Eileen, choose who walks with you: Eileen or Henry. The row stands under Play As, in Options > Gameplay > Player and on the page Eileen of the floating menu.
+- With Henry at your side the page Eileen names him, and "He Is Unhurt" works for him.
+- Without Playable Eileen, or with an older version of it, nothing changes.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

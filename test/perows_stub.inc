@@ -1,11 +1,11 @@
-// perows_stub.inc: v3.97.0 OPTIONS: a stand-in for perows.inc (unit ROWS): 12 rows in memory. The main session replaces the one include in
+// perows_stub.inc: v3.97.0 OPTIONS: a stand-in for perows.inc (unit ROWS): 13 rows in memory. The main session replaces the one include in
 // sh4windowmod.c (right after v373_iface.h) by perows.inc at the place that needs. Tests change g_psOn, g_psV, g_psShown, g_psWhy, g_psNote.
-static const char *const kPsOnOff[] = { "Off", "On" }, *const kPsWho[] = { "Henry", "Eileen" }, *const kPsFit[] = { "Casual", "Dress", "Nurse" },
+static const char *const kPsOnOff[] = { "Off", "On" }, *const kPsWho[] = { "Henry", "Eileen" }, *const kPsWith[] = { "Eileen", "Henry" }, *const kPsFit[] = { "Casual", "Dress", "Nurse" },
     *const kPsBlood[] = { "Bloody", "Clean" }, *const kPsCond[] = { "Healthy", "Injured" },
     *const kPsGrace[] = { "Both", "After Hits", "In Dodges", "Off" }, *const kPsSide[] = { "Hidden", "At Your Side" };
 #define PS_ROW(id, label, help, kind, flags, head, page, hi, def, words) \
     { id, label, help, kind, 1, flags, 1, head, page, 1, 0, 0.0f, hi, 1.0f, def, words, (int)(sizeof words / sizeof words[0]), NULL, "" }
-#define PS_N 12
+#define PS_N 13
 static const PeRow kPsRow[PS_N] = {
     PS_ROW(1, "Play As", "Who you are. The change waits for a safe moment.", 16, 1, 1, 255, 1, 0, kPsWho),
     PS_ROW(101, "Outfit", "What she wears.", 3, 1, 2, 0, 2, 0, kPsFit),
@@ -19,9 +19,10 @@ static const PeRow kPsRow[PS_N] = {
     PS_ROW(804, "Skip Movies", "Skip Scenes also skips movies and endings.", 2, 3, 6, 7, 1, 1, kPsOnOff),
     PS_ROW(805, "Skip Peepholes", "Skip Scenes also skips the peephole views.", 2, 3, 6, 7, 1, 1, kPsOnOff),
     PS_ROW(1001, "Fits", "Possession fits from 25 on the ring.", 2, 1, 3, 9, 1, 1, kPsOnOff),
+    PS_ROW(709, "Companion", "Who walks with you when you play Eileen.", 3, 1, 1, 6, 1, 0, kPsWith),  // v3.108.0 COMPANION
 };
-static int g_psOn = 1, g_psGen, g_psShown = 0xFFF, g_psRefuse, g_psFail, g_psSettled[2], g_psSets;
-static float g_psV[PS_N] = { 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1 }, g_psIni[PS_N] = { 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1 };
+static int g_psOn = 1, g_psGen, g_psShown = 0x1FFF, g_psRefuse, g_psFail, g_psSettled[2], g_psSets;
+static float g_psV[PS_N] = { 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0 }, g_psIni[PS_N] = { 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0 };
 static int g_psWhy, g_psNote;  // for Play As: 1 = the last fight / it waits
 static int PsIx(int id) { int i; for (i = 0; i < PS_N; ++i) if ((int)kPsRow[i].id == id) return i; return -1; }
 static int PrwOn(void) { return g_psOn; }
@@ -31,9 +32,9 @@ static int PrwShown(int id) { const int i = PsIx(id); return g_psOn && i >= 0 &&
 static float PrwGet(int id) { const int i = PsIx(id); return g_psOn && i >= 0 ? g_psV[i] : -1.0f; }
 static const char *PrwWhy(int id)
 {
-    return !g_psOn ? "Not ready" : id == PRW_PLAYAS ? (g_psWhy ? "Locked in the last fight" : NULL) : (id == 804 || id == 805) && g_psV[PsIx(803)] != 1.0f ? "Needs Skip Scenes On" : NULL;
+    return !g_psOn ? "Not ready" : id == PRW_PLAYAS ? (g_psWhy ? "Locked in the last fight" : NULL) : id == PRW_COMPANION ? (g_psV[0] == 1.0f ? NULL : "Only while you play Eileen") : (id == 804 || id == 805) && g_psV[PsIx(803)] != 1.0f ? "Needs Skip Scenes On" : NULL;
 }
-static const char *PrwNote(int id) { return id == PRW_PLAYAS && g_psNote ? "Waits for a safe moment" : NULL; }
+static const char *PrwNote(int id) { return id == PRW_PLAYAS && g_psNote ? "Waits for a safe moment" : id == PRW_COMPANION && g_psV[12] == 1.0f ? "Henry comes with you from the next door on." : NULL; }
 static int PrwSet(int id, float v, int save)
 {
     const int i = PsIx(id);

@@ -1718,3 +1718,12 @@ RANDO_USED_BY_MOD	OLW_RANDO_USED_BY_MOD	Used by another mod.
 MFM_PRESET_D	OLW_MFM_PRESET_D	Randomizer settings in one. Load Preset uses it.
 MFM_LOADS	OLW_MFM_LOADS	Loads %.50s.
 TEXT_LOADED_1_SETTING_CHANGED	src:chances.inc	%s loaded: 1 setting changed.
+PLAYER_COMPANION_L	OLW_PLAYER_COMPANION_L	Companion
+PLAYER_COMPANION_D	OLW_PLAYER_COMPANION_D	Who walks with you when you play Eileen.
+TEXT_HENRY_COMES_WITH_YOU_FROM_THE_NEXT_DOOR_ON	src:words_eileen.txt	Henry comes with you from the next door on.
+TEXT_EILEEN_COMES_WITH_YOU_FROM_THE_NEXT_DOOR_ON	src:words_eileen.txt	Eileen comes with you from the next door on.
+TEXT_HENRY_LEAVES_YOU_AT_THE_NEXT_DOOR	src:words_eileen.txt	Henry leaves you at the next door.
+TEXT_HENRY_S_FILE_CANNOT_BE_USED_EILEEN_STAYS	src:words_eileen.txt	Henry's file cannot be used. Eileen stays.
+TEXT_HENRY_S_FILE_IS_MISSING	src:words_eileen.txt	Henry's file is missing
+TEXT_SHE_IS_IN_THE_ENDINGS_IN_PLACE_OF_HENRY	src:words_eileen.txt	She is in the endings in place of Henry.
+TEXT_NEEDS_COMPANION_EILEEN	src:words_eileen.txt	Needs Companion Eileen

@@ -1096,6 +1096,8 @@
 #define OLW_PLAYER_NO_CLIP_VD_FLY                    "Fly: fly where the camera looks."  /* Gameplay > Player / No Clip / Fly */
 #define OLW_PLAYER_PLAY_AS_L                         "Play As"  /* Gameplay > Player / Play As */
 #define OLW_PLAYER_PLAY_AS_D                         "Who you are. The change waits for a safe moment."  /* Gameplay > Player / Play As */
+#define OLW_PLAYER_COMPANION_L                       "Companion"  /* Gameplay > Player / Companion */
+#define OLW_PLAYER_COMPANION_D                       "Who walks with you when you play Eileen."  /* Gameplay > Player / Companion */
 #define OLW_PLAYER_EILEEN_L                          "Eileen"  /* Gameplay > Player / Eileen */
 #define OLW_PLAYER_EILEEN_D                          "Her look, her rules and her scenes."  /* Gameplay > Player / Eileen */
 #define OLW_PLAYER_SKIP_SCENES_L                     "Skip Scenes"  /* Gameplay > Player / Skip Scenes */
@@ -2957,6 +2959,8 @@
     X('D', OLW_PLAYER_NO_CLIP_VD_FLY, "OLW_PLAYER_NO_CLIP_VD_FLY") \
     X('L', OLW_PLAYER_PLAY_AS_L, "OLW_PLAYER_PLAY_AS_L") \
     X('D', OLW_PLAYER_PLAY_AS_D, "OLW_PLAYER_PLAY_AS_D") \
+    X('L', OLW_PLAYER_COMPANION_L, "OLW_PLAYER_COMPANION_L") \
+    X('D', OLW_PLAYER_COMPANION_D, "OLW_PLAYER_COMPANION_D") \
     X('L', OLW_PLAYER_EILEEN_L, "OLW_PLAYER_EILEEN_L") \
     X('D', OLW_PLAYER_EILEEN_D, "OLW_PLAYER_EILEEN_D") \
     X('L', OLW_PLAYER_SKIP_SCENES_L, "OLW_PLAYER_SKIP_SCENES_L") \
@@ -4003,6 +4007,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("player", "Grab Escape", 'v', "") \
     X("player", "No Clip", 'v', "") \
     X("player", "Play As", 'd', "") \
+    X("player", "Companion", 'd', "") \
     X("player", "Eileen", 'd', "peileen") \
     X("player", "Skip Scenes", 'd', "") \
     X("player", "Skip Movies", 'd', "") \

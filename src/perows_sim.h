@@ -72,17 +72,18 @@ static float PrsBig(const PeRow *r)  // the step with a held key: about a sixth 
 // ---- what her reason says about the row itself. "SH4 Refined has this setting" is asked first in her code of all that belongs to the row, but after
 // the moment ("Not ready", a scene, a door). So a word of the moment proves nothing and what we knew stays; every other known word can only come when
 // she has looked at that rule and it did not hold: then the row is hers again.
-enum { PRR_FREE, PRR_OURS, PRR_HENRY, PRR_NEEDS, PRR_MOMENT };
+enum { PRR_FREE, PRR_OURS, PRR_HENRY, PRR_NEEDS, PRR_MOMENT, PRR_HIM };
 static int PrsReason(const char *why)
 {
     if (!why) return PRR_FREE;
     if (!strcmp(why, "SH4 Refined has this setting")) return PRR_OURS;
     if (!strcmp(why, "Only while you play Eileen")) return PRR_HENRY;
+    if (!strcmp(why, "Needs Companion Eileen")) return PRR_HIM;  // v3.108.0 COMPANION: Henry walks with her (her v1.55.0)
     if (!strncmp(why, "Needs ", 6)) return PRR_NEEDS;
     return PRR_MOMENT;                          // also every word this version does not know
 }
-enum { PRS_OURS = 1, PRS_HENRY = 2 };           // a row's state: the setting is ours already | grey because Henry is played
-static int PrsState(int was, int reason) { return reason == PRR_MOMENT ? was : reason == PRR_OURS ? PRS_OURS : reason == PRR_HENRY ? PRS_HENRY : 0; }
+enum { PRS_OURS = 1, PRS_HENRY = 2, PRS_HIM = 4 };  // a row's state: the setting is ours already | grey because Henry is played | because he is her companion
+static int PrsState(int was, int reason) { return reason == PRR_MOMENT ? was : reason == PRR_OURS ? PRS_OURS : reason == PRR_HENRY ? PRS_HENRY : reason == PRR_HIM ? PRS_HIM : 0; }
 
 // ---- where a row stands. Her own proposal (head) first; a row she proposed no place for stands by its page of her menu, so none is left out: with
 // takes = 1 a row we do not show cannot be reached at all
@@ -102,13 +103,15 @@ static int PrsHeadOf(int group)                 // the number of her own heading
 // ---- the doubles of the tab Eileen: two rows with one meaning. Hers works only while you play Eileen (as Henry it is grey), ours always, but hers
 // has the last word then. So one of them stands there: hers while you play Eileen, ours while you play Henry. A setting of ours that is on when the page
 // opens is shown beside hers: it must stay reachable.
+// v3.108.0 COMPANION: while Henry walks with her, her Invulnerable does nothing for him and ours does: then ours stands there. Her other two stay (Her Weapon
+// is grey: he carries only what she hands him; Never Cursed still counts).
 enum { PRP_WEAPON, PRP_UNHURT, PRP_UNCURSED, PRP_N };
 static const WORD kPrsPair[PRP_N] = { 702, 704, 706 };  // Ghost/CompanionWeapon, Ghost/Invulnerable, Ghost/LockCurse
 static int PrsPairOf(DWORD id) { int i; for (i = 0; i < PRP_N; ++i) if (kPrsPair[i] == id) return i; return -1; }
 enum { PRP_SEE_OURS = 1, PRP_SEE_HERS = 2 };
-static int PrsPair(int shown, int state, int oursOn)
+static int PrsPair(int pair, int shown, int state, int oursOn)
 {
-    if (!shown || (state & PRS_HENRY)) return PRP_SEE_OURS;
+    if (!shown || (state & PRS_HENRY) || (pair == PRP_UNHURT && (state & PRS_HIM))) return PRP_SEE_OURS;
     return oursOn ? PRP_SEE_OURS | PRP_SEE_HERS : PRP_SEE_HERS;
 }
 #endif

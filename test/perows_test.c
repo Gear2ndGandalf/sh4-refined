@@ -117,7 +117,7 @@ static void Is(const char *want, int line) { char b[4096]; List(b, sizeof b); ++
 #define PAGE(w) Is(w, __LINE__)
 #define OLD_TAB "Her Health, Her Curse, She Is Unhurt, She Is Uncursed, She Follows, Her Weapon, Her Outfit, "
 #define OLD_SET "Menu Size, Frame Rate, Difficulty, Keep Cheats, [Controls] Vibration, Lock-On Walk, Map Shortcut, Default Speed, Analog Movement, [Vision key] Toggle Vision, Vision Duration, Vision Cooldown, [Story and save] Choose Ending, Unlock Extras, Copy My Save, "
-#define LOOK "1 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 502 503 504 601 602 603 1001 [At Your Side] "
+#define LOOK "1 709 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 502 503 504 601 602 603 1001 [At Your Side] "
 #define TAIL "[In Scenes] 801 802 806 807 [Eileen's HUD] 301 302 303 304 305 306 307 308 309 310 [Colours] 1101 1102 1103 1104 [Room 302] 901 902 903 904 905 906 907 908 909 "
 #define NEW_TAB LOOK "Her Health, Her Curse, She Follows, Companion Outfit, 701 702 703 704 705 706 707 708 " TAIL
 
@@ -140,7 +140,7 @@ static void Takes(void)
     T->ready = 0, g_mhOn = 0, g_mhDrawn = 0; PrwTick(); CK(!TAKES, "before Init has ended: takes %d", TAKES);
     g_mhOn = 1; PrwTick(); CK(!TAKES, "before the first frame: takes %d", TAKES);
     g_mhDrawn = 1; PrwTick(); CK(!TAKES && !g_prwHave, "she is not ready: takes %d", TAKES);
-    T->ready = 1; PrwTick(); CK(TAKES == 1 && g_prwN == 56, "takes %d, %d rows", TAKES, g_prwN);
+    T->ready = 1; PrwTick(); CK(TAKES == 1 && g_prwN == 57, "takes %d, %d rows", TAKES, g_prwN);
     TK(g_mhOn = 0, g_mhOn = 1, 0); TK(g_mhOff = 1, g_mhOff = 0, 0); TK(g_hstOff = 1, g_hstOff = 0, 0); TK(g_hstEnable = 0, g_hstEnable = 1, 0); TK(T->ready = 0, T->ready = 1, 0);
     g_extraTick = NULL; TK((g_mhVk = 0, g_mhPadHold = 0), (g_mhVk = vk ? vk : VK_F8, g_mhPadHold = pad), 0); g_mhPadHold = 1; TK(g_mhVk = 0, g_mhVk = VK_F8, 1);
     // the title, play, the pause, a scene, a door, the menu open, the title again: always reachable, always 1
@@ -165,7 +165,7 @@ static void Rows(void)  // every row's data against her table
         CK(r->get(r->arg) == p->def, "%d: %g", r->arg, r->get(r->arg));
         if (r->kind == MF_CHOICE) { int k; CK(r->count == p->nwords, "%d words", r->count); for (k = 0; k < r->count; ++k) CK(!strcmp(r->names[k], p->words[k]) && strlen(r->names[k]) <= 13, "%s", r->names[k]); }
     }
-    CK(n == 52, "%d of her rows on the tab", n);
+    CK(n == 53, "%d of her rows on the tab", n);
     CK(!strcmp(MfRowWhy(g_mhPage.rows[Row(702)]), "Needs Eileen At Your Side") && !MfRowWhy(g_mhPage.rows[Row(701)]), "702 grey");
     { const char *a = MfRowWhy(g_mhPage.rows[Row(702)]), *b = MfRowWhy(g_mhPage.rows[Row(807)]); CK(!strcmp(a, "Needs Eileen At Your Side") && !strcmp(b, "Needs Mute Henry On"), "a reason after the next one: %s, %s", a, b); }
     CK(!MfRowNote(g_mhPage.rows[Row(1)]), "a note"); K->note = 1; CK(!strcmp(MfRowNote(g_mhPage.rows[Row(1)]), "Waits for a safe moment") && !MfRowNote(g_mhPage.rows[Ours("Her Health")]), "no note"); K->note = 0;
@@ -225,6 +225,24 @@ static void Doubles(void)
     // the player turns Play As while the page is open: the pairs change over, the chosen row stays the chosen row
     On(Row(1)); Key(MFI_KL); CK(V(1) == 0 && U->focus == Row(1) && Row(702) < 0 && Ours("Her Weapon") >= 0, "Play As Henry: weapon %d", Ours("Her Weapon"));
     Key(MFI_KR); Wait(900); CK(V(1) == 1 && INI(1) == 1 && Row(702) >= 0 && Ours("Her Weapon") < 0, "Play As Eileen");
+}
+static void Companion(void)  // v3.108.0 COMPANION: Henry walks with her
+{
+    static const char *const kHis[] = { "His Health", "He Is Unhurt", "He Follows" }, *const kHer[] = { "Her Health", "She Is Unhurt", "She Follows" };
+    int i;
+    Page(MFP_EILEEN); PAGE(NEW_TAB); On(Row(709)); CK(U->focus == 1 && !strcmp(Text(1), "Eileen"), "under Play As: %d, %s", U->focus, Text(1));
+    Key(MFI_KR); CK(V(709) == 1 && INI(709) == 0, "a step"); Wait(900); CK(INI(709) == 1 && U->focus == Row(709) && !strcmp(Text(1), "Henry"), "kept: %g", INI(709));
+    // at once, with the page open: ours for her Invulnerable, our words say his; her other two of the pairs stay hers
+    PAGE(LOOK "His Health, Her Curse, He Is Unhurt, He Follows, Companion Outfit, 701 702 703 705 706 707 708 " TAIL);
+    CK(MfRowWhy(g_mhPage.rows[Row(702)]) && !MfRowWhy(g_mhPage.rows[Row(706)]) && !MfRowWhy(g_mhPage.rows[Row(703)]), "702 is grey, 703 and 706 are not");
+    CK(!strcmp(g_mhPage.rows[Ours("His Health")]->help, "Henry's health now.") && !strcmp(g_mhPage.rows[Ours("He Follows")]->help, "Henry comes along even when he is far away."), "the lines");
+    g_mcV[MC_HER_UNHURT] = 1, ++T->changed; Wait(100); CK(Ours("He Is Unhurt") >= 0 && Row(704) < 0, "on: hers has no word"); g_mcV[MC_HER_UNHURT] = 0, ++T->changed; Wait(100);
+    K->moment = 1; Wait(2500); CK(Row(704) < 0 && Ours("He Is Unhurt") >= 0, "a scene changes nothing"); K->moment = 0; Wait(2500);
+    On(Row(709)); Key(MFI_KL); Wait(900); PAGE(NEW_TAB); CK(INI(709) == 0, "Eileen again");
+    for (i = 0; i < 3; ++i) CK(Ours(kHis[i]) < 0 && (i == 1 || Ours(kHer[i]) >= 0), "%s", kHis[i]);
+    // Henry is played: she is the one at the side, whatever the row says
+    V(709) = INI(709) = 1, V(1) = 0, ++T->changed; Page(MFP_EILEEN); CK(Ours("Her Health") >= 0 && Ours("She Is Unhurt") >= 0 && Ours("She Follows") >= 0 && MfRowWhy(g_mhPage.rows[Row(709)]), "Henry is played");
+    V(709) = INI(709) = 0, V(1) = 1, ++T->changed; Page(MFP_EILEEN); PAGE(NEW_TAB);
 }
 static void Moves(void)  // a row becomes ours, and hers again, with the page open
 {
@@ -324,7 +342,7 @@ int main(int argc, char **argv)
     g_mhOn = 1, g_mhDrawn = 1; PrwTick(); MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G);
     if (!K) { Without(how); g_clkD += 5000; Without(how); }
     else if (!strcmp(how, "bad")) Bad();
-    else if (!strcmp(how, "all")) { Rows(); Edit(); Doubles(); Moves(); Settle(); Gone(); CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies); }
+    else if (!strcmp(how, "all")) { Rows(); Edit(); Doubles(); Companion(); Moves(); Settle(); Gone(); CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies); }
     else Fault(how[5] - '0');
     printf("%-7s %5d checks, %d bad\n", how, g_n, g_bad);
     return g_bad != 0;
