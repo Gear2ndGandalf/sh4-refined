@@ -905,17 +905,21 @@ static float VgAdaptStep(float A, const float mean[3], float dt, int fresh)
 //   dp3 r0 = L g / 4; add_x4_sat r0 = sat(g (L - th)); mul r1 = -s ramp; add r1 = f; mul r1 = t0 f; mul r0 = t0^2 f;
 //   lrp r0 = p (t0^2 f) + (1 - p) (t0 f). Alpha: f.a = 1, p.a = 0: the frame's alpha unchanged.
 // v3.91 DROW: play no longer draws this pass: the Darkness row drives dark.inc's true darkness. The pass is only the Options page's stand-in
-// over a picture that has no darkness in it: e = what dark_sim.h keeps away from light (b), e - s = what a lamp keeps (k), p 0.
+// over a picture that has no darkness in it: e = what stays away from light, e - s = what a lamp keeps, p 0.
+// v3.119.0 DKBACK (the user, 2026-12-30: "prevent darkness setting higher than medium from blacking out the stock/live screenshot in the background"):
+// weaker than play. These were dark_sim.h's own factors (0.60, 0.32, 0.14, 0.03, 0): the shipped picture is a dim hallway (mean 26 of 255), so already
+// Medium was all but black (seen live), and the effects of the page could not be judged. Measured live (2026-12-31): what is drawn after this pass takes about
+// 14 of 255 off, so 0.54 and less was black too. Every step still differs from its neighbours.
 enum { DK_OFF, DK_LOW, DK_MEDIUM, DK_HIGH, DK_ULTRA, DK_PITCH, DK_N };  // dark_sim.h DS_*
 static const char *const kDkName[DK_N] = { "Off", "Low", "Medium", "High", "Ultra", "Pitch Black" };
 typedef struct { float e, s, th, g, p; } DkLook;
 static const DkLook kDkLook[DK_N] = {
     { 1.00f,  0.00f, 1.00f, 1.0f, 0.0f },  // Off (never drawn)
-    { 0.60f, -0.28f, 0.25f, 2.0f, 0.0f },  // Low: room x 0.60, lamp x 0.88
-    { 0.32f, -0.36f, 0.25f, 2.0f, 0.0f },  // Medium: 0.32, 0.68
-    { 0.14f, -0.34f, 0.25f, 2.0f, 0.0f },  // High: 0.14, 0.48
-    { 0.03f, -0.27f, 0.25f, 2.0f, 0.0f },  // Ultra: 0.03, 0.30
-    { 0.00f,  0.00f, 1.00f, 1.0f, 0.0f },  // v3.91 PITCH: Pitch Black: nothing (no light of the player's own in a still picture)
+    { 0.92f, -0.05f, 0.25f, 2.0f, 0.0f },  // Low: room x 0.92, lamp x 0.97
+    { 0.85f, -0.08f, 0.25f, 2.0f, 0.0f },  // Medium: 0.85, 0.93
+    { 0.79f, -0.11f, 0.25f, 2.0f, 0.0f },  // High: 0.79, 0.90
+    { 0.74f, -0.13f, 0.25f, 2.0f, 0.0f },  // Ultra: 0.74, 0.87
+    { 0.70f, -0.14f, 0.25f, 2.0f, 0.0f },  // Pitch Black: 0.70, 0.84
 };
 #define DK_EASE_S 0.5f   // the strength's ease in / out (cut-scenes), linear
 #define DK_DT_MAX 0.25f  // one step's time at most
@@ -923,7 +927,15 @@ static const DkLook kDkLook[DK_N] = {
 static int DkLevel(int v) { return v > DK_OFF && v < DK_N ? v : DK_OFF; }
 // v3.91 DROW: the stand-in's step: only on the Options page (where 0), not where the row is grey, and not over a pause picture that was taken
 // with the darkness in it (that one shows it already)
-static int DkStandIn(int where, int row, int picDark, int grey) { return where == 0 && !picDark && !grey ? DkLevel(row) : DK_OFF; }
+#define DK_BACK_MOST DK_MEDIUM  // v3.119.0 DKBACK: the darkest step at which a pause picture without a light of the player's own can still be seen
+static int DkStandIn(int where, int row, int picDark, int grey)
+{
+    return where == 0 && !picDark && !grey ? DkLevel(row) : DK_OFF;
+}
+// a pause picture that was taken with the darkness in it (step: 0 none) as the page's backdrop: 1 = the still picture instead. Never on the page of the
+// Darkness row (it could not show the row's steps), and on no page when it is all but black: above Medium with no light of the player's own in it (lit:
+// the lantern, or the candle of Pitch Black, was drawn: then the scene round her can be seen, and Live keeps it)
+static int DkPicNoBack(int step, int darkPage, int lit) { return (step > DK_BACK_MOST && !lit) || (step > DK_OFF && darkPage); }
 static int DkParse(const char *s)  // the ini word (case and spaces ignored) or its number; -1 = not a value
 {
     int v;

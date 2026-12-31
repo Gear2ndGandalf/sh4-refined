@@ -11,7 +11,7 @@ enum { PRW_PLAYAS = 1, PRW_COMPANION = 709 };   // PeRow.id of Play As (0 Henry,
 static int PrwOn(void);                         // 1 = we show her rows (our export SH4R_Rows.takes is 1)
 static int PrwGen(void);                        // another number = a value, a reason or PrwOn may be another
 static const PeRow *PrwFind(int id);            // NULL = she has no such row, or PrwOn() is 0
-static int PrwShown(int id);                    // 1 = to be shown by us; 0 = unknown, a folder, or a row whose setting is ours already
+static int PrwShown(int id);                    // 1 = to be shown by us; 0 = unknown, a folder, a row whose setting is ours already, or one we hide (v3.119.0)
 static float PrwGet(int id);                    // -1 = "Custom", or not there
 static int PrwSet(int id, float v, int save);   // 0 refused, 1 done, 2 done and it waits for a safe moment; save 0 = not in her ini yet
 static const char *PrwWhy(int id);              // NULL = usable, else the grey reason in English (at most 40; valid until the next Prw call)

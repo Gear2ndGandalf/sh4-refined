@@ -23,6 +23,7 @@ static DtTable g_dtSnap;            // as Options opened (the yellow mark, "No" 
 static DtTable g_dtFile;            // as last read from / written to the file
 static DtTable g_dtDraw;            // the draw's copy (game thread)
 static int g_dtUnsaved, g_dtUser, g_dtFallbackSaid;
+static int g_dtNone;                // v3.119.0 PRE: the file names no drop at all (the defaults): the first write puts all three sections in it
 static DWORD g_dtDue;
 static volatile LONG g_dtSerial;
 static unsigned g_dtEdits, g_dtWrites, g_dtWriteFails, g_dtSaidBad, g_dtSaidScaled, g_dtSaidMig;
@@ -48,7 +49,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
     cellsChanged = memcmp(g_dtT.cell, g_dtFile.cell, sizeof g_dtT.cell) != 0;
     rarChanged = memcmp(g_dtT.rar, g_dtFile.rar, sizeof g_dtT.rar) != 0;  // v3.80 G1
     lenT = GetPrivateProfileSectionA("DropTable", old, DT_SECT_T_BYTES, g_iniPath);
-    if (numsChanged || !lenT) {  // (a missing section is written too: the user sees the 21 keys)
+    if (numsChanged || !lenT || g_dtNone) {  // (a missing section is written too: the user sees the 21 keys)
         len = DtFormatTableSect(&g_dtT, lenT ? old : NULL, lenT, buf, sizeof buf);
         if (!len || !WritePrivateProfileSectionA("DropTable", buf, g_iniPath)) {
             ok = 0;
@@ -56,7 +57,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
                 len ? GetLastError() : 0ul, len ? "the file" : "the section text did not fit");
         }
     }
-    if (ok && cellsChanged) {
+    if (ok && (cellsChanged || g_dtNone)) {
         lenF = GetPrivateProfileSectionA("DropFine", old, sizeof old, g_iniPath);
         len = DtFormatFineSect(&g_dtT, lenF ? old : NULL, lenF, buf, sizeof buf);
         if (!len || !WritePrivateProfileSectionA("DropFine", buf, g_iniPath)) {
@@ -65,7 +66,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
                 len ? GetLastError() : 0ul, len ? "the file" : "the section text did not fit");
         }
     }
-    if (ok && rarChanged) {  // v3.80 G1: only the non-default lines are written (a missing line = the item's default)
+    if (ok && (rarChanged || g_dtNone)) {  // v3.80 G1: only the non-default lines are written (a missing line = the item's default)
         static char oldR[DT_SECT_R_BYTES], bufR[DT_SECT_R_BYTES];
         const DWORD lenR = GetPrivateProfileSectionA("DropRarity", oldR, sizeof oldR, g_iniPath);
         len = DtFormatRaritySect(&g_dtT, lenR ? oldR : NULL, lenR, bufR, sizeof bufR);
@@ -85,6 +86,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
     Log("drop table: written (%s): %s%s%s", why, numsChanged ? "[DropTable] " : "", cellsChanged ? "[DropFine] " : "", rarChanged ? "[DropRarity] " : "");
     g_dtFile = g_dtT;
     g_dtFile.dirty = 0;
+    g_dtNone = 0;
     return 1;
 }
 static void DtFlushLocked(int force)
@@ -112,7 +114,7 @@ static int DtReadLocked(int start)
     DtParseInfo info;
     DtRarInfo rinfo;
     DWORD lenT = 0, lenF = 0, lenR = 0;
-    int changed, r, i, nCells = 0, nRows = 0, nRar = 0;
+    int changed, r, i, nCells = 0, nRows = 0, nRar = 0, none;
     if (!g_iniFallback) {
         lenT = GetPrivateProfileSectionA("DropTable", sT, sizeof sT, g_iniPath);
         lenF = GetPrivateProfileSectionA("DropFine", sF, sizeof sF, g_iniPath);
@@ -120,9 +122,9 @@ static int DtReadLocked(int start)
     }
     if (lenT >= sizeof sT - 2) LogAnomaly("drop table", "[DropTable] is longer than %u bytes: the rest of it is not read", (unsigned)sizeof sT);
     if (lenF >= sizeof sF - 2) LogAnomaly("drop table", "[DropFine] is longer than %u bytes: the rest of it is not read", (unsigned)sizeof sF);
-    DtParseSections(&nt, lenT ? sT : NULL, lenT, lenF ? sF : NULL, lenF, &info);
-    DtParseRarity(&nt, lenR ? sR : NULL, lenR, &rinfo);  // v3.80 G1
-    for (i = 0; i < DT_CELLS; ++i) nRar += nt.rar[i] != kWtItems[i].drop;
+    none = DtReadSects(&nt, lenT ? sT : NULL, lenT, lenF ? sF : NULL, lenF, lenR ? sR : NULL, lenR,  // v3.119.0 PRE (wtstore.inc read the shares before)
+                       g_wtTilt == 1 && !memcmp(g_wtS[WT_SUPPLY], kWtDefSupply, sizeof kWtDefSupply), &info, &rinfo);
+    for (i = 0; i < DT_CELLS; ++i) nRar += nt.rar[i] != DtDefRar(i);
     changed = !DtSameData(&nt, &g_dtT);
     for (r = 0; r < DT_ROWS; ++r) {
         if (info.bad >> r & 1u && !(g_dtSaidBad >> r & 1u)) {
@@ -137,7 +139,7 @@ static int DtReadLocked(int start)
             Log("drop table: [DropTable] %s adds up to more than 100 %%: scaled down to %s", DtRowKey(r), b);
         }
         nRows += !DtNumsDefault(&nt, r);
-        nCells += DtCellCount(&nt, r);
+        nCells += DtHandCount(&nt, r);  // v3.119.0 PRE
     }
     {   // v3.83 DS: the read rule's one line (a count; the rows of the file are not touched). Said again only when the count changes.
         unsigned m = info.migrated, nm = 0;
@@ -155,15 +157,16 @@ static int DtReadLocked(int start)
     if ((info.unknownT || info.unknownF) && !g_dtSaidUnknown++)
         Log("drop table: %d key(s) of no enemy / no enemy.item in [DropTable] / [DropFine]: ignored and left in the file (the first: %s)",
             info.unknownT + info.unknownF, info.firstUnknown);
+    g_dtNone = none;
     if (!start && !changed) return 0;
     nt.dirty = 0;
     g_dtT = nt;
     g_dtFile = nt;
-    g_dtUser = nRows || nCells || nRar;
+    g_dtUser = !DtIsShipped(&nt);  // v3.119.0 PRE
     DtChangedLocked();
     if (start) {
         int cellRows = 0;
-        for (r = 0; r < DT_ROWS; ++r) cellRows += DtRowHasCells(&nt, r);
+        for (r = 0; r < DT_ROWS; ++r) cellRows += DtHandCount(&nt, r) > 0;
         Log("drop table: %s: %d row(s) differ from the defaults, %d hand-set cell(s) in %d row(s), %d item(s) in another rarity", g_dtUser ? "your table" : "the defaults",
             nRows, nCells, cellRows, nRar);
     } else {
@@ -308,10 +311,11 @@ static int DtEditRar(int item, int g)  // v3.80 G1: the rarity of an item (WTD_*
     GpUnlock();
     return r;
 }
-static void DtEditResetRar(void)
+static void DtEditResetRar(void)  // World Items > Reset This Page: every item in its default rarity
 {
+    int i;
     GpLock();
-    DtResetRar(&g_dtT);
+    for (i = 0; i < DT_CELLS; ++i) DtRarMove(&g_dtT, i, DtDefRar(i));  // v3.119.0 PRE
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
 }
@@ -348,65 +352,19 @@ static void DtEditResetAll(void)
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
 }
-// v3.106.0 CHP: the edits of Item Drops and World Items (the rules: chpages_sim.h), ONE locked edit each. A step that does not move the shown number the
-// asked way is not kept (nothing is written, nothing gets its *).
-static int DtEditChance(int row, int item, int milli, float mult, int dir)  // milli at the Drop Rate in use; row -1 = All Enemies. Returns the chance now, -1 = bad
+static int DtEditTable(const DtTable *t)  // v3.119.0 APPLY: Item Drops / World Items > Apply: the page's copy becomes the table; 1 = it was another one
 {
-    unsigned s[WT_N_MAX];
-    DtTable t;
-    int tilt, was, r;
-    memset(s, 0, sizeof s);
-    tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
-    GpLock();
-    t = g_dtT;
-    was = row < 0 ? ChpDropAll(&t, item, s, tilt, mult) : ChpDropNow(&t, row, item, s, tilt, mult);
-    r = row < 0 ? ChpSetDropAll(&t, item, milli, s, tilt, mult) : ChpSetDrop(&t, row, item, milli, s, tilt, mult);
-    if (r >= 0 && (dir > 0 ? (r + 5) / 10 > (was + 5) / 10 : (r + 5) / 10 < (was + 5) / 10)) {  // (a press that the row's two decimals would not show is none)
-        g_dtT = t;
-        DtEditCommon();
-    } else if (r >= 0) {
-        r = was;
-    }
-    GpUnlock();
-    return r;
-}
-static int DtResetItemOn(DtTable *t, int item)  // Item Drops > Reset This Item on t; returns 1 when something is another number
-{
-    const DtTable was = *t;
-    unsigned s[WT_N_MAX];
-    int tilt;
-    memset(s, 0, sizeof s);
-    tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
-    WtCopy(WT_SUPPLY, s);  // (the stored shares: Eileen's five count with theirs also while hers are out of the drops)
-    ChpResetItem(t, item, s, tilt);
-    return !DtSameData(t, &was);
-}
-static int DtEditResetItem(int item)
-{
-    DtTable t;
     int r;
     GpLock();
-    t = g_dtT;
-    r = DtResetItemOn(&t, item);
-    if (r) {
-        g_dtT = t;
-        DtEditCommon();
-    }
+    r = !DtSameData(t, &g_dtT);
+    if (r) g_dtT = *t, g_dtT.dirty = 1, DtEditCommon();
     GpUnlock();
     return r;
-}
-static void DtEditRarBack(int item)  // World Items > Reset This Item: the default rarity alone (no clamp: DtNominal scales a full row down)
-{
-    GpLock();
-    if (item >= 0 && item < DT_CELLS) DtSetRar(&g_dtT, item, kWtItems[item].drop);
-    if (g_dtT.dirty) DtEditCommon();
-    GpUnlock();
 }
 static void DtEditResetPage(void)  // Item Drops > Reset This Page: the five numbers, the hand-set chances and the rarities
 {
     GpLock();
-    DtResetAll(&g_dtT);
-    DtResetRar(&g_dtT);
+    if (!DtIsShipped(&g_dtT)) DtInitDefault(&g_dtT), g_dtT.dirty = 1;  // v3.119.0 PRE
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
 }
@@ -418,7 +376,7 @@ static int DtRowChangedSnap(int row)  // the yellow mark: the row differs from t
 static void DtSessionLine(void)
 {
     int r, n = 0, c = 0;
-    for (r = 0; r < DT_ROWS; ++r) n += !DtRowIsDefault(&g_dtT, r), c += DtCellCount(&g_dtT, r);
+    for (r = 0; r < DT_ROWS; ++r) n += !DtNumsDefault(&g_dtT, r), c += DtHandCount(&g_dtT, r);
     Log("drop table: session: %d row(s) differ from the defaults, %d hand-set cell(s); %u edit(s), %u write(s)%s", n, c, g_dtEdits, g_dtWrites,
         g_dtWriteFails ? " (SOME NOT SAVED)" : "");
 }

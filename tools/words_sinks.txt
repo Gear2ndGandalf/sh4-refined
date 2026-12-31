@@ -82,13 +82,14 @@ marks	Set %s to %s class.	ww	1 the item, 2 the class (menu words)
 marks	Copied: %s	x	a file name
 marks	Place %d: %.48s	xw	1 a number, 2 the place
 marks	Place %d is empty.	x	a number
-marks	How often a %s leaves it.	w	the enemy (a menu word)
-marks	How often %s leaves it.	w	the enemy (a menu word)
-marks	%s taken from nothing. The others stay.	x	a percentage
-marks	%s goes back to nothing. The others stay.	x	a percentage
+marks	Total %s. Lower one to raise another.	x	what all of them add up to, "100.00 %"
+marks	Total %s. Not applied yet: Apply uses it.	x	what all of them add up to, "94.00 %"
+marks	Total %s: the other kills leave nothing.	x	what the enemy leaves altogether, "49.84 %"
+marks	Total %s on average over the enemies.	x	what an enemy leaves on average, "43.40 %"
+marks	%s would pass 100 %%: lower another item.	w	an enemy's name
+marks	Total %s. The missing %s is shared out.	xx	what all of them add up to, "94.00 %"; what is missing, "6.00 %"
+marks	Applied. %s was shared out among the others.	x	what was missing, "6.00 %"
 marks	%s is the most at Drop Rate %s.	xx	1 a percentage, 2 the drop rate
-marks	The other %d items share the rest: %s.	xx	1 a number, 2 a percentage
-marks	The other %d enemies share the rest: %s.	xx	1 a number, 2 a percentage
 marks	%d enemies keep the chance you set.	x	a number
 editor.inc	*	*	menu	v3.111.0 EDITOR E3: the in-game editor; its words are one table (kEdeText), unit E7 brings them into the language files
 custom.inc	CuScan	g_cuLayer[k].name	name	v3.117.0 PACKS: the folders' names (packs)

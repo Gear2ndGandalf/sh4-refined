@@ -320,7 +320,7 @@ MU_EVENTS = (('opened from the pause', 'from the pause'), ('opened from play', '
 SND_IN = re.compile(r'^sound: in: pan law (Smooth|Stock|NOT IN)[^,]*, volume hooks (in|NOT IN) \(Night Mode\), Room Reverb (in|NOT IN)'
                     r'[^,]*, Mono fold (in|NOT IN|off)(?: \(MonoFold=0\))? \(streams\) / (in|NOT IN|off) \(music\)')
 SND_START = re.compile(r"^sound: Mode (\w+) \(the game's Sound (\d+), engine (-?\d+)\), pan law (.+?), Stereo Width (\d+) %, "
-                       r"Headphones floor -(\d+) dB, Room Reverb (On|Off) \(([^)]*)\), Night Mode (\w+), Voice volume (?:not in this "
+                       r"Headphones floor -(\d+) dB, Room Reverb (On|Off|Strong) \(([^)]*)\), Night Mode (\w+), Voice volume (?:not in this "
                        r"build|\d+ %(?: \(no volume hook: no effect\))?), Mono fold (on|off); speakers (.+)$")  # v3.73 P1: Voice volume N %
 SND_FIRST = re.compile(r"^sound: first start: \[Sound\] Mode=(\w+), from the save's Option 1 Sound (-?\d+)")
 SND_BADMODE = re.compile(r'^sound: \[Sound\] Mode="(.*)" is not a mode .*?: (\w+), from the save')

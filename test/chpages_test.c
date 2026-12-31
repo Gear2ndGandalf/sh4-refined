@@ -37,12 +37,32 @@ static void RandTable(DtTable *t, unsigned *s, int *tilt, float *mult)
 }
 static double Raw(const DtTable *t, float mult, int r, const unsigned *s, int tilt, double *p) { return DtNominalRaw(t, mult, r, s, tilt, p); }
 
+static void Others(const DtTable *t, const DtTable *w, int row, int item)  // v3.119.0 APPLY: nothing but the item's chance (on one row; -1 = on all) moved
+{
+    int r, j;
+    for (r = 0; r < DT_ROWS; ++r)
+        for (j = 0; j < DT_CELLS; ++j)
+            if (j != item || (row >= 0 && r != row)) CHECK(w->cell[r][j] == t->cell[r][j]);
+    CHECK(!memcmp(w->num, t->num, sizeof w->num) && !memcmp(w->rar, t->rar, sizeof w->rar));
+}
+static int g_refused;
+static void Over(const DtTable *t, const DtTable *w, const unsigned *s, int tilt, float mult)  // ChpOverRow against the sums themselves
+{
+    double p[DT_CELLS];
+    int r, want = -1;
+    for (r = DT_ROWS - 1; r >= 0; --r) {
+        const double x = Raw(w, mult, r, s, tilt, p), y = Raw(t, mult, r, s, tilt, p);
+        if (x > 1.0 + 1e-9 && x > y + 1e-12) want = r;
+    }
+    CHECK(ChpOverRow(t, w, s, tilt, mult) == want);
+    g_refused += want >= 0;
+}
 static void TestDrop(void)
 {
     DtTable t, w;
     unsigned s[WT_N_ITEMS];
-    double p[DT_CELLS], q[DT_CELLS], sum, nsum, x, f;
-    int tilt, r, i, j, m, got, cap, shrunk = 0;
+    double p[DT_CELLS], sum;
+    int tilt, r, i, m, cap;
     float mult;
     RandTable(&t, s, &tilt, &mult);
     cap = mult < 1.0f ? (int)(100000 * mult) : 100000;
@@ -50,37 +70,22 @@ static void TestDrop(void)
         i = (int)Rnd(DT_CELLS);
         m = (int)Rnd(Rnd(3) ? 100001 : 3000);
         if (!Rnd(10)) m = 100000;
-        sum = Raw(&t, mult, r, s, tilt, p);
         w = t;
         CHECK(ChpSetDrop(&w, r, i, ChpDropNow(&w, r, i, s, tilt, mult), s, tilt, mult) >= 0 && DtSameData(&w, &t));
-        got = ChpSetDrop(&w, r, i, m, s, tilt, mult);
-        if (sum > 1.0 + 1e-9) continue;  // (a row already past 100 % at this rate)
-        CHECK(abs(got - (m < cap ? m : cap)) <= 1);
-        CHECK(got == ChpDropNow(&w, r, i, s, tilt, mult));
-        nsum = Raw(&w, mult, r, s, tilt, q);
-        CHECK(nsum <= 1.0 + 1e-9);
-        for (j = 0; j < DT_ROWS; ++j)
-            if (j != r) CHECK(!memcmp(w.cell[j], t.cell[j], sizeof w.cell[j]));
-        CHECK(!memcmp(w.num, t.num, sizeof w.num) && !memcmp(w.rar, t.rar, sizeof w.rar));
-        x = q[i];
-        if (x + sum - p[i] <= 1.0 + 1e-9) {
-            for (j = 0; j < DT_CELLS; ++j)
-                if (j != i) CHECK(w.cell[r][j] == t.cell[r][j] && q[j] == p[j]);
-        } else {
-            ++shrunk;
-            f = (1.0 - x) / (sum - p[i]);
-            for (j = 0; j < DT_CELLS; ++j)  // (the ratios, to one cell unit: cells are whole thousandths)
-                if (j != i && p[j] * f <= mult) CHECK(fabs(q[j] - f * p[j]) <= mult * 1e-5 + 1e-9);  // (a cell ends at 100 % on Normal)
-        }
+        ChpSetDrop(&w, r, i, m, s, tilt, mult);
+        Others(&t, &w, r, i);
+        Over(&t, &w, s, tilt, mult);
+        sum = Raw(&w, mult, r, s, tilt, p);
+        if (sum <= 1.0 + 1e-9) CHECK(abs(ChpDropNow(&w, r, i, s, tilt, mult) - (m < cap ? m : cap)) <= 1);
+        if (r != CHP_NO_DEATH) CHECK(fabs(ChpRowTotal(&w, r, s, tilt, mult) - (sum > 1.0 ? 1.0 : sum)) < 1e-6);
     }
-    (void)shrunk;
 }
 static void TestAll(void)
 {
     DtTable t, w;
     unsigned s[WT_N_ITEMS];
     double p[DT_CELLS], old[DT_ROWS], now[DT_ROWS], f, cap, sum;
-    int tilt, r, i, m, got, anyZero, over = 0;
+    int tilt, r, i, m, got, anyZero, over = 0, big = -1;
     float mult;
     RandTable(&t, s, &tilt, &mult);
     cap = mult < 1.0f ? mult : 1.0;
@@ -97,8 +102,10 @@ static void TestAll(void)
     CHECK(ChpSetDropAll(&w, i, ChpDropAll(&w, i, s, tilt, mult), s, tilt, mult) >= 0 && DtSameData(&w, &t));
     got = ChpSetDropAll(&w, i, m, s, tilt, mult);
     CHECK(got == ChpDropAll(&w, i, s, tilt, mult));
-    CHECK(!memcmp(w.cell[CHP_NO_DEATH], t.cell[CHP_NO_DEATH], sizeof w.cell[0]) && !memcmp(w.num, t.num, sizeof w.num));
-    if (over || got == ChpDropAll(&t, i, s, tilt, mult)) return;
+    CHECK(!memcmp(w.cell[CHP_NO_DEATH], t.cell[CHP_NO_DEATH], sizeof w.cell[0]));
+    Others(&t, &w, -1, i);
+    Over(&t, &w, s, tilt, mult);
+    if (over || DtSameData(&w, &t) || ChpOverRow(&t, &w, s, tilt, mult) >= 0) return;  // (the page refuses such a step)
     for (r = 0, anyZero = 0, sum = 0; r < DT_ROWS; ++r) {
         CHECK(Raw(&w, mult, r, s, tilt, p) <= 1.0 + 1e-9);
         now[r] = p[i];
@@ -110,37 +117,26 @@ static void TestAll(void)
             if (r != CHP_NO_DEATH) CHECK(fabs(now[r] - now[0]) < 1e-12);
         return;
     }
-    for (r = 0, f = 0.0; r < DT_ROWS; ++r)  // the one factor: from the largest row under the cap
-        if (r != CHP_NO_DEATH && now[r] < cap - 2e-5 && old[r] > 0.0 && (f == 0.0 || now[r] / old[r] > f)) f = now[r] / old[r];
-    {
-        int big = -1;
-        for (r = 0; r < DT_ROWS; ++r)
-            if (r != CHP_NO_DEATH && now[r] < cap - 2e-5 && (big < 0 || old[r] > old[big])) big = r;
-        if (big >= 0 && old[big] > 0.0) f = now[big] / old[big];
-        if (big >= 0 && old[big] > 0.0)
-            for (r = 0; r < DT_ROWS; ++r)
-                if (r != CHP_NO_DEATH && now[r] < cap - 2e-5) CHECK(fabs(now[r] - f * old[r]) <= mult * 1e-5 * (1.0 + old[r] / old[big]) + 1e-9);
-    }
+    for (r = 0; r < DT_ROWS; ++r)  // the one factor: from the largest row under the cap
+        if (r != CHP_NO_DEATH && now[r] < cap - 2e-5 && (big < 0 || old[r] > old[big])) big = r;
+    if (big < 0 || !(old[big] > 0.0)) return;
+    f = now[big] / old[big];
+    for (r = 0; r < DT_ROWS; ++r)
+        if (r != CHP_NO_DEATH && now[r] < cap - 2e-5) CHECK(fabs(now[r] - f * old[r]) <= mult * 1e-5 * (1.0 + old[r] / old[big]) + 1e-9);
 }
-static void TestReset(void)
+static void TestReset(void)  // Reset This Item: the default class and chances (droptable_sim.h DtInitDefault), nothing else
 {
-    DtTable t, w, ref;
-    unsigned s[WT_N_ITEMS], d[WT_N_ITEMS];
-    double p[DT_CELLS], q[DT_CELLS];
-    int tilt, r, i;
+    DtTable t, w, d;
+    unsigned s[WT_N_ITEMS];
+    int tilt, r, j;
+    const int i = (int)Rnd(DT_CELLS);
     float mult;
     RandTable(&t, s, &tilt, &mult);
-    i = (int)Rnd(DT_CELLS);
+    DtInitDefault(&d);
     w = t;
-    CHECK(ChpResetItem(&w, i, s, tilt) == 0 && w.rar[i] == kWtItems[i].drop);
-    ref = w;
-    memcpy(d, s, sizeof d), d[i] = kWtDefSupply[i];
-    for (r = 0; r < DT_ROWS; ++r) ref.cell[r][i] = -1;
-    for (r = 0; r < DT_ROWS; ++r) {
-        if (s[i] == kWtDefSupply[i]) CHECK(w.cell[r][i] == -1);
-        DtNominalRaw(&w, 1.0f, r, s, tilt, p), DtNominalRaw(&ref, 1.0f, r, d, tilt, q);
-        CHECK(fabs(p[i] - q[i]) <= 0.51e-5);
-    }
+    ChpResetItem(&w, i);
+    CHECK(w.rar[i] == d.rar[i] && !memcmp(w.num, t.num, sizeof w.num));
+    for (r = 0; r < DT_ROWS; ++r) for (j = 0; j < DT_CELLS; ++j) CHECK(w.cell[r][j] == (j == i ? d : t).cell[r][j]);
 }
 static void Eff(const unsigned *s, int n, WtMask E, unsigned *e) { WtEffective(s, n, n == WT_N_ITEMS ? E & ~WT_HERS_MASK : E, e); }
 static void TestShare(void)
@@ -219,6 +215,63 @@ static void TestShare(void)
         }
     }
 }
+// v3.119.0 APPLY: steps on a page's copy (never past 100 %), then Apply, against the rule written out: what is missing goes to the entries nobody touched
+// that are above 0, in proportion; without one, to all above 0
+static int g_apShared, g_apAll, g_apZero;
+static void TestApply(void)
+{
+    unsigned s[64], b[64], w[64], w0[64], e[64], F = 0, G = 0;
+    const int n = Rnd(2) ? WT_N_ITEMS : WT_N_ENEMIES, h = n == WT_N_ITEMS ? WT_N_HENRY : n, full = Rnd(3) != 0, few = Rnd(4) == 0;
+    WtMask E = WT_ALL(n), touched = 0;
+    int k, j, i, sum = 0, miss, U = 0, all, rc, moved = 0;
+    memset(s, 0, sizeof s), memset(w, 0, sizeof w);
+    RandShares(s, n, Rnd(2));
+    if (few) for (memset(s, 0, sizeof(unsigned) * (size_t)h), s[1] = 6000, s[4] = 3000, s[7] = 1000; 0;) {}
+    if (!full) for (k = (int)Rnd(8); k >= 0; --k) E &= ~WT_BIT(Rnd(h));
+    Eff(s, n, E, w);
+    for (j = h; j < n; ++j) w[j] = E >> j & 1u ? s[j] : 0;
+    memcpy(w0, w, sizeof w), memcpy(b, s, sizeof s);
+    CHECK(ChpShareSum(w, n) == (int)WT_TOTAL || (!full && !ChpShareSum(w, n)));
+    if (full) for (j = 0; j < h; ++j) CHECK(ChpShareRoom(w, n, j) == (int)w[j]);  // a page starts at 100 %: no number can go up
+    for (k = (int)Rnd(few ? 30 : 12); k > 0; --k) {
+        const int v = Rnd(5) ? (int)Rnd(1200) : 0;
+        i = few && Rnd(3) ? 1 + 3 * (int)Rnd(3) : (int)Rnd(n);
+        if (!(E >> i & 1u) || v > ChpShareRoom(w, n, i)) continue;  // (the page buzzes)
+        w[i] = (unsigned)v, touched |= WT_BIT(i);
+        CHECK(ChpShareSum(w, n) <= (int)WT_TOTAL);
+    }
+    if (few && !Rnd(8)) for (j = 0; j < h; ++j) if (E >> j & 1u) w[j] = 0, touched |= WT_BIT(j);
+    for (j = 0; j < h; ++j) sum += (int)w[j], moved |= w[j] != w0[j], U += touched >> j & 1u ? 0 : (int)w[j];
+    miss = (int)WT_TOTAL - sum, all = !U;
+    rc = ChpApplyShare(s, w, w0, n, E, touched);
+    if (moved && !sum) {
+        CHECK(!rc && !memcmp(s, b, sizeof s));
+        ++g_apZero;
+        return;
+    }
+    CHECK(rc == 1);
+    for (j = h; j < n; ++j) CHECK(s[j] == (E >> j & 1u ? w[j] : b[j]));
+    if (!moved) {
+        CHECK(!memcmp(s, b, sizeof(unsigned) * (size_t)h));
+        return;
+    }
+    Eff(s, n, E, e);
+    for (j = 0; j < h; ++j) {
+        if (E >> j & 1u) F += b[j], G += s[j];
+        else CHECK(s[j] == b[j]);
+    }
+    CHECK(F ? F == G : 1);
+    for (j = 0, k = 0; j < h; ++j) k += (int)e[j];
+    CHECK(k == (int)WT_TOTAL);
+    if (miss) all ? ++g_apAll : ++g_apShared;
+    if (F != WT_TOTAL) return;  // (the entries that are out hold a part: the shown numbers have gaps)
+    for (j = 0; j < h; ++j) {
+        const double want = !(all || !(touched >> j & 1u)) ? w[j] : w[j] + (double)miss * w[j] / (all ? sum : U);
+        if (!w[j]) CHECK(!e[j]);
+        else if (!all && (touched >> j & 1u)) CHECK(e[j] == w[j]);
+        else CHECK(fabs(e[j] - want) < 1.0);
+    }
+}
 static int g_drift;
 static void TestClass(void)
 {
@@ -230,14 +283,14 @@ static void TestClass(void)
     double mean;
     if (def) memcpy(s, kWtDefItems, sizeof s);
     else RandShares(s, WT_N_ITEMS, 0);
-    for (j = 0; j < DT_CELLS; ++j) ra[j] = rb[j] = kWtItems[j].drop;
+    for (j = 0; j < DT_CELLS; ++j) ra[j] = rb[j] = (unsigned char)DtDefRar(j);
     i = (int)Rnd(DT_CELLS);
     do g = (int)Rnd(WTD_N); while (!DtRarAllowed(i, g) || g == ra[i]);
     rb[i] = (unsigned char)g;
     memcpy(b, s, sizeof s);
     ChpClassWorld(s, ra, rb, i, E, &touched);
     for (j = 0, mean = 0, n = 0; j < WT_N_HENRY; ++j)
-        if (kWtItems[j].drop == g) mean += kWtDefItems[j], ++n;
+        if (DtDefRar(j) == g) mean += kWtDefItems[j], ++n;
     mean = n ? mean / n : kWtDefItems[i];
     if (def && b[i]) CHECK(fabs((double)s[i] - mean) <= 0.51);
     if (b[i] && !def) {
@@ -299,8 +352,10 @@ int main(void)
     TestFixed();
     for (g_seed = 0; g_seed < SEEDS; ++g_seed) {
         g_r = g_seed * 2654435761u + 7;
-        TestDrop(), TestAll(), TestReset(), TestShare(), TestClass(), TestStep(), TestIni();
+        TestDrop(), TestAll(), TestReset(), TestShare(), TestApply(), TestClass(), TestStep(), TestIni();
     }
+    CHECK(g_apShared > 200 && g_apAll > 20 && g_apZero > 5 && g_refused > 200);
+    printf("  Apply: shared among the untouched %d, among all %d, everything 0 %d; steps past 100 %%: %d\n", g_apShared, g_apAll, g_apZero, g_refused);
     printf("chpages: %d checks, %d failed (class there-and-back drift %d bp)\n", g_n, g_fail, g_drift);
     return g_fail != 0;
 }

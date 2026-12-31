@@ -15,10 +15,7 @@
 //   off centre (deg)    0   5   10  15  20  30  45  90
 //   stock (dB)          0  -9  -17 -25 -34 -50 -70 -100
 //   equal-power (dB)    0  -1  -2  -3  -5  -8  -12  off
-// Night Mode: a range compression of the volume each sound is SET to (the three SetVolume calls 0x4090A6 2D, 0x409285 3D,
-// 0x40B5E7 streams): dB' = P + (dB - P) * ratio, P = -20 dB, ratio Low 0.7 / High 0.5; silence (<= -90 dB) stays silent,
-// nothing goes above 0 dB. Quiet sounds come up, the loudest go down: the spread of the levels the game sets narrows (it is
-// not a signal compressor: a clip's own peaks stay).
+// Night Mode: at the SetVolume calls (0x4090A6 2D, 0x409285 and 0x40A01F 3D, 0x40B5E7 streams): see SndNightDb below.
 #ifndef SOUND_SIM_H
 #define SOUND_SIM_H
 
@@ -33,14 +30,12 @@ static const char *const kSndByteName[3] = { "Monaural", "Stereo", "Dolby Digita
 #define SND_PAN_MAX 10000      // DSBPAN_RIGHT
 #define SND_VOL_MIN (-10000)   // DSBVOLUME_MIN
 #define SND_SILENT (-9000)     // at or below: left alone by Night Mode (the game's floor for a 2D sound is -6000)
-#define SND_NIGHT_PIVOT (-2000)
 #define SND_FLOOR_DEF 900      // Headphones: the other ear at most 9 dB down (hidden [Sound] HeadphonesFloor 6..12 dB)
 #define SND_FLOOR_MIN 600
 #define SND_FLOOR_MAX 1200
 #define SND_WIDTH_STEP 10      // the Stereo Width row: 0, 10, .., 100 %
 #define SND_NIGHT_N 3
 static const char *const kSndNightName[SND_NIGHT_N] = { "Off", "Low", "High" };
-static const int kSndNightRatio[SND_NIGHT_N] = { 100, 70, 50 };  // percent
 #define SND_ONE_EAR 4000       // |pan| at or over: the other ear 40 dB down or more ("one ear only" in the log)
 
 // The game's Option 1 Sound byte (cfg+0xC: 0 Monaural, 1 Stereo, 2 Dolby Digital) of a mode, and back. Headphones is the
@@ -83,6 +78,30 @@ static int SndParseOnOff(const char *s)
     if (!_stricmp(s, "On") || !strcmp(s, "1")) return 1;
     if (!_stricmp(s, "Off") || !strcmp(s, "0")) return 0;
     return -1;
+}
+// v3.119.0 REVSTR (the user, 2026-12-31: "Add a stronger one"): Room Reverb Off / On / Strong (also 0 / 1 / 2); -1 = none
+#define SND_REV_N 3
+static const char *const kSndRevName[SND_REV_N] = { "Off", "On", "Strong" };
+static int SndParseRev(const char *s)
+{
+    if (!s) return -1;
+    while (*s == ' ') ++s;
+    if (!_stricmp(s, kSndRevName[2]) || !strcmp(s, "2")) return 2;
+    return SndParseOnOff(s);
+}
+// an area's preset (the Waves Reverb's four numbers: input gain dB, mix dB, time ms, high ratio) made stronger: the echo louder and longer. The sound
+// itself keeps its level: the effect turns it down by itself when the mix nears 0 dB, so the mix stops at SND_REVS_MIX
+#define SND_REVS_DB   7.0f     // + dB on the mix
+#define SND_REVS_MIX  (-5.0f)  // at most
+#define SND_REVS_MS   1.5f     // x the time ...
+#define SND_REVS_MAX  3000.0f  // ... at most (the effect's own limit)
+static int SndRevSane(const float p[4]) { return p[0] >= -96.0f && p[0] <= 0.0f && p[1] >= -96.0f && p[1] <= 0.0f && p[2] >= 0.001f && p[2] <= 3000.0f && p[3] >= 0.001f && p[3] <= 0.999f; }
+static void SndRevStrong(const float in[4], float out[4])
+{
+    const float m = in[1] + SND_REVS_DB, t = in[2] * SND_REVS_MS;
+    out[0] = in[0], out[3] = in[3];
+    out[1] = in[1] > SND_REVS_MIX ? in[1] : m > SND_REVS_MIX ? SND_REVS_MIX : m;
+    out[2] = t > SND_REVS_MAX ? SND_REVS_MAX : t;
 }
 // Night Mode Off / Low / High (also 0 / 1 / 2); -1 = none
 static int SndParseNight(const char *s)
@@ -167,17 +186,85 @@ static int SndKeepStep(int engineMode, int soundByte, int qlHeld)
     return qlHeld ? SND_KEEP_WAIT : SND_KEEP_APPLY;
 }
 
-// Night Mode on a volume the game sets (hundredths of a dB)
-static int SndNightDb(int db, int level)
+// v3.119.0 SND3119: Night Mode goes by how loud a sound is HEARD: the volume the game sets plus the clip's own loudness (its
+// loudest 0.1 s, SndClipDb). The rule before (v3.52: the set volume alone, drawn towards -20 dB) did little: the game sets most
+// sounds to the same volume (-14 dB in 2D, 0 dB in 3D), and that says nothing about their loudness (369 sounds of the catalog: a
+// correlation of 0.16; the clips lie from -28 to -5 dB). So every 3D sound went down by the same 10 dB, footsteps too, and a
+// pistol shot in Stereo by 1 dB.
+// A sound louder than T goes down by pct % of what it is above T, at most `cut`; one below T comes up the same way, at most
+// `lift`. T = the level that stays: footsteps lie below it, voices, weapons, monsters and slamming doors above. 3D sounds have
+// their own T: DirectSound takes the distance off afterwards (the game sets them 14 to 17 dB higher for that).
+enum { SND_NP_2D, SND_NP_3D };  // the volume's kind: 2D, music and streams / 3D
+#define SND_NIGHT_T2 (-4200)
+#define SND_NIGHT_T3 (-2800)
+#define SND_CLIP_DEF (-1300)     // the loudness of a clip that could not be measured: the middle of sound.pac's
+#define SND_CLIP_MUSIC 500       // music goes on for minutes: its level is about 5 dB below its loudest 0.1 s
+#define SND_CLIP_STREAM (-2000)  // a stream's (decoded while it plays: not known before)
+static const struct { int pct, cut, lift; } kSndNight[SND_NIGHT_N] = { { 0, 0, 0 }, { 35, 700, 200 }, { 65, 1400, 400 } };
+// a volume the game sets (hundredths of a dB) -> what DirectSound gets; clip = the sound's own loudness (same unit, <= 0)
+static int SndNightDb(int db, int clip, int kind, int level)
 {
-    int out;
+    int d;
     if (level <= 0 || level >= SND_NIGHT_N || db <= SND_SILENT) return db;
     if (db > 0) db = 0;
-    out = SND_NIGHT_PIVOT + (db - SND_NIGHT_PIVOT) * kSndNightRatio[level] / 100;
-    if (out > 0) out = 0;
-    if (out < SND_VOL_MIN) out = SND_VOL_MIN;
-    return out;
+    d = ((kind == SND_NP_3D ? SND_NIGHT_T3 : SND_NIGHT_T2) - db - clip) * kSndNight[level].pct / 100;
+    if (d < -kSndNight[level].cut) d = -kSndNight[level].cut;
+    if (d > kSndNight[level].lift) d = kSndNight[level].lift;
+    db += d;
+    return db > 0 ? 0 : db < SND_VOL_MIN ? SND_VOL_MIN : db;
 }
+// the mean square of 16-bit samples -> hundredths of a dB below full scale; integers only (the volume hooks hold x87 state)
+static int SndMsDb(unsigned ms)
+{
+    int e = 31, m, t;
+    if (!ms) return -9600;
+    while (!(ms & 0x80000000u)) ms <<= 1, --e;
+    m = (int)(ms >> 23 & 0xFF);                       // log2(1 + x) = x + 0.345 x (1 - x), within 0.03 dB
+    t = e * 256 + m + m * (256 - m) * 88 / 65536;     // 256 log2(ms)
+    t = t * 1505 / 1280 - 9031;                       // 1000 log10(ms / 2^30)
+    return t > 0 ? 0 : t;
+}
+// a clip's loudness: its loudest 0.1 s. wav = its WAV image in the pack (16-bit PCM, the samples at +0x2C, as the game reads
+// it), len = its size there. At most about 65000 samples are looked at. 0 = not such a clip.
+static int SndClipDb(const unsigned char *wav, unsigned len)
+{
+    unsigned ch, rate, n, step, win, i, k = 0, best = 0;
+    unsigned __int64 sum = 0;
+    const short *s;
+    if (!wav || len < 0x2C + 64) return 0;
+    ch = wav[0x16] | wav[0x17] << 8;
+    rate = wav[0x18] | wav[0x19] << 8 | wav[0x1A] << 16 | (unsigned)wav[0x1B] << 24;
+    if (ch < 1 || ch > 2 || rate < 4000 || rate > 96000 || (wav[0x22] | wav[0x23] << 8) != 16) return 0;
+    s = (const short *)(wav + 0x2C);
+    n = (len - 0x2C) / 2;
+    step = n / 65536 | 1;                             // odd: both channels of a stereo clip
+    win = rate * ch / 10 / step;
+    if (win < 16) win = 16;
+    for (i = 0; i < n; i += step) {
+        sum += (unsigned)((int)s[i] * s[i]);
+        if (++k < win) continue;
+        if ((unsigned)(sum / win) > best) best = (unsigned)(sum / win);
+        sum = 0, k = 0;
+    }
+    if (!best && k) best = (unsigned)(sum / k);       // shorter than one window
+    k = (unsigned)-SndMsDb(best);
+    return k ? -(int)k : -1;
+}
+// what a start tells about Room Reverb (the counters of the log): has = the slot holds the effect, cls = what the game's sound
+// code reads as the CPU class
+enum { SND_RS_GOT, SND_RS_OFF, SND_RS_MUSIC, SND_RS_FLAT, SND_RS_REFUSED, SND_RS_N };
+static int SndRevStart(int has, unsigned cls, int music, int is3d)
+{
+    if (has) return SND_RS_GOT;
+    if (music) return SND_RS_MUSIC;                   // PlayMusic never makes the effect
+    if (cls <= 1) return SND_RS_OFF;
+    return is3d ? SND_RS_REFUSED : SND_RS_FLAT;       // 2D: only the sounds of classes 1 to 3 (SoundPlayRequest 0x4125DA)
+}
+// a playing slot when Room Reverb changes: 1 = its buffer is made again with (want 1) or without (want 0) the effect
+static int SndRevWant(unsigned cls, int music, int is3d, int soundClass) { return cls > 1 && !music && (is3d || soundClass > 0); }
+// ... a flat sound: by its class, or because its call asked for the echo (SoundPlayRequest's flag, the storage chest's way). The flag itself is not kept by the
+// game: it stands in the request's effect byte while Room Reverb is on (has), and in our own mark after Off made that sound dry (asked)
+static int SndRevFlat(int soundClass, int has, int asked) { return soundClass > 0 || has || asked; }
 
 // Mono: a stereo sample pair folded to one channel (the stock Monaural kept the left channel of a stereo stream only)
 static short SndFold(short l, short r) { return (short)(((int)l + (int)r) >> 1); }

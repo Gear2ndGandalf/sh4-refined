@@ -156,10 +156,11 @@ enum { CNR_PRESET, CNR_SAVEP,                                // Chances
        CNR_DITEM, CNR_DRARITY, CNR_DENEMY, CNR_DCHANCE,      // Item Drops
        CNR_WITEM, CNR_WRARITY, CNR_WCHANCE,                  // World Items
        CNR_EENEMY, CNR_ECHANCE,                              // Enemy Spawns
-       CNR_DRESETI, CNR_DRESETP, CNR_WRESETI, CNR_WRESETP, CNR_ERESETP, CNR_N };
+       CNR_DRESETI, CNR_DRESETP, CNR_WRESETI, CNR_WRESETP, CNR_ERESETP,
+       CNR_DAPPLY, CNR_WAPPLY, CNR_EAPPLY, CNR_N };  // v3.119.0 APPLY
 #define CNR_VALN 11  // the rows with a value text: MSG_V65 + CN_V65_VAL0 + r
 #define CN_CAND_MAX 64  // valbox.inc VbxChancesWidest asks at most this many candidates per row (39 item names)
-typedef char CnrFit[CNR_ECHANCE == CNR_VALN - 1 && CNR_DRESETI == CNR_VALN && CNR_N == 16 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
+typedef char CnrFit[CNR_ECHANCE == CNR_VALN - 1 && CNR_DRESETI == CNR_VALN && CNR_N == 19 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0
 #define OL_CAM_DIST     1
@@ -431,8 +432,8 @@ static const OlRowDef kOlHudCol[] = {  // v3.86 U6: HUD > Colours (page id 28)
     OLV(OLS_HUDICUR, "hudcolours", "Item Cursor"),
     OL_BACK(OLW_BACK_HUD), OL_END };
 static const OlRowDef kOlMenus[] = {
-    OLV(OLS_EM0, "pause", "Storage Chest"), OLV(OLS_EM1, "pause", "Save Game"), OLV(OLS_EM2, "pause", "Load Game"),
-    OLV(OLS_EM3, "pause", "Quick Save"), OLV(OLS_EM4, "pause", "Quick Load"), OLV(OLS_EM5, "pause", "Eileen"),  // v3.56 MN356: was "Eileen Outfit"
+    OLV(OLS_EM1, "pause", "Save Game"), OLV(OLS_EM2, "pause", "Load Game"), OLV(OLS_EM0, "pause", "Storage Chest"),  // v3.119.0: the pause menu's order
+    OLV(OLS_EM3, "pause", "Quick Save"), OLV(OLS_EM4, "pause", "Quick Load"),  // v3.119.0: - Eileen (the user: no longer needed here; the pause menu has no such row either, OLS_EM5 keeps its number)
     OLV(OLS_SAVEBANKS, "pause", "Save Banks"),
     OLV_S(OLS_MENUFONT, "interface", "Menu Font"),  // interim (StockMoves=0): PLAN section 4's Interface fallback (13 -> 11 rows)
     OLV_S(OLS_TITLEMENU, "interface", "Title Menu"),  // v3.112.0 TITLE: interim (StockMoves=0): the same (Menus 11)
@@ -580,6 +581,7 @@ static const OlRowDef kOlDrops[] = {
     OLCH(CNR_DENEMY, OLW_DROPS_ENEMY_L, OLW_DROPS_ENEMY_D, "drops", "Enemy"),
     OLCH(CNR_DCHANCE, OLW_DROPS_CHANCE_L, OLW_DROPS_CHANCE_D, "drops", "Chance"),
     OLCH(CNR_DRESETI, OLW_DROPS_RESET_THIS_ITEM_L, OLW_DROPS_RESET_THIS_ITEM_D, "drops", "Reset This Item"),
+    OLCH(CNR_DAPPLY, OLW_DROPS_APPLY_L, OLW_DROPS_APPLY_D, "drops", "Apply"),  // v3.119.0
     OLCH(CNR_DRESETP, OLW_DROPS_RESET_THIS_PAGE_L, OLW_DROPS_RESET_THIS_PAGE_D, "drops", "Reset This Page"),
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlItemSp[] = {
@@ -587,12 +589,14 @@ static const OlRowDef kOlItemSp[] = {
     OLCH(CNR_WRARITY, OLW_ITEMSPAWNS_RARITY_L, OLW_ITEMSPAWNS_RARITY_D, "itemspawns", "Rarity"),
     OLCH(CNR_WCHANCE, OLW_ITEMSPAWNS_CHANCE_L, OLW_ITEMSPAWNS_CHANCE_D, "itemspawns", "Chance"),
     OLCH(CNR_WRESETI, OLW_ITEMSPAWNS_RESET_THIS_ITEM_L, OLW_ITEMSPAWNS_RESET_THIS_ITEM_D, "itemspawns", "Reset This Item"),
+    OLCH(CNR_WAPPLY, OLW_ITEMSPAWNS_APPLY_L, OLW_ITEMSPAWNS_APPLY_D, "itemspawns", "Apply"),  // v3.119.0
     OLCH(CNR_WRESETP, OLW_ITEMSPAWNS_RESET_THIS_PAGE_L, OLW_ITEMSPAWNS_RESET_THIS_PAGE_D, "itemspawns", "Reset This Page"),
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlEnemySp[] = {
     OLCH(CNR_EENEMY, OLW_ENEMYSPAWNS_ENEMY_L, OLW_ENEMYSPAWNS_ENEMY_D, "enemyspawns", "Enemy"),
     OLCH(CNR_ECHANCE, OLW_ENEMYSPAWNS_CHANCE_L, OLW_ENEMYSPAWNS_CHANCE_D, "enemyspawns", "Chance"),
     OLV(OLS_RZ_GHOSTSAPPEAR, "enemyspawns", "Ghosts Appear"),  // v3.80 L0: was Enemy Types > Story Ghosts (an OLK_VALUE row on a table page)
+    OLCH(CNR_EAPPLY, OLW_ENEMYSPAWNS_APPLY_L, OLW_ENEMYSPAWNS_APPLY_D, "enemyspawns", "Apply"),  // v3.119.0
     OLCH(CNR_ERESETP, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D, "enemyspawns", "Reset This Page"),
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 

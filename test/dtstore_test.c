@@ -25,6 +25,8 @@ static void Log(const char *f, ...)
     if (strlen(g_log) + strlen(b) + 2 < sizeof g_log) strcat(g_log, b), strcat(g_log, "\n");
 }
 static void LogAnomaly(const char *w, const char *f, ...) { (void)w; (void)f; }
+static unsigned g_wtS[WT_LISTS][WT_N_MAX];  // v3.119.0 PRE: (all 0: a hand-set supply list, so the file is read as one somebody changed)
+static int g_wtTilt = 1;
 static int WtSupplyShares(unsigned *s) { (void)s; return 0; }
 static void WtCopy(int l, unsigned *s) { (void)l; memset(s, 0, sizeof(unsigned) * WT_N_MAX); }  // v3.106.0 CHP: (dtstore.inc DtResetItemOn)
 #include "../src/dtstore.inc"
@@ -111,7 +113,8 @@ static void RarityFile(void)
     Say("an edit is written", RarLines(lines, sizeof lines) == 1 && !strcmp(lines, "Kit=Mythic;"));
     DtEditResetRar();
     DtFlush(1);
-    Say("Reset: no item line is left", RarLines(lines, sizeof lines) == 0 && DtAllocIsDefault());
+    n = RarLines(lines, sizeof lines);  // v3.119.0 PRE: the default is two classes away from what a missing line means
+    Say("Reset: only the two items of the default classes have a line", n == 2 && strstr(lines, "Chainsaw=Rare;") && strstr(lines, "StunGun=Rare;") && g_dtT.rar[kit] == DtDefRar(kit));
 }
 int main(int argc, char **argv)
 {

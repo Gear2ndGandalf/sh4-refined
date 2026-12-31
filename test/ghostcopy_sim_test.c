@@ -239,7 +239,7 @@ static void TestRz365C(void)
     for (seed = 1, total = 0; seed <= 20000; ++seed) {
         RmPlanIn in = In(RMM_ALL, 0);
         unsigned w[WT_N_ENEMIES];
-        memcpy(w, kWtDefEnemies, sizeof w);
+        memcpy(w, kWtBaseEnemies, sizeof w);
         w[1] = 0;  // Sniffer Dog off
         in.seed = seed * 40503u, in.allowed = RM_ALL_TARGETS;
         WtEnemyQ(w, in.q), in.legacy = 0;

@@ -46,7 +46,7 @@ static const Lever kLever[NP] = {
     { "The game as it was: no drops, nobody follows.", "Off", "Off", "Off", "Normal", "Off", "Any", 100, 100, 0, 0, 100, 100 },
     { "1 in 2 drops, better finds, more healing.", "Abundant", "Off", "Off", "Forgetful", "Off", "Easy", 150, 200, 300, 40, 150, 110 },
     { "1 in 4 drops; monsters follow, but give up soon.", "Normal", "Off", "Monsters", "Forgetful", "Off", "Easy", 100, 100, 450, 60, 125, 100 },
-    { "SH4 Refined's defaults: every table as shipped.", "Normal", "Off", "Monsters + Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 100, 100 },
+    { "SH4 Refined's numbers up to v3.118: 1 in 4 drops.", "Normal", "Off", "Monsters + Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 100, 100 },
     { "1 in 8 drops, less healing; victims follow you.", "Rare", "Off", "Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 70, 85 },
     { "Twice the enemies, the same drops from each.", "Normal", "x2", "Monsters + Victims", "Normal", "By World", "Normal", 100, 100, 0, 0, 100, 100 },
     { "x2 monsters that never give up, back in each room.", "Normal", "x2", "Monsters", "Relentless", "By Room", "Hard", 100, 100, 0, 0, 100, 100 },
@@ -76,7 +76,7 @@ static void Tilt(const unsigned *def, unsigned *out, unsigned hx, unsigned ax)  
     int i;
     for (i = 0; i < WT_N_HENRY; ++i) w[i] = def[i] * ((heal >> i) & 1u ? hx : (ammo >> i) & 1u ? ax : 100u);
     WtApportion(WT_TOTAL, w, WT_N_HENRY, out);
-    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i) out[i] = def[i];  // v3.105.0 EILEEN WPN: the built-in presets do not carry hers: her defaults
+    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i) out[i] = def[i];  // v3.105.0 EILEEN WPN: hers stay
 }
 static void MakePreset(int k, Preset *p)
 {
@@ -86,7 +86,7 @@ static void MakePreset(int k, Preset *p)
     p->desc = L->desc, p->diff = L->diff;
     p->supply = L->supply, p->copies = L->copies, p->revive = L->revive, p->follow = L->follow, p->pursuit = L->pursuit;
     p->rzEnemies = k == NIGHTMARE ? "Same World" : NULL;  // the user, 2026-12-20: Nightmare alone switches the Randomizer's Enemies on
-    memcpy(p->sI, kWtDefItems, sizeof p->sI), memcpy(p->sE, kWtDefEnemies, sizeof p->sE), memcpy(p->sS, kWtDefSupply, sizeof p->sS);
+    memcpy(p->sI, kWtBaseItems, sizeof p->sI), memcpy(p->sE, kWtBaseEnemies, sizeof p->sE), memcpy(p->sS, kWtDefSupply, sizeof p->sS);
     DtInit(&p->dt);
     for (r = 0; r < DT_ROWS_PAGE; ++r) {  // rule 1: the row's sum stays; uncommon x ux, rare / legendary / mythic x rx, common the rest
         unsigned s = 0, rest = 0;
@@ -96,12 +96,12 @@ static void MakePreset(int k, Preset *p)
         for (g = DTG_UNCOMMON; g < DTG_N; ++g) rest += p->dt.num[r][g];
         p->dt.num[r][DTG_COMMON] = rest <= s ? s - rest : 0u;
     }
-    if (L->hx != 100u || L->ax != 100u) Tilt(kWtDefItems, p->sI, L->hx, L->ax), Tilt(kWtDefSupply, p->sS, L->hx, L->ax);
+    if (L->hx != 100u || L->ax != 100u) Tilt(kWtBaseItems, p->sI, L->hx, L->ax), Tilt(kWtDefSupply, p->sS, L->hx, L->ax);
     if (L->vic) {  // each victim / story ghost its weight; the monsters share the rest in their shipped proportions
         unsigned w[WT_N_ENEMIES], m[WT_N_ENEMIES], fixed = 0;
         for (i = 0; i < WT_N_ENEMIES; ++i) {
             const char *key = kWtEnemies[i].key;
-            w[i] = IsVictim(key) || IsStory(key) ? 0u : kWtDefEnemies[i];
+            w[i] = IsVictim(key) || IsStory(key) ? 0u : kWtBaseEnemies[i];
             fixed += IsVictim(key) ? L->vic : IsStory(key) ? L->story : 0u;
         }
         WtApportion(WT_TOTAL - fixed, w, WT_N_ENEMIES, m);
@@ -122,7 +122,7 @@ static int ValueFor(const Preset *p, const char *sect, const char *key, char *bu
     } else if (!strcmp(sect, "Randomizer")) {  // v3.85 PS: Nightmare's one switch
         v = !strcmp(key, "Enemies") ? p->rzEnemies : NULL;
     } else if (!strcmp(sect, "RandomizerItems") || !strcmp(sect, "SupplyWeights")) {
-        for (i = 0; i < WT_N_HENRY; ++i)  // v3.105.0 EILEEN WPN: (a preset of 34 keys, as v3.104.0's: hers are not in it)
+        for (i = 0; i < WT_N_ITEMS; ++i)  // v3.119.0 PRE: hers are written too: the defaults have other numbers of hers now
             if (!strcmp(kWtItems[i].key, key)) {
                 WtFormatValue(!strcmp(sect, "SupplyWeights") ? p->sS[i] : p->sI[i], buf, (int)cap);
                 return 1;
@@ -260,7 +260,7 @@ static void CheckParsed(const Preset *p, const char *name, const char *text, siz
         memset(&wi, 0, sizeof wi);
         CHECK(WtParse(list, sect[i], slen[i], s, &wi) == 1);
         CHECK(wi.bad == 0 && wi.capped == 0 && !wi.allZero && wi.unknown == 0 && wi.splits == 0);
-        CHECK(wi.present == (list == WT_ENEMIES ? WT_ALL(n) : WT_ALL(WT_N_HENRY)));
+        CHECK(wi.present == WT_ALL(n));
         for (j = 0; j < n; ++j) {
             if (list == WT_ENEMIES || j < WT_N_HENRY) sum += s[j];
             CHECK(s[j] == want[j]);
@@ -310,6 +310,46 @@ static void CheckDefaultsAgainstSource(void)
         CHECK(strstr(buf, pat) != NULL);
     }
 }
+// v3.119.0 PRE: a new install has the chances of the user's own preset: test\defaults_v3119.ini holds its five sections (its switches are not in it)
+static void CheckNewInstall(void)
+{
+    static char txt[PS_FILE_MAX], bT[8192], bF[40960], bR[4096];
+    static CnSet def, base, got;
+    static DtTable t;
+    FILE *f = fopen("defaults_v3119.ini", "rb");
+    size_t n = f ? fread(txt, 1, sizeof txt - 1, f) : 0;
+    unsigned lT, lF, lR, s[WT_N_MAX];
+    int l, r, i;
+    CHECK(f != NULL && n > 1000);
+    if (!f) return;
+    fclose(f), txt[n] = 0;
+    PsParse(txt, n, &g_pf, NULL, NULL);
+    CHECK(g_pf.n == 21 + 39 + 39 + 21 + 2);  // (+ the 975 lines of [DropFine])
+    CnSetDefault(&def), base = def;
+    DtInit(&base.dt), memcpy(base.sI, kWtBaseItems, sizeof kWtBaseItems), memcpy(base.sE, kWtBaseEnemies, sizeof kWtBaseEnemies);
+    CnPresetApply(&base, &g_pf, &got);
+    CHECK(DtSameData(&got.dt, &def.dt) && DtIsShipped(&got.dt) && !memcmp(got.sI, kWtDefItems, sizeof kWtDefItems) && !memcmp(got.sE, kWtDefEnemies, sizeof kWtDefEnemies)
+          && !memcmp(got.sS, kWtDefSupply, sizeof kWtDefSupply));
+    // a file without the sections reads as these; one line of the player's own and it means what it always did; written out it reads back the same
+    CHECK(DtReadSects(&t, NULL, 0, NULL, 0, NULL, 0, 1, NULL, NULL) == 1 && DtSameData(&t, &def.dt));
+    CHECK(DtReadSects(&t, "Nobody=3\0", 9, NULL, 0, NULL, 0, 1, NULL, NULL) == 1 && DtReadSects(&t, NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL) == 0 && DtAllDefault(&t));
+    CHECK(DtReadSects(&t, "Hummer=25,0,0,0,0\0", 18, NULL, 0, NULL, 0, 1, NULL, NULL) == 0 && t.num[0][0] == 25000 && t.cell[1][0] == -1 && WtRarIsDefault(t.rar));
+    CHECK(DtReadSects(&t, NULL, 0, "Hummer.Drink=5\0", 15, NULL, 0, 1, NULL, NULL) == 0 && t.cell[0][0] == 5000 && t.cell[0][1] == -1);
+    CHECK(DtReadSects(&t, NULL, 0, NULL, 0, "Drink=Rare\0", 11, 1, NULL, NULL) == 0 && t.rar[0] == WTD_RARE && t.rar[16] == kWtItems[16].drop);
+    lT = DtFormatTableSect(&def.dt, NULL, 0, bT, sizeof bT), lF = DtFormatFineSect(&def.dt, NULL, 0, bF, sizeof bF), lR = DtFormatRaritySect(&def.dt, NULL, 0, bR, sizeof bR);
+    CHECK(lT && lF && lR && DtReadSects(&t, bT, lT, bF, lF, bR, lR, 1, NULL, NULL) == 0 && DtSameData(&t, &def.dt));
+    for (l = 0; l < WT_LISTS; ++l) CHECK(!WtParse(l, NULL, 0, s, NULL) && !memcmp(s, WtDefaults(l), sizeof(unsigned) * (size_t)WtListN(l)));
+    for (r = 0; r < DT_ROWS; ++r) CHECK(DtNominalRaw(&def.dt, 2.0f, r, kWtDefSupply, 1, (double[DT_CELLS]){ 0 }) <= 1.0);  // (no enemy past 100 % at Abundant either)
+    CHECK(CnHandCount(&def.dt) == 0);
+    // a class and back: the default chances come again; an old file's item only follows its class
+    t = def.dt, DtRarMove(&t, 10, WTD_RARE);
+    for (r = 0, i = 0; r < DT_ROWS; ++r) i += t.cell[r][10] >= 0;
+    CHECK(!i && !DtSameData(&t, &def.dt));
+    DtRarMove(&t, 10, DtDefRar(10));
+    CHECK(DtSameData(&t, &def.dt));
+    DtInit(&t), DtRarMove(&t, 16, WTD_MYTHIC), DtRarMove(&t, 16, WTD_RARE);
+    CHECK(t.cell[0][16] == -1 && t.rar[16] == WTD_RARE);
+}
 // v3.85 PS: the relations V385_PRESETS.md sets
 static const double kAny[5] = { 0.0, 0.25, 0.5, 1.0, 2.0 };
 static double AnyOf(const char *v) { return !strcmp(v, "Off") ? 0.0 : !strcmp(v, "Very Rare") ? 0.25 : !strcmp(v, "Rare") ? 0.5 : !strcmp(v, "Normal") ? 1.0 : 2.0; }
@@ -324,10 +364,11 @@ static void CheckRelations(const Preset *P)
     static CnDiff d;
     static char txt[8192];
     int len;
-    // Classic = the shipped defaults exactly: the lists, the table, the five [Gameplay] keys, and loaded over CnSetDefault it changes nothing
-    CHECK(DtAllDefault(&c->dt) && !memcmp(c->sI, kWtDefItems, sizeof c->sI) && !memcmp(c->sE, kWtDefEnemies, sizeof c->sE) && !memcmp(c->sS, kWtDefSupply, sizeof c->sS));
+    // Classic = the defaults of v3.85 to v3.118 exactly: the lists, the table, the five [Gameplay] keys, and loaded over those it changes nothing
+    CHECK(DtAllDefault(&c->dt) && !memcmp(c->sI, kWtBaseItems, sizeof c->sI) && !memcmp(c->sE, kWtBaseEnemies, sizeof c->sE) && !memcmp(c->sS, kWtDefSupply, sizeof c->sS));
     CHECK(!strcmp(c->supply, "Normal") && !strcmp(c->copies, "Off") && !strcmp(c->revive, "By World") && !strcmp(c->follow, "Monsters + Victims") && !strcmp(c->pursuit, "Normal"));
     CnSetDefault(&def);
+    DtInit(&def.dt), memcpy(def.sI, kWtBaseItems, sizeof kWtBaseItems), memcpy(def.sE, kWtBaseEnemies, sizeof kWtBaseEnemies);  // v3.119.0 PRE: what they were
     len = FileText(c, kName[CN_PRESET_CLASSIC], txt, sizeof txt);
     PsParse(txt, (size_t)len, &g_pf, NULL, NULL);
     CnPresetDiff(&def, &g_pf, &d);
@@ -335,7 +376,7 @@ static void CheckRelations(const Preset *P)
     if (d.nChanged) for (i = 0; i < CNP_N; ++i) if (d.line[i].changed) printf("  Classic changes %s: %s > %s\n", kCnPLine[i], d.line[i].a, d.line[i].b);
     // the shipped victims' model the weights are written against: six victims 600 bp, five story ghosts 80 bp (40 %)
     for (i = 0; i < WT_N_ENEMIES; ++i)
-        if (IsVictim(kWtEnemies[i].key) || IsStory(kWtEnemies[i].key)) CHECK(kWtDefEnemies[i] == (IsVictim(kWtEnemies[i].key) ? 600u : 80u));
+        if (IsVictim(kWtEnemies[i].key) || IsStory(kWtEnemies[i].key)) CHECK(kWtBaseEnemies[i] == (IsVictim(kWtEnemies[i].key) ? 600u : 80u));
     for (k = 0; k < NP; ++k) {
         const Preset *p = &P[k];
         const Lever *L = &kLever[k];
@@ -364,8 +405,8 @@ static void CheckRelations(const Preset *P)
             if (L->vic && IsVictim(key)) CHECK(p->sE[i] == L->vic);
             if (L->vic && IsStory(key)) CHECK(p->sE[i] == L->story);
         }
-        if (!L->vic) CHECK(!memcmp(p->sE, kWtDefEnemies, sizeof p->sE));
-        if (L->hx == 100u && L->ax == 100u) CHECK(!memcmp(p->sS, kWtDefSupply, sizeof p->sS) && !memcmp(p->sI, kWtDefItems, sizeof p->sI));
+        if (!L->vic) CHECK(!memcmp(p->sE, kWtBaseEnemies, sizeof p->sE));
+        if (L->hx == 100u && L->ax == 100u) CHECK(!memcmp(p->sS, kWtDefSupply, sizeof p->sS) && !memcmp(p->sI, kWtBaseItems, sizeof p->sI));
         else CHECK((Healing(p) > Healing(c)) == (L->hx > 100u) && (Healing(p) < Healing(c)) == (L->hx < 100u));
         // only Nightmare carries a [Randomizer] key
         CHECK((p->rzEnemies != NULL) == (k == NIGHTMARE));
@@ -657,9 +698,10 @@ int main(int argc, char **argv)
         len[k] = FileText(&P[k], kName[k], text[k], sizeof text[k]);
         CHECK(len[k] > 0);
     }
-    CHECK(g_nCarried == 5 + 2 * WT_N_HENRY + WT_N_ENEMIES + DT_ROWS_PAGE);  // 115 (v3.85 PS: + EnemyFollow, EnemyPursuit; v3.84 113)
+    CHECK(g_nCarried == 5 + 2 * WT_N_ITEMS + WT_N_ENEMIES + DT_ROWS_PAGE);  // 125 (v3.119.0 PRE: + hers in two lists; 115 before; v3.85 PS: + EnemyFollow, EnemyPursuit; v3.84 113)
     CheckRelations(P);
     CheckDefaultsAgainstSource();
+    CheckNewInstall();
     if (vecOnly) {
         WriteVectors(vecPath ? vecPath : "drop_vectors.json");
         printf("presetgen: vectors only; %d checks, %d failed\n", g_checks, g_fail);
@@ -691,7 +733,7 @@ int main(int argc, char **argv)
         }
     }
     {   // v3.78 PRE378b: the embedded header
-        static char hdr[40000], dh[40000];
+        static char hdr[60000], dh[60000];
         char hp[300];
         size_t hl = 0;
         int n = HeaderText(text, len, hdr, sizeof hdr);

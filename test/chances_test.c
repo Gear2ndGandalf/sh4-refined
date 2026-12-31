@@ -454,19 +454,30 @@ static void TestOverview(void)
             CHECK(!strcmp(g0.groupName[3], "Weapons"));
         }
     }
-    // the table: Classic on defaults changes nothing
+    // v3.119.0 PRE: a new install has its own numbers; Classic (the numbers before) moves the rarities, both share lists and the drops
     CnSetDefault(&cur);
+    DiffOfPreset(&cur, CN_PRESET_CLASSIC, &d);
+    CHECK(DtIsShipped(&cur.dt) && !memcmp(cur.sI, kWtDefItems, sizeof kWtDefItems) && !memcmp(cur.sE, kWtDefEnemies, sizeof kWtDefEnemies));
+    CHECK(d.line[CNP_RARITY].changed && d.line[CNP_ISPAWN].changed && d.line[CNP_ESPAWN].changed && d.line[CNP_DROPS].changed && !d.line[CNP_RATE].changed && !d.line[CNP_RANDO].changed);
+    CHECK(!strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RARITY].b, "CUSTOM") && !strcmp(d.line[CNP_DROPS].b, "25.0 %") && !strstr(d.line[CNP_DROPS].a, "BY HAND"));
+    CheckTable(&d, 0, CN_PRESET_CLASSIC, NULL);
+    // the table: Classic on its own numbers changes nothing
+    DtInit(&cur.dt), memcpy(cur.sI, WtBase(WT_ITEMS), sizeof kWtBaseItems), memcpy(cur.sE, WtBase(WT_ENEMIES), sizeof kWtBaseEnemies);
+    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i) cur.sS[i] = 20;  // (hersout.h took hers out of the default list; the presets carry them since v3.119.0)
     DiffOfPreset(&cur, CN_PRESET_CLASSIC, &d);  // v3.85 PS: Classic is index 3 (Vanilla first)
     CHECK(d.nChanged == 0);
-    for (i = 0; i < CNP_N; ++i) CHECK(!d.line[i].changed && d.line[i].a[0]);
+    for (i = 0; i < CNP_N; ++i) {
+        CHECK(!d.line[i].changed && d.line[i].a[0]);
+        if (d.line[i].changed) printf("  line %d: %s > %s\n", i, d.line[i].a, d.line[i].b);
+    }
     CheckTable(&d, 0, CN_PRESET_CLASSIC, &nl);
     CHECK(nl == 3 + 3 * CNP_N);  // v3.81 G1: every line has its cell B (v3.85 PS: 12 lines, 39 labels)
     CHECK(!strcmp(d.line[CNP_FOLLOW].a, "BOTH") && !strcmp(d.line[CNP_PURSUIT].a, "NORMAL") && !strcmp(d.line[CNP_DIFF].a, "NORMAL"));
     CnFillTable(&gi, &d, 0, kCnPresetUpper[CN_PRESET_CLASSIC], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
     CHECK(!strcmp(title, "CLASSIC MATCHES YOUR SETTINGS") && !strcmp(gi.head[0], "YOURS") && !strcmp(gi.head[1], "CLASSIC"));
     CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_COPIES].a, "OFF") && !strcmp(d.line[CNP_REVIVE].a, "BY WORLD") &&
-          !strcmp(d.line[CNP_ISPAWN].a, "WEAP 16 %") && !strcmp(d.line[CNP_ESPAWN].a, "60 M 40 V") && !strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RANDO].a, "0 ON") &&
-          !strcmp(d.line[CNP_ISPAWN].b, d.line[CNP_ISPAWN].a) && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && !strcmp(d.line[CNP_RANDO].b, "0 ON") &&
+          !strcmp(d.line[CNP_ISPAWN].a, "WEAP 16 %") && !strcmp(d.line[CNP_ESPAWN].a, "60 M 40 V") && !strcmp(d.line[CNP_RARITY].a, "CUSTOM") && !strcmp(d.line[CNP_RANDO].a, "0 ON") &&
+          !strcmp(d.line[CNP_ISPAWN].b, d.line[CNP_ISPAWN].a) && !strcmp(d.line[CNP_RARITY].b, "CUSTOM") && !strcmp(d.line[CNP_RANDO].b, "0 ON") &&
           !strcmp(d.line[CNP_DROPS].a, "25.0 %"));
     // Scarce (v3.85 PS: index 4): the drop rate and the healing tilt (shares: rarity, item spawns, the mean drop); armed; after a load
     DiffOfPreset(&cur, 4, &d);
@@ -545,12 +556,12 @@ static void TestOverview(void)
     // v3.85 SH: the per-item model: the Kit in Legendary takes Legendary's mean member, its old part goes to No Drop, so the mean drop line
     // differs too (v3.85 CAL2 shares: 25.0 - 2.804 (the Kit's 679 / 1538 of Uncommon's 6.35) + 0.081 (a fifth of Legendary's 0.405) = 22.3 % with the Kit moved,
     // 25.0 % at the default allocation; v3.84 kept the total (nChanged was 1); v3.85 SH's value was 23.6 % on the v3.84 classes)
-    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "CUSTOM") && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && d.nChanged == 2 &&
+    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "-") && !strcmp(d.line[CNP_RARITY].b, "1 ITEMS") && d.nChanged == 2 &&
           d.line[CNP_DROPS].changed && !strcmp(d.line[CNP_DROPS].a, "22.3 %") && !strcmp(d.line[CNP_DROPS].b, "25.0 %"));  // v3.81 G1
     DiffOfText(&hand, "[DropRarity]\r\nKit=Legendary\r\n", &d);
     CHECK(!d.line[CNP_RARITY].changed && d.nChanged == 0);
     DiffOfText(&cur, "[DropRarity]\r\nKit=Legendary\r\nChainsaw=Mythic\r\nPistolAmmo=Weapon\r\nDrink=Bogus\r\n", &d);  // a supply cannot be Weapon, a word that is none: ignored
-    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RARITY].b, "CUSTOM"));
+    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "-") && !strcmp(d.line[CNP_RARITY].b, "2 ITEMS"));  // (Kit, Chainsaw)
     // Fine Tune cells only: N BY HAND
     hand = cur;
     hand.dt.cell[0][0] = 6000, hand.dt.cell[1][3] = 100, hand.dt.cell[1][4] = 0;

@@ -75,25 +75,20 @@ def spec():
         txt[k] = s or mac[w]
     eox, step, mid, hdr = num(r'pm_eo_x = (0x\w+)'), num(r'#define PM_CAM_STEP (0x\w+)'), num(r'#define PM_CAM_MID (0x\w+)'), num(r'#define PM_CAM_HDR (0x\w+)')
     k = lambda lst, x, y, al, s: out.append('K\t%s\t%d\t%d\t%d\t%s' % (lst, x, y, al, s))
-    rows = ['*Continue', txt['pm_str_pe'], txt['pm_str_cheats'], '*Options', '*Map', '*Scrapbook', '*Quit Game']
+    rows = ['*Continue', txt['pm_str_pe'], txt['pm_str_cheats'], '*Options', txt['pm_str_qsave'], txt['pm_str_qload'], '*Map', '*Scrapbook', '*Quit Game']
     y0 = 0xB6 - (len(rows) - 1) * 0x1C // 2
     for i, s in enumerate(rows):
         k('Pause', 256, y0 + i * 0x1C, 1, s)
-    rows = [txt['pm_str_' + n] for n in ('chest', 'save', 'load', 'qsave', 'qload', 'eileen', 'camera', 'float', 'back')]
+    rows = [txt['pm_str_' + n] for n in ('save', 'load', 'float', 'chest', 'camera', 'back')]
     y0 = 0xB6 - (len(rows) - 1) * 0x1C // 2
-    k('Extra Menu', 256, y0 - 0x2A, 1, txt['pm_str_cheats'])
+    k('Submenu', 256, y0 - 0x2A, 1, txt['pm_str_cheats'])
     for i, s in enumerate(rows):
-        if s == txt['pm_str_eileen']:
-            k('Extra Menu', eox, y0 + i * 0x1C, 2, s)
-            for n in ('dress', 'nurse', 'def'):  # (one after the other at the same place: the picture draws the last)
-                k('Extra Menu', eox + 10, y0 + i * 0x1C, 0, txt['pm_str_' + n])
-        else:
-            k('Extra Menu', 256, y0 + i * 0x1C, 1, s)
+        k('Submenu', 256, y0 + i * 0x1C, 1, s)
     labels, descs = c_list(array(cam, 'kCamRowLabel'), mac), c_list(array(cam, 'kCamRowDesc'), mac)
     opts = [c_list(b, mac) for b in re.findall(r'\{([^{}]*)\}', re.sub(r'//[^\n]*', '', array(cam, 'kCamOptName')))]
     n = len(labels)
     y0 = mid - (n - 1) * step // 2
-    k('Camera', 256, y0 - hdr, 1, 'Camera')
+    k('Camera', 256, y0 - hdr, 1, txt['pm_str_camera'])
     for i, s in enumerate(labels):
         if i == n - 1:
             k('Camera', 256, y0 + i * step, 1, s)

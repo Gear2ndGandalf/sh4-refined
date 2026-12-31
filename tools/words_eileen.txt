@@ -132,10 +132,6 @@ L	In Scenes / Skip Movies	Skip Movies
 D	In Scenes / Skip Movies	Skip Scenes also skips movies and endings.
 L	In Scenes / Skip Peepholes	Skip Peepholes
 D	In Scenes / Skip Peepholes	Skip Scenes also skips the peephole views.
-L	In Scenes / Mute Henry	Mute Henry
-D	In Scenes / Mute Henry	Lowers scene sound while Henry speaks.
-L	In Scenes / Henry Line Volume	Henry Line Volume
-D	In Scenes / Henry Line Volume	Scene sound while he speaks. 0 is silent.
 L	Room 302 / Show Body	Show Body
 D	Room 302 / Show Body	Her body in first person.
 L	Room 302 / Hide Head	Hide Head
@@ -172,7 +168,6 @@ D	Colours / Chain Ring	The ring that fills as a swing charges.
 N	why a row is grey, or what it waits for	Needs Eileen At Your Side
 N	why a row is grey, or what it waits for	Needs Companion Eileen
 N	why a row is grey, or what it waits for	Needs Skip Scenes On
-N	why a row is grey, or what it waits for	Needs Mute Henry On
 N	why a row is grey, or what it waits for	Reading the file
 N	why a row is grey, or what it waits for	At the next door or load
 N	why a row is grey, or what it waits for	Waits for SH4 Refined

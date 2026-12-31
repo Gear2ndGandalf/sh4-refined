@@ -148,3 +148,23 @@ retired TEXT_THIS_CHEAT_IS_GONE_OPEN_THE_PAGE_AGAIN v3.115.0: the page Custom Co
 retired TEXT_MORE_CHEATS v3.115.0: the page Custom Content > Cheats is gone (cheats.ini is not read any more; the editor in the game does that work)
 retired TEXT_NEEDS_YOUR_CHEATS_ON v3.115.0: the page Custom Content > Cheats is gone (cheats.ini is not read any more; the editor in the game does that work)
 retired TEXT_N_MORE_SWITCH_THEM_IN_CONTENT_MANAGER v3.115.0: the page Custom Content > Cheats is gone (cheats.ini is not read any more; the editor in the game does that work)
+retired CHP_ALONE v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_LEAVES_A v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_LEAVES v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_LEAVES_ALL v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_TAKEN v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_GIVEN v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_USED_UP v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_FACTOR v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_SHARE_TOP v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_REST_ITEMS v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired CHP_REST_ENEMIES v3.119.0: the Chances pages share nothing out at each step any more (Apply does it), so nothing says this any more
+retired TEXT_MUTE_HENRY v3.119.0: Mute Henry and Henry Line Volume are not shown any more (the user has Eileen's voice over installed)
+retired TEXT_LOWERS_SCENE_SOUND_WHILE_HENRY_SPEAKS v3.119.0: Mute Henry and Henry Line Volume are not shown any more (the user has Eileen's voice over installed)
+retired TEXT_HENRY_LINE_VOLUME v3.119.0: Mute Henry and Henry Line Volume are not shown any more (the user has Eileen's voice over installed)
+retired TEXT_SCENE_SOUND_WHILE_HE_SPEAKS_0_IS_SILENT v3.119.0: Mute Henry and Henry Line Volume are not shown any more (the user has Eileen's voice over installed)
+retired TEXT_NEEDS_MUTE_HENRY_ON v3.119.0: Mute Henry and Henry Line Volume are not shown any more (the user has Eileen's voice over installed)
+retired TEXT_EXTRA_MENU v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings
+retired TEXT_BACK_TO_THE_EXTRA_MENU v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings
+retired TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_EXTR v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings
+retired TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings

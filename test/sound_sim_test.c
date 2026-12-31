@@ -93,31 +93,75 @@ static void TestFloor(void)
     }
 }
 
-static void TestNight(void)
+static void TestNight(void)  // v3.119.0 SND3119: by how loud a sound is heard (the set volume + the clip's own loudness)
 {
-    int db, lvl;
-    for (db = SND_VOL_MIN; db <= 0; db += 25) CHECK(SndNightDb(db, 0) == db, "Off changes %d", db);
-    for (lvl = 1; lvl < SND_NIGHT_N; ++lvl) {
-        int prev = SND_VOL_MIN - 1;
-        for (db = SND_VOL_MIN; db <= 0; db += 25) {
-            const int o = SndNightDb(db, lvl);
-            CHECK(o <= 0 && o >= SND_VOL_MIN, "level %d: %d -> %d out of range", lvl, db, o);
-            CHECK(o >= prev, "level %d not monotonic at %d (%d < %d)", lvl, db, o, prev);
-            if (db <= SND_SILENT) CHECK(o == db, "level %d: silence %d moved to %d", lvl, db, o);
-            if (db > SND_SILENT && db < SND_NIGHT_PIVOT) CHECK(o > db, "level %d: quiet %d not raised (%d)", lvl, db, o);
-            if (db > SND_NIGHT_PIVOT) CHECK(o < db, "level %d: loud %d not lowered (%d)", lvl, db, o);
-            prev = o;
+    static const int clips[] = { -5000, -2820, -2320, -1300, -820, -480, -1 };
+    int db, lvl, c, kind;
+    unsigned n_ms;
+    for (db = SND_VOL_MIN; db <= 0; db += 25)
+        for (c = 0; c < 7; ++c) CHECK(SndNightDb(db, clips[c], c & 1, 0) == db && SndNightDb(db, clips[c], c & 1, 7) == db && SndNightDb(db, clips[c], c & 1, -1) == db, "Off changes %d", db);
+    for (lvl = 1; lvl < SND_NIGHT_N; ++lvl)
+        for (kind = 0; kind < 2; ++kind) {
+            const int t = kind == SND_NP_3D ? SND_NIGHT_T3 : SND_NIGHT_T2;
+            for (c = 0; c < 7; ++c) {
+                int prev = SND_VOL_MIN - 1;
+                for (db = SND_VOL_MIN; db <= 0; db += 25) {
+                    const int o = SndNightDb(db, clips[c], kind, lvl), heard = db + clips[c];
+                    CHECK(o <= 0 && o >= SND_VOL_MIN && o >= db - kSndNight[lvl].cut && o <= db + kSndNight[lvl].lift, "level %d: %d -> %d out of range", lvl, db, o);
+                    CHECK(o >= prev, "level %d not monotonic at %d (%d < %d)", lvl, db, o, prev);  // (a fade of the game's never turns round)
+                    if (db <= SND_SILENT) CHECK(o == db, "level %d: silence %d moved to %d", lvl, db, o);
+                    else if (heard > t + 3) CHECK(o < db, "level %d: loud %d not lowered (%d)", lvl, heard, o);
+                    else if (heard < t - 3 && db < 0) CHECK(o > db, "level %d: quiet %d not raised (%d)", lvl, heard, o);
+                    prev = o;
+                }
+            }
         }
-        CHECK(SndNightDb(SND_NIGHT_PIVOT, lvl) == SND_NIGHT_PIVOT, "the pivot moves");
+    // the game's own sounds at its own volumes (sound.pac's loudness, the catalog's volume): the numbers of NOTES_A.md
+    CHECK(SndNightDb(0, -710, SND_NP_3D, 2) == -1358 && SndNightDb(0, -710, SND_NP_3D, 1) == -700, "a pistol shot in Surround: %d / %d", SndNightDb(0, -710, SND_NP_3D, 2), SndNightDb(0, -710, SND_NP_3D, 1));
+    CHECK(SndNightDb(-1520, -710, SND_NP_2D, 2) == -1520 - 1280, "a pistol shot in Stereo: %d", SndNightDb(-1520, -710, SND_NP_2D, 2));
+    CHECK(SndNightDb(-1060, -2320, SND_NP_3D, 2) > -1060 + 300 && SndNightDb(-2810, -2320, SND_NP_2D, 2) == -2810 + 400, "a footstep: %d / %d", SndNightDb(-1060, -2320, SND_NP_3D, 2), SndNightDb(-2810, -2320, SND_NP_2D, 2));
+    CHECK(SndNightDb(500, -1000, SND_NP_3D, 2) == -1170, "bad input");
+    // the loudness of a clip: a square wave of 1/8 for 0.3 s, then 1/64 (stereo 22050 Hz and mono 11025 Hz)
+    {
+        static unsigned char w[0x2C + 4 * 40000];
+        int n, ch;
+        for (ch = 1; ch <= 2; ++ch) {
+            const int rate = ch == 2 ? 22050 : 11025, len = 0x2C + 2 * ch * rate;
+            short *s = (short *)(w + 0x2C);
+            memset(w, 0, sizeof w), w[0x16] = (unsigned char)ch, w[0x18] = (unsigned char)rate, w[0x19] = (unsigned char)(rate >> 8), w[0x22] = 16;
+            for (n = 0; n < ch * rate; ++n) s[n] = (short)((n / 40 & 1 ? 1 : -1) * (n < ch * rate * 3 / 10 ? 4096 : 512));
+            CHECK(abs(SndClipDb(w, (unsigned)len) + 1806) <= 5, "%d channel(s): %d", ch, SndClipDb(w, (unsigned)len));
+            CHECK(abs(SndClipDb(w, 0x2C + 200) + 1806) <= 5, "a clip shorter than 0.1 s: %d", SndClipDb(w, 0x2C + 200));
+        }
+        w[0x22] = 8;
+        CHECK(SndClipDb(w, 4000) == 0 && SndClipDb(w, 20) == 0 && SndClipDb(NULL, 4000) == 0, "not a 16-bit clip");
+        w[0x22] = 16, memset(w + 0x2C, 0, 4000);
+        CHECK(SndClipDb(w, 4000) <= -9000, "digital silence: %d", SndClipDb(w, 4000));
     }
-    // the game's own range: a 2D sound at most -14 dB (x 0.2), at least -60 dB; 3D up to 0 dB
-    CHECK(SndNightDb(-1400, 1) == -1580 && SndNightDb(-1400, 2) == -1700, "-14 dB: %d / %d", SndNightDb(-1400, 1), SndNightDb(-1400, 2));
-    CHECK(SndNightDb(-6000, 1) == -4800 && SndNightDb(-6000, 2) == -4000, "-60 dB: %d / %d", SndNightDb(-6000, 1), SndNightDb(-6000, 2));
-    CHECK(SndNightDb(0, 1) == -600 && SndNightDb(0, 2) == -1000, "0 dB: %d / %d", SndNightDb(0, 1), SndNightDb(0, 2));
-    CHECK(SndNightDb(500, 2) == -1000 && SndNightDb(-1400, 7) == -1400 && SndNightDb(-1400, -1) == -1400, "bad input");
-    {   // the spread of the game's 2D range narrows: 46 dB -> 32 (Low) / 23 (High)
-        const int lo = SndNightDb(-1400, 1) - SndNightDb(-6000, 1), hi = SndNightDb(-1400, 2) - SndNightDb(-6000, 2);
-        CHECK(lo == 3220 && hi == 2300, "spread %d / %d", lo, hi);
+    for (n_ms = 1; n_ms < 1u << 30; n_ms += n_ms / 4 + 1) {
+        const int want = (int)(1000 * log10(n_ms / 1073741824.0));
+        CHECK(abs(SndMsDb(n_ms) - want) <= 10, "SndMsDb(%u) = %d, not %d", n_ms, SndMsDb(n_ms), want);
+    }
+    // Room Reverb: who gets it, and what the log counts
+    CHECK(SndRevStart(1, 2, 0, 1) == SND_RS_GOT && SndRevStart(0, 0, 0, 1) == SND_RS_OFF && SndRevStart(0, 2, 1, 0) == SND_RS_MUSIC &&
+          SndRevStart(0, 2, 0, 0) == SND_RS_FLAT && SndRevStart(0, 2, 0, 1) == SND_RS_REFUSED && SndRevStart(0, 0, 1, 0) == SND_RS_MUSIC, "the reverb's counts");
+    CHECK(SndRevWant(2, 0, 1, 0) && SndRevWant(2, 0, 0, 1) && !SndRevWant(2, 0, 0, 0) && !SndRevWant(2, 1, 0, 1) && !SndRevWant(0, 0, 1, 1), "who gets the effect");
+    CHECK(SndRevFlat(1, 0, 0) && SndRevFlat(0, 1, 0) && SndRevFlat(0, 0, 1) && !SndRevFlat(0, 0, 0) && !SndRevFlat(-1, 0, 0), "a flat sound's echo: class, call, or our mark");
+    {   // v3.119.0 REVSTR: Off / On / Strong, and Strong's numbers from the game's own (0x601818)
+        static const float kOwn[3][4] = { { 0, -12, 1500, .001f }, { 0, -20, 500, .001f }, { 0, -12, 200, .001f } };
+        static const float kBad[4] = { 0, 3, 1500, .001f }, kNear[4] = { 0, -2, 2900, .001f };
+        float o[4];
+        int i;
+        CHECK(SndParseRev("Strong") == 2 && SndParseRev(" strong") == 2 && SndParseRev("2") == 2 && SndParseRev("On") == 1 && SndParseRev("1") == 1 &&
+              SndParseRev("off") == 0 && SndParseRev("0") == 0 && SndParseRev("3") == -1 && SndParseRev("") == -1 && SndParseRev(NULL) == -1, "the words of Room Reverb");
+        for (i = 0; i < SND_REV_N; ++i) CHECK(SndParseRev(kSndRevName[i]) == i, "%s reads back", kSndRevName[i]);
+        for (i = 0; i < 3; ++i) {
+            SndRevStrong(kOwn[i], o);
+            CHECK(SndRevSane(kOwn[i]) && SndRevSane(o) && o[0] == kOwn[i][0] && o[3] == kOwn[i][3] && o[1] == kOwn[i][1] + 7 && o[2] == kOwn[i][2] * 1.5f,
+                  "Strong %d: %g dB, %g ms", i, o[1], o[2]);
+        }
+        SndRevStrong(kNear, o);
+        CHECK(!SndRevSane(kBad) && SndRevSane(o) && o[1] == -2 && o[2] == 3000, "Strong stays inside the effect's limits");
     }
 }
 
@@ -206,7 +250,7 @@ static void TestKeepHold(void)
     CHECK(applies == 1 && during == 0 && firstAfter == holdTo, "inside the hold: applied on the first frame after (%d at %d)",
           applies, firstAfter);
     for (lvl = 0; lvl < SND_NIGHT_N; ++lvl)
-        CHECK(SndNightDb(SND_VOL_MIN, lvl) == SND_VOL_MIN, "Night Mode %d un-mutes the held master", lvl);
+        CHECK(SndNightDb(SND_VOL_MIN, -1300, 0, lvl) == SND_VOL_MIN && SndNightDb(SND_VOL_MIN, -1300, 1, lvl) == SND_VOL_MIN, "Night Mode %d un-mutes the held master", lvl);
 }
 
 static void TestModes(void)
@@ -316,8 +360,7 @@ static void TestZero(void)
     // the bug: the game's own 0 reaches DirectSound as -60 dB (2D and streams), and Night Mode lifted it
     CHECK(SndGameAtt2D(SND_VOL_MIN) == -6000 && SndGameAtt2D(SND_ZERO_RAW) == -6000, "the game's 0 -> -60 dB (%d / %d)",
           SndGameAtt2D(SND_VOL_MIN), SndGameAtt2D(SND_ZERO_RAW));
-    CHECK(SndNightDb(-6000, 2) == -4000 && SndNightDb(-6000, 1) == -4800, "Night Mode lifted the floor to -40 / -48 dB (%d / %d)",
-          SndNightDb(-6000, 2), SndNightDb(-6000, 1));
+    CHECK(SndNightDb(-6000, SND_CLIP_DEF, 0, 2) == -5600, "Night Mode lifts the floor by %d", SndNightDb(-6000, SND_CLIP_DEF, 0, 2) + 6000);
     CHECK(SndGameAtt2D(0) == -1397 || SndGameAtt2D(0) == -1398, "full volume = -14 dB (%d)", SndGameAtt2D(0));
     // Refined: the game's 0 = silence; every other level as the game gives it
     CHECK(SndZero2D(SND_VOL_MIN, SndGameAtt2D(SND_VOL_MIN)) == SND_VOL_MIN && SndZero2D(-9600, SndGameAtt2D(-9600)) == SND_VOL_MIN,
@@ -328,7 +371,7 @@ static void TestZero(void)
     CHECK(SndZero2D(-4207, SndGameAtt2D(-4207)) == SndGameAtt2D(-4207) && SndZero2D(-3610, SndGameAtt2D(-3610)) == SndGameAtt2D(-3610),
           "the quietest real levels stay (%d / %d)", SndGameAtt2D(-4207), SndGameAtt2D(-3610));
     // Night Mode never lifts silence
-    CHECK(SndNightDb(SND_VOL_MIN, 1) == SND_VOL_MIN && SndNightDb(SND_VOL_MIN, 2) == SND_VOL_MIN, "Night Mode leaves silence");
+    CHECK(SndNightDb(SND_VOL_MIN, -1, 0, 1) == SND_VOL_MIN && SndNightDb(SND_VOL_MIN, -9000, 1, 2) == SND_VOL_MIN, "Night Mode leaves silence");
     // 3D: silent exactly for the game's 0 (and below), the rest unchanged
     CHECK(SndGameAtt3D(-9600) == SND_ZERO_3D_OUT && SndGameAtt3D(-9599) > SND_ZERO_3D_OUT && SndGameAtt3D(SND_VOL_MIN) <= SND_ZERO_3D_OUT,
           "3D: the threshold (%d / %d / %d)", SndGameAtt3D(-9600), SndGameAtt3D(-9599), SndGameAtt3D(SND_VOL_MIN));
@@ -838,7 +881,7 @@ static void TestVoiceStreams(void)
         for (pct = 10; pct < 100; pct += 10) {
             int prev = 0;
             for (raw = 0; raw > SND_ZERO_RAW; raw -= 160) {
-                const int g = SndGameAtt2D(raw), nt = night ? SndNightDb(g, night) : g, o = SndStreamVoice(nt, pct, 195);
+                const int g = SndGameAtt2D(raw), nt = night ? SndNightDb(g, SND_CLIP_STREAM, SND_NP_2D, night) : g, o = SndStreamVoice(nt, pct, 195);
                 CHECK(o == nt + kSndVoiceOff[pct] || o == SND_VOL_MIN, "fade at %d, night %d, %d %%: %d under %d", raw, night, pct, o, nt);
                 CHECK(o <= prev, "fade at %d, night %d, %d %%: rose from %d to %d", raw, night, pct, prev, o);
                 prev = o;

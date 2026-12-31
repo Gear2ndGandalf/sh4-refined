@@ -125,7 +125,7 @@ static void Is(const char *want, int line) { char b[4096]; List(b, sizeof b); ++
 #define HUD1 "HUD Size, HUD Opacity, Bar Opacity, HUD Look, HUD Style, Health Colour, Outline Colour, Ring Colour, Charge Ring, Regen Effect, "
 #define HUD2 "Health Gauge, Item Icons, Belt Colours, Weapon Cursor, Item Cursor, Examine Icon, Hide HUD, [Enemies' bars] Health Bars, Bar Place, "
 #define NEW_HUD HUD1 "307 308 309 Companion Meter, " HUD2 "[Eileen's HUD] 301 302 303 304 305 306 310 [Colours] 1101 1102 1103 1104 "
-#define TAIL "[In Scenes] 801 802 806 807 [Room 302] 901 902 903 904 905 906 907 908 909 "
+#define TAIL "[In Scenes] 801 802 [Room 302] 901 902 903 904 905 906 907 908 909 "
 #define NEW_TAB LOOK "Her Health, Her Curse, She Follows, Companion Outfit, 701 702 703 704 705 706 707 708 " TAIL
 
 static void Without(const char *how)  // both tabs, the rows' own data and the bottom line as in v3.96.0
@@ -183,9 +183,9 @@ static void Rows(void)  // every row's data against her table
         CK(r->get(r->arg) == p->def, "%d: %g", r->arg, r->get(r->arg));
         if (r->kind == MF_CHOICE) { int k; CK(r->count == p->nwords, "%d words", r->count); for (k = 0; k < r->count; ++k) CK(!strcmp(r->names[k], p->words[k]) && strlen(r->names[k]) <= 13, "%s", r->names[k]); }
     }
-    CK(n == 53, "%d of her rows on the three tabs", n);
+    CK(n == 51 /* v3.119.0: - Mute Henry, Henry Line Volume */, "%d of her rows on the three tabs", n);
     CK(!strcmp(MfRowWhy(g_mhPage.rows[Row(702)]), "Needs Eileen At Your Side") && !MfRowWhy(g_mhPage.rows[Row(701)]), "702 grey");
-    { const char *a = MfRowWhy(g_mhPage.rows[Row(702)]), *b = MfRowWhy(g_mhPage.rows[Row(807)]); CK(!strcmp(a, "Needs Eileen At Your Side") && !strcmp(b, "Needs Mute Henry On"), "a reason after the next one: %s, %s", a, b); }
+    { const char *a = MfRowWhy(g_mhPage.rows[Row(702)]), *b = PrwWhy(807); CK(!strcmp(a, "Needs Eileen At Your Side") && !strcmp(b, "Needs Mute Henry On"), "a reason after the next one: %s, %s", a, b); }
     CK(!MfRowNote(g_mhPage.rows[Row(1)]), "a note"); K->note = 1; CK(!strcmp(MfRowNote(g_mhPage.rows[Row(1)]), "Waits for a safe moment") && !MfRowNote(g_mhPage.rows[Ours("Her Health")]), "no note"); K->note = 0;
 }
 static void Edit(void)  // steps, a held key, the end of the edit, Custom, a refusal
@@ -199,7 +199,8 @@ static void Edit(void)  // steps, a held key, the end of the edit, Custom, a ref
     Wait(900); CK(INI(903) == 360 && K->writes == w0 + 1, "held, let go: ini %g, %d writes", INI(903), K->writes - w0);
     Key(MFI_KL); CK(V(903) == 358, "the last step is shorter: %g", V(903)); Key(MFI_KR); CK(V(903) == 360, "%g", V(903)); Key(MFI_DEL); CK(V(903) == 322, "Reset: %g", V(903)); Wait(900);
     // a switch is saved at once; one change greys and frees others
-    On(Row(806)); CK(MfRowWhy(g_mhPage.rows[Row(807)]) != NULL, "807"); Key(MFI_ENTER); CK(INI(806) == 1 && !MfRowWhy(g_mhPage.rows[Row(807)]), "a switch: ini %g", INI(806));
+    On(Row(705)); { const float w = INI(705); Key(MFI_ENTER); CK(INI(705) == 1 - w, "a switch: ini %g", INI(705)); Key(MFI_ENTER); CK(INI(705) == w, "and back"); }
+    CK(!PrwShown(806) && !PrwShown(807) && Row(806) < 0 && Row(807) < 0 && PrwFind(806), "v3.119.0: Mute Henry and its volume have no row; the table is taken as a whole");
     // leaving the page, and closing, write what waits
     On(Row(102)); Key(MFI_KL); CK(INI(102) == 1, "ini"); On(Row(101)); Frame(0, 0); CK(INI(102) == 0, "another row was chosen: ini %g", INI(102));
     On(Row(101)); Key(MFI_KR); MfUiDrop(U, TestTick()); CK(INI(101) == 1, "the end: ini %g", INI(101));
@@ -252,7 +253,23 @@ static void Companion(void)  // v3.108.0 COMPANION: Henry walks with her
     Key(MFI_KR); CK(V(709) == 1 && INI(709) == 0, "a step"); Wait(900); CK(INI(709) == 1 && U->focus == Row(709) && !strcmp(Text(1), "Henry"), "kept: %g", INI(709));
     // at once, with the page open: ours for her Invulnerable, our words say his; her other two of the pairs stay hers
     PAGE(LOOK "His Health, Her Curse, He Is Unhurt, He Follows, Companion Outfit, 701 702 703 705 706 707 708 " TAIL);
-    CK(MfRowWhy(g_mhPage.rows[Row(702)]) && !MfRowWhy(g_mhPage.rows[Row(706)]) && !MfRowWhy(g_mhPage.rows[Row(703)]), "702 is grey, 703 and 706 are not");
+    CK(MfRowWhy(g_mhPage.rows[Row(702)]) && MfRowWhy(g_mhPage.rows[Row(706)]) && !MfRowWhy(g_mhPage.rows[Row(703)]), "702 and 706 are grey, 703 is not");
+    {   // v3.119.0: Never Cursed is locked and keeps its value; the outfit is his: one word, nothing to change, Eileen's own choice untouched
+        const float was = V(706), ini = INI(706);
+        const int sets = K->sets, eo = eo_outfit;
+        CK(!strcmp(MfRowWhy(g_mhPage.rows[Row(706)]), "Needs Companion Eileen"), "706: %s", MfRowWhy(g_mhPage.rows[Row(706)]));
+        On(Row(706)); Key(MFI_ENTER); Key(MFI_KR); Key(MFI_KL); Wait(900); CK(V(706) == was && INI(706) == ini && K->sets == sets, "706 does not move");
+        g_mcV[MC_HER_UNCURSED] = 1, ++T->changed; Wait(100);
+        CK(Ours("She Is Uncursed") >= 0 && MfRowWhy(g_mhPage.rows[Ours("She Is Uncursed")]) && McGet(MC_HER_UNCURSED) == 1, "ours, when it is on: grey too, and stays on");
+        g_mcV[MC_HER_UNCURSED] = 0, ++T->changed; Page(MFP_EILEEN);
+        eo_outfit = 1;
+        { const MfRow *const r = g_mhPage.rows[Ours("Companion Outfit")];
+          CK(r == &g_mrHisOutfit[0] && r->count == 1 && !strcmp(r->names[(int)r->get(r->arg)], "Default") && !strcmp(MfRowWhy(r), "Henry has one outfit so far."), "his outfit"); }
+        On(Ours("Companion Outfit")); Key(MFI_ENTER); Key(MFI_KR); Key(MFI_KL); Wait(900); CK(eo_outfit == 1, "Eileen's outfit: %d", eo_outfit);
+        V(709) = INI(709) = 0, ++T->changed; Page(MFP_EILEEN);
+        { const MfRow *const r = g_mhPage.rows[Ours("Companion Outfit")]; CK(r != &g_mrHisOutfit[0] && r->get(r->arg) == 2 && !MfRowWhy(g_mhPage.rows[Row(706)]), "hers again: %g", r->get(r->arg)); }
+        eo_outfit = eo; V(709) = INI(709) = 1, ++T->changed; Page(MFP_EILEEN);
+    }
     CK(!strcmp(g_mhPage.rows[Ours("His Health")]->help, "Henry's health now.") && !strcmp(g_mhPage.rows[Ours("He Follows")]->help, "Henry comes along even when he is far away."), "the lines");
     g_mcV[MC_HER_UNHURT] = 1, ++T->changed; Wait(100); CK(Ours("He Is Unhurt") >= 0 && Row(704) < 0, "on: hers has no word"); g_mcV[MC_HER_UNHURT] = 0, ++T->changed; Wait(100);
     K->moment = 1; Wait(2500); CK(Row(704) < 0 && Ours("He Is Unhurt") >= 0, "a scene changes nothing"); K->moment = 0; Wait(2500);
@@ -261,6 +278,18 @@ static void Companion(void)  // v3.108.0 COMPANION: Henry walks with her
     // Henry is played: she is the one at the side, whatever the row says
     V(709) = INI(709) = 1, V(1) = 0, ++T->changed; Page(MFP_EILEEN); CK(Ours("Her Health") >= 0 && Ours("She Is Unhurt") >= 0 && Ours("She Follows") >= 0 && MfRowWhy(g_mhPage.rows[Row(709)]), "Henry is played");
     V(709) = INI(709) = 0, V(1) = 1, ++T->changed; Page(MFP_EILEEN); PAGE(NEW_TAB);
+}
+static void Mute(void)  // v3.119.0: Mute Henry still On in her ini: Off once, at a moment she allows, by her own set
+{
+    int w;
+    Wait(4000); CK(INI(806) == 0 && g_prwMuteDone, "Off: nothing to do");
+    g_prwMuteDone = 0, V(806) = INI(806) = 1, K->moment = 1, ++T->changed, w = K->writes;
+    Wait(4000); CK(INI(806) == 1 && K->writes == w && !g_prwMuteDone, "not in a scene");
+    K->moment = 0, V(1) = 0, ++T->changed; Wait(4000); CK(INI(806) == 1 && K->writes == w, "not while Henry is played");
+    V(1) = 1, ++T->changed; Wait(4000);
+    CK(INI(806) == 0 && V(806) == 0 && K->writes == w + 1 && K->lastSave && g_prwMuteDone && !K->greySets && !K->badv, "Off in her ini, one write: %g", INI(806));
+    V(806) = INI(806) = 1, ++T->changed; Wait(4000); CK(INI(806) == 1 && K->writes == w + 1, "once a session");
+    V(806) = INI(806) = 0, ++T->changed;
 }
 static void Moves(void)  // a row becomes ours, and hers again, with the page open
 {
@@ -272,7 +301,7 @@ static void Moves(void)  // a row becomes ours, and hers again, with the page op
     K->ours[IndexOf(304)] = 0; Wait(2500); CK(Row(304) >= 0 && Row(1101) < 0, "304 is hers again");
     K->ours[IndexOf(1101)] = 0; Wait(2500);
     Page(MFP_EILEEN);
-    { int i; for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); CK(!strstr(g_mhPage.rows[g_mhPage.n - 1]->label, "Room 302") && Row(807) == g_mhPage.n - 1, "a heading without rows"); for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 0; ++T->changed; Frame(0, 0); PAGE(NEW_TAB); }
+    { int i; for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); CK(!strstr(g_mhPage.rows[g_mhPage.n - 1]->label, "Room 302") && Row(802) == g_mhPage.n - 1, "a heading without rows"); for (i = 901; i <= 909; ++i) K->ours[IndexOf(i)] = 0; ++T->changed; Frame(0, 0); PAGE(NEW_TAB); }
     // a change that waits for its save moves with its row
     // v3.113.0 BUNDLE: the HUD is ours: her rows of it go, with their headings; the ring's three stay, because only she draws hers
     Page(MFP_HUD); { int i; On(Row(308)); for (i = 301; i <= 310; ++i) if (!PrsAnchor(i)) K->ours[IndexOf(i)] = 1; for (i = 1101; i <= 1104; ++i) K->ours[IndexOf(i)] = 1; ++T->changed; Frame(0, 0); PAGE(HUD1 "307 308 309 Companion Meter, " HUD2); CK(U->focus == Row(308), "the chosen row");
@@ -324,7 +353,7 @@ static void Bad(void)  // each table is looked at once, as at a start
 }
 // ---- v3.115.0 X2: [Menu] Enabled=0
 #define ALL46 "1 709 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 502 503 504 601 602 603 1001 [At Your Side] 701 702 703 704 705 706 707 708 " \
-    "[In Scenes] 801 802 806 807 [Eileen's HUD] 307 308 309 310 [Room 302] 901 902 903 904 905 906 907 908 909 [Cutscenes] 803 804 805 "
+    "[In Scenes] 801 802 [Eileen's HUD] 307 308 309 310 [Room 302] 901 902 903 904 905 906 907 908 909 [Cutscenes] 803 804 805 "
 static void ExtraFake(void) {}
 static int Logged(const char *what)             // lines of the log with these words
 {
@@ -385,7 +414,7 @@ static void Hers(const char *how)
     g_extraTick = NULL; PrwTick(); CK(!TAKES && !MfPauseRow(), "no Extra Menu: takes %d", TAKES); g_extraTick = ExtraFake;
     g_hstEnable = 0; PrwTick(); CK(!TAKES && !MfPauseRow(), "no window: takes %d", TAKES); g_hstEnable = 1; PrwTick(); CK(TAKES == 1, "takes %d", TAKES);
     HersOpen(); CK(MfFocusPage() == MFP_EILEEN, "page %d", MfFocusPage());
-    if (!strcmp(how, "hers157")) { char b[4096]; List(b, sizeof b); for (i = n = 0; i < g_mhPage.n; ++i) n += g_mhPage.rows[i]->set == MrHerSet; CK(n == 56 && strstr(b, "[Eileen's HUD] 301 302 303 304 305 306 307 308 309 310 [Colours] 1101 "), "%d rows: %s", n, b); CK(PrwOwnPlus() == 1, "her plus"); return; }
+    if (!strcmp(how, "hers157")) { char b[4096]; List(b, sizeof b); for (i = n = 0; i < g_mhPage.n; ++i) n += g_mhPage.rows[i]->set == MrHerSet; CK(n == 54 && strstr(b, "[Eileen's HUD] 301 302 303 304 305 306 307 308 309 310 [Colours] 1101 "), "%d rows: %s", n, b); CK(PrwOwnPlus() == 1, "her plus"); return; }
     PAGE(ALL46); CK(PrwOwnPlus() == 0, "no plus of her own");
     for (i = n = 0; i < g_mhPage.n; ++i) {
         const MfRow *r = g_mhPage.rows[i];
@@ -394,7 +423,7 @@ static void Hers(const char *how)
         for (k = 0; k < i; ++k) CK(g_mhPage.rows[k] != r, "%d twice", r->arg);
         ++n;
     }
-    CK(n == 46 && g_prwN == 46, "%d of %d rows", n, g_prwN);
+    CK(n == 44 && g_prwN == 46, "%d of %d rows", n, g_prwN);
     CK(!g_mhSayT, "a notice at the opening: %s", g_mhSay);  // (the new tabs' one)
     // no way to another page: keys, pad, the pointer over the whole window's left edge
     for (i = 0; i < 4; ++i) { On(Row(503)); n = U->scroll; Key(kKeys[i]); CK(MfFocusPage() == MFP_EILEEN && U->focus == Row(503) && U->scroll == n, "control %d: page %d", i, MfFocusPage()); }
@@ -591,7 +620,7 @@ int main(int argc, char **argv)
         Without(how); g_clkD += 5000; Without(how); g_clkD += 60000; Without(how); CK(Logged("has no row") == 0, "a line about the other row");
     }
     else if (!strcmp(how, "bad")) Bad();
-    else if (!strcmp(how, "all")) { Rows(); Edit(); Doubles(); Companion(); Moves(); Settle(); Gone(); CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies); }
+    else if (!strcmp(how, "all")) { Rows(); Edit(); Doubles(); Companion(); Mute(); Moves(); Settle(); Gone(); CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies); }
     else Fault(how[5] - '0');
     printf("%-7s %5d checks, %d bad\n", how, g_n, g_bad);
     return g_bad != 0;

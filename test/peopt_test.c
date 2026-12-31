@@ -70,6 +70,7 @@ static int OlFindSrc(int s, int *op, int *orow) { *op = 0, *orow = s; return s >
 static int OlSrcNew(int s, DWORD *r, const OlRowDef *d) { (void)s, (void)r, (void)d; return 0; }
 static void OlSrcIn(int s, const void **a, const void **b) { *a = (const void *)(ULONG_PTR)(0x3000 + s), *b = NULL; }
 static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *act) { FillRow(r, (const void *)(ULONG_PTR)(0x4000 + d->arg), (const void *)0x4001, act, 1, d->label ? Ol4Add(d->label) : 0, NULL); return 1; }
+static void CnBackRow(int lp, DWORD *r, int line) { (void)lp, (void)r, (void)line; }  // v3.119.0 APPLY
 static int WtRowFill(DWORD *r, const OlRowDef *d) { (void)r, (void)d; return 0; }
 static void VlWrapRow(DWORD *r, int k, const OlRowDef *d) { (void)r, (void)k, (void)d; }
 static void VbInstall(void) {} static void WtTexts(void) {} static void CnTexts(void) {} static void OlAboutInit(void) {} static void VlBuilt(void) {}
@@ -213,10 +214,30 @@ static const int kEbNew[] = { OLS_EB_ARM, OLS_EB_ARMNEAR, OLS_EB_ARMDELAY, OLS_E
 #define EB_ADDED (sizeof kEbNew / sizeof kEbNew[0])
 static int StandIn(char *o, int s) { return sprintf(o, "| %X %X 0 %X 3 | #%d | %X |", 0x10000 + s, 0x20000 + s, 0x40000 + s, 0x60000 + s, 0x70000 + s); }  // (Fresh's record of the source s)
 // v3.100.0 FOCUS: and page 14 (Depth of Field) has Focus Radius right before its Back
+// v3.119.0: page 7 in the pause menu's order: the row Storage Chest stands behind Load Game, and the folder's line is a new one
+static const char *Gold119(void)
+{
+    static char b[420000];
+    char *at = strstr(g_gold, "  kind 1 arg 0 src 35 "), *end;
+    const char *was = "The pause Extra Menu's entries, and save banks.", *d;
+    size_t chest, rest;
+    if (!at) return g_gold;
+    chest = strcspn(at, "\n") + 1, end = at + chest;
+    end += strcspn(end, "\n") + 1, end += strcspn(end, "\n") + 1;  // behind Save Game, Load Game
+    rest = (size_t)(end - at) - chest;
+    memcpy(b, g_gold, (size_t)(at - g_gold));
+    memcpy(b + (at - g_gold), at + chest, rest), memcpy(b + (at - g_gold) + rest, at, chest);
+    strcpy(b + (end - g_gold), end);
+    if ((d = strstr(b, was)) != NULL) {
+        char *const p = b + (d - b);
+        memmove(p + strlen(OLW_INTERFACE_PAUSE_MENU_D), p + strlen(was), strlen(p + strlen(was)) + 1), memcpy(p, OLW_INTERFACE_PAUSE_MENU_D, strlen(OLW_INTERFACE_PAUSE_MENU_D));
+    }
+    return b;
+}
 static char *Expected(void)  // v3.96.0's dump with these changes
 {
     static char out[420000];
-    const char *a = g_gold;
+    const char *a = Gold119();
     int n = 0, on25 = 0, on17 = 0, on14 = 0, on2 = 0, on20 = 0;  // v3.100.0 JOIN  // v3.112.0 TITLE: and page 2 (Interface) has Title Menu right before Start-Up; LSH: page 20 (Environment) Lantern Shadows right behind Lantern
     size_t i, len;
     while (*a) {
@@ -228,6 +249,9 @@ static char *Expected(void)  // v3.96.0's dump with these changes
             strcpy(y, q + strlen(" | Your packs from Content Manager, and their cheats.")), sprintf(q, " | " OLW_GAMEPLAY_CUSTOM_CONTENT_D "%s", y);
         }
         if (!strncmp(x, "page 39 rows 3 ", 15)) x[13] = '2';
+        // v3.119.0: page 7 (Interface > Pause Menu) has no Eileen row any more
+        if (!strncmp(x, "page 7 rows 8 ", 14)) x[12] = '7';
+        if (sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_EM5) continue;
         if (!strncmp(x, "  kind 11 arg 1 ", 16)) continue;
         if (!strncmp(x, "page 43 ", 8)) {
             n += sprintf(out + n, "page 43 rows 0 parent -1 row -1 cursor 0 table no title -\n");

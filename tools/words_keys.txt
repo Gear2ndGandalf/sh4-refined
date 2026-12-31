@@ -258,7 +258,7 @@ INTERFACE_START_UP_VD_FAST	OLW_INTERFACE_START_UP_VD_FAST	Fast: no movie and a s
 WORD_SUBTITLES	OLW_INTERFACE_SUBTITLES_L,OLW_SUBTITLES_SUBTITLES_L,OLW_T_SUBTITLES,OLW_L_SUBTITLES	Subtitles
 INTERFACE_SUBTITLES_D	OLW_INTERFACE_SUBTITLES_D	Subtitles and their look.
 WORD_PAUSE_MENU	OLW_INTERFACE_PAUSE_MENU_L,OLW_T_PAUSE	Pause Menu
-INTERFACE_PAUSE_MENU_D	OLW_INTERFACE_PAUSE_MENU_D	The pause Extra Menu's entries, and save banks.
+INTERFACE_PAUSE_MENU_D	OLW_INTERFACE_PAUSE_MENU_D	The pause menu's rows, and save banks.
 SUBTITLES_SUBTITLES_D	OLW_SUBTITLES_SUBTITLES_D	Subtitles on or off.
 SUBTITLES_SUBTITLES_VD_OFF	OLW_SUBTITLES_SUBTITLES_VD_OFF	Off: no subtitles.
 SUBTITLES_SUBTITLES_VD_ON	OLW_SUBTITLES_SUBTITLES_VD_ON	On: subtitles in scenes and talk.
@@ -327,10 +327,10 @@ SUBTITLES_VANISH_V_PAPER_PEEL	OLW_SUBTITLES_VANISH_V_PAPER_PEEL	Paper Peel
 SUBTITLES_VANISH_VD_PAPER_PEEL	OLW_SUBTITLES_VANISH_VD_PAPER_PEEL	Paper Peel: the line peels off like paper.
 WORD_STORAGE_CHEST	OLW_PAUSE_STORAGE_CHEST_L	Storage Chest
 PAUSE_STORAGE_CHEST_D	OLW_PAUSE_STORAGE_CHEST_D	The item box, from the pause.
-WORD_HIDDEN	OLW_PAUSE_STORAGE_CHEST_V_HIDDEN,OLW_PAUSE_SAVE_GAME_V_HIDDEN,OLW_PAUSE_LOAD_GAME_V_HIDDEN,OLW_PAUSE_QUICK_SAVE_V_HIDDEN,OLW_PAUSE_QUICK_LOAD_V_HIDDEN,OLW_PAUSE_EILEEN_V_HIDDEN,OLW_ENEMIES_SEEN_IN_VISIONS_V_HIDDEN	Hidden
-WORD_HIDDEN_NOT_IN_THE_PAUSE_EXTRA_MENU	OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN,OLW_PAUSE_SAVE_GAME_VD_HIDDEN,OLW_PAUSE_LOAD_GAME_VD_HIDDEN,OLW_PAUSE_QUICK_SAVE_VD_HIDDEN,OLW_PAUSE_QUICK_LOAD_VD_HIDDEN,OLW_PAUSE_EILEEN_VD_HIDDEN	Hidden: not in the pause Extra Menu.
-WORD_SHOWN	OLW_PAUSE_STORAGE_CHEST_V_SHOWN,OLW_PAUSE_SAVE_GAME_V_SHOWN,OLW_PAUSE_LOAD_GAME_V_SHOWN,OLW_PAUSE_QUICK_SAVE_V_SHOWN,OLW_PAUSE_QUICK_LOAD_V_SHOWN,OLW_PAUSE_EILEEN_V_SHOWN,OLW_ENEMIES_SEEN_IN_VISIONS_V_SHOWN	Shown
-WORD_SHOWN_IN_THE_PAUSE_EXTRA_MENU	OLW_PAUSE_STORAGE_CHEST_VD_SHOWN,OLW_PAUSE_SAVE_GAME_VD_SHOWN,OLW_PAUSE_LOAD_GAME_VD_SHOWN,OLW_PAUSE_QUICK_SAVE_VD_SHOWN,OLW_PAUSE_QUICK_LOAD_VD_SHOWN,OLW_PAUSE_EILEEN_VD_SHOWN	Shown: in the pause Extra Menu.
+WORD_HIDDEN	OLW_PAUSE_SAVE_GAME_V_HIDDEN,OLW_PAUSE_LOAD_GAME_V_HIDDEN,OLW_PAUSE_STORAGE_CHEST_V_HIDDEN,OLW_PAUSE_QUICK_SAVE_V_HIDDEN,OLW_PAUSE_QUICK_LOAD_V_HIDDEN,OLW_PAUSE_EILEEN_V_HIDDEN,OLW_ENEMIES_SEEN_IN_VISIONS_V_HIDDEN	Hidden
+WORD_HIDDEN_NOT_IN_THE_PAUSE_EXTRA_MENU	OLW_PAUSE_SAVE_GAME_VD_HIDDEN,OLW_PAUSE_LOAD_GAME_VD_HIDDEN,OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN,OLW_PAUSE_EILEEN_VD_HIDDEN	Hidden: not in the pause Submenu.
+WORD_SHOWN	OLW_PAUSE_SAVE_GAME_V_SHOWN,OLW_PAUSE_LOAD_GAME_V_SHOWN,OLW_PAUSE_STORAGE_CHEST_V_SHOWN,OLW_PAUSE_QUICK_SAVE_V_SHOWN,OLW_PAUSE_QUICK_LOAD_V_SHOWN,OLW_PAUSE_EILEEN_V_SHOWN,OLW_ENEMIES_SEEN_IN_VISIONS_V_SHOWN	Shown
+WORD_SHOWN_IN_THE_PAUSE_EXTRA_MENU	OLW_PAUSE_SAVE_GAME_VD_SHOWN,OLW_PAUSE_LOAD_GAME_VD_SHOWN,OLW_PAUSE_STORAGE_CHEST_VD_SHOWN,OLW_PAUSE_EILEEN_VD_SHOWN	Shown: in the pause Submenu.
 WORD_SAVE_GAME	OLW_PAUSE_SAVE_GAME_L	Save Game
 PAUSE_SAVE_GAME_D	OLW_PAUSE_SAVE_GAME_D	Save anywhere, from the pause.
 WORD_LOAD_GAME	OLW_PAUSE_LOAD_GAME_L	Load Game
@@ -368,7 +368,7 @@ SOUND_VOICE_VOLUME_VD_100	OLW_SOUND_VOICE_VOLUME_VD_100	100 %: voices as the gam
 SOUND_ROOM_REVERB_L	OLW_SOUND_ROOM_REVERB_L	Room Reverb
 SOUND_ROOM_REVERB_D	OLW_SOUND_ROOM_REVERB_D	The game's own room echo, off in the PC port.
 SOUND_ROOM_REVERB_VD_OFF	OLW_SOUND_ROOM_REVERB_VD_OFF	Off: dry sound, as in the PC port.
-SOUND_ROOM_REVERB_VD_ON	OLW_SOUND_ROOM_REVERB_VD_ON	On: each area's own echo.
+SOUND_ROOM_REVERB_VD_ON	OLW_SOUND_ROOM_REVERB_VD_ON	On: each area's own echo; not for menus and music.
 SOUND_NIGHT_MODE_L	OLW_SOUND_NIGHT_MODE_L	Night Mode
 SOUND_NIGHT_MODE_D	OLW_SOUND_NIGHT_MODE_D	Quieter loud parts, louder quiet ones.
 SOUND_NIGHT_MODE_VD_OFF	OLW_SOUND_NIGHT_MODE_VD_OFF	Off: the game's own loudness range.
@@ -786,7 +786,7 @@ POWERS_DEATH_PRESENCE_L	OLW_POWERS_DEATH_PRESENCE_L	Death Presence
 POWERS_DEATH_PRESENCE_D	OLW_POWERS_DEATH_PRESENCE_D	A dark fog round you drains all life.
 POWERS_DEATH_PRESENCE_V_WEAK	OLW_POWERS_DEATH_PRESENCE_V_WEAK	Weak
 POWERS_DEATH_PRESENCE_VD_WEAK	OLW_POWERS_DEATH_PRESENCE_VD_WEAK	Weak: a small fog that drains slowly.
-POWERS_DEATH_PRESENCE_V_STRONG	OLW_POWERS_DEATH_PRESENCE_V_STRONG	Strong
+POWERS_DEATH_PRESENCE_V_STRONG	OLW_SOUND_ROOM_REVERB_V_STRONG,OLW_POWERS_DEATH_PRESENCE_V_STRONG	Strong
 POWERS_DEATH_PRESENCE_VD_STRONG	OLW_POWERS_DEATH_PRESENCE_VD_STRONG	Strong: a wide fog that drains fast.
 POWERS_AFTER_SHOCK_L	OLW_POWERS_AFTER_SHOCK_L	After Shock
 POWERS_AFTER_SHOCK_D	OLW_POWERS_AFTER_SHOCK_D	Electric copies trail you and stun monsters.
@@ -941,7 +941,7 @@ CHANCES_PRESET_V_GENEROUS	OLW_CHANCES_PRESET_V_GENEROUS	Generous
 CHANCES_PRESET_VD_GENEROUS	OLW_CHANCES_PRESET_VD_GENEROUS	Generous: 1 in 2 drops, better finds, more healing.
 CHANCES_PRESET_V_CASUAL	OLW_CHANCES_PRESET_V_CASUAL	Casual
 CHANCES_PRESET_VD_CASUAL	OLW_CHANCES_PRESET_VD_CASUAL	Casual: 1 in 4 drops; monsters follow, but give up.
-CHANCES_PRESET_VD_CLASSIC	OLW_CHANCES_PRESET_VD_CLASSIC	Classic: SH4 Refined's defaults, as shipped.
+CHANCES_PRESET_VD_CLASSIC	OLW_CHANCES_PRESET_VD_CLASSIC	Classic: the numbers from before v3.119.0.
 CHANCES_PRESET_V_SCARCE	OLW_CHANCES_PRESET_V_SCARCE	Scarce
 CHANCES_PRESET_VD_SCARCE	OLW_CHANCES_PRESET_VD_SCARCE	Scarce: 1 in 8 drops; only victims follow you.
 CHANCES_PRESET_V_BALANCED	OLW_CHANCES_PRESET_V_BALANCED	Balanced
@@ -1007,7 +1007,7 @@ COMBO_SUB_ON	OLW_COMBO_SUB_ON	On: subtitles in scenes and talk. Enter: their loo
 COMBO_GRAIN	OLW_COMBO_GRAIN	Grain on or off. Enter: the Effects page.
 COMBO_SHADOWS	OLW_COMBO_SHADOWS	Real-time shadows on or off. Enter: edge, darkness.
 SND_ENTER	OLW_SND_ENTER	 Enter: the Sound page.
-CAM_SETTINGS	OLW_CAM_SETTINGS	 Settings: pause > Extra Menu > Camera.
+CAM_SETTINGS	OLW_CAM_SETTINGS	 Settings: pause > Submenu > Camera Settings.
 NA_GAME	OLW_NA_GAME	Not available in this game. See SH4Refined.log.
 NA_SESSION	OLW_NA_SESSION	Not available this session. See SH4Refined.log.
 OFF_SESSION	OLW_OFF_SESSION	Off this session. See SH4Refined.log.
@@ -1131,11 +1131,10 @@ HUD_GREY	OLW_HUD_GREY	Needs a HUD Style.
 HUDCOLOURS_BELT_GREY	OLW_HUDCOLOURS_BELT_GREY	Belt Colours is Stock.
 WORD_NO_QUICK_SAVE	src:extramenu.inc	No quick save
 WORD_QUICK_LOAD_NOT_POSSIBLE_HERE	src:extramenu.inc	Quick load not possible here
-TEXT_EXTRA_MENU	src:extramenu.inc	Extra Menu
 TEXT_FLOATING_MENU	src:extramenu.inc	Floating Menu
 TEXT_PLAYABLE_EILEEN	src:extramenu.inc	Playable Eileen
-TEXT_DRESS	src:extramenu.inc	Dress
-TEXT_NURSE	src:extramenu.inc	Nurse
+TEXT_DRESS	src:words_eileen.txt	Dress
+TEXT_NURSE	src:words_eileen.txt	Nurse
 TEXT_LEFT_RIGHT_CHANGE_IT_SAVED_AT_ONCE	src:extramenu.inc	Left / Right change it, saved at once.
 TEXT_THE_VIEW_FOLLOWS_WHEN_YOU_RESUME	src:extramenu.inc	The view follows when you resume.
 TEXT_HOW_MANY_SHADOWS_TURN_ECHO_DOUBLES_ON_FIRST	src:gameplay.inc	How many shadows (turn Echo Doubles on first).
@@ -1265,7 +1264,6 @@ TEXT_APARTMENTS_LATER	src:menucheat.inc	Apartments, later
 TEXT_FINAL_BATTLE	src:menucheat.inc	Final Battle
 TEXT_SPIRAL_STAIRS	src:menucheat.inc	Spiral Stairs
 TEXT_PLACE_IS_EMPTY	src:menurows.inc	Place %d is empty.
-TEXT_BACK_TO_THE_EXTRA_MENU	src:camera.inc	Back to the Extra Menu.
 TEXT_LEFT_125	src:camera.inc	Left 125
 TEXT_LEFT_100	src:camera.inc	Left 100
 TEXT_LEFT_75	src:camera.inc	Left 75
@@ -1348,8 +1346,6 @@ TEXT_YOUR_RING_PLUS_A_SMALL_RING_FOR_COMPANION_EILEEN	src:hudbars.inc	Your ring 
 TEXT_SEED_NEW_EACH_NEW_GAME	src:randomizer.inc	Seed %lu, new each New Game
 TEXT_SEED	src:randomizer.inc	Seed %lu
 TEXT_X1_15_HEALTH_A_MINUTE_AFTER_SECONDS_UNHURT	src:regen.inc	x1: 15 %% health a minute, after %d seconds unhurt.
-TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_EXTR	src:sh4windowmod.c	Game: each room's own cameras. Settings: pause > Extra Menu > Camera.
-TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING	src:sh4windowmod.c	Shoulder: over your shoulder; you steer it. Settings: pause > Extra Menu > Camera.
 TEXT_DISPLAY	src:sh4windowmod.c	Display %d
 TEXT_PAGE	src:look.inc	Page %d
 TEXT_NEEDS_FILM_GRAIN_ON	src:look_sim.h	Needs Film Grain on.
@@ -1460,10 +1456,6 @@ TEXT_SKIP_MOVIES	OLW_PLAYER_SKIP_MOVIES_L	Skip Movies
 TEXT_SKIP_SCENES_ALSO_SKIPS_MOVIES_AND_ENDINGS	OLW_PLAYER_SKIP_MOVIES_D	Skip Scenes also skips movies and endings.
 TEXT_SKIP_PEEPHOLES	OLW_PLAYER_SKIP_PEEPHOLES_L	Skip Peepholes
 TEXT_SKIP_SCENES_ALSO_SKIPS_THE_PEEPHOLE_VIEWS	OLW_PLAYER_SKIP_PEEPHOLES_D	Skip Scenes also skips the peephole views.
-TEXT_MUTE_HENRY	src:words_eileen.txt	Mute Henry
-TEXT_LOWERS_SCENE_SOUND_WHILE_HENRY_SPEAKS	src:words_eileen.txt	Lowers scene sound while Henry speaks.
-TEXT_HENRY_LINE_VOLUME	src:words_eileen.txt	Henry Line Volume
-TEXT_SCENE_SOUND_WHILE_HE_SPEAKS_0_IS_SILENT	src:words_eileen.txt	Scene sound while he speaks. 0 is silent.
 TEXT_ARM_REACH	OLW_EILEENBODY_ARM_REACH_L	Arm Reach
 TEXT_HER_HAND_REACHES_FOR_WHAT_YOU_USE	OLW_EILEENBODY_ARM_REACH_D	Her hand reaches for what you use.
 TEXT_HOW_FAR_DOWN_YOU_CAN_LOOK_IN_DEGREES	src:words_eileen.txt	How far down you can look in degrees.
@@ -1477,7 +1469,6 @@ TEXT_THE_PLUS_BODY_AND_ITS_OUTLINE	src:words_eileen.txt	The plus body and its ou
 TEXT_THE_RING_THAT_FILLS_AS_A_SWING_CHARGES	src:words_eileen.txt	The ring that fills as a swing charges.
 TEXT_NEEDS_EILEEN_AT_YOUR_SIDE	src:words_eileen.txt	Needs Eileen At Your Side
 TEXT_NEEDS_SKIP_SCENES_ON	src:words_eileen.txt	Needs Skip Scenes On
-TEXT_NEEDS_MUTE_HENRY_ON	src:words_eileen.txt	Needs Mute Henry On
 TEXT_READING_THE_FILE	src:words_eileen.txt	Reading the file
 TEXT_AT_THE_NEXT_DOOR_OR_LOAD	src:words_eileen.txt	At the next door or load
 TEXT_WAITS_FOR_SH4_REFINED	src:words_eileen.txt	Waits for SH4 Refined
@@ -1596,7 +1587,7 @@ WORD_ITEM_DROPS	OLW_CHANCES_ITEM_DROPS_L,OLW_T_ITEM_DROPS	Item Drops
 WORD_WORLD_ITEMS	OLW_CHANCES_WORLD_ITEMS_L,OLW_T_WORLD_ITEMS	World Items
 DROPS_ENEMY_V_ALL_ENEMIES	OLW_DROPS_ENEMY_V_ALL_ENEMIES	All Enemies
 WORD_RESET_THIS_ITEM	OLW_DROPS_RESET_THIS_ITEM_L,OLW_ITEMSPAWNS_RESET_THIS_ITEM_L	Reset This Item
-DROPS_RESET_THIS_ITEM_D	OLW_DROPS_RESET_THIS_ITEM_D	Its default rarity, its hand-set chances cleared.
+DROPS_RESET_THIS_ITEM_D	OLW_DROPS_RESET_THIS_ITEM_D	Its default rarity and chances.
 DROPS_RESET_THIS_PAGE_D	OLW_DROPS_RESET_THIS_PAGE_D	Every item and enemy back to default. Asks first.
 ITEMSPAWNS_RARITY_D	OLW_ITEMSPAWNS_RARITY_D	How rare it is, here and in Item Drops.
 ITEMSPAWNS_CHANCE_D	OLW_ITEMSPAWNS_CHANCE_D	How often a pickup becomes this item.
@@ -1604,20 +1595,9 @@ ITEMSPAWNS_RESET_THIS_ITEM_D	OLW_ITEMSPAWNS_RESET_THIS_ITEM_D	Its default rarity
 ENEMYSPAWNS_CHANCE_D	OLW_ENEMYSPAWNS_CHANCE_D	How often an enemy becomes this one.
 ENEMYSPAWNS_RESET_THIS_PAGE_D	OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D	Every enemy back to default. Asks first.
 CHP_RATE_OFF	OLW_CHP_RATE_OFF	Drop Rate is Off.
-CHP_ALONE	OLW_CHP_ALONE	Nothing else has a chance: raise another first.
-CHP_LEAVES_A	OLW_CHP_LEAVES_A	How often a %s leaves it.
-CHP_LEAVES	OLW_CHP_LEAVES	How often %s leaves it.
-CHP_LEAVES_ALL	OLW_CHP_LEAVES_ALL	The average of all enemies that can die.
-CHP_HAND	OLW_CHP_HAND	* = set by hand. Reset This Item clears it.
-CHP_TAKEN	OLW_CHP_TAKEN	%s taken from nothing. The others stay.
-CHP_GIVEN	OLW_CHP_GIVEN	%s goes back to nothing. The others stay.
-CHP_USED_UP	OLW_CHP_USED_UP	Nothing is used up: the others shrink evenly.
-CHP_FACTOR	OLW_CHP_FACTOR	Every enemy changed by the same factor.
+CHP_HAND	OLW_CHP_HAND	* = set by hand. Reset This Item undoes it.
 CHP_TOP_RATE	OLW_CHP_TOP_RATE	%s is the most at Drop Rate %s.
 CHP_TOP	OLW_CHP_TOP	It cannot go higher.
-CHP_SHARE_TOP	OLW_CHP_SHARE_TOP	The most there is: the others keep a little.
-CHP_REST_ITEMS	OLW_CHP_REST_ITEMS	The other %d items share the rest: %s.
-CHP_REST_ENEMIES	OLW_CHP_REST_ENEMIES	The other %d enemies share the rest: %s.
 CHP_HERS	OLW_CHP_HERS	It comes on top: the other items stay.
 CHP_KEEP_1	OLW_CHP_KEEP_1	1 enemy keeps the chance you set.
 CHP_KEEP_N	OLW_CHP_KEEP_N	%d enemies keep the chance you set.
@@ -2220,3 +2200,28 @@ TEXT_SH4_TEXTURE_STUDIO_SHOWS_THIS_PLACE_NOW	src:editor.inc	SH4 Texture Studio s
 TEXT_OPEN_SH4_TEXTURE_STUDIO_IT_GOES_TO_THIS_PLACE	src:editor.inc	Open SH4 Texture Studio: it goes to this place
 TEXT_THIS_PLACE_COULD_NOT_BE_HANDED_OVER	src:editor.inc	This place could not be handed over
 TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_3	src:editor.inc	Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   P: paint this   B: light   H: back to the start   Enter: more   Esc: leave
+WORD_APPLY	OLW_DROPS_APPLY_L,OLW_ITEMSPAWNS_APPLY_L,OLW_ENEMYSPAWNS_APPLY_L	Apply
+WORD_USES_THE_NUMBERS_YOU_SET_HERE	OLW_DROPS_APPLY_D,OLW_ITEMSPAWNS_APPLY_D,OLW_ENEMYSPAWNS_APPLY_D	Uses the numbers you set here.
+CHP_TOTAL_ALL	OLW_CHP_TOTAL_ALL	Total %s. Lower one to raise another.
+CHP_TOTAL_NEW	OLW_CHP_TOTAL_NEW	Total %s. Not applied yet: Apply uses it.
+CHP_TOTAL_KILL	OLW_CHP_TOTAL_KILL	Total %s: the other kills leave nothing.
+CHP_TOTAL_AVG	OLW_CHP_TOTAL_AVG	Total %s on average over the enemies.
+CHP_FULL	OLW_CHP_FULL	100 % is the most. Lower another one first.
+CHP_OVER	OLW_CHP_OVER	Over 100 % in total: lower another item first.
+CHP_OVER_ENEMY	OLW_CHP_OVER_ENEMY	%s would pass 100 %%: lower another item.
+CHP_SAME	OLW_CHP_SAME	Nothing to apply: no number was changed.
+CHP_ZERO	OLW_CHP_ZERO	All of them are at 0: raise one first.
+CHP_APPLY_SHARE	OLW_CHP_APPLY_SHARE	Total %s. The missing %s is shared out.
+CHP_APPLY_FULL	OLW_CHP_APPLY_FULL	Uses these numbers. Back throws them away.
+CHP_APPLIED	OLW_CHP_APPLIED	Applied.
+CHP_APPLIED_REST	OLW_CHP_APPLIED_REST	Applied. %s was shared out among the others.
+CHP_BACK_NEW	OLW_CHP_BACK_NEW	Not applied: leaving keeps the old numbers.
+CHP_HERS_NEW	OLW_CHP_HERS_NEW	It comes on top. Not applied yet.
+WORD_HIDDEN_NOT_IN_THE_PAUSE_MENU	OLW_PAUSE_QUICK_SAVE_VD_HIDDEN,OLW_PAUSE_QUICK_LOAD_VD_HIDDEN	Hidden: not in the pause menu.
+WORD_SHOWN_IN_THE_PAUSE_MENU	OLW_PAUSE_QUICK_SAVE_VD_SHOWN,OLW_PAUSE_QUICK_LOAD_VD_SHOWN	Shown: in the pause menu.
+TEXT_CAMERA_SETTINGS	src:camera.inc	Camera Settings
+TEXT_BACK_TO_THE_SUBMENU	src:camera.inc	Back to the Submenu.
+TEXT_SUBMENU	src:extramenu.inc	Submenu
+TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_SUBM	src:sh4windowmod.c	Game: each room's own cameras. Settings: pause > Submenu > Camera Settings.
+TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING_2	src:sh4windowmod.c	Shoulder: over your shoulder; you steer it. Settings: pause > Submenu > Camera Settings.
+SOUND_ROOM_REVERB_VD_STRONG	OLW_SOUND_ROOM_REVERB_VD_STRONG	Strong: the same echo, louder and longer.

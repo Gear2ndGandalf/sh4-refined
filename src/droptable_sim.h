@@ -143,6 +143,79 @@ static int DtAllDefault(const DtTable *t)
     return WtRarIsDefault(t->rar);
 }
 
+// ---------------------------------------------------------------- v3.119.0 PRE: the defaults (the user's own preset, "My Preset 1", 2026-12)
+// DtInit stays what a missing line of a table somebody HAS set means (the five class numbers split by the shares), so old settings files and old
+// presets keep every chance. A file whose drops nobody ever set (DtReadSects), Reset This Page and Reset This Item give DtInitDefault: the same five
+// numbers, and each item's chance as a cell. In the preset all enemies of one class have the same 39 chances: five rows (thousandths of a percent at
+// Drop Rate x1; kWtItems' order, Eileen's five last).
+static const int kDtDefCell[DTK_N][DT_CELLS] = {
+    { 6647, 245, 1889, 6647, 1889, 124, 294, 128, 66, 2659, 2659, 280, 2659, 125, 124, 142, 472,
+      35, 35, 35, 35, 118, 118, 35, 35, 118, 35, 35, 118, 708, 240, 472, 708, 708,
+      2659, 380, 708, 708, 280 },  // weak: 35.372 % of the kills
+    { 5496, 370, 3779, 5496, 3779, 188, 586, 192, 98, 2200, 2200, 600, 2200, 187, 186, 202, 948,
+      75, 75, 75, 75, 237, 237, 75, 75, 237, 75, 75, 237, 1422, 359, 948, 1422, 1422,
+      2200, 582, 1422, 1422, 600 },  // strong: 42.054 % of the kills
+    { 4700, 618, 5040, 4700, 5040, 312, 782, 316, 164, 1880, 1880, 800, 1880, 311, 309, 344, 1259,
+      100, 100, 100, 100, 315, 315, 100, 100, 315, 100, 100, 315, 1888, 579, 1259, 1888, 1888,
+      1880, 962, 1888, 1888, 800 },  // ghost: 47.315 % of the kills
+    { 3000, 2251, 4605, 3000, 4605, 1099, 2229, 1129, 561, 1191, 1191, 2210, 1191, 1181, 1182, 1125, 1144,
+      267, 267, 267, 267, 277, 277, 267, 267, 277, 267, 267, 277, 1718, 564, 1144, 1718, 1718,
+      1191, 0, 1718, 1718, 2210 },  // named: 49.837 % of the kills
+    { 2859, 3080, 4195, 2859, 4195, 2090, 1417, 2179, 1048, 1138, 1138, 1412, 1138, 1611, 1635, 1514, 1040,
+      170, 170, 170, 170, 251, 251, 170, 170, 251, 170, 170, 251, 1567, 1345, 1040, 1567, 1567,
+      1138, 0, 1567, 1567, 1412 },  // walter: 49.682 % of the kills
+};
+static int DtDefCell(int row, int item)  // -1 = none (Whitestool never dies)
+{
+    return row < 0 || row >= DT_ROWS || item < 0 || item >= DT_CELLS || kDtRowClass[row] >= DTK_N ? -1 : kDtDefCell[kDtRowClass[row]][item];
+}
+static int DtDefRar(int item) { return item == 16 || item == 31 ? WTD_RARE : kWtItems[item].drop; }  // Chainsaw, Stun Gun
+static void DtInitDefault(DtTable *t)
+{
+    int r, i;
+    DtInit(t);
+    for (r = 0; r < DT_ROWS; ++r)
+        for (i = 0; i < DT_CELLS; ++i) t->cell[r][i] = DtDefCell(r, i);
+    for (i = 0; i < DT_CELLS; ++i) t->rar[i] = (unsigned char)DtDefRar(i);
+}
+static int DtIsShipped(const DtTable *t)
+{
+    DtTable d;
+    DtInitDefault(&d);
+    return DtSameData(t, &d);
+}
+static int DtCellIsHand(const DtTable *t, int row, int item) { return t->cell[row][item] >= 0 && t->cell[row][item] != DtDefCell(row, item); }  // (the " *")
+static int DtHandCount(const DtTable *t, int row)
+{
+    int i, n = 0;
+    for (i = 0; row >= 0 && row < DT_ROWS && i < DT_CELLS; ++i) n += DtCellIsHand(t, row, i);
+    return n;
+}
+static int DtHasDefCells(const DtTable *t, int not)  // 1 = some other item still has its default chance on every enemy: a table that came from the defaults
+{
+    int r, i;
+    for (i = 0; i < DT_CELLS; ++i) {
+        for (r = 0; r < DT_ROWS && i != not && t->cell[r][i] == DtDefCell(r, i); ++r) {}
+        if (r == DT_ROWS) return 1;
+    }
+    return 0;
+}
+// An item's class changes. Its default chances belong to its default class: they are cleared, so the item follows the new class; back at the default
+// class they are there again (only in a table that came from the defaults: an old file's items always followed). A chance set by hand stays.
+static void DtRarMove(DtTable *t, int item, int g)
+{
+    int r;
+    if (item < 0 || item >= DT_CELLS || t->rar[item] == (unsigned char)g) return;
+    if (g != DtDefRar(item)) {
+        for (r = 0; r < DT_ROWS; ++r)
+            if (t->cell[r][item] >= 0 && !DtCellIsHand(t, r, item)) t->cell[r][item] = -1;
+    } else if (DtHasDefCells(t, item)) {
+        for (r = 0; r < DT_ROWS; ++r)
+            if (t->cell[r][item] < 0) t->cell[r][item] = DtDefCell(r, item);
+    }
+    t->rar[item] = (unsigned char)g, t->dirty = 1;
+}
+
 // ---------------------------------------------------------------- which row a roll uses
 // type / variant: the being as DropOnEvent sees it; ident: the top-level identity (drops.inc DI_*: 0 Cynthia .. 3 Richard,
 // 4 Walter; -1 none); ghost: a ghost's full down (not a named one). -1 = no row: the caller keeps today's class rule.
@@ -704,6 +777,33 @@ static void DtParseRarity(DtTable *t, const char *sR, unsigned lR, DtRarInfo *in
         }
         t->rar[item] = (unsigned char)g;
     }
+}
+// v3.119.0 PRE: 1 = the section names a row (k 0, [DropTable]), a cell (1, [DropFine]) or an item (2, [DropRarity])
+static int DtSectNames(const char *s, unsigned len, int k)
+{
+    const char *p, *end;
+    for (p = s, end = s ? s + len : NULL; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        char b[64], sq[64];
+        size_t kl;
+        int row, item;
+        if (*p == ';' || *p == '#' || !eq) continue;
+        kl = (size_t)(eq - p);
+        if (kl >= sizeof b) kl = sizeof b - 1;
+        memcpy(b, p, kl), b[kl] = 0;
+        if (k == 1 ? DtCellKey(b, &row, &item) : DtSqueeze(b, sq, sizeof sq) && (k ? DtItemFind(sq, strlen(sq)) : DtRowFind(sq, strlen(sq))) >= 0) return 1;
+    }
+    return 0;
+}
+// The three sections of a settings file. None of them names anything and the supply shares are the default ones: nobody set a drop, the table is
+// DtInitDefault's (returns 1). Else a missing line means what it always did (DtInit): never half of the one and half of the other.
+static int DtReadSects(DtTable *t, const char *sT, unsigned lT, const char *sF, unsigned lF, const char *sR, unsigned lR, int sharesDefault, DtParseInfo *info, DtRarInfo *rinfo)
+{
+    DtParseSections(t, sT, lT, sF, lF, info);
+    DtParseRarity(t, sR, lR, rinfo);
+    if (!sharesDefault || DtSectNames(sT, lT, 0) || DtSectNames(sF, lF, 1) || DtSectNames(sR, lR, 2)) return 0;
+    DtInitDefault(t);
+    return 1;
 }
 // [DropRarity] text: a note, then one line per item whose rarity is not its default, then the old section's lines of no item kept.
 // 0 = does not fit.

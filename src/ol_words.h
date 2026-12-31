@@ -428,7 +428,7 @@
 #define OLW_INTERFACE_SUBTITLES_L                    "Subtitles"  /* Interface / Subtitles */
 #define OLW_INTERFACE_SUBTITLES_D                    "Subtitles and their look."  /* Interface / Subtitles */
 #define OLW_INTERFACE_PAUSE_MENU_L                   "Pause Menu"  /* Interface / Pause Menu */
-#define OLW_INTERFACE_PAUSE_MENU_D                   "The pause Extra Menu's entries, and save banks."  /* Interface / Pause Menu */
+#define OLW_INTERFACE_PAUSE_MENU_D                   "The pause menu's rows, and save banks."  /* Interface / Pause Menu */
 #define OLW_INTERFACE_LANGUAGE_L                     "Language"  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_D                     "Language of the game's text."  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_V_ENGLISH             "English"  /* Interface / Language */
@@ -549,42 +549,42 @@
 #define OLW_SUBTITLES_VANISH_VD_BURN_OUT             "Burn Out: the line burns away in embers."  /* Interface > Subtitles / Vanish / Burn Out */
 #define OLW_SUBTITLES_VANISH_V_PAPER_PEEL            "Paper Peel"  /* Interface > Subtitles / Vanish */
 #define OLW_SUBTITLES_VANISH_VD_PAPER_PEEL           "Paper Peel: the line peels off like paper."  /* Interface > Subtitles / Vanish / Paper Peel */
-#define OLW_PAUSE_STORAGE_CHEST_L                    "Storage Chest"  /* Interface > Pause Menu / Storage Chest */
-#define OLW_PAUSE_STORAGE_CHEST_D                    "The item box, from the pause."  /* Interface > Pause Menu / Storage Chest */
-#define OLW_PAUSE_STORAGE_CHEST_V_HIDDEN             "Hidden"  /* Interface > Pause Menu / Storage Chest */
-#define OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN            "Hidden: not in the pause Extra Menu."  /* Interface > Pause Menu / Storage Chest / Hidden */
-#define OLW_PAUSE_STORAGE_CHEST_V_SHOWN              "Shown"  /* Interface > Pause Menu / Storage Chest */
-#define OLW_PAUSE_STORAGE_CHEST_VD_SHOWN             "Shown: in the pause Extra Menu."  /* Interface > Pause Menu / Storage Chest / Shown */
 #define OLW_PAUSE_SAVE_GAME_L                        "Save Game"  /* Interface > Pause Menu / Save Game */
 #define OLW_PAUSE_SAVE_GAME_D                        "Save anywhere, from the pause."  /* Interface > Pause Menu / Save Game */
 #define OLW_PAUSE_SAVE_GAME_V_HIDDEN                 "Hidden"  /* Interface > Pause Menu / Save Game */
-#define OLW_PAUSE_SAVE_GAME_VD_HIDDEN                "Hidden: not in the pause Extra Menu."  /* Interface > Pause Menu / Save Game / Hidden */
+#define OLW_PAUSE_SAVE_GAME_VD_HIDDEN                "Hidden: not in the pause Submenu."  /* Interface > Pause Menu / Save Game / Hidden */
 #define OLW_PAUSE_SAVE_GAME_V_SHOWN                  "Shown"  /* Interface > Pause Menu / Save Game */
-#define OLW_PAUSE_SAVE_GAME_VD_SHOWN                 "Shown: in the pause Extra Menu."  /* Interface > Pause Menu / Save Game / Shown */
+#define OLW_PAUSE_SAVE_GAME_VD_SHOWN                 "Shown: in the pause Submenu."  /* Interface > Pause Menu / Save Game / Shown */
 #define OLW_PAUSE_LOAD_GAME_L                        "Load Game"  /* Interface > Pause Menu / Load Game */
 #define OLW_PAUSE_LOAD_GAME_D                        "Load a save, from the pause."  /* Interface > Pause Menu / Load Game */
 #define OLW_PAUSE_LOAD_GAME_V_HIDDEN                 "Hidden"  /* Interface > Pause Menu / Load Game */
-#define OLW_PAUSE_LOAD_GAME_VD_HIDDEN                "Hidden: not in the pause Extra Menu."  /* Interface > Pause Menu / Load Game / Hidden */
+#define OLW_PAUSE_LOAD_GAME_VD_HIDDEN                "Hidden: not in the pause Submenu."  /* Interface > Pause Menu / Load Game / Hidden */
 #define OLW_PAUSE_LOAD_GAME_V_SHOWN                  "Shown"  /* Interface > Pause Menu / Load Game */
-#define OLW_PAUSE_LOAD_GAME_VD_SHOWN                 "Shown: in the pause Extra Menu."  /* Interface > Pause Menu / Load Game / Shown */
+#define OLW_PAUSE_LOAD_GAME_VD_SHOWN                 "Shown: in the pause Submenu."  /* Interface > Pause Menu / Load Game / Shown */
+#define OLW_PAUSE_STORAGE_CHEST_L                    "Storage Chest"  /* Interface > Pause Menu / Storage Chest */
+#define OLW_PAUSE_STORAGE_CHEST_D                    "The item box, from the pause."  /* Interface > Pause Menu / Storage Chest */
+#define OLW_PAUSE_STORAGE_CHEST_V_HIDDEN             "Hidden"  /* Interface > Pause Menu / Storage Chest */
+#define OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN            "Hidden: not in the pause Submenu."  /* Interface > Pause Menu / Storage Chest / Hidden */
+#define OLW_PAUSE_STORAGE_CHEST_V_SHOWN              "Shown"  /* Interface > Pause Menu / Storage Chest */
+#define OLW_PAUSE_STORAGE_CHEST_VD_SHOWN             "Shown: in the pause Submenu."  /* Interface > Pause Menu / Storage Chest / Shown */
 #define OLW_PAUSE_QUICK_SAVE_L                       "Quick Save"  /* Interface > Pause Menu / Quick Save */
 #define OLW_PAUSE_QUICK_SAVE_D                       "A quick save, like F5."  /* Interface > Pause Menu / Quick Save */
 #define OLW_PAUSE_QUICK_SAVE_V_HIDDEN                "Hidden"  /* Interface > Pause Menu / Quick Save */
-#define OLW_PAUSE_QUICK_SAVE_VD_HIDDEN               "Hidden: not in the pause Extra Menu."  /* Interface > Pause Menu / Quick Save / Hidden */
+#define OLW_PAUSE_QUICK_SAVE_VD_HIDDEN               "Hidden: not in the pause menu."  /* Interface > Pause Menu / Quick Save / Hidden */
 #define OLW_PAUSE_QUICK_SAVE_V_SHOWN                 "Shown"  /* Interface > Pause Menu / Quick Save */
-#define OLW_PAUSE_QUICK_SAVE_VD_SHOWN                "Shown: in the pause Extra Menu."  /* Interface > Pause Menu / Quick Save / Shown */
+#define OLW_PAUSE_QUICK_SAVE_VD_SHOWN                "Shown: in the pause menu."  /* Interface > Pause Menu / Quick Save / Shown */
 #define OLW_PAUSE_QUICK_LOAD_L                       "Quick Load"  /* Interface > Pause Menu / Quick Load */
 #define OLW_PAUSE_QUICK_LOAD_D                       "The newest quick save, like F9."  /* Interface > Pause Menu / Quick Load */
 #define OLW_PAUSE_QUICK_LOAD_V_HIDDEN                "Hidden"  /* Interface > Pause Menu / Quick Load */
-#define OLW_PAUSE_QUICK_LOAD_VD_HIDDEN               "Hidden: not in the pause Extra Menu."  /* Interface > Pause Menu / Quick Load / Hidden */
+#define OLW_PAUSE_QUICK_LOAD_VD_HIDDEN               "Hidden: not in the pause menu."  /* Interface > Pause Menu / Quick Load / Hidden */
 #define OLW_PAUSE_QUICK_LOAD_V_SHOWN                 "Shown"  /* Interface > Pause Menu / Quick Load */
-#define OLW_PAUSE_QUICK_LOAD_VD_SHOWN                "Shown: in the pause Extra Menu."  /* Interface > Pause Menu / Quick Load / Shown */
+#define OLW_PAUSE_QUICK_LOAD_VD_SHOWN                "Shown: in the pause menu."  /* Interface > Pause Menu / Quick Load / Shown */
 #define OLW_PAUSE_EILEEN_L                           "Eileen"  /* Interface > Pause Menu / Eileen */
 #define OLW_PAUSE_EILEEN_D                           "Companion Eileen's outfit, from the pause."  /* Interface > Pause Menu / Eileen */
 #define OLW_PAUSE_EILEEN_V_HIDDEN                    "Hidden"  /* Interface > Pause Menu / Eileen */
-#define OLW_PAUSE_EILEEN_VD_HIDDEN                   "Hidden: not in the pause Extra Menu."  /* Interface > Pause Menu / Eileen / Hidden */
+#define OLW_PAUSE_EILEEN_VD_HIDDEN                   "Hidden: not in the pause Submenu."  /* Interface > Pause Menu / Eileen / Hidden */
 #define OLW_PAUSE_EILEEN_V_SHOWN                     "Shown"  /* Interface > Pause Menu / Eileen */
-#define OLW_PAUSE_EILEEN_VD_SHOWN                    "Shown: in the pause Extra Menu."  /* Interface > Pause Menu / Eileen / Shown */
+#define OLW_PAUSE_EILEEN_VD_SHOWN                    "Shown: in the pause Submenu."  /* Interface > Pause Menu / Eileen / Shown */
 #define OLW_PAUSE_SAVE_BANKS_L                       "Save Banks"  /* Interface > Pause Menu / Save Banks */
 #define OLW_PAUSE_SAVE_BANKS_D                       "More save files; Q and E switch banks."  /* Interface > Pause Menu / Save Banks */
 #define OLW_PAUSE_SAVE_BANKS_V_OFF                   "Off"  /* Interface > Pause Menu / Save Banks */
@@ -619,7 +619,9 @@
 #define OLW_SOUND_ROOM_REVERB_V_OFF                  "Off"  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_VD_OFF                 "Off: dry sound, as in the PC port."  /* Sound / Room Reverb / Off */
 #define OLW_SOUND_ROOM_REVERB_V_ON                   "On"  /* Sound / Room Reverb */
-#define OLW_SOUND_ROOM_REVERB_VD_ON                  "On: each area's own echo."  /* Sound / Room Reverb / On */
+#define OLW_SOUND_ROOM_REVERB_VD_ON                  "On: each area's own echo; not for menus and music."  /* Sound / Room Reverb / On */
+#define OLW_SOUND_ROOM_REVERB_V_STRONG               "Strong"  /* Sound / Room Reverb */
+#define OLW_SOUND_ROOM_REVERB_VD_STRONG              "Strong: the same echo, louder and longer."  /* Sound / Room Reverb / Strong */
 #define OLW_SOUND_NIGHT_MODE_L                       "Night Mode"  /* Sound / Night Mode */
 #define OLW_SOUND_NIGHT_MODE_D                       "Quieter loud parts, louder quiet ones."  /* Sound / Night Mode */
 #define OLW_SOUND_NIGHT_MODE_V_OFF                   "Off"  /* Sound / Night Mode */
@@ -1528,7 +1530,7 @@
 #define OLW_CHANCES_PRESET_V_CASUAL                  "Casual"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_CASUAL                 "Casual: 1 in 4 drops; monsters follow, but give up."  /* Randomizer > Chances / Preset / Casual */
 #define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: SH4 Refined's defaults, as shipped."  /* Randomizer > Chances / Preset / Classic */
+#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: the numbers from before v3.119.0."  /* Randomizer > Chances / Preset / Classic */
 #define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: 1 in 8 drops; only victims follow you."  /* Randomizer > Chances / Preset / Scarce */
 #define OLW_CHANCES_PRESET_V_BALANCED                "Balanced"  /* Randomizer > Chances / Preset */
@@ -1588,7 +1590,9 @@
 #define OLW_DROPS_CHANCE_L                           "Chance"  /* Chances > Item Drops / Chance */
 #define OLW_DROPS_CHANCE_D                           "How often a kill leaves it. * = set by hand."  /* Chances > Item Drops / Chance */
 #define OLW_DROPS_RESET_THIS_ITEM_L                  "Reset This Item"  /* Chances > Item Drops / Reset This Item */
-#define OLW_DROPS_RESET_THIS_ITEM_D                  "Its default rarity, its hand-set chances cleared."  /* Chances > Item Drops / Reset This Item */
+#define OLW_DROPS_RESET_THIS_ITEM_D                  "Its default rarity and chances."  /* Chances > Item Drops / Reset This Item */
+#define OLW_DROPS_APPLY_L                            "Apply"  /* Chances > Item Drops / Apply */
+#define OLW_DROPS_APPLY_D                            "Uses the numbers you set here."  /* Chances > Item Drops / Apply */
 #define OLW_DROPS_RESET_THIS_PAGE_L                  "Reset This Page"  /* Chances > Item Drops / Reset This Page */
 #define OLW_DROPS_RESET_THIS_PAGE_D                  "Every item and enemy back to default. Asks first."  /* Chances > Item Drops / Reset This Page */
 #define OLW_ITEMSPAWNS_ITEM_L                        "Item"  /* Chances > World Items / Item */
@@ -1605,6 +1609,8 @@
 #define OLW_ITEMSPAWNS_CHANCE_D                      "How often a pickup becomes this item."  /* Chances > World Items / Chance */
 #define OLW_ITEMSPAWNS_RESET_THIS_ITEM_L             "Reset This Item"  /* Chances > World Items / Reset This Item */
 #define OLW_ITEMSPAWNS_RESET_THIS_ITEM_D             "Its default rarity and chance."  /* Chances > World Items / Reset This Item */
+#define OLW_ITEMSPAWNS_APPLY_L                       "Apply"  /* Chances > World Items / Apply */
+#define OLW_ITEMSPAWNS_APPLY_D                       "Uses the numbers you set here."  /* Chances > World Items / Apply */
 #define OLW_ITEMSPAWNS_RESET_THIS_PAGE_L             "Reset This Page"  /* Chances > World Items / Reset This Page */
 #define OLW_ITEMSPAWNS_RESET_THIS_PAGE_D             "Every item back to default. Asks first."  /* Chances > World Items / Reset This Page */
 #define OLW_ENEMYSPAWNS_ENEMY_L                      "Enemy"  /* Chances > Enemy Spawns / Enemy */
@@ -1617,6 +1623,8 @@
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY       "Story: after their story death."  /* Chances > Enemy Spawns / Ghosts Appear / Story */
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME     "Any Time"  /* Chances > Enemy Spawns / Ghosts Appear */
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME    "Any Time: also before they die, Andrew too."  /* Chances > Enemy Spawns / Ghosts Appear / Any Time */
+#define OLW_ENEMYSPAWNS_APPLY_L                      "Apply"  /* Chances > Enemy Spawns / Apply */
+#define OLW_ENEMYSPAWNS_APPLY_D                      "Uses the numbers you set here."  /* Chances > Enemy Spawns / Apply */
 #define OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L            "Reset This Page"  /* Chances > Enemy Spawns / Reset This Page */
 #define OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D            "Every enemy back to default. Asks first."  /* Chances > Enemy Spawns / Reset This Page */
 #define OLW_T_DISPLAY                                "Display"  /* R1 */
@@ -1650,7 +1658,7 @@
 #define OLW_COMBO_GRAIN                              "Grain on or off. Enter: the Effects page."  /* R1 */
 #define OLW_COMBO_SHADOWS                            "Real-time shadows on or off. Enter: edge, darkness."  /* R1 */
 #define OLW_SND_ENTER                                " Enter: the Sound page."  /* R1 */
-#define OLW_CAM_SETTINGS                             " Settings: pause > Extra Menu > Camera."  /* R1 */
+#define OLW_CAM_SETTINGS                             " Settings: pause > Submenu > Camera Settings."  /* R1 */
 #define OLW_NA_GAME                                  "Not available in this game. See SH4Refined.log."  /* R1 */
 #define OLW_NA_SESSION                               "Not available this session. See SH4Refined.log."  /* R1 */
 #define OLW_OFF_SESSION                              "Off this session. See SH4Refined.log."  /* R1 */
@@ -1812,22 +1820,26 @@
 #define OLW_MFM_BAD_FILE                             "This file can't be read. See the log."  /* R1 */
 #define OLW_CHP_RATE_OFF                             "Drop Rate is Off."  /* R1 */
 #define OLW_CHP_NEVER_DIES                           "Never dies."  /* R1 */
-#define OLW_CHP_ALONE                                "Nothing else has a chance: raise another first."  /* R1 */
 #define OLW_CHP_OWNED_W                              "You own it: it won't appear."  /* R1 */
-#define OLW_CHP_LEAVES_A                             "How often a %s leaves it."  /* R1 */
-#define OLW_CHP_LEAVES                               "How often %s leaves it."  /* R1 */
-#define OLW_CHP_LEAVES_ALL                           "The average of all enemies that can die."  /* R1 */
-#define OLW_CHP_HAND                                 "* = set by hand. Reset This Item clears it."  /* R1 */
-#define OLW_CHP_TAKEN                                "%s taken from nothing. The others stay."  /* R1 */
-#define OLW_CHP_GIVEN                                "%s goes back to nothing. The others stay."  /* R1 */
-#define OLW_CHP_USED_UP                              "Nothing is used up: the others shrink evenly."  /* R1 */
-#define OLW_CHP_FACTOR                               "Every enemy changed by the same factor."  /* R1 */
+#define OLW_CHP_TOTAL_ALL                            "Total %s. Lower one to raise another."  /* R1 */
+#define OLW_CHP_TOTAL_NEW                            "Total %s. Not applied yet: Apply uses it."  /* R1 */
+#define OLW_CHP_TOTAL_KILL                           "Total %s: the other kills leave nothing."  /* R1 */
+#define OLW_CHP_TOTAL_AVG                            "Total %s on average over the enemies."  /* R1 */
+#define OLW_CHP_FULL                                 "100 % is the most. Lower another one first."  /* R1 */
+#define OLW_CHP_OVER                                 "Over 100 % in total: lower another item first."  /* R1 */
+#define OLW_CHP_OVER_ENEMY                           "%s would pass 100 %%: lower another item."  /* R1 */
+#define OLW_CHP_SAME                                 "Nothing to apply: no number was changed."  /* R1 */
+#define OLW_CHP_ZERO                                 "All of them are at 0: raise one first."  /* R1 */
+#define OLW_CHP_APPLY_SHARE                          "Total %s. The missing %s is shared out."  /* R1 */
+#define OLW_CHP_APPLY_FULL                           "Uses these numbers. Back throws them away."  /* R1 */
+#define OLW_CHP_APPLIED                              "Applied."  /* R1 */
+#define OLW_CHP_APPLIED_REST                         "Applied. %s was shared out among the others."  /* R1 */
+#define OLW_CHP_BACK_NEW                             "Not applied: leaving keeps the old numbers."  /* R1 */
+#define OLW_CHP_HAND                                 "* = set by hand. Reset This Item undoes it."  /* R1 */
 #define OLW_CHP_TOP_RATE                             "%s is the most at Drop Rate %s."  /* R1 */
 #define OLW_CHP_TOP                                  "It cannot go higher."  /* R1 */
-#define OLW_CHP_SHARE_TOP                            "The most there is: the others keep a little."  /* R1 */
-#define OLW_CHP_REST_ITEMS                           "The other %d items share the rest: %s."  /* R1 */
-#define OLW_CHP_REST_ENEMIES                         "The other %d enemies share the rest: %s."  /* R1 */
 #define OLW_CHP_HERS                                 "It comes on top: the other items stay."  /* R1 */
+#define OLW_CHP_HERS_NEW                             "It comes on top. Not applied yet."  /* R1 */
 #define OLW_CHP_KEEP_1                               "1 enemy keeps the chance you set."  /* R1 */
 #define OLW_CHP_KEEP_N                               "%d enemies keep the chance you set."  /* R1 */
 #define OLW_CHP_CLASS_OVER                           "No room: an enemy would pass 100 %."  /* R1 */
@@ -2416,12 +2428,6 @@
     X('D', OLW_SUBTITLES_VANISH_VD_BURN_OUT, "OLW_SUBTITLES_VANISH_VD_BURN_OUT") \
     X('V', OLW_SUBTITLES_VANISH_V_PAPER_PEEL, "OLW_SUBTITLES_VANISH_V_PAPER_PEEL") \
     X('D', OLW_SUBTITLES_VANISH_VD_PAPER_PEEL, "OLW_SUBTITLES_VANISH_VD_PAPER_PEEL") \
-    X('L', OLW_PAUSE_STORAGE_CHEST_L, "OLW_PAUSE_STORAGE_CHEST_L") \
-    X('D', OLW_PAUSE_STORAGE_CHEST_D, "OLW_PAUSE_STORAGE_CHEST_D") \
-    X('V', OLW_PAUSE_STORAGE_CHEST_V_HIDDEN, "OLW_PAUSE_STORAGE_CHEST_V_HIDDEN") \
-    X('D', OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN, "OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN") \
-    X('V', OLW_PAUSE_STORAGE_CHEST_V_SHOWN, "OLW_PAUSE_STORAGE_CHEST_V_SHOWN") \
-    X('D', OLW_PAUSE_STORAGE_CHEST_VD_SHOWN, "OLW_PAUSE_STORAGE_CHEST_VD_SHOWN") \
     X('L', OLW_PAUSE_SAVE_GAME_L, "OLW_PAUSE_SAVE_GAME_L") \
     X('D', OLW_PAUSE_SAVE_GAME_D, "OLW_PAUSE_SAVE_GAME_D") \
     X('V', OLW_PAUSE_SAVE_GAME_V_HIDDEN, "OLW_PAUSE_SAVE_GAME_V_HIDDEN") \
@@ -2434,6 +2440,12 @@
     X('D', OLW_PAUSE_LOAD_GAME_VD_HIDDEN, "OLW_PAUSE_LOAD_GAME_VD_HIDDEN") \
     X('V', OLW_PAUSE_LOAD_GAME_V_SHOWN, "OLW_PAUSE_LOAD_GAME_V_SHOWN") \
     X('D', OLW_PAUSE_LOAD_GAME_VD_SHOWN, "OLW_PAUSE_LOAD_GAME_VD_SHOWN") \
+    X('L', OLW_PAUSE_STORAGE_CHEST_L, "OLW_PAUSE_STORAGE_CHEST_L") \
+    X('D', OLW_PAUSE_STORAGE_CHEST_D, "OLW_PAUSE_STORAGE_CHEST_D") \
+    X('V', OLW_PAUSE_STORAGE_CHEST_V_HIDDEN, "OLW_PAUSE_STORAGE_CHEST_V_HIDDEN") \
+    X('D', OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN, "OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN") \
+    X('V', OLW_PAUSE_STORAGE_CHEST_V_SHOWN, "OLW_PAUSE_STORAGE_CHEST_V_SHOWN") \
+    X('D', OLW_PAUSE_STORAGE_CHEST_VD_SHOWN, "OLW_PAUSE_STORAGE_CHEST_VD_SHOWN") \
     X('L', OLW_PAUSE_QUICK_SAVE_L, "OLW_PAUSE_QUICK_SAVE_L") \
     X('D', OLW_PAUSE_QUICK_SAVE_D, "OLW_PAUSE_QUICK_SAVE_D") \
     X('V', OLW_PAUSE_QUICK_SAVE_V_HIDDEN, "OLW_PAUSE_QUICK_SAVE_V_HIDDEN") \
@@ -2487,6 +2499,8 @@
     X('D', OLW_SOUND_ROOM_REVERB_VD_OFF, "OLW_SOUND_ROOM_REVERB_VD_OFF") \
     X('V', OLW_SOUND_ROOM_REVERB_V_ON, "OLW_SOUND_ROOM_REVERB_V_ON") \
     X('D', OLW_SOUND_ROOM_REVERB_VD_ON, "OLW_SOUND_ROOM_REVERB_VD_ON") \
+    X('V', OLW_SOUND_ROOM_REVERB_V_STRONG, "OLW_SOUND_ROOM_REVERB_V_STRONG") \
+    X('D', OLW_SOUND_ROOM_REVERB_VD_STRONG, "OLW_SOUND_ROOM_REVERB_VD_STRONG") \
     X('L', OLW_SOUND_NIGHT_MODE_L, "OLW_SOUND_NIGHT_MODE_L") \
     X('D', OLW_SOUND_NIGHT_MODE_D, "OLW_SOUND_NIGHT_MODE_D") \
     X('V', OLW_SOUND_NIGHT_MODE_V_OFF, "OLW_SOUND_NIGHT_MODE_V_OFF") \
@@ -3456,6 +3470,8 @@
     X('D', OLW_DROPS_CHANCE_D, "OLW_DROPS_CHANCE_D") \
     X('L', OLW_DROPS_RESET_THIS_ITEM_L, "OLW_DROPS_RESET_THIS_ITEM_L") \
     X('D', OLW_DROPS_RESET_THIS_ITEM_D, "OLW_DROPS_RESET_THIS_ITEM_D") \
+    X('L', OLW_DROPS_APPLY_L, "OLW_DROPS_APPLY_L") \
+    X('D', OLW_DROPS_APPLY_D, "OLW_DROPS_APPLY_D") \
     X('L', OLW_DROPS_RESET_THIS_PAGE_L, "OLW_DROPS_RESET_THIS_PAGE_L") \
     X('D', OLW_DROPS_RESET_THIS_PAGE_D, "OLW_DROPS_RESET_THIS_PAGE_D") \
     X('L', OLW_ITEMSPAWNS_ITEM_L, "OLW_ITEMSPAWNS_ITEM_L") \
@@ -3472,6 +3488,8 @@
     X('D', OLW_ITEMSPAWNS_CHANCE_D, "OLW_ITEMSPAWNS_CHANCE_D") \
     X('L', OLW_ITEMSPAWNS_RESET_THIS_ITEM_L, "OLW_ITEMSPAWNS_RESET_THIS_ITEM_L") \
     X('D', OLW_ITEMSPAWNS_RESET_THIS_ITEM_D, "OLW_ITEMSPAWNS_RESET_THIS_ITEM_D") \
+    X('L', OLW_ITEMSPAWNS_APPLY_L, "OLW_ITEMSPAWNS_APPLY_L") \
+    X('D', OLW_ITEMSPAWNS_APPLY_D, "OLW_ITEMSPAWNS_APPLY_D") \
     X('L', OLW_ITEMSPAWNS_RESET_THIS_PAGE_L, "OLW_ITEMSPAWNS_RESET_THIS_PAGE_L") \
     X('D', OLW_ITEMSPAWNS_RESET_THIS_PAGE_D, "OLW_ITEMSPAWNS_RESET_THIS_PAGE_D") \
     X('L', OLW_ENEMYSPAWNS_ENEMY_L, "OLW_ENEMYSPAWNS_ENEMY_L") \
@@ -3484,6 +3502,8 @@
     X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY") \
     X('V', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME") \
     X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME") \
+    X('L', OLW_ENEMYSPAWNS_APPLY_L, "OLW_ENEMYSPAWNS_APPLY_L") \
+    X('D', OLW_ENEMYSPAWNS_APPLY_D, "OLW_ENEMYSPAWNS_APPLY_D") \
     X('L', OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L, "OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L") \
     X('D', OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D, "OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D") \
     X('T', OLW_T_DISPLAY, "OLW_T_DISPLAY") \
@@ -3679,22 +3699,26 @@
     X('D', OLW_MFM_BAD_FILE, "OLW_MFM_BAD_FILE") \
     X('D', OLW_CHP_RATE_OFF, "OLW_CHP_RATE_OFF") \
     X('D', OLW_CHP_NEVER_DIES, "OLW_CHP_NEVER_DIES") \
-    X('D', OLW_CHP_ALONE, "OLW_CHP_ALONE") \
     X('D', OLW_CHP_OWNED_W, "OLW_CHP_OWNED_W") \
-    X('D', OLW_CHP_LEAVES_A, "OLW_CHP_LEAVES_A") \
-    X('D', OLW_CHP_LEAVES, "OLW_CHP_LEAVES") \
-    X('D', OLW_CHP_LEAVES_ALL, "OLW_CHP_LEAVES_ALL") \
+    X('D', OLW_CHP_TOTAL_ALL, "OLW_CHP_TOTAL_ALL") \
+    X('D', OLW_CHP_TOTAL_NEW, "OLW_CHP_TOTAL_NEW") \
+    X('D', OLW_CHP_TOTAL_KILL, "OLW_CHP_TOTAL_KILL") \
+    X('D', OLW_CHP_TOTAL_AVG, "OLW_CHP_TOTAL_AVG") \
+    X('D', OLW_CHP_FULL, "OLW_CHP_FULL") \
+    X('D', OLW_CHP_OVER, "OLW_CHP_OVER") \
+    X('D', OLW_CHP_OVER_ENEMY, "OLW_CHP_OVER_ENEMY") \
+    X('D', OLW_CHP_SAME, "OLW_CHP_SAME") \
+    X('D', OLW_CHP_ZERO, "OLW_CHP_ZERO") \
+    X('D', OLW_CHP_APPLY_SHARE, "OLW_CHP_APPLY_SHARE") \
+    X('D', OLW_CHP_APPLY_FULL, "OLW_CHP_APPLY_FULL") \
+    X('D', OLW_CHP_APPLIED, "OLW_CHP_APPLIED") \
+    X('D', OLW_CHP_APPLIED_REST, "OLW_CHP_APPLIED_REST") \
+    X('D', OLW_CHP_BACK_NEW, "OLW_CHP_BACK_NEW") \
     X('D', OLW_CHP_HAND, "OLW_CHP_HAND") \
-    X('D', OLW_CHP_TAKEN, "OLW_CHP_TAKEN") \
-    X('D', OLW_CHP_GIVEN, "OLW_CHP_GIVEN") \
-    X('D', OLW_CHP_USED_UP, "OLW_CHP_USED_UP") \
-    X('D', OLW_CHP_FACTOR, "OLW_CHP_FACTOR") \
     X('D', OLW_CHP_TOP_RATE, "OLW_CHP_TOP_RATE") \
     X('D', OLW_CHP_TOP, "OLW_CHP_TOP") \
-    X('D', OLW_CHP_SHARE_TOP, "OLW_CHP_SHARE_TOP") \
-    X('D', OLW_CHP_REST_ITEMS, "OLW_CHP_REST_ITEMS") \
-    X('D', OLW_CHP_REST_ENEMIES, "OLW_CHP_REST_ENEMIES") \
     X('D', OLW_CHP_HERS, "OLW_CHP_HERS") \
+    X('D', OLW_CHP_HERS_NEW, "OLW_CHP_HERS_NEW") \
     X('D', OLW_CHP_KEEP_1, "OLW_CHP_KEEP_1") \
     X('D', OLW_CHP_KEEP_N, "OLW_CHP_KEEP_N") \
     X('D', OLW_CHP_CLASS_OVER, "OLW_CHP_CLASS_OVER") \
@@ -3754,9 +3778,9 @@ enum {
     OLM_INTERFACE_MENU_FONT,  /* Interface > Menu Font: [Textures] MenuFont */
     OLM_SUBTITLES_SUBTITLES,  /* Interface > Subtitles > Subtitles: cfg+0x12 */
     OLM_SUBTITLES_EDGE,  /* Interface > Subtitles > Edge: [Subtitles] Edge */
-    OLM_PAUSE_STORAGE_CHEST,  /* Interface > Pause Menu > Storage Chest: [ExtraMenu] Chest */
     OLM_PAUSE_SAVE_GAME,  /* Interface > Pause Menu > Save Game: [ExtraMenu] Save */
     OLM_PAUSE_LOAD_GAME,  /* Interface > Pause Menu > Load Game: [ExtraMenu] Load */
+    OLM_PAUSE_STORAGE_CHEST,  /* Interface > Pause Menu > Storage Chest: [ExtraMenu] Chest */
     OLM_PAUSE_QUICK_SAVE,  /* Interface > Pause Menu > Quick Save: [ExtraMenu] QuickSave */
     OLM_PAUSE_QUICK_LOAD,  /* Interface > Pause Menu > Quick Load: [ExtraMenu] QuickLoad */
     OLM_PAUSE_EILEEN,  /* Interface > Pause Menu > Eileen: [ExtraMenu] Eileen */
@@ -3931,9 +3955,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("subtitles", "Box", 'v', "") \
     X("subtitles", "Appear", 'v', "") \
     X("subtitles", "Vanish", 'v', "") \
-    X("pause", "Storage Chest", 'v', "") \
     X("pause", "Save Game", 'v', "") \
     X("pause", "Load Game", 'v', "") \
+    X("pause", "Storage Chest", 'v', "") \
     X("pause", "Quick Save", 'v', "") \
     X("pause", "Quick Load", 'v', "") \
     X("pause", "Eileen", 'v', "") \
@@ -4082,15 +4106,18 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("drops", "Enemy", 'v', "") \
     X("drops", "Chance", 'v', "") \
     X("drops", "Reset This Item", 'a', "") \
+    X("drops", "Apply", 'a', "") \
     X("drops", "Reset This Page", 'a', "") \
     X("itemspawns", "Item", 'v', "") \
     X("itemspawns", "Rarity", 'v', "") \
     X("itemspawns", "Chance", 'v', "") \
     X("itemspawns", "Reset This Item", 'a', "") \
+    X("itemspawns", "Apply", 'a', "") \
     X("itemspawns", "Reset This Page", 'a', "") \
     X("enemyspawns", "Enemy", 'v', "") \
     X("enemyspawns", "Chance", 'v', "") \
     X("enemyspawns", "Ghosts Appear", 'v', "") \
+    X("enemyspawns", "Apply", 'a', "") \
     X("enemyspawns", "Reset This Page", 'a', "") \
 
 // v3.56 MN356: the value lines by row (page id, row name, the row's line, the value's screen word, the value's line), for
@@ -4226,12 +4253,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("subtitles", "Vanish", OLW_SUBTITLES_VANISH_D, OLW_SUBTITLES_VANISH_V_FADE_OUT, OLW_SUBTITLES_VANISH_VD_FADE_OUT) \
     X("subtitles", "Vanish", OLW_SUBTITLES_VANISH_D, OLW_SUBTITLES_VANISH_V_BURN_OUT, OLW_SUBTITLES_VANISH_VD_BURN_OUT) \
     X("subtitles", "Vanish", OLW_SUBTITLES_VANISH_D, OLW_SUBTITLES_VANISH_V_PAPER_PEEL, OLW_SUBTITLES_VANISH_VD_PAPER_PEEL) \
-    X("pause", "Storage Chest", OLW_PAUSE_STORAGE_CHEST_D, OLW_PAUSE_STORAGE_CHEST_V_HIDDEN, OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN) \
-    X("pause", "Storage Chest", OLW_PAUSE_STORAGE_CHEST_D, OLW_PAUSE_STORAGE_CHEST_V_SHOWN, OLW_PAUSE_STORAGE_CHEST_VD_SHOWN) \
     X("pause", "Save Game", OLW_PAUSE_SAVE_GAME_D, OLW_PAUSE_SAVE_GAME_V_HIDDEN, OLW_PAUSE_SAVE_GAME_VD_HIDDEN) \
     X("pause", "Save Game", OLW_PAUSE_SAVE_GAME_D, OLW_PAUSE_SAVE_GAME_V_SHOWN, OLW_PAUSE_SAVE_GAME_VD_SHOWN) \
     X("pause", "Load Game", OLW_PAUSE_LOAD_GAME_D, OLW_PAUSE_LOAD_GAME_V_HIDDEN, OLW_PAUSE_LOAD_GAME_VD_HIDDEN) \
     X("pause", "Load Game", OLW_PAUSE_LOAD_GAME_D, OLW_PAUSE_LOAD_GAME_V_SHOWN, OLW_PAUSE_LOAD_GAME_VD_SHOWN) \
+    X("pause", "Storage Chest", OLW_PAUSE_STORAGE_CHEST_D, OLW_PAUSE_STORAGE_CHEST_V_HIDDEN, OLW_PAUSE_STORAGE_CHEST_VD_HIDDEN) \
+    X("pause", "Storage Chest", OLW_PAUSE_STORAGE_CHEST_D, OLW_PAUSE_STORAGE_CHEST_V_SHOWN, OLW_PAUSE_STORAGE_CHEST_VD_SHOWN) \
     X("pause", "Quick Save", OLW_PAUSE_QUICK_SAVE_D, OLW_PAUSE_QUICK_SAVE_V_HIDDEN, OLW_PAUSE_QUICK_SAVE_VD_HIDDEN) \
     X("pause", "Quick Save", OLW_PAUSE_QUICK_SAVE_D, OLW_PAUSE_QUICK_SAVE_V_SHOWN, OLW_PAUSE_QUICK_SAVE_VD_SHOWN) \
     X("pause", "Quick Load", OLW_PAUSE_QUICK_LOAD_D, OLW_PAUSE_QUICK_LOAD_V_HIDDEN, OLW_PAUSE_QUICK_LOAD_VD_HIDDEN) \
@@ -4247,6 +4274,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_D, OLW_SOUND_STEREO_WIDTH_V_100, OLW_SOUND_STEREO_WIDTH_VD_100) \
     X("sound", "Room Reverb", OLW_SOUND_ROOM_REVERB_D, OLW_SOUND_ROOM_REVERB_V_OFF, OLW_SOUND_ROOM_REVERB_VD_OFF) \
     X("sound", "Room Reverb", OLW_SOUND_ROOM_REVERB_D, OLW_SOUND_ROOM_REVERB_V_ON, OLW_SOUND_ROOM_REVERB_VD_ON) \
+    X("sound", "Room Reverb", OLW_SOUND_ROOM_REVERB_D, OLW_SOUND_ROOM_REVERB_V_STRONG, OLW_SOUND_ROOM_REVERB_VD_STRONG) \
     X("sound", "Night Mode", OLW_SOUND_NIGHT_MODE_D, OLW_SOUND_NIGHT_MODE_V_OFF, OLW_SOUND_NIGHT_MODE_VD_OFF) \
     X("sound", "Night Mode", OLW_SOUND_NIGHT_MODE_D, OLW_SOUND_NIGHT_MODE_V_LOW, OLW_SOUND_NIGHT_MODE_VD_LOW) \
     X("sound", "Night Mode", OLW_SOUND_NIGHT_MODE_D, OLW_SOUND_NIGHT_MODE_V_HIGH, OLW_SOUND_NIGHT_MODE_VD_HIGH) \
@@ -4725,12 +4753,12 @@ static const OlMapEntry kOlMap[] = {
     { OLM_SUBTITLES_SUBTITLES, "0", "Off" },
     { OLM_SUBTITLES_SUBTITLES, "1", "On" },
     { OLM_SUBTITLES_EDGE, "Outline+Shadow", "Both" },
-    { OLM_PAUSE_STORAGE_CHEST, "0", "Hidden" },
-    { OLM_PAUSE_STORAGE_CHEST, "1", "Shown" },
     { OLM_PAUSE_SAVE_GAME, "0", "Hidden" },
     { OLM_PAUSE_SAVE_GAME, "1", "Shown" },
     { OLM_PAUSE_LOAD_GAME, "0", "Hidden" },
     { OLM_PAUSE_LOAD_GAME, "1", "Shown" },
+    { OLM_PAUSE_STORAGE_CHEST, "0", "Hidden" },
+    { OLM_PAUSE_STORAGE_CHEST, "1", "Shown" },
     { OLM_PAUSE_QUICK_SAVE, "0", "Hidden" },
     { OLM_PAUSE_QUICK_SAVE, "1", "Shown" },
     { OLM_PAUSE_QUICK_LOAD, "0", "Hidden" },

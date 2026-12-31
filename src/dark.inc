@@ -587,4 +587,5 @@ static const char *DrkRowWhy(void)
     if (g_drkInstalled && !g_ppResetHook) return g_ppOn ? OLW_OFF_SESSION : OLW_DARK_NOPOST;
     return g_drkRefused || g_drkFault ? OLW_OFF_SESSION : NULL;
 }
+static int DrkStepNow(void) { return g_drkTo; }  // v3.119.0 DKBACK: the step this picture has or eases to
 static int DrkDrawn(void) { return g_drkF.act; }  // the rooms of this picture are darkened (post.inc: the pause picture taken from it)

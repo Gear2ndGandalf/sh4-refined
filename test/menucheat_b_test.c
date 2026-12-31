@@ -223,7 +223,27 @@ static void Bytes(void)
     CK(((int(__cdecl *)(int))0x4F5530)(9) == 5);
     McbSet(MCB_DRINKS, 1, 1), McbSet(MCB_AMPOULES, 1, 1);
     CK(!memcmp(B(0x5BF158), PRISTINE(0x5BF158), 0x30));
+    // v3.119.0: Med Kits per Find: the game's table has the row, its function stops before it: both sites or none
+    CK(((int(__cdecl *)(int))0x4F5530)(0x0B) == 1 && !McbWhy(MCB_MEDKITS));
+    for (i = 0; i < 4; ++i) CK(B(0x5BF184)[i] == 1);
+    McbSet(MCB_MEDKITS, 3, 1);
+    CK(McbGet(MCB_MEDKITS) == 3 && ((int(__cdecl *)(int))0x4F5530)(0x0B) == 3 && ((int(__cdecl *)(int))0x4F5530)(0x0C) == 1 && ((int(__cdecl *)(int))0x4F5530)(0x40) == 1);
+    CK(((int(__cdecl *)(int))0x4F5530)(9) == 1 && ((int(__cdecl *)(int))0x4F5530)(10) == 1 && ((int(__cdecl *)(int))0x4F5530)(8) == 1 && McbGiveUnit(0x0B, 3) == 1);
+    McbUnitHold(1);
+    CK(((int(__cdecl *)(int))0x4F5530)(0x0B) == 1 && !memcmp(B(0x4F5530), PRISTINE(0x4F5530), 0x3B));
+    McbUnitHold(0);
+    CK(((int(__cdecl *)(int))0x4F5530)(0x0B) == 3);
+    McbUnitHold(1), McbTick(), McbTick();
+    CK(((int(__cdecl *)(int))0x4F5530)(0x0B) == 3);
+    McbSet(MCB_MEDKITS, 1, 1);
+    CK(!memcmp(B(0x5BF158), PRISTINE(0x5BF158), 0x30) && !memcmp(B(0x4F5530), PRISTINE(0x4F5530), 0x3B) && McbGiveUnit(0x0B, 1) == 1);
+    B(0x4F5530)[0x23] = 0x0D;  // another mod's number there
+    CK(McbWhy(MCB_MEDKITS) != NULL && McbWhy(MCB_AMPOULES) == NULL);
+    McbSet(MCB_MEDKITS, 9, 1);
+    CK(McbGet(MCB_MEDKITS) == 1 && B(0x5BF184)[0] == 1 && B(0x4F5530)[0x23] == 0x0D);
+    ExeSite(0x4F5530, 0x3B);
     g_invGuardOk = 0;
+    CK(McbWhy(MCB_MEDKITS) != NULL);
     McbSet(MCB_DRINKS, 50, 1);
     CK(McbWhy(MCB_DRINKS) != NULL && McbGet(MCB_DRINKS) == 1 && B(0x5BF17C)[0] == 1);
     g_invGuardOk = 1, B(0x5BF182)[0] = 7;

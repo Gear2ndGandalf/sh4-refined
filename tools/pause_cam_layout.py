@@ -107,7 +107,7 @@ def main():
         def txt(x, y, t, col, anchor='start', cls=''):
             svg.append('<text x="%.1f" y="%.1f" fill="%s" text-anchor="%s" class="%s">%s</text>' %
                        (x, y + 15, col, anchor, cls, t.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')))
-        txt(256, y0 - hdr, 'Camera', '#c0c0c0', 'middle')
+        txt(256, y0 - hdr, 'Camera Settings', '#c0c0c0', 'middle')
         sample = ['OTS', '800', 'Centre', '330', '17', '0.1', '0.1', 'Off', 'Off', 'On', '50', 'Off']
         for i in range(n):
             y = y0 + i * step

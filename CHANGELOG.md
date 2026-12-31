@@ -4,6 +4,22 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.119.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **Night Mode works now, and at once.** Before, it only looked at the volume the game had set and changed almost nothing (4 of 996 sounds in one evening). It now knows how loud each sound really is: with High, shots are about 13 dB quieter and footsteps about 3 dB louder (measured in the running game); Low does about half of that. A change is heard immediately, also in the Options, and Off gives back exactly the game's own volumes. If you use High already, expect shots to be clearly quieter than before.
+- **Voice Volume, Stereo Width, Sound Mode and Headphones** also take hold at once, on sounds that are already playing.
+- **Room Reverb** was working, but only for sounds that started after you switched it, and never in menus, for music, voices or films: there you could not hear it. Now sounds that are playing get it too, and changing the row plays one sample sound with the echo. It is the game's own echo and stays quiet: after a shot in the Subway World it starts about 25 dB below the shot and fades within a second (measured in the running game). In Room 302 it can hardly be heard.
+- **Room Reverb: Strong** is a new choice beside Off and On: the same echo, louder and longer. The echo of a shot is about 10 dB louder than with On and rings longer; the shot itself is as good as unchanged (measured in the running game).
+- **Chances: Apply.** On Item Drops, World Items and Enemy Spawns only the number under the cursor changes now; no other number moves. The page shows the sum. A step above 100 % is refused with the game's error sound: lower another number first. Nothing counts until you choose Apply; what is missing to 100 % is then shared among the entries you did not touch. Leaving without Apply keeps the old numbers.
+- **Chances: easier to read.** The word "Press" no longer lies over the graph, and the backgrounds are much darker.
+- **Chances: new default numbers** for items, enemies and drops. They are what a new install starts with and what Reset This Page gives. Settings you have changed stay as they are; lists you never touched follow the new numbers. The ten presets give what they gave before.
+- **Effects pages: the picture behind the menu stays visible.** With Darkness above Medium it went black, and Medium was nearly black already. The still picture is now dimmed much less, and you can tell every step from the next; the game itself stays as dark as you set it. With Preview = Live your paused scene stays when you carry a light. Without one (above Medium), or when you pick Thermal or a night vision there, the still picture is shown instead.
+- **Interface > Pause Menu:** the row Eileen is gone.
+- **The pause menu** is in a new order: Resume, Submenu, Options, **Quick Save, Quick Load**, Map, Scrap Book, Quit To Title. The Extra Menu is called **Submenu** and has Save Game, Load Game, Floating Menu, Storage Chest and **Camera Settings** (was Camera). Eileen's outfit is no longer there: choose it in the floating menu, tab Eileen.
+- **Floating menu, Items: Med Kits per Find** (1 to 99), like Drinks and Ampoules per Find.
+- **Floating menu, Eileen, while Henry is her companion:** Companion Outfit shows his own outfit (only Default so far) instead of hers, and Never Cursed is grey, because it is about her. It keeps its value.
+- **Mute Henry and Henry Line Volume are gone** from the menus, now that Eileen has her own voice. If Mute Henry was On, it is set to Off.
+- **SH4 Content Manager 0.9.3** comes with this version (was 0.9.1).
+
 ## v3.118.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Paint this.** In the editor in the game, point at a wall, a floor or a thing and press P, or take the line "Paint what is in the middle" at the end of its panel. SH4 Texture Studio then goes to the same room, looks at the same place and has the picture that is there ready for painting. With a controller you use the line in the panel; it takes the middle of the picture.
 - **It needs the next version of SH4 Texture Studio.** The one in this package (1.19.5) cannot do it yet. Until a newer one is there, the line is grey and says so, and the key P does nothing but tell you.

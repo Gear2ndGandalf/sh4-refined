@@ -119,7 +119,7 @@ static int Loud(int raw, int id, int night)  // what DirectSound gets for a stre
 {
     const int g = SndGameAtt2D(raw);
     if (SndZeroStream(raw, raw, g) != g) return SND_VOL_MIN;
-    return SndStreamRule(night ? SndNightDb(g, night) : g, (int)g_sndVoice, id, g_sndSceneOn);
+    return SndStreamRule(night ? SndNightDb(g, SND_CLIP_STREAM, SND_NP_2D, night) : g, (int)g_sndVoice, id, g_sndSceneOn);
 }
 
 // one sound of each class: the game's number, its stream's id, 1 = a cutscene

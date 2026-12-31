@@ -38,6 +38,7 @@ static void Log(const char *f, ...) { char b[700]; va_list a; va_start(a, f); vs
 #define LogV Log
 static void LogAnomaly(const char *w, const char *f, ...) { (void)w; (void)f; }
 static unsigned g_wtS[WT_LISTS][WT_N_MAX];
+static int g_wtTilt = 1;  // v3.119.0 PRE
 static int g_wtDirty[WT_LISTS], g_wtUnsaved[WT_LISTS];
 static int WtSupplyShares(unsigned *s) { memcpy(s, g_wtS[WT_SUPPLY], sizeof(unsigned) * WT_N_SUPPLY); return WTP_TILT; }
 static void WtCopy(int l, unsigned *s) { memcpy(s, g_wtS[l], sizeof g_wtS[l]); }  // v3.106.0 CHP: (dtstore.inc DtResetItemOn)

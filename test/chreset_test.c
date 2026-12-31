@@ -196,7 +196,7 @@ static void CheckDefaults(const char *ini, const char *what)
         WtParseInfo wi;
         unsigned l = GetPrivateProfileSectionA(kWtSect[list], w, sizeof w, ini);
         WtParse(list, l ? w : NULL, l, s, &wi);
-        CHECK(!memcmp(s, WtDefaults(list), sizeof(unsigned) * (size_t)WtListN(list)), "%s: [%s] reads as the defaults", what, kWtSect[list]);
+        CHECK(!memcmp(s, l ? WtBase(list) : WtDefaults(list), sizeof(unsigned) * (size_t)WtListN(list)), "%s: [%s] reads as v3.85.0's own numbers"  /* v3.119.0 PRE: not today's defaults; those where the file has no such section */, what, kWtSect[list]);
         CHECK(!wi.oldDefault && !wi.bad && !wi.splits && !wi.allZero, "%s: [%s] no read rule", what, kWtSect[list]);
     }
     GetPrivateProfileStringA("SupplyWeights", "ClassTilt", "1", tilt, sizeof tilt, ini);

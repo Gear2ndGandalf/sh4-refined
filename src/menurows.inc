@@ -147,6 +147,7 @@ static int MrCount(int o)
     case MO_VIB: return 4;
     case MO_SEE: return STW_MODES;  // v3.89 W
     case MO_NIGHT: return SND_NIGHT_N;
+    case MO_REVERB: return SND_REV_N;  // v3.119.0 REVSTR
     case MO_SOUND: return SND_MODE_N;
     case MO_VISION: return kSkCount[0];
     case MO_RZMON: return RM_ROW_N;
@@ -241,7 +242,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MO_NTYPE: return kFxName[FX_NTYPE][v];
     case MO_NCOLOUR: return kFxName[FX_NCOLOUR][v];
     case MO_BARPLACE: return kHbxPlIni[v];
-    case MO_REVERB: return kRzKeepName[v];  // Off / On
+    case MO_REVERB: return kSndRevName[v];  // Off / On / Strong (v3.119.0 REVSTR)
     case MO_ANALOG: return kOmModeName[v];
     case MO_VISDUR: return kSkDurIni[v];
     case MO_VISCOOL: return kSkCoolIni[v];
@@ -491,7 +492,7 @@ static float MrGet(int o)
     case MO_BARPLACE: return (float)HbxGet(HBX_PLACE);
     case MO_MUSIC: case MO_SFX: v = CFG[o == MO_MUSIC ? 0x0D : 0x0E]; return (float)(10 * (v > 10 ? 10 : v));
     case MO_WIDTH: return (float)(SndWidthGet() * SND_WIDTH_STEP);
-    case MO_REVERB: return g_sndReverb ? 1.0f : 0.0f;
+    case MO_REVERB: return (float)g_sndReverb;
     case MO_SUBS: return CFG[0x12] ? 1.0f : 0.0f;
     case MO_SPEED: return CFG[0x18] ? 1.0f : 0.0f;
     case MO_ANALOG: return (float)OmGet();
@@ -943,6 +944,7 @@ static MfRow g_mrDef[] = {
     MOC("Medallion Lasts", OLW_COMBAT_MEDALLION_D, MFP_ITEMS, MF_NOW, GPO(GP_MED)),
     MBR("Drinks per Find", "How many Nutrition Drinks one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_DRINKS),  // v3.91 CHB
     MBR("Ampoules per Find", "How many Ampoules one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_AMPOULES),  // v3.91 CHB
+    MBR("Med Kits per Find", "How many Portable Medical Kits one find gives.", MFP_ITEMS, MF_BAR, MF_NOW, 1, 99, 1, 10, 1, MCB_MEDKITS),  // v3.119.0
     MOS("Item Stacks", OLW_ITEMS_ITEM_STACKS_D, MFP_ITEMS, MF_ONCLOSE, MO_STACKS),
     MOS("Extended Toolbelt", OLW_ITEMS_TOOLBELT_D, MFP_ITEMS, MF_ONCLOSE, MO_BELT),
     MOS("Item Shine", OLW_ITEMS_ITEM_SHINE_D, MFP_ITEMS, MF_NOW, MO_SHINE),
@@ -1064,7 +1066,7 @@ static MfRow g_mrDef[] = {
     MOC("Sound Output", OLW_SOUND_SOUND_MODE_D, MFP_SOUND, MF_NOW, MO_SOUND),
     MOC("Night Mode", OLW_SOUND_NIGHT_MODE_D, MFP_SOUND, MF_NOW, MO_NIGHT),
     MOR("Stereo Width", OLW_SOUND_STEREO_WIDTH_D, MFP_SOUND, MF_BAR, MF_NOW, 0, 100, SND_WIDTH_STEP, 20, "%", MO_WIDTH),  // v3.91 ROWS
-    MOS("Room Reverb", OLW_SOUND_ROOM_REVERB_D, MFP_SOUND, MF_NOW, MO_REVERB),  // v3.91 ROWS
+    MOC("Room Reverb", OLW_SOUND_ROOM_REVERB_D, MFP_SOUND, MF_NOW, MO_REVERB),  // v3.91 ROWS
     MRH("Subtitles", MFP_SOUND),
     MOS("Subtitles", "Subtitles on or off. Kept with your next save.", MFP_SOUND, MF_NOW, MO_SUBS),  // v3.91 ROWS
     MOC("Subtitle Size", OLW_SUBTITLES_SIZE_D, MFP_SOUND, MF_NOW, MO(MOG_SUB, SUB_SIZE)),
@@ -1113,6 +1115,19 @@ static MfRow g_mrDef[] = {
 // MrHerList puts it in. Beside an older version her own three rows stand there instead
 static MfRow g_mrHerRegen[1] = {
     MOS("Eileen's Regen", "Eileen heals slowly when unhurt. Needs Regeneration Off.", MFP_HENRY, MF_NOW, MO_HERREGEN),
+};
+// v3.119.0 (the user: "Companion set to Henry should cycle his outfits not Eileen's"): in the place of Companion Outfit while Henry walks with her. He has one
+// so far: the row is grey and says so. A second one (the brown coat) = its word here and what MrHisOutGet / Set do with it. Eileen's own choice
+// ([EileenOutfit] Outfit) is never touched from here.
+static const char *const kMrHisOutfit[] = { "Default" };
+#define MR_HIS_OUTFITS ((int)(sizeof kMrHisOutfit / sizeof kMrHisOutfit[0]))
+#define MR_HIS_ONE "Henry has one outfit so far."
+static float MrHisOutGet(int o) { (void)o; return 0.0f; }
+static void MrHisOutSet(int o, float v, int save) { (void)o, (void)v, (void)save; }
+static const char *MrHisOutWhy(int o) { (void)o; return MR_HIS_OUTFITS < 2 ? MR_HIS_ONE : NULL; }
+static MfRow g_mrHisOutfit[1] = {
+    { "Companion Outfit", MR_HIS_ONE, MFP_EILEEN, MF_CHOICE, MF_ONCLOSE, 0, 0, (float)(MR_HIS_OUTFITS - 1), 1, 1, 0, NULL, MrHisOutGet, MrHisOutSet, MrHisOutWhy, 0,
+      kMrHisOutfit, MR_HIS_OUTFITS, 0, 0 },
 };
 static int g_mrFirst[MFP_N], g_mrCount[MFP_N];  // each page's part of g_mrDef
 
@@ -1207,7 +1222,12 @@ static const BYTE kMrHerPage[PRB_N] = { MFP_EILEEN, MFP_SETTINGS, MFP_HUD, MFP_H
 static int MrHerIx(int page) { int i; for (i = 0; i < PRB_N; ++i) if (kMrHerPage[i] == page) return i; return -1; }
 static int MfRowsHers(int page) { return MrHerIx(page) >= 0; }
 static float MrHerGet(int id) { return PrwGet(id); }
-static const char *MrHerWhy(int id) { return PrwWhy(id); }
+static int g_mrHis;                            // v3.108.0 COMPANION: Henry walks with her (or will, from the next door on)
+static int MrHis(void) { return PrwOn() && PrwGet(PRW_COMPANION) == 1.0f && PrwGet(PRW_PLAYAS) == 1.0f; }  // (-1 = she has no such row)
+// v3.119.0 (the user): Never Cursed, hers and ours, is grey while Henry is the companion. Only the row: what is chosen stays, in force too
+static const char kMrNeedsHer[] = "Needs Companion Eileen";
+static const char *MrHerWhy(int id) { return g_mrHis && id == (int)kPrsPair[PRP_UNCURSED] ? kMrNeedsHer : PrwWhy(id); }
+static const char *MrUncursedWhy(int id) { return g_mrHis ? kMrNeedsHer : McWhy(id); }
 static void MrHerSet(int id, float v, int save)
 {
     const PeRow *const r = PrwFind(id);
@@ -1270,6 +1290,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
     static const char *const kHead[PRG_N] = { "Play As", "Her Look", "When You Play Her", "At Your Side", "In Scenes", "Eileen's HUD", "Colours", "Room 302", "Cutscenes" };
     const int page = kMrHerPage[ix], own = g_mrCount[page], rows = PwRows(), on = g_mrOursOn | MrOursOn();
     int see[PRP_N], n = 0, g, i, k, h;
+    const int his = MrHis();                    // v3.119.0
     const int one = MfHersOnly();               // v3.115.0 X2: all of hers on this one page, nothing of ours (MfRowsInit did not run: own is 0), so no doubles
     BYTE use[PRS_ROWS];
     if (!rows) return 0;
@@ -1302,7 +1323,8 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
         }
         if (g == PRG_SIDE)
             for (i = 0; i < own; ++i) {
-                MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
+                MfRow *r = &g_mrDef[g_mrFirst[page] + i];
+                if (his && r->get == MrGet && r->arg == MO_OUTFIT) r = &g_mrHisOutfit[0];  // v3.119.0
                 k = MrPairOurs(r);
                 if (k < 0 || (see[k] & PRP_SEE_OURS)) out[n++] = r;
             }
@@ -1312,9 +1334,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
     }
     return n;
 }
-// v3.108.0 COMPANION: Henry walks with her (or will, from the next door on): our rows of the one at your side say "his"
-static int g_mrHis;
-static int MrHis(void) { return PrwOn() && PrwGet(PRW_COMPANION) == 1.0f && PrwGet(PRW_PLAYAS) == 1.0f; }  // (-1 = she has no such row)
+// v3.108.0 COMPANION: g_mrHis: our rows of the one at your side say "his"
 static void MrHisWords(MfRow *r)
 {
     if (r->get != McGet) return;
@@ -1327,6 +1347,7 @@ static void MrHisWords(MfRow *r)
         r->label = g_mrHis ? "He Is Unhurt" : "She Is Unhurt";
         r->help = g_mrHis ? "Henry's health is filled all the time." : "Eileen's health is filled all the time.";
         break;
+    case MC_HER_UNCURSED: r->why = MrUncursedWhy; break;  // v3.119.0
     case MC_HER_FOLLOWS:
         r->label = g_mrHis ? "He Follows" : "She Follows";
         r->help = g_mrHis ? "Henry comes along even when he is far away." : "Eileen comes along even when she is far away.";

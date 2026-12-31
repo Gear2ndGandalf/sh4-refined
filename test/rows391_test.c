@@ -48,7 +48,7 @@ static void TypeR(void) { FxIn1(NULL, 6); }
 static void ColourR(void) { FxIn2(NULL, 8); }
 static void PlaceR(void) { HbxRowIn(HBX_PLACE); }
 static void WidthR(void) { SndWidthIn(NULL, 11); }
-static void RevR(void) { SndRevIn(NULL, 2); }
+static void RevR(void) { SndRevIn(NULL, 3); }
 static void EdgeR(void) { SubIn2(NULL, 4); }
 static void BoxR(void) { SubIn3(NULL, 3); }
 static void AnalogR(void) { OmIn(NULL, 2); }
@@ -61,6 +61,7 @@ typedef struct {
 } Case;
 static const char *const kOff[] = { "Off", "On" }, *const k01[] = { "0", "1" };
 static const char *const kRevW[] = { "Hidden", "Shown", "Ghostly" };
+static const char *const kEchoW[] = { "Off", "On", "Strong" };  // v3.119.0 REVSTR
 static const char *const kCopI[] = { "Off", "x2", "x3", "x4" }, *const kBackI[] = { "Off", "By Room", "By World" };
 static const char *const kLimW[] = { "Off", "Safe" };
 static const char *const kOutW[] = { "Off", "Random" };
@@ -250,7 +251,7 @@ static int Run(void)
         { MFP_PICTURE, "Lens Strength", "ScreenEffects", "LensStrength", LensStrR, 3, kLensStrName, kLensStrName },
         { MFP_HUD, "Bar Place", "Gameplay", "HealthBarPlacement", PlaceR, 2, kPlaceW, kPlaceW },
         { MFP_SOUND, "Stereo Width", "Sound", "Width", WidthR, 11, NULL, NULL },
-        { MFP_SOUND, "Room Reverb", "Sound", "Reverb", RevR, 2, NULL, kOff },
+        { MFP_SOUND, "Room Reverb", "Sound", "Reverb", RevR, 3, kEchoW, kEchoW },
         { MFP_SOUND, "Subtitle Edge", "Subtitles", "Edge", EdgeR, 4, kEdgeW, kEdgeI },
         { MFP_SOUND, "Subtitle Box", "Subtitles", "Box", BoxR, 3, kBoxW, kBoxW },
         { MFP_SETTINGS, "Analog Movement", "Input", "OmniMove", AnalogR, 2, NULL, kOff },

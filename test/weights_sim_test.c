@@ -178,21 +178,23 @@ static void TestVectors(void)
     for (i = 0; i < WT_N_ENEMIES; ++i) {
         const unsigned want = kWtEnemies[i].group == WTEG_VICTIMS ? 600u : kWtEnemies[i].group == WTEG_STORY ? 80u :
                               i == WT_ENTRY_WHEELCHAIR ? 120u : v[i];
-        CHECK(kWtDefEnemies[i] == want, "default %s %u (want %u)", kWtEnemies[i].key, kWtDefEnemies[i], want);
+        CHECK(kWtBaseEnemies[i] == want, "base %s %u (want %u)", kWtEnemies[i].key, kWtBaseEnemies[i], want);
     }
-    for (i = 0, g = 0; i < WT_N_ENEMIES; ++i) g += kWtEnemies[i].group == WTEG_MONSTERS ? kWtDefEnemies[i] : 0;
+    for (i = 0, g = 0; i < WT_N_ENEMIES; ++i) g += kWtEnemies[i].group == WTEG_MONSTERS ? kWtBaseEnemies[i] : 0;
     CHECK(g == 6000u, "monsters 6000");
     CHECK(WtDefaults(WT_ITEMS) == kWtDefItems && WtDefaults(WT_SUPPLY) == kWtDefSupply && WtDefaults(WT_ENEMIES) == kWtDefEnemies &&
           !WtDefaults(WT_LISTS), "WtDefaults");
+    CHECK(WtBase(WT_ITEMS) == kWtBaseItems && WtBase(WT_SUPPLY) == kWtDefSupply && WtBase(WT_ENEMIES) == kWtBaseEnemies && !WtBase(WT_LISTS) && Sum(kWtDefItems, 34) == 10000u && Sum(kWtBaseItems, 34) == 10000u,
+          "WtBase: what a missing line of a section means (v3.119.0)");
     {   // v3.79 R7: the new weapon defaults. Item Types: 13 non-club weapons 100, 12 clubs 25 (weapons 1600); Supply: 417 / 42 (weapons 5925); both 10000
         unsigned tot[2] = { 0, 0 }, wp[2] = { 0, 0 };
         int j;
         for (i = 0; i < WT_N_HENRY; ++i) {
             const int club = (kWtItems[i].flags & WTF_BREAKABLE) != 0, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
-            tot[0] += kWtDefItems[i], tot[1] += kWtDefSupply[i];
-            if (weapon) wp[0] += kWtDefItems[i], wp[1] += kWtDefSupply[i];
+            tot[0] += kWtBaseItems[i], tot[1] += kWtDefSupply[i];
+            if (weapon) wp[0] += kWtBaseItems[i], wp[1] += kWtDefSupply[i];
             static const unsigned kWpn[WTD_N] = { 20, 20, 20, 20, 0, 0 };  // v3.85 CAL2: every weapon 20 bp (weapons = 5 % of the drops made; a supply 496..2469 bp)
-            CHECK(!weapon || (kWtDefItems[i] == (club ? 25u : 100u) && kWtItems[i].drop < WTD_MYTHIC && kWtDefSupply[i] == kWpn[kWtItems[i].drop] &&
+            CHECK(!weapon || (kWtBaseItems[i] == (club ? 25u : 100u) && kWtItems[i].drop < WTD_MYTHIC && kWtDefSupply[i] == kWpn[kWtItems[i].drop] &&
                               kWtOldDefSupply379[i] == (club ? 42u : 417u)), "weapon default %s", kWtItems[i].key);
         }
         CHECK(tot[0] == 10000u && tot[1] == 10000u && wp[0] == 1600u && wp[1] == 500u, "default lists: sums %u %u, weapons %u %u", tot[0], tot[1], wp[0], wp[1]);
@@ -200,7 +202,7 @@ static void TestVectors(void)
             unsigned a[9], b[9];
             static const unsigned kSup[9] = { 918, 2469, 679, 918, 679, 496, 2349, 496, 496 };  // v3.85 CAL2
             WtApportion(8400u, kWtLItems, 9, a), WtApportion(4075u, kWtLSupply, 9, b);
-            for (j = 0; j < 9; ++j) CHECK(a[j] == kWtDefItems[j] && b[j] == kWtOldDefSupply379[j] && kWtDefSupply[j] == kSup[j], "non-weapon default %d", j);
+            for (j = 0; j < 9; ++j) CHECK(a[j] == kWtBaseItems[j] && b[j] == kWtOldDefSupply379[j] && kWtDefSupply[j] == kSup[j], "non-weapon default %d", j);
             for (j = 9, a[0] = 0; j < 34; ++j) a[0] += kWtOldDefSupply379[j];
             CHECK(a[0] == 5925u, "v3.79's weapons 5925");
         }
@@ -223,12 +225,12 @@ static void TestShown(void)
     unsigned e[WT_N_MAX], t[WT_N_MAX], s[WT_N_MAX];
     char b[16];
     int k, n;
-    n = WtEffective(kWtDefEnemies, 21, WT_ALL(21), e);
-    CHECK(n == 21 && Eq(e, kWtDefEnemies, 21), "all eligible: e = s");
+    n = WtEffective(kWtBaseEnemies, 21, WT_ALL(21), e);
+    CHECK(n == 21 && Eq(e, kWtBaseEnemies, 21), "all eligible: e = s");
     WtShownTenths(e, 21, t);
     CHECK(Eq(t, kShownAll, 21) && Sum(t, 21) == 1000u, "shown, all eligible");
     if (!Eq(t, kShownAll, 21)) Dump("shown", t, 21);
-    n = WtEffective(kWtDefEnemies, 21, WT_ALL(21) & ~WT_BIT(WT_ENTRY_WHEELCHAIR), e);
+    n = WtEffective(kWtBaseEnemies, 21, WT_ALL(21) & ~WT_BIT(WT_ENTRY_WHEELCHAIR), e);
     CHECK(n == 20 && Eq(e, kEffNoWh, 21), "effective without the Wheelchair");
     if (!Eq(e, kEffNoWh, 21)) Dump("eff", e, 21);
     WtShownTenths(e, 21, t);
@@ -367,16 +369,16 @@ static void TestEdit(void)
     int k, rc;
     // v3.68 A368: one press = the next whole tenth (E full: F = 10000). The Hummer's 654 bp shows 6.6 (Hamilton): 660 would
     // show 6.6 too, so the step grows to 670 (6.7); the design's "664" was the reference-anchored grid it replaced
-    memcpy(s, kWtDefEnemies, sizeof kWtDefEnemies);
-    memcpy(ref, s, sizeof kWtDefEnemies);
+    memcpy(s, kWtBaseEnemies, sizeof kWtBaseEnemies);
+    memcpy(ref, s, sizeof kWtBaseEnemies);
     CHECK(ShownOf(s, 21, WT_ALL(21), 0) == 66, "the Hummer's default shows 6.6 %%");
     rc = WtEditStep(s, ref, 21, 0, +1, WT_ALL(21));
     CHECK(rc == WTE_MOVED && s[0] == 670 && Sum(s, 21) == 10000u && ShownOf(s, 21, WT_ALL(21), 0) == 67 && g_wtEditLast.grow == 2,
           "Hummer +1 tenth: 670, shown 6.7 (%d %u grow %u)", rc, s[0], g_wtEditLast.grow);
     rc = WtEditStep(s, ref, 21, 0, -1, WT_ALL(21));
-    CHECK(rc == WTE_MOVED && Eq(s, kWtDefEnemies, 21) && g_wtEditLast.restored, "and back: the reference exactly");
+    CHECK(rc == WTE_MOVED && Eq(s, kWtBaseEnemies, 21) && g_wtEditLast.restored, "and back: the reference exactly");
     // refusals
-    CHECK(WtEditStep(s, ref, 21, 8, +1, WT_ALL(21) & ~WT_BIT(8)) == WTE_GREY && Eq(s, kWtDefEnemies, 21), "grey row: refused");
+    CHECK(WtEditStep(s, ref, 21, 8, +1, WT_ALL(21) & ~WT_BIT(8)) == WTE_GREY && Eq(s, kWtBaseEnemies, 21), "grey row: refused");
     {
         unsigned one[21] = { 0 };
         one[3] = 10000;
@@ -924,15 +926,15 @@ static void TestParse(void)
               "round trip %d", k);
         if (!Eq(s, s2, WtListN(list))) break;
     }
-    len = WtFormat(WT_ENEMIES, kWtDefEnemies, buf, sizeof buf);
+    len = WtFormat(WT_ENEMIES, kWtBaseEnemies, buf, sizeof buf);
     CHECK(!strncmp(buf, "Hummer=6.54", 12) && buf[len] == 0 && buf[len - 1] == 0, "the enemy section starts Hummer=6.54");
     CHECK(!WtFormat(WT_ITEMS, kWtLItems, buf, 40), "too small: 0");
     // bad text = the default
-    len = WtFormat(WT_ENEMIES, kWtDefEnemies, buf, sizeof buf);
+    len = WtFormat(WT_ENEMIES, kWtBaseEnemies, buf, sizeof buf);
     memcpy(sect, "Hummer=abc", 11);
     memcpy(sect + 11, buf + 12, len + 1 - 12);  // "Hummer=6.54\0" (12) -> "Hummer=abc\0" (11)
     rc = WtParse(WT_ENEMIES, sect, len - 1, s, &inf);
-    CHECK(rc == 1 && Eq(s, kWtDefEnemies, 21) && inf.bad == WT_BIT(0), "bad text: the default (bad %llX)", inf.bad);
+    CHECK(rc == 1 && Eq(s, kWtBaseEnemies, 21) && inf.bad == WT_BIT(0), "bad text: the default (bad %llX)", inf.bad);
     // all zero = defaults
     {
         unsigned o = 0;
@@ -946,7 +948,7 @@ static void TestParse(void)
     WtParse(WT_ENEMIES, sect, len, s, &inf);
     {
         unsigned r[21];
-        memcpy(r, kWtDefEnemies, sizeof r), r[0] = 0;
+        memcpy(r, kWtBaseEnemies, sizeof r), r[0] = 0;
         WtApportion(WT_TOTAL, r, 21, s2);
         CHECK(Eq(s, s2, 21) && !s[0], "missing keys take their default ratio");
     }
@@ -1000,7 +1002,7 @@ static void TestParse(void)
         unsigned long long r[21];
         unsigned want[21];
         int i;
-        for (i = 0; i < 21; ++i) r[i] = 6ull * kWtDefEnemies[i];
+        for (i = 0; i < 21; ++i) r[i] = 6ull * kWtBaseEnemies[i];
         r[0] = 6000ull * 6;
         for (i = 10; i < 16; ++i) r[i] = 4000;
         WtApportion64(WT_TOTAL, r, 21, want);
@@ -1115,7 +1117,7 @@ static void TestPress(void)
           "press sizes: held ok 1 / 1, without 0x5542A0 pad 10, mouse 1");
     {   // a pad press of 10 tenths from 6.54 % is v3.67's 1 % step, landing on a whole percent (7.0 %)
         unsigned s[21], ref[21];
-        memcpy(s, kWtDefEnemies, sizeof s), memcpy(ref, s, sizeof s);
+        memcpy(s, kWtBaseEnemies, sizeof s), memcpy(ref, s, sizeof s);
         CHECK(WtEditStep(s, ref, 21, 0, WtPressTenths(0, 0), WT_ALL(21)) == WTE_MOVED && s[0] == 700, "pad press without 0x5542A0: "
               "6.54 -> 7.0 %% (%u)", s[0]);
     }
@@ -1173,7 +1175,7 @@ static void TestIni368(void)
             int all = 1;
             for (j = 0; j < WT_N_HENRY; ++j) all &= WtSectFind(buf, o, kWtItems[j].key) != NULL;
             if (all && (a != 1 || b != 1 || !Eq(s2, s3, WT_N_HENRY))) ++oldBad;
-            if (b == 1 && (Sum(s3, WT_N_HENRY) != WT_TOTAL || !Eq(s3 + WT_N_HENRY, WtDefaults(list) + WT_N_HENRY, WT_N_HERS))) ++oldBad;
+            if (b == 1 && (Sum(s3, WT_N_HENRY) != WT_TOTAL || !Eq(s3 + WT_N_HENRY, WtBase(list) + WT_N_HENRY, WT_N_HERS))) ++oldBad;
         }
     }
     CHECK(!oldBad, "a file without Eileen's weapons: Henry's numbers as ever, hers = her defaults (%d bad)", oldBad);

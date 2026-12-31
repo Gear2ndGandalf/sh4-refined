@@ -66,7 +66,6 @@ extramenu.inc ch_run 1 pause tick / the pause menu's own pages
 extramenu.inc la_do_restart 1 pause tick / the pause menu's own pages
 extramenu.inc pm_reopen 1 pause tick / the pause menu's own pages
 extramenu.inc pm_ret_check 2 pause tick / the pause menu's own pages
-extramenu.inc pm_eo_lr 1 pause tick / the pause menu's own pages
 extramenu.inc pm_cam_lr 1 pause tick / the pause menu's own pages
 extramenu.inc EmTick 1 pause tick / the pause menu's own pages
 fadein.inc FiFirst 1 window Fade In's draws (their clock asks: FiClockTick)

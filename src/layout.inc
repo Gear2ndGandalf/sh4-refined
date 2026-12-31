@@ -662,6 +662,7 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
             r[0] = (DWORD)(ULONG_PTR)GpBackIn;
             r[5] = (DWORD)Ol4Add(d->label);
             r[6] = (DWORD)(ULONG_PTR)OlFixDesc(d->desc);
+            CnBackRow(lp, r, (int)Ol4Add(d->desc));  // v3.119.0: the Chances pages' own
             break;
         case OLK_EXIT:
             memcpy(r, lp < 3 && g_opTable[lp] && g_opCount[lp] > 0 ? g_opTable[lp] + 7 * (g_opCount[lp] - 1) : stockExit, 7 * 4);

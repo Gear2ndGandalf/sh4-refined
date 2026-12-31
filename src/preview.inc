@@ -1911,7 +1911,8 @@ static int PvBackPickMode(void *dev, int mode, void **tex, UINT *pw, UINT *ph, i
     in.mode = mode;  // v3.72 PVF (was g_pvMode)
     in.sceneOk = !g_pvSceneFails;
     // v3.91 DROW: a paused picture with the darkness in it cannot show the Darkness row's steps: its page takes the still picture instead
-    if (PvBackNeedsPause(in.mode) && !(PvPageLp() == LP_FXSETUP && PvPicDark()) && (pt = FxPauseTex(dev)) != NULL) in.pausePic = 1;  // v3.22.0: the paused scene (Live)
+    // v3.119.0 DKBACK: and every page when it was taken darker than Medium without a light of her own
+    if (PvBackNeedsPause(in.mode) && !PvPicNoBack(PvPageLp() == LP_FXSETUP) && (pt = FxPauseTex(dev)) != NULL) in.pausePic = 1;  // v3.22.0: the paused scene (Live)
     if (PvBackNeedsStock(in.mode, in.pausePic) && (st = PvStockLoad(dev)) != NULL) in.stockOk = 1;
     if (PvBackNeedsPicture(in.mode, in.pausePic, in.stockOk) && (it = FxPrevLoad(dev)) != NULL) in.picture = 1;
     back = PvBackdrop(&in);

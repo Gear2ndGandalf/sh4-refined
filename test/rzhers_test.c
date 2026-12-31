@@ -170,11 +170,11 @@ static Opt Variant(int k, unsigned seed)
     o.mode = 1 + (k & 1), o.seed = seed, o.pipeOk = 1, o.spot = 50, o.s = g_leg, o.visit = seed % 3u, o.scales = 0;
     switch (k / 2) {
     case 1: o.s = g_custom, o.owned = 0x0000008000000012ull ^ ((unsigned long long)(seed & 0xFFFF) << 8); break;
-    case 2: o.s = kWtDefItems, o.limitsOff = 1, o.pipeOk = seed & 1; break;
+    case 2: o.s = kWtBaseItems, o.limitsOff = 1, o.pipeOk = seed & 1; break;
     case 3: o.s = g_custom, o.scales = 1, o.byRoom = 1; break;
     case 4: o.s = g_few, o.taken = kTaken, o.gameMode = 2, o.spot = 100; break;
     case 5: o.gameMode = 1, o.weaponsOut = 1; break;
-    case 6: o.s = kWtDefItems, o.gameMode = 1, o.scales = 1, o.limitsOff = 1, o.taken = kTaken; break;
+    case 6: o.s = kWtBaseItems, o.gameMode = 1, o.scales = 1, o.limitsOff = 1, o.taken = kTaken; break;
     }
     return o;
 }
@@ -250,7 +250,7 @@ static Opt HersOpt(unsigned seed, int mode, int var)
 {
     Opt o = Variant(0, seed);
     o.mode = mode, o.hersOn = 1, o.find = 31, o.visit = 0;
-    o.s = var & 1 ? g_custom : var & 2 ? kWtDefItems : g_leg;
+    o.s = var & 1 ? g_custom : var & 2 ? kWtBaseItems : g_leg;
     if (var & 2) o.limitsOff = 1;
     if (var & 4) o.scales = 1, o.byRoom = 1;
     return o;
@@ -425,7 +425,7 @@ static void TestOdds(void)  // the chance follows the shares; never in One Weapo
                 Plan(&o, st, v, &p), CheckPlan(&o, st, v, &p);
                 CHECK(st != 1 || (p.s.hersHow[0] | p.s.hersHow[1] | p.s.hersHow[2] | p.s.hersHow[3] | p.s.hersHow[4]) != RZH_PROMISED, "nothing is promised in Room 302");
             }
-    memcpy(zero, kWtDefItems, sizeof zero);
+    memcpy(zero, kWtBaseItems, sizeof zero);
     zero[34] = 0, zero[38] = 0;
     for (n = 1; n <= 500; ++n) {
         Opt o = HersOpt(n, RZP_ALL, 0);
@@ -438,7 +438,7 @@ static void TestOdds(void)  // the chance follows the shares; never in One Weapo
             static RzWeapons keep;
             keep = g_wt;
             for (k = 0; k < 5; ++k) g_wt.hook[0x80 + k] = 0;
-            o.s = kWtDefItems;
+            o.s = kWtBaseItems;
             for (st = 2; st <= 8; ++st) {
                 Plan(&o, st, g_has1[st], &p);
                 for (i = 0; i < g_sc[st][g_has1[st]].n; ++i) CHECK(!WtIsHers(p.o[i]) || IsHersSlot(&g_sc[st][g_has1[st]].s[i]), "without the script hook never at Henry's spots");
@@ -566,7 +566,7 @@ int main(int argc, char **argv)
     printf(" };\n");
     return 0;
 #else
-    for (i = 34; i < 39; ++i) g_custom[i] = kWtDefItems[i] * 2, g_few[i] = 100, g_leg[i] = kWtDefItems[i];
+    for (i = 34; i < 39; ++i) g_custom[i] = kWtBaseItems[i] * 2, g_few[i] = 100, g_leg[i] = kWtBaseItems[i];
     ScanAll(0);
     if (RZH_QUICK == 1) goto quick;  // (the mutation runs)
     Digests(d);

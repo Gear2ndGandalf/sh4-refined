@@ -1757,8 +1757,10 @@ static void TestRz365Targets(void)
         WtEnemyQ(kWtLEnemy, q);
         CHECK(RmQMask(q) == WT_ENEMY_TARGETS_V364, "v3.65 RZ365C: L_enemy's shares are on exactly for v3.64's 15 targets (%06X)", RmQMask(q));
         WtEnemyQ(kWtDefEnemies, q);
+        CHECK(RmQMask(q) == RM_ALL_TARGETS, "v3.119.0: the shipped defaults: all 21 on");
+        WtEnemyQ(kWtBaseEnemies, q);
         CHECK(RmQMask(q) == RM_ALL_TARGETS && q[15] == 120 && q[16] == 80 && q[20] == 80 && q[2] == 653 && q[3] == 653,
-              "v3.65 RZ365C: the shipped defaults: all 21 on (Wheelchair 120, story 80, Gum / Thief 653)");
+              "v3.65 RZ365C: the numbers before v3.119.0: all 21 on (Wheelchair 120, story 80, Gum / Thief 653)");
     }
     for (i = 0, ok = 1; i < 0x13; ++i) ok &= RmIsGhostTarget(i) == (i >= 0x0B && i <= 0x0F);
     CHECK(ok, "v3.65 RZ365C G-S5: RmIsGhostTarget = 0B..0F (Andrew / Richard get a ghost's site)");

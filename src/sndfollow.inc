@@ -511,6 +511,15 @@ static void *Sdf3D(void *nb, void *old3d, const BYTE *slot, const SdfOwn *o)
     }
     return n3;
 }
+static void SdfRevSetNow(void *rv)  // v3.119.0 REVSTR: the area's preset as it stands now, on an echo that is there already
+{
+    int env = *(volatile int *)(SND_PACK + 0x2008);
+    if (env < 0 || env > 11) env = 0;
+    __try {
+        ((SdfRevSet_t)SND_VTC(rv, 3))(rv, (const void *)(ULONG_PTR)(0x601818 + 16 * env));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
 static void *SdfReverb(void *nb)  // the Waves Reverb with the area's preset (Play2D / Play3D: SetFX, GetObjectInPath, D_00601818[env])
 {
     SndFxDesc fx;
@@ -544,7 +553,9 @@ static void SdfPlayAt(void *b, DWORD pos, int play)
     }
 }
 // one SndPack slot onto the new device (the slot's state written only when its new buffer is whole)
-static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c)
+// v3.119.0 SND3119: rev -1 = the effect as the old buffer has it (the follow); 0 / 1 = Room Reverb changed: the same buffer again
+// without / with it, on the same device (SdfRevAgain); when that fails the old one plays on
+static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c, int rev)
 {
     BYTE *const s = SDF_SLOT(i);
     void *const old = *(void *volatile *)(s + 4), *const old3d = *(void *volatile *)(s + 0x38), *const oldRev = *(void *volatile *)(s + 0x3C);
@@ -554,7 +565,7 @@ static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c)
     void *nb = NULL, *n3 = NULL, *nr = NULL;
     HRESULT hr = S_OK;
     SdfSlotSt st;
-    if (!old) return;
+    if (!old || (rev >= 0 && (!s[0] || SdbIs(old)))) return;
     memset(fmt, 0, sizeof fmt);
     capsOk = SdfOldDesc(old, &flags, fmt, &fmtOk);
     if (!s[0]) {  // idle: a stand-in in its place (the next Play2D / Play3D / PlayMusic into this slot releases it)
@@ -575,6 +586,7 @@ static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c)
     if (!fmtOk) fmtOk = SdfFmtFromPack(o, st.end, fmt);
     flags = SdfCreateFlags(capsOk, flags, old3d != NULL, oldRev != NULL);
     if (!capsOk) flags |= SdfFocus(old3d ? 1 : o->music ? 2 : 0);
+    if (rev >= 0) flags = (flags & ~0x200u) | (rev ? 0x200u : 0u);  // DSBCAPS_CTRLFX: only a buffer made with it takes an effect
     if (fmtOk) nb = SdfNewBuf(nds, flags, SDF_BUFBYTES, fmt, &hr);
     if (nb) {
         if (SdfCopy(old, nb, SDF_BUFBYTES, &play)) {
@@ -596,6 +608,10 @@ static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c)
         }
         if (!mode) SdfRel(nb), nb = NULL;
     }
+    if (!nb && rev >= 0) {  // (the old buffer is whole: it plays on as it was)
+        ++c->fails;
+        return;
+    }
     if (!nb) {  // a stand-in: silent, its cursor moves at the format's rate, so the game ends the sound as it would
         SdbDesc d;
         memset(&d, 0, sizeof d);
@@ -610,12 +626,18 @@ static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c)
     } else {
         SdfParams(old, nb, flags);
         if (old3d) n3 = Sdf3D(nb, old3d, s, o);
-        if (oldRev) nr = SdfReverb(nb), c->rev += nr != NULL;
+        if (rev < 0 ? oldRev != NULL : rev) nr = SdfReverb(nb), c->rev += nr != NULL;
+        if (rev > 0 && !nr) {  // (the echo was refused: the new buffer would be the old one again: it plays on)
+            SdfRel(n3), SdfRel(nb);
+            ++c->fails;
+            return;
+        }
         if (mode == 1) ++c->copy;
         else ++c->refill;
     }
     // the swap: the game's next call on this slot meets the new buffer
     *(void *volatile *)(s + 4) = nb, *(void *volatile *)(s + 0x38) = n3, *(void *volatile *)(s + 0x3C) = nr;
+    SndKeptMoved(i, old, nb);  // v3.119.0 SND3119: the game's own volume stays known for it
     if (mode == 2) {
         memcpy(s + 0x28, &st.rd, 4), memcpy(s + 0x20, st.qstate, 4);
         s[0x24] = 0;  // the next quarter to refill: 0, as after Play2D
@@ -624,6 +646,48 @@ static void SdfMoveSlot(void *nds, int i, const SdfOwn *o, SdfCount *c)
     SdfPlayAt(nb, mode ? play : 0, o->req >= 0 && o->plays);  // (no request holds it: not played; the game never updates such a slot)
     c->play += o->req >= 0 && o->plays;
     SdfRel(oldRev), SdfRel(old3d), SdfStopRel(old);
+}
+// v3.119.0 SND3119: Room Reverb changed: the effect goes only onto a buffer made for it (DSBCAPS_CTRLFX) that does not play, so each
+// playing sound that has it (or should) gets its buffer again, from the same place on, by the follow's own steps; the game's
+// thread, the frame end. Music, menu sounds and streams never have it. The listener's commit puts the new 3D buffers in place.
+static void *g_sdfRevAsked[60];  // the buffer of a flat sound whose call asked for the echo, made dry by Off: On gives it back while it plays
+static int SdfRevAgain(SdfCount *c)
+{
+    SdfOwn own[60];
+    int i, n = 0;
+    memset(c, 0, sizeof *c);
+    if (!SND_HAVE || !SND_DEV) return 0;
+    SdfOwners(own);
+    for (i = 0; i < 60; ++i) {
+        const BYTE *const s = SDF_SLOT(i);
+        int want, flat = 0;
+        if (!s[0] || own[i].req < 0) continue;
+        {
+            BYTE *const r = SDF_MGR + 0x7DE598 + 0x100 * own[i].req;  // SndReq: +0xF4 the sound's class, +0xF8 "2D with the effect"
+            const int is3d = *(void *volatile *)(s + 0x38) != NULL;
+            if (!is3d && !own[i].music) flat = SndRevFlat(*(const int *)(r + 0xF4), r[0xF8], g_sdfRevAsked[i] == *(void *volatile *)(s + 4));
+            want = SndRevWant(g_sndCpuClass, own[i].music, is3d, flat);
+            if (!is3d && !own[i].music) r[0xF8] = (BYTE)want;  // as SoundPlayRequest sets it: a restart of this sound keeps to it
+        }
+        if (want == (*(void *volatile *)(s + 0x3C) != NULL)) {
+            if (want) SdfRevSetNow(*(void *volatile *)(s + 0x3C)), ++c->rev, ++n;  // v3.119.0 REVSTR: On <-> Strong: its echo's numbers, while it plays
+            continue;
+        }
+        __try {
+            SdfMoveSlot(SND_DEV, i, &own[i], c, want);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ++c->fails;
+        }
+        g_sdfRevAsked[i] = flat && !want ? *(void *volatile *)(s + 4) : NULL;
+        ++n;
+    }
+    if (n && SDF_LISTENER) {
+        __try {
+            ((SdfNone_t)SND_VTC(SDF_LISTENER, 17))(SDF_LISTENER);  // CommitDeferredSettings
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    return n;
 }
 // one stream channel onto the new device (SndVoice::CreateBuffer's format; the copied quarters from its own pcm)
 static void SdfMoveStream(void *nds, int r, SdfCount *c)
@@ -799,7 +863,7 @@ static int SdfMove(const SdvDev *t, int chosen, const char *why, void *nds, void
     for (i = 0; i < 4; ++i) oldBuf[60 + i] = *(void *volatile *)(SDF_CH(i) + 0x1AC0C4);
     for (i = 0; i < 60; ++i) {
         __try {
-            SdfMoveSlot(nds, i, &own[i], &c);
+            SdfMoveSlot(nds, i, &own[i], &c, -1);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             ++c.fails;
         }

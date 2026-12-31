@@ -180,7 +180,7 @@ static const char *const kCamRowDesc[CAMR_N + 1] = {  // v3.55 OL56: the Options
     OLW_CAMERA_CAMERA_MODE_D, OLW_CAMERA_DISTANCE_D, OLW_CAMERA_SIDE_D, OLW_CAMERA_HEIGHT_D, OLW_CAMERA_TILT_DOWN_D,  // v3.64 OL364
     OLW_STEERING_TURN_SPEED_D, OLW_STEERING_TILT_SPEED_D, OLW_STEERING_INVERT_TURN_D, OLW_STEERING_INVERT_TILT_D,
     OLW_STEERING_WALL_ZOOM_D, OLW_STEERING_WALL_MARGIN_D, OLW_CAMERA_FIXED_ANGLES_D,
-    "Back to the Extra Menu." };  // v3.37 CP337: the pause page
+    "Back to the Submenu." };  // v3.37 CP337: the pause page
 // range rows (Playable Eileen's lo / hi / step; 0 = a list row): Left / Right clamp at the ends, Enter steps up and wraps
 static const float kCamLo[CAMR_N] = { 0.0f, 0.0f, 0.0f, 150.0f, 0.0f, 0.02f, 0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 static const float kCamHi[CAMR_N] = { 0.0f, 1000.0f, 0.0f, 400.0f, 40.0f, 0.3f, 0.3f, 0.0f, 0.0f, 0.0f, 200.0f, 0.0f };
@@ -238,7 +238,7 @@ static void CamTexts(void)
         Encode(g_txtCam[CAMT_ROWV0 + v], CAM_TXT, kRowV[v]);
         g_camRowIds[v] = MSG_CAM0 + CAMT_ROWV0 + v;
     }
-    Encode(g_txtCam[CAMT_TITLE], CAM_TXT, "Camera");  // v3.37 CP337: the pause page's header
+    Encode(g_txtCam[CAMT_TITLE], CAM_TXT, "Camera Settings");  // v3.119.0 (was Camera)  // v3.37 CP337: the pause page's header
     for (r = 0; r <= CAMR_N; ++r) {
         Encode(g_txtCam[CAMT_L0 + r], CAM_TXT, kCamRowLabel[r]);
         Encode(g_txtCam[CAMT_D0 + r], CAM_TXT, kCamRowDesc[r]);

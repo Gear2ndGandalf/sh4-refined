@@ -393,7 +393,9 @@ static const unsigned kWtLSupply[WT_N_SUPPLY] = {
 // and their tests compare against those exact lists). Item Types: each of the 13 weapons that are not golf clubs 100 bp (1.00 %), each
 // of the 12 clubs 25 bp (0.25 %), weapons 1600 bp; the other nine WtApportion(8400) of L_items' own nine. Supply Weights: each non-club
 // weapon 417 bp (0.50 % per kill on a 12 % row), each club 42 bp (0.05 % per kill), weapons 5925 bp; the other nine WtApportion(4075) of L_supply's.
-static const unsigned kWtDefItems[WT_N_ITEMS] = {
+// v3.119.0 PRE: until v3.118 these were the defaults. They stay as the meaning of a missing line in a section that is there (WtParse), so an old
+// settings file and an old preset give the numbers they gave; the ten built-in presets are built on them (test\presetgen_test.c).
+static const unsigned kWtBaseItems[WT_N_ITEMS] = {
     1860, 276, 1145, 1859, 1859, 276, 573, 276, 276,  // Drink, Ampoule, Kit, Pistol / Revolver / Silver, Candle, Medallion, Sword
     100, 100, 100, 100, 100, 100, 100, 100,           // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
     25, 25, 25, 25, 25,                               // Driver, 3-Wood, 3 / 4 / 5-Iron
@@ -455,14 +457,33 @@ static const unsigned kWtLEnemy[WT_N_ENEMIES] = {
 };
 // the shipped enemy defaults (Q3, r3): Monsters 6000 (Wheelchair 120 = 2 %; the other nine WtApportion(5880, 1 x 9)),
 // Ghosts 4000 (each story entry 80 = 2 % of 4000; each victim 600)
-static const unsigned kWtDefEnemies[WT_N_ENEMIES] = {
+static const unsigned kWtBaseEnemies[WT_N_ENEMIES] = {  // v3.119.0 PRE: the defaults until v3.118 (as kWtBaseItems)
     654, 654, 654, 653, 653, 653, 653, 653, 120, 653,
     600, 600, 600, 600, 600, 600,
     80, 80, 80, 80, 80,
 };
+// v3.119.0 PRE: the defaults: the user's own preset ("My Preset 1", 2026-12). A file without the section reads as these, and Reset This Page gives them.
+// Supply Weights and [DropTable] are the same in it as before (kWtDefSupply; droptable_sim.h kDtDefCell holds its drop chances).
+static const unsigned kWtDefItems[WT_N_ITEMS] = {
+    1780, 157, 578, 1777, 578, 157, 317, 157, 50,  // Drink, Ampoule, Kit, Pistol / Revolver / Silver, Candle, Medallion, Sword
+    578, 578, 157, 578, 157, 157, 157, 157,  // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
+    417, 25, 25, 25, 50,  // Driver, 3-Wood, 3 / 4 / 5-Iron
+    50, 25, 25, 50, 25, 25, 50,  // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
+    261, 157, 200, 260, 260,  // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+    400, 100, 200, 200, 200,  // Eileen's Bag, Submachine Gun, Nightstick, Riding Crop, Chain (on top)
+};
+static const unsigned kWtDefEnemies[WT_N_ENEMIES] = {
+    315, 992, 790, 1248, 834, 1246, 832, 206, 120, 413,  // Hummer .. Whitestool
+    413, 413, 413, 413, 413, 413,  // the six victims
+    108, 107, 106, 106, 99,  // the story ghosts
+};
 static const unsigned *WtDefaults(int list)
 {
     return list == WT_ITEMS ? kWtDefItems : list == WT_ENEMIES ? kWtDefEnemies : list == WT_SUPPLY ? kWtDefSupply : NULL;  // v3.79 R7: new weapon defaults
+}
+static const unsigned *WtBase(int list)  // v3.119.0 PRE: what a missing key of a section that is there means
+{
+    return list == WT_ITEMS ? kWtBaseItems : list == WT_ENEMIES ? kWtBaseEnemies : WtDefaults(list);
 }
 
 // ---------------------------------------------------------------- hashes (RzHash4's mixing and salt, rando_sim.h:150)
@@ -1038,7 +1059,7 @@ static const char *WtSectFind(const char *sect, unsigned len, const char *key)
 static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtParseInfo *info)
 {
     unsigned long long r[WT_N_MAX], pend[5];
-    const unsigned *def = WtDefaults(list);
+    const unsigned *def = WtDefaults(list), *base = WtBase(list);  // v3.119.0 PRE: no key at all = the defaults; some keys = the others as they always were
     const int n = WtListN(list);
     int i, k, anyKey = 0, havePend[5] = { 0, 0, 0, 0, 0 };
     unsigned long long sum = 0;
@@ -1051,7 +1072,7 @@ static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtPars
         const char *v = WtSectFind(sect, len, WtKey(list, i));
         unsigned long long x;
         int rc;
-        r[i] = def[i];
+        r[i] = base[i];
         if (!v) continue;
         info->present |= WT_BIT(i);
         anyKey = 1;
@@ -1107,7 +1128,7 @@ static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtPars
         } else if (hers ? sum : anyKey && h) {
             if (!WtApportion64(WT_TOTAL, r, WT_N_HENRY, s)) memset(s, 0, sizeof(unsigned) * WT_N_HENRY);
             for (i = WT_N_HENRY; i < n; ++i) {  // no key of hers = her defaults; else the same scale as Henry's
-                const unsigned long long x = !hers ? def[i] : !r[i] ? 0 : h ? (r[i] * WT_TOTAL + h / 2) / h : r[i];
+                const unsigned long long x = !hers ? base[i] : !r[i] ? 0 : h ? (r[i] * WT_TOTAL + h / 2) / h : r[i];
                 s[i] = (unsigned)(x > WT_TOTAL ? WT_TOTAL : hers && r[i] && !x ? 1 : x);
             }
         } else {

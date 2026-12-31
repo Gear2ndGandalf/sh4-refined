@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.118.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.119.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,9 +53,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.118.0** adds "Paint this" to the editor in the game. New, not yet tested in game.
-- Point at a wall or a thing and press P: SH4 Texture Studio goes to that place.
-- It needs the next version of SH4 Texture Studio; until then the line in the panel is grey.
+**v3.119.0** is about sound, the Chances pages and the pause menu. New, not yet tested in game.
+- Room Reverb has a new choice: Strong.
+- Night Mode really evens out loud and quiet now, and every sound setting is heard at once.
+- Chances pages: change one number at a time, then Apply.
+- Pause menu: Quick Save and Quick Load are one step away; the Extra Menu is now the Submenu.
+- Floating menu: Med Kits per Find.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

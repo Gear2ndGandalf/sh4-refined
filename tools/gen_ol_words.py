@@ -74,7 +74,7 @@ EXTRA = [
     ('OLW_COMBO_GRAIN', 'D', 'Grain on or off. Enter: the Effects page.'),
     ('OLW_COMBO_SHADOWS', 'D', 'Real-time shadows on or off. Enter: edge, darkness.'),
     ('OLW_SND_ENTER', 'S', ' Enter: the Sound page.'),
-    ('OLW_CAM_SETTINGS', 'S', ' Settings: pause > Extra Menu > Camera.'),
+    ('OLW_CAM_SETTINGS', 'S', ' Settings: pause > Submenu > Camera Settings.'),
     # state lines (one line each)
     ('OLW_NA_GAME', 'D', 'Not available in this game. See SH4Refined.log.'),  # v3.57 OLP1
     ('OLW_NA_SESSION', 'D', 'Not available this session. See SH4Refined.log.'),  # v3.57 OLP1
@@ -269,18 +269,19 @@ EXTRA3106 = [
     ('OLW_MFM_PRESET_D', 'D', 'Randomizer settings in one. Load Preset uses it.'),  # v3.107.0 MENU
     ('OLW_MFM_LOADS', 'D', 'Loads %.50s.'), ('OLW_MFM_BAD_FILE', 'D', "This file can't be read. See the log."),
     ('OLW_CHP_RATE_OFF', 'D', 'Drop Rate is Off.'), ('OLW_CHP_NEVER_DIES', 'D', 'Never dies.'),
-    ('OLW_CHP_ALONE', 'D', 'Nothing else has a chance: raise another first.'),
     ('OLW_CHP_OWNED_W', 'D', "You own it: it won't appear."),
-    ('OLW_CHP_LEAVES_A', 'D', 'How often a %s leaves it.'), ('OLW_CHP_LEAVES', 'D', 'How often %s leaves it.'),
-    ('OLW_CHP_LEAVES_ALL', 'D', 'The average of all enemies that can die.'),
-    ('OLW_CHP_HAND', 'D', '* = set by hand. Reset This Item clears it.'),
-    ('OLW_CHP_TAKEN', 'D', '%s taken from nothing. The others stay.'), ('OLW_CHP_GIVEN', 'D', '%s goes back to nothing. The others stay.'),
-    ('OLW_CHP_USED_UP', 'D', 'Nothing is used up: the others shrink evenly.'),
-    ('OLW_CHP_FACTOR', 'D', 'Every enemy changed by the same factor.'),
+    # v3.119.0 APPLY: the sum of a page, a step past 100 %, the row Apply, the way out while something is not applied
+    ('OLW_CHP_TOTAL_ALL', 'D', 'Total %s. Lower one to raise another.'), ('OLW_CHP_TOTAL_NEW', 'D', 'Total %s. Not applied yet: Apply uses it.'),
+    ('OLW_CHP_TOTAL_KILL', 'D', 'Total %s: the other kills leave nothing.'), ('OLW_CHP_TOTAL_AVG', 'D', 'Total %s on average over the enemies.'),
+    ('OLW_CHP_FULL', 'D', '100 % is the most. Lower another one first.'),
+    ('OLW_CHP_OVER', 'D', 'Over 100 % in total: lower another item first.'), ('OLW_CHP_OVER_ENEMY', 'D', '%s would pass 100 %%: lower another item.'),
+    ('OLW_CHP_SAME', 'D', 'Nothing to apply: no number was changed.'), ('OLW_CHP_ZERO', 'D', 'All of them are at 0: raise one first.'),
+    ('OLW_CHP_APPLY_SHARE', 'D', 'Total %s. The missing %s is shared out.'), ('OLW_CHP_APPLY_FULL', 'D', 'Uses these numbers. Back throws them away.'),
+    ('OLW_CHP_APPLIED', 'D', 'Applied.'), ('OLW_CHP_APPLIED_REST', 'D', 'Applied. %s was shared out among the others.'),
+    ('OLW_CHP_BACK_NEW', 'D', 'Not applied: leaving keeps the old numbers.'),
+    ('OLW_CHP_HAND', 'D', '* = set by hand. Reset This Item undoes it.'),
     ('OLW_CHP_TOP_RATE', 'D', '%s is the most at Drop Rate %s.'), ('OLW_CHP_TOP', 'D', 'It cannot go higher.'),
-    ('OLW_CHP_SHARE_TOP', 'D', 'The most there is: the others keep a little.'),
-    ('OLW_CHP_REST_ITEMS', 'D', 'The other %d items share the rest: %s.'), ('OLW_CHP_REST_ENEMIES', 'D', 'The other %d enemies share the rest: %s.'),
-    ('OLW_CHP_HERS', 'D', 'It comes on top: the other items stay.'),
+    ('OLW_CHP_HERS', 'D', 'It comes on top: the other items stay.'), ('OLW_CHP_HERS_NEW', 'D', 'It comes on top. Not applied yet.'),
     ('OLW_CHP_KEEP_1', 'D', '1 enemy keeps the chance you set.'), ('OLW_CHP_KEEP_N', 'D', '%d enemies keep the chance you set.'),
     ('OLW_CHP_CLASS_OVER', 'D', 'No room: an enemy would pass 100 %.'),
     ('OLW_CHP_NO_RESET', 'D', 'Already at its default.'),

@@ -1,13 +1,18 @@
-// menucheat_b_sim.h: v3.91 CHB: the pure rules of menucheat_b.inc (Safe Room 302, Drinks / Ampoules per Find, Hide HUD,
+// menucheat_b_sim.h: v3.91 CHB: the pure rules of menucheat_b.inc (Safe Room 302, Drinks / Ampoules / Med Kits per Find, Hide HUD,
 // Random Music, Choose Ending, Unlock Extras, Copy My Save). Random Sounds: sndrand_sim.h.
 #ifndef MENUCHEAT_B_SIM_H
 #define MENUCHEAT_B_SIM_H
 
-enum { MCB_SAFE302, MCB_DRINKS, MCB_AMPOULES, MCB_HIDEHUD, MCB_MUSIC, MCB_ENDING, MCB_SOUNDS, MCB_N };  // McbGet / McbSet / McbWhy
+enum { MCB_SAFE302, MCB_DRINKS, MCB_AMPOULES, MCB_HIDEHUD, MCB_MUSIC, MCB_ENDING, MCB_SOUNDS, MCB_MEDKITS, MCB_N };  // v3.119.0: + MCB_MEDKITS  // McbGet / McbSet / McbWhy
 enum { MCBQ_NONE, MCBQ_UNLOCK, MCBQ_COPY };                                                  // McbActWhy / McbActAsk / McbAct
 enum { MCBE_PLAYED, MCBE_ESCAPE, MCBE_MOTHER, MCBE_DEATH, MCBE_SACRAMENTS, MCBE_N };         // Choose Ending's words
 #define MCB_SAVE_SIZE 694288
 #define MCB_COPIES_MAX 10
+
+// v3.119.0: the three "per Find" rows: which find (0 drinks, 1 ampoules, 2 med kits; -1 = another row) and its item in the game
+#define MCB_FINDS 3
+static const unsigned char kMcbFindRow[MCB_FINDS] = { MCB_DRINKS, MCB_AMPOULES, MCB_MEDKITS }, kMcbFindItem[MCB_FINDS] = { 0x09, 0x0A, 0x0B };
+static int McbFindOf(int row) { int i; for (i = 0; i < MCB_FINDS; ++i) if (kMcbFindRow[i] == row) return i; return -1; }
 
 // Choose Ending: what the game's two questions answer. which 0 = "Eileen has reached Walter" (0x44C6A0),
 // 1 = "enough hauntings cleared" (0x547380)

@@ -9,8 +9,9 @@
 
 typedef struct { const char *key; int lo, hi, def; } McbSpec;  // ini section [Menu], cheats as the others (Keep Cheats)
 static const McbSpec kMcbSpec[MCB_N] = { { "SafeRoom302", 0, 1, 0 }, { "DrinksPerFind", 1, 99, 1 }, { "AmpoulesPerFind", 1, 99, 1 },
-    { "HideHud", 0, 1, 0 }, { "RandomMusic", 0, 1, 0 }, { "ChooseEnding", 0, MCBE_N - 1, 0 }, { "RandomSounds", 0, SNR_N - 1, 0 } };
-static int g_mcbV[MCB_N] = { 0, 1, 1, 0, 0, 0, 0 };
+    { "HideHud", 0, 1, 0 }, { "RandomMusic", 0, 1, 0 }, { "ChooseEnding", 0, MCBE_N - 1, 0 }, { "RandomSounds", 0, SNR_N - 1, 0 },
+    { "MedKitsPerFind", 1, 99, 1 } };  // v3.119.0
+static int g_mcbV[MCB_N] = { 0, 1, 1, 0, 0, 0, 0, 1 };
 static unsigned char g_mcbPend[MCB_N];  // read from the ini, not applied yet (the first play tick does)
 static int g_mcbFault, g_mcbAnyPend, g_mcbHold;
 static LONG g_mcbLog, g_mcbWhyLog;
@@ -21,7 +22,12 @@ static int g_mcbDealt;
 static int g_mcbMusicAsk;        // v3.106.0 SFX: the music of this world is to change (the next play tick does it)
 static unsigned g_mcbMusicSeed;  // the seed of the deal in the table
 static McPatch g_mcbLoadCall[1] = { { 0x41234A, 5, { 0xE8, 0x81, 0xF1, 0xFF, 0xFF }, { 0 } } };  // SoundSetStage's call of 0x4114D0
-static McPatch g_mcbData[2] = { { 0x5BF17C, 4, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } }, { 0x5BF180, 4, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } } };
+// the game's table of what one find gives (0x5BF158: four levels of difficulty an item, 0x4F5530 reads it). v3.119.0: the Portable Medical Kit (0x0B) has its
+// row there too, but 0x4F5530 stops at the item before it (cmp ecx, 0Bh; jge = "one"): that number goes to 0Ch with the row, and back with it
+static McPatch g_mcbDrinks[1] = { { 0x5BF17C, 4, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } } }, g_mcbAmpoules[1] = { { 0x5BF180, 4, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } } },
+               g_mcbMedKits[2] = { { 0x5BF184, 4, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } }, { 0x4F5551, 3, { 0x83, 0xF9, 0x0B }, { 0x83, 0xF9, 0x0C } } };
+static const struct { McPatch *p; int n; const char *name; } kMcbFind[MCB_FINDS] = { { g_mcbDrinks, 1, "Drinks per Find" },
+    { g_mcbAmpoules, 1, "Ampoules per Find" }, { g_mcbMedKits, 2, "Med Kits per Find" } };
 static McPatch g_mcbAsk[2] = { { 0x44C6A0, 5, { 0xE8, 0xCB, 0x14, 0x00, 0x00 }, { 0 } }, { 0x547380, 5, { 0xE8, 0x7B, 0xFF, 0xFF, 0xFF }, { 0 } } };
 
 static int McbWr(unsigned long va, const unsigned char *b, int n)  // Poke once per site (it lists it for other tools), then quietly
@@ -141,11 +147,11 @@ static void McbMusicNow(void)
     ((void(__cdecl *)(int, int, int, float))0x56D5A0)(want, 2, 0, 127.0f);
     LogV("menu: Random Music: world %d plays %d from now on (seq%d.pac)", stage, want, MC_I(0xECB174));
 }
-static int McbData(int i, int v)  // i: 0 drinks, 1 ampoules
+static int McbData(int i, int v)  // i: kMcbFindRow's
 {
-    unsigned char on[1][8];
+    unsigned char on[2][8] = { { 0 }, { 0x83, 0xF9, 0x0C } };
     memset(on[0], v, 4);
-    return McbBytes(&g_mcbData[i], 1, v > 1 ? on : NULL, i ? "Ampoules per Find" : "Drinks per Find");
+    return McbBytes(kMcbFind[i].p, kMcbFind[i].n, v > 1 ? on : NULL, kMcbFind[i].name);
 }
 static int McbEnding(int v)
 {
@@ -156,14 +162,18 @@ static int McbEnding(int v)
 // the give list gives exactly one: the game's own byte for the length of the call (McRun), and counts 1 for the belt's room
 static void McbUnitHold(int hold)
 {
+    int i;
     g_mcbHold = hold;
     if (g_mcbFault) return;
-    if (g_mcbV[MCB_DRINKS] > 1) McbData(0, hold ? 1 : g_mcbV[MCB_DRINKS]);
-    if (g_mcbV[MCB_AMPOULES] > 1) McbData(1, hold ? 1 : g_mcbV[MCB_AMPOULES]);
+    for (i = 0; i < MCB_FINDS; ++i)
+        if (g_mcbV[kMcbFindRow[i]] > 1) McbData(i, hold ? 1 : g_mcbV[kMcbFindRow[i]]);
 }
 static int McbGiveUnit(int id, int unit)
 {
-    return (id == 0x09 && g_mcbV[MCB_DRINKS] > 1) || (id == 0x0A && g_mcbV[MCB_AMPOULES] > 1) ? 1 : unit;
+    int i;
+    for (i = 0; i < MCB_FINDS; ++i)
+        if (id == kMcbFindItem[i] && g_mcbV[kMcbFindRow[i]] > 1) return 1;
+    return unit;
 }
 
 #include "sndrand.inc"  // v3.106.0 SFX: Random Sounds
@@ -174,9 +184,9 @@ static const char *McbWhy(int id)
     if (g_mcbFault) return kMcFault;
     switch (id) {
     case MCB_SAFE302: return g_pcOn[PC_PACT] ? NULL : kMcOther;
-    case MCB_DRINKS: case MCB_AMPOULES:
+    case MCB_DRINKS: case MCB_AMPOULES: case MCB_MEDKITS:
         if (!g_invGuardOk) return kMcbGuards;  // a saved stack above 10 needs the thief's guard
-        return McPatchState(&g_mcbData[id - MCB_DRINKS], 1, McRd) == MCP_FOREIGN ? kMcOther : NULL;
+        return McPatchState(kMcbFind[McbFindOf(id)].p, kMcbFind[McbFindOf(id)].n, McRd) == MCP_FOREIGN ? kMcOther : NULL;
     case MCB_HIDEHUD: return g_spInstalled ? NULL : kMcOther;
     case MCB_MUSIC: return McbMusicState() == 2 || McPatchState(g_mcbLoadCall, 1, McRd) == MCP_FOREIGN ? kMcOther : NULL;
     case MCB_SOUNDS: return SnrState() == 2 ? kMcOther : NULL;  // v3.106.0 SFX
@@ -190,7 +200,7 @@ static int McbApply(int id, int v)  // 1 = in force
     if (on && McbWhy(id)) return 0;
     switch (id) {
     case MCB_SAFE302: InterlockedExchange(&g_mcbSafe302, v); return 1;
-    case MCB_DRINKS: case MCB_AMPOULES: return McbData(id - MCB_DRINKS, v);
+    case MCB_DRINKS: case MCB_AMPOULES: case MCB_MEDKITS: return McbData(McbFindOf(id), v);
     case MCB_HIDEHUD: InterlockedExchange(&g_mcbHideHud, v); return 1;
     case MCB_MUSIC: return on && !g_rzSeed ? 1 : McbMusic(on);  // (no seed yet: McbTick deals it)
     case MCB_SOUNDS: return on && !g_rzSeed ? 1 : SnrSet(v);  // v3.106.0 SFX
@@ -202,11 +212,11 @@ static void McbStock(void)  // every byte and switch back to the game's own, eac
 {
     int i;
     g_mcbSafe302 = 0, g_mcbHideHud = 0;
-    for (i = 0; i < 5; ++i) {
+    for (i = 0; i < MCB_FINDS + 3; ++i) {
         __try {
-            if (i < 2) McbData(i, 1);
-            else if (i == 2) McbMusic(0);
-            else if (i == 3) McbEnding(0);
+            if (i < MCB_FINDS) McbData(i, 1);
+            else if (i == MCB_FINDS) McbMusic(0);
+            else if (i == MCB_FINDS + 1) McbEnding(0);
             else SnrSet(0);  // v3.106.0 SFX
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
@@ -218,7 +228,7 @@ static void McbFaulted(const char *where)
     if (g_mcbFault) return;
     g_mcbFault = 1;
     McbStock();
-    Log("menu: %s faulted: Safe Room 302, Drinks / Ampoules per Find, Hide HUD, Random Music, Random Sounds and Choose Ending are off for this session", where);
+    Log("menu: %s faulted: Safe Room 302, Drinks / Ampoules / Med Kits per Find, Hide HUD, Random Music, Random Sounds and Choose Ending are off for this session", where);
 }
 static float McbGet(int id) { return id >= 0 && id < MCB_N ? (float)g_mcbV[id] : 0.0f; }
 static void McbSet(int id, float f, int save)
@@ -420,10 +430,12 @@ static void McbLoad(void)
 }
 static void McbInstall(void)  // Init: nothing is written; the sites are only looked at
 {
-    if (McPatchState(&g_mcbData[0], 1, McRd) != MCP_STOCK || McPatchState(&g_mcbData[1], 1, McRd) != MCP_STOCK ||
+    int i, ok = 1;
+    for (i = 0; i < MCB_FINDS; ++i) ok &= McPatchState(kMcbFind[i].p, kMcbFind[i].n, McRd) == MCP_STOCK;
+    if (!ok ||
         McPatchState(g_mcbAsk, 2, McRd) != MCP_STOCK || McbMusicState() != 0 ||
         McPatchState(g_mcbLoadCall, 1, McRd) != MCP_STOCK)
-        Log("menu: one of 005BF17C, 005BF180, 0044C6A0, 00547380, 0069CC28, 0041234A holds other bytes (another mod?): that row is grey");
+        Log("menu: one of 005BF17C, 005BF180, 005BF184, 004F5551, 0044C6A0, 00547380, 0069CC28, 0041234A holds other bytes (another mod?): that row is grey");
 }
 static void McbTickC(void)
 {
@@ -443,8 +455,8 @@ static void McbTickC(void)
     if (g_mcbV[MCB_MUSIC] && g_rzSeed && (!g_mcbDealt || g_mcbMusicSeed != (unsigned)g_rzSeed) && !McbMusic(1)) g_mcbV[MCB_MUSIC] = 0;  // a new seed: a new deal
     if (g_mcbV[MCB_SOUNDS] && g_rzSeed && g_snrSeed != (unsigned)g_rzSeed && !SnrSet(g_mcbV[MCB_SOUNDS])) g_mcbV[MCB_SOUNDS] = 0;  // v3.106.0 SFX
     if (g_mcbMusicAsk) McbMusicNow();
-    for (i = 0; i < 2 && !g_mcbHold; ++i)  // (a hold that a fault of the give cut short)
-        if (g_mcbV[MCB_DRINKS + i] > 1 && McPatchState(&g_mcbData[i], 1, McRd) == MCP_STOCK) McbData(i, g_mcbV[MCB_DRINKS + i]);
+    for (i = 0; i < MCB_FINDS && !g_mcbHold; ++i)  // (a hold that a fault of the give cut short)
+        if (g_mcbV[kMcbFindRow[i]] > 1 && McPatchState(kMcbFind[i].p, kMcbFind[i].n, McRd) == MCP_STOCK) McbData(i, g_mcbV[kMcbFindRow[i]]);
     g_mcbHold = 0;
 }
 static void McbTick(void)

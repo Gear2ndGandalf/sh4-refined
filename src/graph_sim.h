@@ -78,7 +78,7 @@ typedef struct {
 } GrOut;
 
 // ---------------------------------------------------------------- colours (0xAARRGGBB)
-#define GR_PANEL  0xD0101018u        // the panel (the only alpha under 255)
+#define GR_PANEL  0xE0101018u        // the panel (the only alpha under 255): the Chances pages' window and table; v3.119.0: 88 % (was 82 %)
 #define GR_TRACK  0xFF1C1C26u        // an empty tile / the bar floor
 #define GR_REST   0xFF4A4A58u        // the "no drop" part
 #define GR_TEXT   0xFFE8E4DCu

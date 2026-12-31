@@ -520,7 +520,7 @@ WORD_SUBTITLES =
 INTERFACE_SUBTITLES_D = 
 # 2 places, first Interface / Pause Menu (label, best up to 18): Pause Menu
 WORD_PAUSE_MENU = 
-# Interface / Pause Menu (line, best up to 52): The pause Extra Menu's entries, and save banks.
+# Interface / Pause Menu (line, best up to 52): The pause menu's rows, and save banks.
 INTERFACE_PAUSE_MENU_D = 
 # Interface > Subtitles / Subtitles (line, best up to 52): Subtitles on or off.
 SUBTITLES_SUBTITLES_D = 
@@ -658,13 +658,13 @@ SUBTITLES_VANISH_VD_PAPER_PEEL =
 WORD_STORAGE_CHEST = 
 # Interface > Pause Menu / Storage Chest (line, best up to 52): The item box, from the pause.
 PAUSE_STORAGE_CHEST_D = 
-# 7 places, first Interface > Pause Menu / Storage Chest (value, best up to 13): Hidden
+# 7 places, first Interface > Pause Menu / Save Game (value, best up to 13): Hidden
 WORD_HIDDEN = 
-# 6 places, first Interface > Pause Menu / Storage Chest / Hidden (line, best up to 52): Hidden: not in the pause Extra Menu.
+# 4 places, first Interface > Pause Menu / Save Game / Hidden (line, best up to 52): Hidden: not in the pause Submenu.
 WORD_HIDDEN_NOT_IN_THE_PAUSE_EXTRA_MENU = 
-# 7 places, first Interface > Pause Menu / Storage Chest (value, best up to 13): Shown
+# 7 places, first Interface > Pause Menu / Save Game (value, best up to 13): Shown
 WORD_SHOWN = 
-# 6 places, first Interface > Pause Menu / Storage Chest / Shown (line, best up to 52): Shown: in the pause Extra Menu.
+# 4 places, first Interface > Pause Menu / Save Game / Shown (line, best up to 52): Shown: in the pause Submenu.
 WORD_SHOWN_IN_THE_PAUSE_EXTRA_MENU = 
 # Interface > Pause Menu / Save Game (label, best up to 18): Save Game
 WORD_SAVE_GAME = 
@@ -740,7 +740,7 @@ SOUND_ROOM_REVERB_L =
 SOUND_ROOM_REVERB_D = 
 # Sound / Room Reverb / Off (line, best up to 52): Off: dry sound, as in the PC port.
 SOUND_ROOM_REVERB_VD_OFF = 
-# Sound / Room Reverb / On (line, best up to 52): On: each area's own echo.
+# Sound / Room Reverb / On (line, best up to 52): On: each area's own echo; not for menus and music.
 SOUND_ROOM_REVERB_VD_ON = 
 # Sound / Night Mode (label, best up to 18): Night Mode
 SOUND_NIGHT_MODE_L = 
@@ -1577,7 +1577,7 @@ POWERS_DEATH_PRESENCE_D =
 POWERS_DEATH_PRESENCE_V_WEAK = 
 # Gameplay > Powers / Death Presence / Weak (line, best up to 52): Weak: a small fog that drains slowly.
 POWERS_DEATH_PRESENCE_VD_WEAK = 
-# Gameplay > Powers / Death Presence (value, best up to 13): Strong
+# 2 places, first Sound / Room Reverb (value, best up to 13): Strong
 POWERS_DEATH_PRESENCE_V_STRONG = 
 # Gameplay > Powers / Death Presence / Strong (line, best up to 52): Strong: a wide fog that drains fast.
 POWERS_DEATH_PRESENCE_VD_STRONG = 
@@ -1887,7 +1887,7 @@ CHANCES_PRESET_VD_GENEROUS =
 CHANCES_PRESET_V_CASUAL = 
 # Randomizer > Chances / Preset / Casual (line, best up to 52): Casual: 1 in 4 drops; monsters follow, but give up.
 CHANCES_PRESET_VD_CASUAL = 
-# Randomizer > Chances / Preset / Classic (line, best up to 52): Classic: SH4 Refined's defaults, as shipped.
+# Randomizer > Chances / Preset / Classic (line, best up to 52): Classic: the numbers from before v3.119.0.
 CHANCES_PRESET_VD_CLASSIC = 
 # Randomizer > Chances / Preset (value, best up to 13): Scarce
 CHANCES_PRESET_V_SCARCE = 
@@ -2019,7 +2019,7 @@ COMBO_GRAIN =
 COMBO_SHADOWS = 
 # Options, several pages (added sentence, best up to 52): Enter: the Sound page.
 SND_ENTER = 
-# Options, several pages (added sentence, best up to 52): Settings: pause > Extra Menu > Camera.
+# Options, several pages (added sentence, best up to 52): Settings: pause > Submenu > Camera Settings.
 CAM_SETTINGS = 
 # Options, several pages (line, best up to 52): Not available in this game. See SH4Refined.log.
 NA_GAME = 
@@ -2280,15 +2280,13 @@ HUDCOLOURS_BELT_GREY =
 WORD_NO_QUICK_SAVE = 
 # Pause menu (notice, best up to 52): Quick load not possible here
 WORD_QUICK_LOAD_NOT_POSSIBLE_HERE = 
-# Pause menu (value, best up to 13): Extra Menu
-TEXT_EXTRA_MENU = 
 # Pause menu (value, best up to 13): Floating Menu
 TEXT_FLOATING_MENU = 
 # Pause menu (value, best up to 15): Playable Eileen
 TEXT_PLAYABLE_EILEEN = 
-# Pause menu (value, best up to 13): Dress
+# Playable Eileen, Her Look / Outfit (value, best up to 13): Dress
 TEXT_DRESS = 
-# Pause menu (value, best up to 13): Nurse
+# Playable Eileen, Her Look / Outfit (value, best up to 13): Nurse
 TEXT_NURSE = 
 # Pause menu (notice, best up to 52): Left / Right change it, saved at once.
 TEXT_LEFT_RIGHT_CHANGE_IT_SAVED_AT_ONCE = 
@@ -2553,8 +2551,6 @@ TEXT_SPIRAL_STAIRS =
 # Options (notice, best up to 52): Place %d is empty.
 #   the marks: a number
 TEXT_PLACE_IS_EMPTY = 
-# Camera (notice, best up to 52): Back to the Extra Menu.
-TEXT_BACK_TO_THE_EXTRA_MENU = 
 # Camera (value, best up to 13): Left 125
 TEXT_LEFT_125 = 
 # Camera (value, best up to 13): Left 100
@@ -2728,10 +2724,6 @@ TEXT_SEED =
 # Options (notice, best up to 52): x1: 15 %% health a minute, after %d seconds unhurt.
 #   the marks: a number; %% is drawn as one %
 TEXT_X1_15_HEALTH_A_MINUTE_AFTER_SECONDS_UNHURT = 
-# Options (notice, best up to 69): Game: each room's own cameras. Settings: pause > Extra Menu > Camera.
-TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_EXTR = 
-# Options (notice, best up to 82): Shoulder: over your shoulder; you steer it. Settings: pause > Extra Menu > Camera.
-TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING = 
 # Options (value, best up to 13): Display %d
 #   the marks: a number
 TEXT_DISPLAY = 
@@ -2954,14 +2946,6 @@ TEXT_SKIP_SCENES_ALSO_SKIPS_MOVIES_AND_ENDINGS =
 TEXT_SKIP_PEEPHOLES = 
 # Gameplay > Player / Skip Peepholes (line, best up to 52): Skip Scenes also skips the peephole views.
 TEXT_SKIP_SCENES_ALSO_SKIPS_THE_PEEPHOLE_VIEWS = 
-# Playable Eileen, In Scenes / Mute Henry (label, best up to 18): Mute Henry
-TEXT_MUTE_HENRY = 
-# Playable Eileen, In Scenes / Mute Henry (line, best up to 52): Lowers scene sound while Henry speaks.
-TEXT_LOWERS_SCENE_SOUND_WHILE_HENRY_SPEAKS = 
-# Playable Eileen, In Scenes / Henry Line Volume (label, best up to 18): Henry Line Volume
-TEXT_HENRY_LINE_VOLUME = 
-# Playable Eileen, In Scenes / Henry Line Volume (line, best up to 52): Scene sound while he speaks. 0 is silent.
-TEXT_SCENE_SOUND_WHILE_HE_SPEAKS_0_IS_SILENT = 
 # Room 302 > Eileen's Body / Arm Reach (label, best up to 18): Arm Reach
 TEXT_ARM_REACH = 
 # Room 302 > Eileen's Body / Arm Reach (line, best up to 52): Her hand reaches for what you use.
@@ -2988,8 +2972,6 @@ TEXT_THE_RING_THAT_FILLS_AS_A_SWING_CHARGES =
 TEXT_NEEDS_EILEEN_AT_YOUR_SIDE = 
 # Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Skip Scenes On
 TEXT_NEEDS_SKIP_SCENES_ON = 
-# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Mute Henry On
-TEXT_NEEDS_MUTE_HENRY_ON = 
 # Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Reading the file
 TEXT_READING_THE_FILE = 
 # Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): At the next door or load
@@ -3231,7 +3213,7 @@ WORD_WORLD_ITEMS =
 DROPS_ENEMY_V_ALL_ENEMIES = 
 # 2 places, first Chances > Item Drops / Reset This Item (label, best up to 18): Reset This Item
 WORD_RESET_THIS_ITEM = 
-# Chances > Item Drops / Reset This Item (line, best up to 52): Its default rarity, its hand-set chances cleared.
+# Chances > Item Drops / Reset This Item (line, best up to 52): Its default rarity and chances.
 DROPS_RESET_THIS_ITEM_D = 
 # Chances > Item Drops / Reset This Page (line, best up to 52): Every item and enemy back to default. Asks first.
 DROPS_RESET_THIS_PAGE_D = 
@@ -3247,41 +3229,13 @@ ENEMYSPAWNS_CHANCE_D =
 ENEMYSPAWNS_RESET_THIS_PAGE_D = 
 # Options, several pages (line, best up to 52): Drop Rate is Off.
 CHP_RATE_OFF = 
-# Options, several pages (line, best up to 52): Nothing else has a chance: raise another first.
-CHP_ALONE = 
-# Options, several pages (line, best up to 52): How often a %s leaves it.
-#   the marks: the enemy (a menu word)
-CHP_LEAVES_A = 
-# Options, several pages (line, best up to 52): How often %s leaves it.
-#   the marks: the enemy (a menu word)
-CHP_LEAVES = 
-# Options, several pages (line, best up to 52): The average of all enemies that can die.
-CHP_LEAVES_ALL = 
-# Options, several pages (line, best up to 52): * = set by hand. Reset This Item clears it.
+# Options, several pages (line, best up to 52): * = set by hand. Reset This Item undoes it.
 CHP_HAND = 
-# Options, several pages (line, best up to 52): %s taken from nothing. The others stay.
-#   the marks: a percentage
-CHP_TAKEN = 
-# Options, several pages (line, best up to 52): %s goes back to nothing. The others stay.
-#   the marks: a percentage
-CHP_GIVEN = 
-# Options, several pages (line, best up to 52): Nothing is used up: the others shrink evenly.
-CHP_USED_UP = 
-# Options, several pages (line, best up to 52): Every enemy changed by the same factor.
-CHP_FACTOR = 
 # Options, several pages (line, best up to 52): %s is the most at Drop Rate %s.
 #   the marks: 1 a percentage, 2 the drop rate
 CHP_TOP_RATE = 
 # Options, several pages (line, best up to 52): It cannot go higher.
 CHP_TOP = 
-# Options, several pages (line, best up to 52): The most there is: the others keep a little.
-CHP_SHARE_TOP = 
-# Options, several pages (line, best up to 52): The other %d items share the rest: %s.
-#   the marks: 1 a number, 2 a percentage
-CHP_REST_ITEMS = 
-# Options, several pages (line, best up to 52): The other %d enemies share the rest: %s.
-#   the marks: 1 a number, 2 a percentage
-CHP_REST_ENEMIES = 
 # Options, several pages (line, best up to 52): It comes on top: the other items stay.
 CHP_HERS = 
 # Options, several pages (line, best up to 52): 1 enemy keeps the chance you set.
@@ -3938,6 +3892,63 @@ TEXT_OPEN_SH4_TEXTURE_STUDIO_IT_GOES_TO_THIS_PLACE =
 TEXT_THIS_PLACE_COULD_NOT_BE_HANDED_OVER = 
 # Editor in the game (notice, best up to 169): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   P: paint this   B: light   H: back to the start   Enter: more   Esc: leave
 TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_3 = 
+# 3 places, first Chances > Item Drops / Apply (label, best up to 18): Apply
+WORD_APPLY = 
+# 3 places, first Chances > Item Drops / Apply (line, best up to 52): Uses the numbers you set here.
+WORD_USES_THE_NUMBERS_YOU_SET_HERE = 
+# Options, several pages (line, best up to 52): Total %s. Lower one to raise another.
+#   the marks: what all of them add up to, "100.00 %"
+CHP_TOTAL_ALL = 
+# Options, several pages (line, best up to 52): Total %s. Not applied yet: Apply uses it.
+#   the marks: what all of them add up to, "94.00 %"
+CHP_TOTAL_NEW = 
+# Options, several pages (line, best up to 52): Total %s: the other kills leave nothing.
+#   the marks: what the enemy leaves altogether, "49.84 %"
+CHP_TOTAL_KILL = 
+# Options, several pages (line, best up to 52): Total %s on average over the enemies.
+#   the marks: what an enemy leaves on average, "43.40 %"
+CHP_TOTAL_AVG = 
+# Options, several pages (line, best up to 52): 100 % is the most. Lower another one first.
+CHP_FULL = 
+# Options, several pages (line, best up to 52): Over 100 % in total: lower another item first.
+CHP_OVER = 
+# Options, several pages (line, best up to 52): %s would pass 100 %%: lower another item.
+#   the marks: an enemy's name
+CHP_OVER_ENEMY = 
+# Options, several pages (line, best up to 52): Nothing to apply: no number was changed.
+CHP_SAME = 
+# Options, several pages (line, best up to 52): All of them are at 0: raise one first.
+CHP_ZERO = 
+# Options, several pages (line, best up to 52): Total %s. The missing %s is shared out.
+#   the marks: what all of them add up to, "94.00 %"; what is missing, "6.00 %"
+CHP_APPLY_SHARE = 
+# Options, several pages (line, best up to 52): Uses these numbers. Back throws them away.
+CHP_APPLY_FULL = 
+# Options, several pages (line, best up to 52): Applied.
+CHP_APPLIED = 
+# Options, several pages (line, best up to 52): Applied. %s was shared out among the others.
+#   the marks: what was missing, "6.00 %"
+CHP_APPLIED_REST = 
+# Options, several pages (line, best up to 52): Not applied: leaving keeps the old numbers.
+CHP_BACK_NEW = 
+# Options, several pages (line, best up to 52): It comes on top. Not applied yet.
+CHP_HERS_NEW = 
+# 2 places, first Interface > Pause Menu / Quick Save / Hidden (line, best up to 52): Hidden: not in the pause menu.
+WORD_HIDDEN_NOT_IN_THE_PAUSE_MENU = 
+# 2 places, first Interface > Pause Menu / Quick Save / Shown (line, best up to 52): Shown: in the pause menu.
+WORD_SHOWN_IN_THE_PAUSE_MENU = 
+# Camera (value, best up to 15): Camera Settings
+TEXT_CAMERA_SETTINGS = 
+# Camera (notice, best up to 52): Back to the Submenu.
+TEXT_BACK_TO_THE_SUBMENU = 
+# Pause menu (value, best up to 13): Submenu
+TEXT_SUBMENU = 
+# Options (notice, best up to 75): Game: each room's own cameras. Settings: pause > Submenu > Camera Settings.
+TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_SUBM = 
+# Options (notice, best up to 88): Shoulder: over your shoulder; you steer it. Settings: pause > Submenu > Camera Settings.
+TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING_2 = 
+# Sound / Room Reverb / Strong (line, best up to 52): Strong: the same echo, louder and longer.
+SOUND_ROOM_REVERB_VD_STRONG = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

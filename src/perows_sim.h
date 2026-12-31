@@ -117,6 +117,11 @@ static const char *PrsLabel(DWORD id)           // her word would not say whose 
     return id == 502 ? "Eileen's Regen" : id == 503 ? "Her Regen Rate" : id == 504 ? "Her Regen Delay" : NULL;
 }
 
+// v3.119.0 (the user: "Remove Mute Henry rows since we have Eileen's voiceover installed now"): Mute Henry and Henry Line Volume, which only works with it, are
+// shown nowhere. The table stays taken as a whole: these two are in her ini only
+enum { PRS_MUTE = 806, PRS_MUTELEVEL = 807 };   // Cutscene/MuteHenryVoice, Cutscene/HenryLineVolume
+static int PrsHidden(DWORD id) { return id == PRS_MUTE || id == PRS_MUTELEVEL; }
+
 static int PrsHeadOf(int group)                 // the number of her own heading, 0 = ours
 {
     return group == PRG_LOOK ? 2 : group == PRG_PLAY ? 3 : group == PRG_SIDE ? 4 : group == PRG_SCENES ? 5 : group == PRG_CUTS ? 6 : 0;
@@ -126,7 +131,8 @@ static int PrsHeadOf(int group)                 // the number of her own heading
 // has the last word then. So one of them stands there: hers while you play Eileen, ours while you play Henry. A setting of ours that is on when the page
 // opens is shown beside hers: it must stay reachable.
 // v3.108.0 COMPANION: while Henry walks with her, her Invulnerable does nothing for him and ours does: then ours stands there. Her other two stay (Her Weapon
-// is grey: he carries only what she hands him; Never Cursed still counts).
+// is grey: he carries only what she hands him; Never Cursed still counts, but
+// v3.119.0: the user wants its row grey then: menurows.inc MrHerWhy).
 enum { PRP_WEAPON, PRP_UNHURT, PRP_UNCURSED, PRP_N };
 static const WORD kPrsPair[PRP_N] = { 702, 704, 706 };  // Ghost/CompanionWeapon, Ghost/Invulnerable, Ghost/LockCurse
 static int PrsPairOf(DWORD id) { int i; for (i = 0; i < PRP_N; ++i) if (kPrsPair[i] == id) return i; return -1; }

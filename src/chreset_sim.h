@@ -177,7 +177,7 @@ static unsigned ChrDefaultSect(int s, int tiltKeep, char *buf, unsigned size)
     case CHR_S_TABLE: return DtFormatTableSect(&t, NULL, 0, buf, size);
     case CHR_S_FINE: return DtFormatFineSect(&t, NULL, 0, buf, size);
     case CHR_S_RAR: return DtFormatRaritySect(&t, NULL, 0, buf, size);
-    default: return WtSectBuild(kChrList[s], WtDefaults(kChrList[s]), 1, tiltKeep, buf, size);
+    default: return WtSectBuild(kChrList[s], WtBase(kChrList[s]) /* v3.119.0 PRE: as DtInit: v3.85's own numbers, whole */, 1, tiltKeep, buf, size);
     }
 }
 static int ChrIsDllNote(const char *s)  // one of the six notes the dll writes (the first line of each default text)

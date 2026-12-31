@@ -11,6 +11,9 @@
 // Not ported (PLAN 5): the RAM quick save (Refined's disk QsSaveEx / QsLoad instead), sa_force, pm_quit (no disable),
 // the table's user controls (ch_label / pm_back_label / pm_eo_label / pm_eo_x / pm_hdr_col / names: fixed to the
 // table's defaults), pm_return (always 1).
+// v3.119.0 (the user, 2026-12-31): the player reads "Submenu" (its names here and [ExtraMenu] stay). The pause: Resume, (Playable Eileen), Submenu, Options,
+// Quick Save, Quick Load, Map, Scrap Book, Quit To Title; the Submenu: Save Game, Load Game, Floating Menu, Storage Chest, Camera Settings, Back. The row
+// Eileen (her outfit) is gone, whatever [ExtraMenu] Eileen says: the floating menu's tab Eileen has it (Her Outfit / Companion Outfit).
 // v3.37 CP337 (USER_FEEDBACK_v3361 item 4): a Camera row in the Extra Menu (shown while SH4 Refined's camera owns the view,
 // OTS or Game) opens the Camera page, a third list level (pm_sub 2): the twelve settings of camera.inc + Back, label and
 // value, Left / Right change a value at once (CamPauseStep: the same tables, texts and CamWriteKey as Option 6's switch),
@@ -91,11 +94,10 @@ static int pm_ret_row, pm_ret_go, pm_ret_frames, pm_ret_n;
 static DWORD la_sm[16], la_sm_save[16];  // private copy of the nested state block 1236D48 (40h bytes, CT 649-651)
 static BYTE la_buf[0x5A40];
 static int pm_rows[PM_IDS][2];           // bank, id; bank -1 = id is a raw string pointer (CT 653-681)
-static const int pm_eo_label = 1, pm_eo_x = 0xFA;
+static const int pm_eo_x = 0xFA;  // the Camera page's columns
 static const DWORD pm_hdr_col = 0x606060;
 static BYTE pm_str_cheats[32], pm_str_back[32], pm_str_save[32], pm_str_load[32], pm_str_chest[32], pm_str_qsave[32],
-    pm_str_qload[32], pm_str_pe[32], pm_str_eileen[32], pm_str_def[32], pm_str_dress[32], pm_str_nurse[32];
-static const BYTE *pm_eo_strs[3] = { pm_str_def, pm_str_dress, pm_str_nurse };  // by eo_outfit -1 / 0 / 1
+    pm_str_qload[32], pm_str_pe[32];
 // v3.32 PM332: the seamless hand-over (hidden [ExtraMenu] Seamless=0: v3.31's close-and-reopen)
 static int g_emSeamless = 1;
 static int g_emBridge, g_emBridgeFrames, g_emBridgeIdle, g_emSeamN;
@@ -159,107 +161,6 @@ static int pm_pe_on(void)
 // E5: PE's own menu is up ([SH4PE_Menu+0C] = 1): no Extra Menu logic (CT 1069-1074)
 static int pm_pe_open(void) { return pm_pe_on() && pm_pe_api->open != 0; }
 
-// ---------------------------------------------------------------- Eileen Outfit bridge (RE 2.5; CT 969-1057)
-// SH4R_Extra[3] = the table's eo_api: +0 'EOV2', +4 eo_menu_can, +8 eo_menu_go, +C &eo_cur, +10 &eo_status, +14
-// 'EOV4', +18 eo_menu_set(choice), +1C &eo_outfit. CE memory: re-read and checked before every use, under SEH.
-#define EO_V2 0x32564F45
-#define EO_V4 0x34564F45
-static volatile DWORD *EoApi(void) { return (volatile DWORD *)(ULONG_PTR)SH4R_Extra[3]; }
-
-// pm_eo_on (+ the Option 6 switch): the Eileen row is shown
-static int pm_eo_on(void)
-{
-    volatile DWORD *e;
-    int r = 0;
-    if (!g_emOn[EM_EILEEN]) return 0;
-    __try {
-        e = EoApi();
-        r = e && e[0] == EO_V2 && e[1] && e[2];
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        r = 0;
-    }
-    return r;
-}
-
-// pm_eo4: Outfit v4 (the 3-way row)
-static int pm_eo4(void)
-{
-    volatile DWORD *e;
-    int r = 0;
-    __try {
-        e = EoApi();
-        r = e && e[0] == EO_V2 && e[5] == EO_V4 && e[6] && e[7];
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        r = 0;
-    }
-    return r;
-}
-
-// pm_eo_val: eo_outfit clamped to -1 Default / 0 Dress / 1 Nurse (-1 when not v4)
-static int pm_eo_val(void)
-{
-    volatile DWORD *e;
-    int v = -1;
-    __try {
-        e = EoApi();
-        if (e && e[0] == EO_V2 && e[5] == EO_V4 && e[6] && e[7]) {
-            v = *(volatile int *)(ULONG_PTR)e[7];
-            if (v > 1) v = 1;
-            if (v < -1) v = -1;
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        v = -1;
-    }
-    return v;
-}
-
-// pm_eo_step: dir +1 next / -1 previous (wraps both ways), then eo_menu_set(new). 1 done, 0 outfit script gone.
-static int pm_eo_step(int dir)
-{
-    volatile DWORD *e;
-    int v = pm_eo_val() + dir, r = 0;
-    if (v > 1) v = -1;
-    if (v < -1) v = 1;
-    __try {
-        e = EoApi();
-        if (e && e[0] == EO_V2 && e[5] == EO_V4 && e[6]) {
-            ((void(__cdecl *)(int))(ULONG_PTR)e[6])(v);
-            r = 1;
-        }
-    } __except (EmFault(GetExceptionInformation(), "eo_menu_set")) {
-        r = 0;
-    }
-    return r;
-}
-
-// eo_menu_can() / eo_menu_go() (Outfit v2 / v3), 0 when the outfit script is gone
-static int EoCall(int slot)
-{
-    volatile DWORD *e;
-    int r = 0;
-    __try {
-        e = EoApi();
-        if (e && e[0] == EO_V2 && e[slot]) r = ((int(__cdecl *)(void))(ULONG_PTR)e[slot])();
-    } __except (EmFault(GetExceptionInformation(), "eo_api call")) {
-        r = 0;
-    }
-    return r;
-}
-
-// [eo_cur] (Outfit v2 / v3: 0 normal, 1 nurse, -1 unknown), -1 when not readable
-static int pm_eo_cur(void)
-{
-    volatile DWORD *e;
-    int v = -1;
-    __try {
-        e = EoApi();
-        if (e && e[0] == EO_V2 && e[3]) v = *(volatile int *)(ULONG_PTR)e[3];
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        v = -1;
-    }
-    return v;
-}
-
 // ---------------------------------------------------------------- guards (RE 1.4; CT 750-929)
 static int sa_hard(void)
 {
@@ -286,7 +187,6 @@ static int pm_busy(void) { return sa_active || sa_loading || la_active || la_res
 static int pm_can_save(void) { return !pm_busy() && sa_hard() && sa_soft_save() == 1; }
 static int pm_can_load(void) { return !pm_busy() && sa_hard() && sa_soft_load() == 1; }
 static int pm_can_chest(void) { return !pm_busy() && sa_hard() && ch_hard() && sa_soft_load() == 1; }
-static int pm_can_eo(void) { return !pm_busy() && sa_hard() && EoCall(1) != 0; }
 // Quick Save row 11 = pm_can_save + Refined's in-pause quick-save guard; Quick Load row 12 = that + a valid file
 // (pm_can_ql: pm_can_save and qs_valid)
 // v3.33 MENU333 (v3.32 QA: "flash greyed out at random intervals ... stay greyed out in Subway World"): the rows ask the
@@ -326,7 +226,7 @@ static const char *pm_why_ql(void)
 static int pm_can_qs(void) { return !pm_why_qs(); }
 static int pm_can_ql(void) { return !pm_why_ql(); }
 
-// v3.33 MENU333: the two rows' look. The sub-list's first frame shows the state as it is; after that a row changes its
+// v3.33 MENU333: the two rows' look. The list's first frame (v3.119.0: the pause's own list) shows the state as it is; after that a row changes its
 // look only once the new state held QS_HOLD_MS (qs_avail_sim.h). LogV: why a row is grey, when it changes; LogAnomaly:
 // a test that flips more than QS_FLAP_MAX times in a second (the pause holds the world still: nothing should flip).
 static QsAvail g_emQsAv[2];
@@ -342,12 +242,14 @@ static void EmQsRows(void)
     static const char *s_pass;
     const DWORD now = GetTickCount();
     const char *why[2], *pass;
+    const int opened = !g_emQsOpen || now - g_emQsLastDraw > 250;  // the list opened (or the pause was away a while)
     int k, r;
+    if (opened && g_emOn[EM_QLOAD]) QsAnyValid();  // v3.119.0: Quick Load's file test, refreshed when its list opens
     why[0] = pm_why_qs();
     why[1] = pm_why_ql();
     for (k = 0; k < 2; ++k)
         if (why[k]) g_emQsWhy[k] = why[k];
-    if (!g_emQsOpen || now - g_emQsLastDraw > 250) {  // the sub-list opened (or the pause was away a while)
+    if (opened) {
         for (k = 0; k < 2; ++k) QsAvailOpen(&g_emQsAv[k], !why[k], now);
         g_emQsOpen = 1;
         s_pass = NULL;
@@ -384,7 +286,7 @@ static void em_qs_wait(void)
 {
     static LONG s_q;
     if (!g_emQsWait) return;
-    if (EM_SUB != 2 || EM_PEND || !pm_sub) {
+    if (EM_SUB != 2 || EM_PEND) {  // v3.119.0: (the row stands in the pause's own list now)
         g_emQsWait = 0;
         if (LogQuota(&s_q, 50)) LogV("extra menu: Quick Save: the pause closed while it waited: dropped");
         return;
@@ -400,7 +302,7 @@ static void em_qs_wait(void)
 // the previous list, else clamped. Several calls per frame give the same result.
 static void pm_layout(void)
 {
-    int keep = -1, wanted = 0, n = 0, i, cur, eo, cam, on[EM_N];
+    int keep = -1, wanted = 0, n = 0, i, cur, cam, on[EM_N];
     for (i = 0; i < EM_N; ++i) on[i] = g_emOn[i] != 0;
     if (pm_want != -1) {
         keep = pm_want;
@@ -410,9 +312,8 @@ static void pm_layout(void)
         cur = EM_CUR;
         if ((unsigned)cur < (unsigned)pm_n) keep = pm_vis[cur];
     }
-    eo = pm_eo_on();  // pm_feat
     cam = CamPauseOn();  // v3.37 CP337: the Camera row (SH4 Refined's camera owns the view)
-    pm_nf = eo + cam + on[EM_CHEST] + on[EM_SAVE] + on[EM_LOAD] + on[EM_QSAVE] + on[EM_QLOAD] + (MfPauseRow() != 0);  // v3.86 M1
+    pm_nf = cam + on[EM_CHEST] + on[EM_SAVE] + on[EM_LOAD] + (MfPauseRow() != 0);  // v3.86 M1  // v3.119.0: what the Submenu shows
     if (pm_sub == 2 && !cam) {  // v3.37 CP337: the page lost its camera (never seen: the owner is decided at start)
         static LONG s_q;
         pm_sub = 1;
@@ -421,37 +322,29 @@ static void pm_layout(void)
         if (LogQuota(&s_q, 5)) LogAnomaly("extra menu", "the Camera page was open while SH4 Refined's camera does not own the view "
                                           "(owner %ld): back to the Extra Menu", (long)g_camOwner);
     }
-    if (!pm_nf) {  // vanilla: 0 (13) 2 3 4 5; a sub-menu that became empty drops to Resume
-        if (pm_sub) {
-            pm_sub = 0;
-            keep = PM_RESUME;
-            wanted = 1;
-        }
+    if (!pm_nf && pm_sub) {  // a sub-menu that became empty drops to Resume
+        pm_sub = 0;
+        keep = PM_RESUME;
+        wanted = 1;
+    }
+    if (!pm_sub) {  // top level; with nothing of ours on it is the game's own list
         pm_vis[n++] = PM_RESUME;
         if (pm_pe_on()) pm_vis[n++] = PM_PE;
+        if (pm_nf) pm_vis[n++] = PM_EXTRA;
         pm_vis[n++] = PM_OPTIONS;
-        pm_vis[n++] = PM_MAP;
-        pm_vis[n++] = PM_SCRAP;
-        pm_vis[n++] = PM_QUIT;
-    } else if (!pm_sub) {  // top level: 0 (13) 1 2 3 4 5
-        pm_vis[n++] = PM_RESUME;
-        if (pm_pe_on()) pm_vis[n++] = PM_PE;
-        pm_vis[n++] = PM_EXTRA;
-        pm_vis[n++] = PM_OPTIONS;
+        if (on[EM_QSAVE]) pm_vis[n++] = PM_QSAVE;  // v3.119.0: these two were in the sub-menu
+        if (on[EM_QLOAD]) pm_vis[n++] = PM_QLOAD;
         pm_vis[n++] = PM_MAP;
         pm_vis[n++] = PM_SCRAP;
         pm_vis[n++] = PM_QUIT;
     } else if (pm_sub == 2) {  // v3.37 CP337: the Camera page: its 12 settings, Back
         for (i = 0; i <= CAMR_N; ++i) pm_vis[n++] = PM_CAMR0 + i;
-    } else {  // sub-menu: (6) (7) (8) (11) (12) (9) (14) 10
-        if (on[EM_CHEST]) pm_vis[n++] = PM_CHEST;
+    } else {  // sub-menu (v3.119.0: the user's order)
         if (on[EM_SAVE]) pm_vis[n++] = PM_SAVE;
         if (on[EM_LOAD]) pm_vis[n++] = PM_LOAD;
-        if (on[EM_QSAVE]) pm_vis[n++] = PM_QSAVE;
-        if (on[EM_QLOAD]) pm_vis[n++] = PM_QLOAD;
-        if (eo) pm_vis[n++] = PM_EILEEN;
-        if (cam) pm_vis[n++] = PM_CAMERA;  // v3.37 CP337
         if (MfPauseRow()) pm_vis[n++] = PM_FLOAT;  // v3.86 M1
+        if (on[EM_CHEST]) pm_vis[n++] = PM_CHEST;
+        if (cam) pm_vis[n++] = PM_CAMERA;  // v3.37 CP337
         pm_vis[n++] = PM_BACK;
     }
     pm_n = n;
@@ -504,7 +397,7 @@ static void pm_text(int bank, int id, int x, int y, int align)
 }
 #define EM_RAW(p) ((int)(ULONG_PTR)(p))
 
-// v3.37 CP337: the Camera page: the header, each setting right-aligned label / value (the Eileen row's columns), the
+// v3.37 CP337: the Camera page: the header, each setting right-aligned label / value (pm_eo_x), the
 // cursor row's value between < >, Back centred; under the rows the cursor row's description and the hint (the view
 // changes when play resumes: the world is not drawn under the pause).
 // v3.58 MN358: the page's widest value (every value of every setting row, the Custom text too): one room for ">"
@@ -562,7 +455,7 @@ static void pm_cam_draw(void)
 
 static void pm_draw_body(void)
 {
-    int i, rid, y, eo;
+    int i, rid, y;
     pm_layout();
     if (pm_sub == 2) {  // v3.37 CP337
         g_emQsOpen = 0;
@@ -573,11 +466,8 @@ static void pm_draw_body(void)
     pm_okt[PM_CHEST] = pm_can_chest();
     pm_okt[PM_SAVE] = pm_can_save();
     pm_okt[PM_LOAD] = pm_can_load();
-    if (pm_sub) EmQsRows();  // v3.33 MENU333: held, logged (was pm_can_qs / pm_can_ql every frame)
+    if (!pm_sub) EmQsRows();  // v3.119.0: they stand in the top level  // v3.33 MENU333: held, logged (was pm_can_qs / pm_can_ql every frame)
     else g_emQsOpen = 0;
-    eo = 0;  // the Eileen row only lives in the sub-menu: ask the outfit script only then (v4: always available)
-    if (pm_sub && g_emOn[EM_EILEEN]) eo = pm_eo4() ? 1 : pm_can_eo();
-    pm_okt[PM_EILEEN] = eo;
     pm_okt[PM_MAP] = EM_CALL0(0x521100) != 0;  // map available (0 in Room 302), as stock
     if (pm_sub && pm_hdr_col) {  // header above the sub-menu, centred on x 100h, 2Ah above the first row
         pm_col = pm_hdr_col;
@@ -587,20 +477,6 @@ static void pm_draw_body(void)
         rid = pm_vis[i];
         y = pm_y0 + i * 0x1C;
         pm_col = i == EM_CUR ? 0x808080 : pm_okt[rid] ? 0x404040 : 0x101010;
-        if (rid == PM_EILEEN && pm_eo_label) {  // pm_draw_eo: "Eileen" right-aligned at pm_eo_x + the value after it  // v3.55 OL56: "Eileen Outfit"  // v3.56 MN356: "Eileen" again
-            int vb = -1, vid = 0, c;
-            if (pm_eo4()) {
-                vid = EM_RAW(pm_eo_strs[pm_eo_val() + 1]);
-            } else if (pm_okt[PM_EILEEN] && (unsigned)(c = pm_eo_cur()) <= 1) {
-                vb = 0;
-                vid = 0xCB + c;  // 0CBh "Normal" / 0CCh "Nurse"
-            }
-            if (vid) {
-                pm_text(-1, EM_RAW(pm_str_eileen), pm_eo_x, y, 2);
-                pm_text(vb, vid, pm_eo_x + 0x0A, y, 0);
-                continue;
-            }
-        }
         pm_text(pm_rows[rid][0], pm_rows[rid][1], 0x100, y, 1);
     }
     // the Quick Save row's feedback line (QsFrame, from the HUD hook, does not run in the pause): QsFrame's draw
@@ -685,11 +561,11 @@ static void EmToPause(int row, int fadeIn)
     EM_CALL0(0x4F5090);
     if (fadeIn) EM_CALL2(0x565CB0, 0, 8);
     g_emBridge = 0;
-    pm_sub = 1;
+    pm_sub = row && row != PM_QLOAD;  // v3.119.0: Quick Load's row is in the top level
     pm_want = row ? row : PM_EXTRA;
+    g_emQsOpen = 0;  // the list opens anew
     pm_ret_row = 0;  // nothing left for pm_ret_check
     pm_ret_go = 0;
-    QsAnyValid();    // the sub-list opens (pm_reopen)
     if (++g_emSeamN <= 20) Log("extra menu: back in the pause menu on the Extra Menu, the world kept frozen (%d)", g_emSeamN);
 }
 
@@ -757,8 +633,8 @@ static DWORD g_emJmp, g_emEax;  // where the naked stub goes next, and the eax i
 
 static void pm_leave_sub(void)
 {
+    pm_want = pm_sub ? PM_EXTRA : PM_RESUME;  // v3.119.0: Quick Load, from the top level: the next pause does not open on it
     pm_sub = 0;
-    pm_want = PM_EXTRA;
 }
 static void pm_buzz(void)
 {
@@ -994,8 +870,7 @@ static void pm_dispatch_body(void)
     case PM_EXTRA:  // pm_do_cheats: open the sub-menu on its first row
         EM_SOUND(0x9C48);
         pm_sub = 1;
-        pm_want = PM_CHEST;
-        QsAnyValid();  // the Quick Load row's file test, refreshed when the sub-list opens
+        pm_want = PM_SAVE;  // (not shown = the first row there is)
         pm_layout();
         return;
     case PM_FLOAT:  // v3.86 M1: the pause turns into the floating menu's overlay in this tick (its picture stays); else Resume, and the menu
@@ -1023,17 +898,6 @@ static void pm_dispatch_body(void)
         la_request = 1;
         pm_ret_row = PM_LOAD;
         pm_close(1);  // v3.32 PM332: seamless
-        return;
-    case PM_EILEEN:  // pm_do_eo: v4 next choice, the pause stays; v2 / v3 eo_menu_go and Resume
-        if (pm_eo4()) {
-            if (!pm_eo_step(1)) { pm_buzz(); return; }
-            EM_SOUND(0x9C48);
-            return;
-        }
-        if (!pm_can_eo() || !EoCall(2)) { pm_buzz(); return; }
-        pm_leave_sub();
-        EM_SOUND(0x9C48);
-        g_emJmp = EM_RESUME;
         return;
     case PM_BACK:
         pm_back();
@@ -1569,7 +1433,7 @@ static void pm_reopen(void)
     pm_sub = 1;
     pm_want = pm_ret_row;
     ++pm_ret_n;
-    QsAnyValid();  // the sub-list opens
+    g_emQsOpen = 0;  // the list opens anew
     Log("extra menu: pause menu reopened on the Extra Menu (%d)", pm_ret_n);
 }
 
@@ -1593,18 +1457,6 @@ static void pm_ret_check(void)
 drop:
     pm_ret_go = 0;
     pm_ret_row = 0;
-}
-
-// pm_eo_lr: Left / Right on the Eileen row of the open sub-list (Outfit v4), new presses of 5542C0(0): 4 Left, 8 Right
-static void pm_eo_lr(void)
-{
-    const int cur = EM_CUR;
-    int k;
-    if (EM_SUB != 2 || EM_PEND || !pm_sub || pm_pe_open()) return;
-    if ((unsigned)cur >= (unsigned)pm_n || pm_vis[cur] != PM_EILEEN || !pm_eo4()) return;
-    k = EM_CALL1(0x5542C0, 0) & 0x0C;
-    if (k != 8 && k != 4) return;  // none, or both at once
-    if (pm_eo_step(k == 8 ? 1 : -1)) EM_SOUND(0x9C40);
 }
 
 // v3.37 CP337: Left / Right on a setting of the open Camera page, with the menu repeat (camera_sim.h CamRepeatStep):
@@ -1666,7 +1518,6 @@ static void __cdecl EmTick(void)
         pm_want = PM_EXTRA;
     }
     pm_ret_check();
-    pm_eo_lr();
     pm_cam_lr();  // v3.37 CP337
     em_qs_wait();  // v3.33 MENU333
     if (ql_phase) { ql_step(); return; }  // v3.52 QL352: Quick Load fading to black inside the pause
@@ -1843,6 +1694,38 @@ static int PokeJne(DWORD va, const void *to)  // 0F 85 rel32 (6 bytes)
     return Poke(va, b, 6);
 }
 
+static void EmTexts(void)  // v3.119.0: out of the install (test\pausemenu_test.c)
+{
+    int i;
+    // texts (pm_rows, CT 653-748; the table's defaults ch_label 1, pm_back_label 1)
+    Encode(pm_str_cheats, sizeof pm_str_cheats, "Submenu");  // v3.119.0 (was Extra Menu)
+    Encode(pm_str_back, sizeof pm_str_back, "Back");
+    if (!IniInt("Menu", "Enabled")) Encode(pm_str_float, sizeof pm_str_float, "Eileen's Settings");  // v3.115.0 X2: the row's other word (MfPauseRow)
+    else
+    Encode(pm_str_float, sizeof pm_str_float, "Floating Menu");  // v3.86 M1
+    Encode(pm_str_save, sizeof pm_str_save, "Save Game");
+    Encode(pm_str_load, sizeof pm_str_load, "Load Game");
+    Encode(pm_str_chest, sizeof pm_str_chest, "Storage Chest");
+    Encode(pm_str_qsave, sizeof pm_str_qsave, "Quick Save");
+    Encode(pm_str_qload, sizeof pm_str_qload, "Quick Load");
+    Encode(pm_str_pe, sizeof pm_str_pe, "Playable Eileen");
+    Encode(pm_str_camera, sizeof pm_str_camera, "Camera Settings");  // v3.119.0 (was Camera)  // v3.37 CP337
+    Encode(pm_str_lt, sizeof pm_str_lt, "<");
+    Encode(pm_str_gt, sizeof pm_str_gt, ">");
+    Encode(pm_str_camhint, sizeof pm_str_camhint, "Left / Right change it, saved at once.");
+    Encode(pm_str_camhint2, sizeof pm_str_camhint2, "The view follows when you resume.");
+    {
+        static const int kStock[6][2] = { { 0, 0x7A }, { -1, 0 }, { 0, 0x7B }, { 0, 0x7C }, { 0, 0x7D }, { 0, 0x7E } };
+        const BYTE *raw[PM_IDS] = { NULL, pm_str_cheats, NULL, NULL, NULL, NULL, pm_str_chest, pm_str_save,
+                                    pm_str_load, NULL, pm_str_back, pm_str_qsave, pm_str_qload, pm_str_pe, pm_str_camera };  // (NULL: PM_EILEEN, no row since v3.119.0)
+        for (i = PM_CAMR0; i <= PM_CAMBACK; ++i) raw[i] = pm_str_back;  // v3.37 CP337 (the page draws its own rows)
+        raw[PM_FLOAT] = pm_str_float;  // v3.86 M1
+        for (i = 0; i < PM_IDS; ++i) {
+            pm_rows[i][0] = raw[i] ? -1 : 0;
+            pm_rows[i][1] = raw[i] ? EM_RAW(raw[i]) : i < 6 ? kStock[i][1] : 0xCA;
+        }
+    }
+}
 static void ExtraInstall(void)
 {
     // the 8 patch sites (RE 1.2, the table's AOBs at their VAs)
@@ -1926,39 +1809,7 @@ static void ExtraInstall(void)
             "installed, the game's own pause menu stays");
         return;
     }
-    // texts (pm_rows, CT 653-748; the table's defaults ch_label 1, pm_back_label 1)
-    Encode(pm_str_cheats, sizeof pm_str_cheats, "Extra Menu");
-    Encode(pm_str_back, sizeof pm_str_back, "Back");
-    if (!IniInt("Menu", "Enabled")) Encode(pm_str_float, sizeof pm_str_float, "Eileen's Settings");  // v3.115.0 X2: the row's other word (MfPauseRow)
-    else
-    Encode(pm_str_float, sizeof pm_str_float, "Floating Menu");  // v3.86 M1
-    Encode(pm_str_save, sizeof pm_str_save, "Save Game");
-    Encode(pm_str_load, sizeof pm_str_load, "Load Game");
-    Encode(pm_str_chest, sizeof pm_str_chest, "Storage Chest");
-    Encode(pm_str_qsave, sizeof pm_str_qsave, "Quick Save");
-    Encode(pm_str_qload, sizeof pm_str_qload, "Quick Load");
-    Encode(pm_str_pe, sizeof pm_str_pe, "Playable Eileen");
-    Encode(pm_str_eileen, sizeof pm_str_eileen, OLW_PAUSE_EILEEN_L);  // v3.55 OL56 (R6, PLAN section 8): "Eileen Outfit" (was "Eileen")  // v3.56 MN356: "Eileen" again (QA item 9: "Eileen Default", "Eileen Nurse" ...)
-    Encode(pm_str_def, sizeof pm_str_def, "Default");
-    Encode(pm_str_dress, sizeof pm_str_dress, "Dress");
-    Encode(pm_str_nurse, sizeof pm_str_nurse, "Nurse");
-    Encode(pm_str_camera, sizeof pm_str_camera, "Camera");  // v3.37 CP337
-    Encode(pm_str_lt, sizeof pm_str_lt, "<");
-    Encode(pm_str_gt, sizeof pm_str_gt, ">");
-    Encode(pm_str_camhint, sizeof pm_str_camhint, "Left / Right change it, saved at once.");
-    Encode(pm_str_camhint2, sizeof pm_str_camhint2, "The view follows when you resume.");
-    {
-        static const int kStock[6][2] = { { 0, 0x7A }, { -1, 0 }, { 0, 0x7B }, { 0, 0x7C }, { 0, 0x7D }, { 0, 0x7E } };
-        const BYTE *raw[PM_IDS] = { NULL, pm_str_cheats, NULL, NULL, NULL, NULL, pm_str_chest, pm_str_save,
-                                    pm_str_load, pm_str_eileen, pm_str_back, pm_str_qsave, pm_str_qload, pm_str_pe, pm_str_camera };  // v3.55 OL56: PM_EILEEN's
-                                    // own row (no outfit value to show) says Eileen Outfit too (was the game's 0CAh "Eileen Costume")  // v3.56 MN356: "Eileen"
-        for (i = PM_CAMR0; i <= PM_CAMBACK; ++i) raw[i] = pm_str_back;  // v3.37 CP337 (the page draws its own rows)
-        raw[PM_FLOAT] = pm_str_float;  // v3.86 M1
-        for (i = 0; i < PM_IDS; ++i) {
-            pm_rows[i][0] = raw[i] ? -1 : 0;
-            pm_rows[i][1] = raw[i] ? EM_RAW(raw[i]) : i < 6 ? kStock[i][1] : 0xCA;  // 9: 0CAh "Eileen Costume"
-        }
-    }
+    EmTexts();
     {   // all or nothing (inspection EM-001): keep the stock bytes, put every written site back if one write fails
         static const struct { DWORD va; int len; } kPatch[8] = { { 0x4F8A30, 5 }, { 0x4F8F2E, 8 }, { 0x4F8F5D, 7 },
             { 0x4F8FAC, 8 }, { 0x4F8FE9, 5 }, { 0x4F8EC1, 6 }, { 0x4F8ED3, 6 }, { 0x512235, 6 } };
@@ -2040,8 +1891,8 @@ static void ExtraInstall(void)
             "closes the pause first (v3.51)", asked, off ? ": " : "", off ? off : "");
     }
     Log("extra menu: on, 8 patches (4F8A30 4F8F2E 4F8F5D 4F8FAC 4F8FE9 4F8EC1 4F8ED3 512235), engine in the 0x4EF982 "
-        "dispatcher; rows Chest %ld Save %ld Load %ld QuickSave %ld QuickLoad %ld Eileen %ld (Option 6); Camera row (its page: "
+        "dispatcher; rows Chest %ld Save %ld Load %ld QuickSave %ld QuickLoad %ld (Option 6); Camera row (its page: "
         "the camera settings) while SH4 Refined's camera owns the view, now %s",
-        g_emOn[EM_CHEST], g_emOn[EM_SAVE], g_emOn[EM_LOAD], g_emOn[EM_QSAVE], g_emOn[EM_QLOAD], g_emOn[EM_EILEEN],
+        g_emOn[EM_CHEST], g_emOn[EM_SAVE], g_emOn[EM_LOAD], g_emOn[EM_QSAVE], g_emOn[EM_QLOAD],
         kCamOwnerName[(unsigned)g_camOwner < 4 ? g_camOwner : 0]);  // v3.37 CP337
 }

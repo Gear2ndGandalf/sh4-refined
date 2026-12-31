@@ -86,7 +86,14 @@ static volatile LONG g_vgQ;
 // v3.81 E3: Darkness (post_sim.h Dk*): one pass first in PpDraw. v3.91 DROW: only the Options page's stand-in (DkStandIn); play is dark.inc's
 static int DrkDrawn(void);                // v3.91 DROW: dark.inc: this picture's rooms are darkened
 static LONG g_dkPicSeq = -1;              // v3.91 DROW: the pause picture that was taken with the darkness in it (g_fxPausePicSeq)
+static int g_dkPicStep, g_dkPicLit;       // v3.119.0 DKBACK: ... the step it was taken at (DS_*, the same numbers as DK_*), and whether she carried a light
+static int DrkStepNow(void);              // dark.inc
+static int LanDrawn(void);                // lantern.inc: the player's own light is drawn in this picture
 static int PvPicDark(void) { return g_dkPicSeq >= 0 && g_dkPicSeq == g_fxPausePicSeq; }
+static int PvPageFilter(void);
+// the page's backdrop: not this pause picture. Nor under a filter that lifts the darkness (Thermal, the night visions), chosen on the page after the picture was
+// taken with the darkness in it: Thermal showed her cold (seen live 2026-12-31)
+static int PvPicNoBack(int darkPage) { return DkPicNoBack(PvPicDark() ? g_dkPicStep : DK_OFF, darkPage || !DkGate(PvPageFilter()), g_dkPicLit); }
 static int g_dkFailed;                    // off for this session (its shader could not be made)
 static volatile LONG g_dkQ;
 static float g_lnCu = 0.5f, g_lnCv = 0.5f, g_lnCk = 1.0f;  // the drawn centre (0..1 of the frame) and bulge kept, eased
@@ -1383,7 +1390,7 @@ static void PpSceneB(int capture)
 {
     if (!g_ppOn) return;
     PpLensFrame();
-    if (capture) g_dkPicSeq = DrkDrawn() ? g_fxPausePicSeq : -1;  // v3.91 DROW
+    if (capture) g_dkPicSeq = DrkDrawn() ? g_fxPausePicSeq : -1, g_dkPicStep = DrkStepNow(), g_dkPicLit = LanDrawn();  // v3.91 DROW  // v3.119.0 DKBACK: + the step, + her own light
     PpFogScene(capture);  // v3.86 BL
     if (capture) g_ppCopyKey = PpKeyNow();
     if (capture) {  // v3.82 FX: the lens' centre in this pause picture (FxCaptureClean numbered it): the Live preview's centre

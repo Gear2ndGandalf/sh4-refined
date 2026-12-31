@@ -64,7 +64,7 @@ typedef struct {
 #define CHPW_ARROW_C 0xFFFFF0A0u
 #define CHPW_ROWS_X0 30.0f                        // the darkening behind the page's rows (their values stand on the background's bright door): from here ..
 #define CHPW_ROWS_X1 58.0f                         // .. full from here to the window
-#define CHPW_ROWS_C 0x9C0A0A10u
+#define CHPW_ROWS_C 0xE00A0A10u                    // v3.119.0: 88 % (was 61 %)
 #define CHPW_FRAME_ENEMY 0xFF8C8C96u  // the frame round an enemy's picture
 
 // ---------------------------------------------------------------- texts that fit

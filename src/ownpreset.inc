@@ -88,6 +88,9 @@ static int OpsGather(const char **val, char *fine, size_t fineCap)
             const int r = DtRowFind(kPkKeys[k].key, strlen(kPkKeys[k].key));
             if (r < 0 || (r >= DT_ROWS_PAGE && !v[0])) continue;  // (a row that is only in the ini and is not there: no preset adds it)
             DtFormatRowFor(r, t.num[r], pool[k], sizeof pool[k]), val[k] = pool[k];
+        } else if (g_dtNone && !PsICmp(kPkKeys[k].sect, "DropRarity")) {  // v3.119.0 PRE: the file names no drop: the defaults in use are written out
+            const int it = DtItemFind(kPkKeys[k].key, strlen(kPkKeys[k].key));
+            if (it >= 0 && t.rar[it] != kWtItems[it].drop) strcpy_s(pool[k], sizeof pool[k], kDtRarWord[t.rar[it]]), val[k] = pool[k];
         }   // (a [DropRarity] line that is missing or refused is the item's default: the section replaces all of them)
     }
     // a share list is one thing (the shares are parts of their sum): the ini's texts only when every key is there and good, else the live list
@@ -104,6 +107,11 @@ static int OpsGather(const char **val, char *fine, size_t fineCap)
                 }
     }
     n = GetPrivateProfileSectionA("DropFine", sect, sizeof sect, g_iniPath);
+    if (g_dtNone) {  // v3.119.0 PRE: (without the note: the ini's reader gives none either)
+        const DWORD all = DtFormatFineSect(&t, NULL, 0, sect, sizeof sect), note = all ? (DWORD)strlen(sect) + 1 : 0;
+        PsFineFilter(all > note ? sect + note : NULL, all - note, fine, fineCap);
+        return 1;
+    }
     PsFineFilter(n ? sect : NULL, n, fine, fineCap);
     return 1;
 }

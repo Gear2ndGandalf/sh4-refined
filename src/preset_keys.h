@@ -272,7 +272,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Sound", "Background", PKV_ENUM, PK_NEXT_START, "|Mute|Play|", 0, 0 },
     { "Sound", "Mode", PKV_ENUM, PK_NEXT_START, "|Mono|Stereo|Headphones|Surround|", 0, 0 },
     { "Sound", "NightMode", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
-    { "Sound", "Reverb", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "Sound", "Reverb", PKV_ENUM, PK_NEXT_START, "|Off|On|Strong|", 0, 0 },
     { "Sound", "VoiceVolume", PKV_INT, PK_NEXT_START, 0, 0, 100 },
     { "Sound", "Width", PKV_INT, PK_NEXT_START, 0, 0, 100 },
     { "Subtitles", "Box", PKV_ENUM, PK_NEXT_START, "|None|Translucent|Solid|", 0, 0 },

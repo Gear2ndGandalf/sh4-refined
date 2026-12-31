@@ -187,7 +187,7 @@ static void TestTexts(void)
     CHECK(c == 23 && strlen(out) < 48, "a short buffer stays inside");
     WtTopText(WT_ITEMS, kWtLItems, 3, out, sizeof out);
     CHECK(!strcmp(out, "Drink 21.2 %, PistolAmmo 21.2 %, RevolverAmmo 21.2 %"), "top 3: %s", out);
-    WtTopText(WT_ENEMIES, kWtDefEnemies, 2, out, sizeof out);
+    WtTopText(WT_ENEMIES, kWtBaseEnemies, 2, out, sizeof out);
     CHECK(!strcmp(out, "Hummer 6.6 %, SnifferDog 6.6 %"), "enemy top 2 (DESIGN 2's shown 6.6 %%): %s", out);
     memset(e, 0, sizeof e);
     WtTopText(WT_ENEMIES, e, 2, out, sizeof out);
@@ -251,7 +251,7 @@ static void TestIni(void)
               "; NEXT SECTION NOTE\r\n[Next]\r\nkeep=1\r\n");
     // Item Types: a partial section of ratios (missing keys take their default ratio)
     len = GetPrivateProfileSectionA("RandomizerItems", sect, sizeof sect, path);
-    CHECK(len > 0 && WtParse(WT_ITEMS, sect, len, s, &info) == 1 && Sum(s, WT_N_HENRY) == WT_TOTAL && s[34] == kWtDefItems[34] && s[0] > s[2] && s[0] < s[3] &&
+    CHECK(len > 0 && WtParse(WT_ITEMS, sect, len, s, &info) == 1 && Sum(s, WT_N_HENRY) == WT_TOTAL && s[34] == kWtBaseItems[34] && s[0] > s[2] && s[0] < s[3] &&
           info.present == (WT_BIT(0) | WT_BIT(2)), "Items: ratios read (Drink %u, Kit %u)", s[0], s[2]);
     // Enemy Types: the pre-release keys: Mush -> Whitestool, Victims x 6, SnifferDog / TwinVictim / GumHead x 2
     len = GetPrivateProfileSectionA("RandomizerEnemies", sect, sizeof sect, path);

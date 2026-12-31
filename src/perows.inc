@@ -134,7 +134,7 @@ static const PeRow *PrwFind(int id)
 static int PrwShown(int id)
 {
     const int i = PrwOn() ? PwAt(id) : -1;
-    if (i < 0 || g_prwRow[i].kind == PRK_FOLDER) return 0;
+    if (i < 0 || g_prwRow[i].kind == PRK_FOLDER || PrsHidden(g_prwRow[i].id)) return 0;  // v3.119.0: + PrsHidden
     PwAsk(i);
     return PrwOn() && !(g_prwState[i] & PRS_OURS);
 }
@@ -202,6 +202,20 @@ static int PrwSettle(int keep)
     if (!PrwOn()) return !(open && keep);       // (with takes 0 she has forgotten what save 0 left)
     return PwSettle(0, keep);
 }
+// v3.119.0: Mute Henry has no row any more: a value that is still On goes Off, once a session, through her own set (it writes her ini as her menu did). Asked
+// only at that row's turn and only while she gives no reason against a change: then a set is allowed (no scene, no door, Eileen is played)
+static int g_prwMuteDone;                       // 1 = looked at and Off, or given up
+static void PwMuteOff(int i)
+{
+    static int s_tries;
+    float v;
+    if (g_prwMuteDone || g_prwRow[i].id != PRS_MUTE || g_prwGrey[i]) return;
+    v = PrwGet(PRS_MUTE);
+    if (v < 0.0f) return;
+    if (v == 0.0f) { g_prwMuteDone = 1; return; }
+    g_prwMuteDone = PrwSet(PRS_MUTE, 0.0f, 1) != 0 || ++s_tries >= 3;
+    Log("eileen's settings: Mute Henry (no row any more) was On: %s", g_prwMuteDone && s_tries < 3 ? "set Off in Playable Eileen's settings" : "it could not be set Off");
+}
 #define PW_NEVER_MS 30000u
 static void PwNever(const char *no)             // v3.115.0 X2: [Menu] Enabled=0 and her table does not come: one line says why the pause menu has no row for it
 {
@@ -233,6 +247,7 @@ static void PrwTick(void)
     if (g_prwT->changed != s_changed) s_changed = g_prwT->changed, ++g_prwGen;
     if (++s_next >= g_prwN) s_next = 0;
     PwAsk(s_next);                              // one row a tick: a reason can change without `changed` (a scene, Play As, a hand-over)
+    if (PrwOn()) PwMuteOff(s_next);             // v3.119.0
 }
 // ---------------------------------------------------------------- for the floating menu (menurows.inc)
 static int PwRows(void) { return PrwOn() ? g_prwN : 0; }

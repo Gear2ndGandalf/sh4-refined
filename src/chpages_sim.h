@@ -37,35 +37,43 @@ static int ChpDropNow(const DtTable *t, int row, int item, const unsigned *s, in
     DtNominal(t, mult, row, s, tilt, p);
     return ChpRound(p[item]);
 }
-// v3.106.0 CHP: put probability x (at mult) on one item of one row; past the room left the other items shrink by one factor
-static void ChpPut(DtTable *t, int row, int item, double x, const unsigned *s, int tilt, float mult)
+// v3.106.0 CHP: put probability x (at mult) on one item of one row; v3.119.0 APPLY: the other items stay (ChpOverRow says when that is too much)
+static void ChpPut(DtTable *t, int row, int item, double x, float mult)
 {
-    double p[DT_CELLS], other, f;
-    int j, v;
-    v = (int)(x / (double)mult * 100000.0 + 0.5);
+    int v = (int)(x / (double)mult * 100000.0 + 0.5);
     if (v > DT_MAX) v = DT_MAX;
-    x = (double)v / 100000.0 * (double)mult;
-    if (x > 1.0) v = (int)(100000.0 / (double)mult), x = (double)v / 100000.0 * (double)mult;
-    other = DtNominalRaw(t, mult, row, s, tilt, p);
-    other -= p[item];  // (two statements: p must be filled first)
-    if (x + other > 1.0 + 1e-9) {
-        f = (1.0 - x) / other;
-        if (f < 0.0) f = 0.0;
-        for (j = 0; j < DT_CELLS; ++j) {
-            int c;
-            if (j == item || !(p[j] > 0.0)) continue;
-            c = (int)(p[j] * f / (double)mult * 100000.0 + 1e-7);  // (rounded down: never past 100 %)
-            t->cell[row][j] = c > DT_MAX ? DT_MAX : c, t->dirty = 1;
-        }
-    }
+    if ((double)v / 100000.0 * (double)mult > 1.0) v = (int)(100000.0 / (double)mult);
     if (t->cell[row][item] != v) t->cell[row][item] = v, t->dirty = 1;
+}
+// v3.119.0 APPLY: the first enemy whose drops add up to more than 100 % in b, and to more than in a; -1 = none (the step may stand)
+static int ChpOverRow(const DtTable *a, const DtTable *b, const unsigned *s, int tilt, float mult)
+{
+    double p[DT_CELLS];
+    int r;
+    for (r = 0; r < DT_ROWS; ++r) {
+        const double x = DtNominalRaw(b, mult, r, s, tilt, p);
+        if (x > 1.0 + 1e-9 && x > DtNominalRaw(a, mult, r, s, tilt, p) + 1e-12) return r;
+    }
+    return -1;
+}
+static double ChpRowTotal(const DtTable *t, int row, const unsigned *s, int tilt, float mult)  // what an enemy leaves altogether, 0 .. 1; row -1 = the average
+{
+    double p[DT_CELLS], sum = 0.0;
+    int r, i;
+    if (!(mult > 0.0f)) return 0.0;
+    for (r = row < 0 ? 0 : row; r < (row < 0 ? DT_ROWS_PAGE : row + 1); ++r) {
+        if (r == CHP_NO_DEATH) continue;
+        DtNominal(t, mult, r, s, tilt, p);
+        for (i = 0; i < DT_CELLS; ++i) sum += p[i];
+    }
+    return row < 0 ? sum / (DT_ROWS_PAGE - 1) : sum;
 }
 static int ChpSetDrop(DtTable *t, int row, int item, int milli, const unsigned *s, int tilt, float mult)
 {
     if (row < 0 || row >= DT_ROWS || item < 0 || item >= DT_CELLS || !(mult > 0.0f)) return -1;
     if (milli < 0) milli = 0;
     if (milli > DT_MAX) milli = DT_MAX;
-    if (ChpDropNow(t, row, item, s, tilt, mult) != milli) ChpPut(t, row, item, milli / 100000.0, s, tilt, mult);
+    if (ChpDropNow(t, row, item, s, tilt, mult) != milli) ChpPut(t, row, item, milli / 100000.0, mult);
     return ChpDropNow(t, row, item, s, tilt, mult);
 }
 // v3.106.0 CHP: "All Enemies": the average over the 20 page rows that can die
@@ -116,29 +124,62 @@ static int ChpSetDropAll(DtTable *t, int item, int milli, const unsigned *s, int
         double v = avg > 0.0 ? f * now[r] : target;
         if (r == CHP_NO_DEATH) continue;
         if (v > cap) v = cap;
-        if (v - now[r] > 1e-12 || now[r] - v > 1e-12) ChpPut(t, r, item, v, s, tilt, mult);
+        if (v - now[r] > 1e-12 || now[r] - v > 1e-12) ChpPut(t, r, item, v, mult);
     }
     return ChpDropAll(t, item, s, tilt, mult);
 }
-static int ChpResetItem(DtTable *t, int item, const unsigned *s, int tilt)
+static void ChpResetItem(DtTable *t, int item)  // v3.119.0 PRE: its default rarity and its default chance on every enemy
 {
-    unsigned def[DT_CELLS];
     int r;
-    if (item < 0 || item >= DT_CELLS || !s) return -1;
-    DtSetRar(t, item, kWtItems[item].drop);
-    for (r = 0; r < DT_ROWS; ++r) DtClearCell(t, r, item);
-    if (s[item] == kWtDefSupply[item]) return 0;
-    memcpy(def, s, sizeof def);
-    def[item] = kWtDefSupply[item];
-    for (r = 0; r < DT_ROWS; ++r) {  // an old changed share: the default chance as a hand-set number
-        double p[DT_CELLS], q[DT_CELLS];
-        DtNominalRaw(t, 1.0f, r, def, tilt, p);
-        DtNominalRaw(t, 1.0f, r, s, tilt, q);
-        if (p[item] - q[item] > 0.5e-5 || q[item] - p[item] > 0.5e-5) t->cell[r][item] = ChpRound(p[item]), t->dirty = 1;
-    }
-    return 0;
+    if (item < 0 || item >= DT_CELLS) return;
+    if (t->rar[item] != DtDefRar(item)) t->rar[item] = (unsigned char)DtDefRar(item), t->dirty = 1;
+    for (r = 0; r < DT_ROWS; ++r)
+        if (t->cell[r][item] != DtDefCell(r, item)) t->cell[r][item] = DtDefCell(r, item), t->dirty = 1;
 }
-// v3.106.0 CHP: World Items / Enemy Spawns: the effective shares over E (Henry's part) always 10000; untouched entries pay first
+// v3.119.0 APPLY: World Items / Enemy Spawns. The page edits w, a copy of the shown shares (w0 = as it began: 100 %): a step changes one number, and
+// none may take the sum past 100 %. Eileen's five have no part in it (each stands on top by itself).
+static int ChpInSum(int n, int i) { return n != WT_N_ITEMS || i < WT_N_HENRY; }
+static int ChpShareSum(const unsigned *w, int n)
+{
+    int j, sum = 0;
+    for (j = 0; j < n; ++j)
+        if (ChpInSum(n, j)) sum += (int)w[j];
+    return sum;
+}
+static int ChpShareRoom(const unsigned *w, int n, int i)  // the most entry i may have now
+{
+    return ChpInSum(n, i) ? (int)WT_TOTAL - ChpShareSum(w, n) + (int)w[i] : (int)WT_TOTAL;
+}
+// Apply: w over the eligible entries E into the stored list s. What is missing to 100 % goes, in proportion, to the entries the player did not touch and
+// that are above 0; without one, to all above 0. 0 = every number is 0, nothing is changed.
+static int ChpApplyShare(unsigned *s, const unsigned *w, const unsigned *w0, int n, WtMask E, WtMask touched)
+{
+    unsigned long long u[64];
+    unsigned add[64], out[64], part[64], F = 0;
+    const int sum = ChpShareSum(w, n);
+    int j, moved = 0, any = 0;
+    if (n <= 0 || n > 64) return 0;
+    for (j = 0; j < n; ++j) moved |= ChpInSum(n, j) && w[j] != w0[j];
+    if (moved && sum <= 0) return 0;
+    for (j = 0; j < n; ++j)
+        if (!ChpInSum(n, j) && (E >> j & 1u) && w[j] != w0[j]) s[j] = w[j];
+    if (!moved) return 1;  // (hers alone: his stored numbers stay to the last digit)
+    for (j = 0; j < n; ++j) u[j] = ChpInSum(n, j) && !(touched >> j & 1u) ? w[j] : 0, any |= u[j] != 0;
+    for (j = 0; j < n && !any; ++j) u[j] = ChpInSum(n, j) ? w[j] : 0;
+    WtApportion64(sum < (int)WT_TOTAL ? WT_TOTAL - (unsigned)sum : 0u, u, n, add);
+    for (j = 0; j < n; ++j) {
+        out[j] = ChpInSum(n, j) ? w[j] + add[j] : 0;
+        if (ChpInSum(n, j) && (E >> j & 1u)) F += s[j];
+        u[j] = out[j];
+    }
+    if (F && F != WT_TOTAL) WtApportionMin1(F, u, n, part);  // (entries that cannot come now keep the part they hold in the list)
+    else memcpy(part, out, sizeof part);
+    for (j = 0; j < n; ++j)
+        if (ChpInSum(n, j) && ((E >> j & 1u) || !F)) s[j] = part[j];
+    return 1;
+}
+// v3.106.0 CHP: one share set at once, the effective shares over E (Henry's part) stay 10000, untouched entries pay first. v3.119.0: only for an item's
+// share in the world when its class changed (ChpClassWorld)
 static int ChpSetShare(unsigned *s, int n, WtMask E, int i, int bp, WtMask *touched)
 {
     unsigned e[64], out[64], F = 0, rest = 0, sumT = 0, nU = 0, nT = 0, R, part[64];
@@ -201,9 +242,9 @@ static double ChpLevel(int item, int g)
 {
     unsigned sum = 0, cnt = 0;
     int j;
-    if (g != kWtItems[item].drop)
+    if (g != DtDefRar(item))
         for (j = 0; j < WT_N_HENRY; ++j)
-            if (kWtItems[j].drop == g) sum += kWtDefItems[j], ++cnt;
+            if (DtDefRar(j) == g) sum += kWtDefItems[j], ++cnt;
     return cnt ? (double)sum / cnt : (double)kWtDefItems[item];
 }
 static void ChpClassWorld(unsigned *s, const unsigned char *rarOld, const unsigned char *rarNew, int item, WtMask E, WtMask *touched)

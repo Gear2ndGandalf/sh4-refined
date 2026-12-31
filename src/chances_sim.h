@@ -357,7 +357,7 @@ static void CnSetDefault(CnSet *c)  // the shipped defaults (a test's base; the 
     strcpy_s(c->supply, sizeof c->supply, "Normal"), strcpy_s(c->copies, sizeof c->copies, "Off"), strcpy_s(c->revive, sizeof c->revive, "By World");
     strcpy_s(c->follow, sizeof c->follow, "Monsters + Victims"), strcpy_s(c->pursuit, sizeof c->pursuit, "Normal"), strcpy_s(c->diff, sizeof c->diff, "-");
     for (j = 0; j < CN_RZ_N; ++j) strcpy_s(c->rz[j], sizeof c->rz[j], kCnRzDef[j]);
-    DtInit(&c->dt);
+    DtInitDefault(&c->dt);  // v3.119.0 PRE
     memcpy(c->sI, WtDefaults(WT_ITEMS), sizeof(unsigned) * WT_N_ITEMS);
     memcpy(c->sE, WtDefaults(WT_ENEMIES), sizeof(unsigned) * WT_N_ENEMIES);
     memcpy(c->sS, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
@@ -403,7 +403,7 @@ static double CnMeanAny(const DtTable *t, const unsigned *s, int tilt, float mul
 static int CnHandCount(const DtTable *t)
 {
     int r, n = 0;
-    for (r = 0; r < WT_N_ENEMIES; ++r) n += DtCellCount(t, r);
+    for (r = 0; r < WT_N_ENEMIES; ++r) n += DtHandCount(t, r);  // v3.119.0 PRE: (not the default chances)
     return n;
 }
 static void CnWeightList(int list, const char *sect, const PsFile *pf, const unsigned *cur, unsigned *out)  // the file's keys over the current list
@@ -515,11 +515,9 @@ static void CnShareCell(char *out, size_t n, const char *name, unsigned bp)
 // against the shipped ones, and the switches that are on
 static const char *CnRarityWord(const CnSet *c)
 {
-    static DtTable def;
     int i;
-    DtInit(&def);
     for (i = 0; i < WT_N_ITEMS; ++i)
-        if (c->dt.rar[i] != def.rar[i]) return "CUSTOM";
+        if (c->dt.rar[i] != DtDefRar(i)) return "CUSTOM";  // v3.119.0 PRE
     for (i = 0; i < WT_N_SUPPLY; ++i)
         if (c->sS[i] != WtDefaults(WT_SUPPLY)[i]) return "CUSTOM";
     return "DEFAULT";
@@ -550,7 +548,7 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
         for (i = 0; i < WT_N_ENEMIES; ++i)
             for (g = 0; g < DT_CELLS; ++g) cellDiff |= a->dt.cell[i][g] != b->dt.cell[i][g];
         L->changed = numDiff || cellDiff || strcmp(ta, tb);
-        if (!numDiff && cellDiff) {
+        if (!numDiff && cellDiff && ha + hb) {
             _snprintf_s(L->a, sizeof L->a, _TRUNCATE, ha < 10 ? "%d BY HAND" : "%d HAND", ha);
             _snprintf_s(L->b, sizeof L->b, _TRUNCATE, hb < 10 ? "%d BY HAND" : "%d HAND", hb);
         } else {

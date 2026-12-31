@@ -5,7 +5,8 @@
 //   - Item Drops (46): Item, Rarity, Enemy (All Enemies first), Chance at the Drop Rate in use, Reset This Item, Reset This Page.
 //   - World Items (47): Item, Rarity (the same class), Chance, the two resets. Enemy Spawns (49): Enemy, Chance, Ghosts Appear, Reset This Page.
 // The rules of the numbers are chpages_sim.h's, none is here. A visit = one of the three pages from its opening until it is left: it keeps the numbers of
-// the opening (the window's arrows), each number's start (a stop of its steps) and which shares were set (they stand, the others pay first).
+// the opening (the window's arrows). v3.119.0 APPLY: the rows of a visit show and change a COPY of the numbers (g_cnD); the row Apply alone puts it into
+// the stores (the randomizer, SH4Refined.ini). Leaving the page drops the copy. The two Reset This Page rows and a preset set the stores at once.
 // Beside the rows of the three pages stands the window (chpfill_sim.h fills ChpWinIn; chpwin.inc draws it): CnFrame, once a frame, row 0 of the page shown.
 // Their row step is 22 (SlotRowStep's 12-row pitch), their description sits lower (descfit.inc DescShift), their arrows left of the window (valbox.inc).
 #include "graph_sim.h"
@@ -16,7 +17,7 @@ static void GraphOff(void);
 static void ChpWinSet(const ChpWinIn *in, int lp);  // chpwin.inc
 static void ChpWinOff(void);
 
-typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 16 && CNR_VALN == 11 ? 1 : -1];
+typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 19 && CNR_VALN == 11 ? 1 : -1];
 // v3.80 G2: the value text id of row r is MSG_V65 + CN_V65_VAL0 + r (IDS_380.md: G2's V65 96 .. 150; sh4windowmod.c MsgText sends it here)
 #define CN_VALID(r) (MSG_V65 + CN_V65_VAL0 + (r))
 #define CN_GRAPH_BOTTOM 416.0f  // (the canvas is 448 high: the description's one line sits under it)
@@ -29,17 +30,18 @@ static int g_cnEs;                       // the picked enemy (Enemy Spawns), 0 .
 static CnRarPend g_cnPendD, g_cnPendW;   // Item Drops / World Items: the place of the item whose rarity was just changed (chances_sim.h)
 // v3.106.0 CHP: the visit (CnVisit / CnVisitEnd)
 static struct { int lp; float mult; DtTable t; unsigned s[WT_LISTS][WT_N_MAX]; } g_cnOpen = { -1 };  // everything as the page was opened
-static float g_cnVisitMult;              // the Drop Rate factor g_cnStart belongs to
-static int g_cnStart[1 + DT_ROWS_PAGE][DT_CELLS];  // Item Drops: a chance before its first step (thousandths of a percent; -1 = not stepped)
-static int g_cnStartW[WT_N_ITEMS], g_cnStartE[WT_N_ENEMIES];
-static WtMask g_cnTouchW, g_cnTouchE;    // the shares set in this visit
-static struct { int list, i, now; LONG serial; unsigned s[WT_N_MAX]; WtMask touch, E; } g_cnOrgL = { -1 };  // the list before the entry's first step (CnListStep)
-static int g_cnArm = -1, g_cnDone = -1;  // the Reset This Page row a first Enter armed / that was just done (-1 none)
+// v3.119.0 APPLY: the page's copy. t = classes and drop chances (Item Drops, World Items), w = the shown shares in hundredths of a percent (World Items,
+// Enemy Spawns); t0 / w0 = as the copy began; touch = the shares the player set; E, dt, wt = what it was made from (another one: a new copy)
+static struct { DtTable t, t0; unsigned w[WT_N_MAX], w0[WT_N_MAX]; WtMask touch, one, E; LONG dt, wt; unsigned rev; } g_cnD;  // (one = the items stepped on a single enemy)
+static int g_cnOver = -1;                // the enemy (the drop table's row) a refused step would take past 100 % (-1 none)
+static char g_cnDoneMsg[64];             // what Apply did
+static DWORD g_cnNoVal[2] = { V365_BLANK_ID, V365_BLANK_ID };  // the value table of a row without a value: a blank text, not the game's "Press" (it stood on the window)
+static int g_cnArm = -1, g_cnDone = -1;  // the Reset This Page row a first Enter armed / it or the Apply row that was just done (-1 none)
 static DWORD g_cnArmTick, g_cnDoneTick;
 static unsigned g_cnArmSeen;
 static int g_cnSayArg = -1;              // the Rarity row whose class / the Chance row whose step up was refused, until g_cnSayTick
 static DWORD g_cnSayTick;
-typedef struct { int lp, a, b; float mult, visit; LONG dt, wt0, wt1, wt2; WtMask E; DWORD quarter; } CnWinSig;  // what the window was filled from
+typedef struct { int lp, a, b; float mult, visit; LONG dt, wt0, wt1, wt2; WtMask E; DWORD quarter; unsigned rev; } CnWinSig;  // what the window was filled from
 static int g_cnPreset;                   // v3.78 CH378b: the Preset row's picked name (not saved)
 static int g_cnPresetArm = -1;           // the preset a first Enter armed (-1 none)
 static unsigned g_cnPresetSeen;            // v3.78 V378-003: the last frame the Preset row was the cursor row (WtNowMs)
@@ -138,16 +140,31 @@ static void CnTexts(void)  // OlLayoutBuild, before the pages
     Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
 }
 // the value texts
-static int CnListNow(int list, int i)  // the shown share in hundredths of a percent (0 = it cannot come now)
+static int CnPageList(int lp) { return lp == LP_ITEMSP ? WT_ITEMS : lp == LP_ENEMYSP ? WT_ENEMIES : -1; }
+static int CnListN(int lp) { return lp == LP_ITEMSP ? WT_N_ITEMS : lp == LP_ENEMYSP ? WT_N_ENEMIES : 0; }
+static void CnShown(int list, const unsigned *s, WtMask E, unsigned *e)  // a stored list as the pages show it: hundredths of a percent, 0 = it cannot come now
 {
-    unsigned s[WT_N_MAX], e[WT_N_MAX];
-    const WtMask E = WtCacheGet(list)->E;
-    if (!(E >> i & 1u)) return 0;
-    WtCopy(list, s);
-    memset(e, 0, sizeof e);
+    memset(e, 0, sizeof(unsigned) * WT_N_MAX);
     if (list == WT_ITEMS) ChpWorldOf(s, E, e);
     else WtEffective(s, WtListN(list), E, e);
+}
+static int CnListNow(int list, int i)  // the share the row shows: the page's copy while its page is open
+{
+    unsigned s[WT_N_MAX], e[WT_N_MAX];
+    if (g_cnOpen.lp >= 0 && CnPageList(g_cnOpen.lp) == list) return (int)g_cnD.w[i];
+    WtCopy(list, s);
+    CnShown(list, s, WtCacheGet(list)->E, e);
     return (int)e[i];
+}
+static void CnTable(DtTable *t)  // the drop table the rows show: the page's copy on Item Drops and World Items
+{
+    if (g_cnOpen.lp == LP_DROPS || g_cnOpen.lp == LP_ITEMSP) *t = g_cnD.t;
+    else DtMenuTable(t);
+}
+static int CnShares(unsigned *s)  // the supply shares the drops are worked out with; returns ClassTilt
+{
+    memset(s, 0, sizeof(unsigned) * WT_N_MAX);
+    return (WtSupplyShares(s) & WTP_TILT) != 0;
 }
 static int CnDropOf(const DtTable *t, int enemy, int item)  // Item Drops' Chance in thousandths of a percent at the Drop Rate in use (enemy 0 = All Enemies)
 {
@@ -155,15 +172,14 @@ static int CnDropOf(const DtTable *t, int enemy, int item)  // Item Drops' Chanc
     const float mult = CnDropMult();
     int tilt;
     if (!(mult > 0.0f) || enemy - 1 == CHP_NO_DEATH) return 0;
-    memset(s, 0, sizeof s);
-    tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
+    tilt = CnShares(s);
     return enemy ? ChpDropNow(t, enemy - 1, item, s, tilt, mult) : ChpDropAll(t, item, s, tilt, mult);
 }
 static int CnDropHand(const DtTable *t, int enemy, int item)  // the enemies (of the 21) whose chance for the item was set by hand
 {
     int r, n = 0;
-    if (enemy) return t->cell[enemy - 1][item] >= 0;
-    for (r = 0; r < DT_ROWS_PAGE; ++r) n += r != CHP_NO_DEATH && t->cell[r][item] >= 0;
+    if (enemy) return DtCellIsHand(t, enemy - 1, item);  // v3.119.0 PRE: (a default chance is not)
+    for (r = 0; r < DT_ROWS_PAGE; ++r) n += r != CHP_NO_DEATH && DtCellIsHand(t, r, item);
     return n;
 }
 // v3.85 COL: the rarity's word is drawn in its rarity's colour (graph_sim.h kGrRarity); v3.106.0 CHP: and the item's name. sh4windowmod.c RowValueC asks
@@ -176,7 +192,7 @@ static int CnRarWordRgb(int page, int row, DWORD *rgb)
     if (arg != CNR_DITEM && arg != CNR_DRARITY && arg != CNR_WITEM && arg != CNR_WRARITY) return 0;
     item = arg == CNR_DITEM || arg == CNR_DRARITY ? g_cnItem : g_cnWItem;
     __try {
-        DtMenuTable(&t);
+        CnTable(&t);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -205,11 +221,11 @@ static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65
             case CNR_DENEMY: w = g_cnEnemy ? kCnEnemyName[g_cnEnemy - 1] : OLW_DROPS_ENEMY_V_ALL_ENEMIES; break;
             case CNR_EENEMY: w = kCnEnemyName[g_cnEs]; break;
             case CNR_DRARITY: case CNR_WRARITY:
-                DtMenuTable(&t);
+                CnTable(&t);
                 w = kCnRarWord[CnRarGroup(&t, r == CNR_DRARITY ? g_cnItem : g_cnWItem)];
                 break;
             case CNR_DCHANCE:
-                DtMenuTable(&t);
+                CnTable(&t);
                 CnFmtPct(CnDropOf(&t, g_cnEnemy, g_cnItem), CnDropHand(&t, g_cnEnemy, g_cnItem) > 0, b, sizeof b);
                 break;
             case CNR_WCHANCE: CnFmtPct(10 * CnListNow(WT_ITEMS, g_cnWItem), 0, b, sizeof b); break;
@@ -267,9 +283,9 @@ static const char *CnRowCandidate(int lp, int row, int i)
 static int CnArgPage(int arg)  // the window page of a row, -1 = Chances itself
 {
     switch (arg) {
-    case CNR_DITEM: case CNR_DRARITY: case CNR_DENEMY: case CNR_DCHANCE: case CNR_DRESETI: case CNR_DRESETP: return LP_DROPS;
-    case CNR_WITEM: case CNR_WRARITY: case CNR_WCHANCE: case CNR_WRESETI: case CNR_WRESETP: return LP_ITEMSP;
-    case CNR_EENEMY: case CNR_ECHANCE: case CNR_ERESETP: return LP_ENEMYSP;
+    case CNR_DITEM: case CNR_DRARITY: case CNR_DENEMY: case CNR_DCHANCE: case CNR_DRESETI: case CNR_DRESETP: case CNR_DAPPLY: return LP_DROPS;
+    case CNR_WITEM: case CNR_WRARITY: case CNR_WCHANCE: case CNR_WRESETI: case CNR_WRESETP: case CNR_WAPPLY: return LP_ITEMSP;
+    case CNR_EENEMY: case CNR_ECHANCE: case CNR_ERESETP: case CNR_EAPPLY: return LP_ENEMYSP;
     }
     return -1;
 }
@@ -278,14 +294,33 @@ static int CnArgKind(int arg)
 {
     return arg >= CNR_VALN ? CNK_ACTION : arg == CNR_DCHANCE || arg == CNR_WCHANCE || arg == CNR_ECHANCE ? CNK_VALUE : CNK_PICKER;
 }
-static void CnStartsForget(void) { memset(g_cnStart, -1, sizeof g_cnStart); }
+// ---------------------------------------------------------------- v3.119.0 APPLY: the page's copy
+static int CnDirty(void)  // the page shows a number or a class that is not applied
+{
+    const int n = CnListN(g_cnOpen.lp);
+    if (g_cnOpen.lp < 0) return 0;
+    if (g_cnOpen.lp != LP_ENEMYSP && !DtSameData(&g_cnD.t, &g_cnD.t0)) return 1;
+    return n && memcmp(g_cnD.w, g_cnD.w0, sizeof(unsigned) * (size_t)n) != 0;
+}
+static LONG CnDraftWt(int lp) { return g_wtSerial[lp == LP_DROPS ? WT_SUPPLY : CnPageList(lp)]; }
+static WtMask CnDraftE(int lp) { return lp == LP_DROPS ? 0 : WtCacheGet(CnPageList(lp))->E; }  // (what can drop now does not change the drop table's numbers)
+static void CnDraftNew(int lp)  // a new copy of the stored numbers
+{
+    unsigned s[WT_N_MAX];
+    const int list = CnPageList(lp);
+    g_cnD.dt = g_dtSerial, g_cnD.wt = CnDraftWt(lp), g_cnD.E = CnDraftE(lp), g_cnD.touch = g_cnD.one = 0;
+    DtMenuTable(&g_cnD.t);
+    g_cnD.t0 = g_cnD.t;
+    memset(g_cnD.w, 0, sizeof g_cnD.w);
+    if (list >= 0) WtCopy(list, s), CnShown(list, s, g_cnD.E, g_cnD.w);
+    memcpy(g_cnD.w0, g_cnD.w, sizeof g_cnD.w0);
+    ++g_cnD.rev, g_cnSayArg = -1;
+}
 static void CnVisitEnd(void)
 {
+    if (CnDirty() && LogQuota(&g_cnQ, 40)) LogV("chances: page %d left without Apply: the old numbers stay", g_cnOpen.lp);
     g_cnOpen.lp = -1;
-    CnStartsForget();
-    memset(g_cnStartW, -1, sizeof g_cnStartW), memset(g_cnStartE, -1, sizeof g_cnStartE);
-    g_cnTouchW = g_cnTouchE = 0;
-    g_cnOrgL.list = -1;
+    g_cnD.touch = 0, ++g_cnD.rev;
     g_cnArm = g_cnSayArg = -1;
 }
 static void CnVisit(int lp)  // called by the draw and by the input of a window page: the first of them opens the visit
@@ -293,57 +328,41 @@ static void CnVisit(int lp)  // called by the draw and by the input of a window 
     int l;
     if (g_cnOpen.lp != lp) {
         CnVisitEnd();
-        g_cnOpen.lp = lp, g_cnOpen.mult = g_cnVisitMult = CnDropMult();
+        g_cnOpen.lp = lp, g_cnOpen.mult = CnDropMult();
         DtMenuTable(&g_cnOpen.t);
         for (l = 0; l < WT_LISTS; ++l) WtCopy(l, g_cnOpen.s[l]);
+        CnDraftNew(lp);
+    } else if ((lp != LP_ENEMYSP && g_cnD.dt != g_dtSerial) || g_cnD.wt != CnDraftWt(lp) || g_cnD.E != CnDraftE(lp)) {
+        if (CnDirty() && LogQuota(&g_cnQ, 40)) LogV("chances: page %d: the settings changed from outside: the numbers not applied are gone", lp);
+        CnDraftNew(lp);  // (a preset from the floating menu, an edit of the file, an item that can come now)
     }
-    if (CnDropMult() != g_cnVisitMult) g_cnVisitMult = CnDropMult(), CnStartsForget();  // (the numbers are at the Drop Rate: another rate, other numbers)
-}
-static void CnItemForget(int item)  // the item's class changed or it was reset: its numbers start again
-{
-    int r;
-    for (r = 0; r <= DT_ROWS_PAGE; ++r) g_cnStart[r][item] = -1;
-    g_cnStartW[item] = -1;
 }
 
 // ---------------------------------------------------------------- greys, lines, yellow
 #define CN_WHY_NEVER_DIES (-1)
 #define CN_WHY_RATE_OFF (-2)   // v3.106.0 CHP: "Drop Rate is Off."
-#define CN_WHY_ALONE (-4)      // v3.106.0 CHP: Reset This Item on World Items: every other item is at 0, nothing can take its share
+#define CN_WHY_SAME (-4)       // v3.119.0 APPLY: Apply: nothing was changed
+#define CN_WHY_ZERO (-5)       // Apply: every number of the page is 0
 #define CN_WHY_DEFAULT (-3)    // v3.106.0 CHP: Reset This Item: "Already at its default."
-static WtMask CnWorldMask(int item)  // who shares World Items' 100 % when `item` is set: an item that is out just now counts among all of Henry's
+static int CnWorldDefault(int item)  // the item's share in the default list as the page would show it
 {
-    const WtMask E = WtCacheGet(WT_ITEMS)->E;
-    return E >> item & 1u ? E : item < WT_N_HENRY ? WT_ALL(WT_N_HENRY) : E | WT_BIT(item);
-}
-static int CnWorldDefault(int item, int *now)  // the item's share in the default list, hundredths of a percent; *now = in the stored one
-{
-    unsigned s[WT_N_MAX], e[WT_N_MAX];
-    const WtMask E = CnWorldMask(item);
-    int d;
-    memset(e, 0, sizeof e);
-    ChpWorldOf(kWtDefItems, E, e), d = (int)e[item];
-    WtCopy(WT_ITEMS, s);
-    ChpWorldOf(s, E, e), *now = (int)e[item];
-    return d;
+    unsigned e[WT_N_MAX];
+    CnShown(WT_ITEMS, kWtDefItems, g_cnD.E, e);
+    return (int)e[item];
 }
 static int CnItemAtDefault(int item, int world)
 {
     DtTable t;
-    DtMenuTable(&t);
-    if (world) {
-        int now, d, f = 0, i;
-        unsigned s[WT_N_MAX];
-        const WtMask E = CnWorldMask(item);
-        if (DtGetRar(&t, item) != kWtItems[item].drop) return 0;
-        d = CnWorldDefault(item, &now);
-        WtCopy(WT_ITEMS, s);
-        for (i = 0; i < WT_N_HENRY; ++i)
-            if (E >> i & 1u) f += (int)s[i];
-        f = item >= WT_N_HENRY || f == (int)WT_TOTAL || !f ? 0 : (int)WT_TOTAL / f + 1;  // (the items that are out hold a part: the shown numbers have gaps of this size)
-        return now - d <= f && d - now <= f;
-    }
-    return !DtResetItemOn(&t, item);
+    CnTable(&t);
+    if (world) return DtGetRar(&t, item) == DtDefRar(item) && (!(g_cnD.E >> item & 1u) || CnListNow(WT_ITEMS, item) == CnWorldDefault(item));  // (one that cannot come now: its rarity)
+    ChpResetItem(&t, item);
+    return DtSameData(&t, &g_cnD.t);
+}
+static int CnApplyWhy(int lp)  // v3.119.0 APPLY: why Apply can do nothing (0 = it can)
+{
+    const int n = CnListN(lp);
+    if (g_cnOpen.lp != lp || !CnDirty()) return CN_WHY_SAME;
+    return n && ChpShareSum(g_cnD.w0, n) > 0 && !ChpShareSum(g_cnD.w, n) ? CN_WHY_ZERO : 0;
 }
 static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (the item's / the enemy's own reason), < 0 = CN_WHY_*
 {
@@ -357,12 +376,8 @@ static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (the item's / the enemy's o
     case CNR_WITEM: case CNR_WCHANCE: return WtGreyWhy(WT_ITEMS, g_cnWItem);
     case CNR_EENEMY: case CNR_ECHANCE: return WtGreyWhy(WT_ENEMIES, g_cnEs);
     case CNR_DRESETI: return CnItemAtDefault(g_cnItem, 0) ? CN_WHY_DEFAULT : 0;
-    case CNR_WRESETI: {
-        DtTable t;
-        if (CnItemAtDefault(g_cnWItem, 1)) return CN_WHY_DEFAULT;
-        DtMenuTable(&t);
-        return g_cnWItem < WT_N_HENRY && DtGetRar(&t, g_cnWItem) == kWtItems[g_cnWItem].drop && CnListNow(WT_ITEMS, g_cnWItem) >= (int)WT_TOTAL ? CN_WHY_ALONE : 0;
-    }
+    case CNR_WRESETI: return CnItemAtDefault(g_cnWItem, 1) ? CN_WHY_DEFAULT : 0;
+    case CNR_DAPPLY: case CNR_WAPPLY: case CNR_EAPPLY: return CnApplyWhy(CnArgPage(arg));
     }
     return 0;
 }
@@ -392,85 +407,79 @@ static int CnRstNotice(void)
     return MSG_V73 + CN_LINE0;
 }
 static void CnRateText(char *b, size_t n) { _snprintf_s(b, n, _TRUNCATE, "x%g", (double)CnDropMult()); }
-static void CnDropLine(char *b, size_t n)  // Item Drops > Chance: what the number did in this visit, else what it is
+static int CnSays(int arg) { return g_cnSayArg == arg && (int)(g_cnSayTick - GetTickCount()) > 0; }  // the row's last step was refused
+static void CnSay(int arg, int over) { g_cnSayArg = arg, g_cnOver = over, g_cnSayTick = GetTickCount() + 4000; }
+static void CnOverLine(char *b, size_t n)  // v3.119.0 APPLY: a step that would pass 100 %
+{
+    if (!g_cnEnemy && g_cnOver >= 0 && g_cnOver < WT_N_ENEMIES) _snprintf_s(b, n, _TRUNCATE, OLW_CHP_OVER_ENEMY, kCnEnemyName[g_cnOver]);
+    else _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_OVER);
+}
+static void CnDropLine(char *b, size_t n)  // Item Drops > Chance: why it cannot go on, else what all items add up to
 {
     const float mult = CnDropMult();
-    const int start = g_cnStart[g_cnEnemy][g_cnItem], hand0 = g_cnEnemy;
     unsigned s[WT_N_MAX];
-    double p[DT_CELLS];
     DtTable t;
     char a[24], r[16];
-    int now, tilt;
-    DtMenuTable(&t);
+    int now;
+    CnTable(&t);
     now = CnDropOf(&t, g_cnEnemy, g_cnItem);
+    if (CnSays(CNR_DCHANCE) && g_cnOver >= 0) {
+        CnOverLine(b, n);
+        return;
+    }
     if (mult < 1.0f && now >= (int)(mult * 100000.0f) - 1) {  // the most a kill can leave at this Drop Rate
         _snprintf_s(a, sizeof a, _TRUNCATE, "%g %%", (double)mult * 100.0);
         CnRateText(r, sizeof r);
         _snprintf_s(b, n, _TRUNCATE, OLW_CHP_TOP_RATE, a, r);
         return;
     }
-    if (now >= DT_MAX || (g_cnSayArg == CNR_DCHANCE && (int)(g_cnSayTick - GetTickCount()) > 0)) {  // (All Enemies ends when every enemy that has a chance is at its top)
+    if (now >= DT_MAX || CnSays(CNR_DCHANCE)) {  // (All Enemies ends when every enemy that has a chance is at its top)
         _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_TOP);
         return;
     }
-    if (start >= 0 && now != start) {
-        if (!hand0) {
-            _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_FACTOR);
-            return;
-        }
-        memset(s, 0, sizeof s);
-        tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
-        if (now > start && DtNominalRaw(&t, mult, g_cnEnemy - 1, s, tilt, p) > 1.0 - 0.0005) {
-            _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_USED_UP);
-            return;
-        }
-        CnFmtPct(now > start ? now - start : start - now, 0, a, sizeof a);
-        _snprintf_s(b, n, _TRUNCATE, now > start ? OLW_CHP_TAKEN : OLW_CHP_GIVEN, a);
+    if (!CnDirty() && CnDropHand(&t, g_cnEnemy, g_cnItem)) {
+        _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_HAND);
         return;
     }
-    if (CnDropHand(&t, g_cnEnemy, g_cnItem)) _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_HAND);
-    else if (!g_cnEnemy) _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_LEAVES_ALL);
-    else _snprintf_s(b, n, _TRUNCATE, g_cnEnemy - 1 <= CN_WHITESTOOL ? OLW_CHP_LEAVES_A : OLW_CHP_LEAVES, kCnEnemyName[g_cnEnemy - 1]);
+    now = CnShares(s);
+    CnFmtPct((int)(ChpRowTotal(&t, g_cnEnemy - 1, s, now, mult) * 100000.0 + 0.5), 0, a, sizeof a);
+    _snprintf_s(b, n, _TRUNCATE, CnDirty() ? OLW_CHP_TOTAL_NEW : g_cnEnemy ? OLW_CHP_TOTAL_KILL : OLW_CHP_TOTAL_AVG, a);
 }
-static int CnListLine(int list, int i, char *b, size_t n)  // World Items / Enemy Spawns > Chance; 0 = the row's own line
+static void CnListLine(int arg, char *b, size_t n)  // World Items / Enemy Spawns > Chance
 {
-    const int start = list == WT_ITEMS ? g_cnStartW[i] : g_cnStartE[i], now = CnListNow(list, i);
-    unsigned s[WT_N_MAX], e[WT_N_MAX];
-    WtMask E = WtCacheGet(list)->E;
+    const int hers = arg == CNR_WCHANCE && g_cnWItem >= WT_N_HENRY;
     char a[24];
-    int k, others = 0, rest = 0;
-    if (list == WT_ITEMS && i >= WT_N_HENRY) {
-        _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_HERS);
-        return 1;
+    if (CnSays(arg)) {
+        _snprintf_s(b, n, _TRUNCATE, "%s", hers ? OLW_CHP_TOP : OLW_CHP_FULL);
+        return;
     }
-    if (list == WT_ITEMS) E &= ~WT_HERS_MASK;
-    WtCopy(list, s);
-    memset(e, 0, sizeof e);
-    WtEffective(s, WtListN(list), E, e);
-    for (k = 0; k < WtListN(list); ++k)
-        if (k != i && e[k]) ++others, rest += (int)e[k];
-    if (!others) {
-        _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_ALONE);
-        return 1;
+    if (hers) {
+        _snprintf_s(b, n, _TRUNCATE, "%s", CnDirty() ? OLW_CHP_HERS_NEW : OLW_CHP_HERS);
+        return;
     }
-    if (rest <= others) {
-        _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_SHARE_TOP);
-        return 1;
+    CnFmtPct(10 * ChpShareSum(g_cnD.w, CnListN(CnArgPage(arg))), 0, a, sizeof a);
+    _snprintf_s(b, n, _TRUNCATE, CnDirty() ? OLW_CHP_TOTAL_NEW : OLW_CHP_TOTAL_ALL, a);
+}
+static void CnApplyLine(int lp, char *b, size_t n)  // Apply while it can be used
+{
+    const int k = CnListN(lp), sum = k ? ChpShareSum(g_cnD.w, k) : (int)WT_TOTAL;
+    char a[24], c[24];
+    if (sum <= 0 || sum >= (int)WT_TOTAL) {
+        _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_APPLY_FULL);
+        return;
     }
-    if (start < 0 || start == 10 * now) return 0;
-    CnFmtPct(10 * rest, 0, a, sizeof a);
-    _snprintf_s(b, n, _TRUNCATE, list == WT_ITEMS ? OLW_CHP_REST_ITEMS : OLW_CHP_REST_ENEMIES, others, a);
-    return 1;
+    CnFmtPct(10 * sum, 0, a, sizeof a), CnFmtPct(10 * ((int)WT_TOTAL - sum), 0, c, sizeof c);
+    _snprintf_s(b, n, _TRUNCATE, OLW_CHP_APPLY_SHARE, a, c);
 }
 static int CnRarityLineNow(int item, char *b, size_t n)  // "Set Torch to Rare class.", or how many enemies keep a chance set by hand
 {
     DtTable t;
     int k;
-    if ((g_cnSayArg == CNR_DRARITY || g_cnSayArg == CNR_WRARITY) && (int)(g_cnSayTick - GetTickCount()) > 0) {  // the class was refused
+    if (CnSays(CNR_DRARITY) || CnSays(CNR_WRARITY)) {  // the class was refused
         _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_CLASS_OVER);
         return 1;
     }
-    DtMenuTable(&t);
+    CnTable(&t);
     k = CnDropHand(&t, 0, item);
     if (k == 1) _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_KEEP_1);
     else if (k) _snprintf_s(b, n, _TRUNCATE, OLW_CHP_KEEP_N, k);
@@ -484,14 +493,17 @@ static int CnMadeLine(int arg, char *b, size_t n)  // the line made for a live r
     switch (arg) {
     case CNR_DITEM: case CNR_WITEM:  // v3.103.0 CH: where the item stands in its rarity: "Rare: 3 of 8."
         i = arg == CNR_DITEM ? g_cnItem : g_cnWItem;
-        DtMenuTable(&t);
+        CnTable(&t);
         CnRarWhereLine(&t, i, kCnRarWord[CnRarGroup(&t, i)], b, n);
         return 1;
     case CNR_DRARITY: return CnRarityLineNow(g_cnItem, b, n);
     case CNR_WRARITY: return CnRarityLineNow(g_cnWItem, b, n);
     case CNR_DCHANCE: return CnDropLine(b, n), 1;
-    case CNR_WCHANCE: return CnListLine(WT_ITEMS, g_cnWItem, b, n);
-    case CNR_ECHANCE: return CnListLine(WT_ENEMIES, g_cnEs, b, n);
+    case CNR_WCHANCE: case CNR_ECHANCE: return CnListLine(arg, b, n), 1;
+    case CNR_DRESETI: case CNR_WRESETI:
+        if (!CnSays(arg)) return 0;
+        return _snprintf_s(b, n, _TRUNCATE, "%s", arg == CNR_DRESETI ? OLW_CHP_OVER : OLW_CHP_FULL), 1;
+    case CNR_DAPPLY: case CNR_WAPPLY: case CNR_EAPPLY: return CnApplyLine(CnArgPage(arg), b, n), 1;
     case CNR_DRESETP: case CNR_WRESETP: case CNR_ERESETP:
         if (g_cnArm == arg && (int)(g_cnArmTick - GetTickCount()) > 0) return _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_RESET_ASK), 1;
         if (g_cnDone == arg && (int)(g_cnDoneTick - GetTickCount()) > 0) return _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_RESET_DONE), 1;
@@ -526,9 +538,14 @@ static int CnRowDesc(int arg)
         return MSG_V73 + CN_LINE0;
     }
 #endif
+    if (arg >= CNR_DAPPLY && g_cnDone == arg && (int)(g_cnDoneTick - GetTickCount()) > 0) {  // v3.119.0 APPLY: what it did (the row is grey again)
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, g_cnDoneMsg);
+        return MSG_V73 + CN_LINE0;
+    }
     if (why == CN_WHY_NEVER_DIES) return LkGrey65(OLW_CHP_NEVER_DIES, line, MSG_V73 + CN_WHY0);
     if (why == CN_WHY_RATE_OFF) return LkGrey65(OLW_CHP_RATE_OFF, line, V365_BLANK_ID);
-    if (why == CN_WHY_ALONE) return LkGrey65(OLW_CHP_ALONE, line, V365_BLANK_ID);
+    if (why == CN_WHY_SAME) return LkGrey65(OLW_CHP_SAME, line, V365_BLANK_ID);
+    if (why == CN_WHY_ZERO) return LkGrey65(OLW_CHP_ZERO, line, V365_BLANK_ID);
     if (why == CN_WHY_DEFAULT) return LkGrey65(OLW_CHP_NO_RESET, line, V365_BLANK_ID);
     if (why == WTW_OWNED && CnArgPage(arg) == LP_ITEMSP) return LkGrey65(OLW_CHP_OWNED_W, line, V365_BLANK_ID);  // (World Items: nothing "drops" there)
     if (why > 0) return LkGrey65(CnWhyHow(why), line, MSG_V65 + WtWhyTextOffset(why));  // v3.105.0 EILEEN WPN
@@ -542,22 +559,24 @@ static int CnRowDesc(int arg)
     Encode(g_cnTxtLine, sizeof g_cnTxtLine, b);
     return MSG_V73 + CN_LINE0;
 }
-static int CnRowYellow(int arg)  // RowChangedDraw: the number against the Options-open snapshot
+static int CnRowYellow(int arg)  // RowChangedDraw: the number against the Options-open snapshot (v3.119.0: the number shown, applied or not)
 {
-    static struct { LONG dt, wt; int enemy, item; float mult; DWORD ms; int r; } s_c;  // (All Enemies asks forty rows of the table: not every frame)
+    static struct { LONG dt, wt; int enemy, item; float mult; unsigned rev; DWORD ms; int r; } s_c;  // (All Enemies asks forty rows of the table: not every frame)
+    DtTable a;
     if (!g_snapOn) return 0;
     switch (arg) {
-    case CNR_DRARITY: return g_dtT.rar[g_cnItem] != g_dtSnap.rar[g_cnItem];  // v3.80 G2: the allocation is part of the snapshot (DtTable.rar)
-    case CNR_WRARITY: return g_dtT.rar[g_cnWItem] != g_dtSnap.rar[g_cnWItem];
-    case CNR_WCHANCE: return WtRowChanged(WT_ITEMS, g_cnWItem);  // v3.78 CH378b: against the weight lists' own snapshot
-    case CNR_ECHANCE: return WtRowChanged(WT_ENEMIES, g_cnEs);
+    case CNR_DRARITY: return CnTable(&a), a.rar[g_cnItem] != g_dtSnap.rar[g_cnItem];  // v3.80 G2: the allocation is part of the snapshot (DtTable.rar)
+    case CNR_WRARITY: return CnTable(&a), a.rar[g_cnWItem] != g_dtSnap.rar[g_cnWItem];
+    case CNR_WCHANCE: return WtRowChanged(WT_ITEMS, g_cnWItem) || (g_cnOpen.lp == LP_ITEMSP && g_cnD.w[g_cnWItem] != g_cnD.w0[g_cnWItem]);  // v3.78 CH378b: against the weight lists' own snapshot
+    case CNR_ECHANCE: return WtRowChanged(WT_ENEMIES, g_cnEs) || (g_cnOpen.lp == LP_ENEMYSP && g_cnD.w[g_cnEs] != g_cnD.w0[g_cnEs]);
     case CNR_DCHANCE:
-        if (s_c.dt != g_dtSerial || s_c.wt != g_wtSerial[WT_SUPPLY] || s_c.enemy != g_cnEnemy || s_c.item != g_cnItem || s_c.mult != CnDropMult() || GetTickCount() - s_c.ms > 250) {
-            DtTable a, b;
+        if (s_c.dt != g_dtSerial || s_c.wt != g_wtSerial[WT_SUPPLY] || s_c.enemy != g_cnEnemy || s_c.item != g_cnItem || s_c.mult != CnDropMult() || s_c.rev != g_cnD.rev || GetTickCount() - s_c.ms > 250) {
+            DtTable b;
+            CnTable(&a);
             GpLock();
-            a = g_dtT, b = g_dtSnap;
+            b = g_dtSnap;
             GpUnlock();
-            s_c.dt = g_dtSerial, s_c.wt = g_wtSerial[WT_SUPPLY], s_c.enemy = g_cnEnemy, s_c.item = g_cnItem, s_c.mult = CnDropMult(), s_c.ms = GetTickCount();
+            s_c.dt = g_dtSerial, s_c.wt = g_wtSerial[WT_SUPPLY], s_c.enemy = g_cnEnemy, s_c.item = g_cnItem, s_c.mult = CnDropMult(), s_c.rev = g_cnD.rev, s_c.ms = GetTickCount();
             s_c.r = CnDropOf(&a, g_cnEnemy, g_cnItem) != CnDropOf(&b, g_cnEnemy, g_cnItem) || CnDropHand(&a, g_cnEnemy, g_cnItem) != CnDropHand(&b, g_cnEnemy, g_cnItem);
         }
         return s_c.r;
@@ -835,93 +854,92 @@ static void CnSaveEnter(void)
     CnSaveSay(b, 5000);
 #endif
 }
-// ---------------------------------------------------------------- v3.106.0 CHP: the steps (the rules: chpages_sim.h)
-// One class for both menus: the item's class changed (rarWas = the classes before), so its chance in the world follows (ChpClassWorld). The list and
-// the class of the item's first change are kept: every further class is worked out from there, so stepping back to the first class gives the first list.
-static struct { int item; LONG serial; unsigned char rar[DT_CELLS]; unsigned s[WT_N_MAX]; WtMask touch; } g_cnOrg = { -1 };
-static void CnClassMoved(int item, const unsigned char *rarWas)
-{
-    unsigned s[WT_N_MAX];
-    WtMask tm;
-    DtTable t;
-    DtMenuTable(&t);
-    if (g_cnOrg.item != item || g_cnOrg.serial != g_wtSerial[WT_ITEMS]) {
-        g_cnOrg.item = item, g_cnOrg.touch = g_cnTouchW;
-        memcpy(g_cnOrg.rar, rarWas, sizeof g_cnOrg.rar);
-        WtCopy(WT_ITEMS, g_cnOrg.s);
-    }
-    memcpy(s, g_cnOrg.s, sizeof s), tm = g_cnOrg.touch;
-    ChpClassWorld(s, g_cnOrg.rar, t.rar, item, WtCacheGet(WT_ITEMS)->E, &tm);
-    g_cnTouchW = tm;
-    WtEditList(WT_ITEMS, s);
-    g_cnOrg.serial = g_wtSerial[WT_ITEMS];
-}
+// ---------------------------------------------------------------- v3.106.0 CHP: the steps (the rules: chpages_sim.h); v3.119.0 APPLY: all of them on the copy
 static int CnRarityStep(int arg, int item, int dir)
 {
     CnRarPend *p = arg == CNR_DRARITY ? &g_cnPendD : &g_cnPendW;
-    DtTable t;
-    int cur, got;
-    DtMenuTable(&t);
-    cur = DtGetRar(&t, item);
-    got = DtEditRar(item, CnRarNext(cur, item, dir));
+    DtTable t = g_cnD.t;
+    unsigned s[WT_N_MAX];
+    const int cur = DtGetRar(&t, item), want = CnRarNext(cur, item, dir), tilt = CnShares(s);
     g_cnSayArg = -1;
-    if (got == DT_SET_OVER) g_cnSayArg = arg, g_cnSayTick = GetTickCount() + 4000;  // (a chance would pass 100 %: the line says so)
-    if (got < 0 || got == cur) return 0;
-    CnRarNote(p, item, cur, got);  // v3.103.0 CH
-    CnItemForget(item);
-    CnClassMoved(item, t.rar);
+    if (want == cur || !DtRarAllowed(item, want)) return 0;
+    DtRarMove(&t, item, want);
+    if (ChpOverRow(&g_cnD.t, &t, s, tilt, 1.0f) >= 0) {  // (a chance would pass 100 % at Drop Rate x1: the line says so)
+        CnSay(arg, -1);
+        return 0;
+    }
+    CnRarNote(p, item, cur, want);  // v3.103.0 CH
+    g_cnD.t = t, ++g_cnD.rev;
     return 1;
 }
-static int CnDropStep(int dir)  // one step of Item Drops > Chance. A target the store cannot hold (its rounding, a full row) is passed over for the next one
+static int CnDropStep(int dir)  // one step of Item Drops > Chance. A target the store cannot hold (its rounding) is passed over for the next one
 {
-    int *start = &g_cnStart[g_cnEnemy][g_cnItem], cur, want, next, k;
+    const int e = g_cnEnemy, i = g_cnItem, r0 = e ? e - 1 : 0, r1 = e ? e : DT_ROWS;
     const float mult = CnDropMult();
-    DtTable t;
-    DtMenuTable(&t);
-    cur = want = CnDropOf(&t, g_cnEnemy, g_cnItem);
+    unsigned s[WT_N_MAX];
+    const int tilt = CnShares(s), start = DtGetRar(&g_cnD.t, i) == DtGetRar(&g_cnD.t0, i) ? CnDropOf(&g_cnD.t0, e, i) : -1, cur = CnDropOf(&g_cnD.t, e, i);
+    const int whole = e || !(g_cnD.one >> i & 1u);  // (All Enemies after a step on one enemy: not back to the start, that would lose the step)
+    int want = cur, next, k, r, got, back;
     for (k = 0; k < 5; ++k, want = next) {
-        next = ChpStep(want, dir, *start < 0 ? cur : *start);
+        DtTable t = g_cnD.t;
+        next = ChpStep(want, dir, start < 0 ? cur : start);
         if (next == want) return 0;
         if ((next + 5) / 10 == (cur + 5) / 10) continue;  // (the row would show the same number)
-        if (*start >= 0 && next != *start && (next + 5) / 10 == (*start + 5) / 10) next = *start;  // (0.102 beside 0.1: the way back ends at the exact start)
-        if (DtEditChance(g_cnEnemy - 1, g_cnItem, next, mult, dir) != cur) {
-            if (*start < 0) *start = cur;
-            return 1;
+        if (start >= 0 && next != start && (next + 5) / 10 == (start + 5) / 10) next = start;  // (0.102 beside 0.1: the way back ends at the exact start)
+        back = (whole && next == start) || (!e && !cur && start > 0);
+        if (back) for (r = r0; r < r1; ++r) t.cell[r][i] = g_cnD.t0.cell[r][i];  // (the start itself; All Enemies up from 0: its proportions)
+        if (back && dir < 0 && ChpOverRow(&g_cnD.t, &t, s, tilt, mult) >= 0) t = g_cnD.t, back = 0;  // (an enemy past 100 % would rise on the way: a plain step down)
+        if (next != start || !back) {
+            if (e) ChpSetDrop(&t, e - 1, i, next, s, tilt, mult);
+            else ChpSetDropAll(&t, i, next, s, tilt, mult);
         }
+        got = CnDropOf(&t, e, i);
+        if (dir > 0 ? (got + 5) / 10 <= (cur + 5) / 10 : (got + 5) / 10 >= (cur + 5) / 10) continue;
+        if ((r = ChpOverRow(&g_cnD.t, &t, s, tilt, mult)) >= 0) {
+            CnSay(CNR_DCHANCE, r);
+            return 0;
+        }
+        if (e) g_cnD.one |= WT_BIT(i);
+        g_cnD.t = t, ++g_cnD.rev;
+        return 1;
     }
     return 0;
 }
-// The list as it was before this entry's first step (g_cnOrgL, declared above CnVisitEnd): a step that comes back to the first value gives the first
-// list back, exactly. Without it the rounding of the shares left 1 or 2 hundredths elsewhere and the compare table called the page changed.
-static int CnListStep(int list, int i, int dir)  // one step of World Items / Enemy Spawns > Chance
+static int CnListStep(int i, int dir)  // one step of World Items / Enemy Spawns > Chance: this number alone; a step past 100 % is refused
 {
-    int *start = list == WT_ITEMS ? &g_cnStartW[i] : &g_cnStartE[i];
-    WtMask *touch = list == WT_ITEMS ? &g_cnTouchW : &g_cnTouchE;
-    const WtMask E = WtCacheGet(list)->E;
-    const int hers = list == WT_ITEMS && i >= WT_N_HENRY, cur = 10 * CnListNow(list, i);
-    const int fresh = g_cnOrgL.list != list || g_cnOrgL.i != i || g_cnOrgL.E != E || g_cnOrgL.serial != g_wtSerial[list];
-    int want = cur, next, k;
-    for (k = 0; k < 3; ++k, want = next) {
-        unsigned s[WT_N_MAX];
-        WtMask tm = *touch;
-        int bp, r;
-        next = ChpStep(want, dir, *start < 0 ? cur : *start);
-        if (next == want) return 0;
-        bp = next / 10;
-        if (!hers && bp >= (int)WT_TOTAL) bp = WT_TOTAL - 1;  // (never the whole list: with the others at 0 there would be no way back)
-        WtCopy(list, s);
-        r = 10 * ChpSetShare(s, WtListN(list), E, i, bp, &tm);
-        if (dir > 0 ? r > cur : r >= 0 && r < cur) {
-            if (*start < 0) *start = cur;
-            if (fresh) g_cnOrgL.list = list, g_cnOrgL.i = i, g_cnOrgL.E = E, g_cnOrgL.now = cur, g_cnOrgL.touch = *touch, WtCopy(list, g_cnOrgL.s);
-            else if (r == g_cnOrgL.now) memcpy(s, g_cnOrgL.s, sizeof s), tm = g_cnOrgL.touch;
-            *touch = tm;
-            WtEditList(list, s);
-            g_cnOrgL.serial = g_wtSerial[list];
-            return 1;
-        }
+    const int next = ChpStep(10 * (int)g_cnD.w[i], dir, 10 * (int)g_cnD.w0[i]) / 10;
+    if (next == (int)g_cnD.w[i] || next > ChpShareRoom(g_cnD.w, CnListN(g_cnOpen.lp), i)) return 0;
+    g_cnD.w[i] = (unsigned)next, g_cnD.touch |= WT_BIT(i), ++g_cnD.rev;
+    return 1;
+}
+// v3.119.0 APPLY: the copy goes into the stores. World Items / Enemy Spawns: what is missing to 100 % is shared out (ChpApplyShare). Item Drops: nothing
+// is missing (a kill may leave nothing). An item whose class changed takes the world share of its new class, unless its own number was set here.
+static int CnApply(int lp)
+{
+    const int list = CnPageList(lp), n = CnListN(lp), sum = n ? ChpShareSum(g_cnD.w, n) : 0;
+    unsigned s[WT_N_MAX];
+    WtMask tm = 0;
+    char a[24];
+    int i;
+    if (CnApplyWhy(lp)) return 0;
+    WtCopy(list < 0 ? WT_ITEMS : list, s);
+    if (n && !ChpApplyShare(s, g_cnD.w, g_cnD.w0, n, g_cnD.E, g_cnD.touch)) return 0;
+    if (lp != LP_ENEMYSP) {
+        const WtMask E = WtCacheGet(WT_ITEMS)->E;
+        if (n) tm = g_cnD.touch;
+        for (i = 0; i < DT_CELLS; ++i)
+            if (DtGetRar(&g_cnD.t, i) != DtGetRar(&g_cnD.t0, i) && !(n && (g_cnD.touch >> i & 1u))) ChpClassWorld(s, g_cnD.t0.rar, g_cnD.t.rar, i, E, &tm);
+        DtEditTable(&g_cnD.t);
     }
-    return 0;
+    WtEditList(list < 0 ? WT_ITEMS : list, s);
+    if (sum > 0 && sum < (int)WT_TOTAL) {
+        CnFmtPct(10 * ((int)WT_TOTAL - sum), 0, a, sizeof a);
+        _snprintf_s(g_cnDoneMsg, sizeof g_cnDoneMsg, _TRUNCATE, OLW_CHP_APPLIED_REST, a);
+    } else {
+        _snprintf_s(g_cnDoneMsg, sizeof g_cnDoneMsg, _TRUNCATE, "%s", OLW_CHP_APPLIED);
+    }
+    CnDraftNew(lp);  // (the page shows what is used now)
+    return 1;
 }
 // one step of a row: dir -1 / +1, pts = the hold's steps. 1 = moved, 0 = refused (grey / the end)
 static int CnStep(int arg, int dir, int pts)
@@ -934,7 +952,7 @@ static int CnStep(int arg, int dir, int pts)
     case CNR_EENEMY: g_cnEs = CnWrap(g_cnEs, dir, WT_N_ENEMIES); return 1;
     case CNR_DITEM: case CNR_WITEM: {  // v3.103.0 CH: rarity by rarity
         int *i = arg == CNR_DITEM ? &g_cnItem : &g_cnWItem;
-        DtMenuTable(&t);
+        CnTable(&t);
         *i = CnRarStep(&t, *i, dir, arg == CNR_DITEM ? &g_cnPendD : &g_cnPendW);
         g_cnSayArg = -1;
         return 1;
@@ -954,36 +972,33 @@ static int CnStep(int arg, int dir, int pts)
         return 1;
     case CNR_DCHANCE: case CNR_WCHANCE: case CNR_ECHANCE:
         if (CnRowGrey(arg)) return 0;
-        for (; n > 0; --n, moved = 1)
-            if (!(arg == CNR_DCHANCE ? CnDropStep(dir) : arg == CNR_WCHANCE ? CnListStep(WT_ITEMS, g_cnWItem, dir) : CnListStep(WT_ENEMIES, g_cnEs, dir))) break;
         g_cnSayArg = -1;
-        if (!moved && dir > 0) g_cnSayArg = arg, g_cnSayTick = GetTickCount() + 4000;  // (the line says that it cannot go higher)
+        for (; n > 0; --n, moved = 1)
+            if (!(arg == CNR_DCHANCE ? CnDropStep(dir) : CnListStep(arg == CNR_WCHANCE ? g_cnWItem : g_cnEs, dir))) break;
+        if (moved || dir < 0) g_cnSayArg = -1;
+        else CnSay(arg, g_cnSayArg == arg ? g_cnOver : -1);  // (the line says why it cannot go higher)
         return moved;
     }
     return 0;
 }
-static void CnResetItemRow(int item, int world)  // Reset This Item
+static int CnResetItemRow(int item, int world)  // Reset This Item: in the page's copy, as a step (v3.119.0); 0 = no room below 100 %
 {
-    DtTable t;
-    DtMenuTable(&t);
+    DtTable t = g_cnD.t;
     if (world) {  // World Items: its default rarity and its default chance here
+        const int d = CnWorldDefault(item), in = (g_cnD.E >> item & 1u) != 0;
+        if (in && d > ChpShareRoom(g_cnD.w, WT_N_ITEMS, item)) return 0;
+        DtRarMove(&t, item, DtDefRar(item));
+        if (in) g_cnD.w[item] = (unsigned)d, g_cnD.touch |= WT_BIT(item);
+    } else {  // Item Drops: its default rarity and its default chance on every enemy
         unsigned s[WT_N_MAX];
-        WtMask tm = g_cnTouchW & ~WT_BIT(item);
-        int now;
-        const int d = CnWorldDefault(item, &now);
-        DtEditRarBack(item);
-        WtCopy(WT_ITEMS, s);
-        ChpSetShare(s, WT_N_ITEMS, CnWorldMask(item), item, d, &tm);
-        g_cnTouchW = tm & ~WT_BIT(item);  // (at its default it pays like every untouched one)
-        WtEditList(WT_ITEMS, s);
-    } else {  // Item Drops: its default rarity (the world chance follows it), its hand-set chances cleared
-        const int was = DtGetRar(&t, item);
-        DtEditResetItem(item);
-        if (was != kWtItems[item].drop) CnClassMoved(item, t.rar);
+        const int tilt = CnShares(s);
+        ChpResetItem(&t, item);
+        if (CnDropMult() > 0.0f && ChpOverRow(&g_cnD.t, &t, s, tilt, CnDropMult()) >= 0) return 0;
     }
-    CnItemForget(item);
+    g_cnD.t = t, ++g_cnD.rev;
+    return 1;
 }
-static void CnResetPage(int arg)  // Reset This Page
+static void CnResetPage(int arg)  // Reset This Page: the stores at once
 {
     DtTable t, d;
     int i;
@@ -993,17 +1008,18 @@ static void CnResetPage(int arg)  // Reset This Page
         DtEditResetRar();
         CnResetList(WT_ITEMS);
     } else {
+        unsigned s[WT_N_MAX];
+        WtMask tm = 0;
         DtMenuTable(&t);
         DtEditResetPage();
         CnResetList(WT_SUPPLY);
         DtMenuTable(&d);
+        WtCopy(WT_ITEMS, s);
         for (i = 0; i < DT_CELLS; ++i)
-            if (DtGetRar(&t, i) != DtGetRar(&d, i)) CnClassMoved(i, t.rar);
+            if (DtGetRar(&t, i) != DtGetRar(&d, i)) ChpClassWorld(s, t.rar, d.rar, i, WtCacheGet(WT_ITEMS)->E, &tm);
+        WtEditList(WT_ITEMS, s);
     }
-    CnStartsForget();
-    memset(g_cnStartW, -1, sizeof g_cnStartW), memset(g_cnStartE, -1, sizeof g_cnStartE);
-    g_cnTouchW = g_cnTouchE = 0;
-    g_cnOrgL.list = -1;
+    CnDraftNew(CnArgPage(arg));
     g_cnPendD.on = g_cnPendW.on = 0;
 }
 static void CnLeave(void)  // the cursor left the row / Options opened again: forget the hold; the graph and the window go off
@@ -1014,7 +1030,6 @@ static void CnLeave(void)  // the cursor left the row / Options opened again: fo
     g_cnGraphOn = 0;
     ChpWinOff();  // v3.106.0 CHP
     CnVisitEnd();
-    g_cnOrg.item = -1;
     g_cnPresetArm = -1, g_cnPresetTick = 0;  // v3.78 CH378b: a new Options opening: no waiting confirm
     g_cnSaveArm = -1, g_cnSaveMsg[0] = 0, g_cnPendD.on = g_cnPendW.on = 0;  // v3.103.0 CH
     g_cnEdAge = 999;  // v3.106.0 CHP: (a name being typed: the next poll ends it)
@@ -1057,19 +1072,33 @@ static void CnArmsFrame(int arg, unsigned now)
     g_cnArmSeen = now;
     if (arg != g_cnDone) g_cnDone = -1;
 }
-static int CnActionInput(int arg)  // the three resets: Enter or a click
+static int CnActionInput(int arg)  // the resets and Apply: Enter or a click
 {
     static const char *const kPage[3] = { "Item Drops", "World Items", "Enemy Spawns" };
     const int lp = CnArgPage(arg), k = lp == LP_DROPS ? 0 : lp == LP_ITEMSP ? 1 : 2;
     if (!FcClickOk()) return 0;
-    if (CnRowGrey(arg)) {
+    CnVisit(lp);
+    if (CnRowGrey(arg)) {  // (Apply: nothing changed, or everything at 0)
         CnBuzz();
         return 0;
     }
-    CnVisit(lp);
+    if (arg >= CNR_DAPPLY) {  // v3.119.0 APPLY
+        if (!CnApply(lp)) {
+            CnBuzz();
+            return 0;
+        }
+        g_cnDone = arg, g_cnDoneTick = GetTickCount() + 4000;
+        if (LogQuota(&g_cnQ, 40)) LogV("chances: %s: %s", kPage[k], g_cnDoneMsg);
+        CnClick();
+        return 0;
+    }
     if (arg == CNR_DRESETI || arg == CNR_WRESETI) {
         const int item = arg == CNR_WRESETI ? g_cnWItem : g_cnItem;
-        CnResetItemRow(item, arg == CNR_WRESETI);
+        if (!CnResetItemRow(item, arg == CNR_WRESETI)) {
+            CnSay(arg, -1);
+            CnBuzz();
+            return 0;
+        }
         if (LogQuota(&g_cnQ, 40)) LogV("chances: %s: Reset This Item: %s", kPage[k], kCnItemName[item]);
     } else if (g_cnArm == arg && (int)(g_cnArmTick - GetTickCount()) > 0) {  // the second Enter within 6 s
         g_cnArm = -1, g_cnDone = arg, g_cnDoneTick = GetTickCount() + 4000;
@@ -1150,26 +1179,25 @@ static void CnWinFrame(int lp)  // Item Drops, World Items, Enemy Spawns
     static CnWinSig s_sig;
     CnWinSig g;
     unsigned s[WT_N_MAX], s0[WT_N_MAX];
-    DtTable t;
     CnVisit(lp);
     memset(&g, 0, sizeof g);
     g.lp = lp, g.a = lp == LP_ENEMYSP ? g_cnEs : lp == LP_ITEMSP ? g_cnWItem : g_cnItem, g.b = lp == LP_DROPS ? g_cnEnemy : 0;
     g.mult = CnDropMult(), g.dt = g_dtSerial, g.visit = g_cnOpen.mult;
     g.wt0 = g_wtSerial[WT_ITEMS], g.wt1 = g_wtSerial[WT_ENEMIES], g.wt2 = g_wtSerial[WT_SUPPLY];
-    g.E = WtCacheGet(lp == LP_DROPS ? WT_SUPPLY : lp == LP_ITEMSP ? WT_ITEMS : WT_ENEMIES)->E, g.quarter = GetTickCount() / 250;
+    g.E = WtCacheGet(lp == LP_DROPS ? WT_SUPPLY : lp == LP_ITEMSP ? WT_ITEMS : WT_ENEMIES)->E, g.quarter = GetTickCount() / 250, g.rev = g_cnD.rev;
     if (memcmp(&g, &s_sig, sizeof g)) {
-        DtMenuTable(&t);
+        const DtTable *t = &g_cnD.t;  // v3.119.0 APPLY: the window shows the numbers of the rows, applied or not
         if (lp == LP_DROPS) {
             int tilt;
             memset(s, 0, sizeof s);
             tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
             memcpy(s0, g_cnOpen.s[WT_SUPPLY], sizeof s0);
             if (!s[WT_N_HENRY] && !(g.E & WT_HERS_MASK)) memset(s0 + WT_N_HENRY, 0, sizeof(unsigned) * WT_N_HERS);  // (hers out: as WtSupplyShares)
-            ChpFillDrops(&s_in, &t, s, g.mult, &g_cnOpen.t, s0, g_cnOpen.mult, tilt, g.E, g_cnEnemy - 1, g_cnItem);
+            ChpFillDrops(&s_in, t, s, g.mult, &g_cnOpen.t, s0, g_cnOpen.mult, tilt, g.E, g_cnEnemy - 1, g_cnItem);
         } else {
-            WtCopy(lp == LP_ITEMSP ? WT_ITEMS : WT_ENEMIES, s);
-            if (lp == LP_ITEMSP) ChpFillItems(&s_in, &t, s, &g_cnOpen.t, g_cnOpen.s[WT_ITEMS], g.E, g_cnWItem);
-            else ChpFillEnemies(&s_in, s, g_cnOpen.s[WT_ENEMIES], g.E, g_cnEs);
+            CnShown(CnPageList(lp), g_cnOpen.s[CnPageList(lp)], g.E, s0);
+            if (lp == LP_ITEMSP) ChpFillItems(&s_in, t, g_cnD.w, &g_cnOpen.t, s0, g.E, g_cnWItem);
+            else ChpFillEnemies(&s_in, g_cnD.w, s0, g_cnEs);
         }
         s_sig = g;
     }
@@ -1197,7 +1225,7 @@ static void CnFrame(int lp)
         }
         return;
     }
-    if (g_cnOpen.lp >= 0) {  // the page was left: the visit's start values and touched marks are gone
+    if (g_cnOpen.lp >= 0) {  // the page was left: the visit and what was not applied are gone
         CnVisitEnd();
         ChpWinOff();
     }
@@ -1255,10 +1283,10 @@ static void CnFrame(int lp)
     static int __cdecl CnIn##n(BYTE *c, int k) { (void)c; (void)k; return CnRowInput(n); } \
     static int __cdecl CnGet##n(void) { return 0; } \
     static int __cdecl CnDs##n(void) { return CnRowDesc(n); }
-CN_ROW(0) CN_ROW(1) CN_ROW(2) CN_ROW(3) CN_ROW(4) CN_ROW(5) CN_ROW(6) CN_ROW(7) CN_ROW(8) CN_ROW(9) CN_ROW(10) CN_ROW(11) CN_ROW(12) CN_ROW(13) CN_ROW(14) CN_ROW(15)
-static const void *const kCnIn[CNR_N] = { CnIn0, CnIn1, CnIn2, CnIn3, CnIn4, CnIn5, CnIn6, CnIn7, CnIn8, CnIn9, CnIn10, CnIn11, CnIn12, CnIn13, CnIn14, CnIn15 };
-static const void *const kCnGet[CNR_N] = { CnGet0, CnGet1, CnGet2, CnGet3, CnGet4, CnGet5, CnGet6, CnGet7, CnGet8, CnGet9, CnGet10, CnGet11, CnGet12, CnGet13, CnGet14, CnGet15 };
-static const void *const kCnDs[CNR_N] = { CnDs0, CnDs1, CnDs2, CnDs3, CnDs4, CnDs5, CnDs6, CnDs7, CnDs8, CnDs9, CnDs10, CnDs11, CnDs12, CnDs13, CnDs14, CnDs15 };
+CN_ROW(0) CN_ROW(1) CN_ROW(2) CN_ROW(3) CN_ROW(4) CN_ROW(5) CN_ROW(6) CN_ROW(7) CN_ROW(8) CN_ROW(9) CN_ROW(10) CN_ROW(11) CN_ROW(12) CN_ROW(13) CN_ROW(14) CN_ROW(15) CN_ROW(16) CN_ROW(17) CN_ROW(18)
+static const void *const kCnIn[CNR_N] = { CnIn0, CnIn1, CnIn2, CnIn3, CnIn4, CnIn5, CnIn6, CnIn7, CnIn8, CnIn9, CnIn10, CnIn11, CnIn12, CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18 };
+static const void *const kCnGet[CNR_N] = { CnGet0, CnGet1, CnGet2, CnGet3, CnGet4, CnGet5, CnGet6, CnGet7, CnGet8, CnGet9, CnGet10, CnGet11, CnGet12, CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18 };
+static const void *const kCnDs[CNR_N] = { CnDs0, CnDs1, CnDs2, CnDs3, CnDs4, CnDs5, CnDs6, CnDs7, CnDs8, CnDs9, CnDs10, CnDs11, CnDs12, CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18 };
 
 // layout.inc OlBuildPage: an OLK_CHANCE row's record (d->arg = CNR_*, d->label / d->desc its words); 0 = left out
 static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
@@ -1270,8 +1298,23 @@ static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
         g_cnValIds[a][0] = g_cnValIds[a][1] = (DWORD)CN_VALID(a);
         FillRow(r, kCnIn[a], kCnGet[a], g_cnValIds[a], 2, Ol4Add(d->label), kCnDs[a]);
     } else {
-        FillRow(r, kCnIn[a], (const void *)0x51EB10, actIds, 1, Ol4Add(d->label), kCnDs[a]);  // an action (Button Config's shape)
+        (void)actIds;
+        FillRow(r, kCnIn[a], (const void *)0x51EB10, g_cnNoVal, 1, Ol4Add(d->label), kCnDs[a]);  // an action (Button Config's shape; v3.119.0: without its "Press")
     }
     ++g_cnBuilt;
     return 1;
+}
+// v3.119.0: Back on the Chances pages: no "Press" either, and its line says it while the page holds numbers that are not applied
+static int g_cnBackLine;
+static int __cdecl CnBackDesc(void)
+{
+    if (!CnDirty()) return g_cnBackLine;
+    Encode(g_cnTxtLine, sizeof g_cnTxtLine, OLW_CHP_BACK_NEW);
+    return MSG_V73 + CN_LINE0;
+}
+static void CnBackRow(int lp, DWORD *r, int line)  // layout.inc OlBuildPage, OLK_BACK
+{
+    if (lp != LP_CHANCES && lp != LP_DROPS && lp != LP_ITEMSP && lp != LP_ENEMYSP) return;
+    if (r[3]) r[3] = (DWORD)(ULONG_PTR)g_cnNoVal;
+    if (lp != LP_CHANCES) g_cnBackLine = line, r[6] = (DWORD)(ULONG_PTR)CnBackDesc;
 }
