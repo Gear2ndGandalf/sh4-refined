@@ -64,7 +64,7 @@ const char *const kEdcWhy[EDC_N] = {
     "The game cannot take this change",                     // EDC_READER
     "This game file cannot be edited",                      // EDC_BROKEN
     EDN_S_302, EDN_S_WORLD, EDN_S_ROOM, EDN_S_CLOSED, EDN_S_FULL8E, EDN_S_FULL8I, EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT,
-    EDN_S_GONE,                                             // EDC_NEW on: as kEdnWhy
+    EDN_S_GONE, EDN_S_KINDROOM,                             // EDC_NEW on: as kEdnWhy
 };
 
 typedef struct {
@@ -405,6 +405,7 @@ static int EdnKeep(EdcList *l, const NthThing *t, unsigned long long key, int ho
     case NTH_KIND: case NTH_ITEMNO: return EDC_OF_EDN(EDN_KIND);
     case NTH_ROOM: case NTH_VISIT: return EDC_OF_EDN(EDN_BADVISIT);
     case NTH_CLOSED: return EDC_OF_EDN(EDN_CLOSED);
+    case NTH_KINDROOM: return EDC_OF_EDN(EDN_KINDROOM);
     default: return EDC_NUMBER;
     }
     return EdnPut(l, t, t->sort, t->world, t->room, t->slot, key, hold);
@@ -444,6 +445,16 @@ static int EdnAdd(EdcList *l, int stage, int room, int sort, int what, const flo
     why = EdnKeep(l, &t, EdcKey(1, EdnThingId(sort, stage, room, s)), 0);
     if (!why && slot) *slot = s;
     return why;
+}
+// v3.115.0 X3: place and turn (radians) in one: a Wall Man's turn is his wall's. what >= 0: and another kind, a step of its own; -1: as it is, one step with the others of its hold
+static int EdnStand(EdcList *l, int stage, int room, int sort, int slot, int what, const float place[3], float turn, int hold)
+{
+    NthThing t;
+    if (!EdnRead(l, stage, room, sort, slot, &t)) return EDC_OF_EDN(EDN_GONE);
+    if (what >= 0 && !EdnSetWhat(&t, what)) return EDC_OF_EDN(EDN_KIND);
+    if (!EdnSetPlace(&t, place) || !EdcFinite(turn)) return EDC_NUMBER;
+    t.turn = EdnDegrees(turn);
+    return EdnKeep(l, &t, what >= 0 ? 0 : EdcKey(1, EdnThingId(sort, stage, room, slot)), what >= 0 ? 0 : hold);
 }
 static int EdnAway(EdcList *l, int stage, int room, int sort, int slot)
 {

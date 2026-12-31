@@ -1032,7 +1032,7 @@ static void McLoad(void)
     for (i = 0; i < MC_N; ++i) g_mcV[i] = kMcSpec[i].def, g_mcPend[i] = 0;
     g_mcLoaded = 1;
     if (g_iniFallback) return;
-    keep = GetPrivateProfileIntA("Menu", "KeepCheats", 0, g_iniPath) == 1;
+    keep = GetPrivateProfileIntA("Menu", "KeepCheats", 0, g_iniPath) == 1 && GetPrivateProfileIntA("Menu", "Enabled", 1, g_iniPath);  // v3.115.0 X2: with the menu off no cheat is kept (Invisible Body worked without a tick)
     for (i = 0; i < MC_N; ++i) {
         const McSpec *s = &kMcSpec[i];
         char *end;

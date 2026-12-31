@@ -103,6 +103,12 @@ enum { PRA_NONE, PRA_CURSE, PRA_REGEN };
 static int PrsAnchor(DWORD id) { return id >= 307 && id <= 309 ? PRA_CURSE : id >= 502 && id <= 504 ? PRA_REGEN : PRA_NONE; }  // Curse/Meter, MeterX, MeterSize | Regen, RegenRate, RegenDelay
 static int PrsTab(int group) { return group == PRG_CUTS ? PRB_SETTINGS : group == PRG_HUD || group == PRG_COLOURS ? PRB_HUD : PRB_EILEEN; }
 static int PrsTabOf(const PeRow *r) { const int a = PrsAnchor(r->id); return a == PRA_CURSE ? PRB_HUD : a == PRA_REGEN ? PRB_PLAYER : PrsTab(PrsGroup(r)); }
+// v3.115.0 X2: one = the window has the tab Eileen alone ([Menu] Enabled=0): every row of hers stands there then, each in its own group
+static int PrsHere(int one, int tab, int group) { return one ? tab == PRB_EILEEN : PrsTab(group) == tab; }
+static int PrsBeside(int one, DWORD id) { return !one && PrsAnchor(id) != PRA_NONE; }  // it stands beside a row of ours, not in its group
+// SH4 Refined draws no health: whose gauge is there? From v1.58.0 on she has no health plus of her own (the row Style, 301, went with it): the game's.
+// table: 1 = her rows are read, 0 = none (yet), -1 = refused. SH4PE_HudYield.knows cannot tell: with [HUD] HandOver=1 v1.57.0 names the plus as well
+static int PrsOwnPlus(int table, int styleRow) { return table > 0 ? styleRow : 1; }
 static const char *PrsLabel(DWORD id)           // her word would not say whose it is there; NULL = her own word
 {
     return id == 502 ? "Eileen's Regen" : id == 503 ? "Her Regen Rate" : id == 504 ? "Her Regen Delay" : NULL;

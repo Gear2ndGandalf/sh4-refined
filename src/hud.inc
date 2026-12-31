@@ -169,13 +169,13 @@ static int HudPeRegen(int pe)  // 1 = Playable Eileen says a regeneration runs (
 }
 static void HudSay(int pe, unsigned own, int result)  // one line a change of ownership
 {
-    const int key = pe | (int)own << 4 | result << 8;
+    const int hers = (pe == HUDP_OLD || pe == HUDP_NEW) && PrwOwnPlus(), key = pe | (int)own << 4 | result << 8 | hers << 16;  // v3.115.0 X2: her v1.58.0 draws no plus: the game's own gauge then
     char plus[128];
     if (result == HUDW_CLOSED || key == g_hudWas) return;
     g_hudWas = key;
     if (!LogQuota(&g_hudQOwn, 60)) return;
     if (result == HUDW_OURS) strcpy_s(plus, sizeof plus, "SH4 Refined's");
-    else sprintf_s(plus, sizeof plus, "%s (%s)", pe == HUDP_OLD || pe == HUDP_NEW ? "Playable Eileen's" : "the game's gauge", kHudWhy[result]);
+    else sprintf_s(plus, sizeof plus, "%s (%s)", hers ? "Playable Eileen's" : "the game's gauge", kHudWhy[result]);
     Log("hud: %s: health %s, player's curse ring %s, belt colours %s, examine icon %s", kHudPeName[pe], plus,
         pe == HUDP_NONE || pe == HUDP_OFF ? "none" : (result == HUDW_OURS || result == HUDW_STOCK) && (own & HUDB_CURSE) ? "SH4 Refined's" : "Playable Eileen's",
         own & HUDB_BELT ? "SH4 Refined's" : "Playable Eileen's", own & HUDB_ICON ? "SH4 Refined's" : "Playable Eileen's");

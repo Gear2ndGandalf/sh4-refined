@@ -64,7 +64,7 @@ static int g_cuScanOn = 1;  // v3.68 C YC368: [Custom] Enabled as the lists were
 // v3.74 PACKS374 (staging/v374/PACKS374_SPEC.md + its Amendments): ONE active pack. [Content] Pack=<pack folder> (empty = Off,
 // compared case ignored). While the key is MISSING (v3.74.0's first start, A2's soft cut) everything loads as in v3.73 and the
 // active pack is the first pack on in the old order; once it exists only the active pack loads: the loose files directly in
-// custom\ (layer 0: widescreen, fonts, textures, cheats\cheats.ini) do not (g_cuLooseOff), the other packs are listed only.
+// custom\ (layer 0: widescreen, fonts, textures) do not (g_cuLooseOff), the other packs are listed only.
 // [Custom] Enabled and [Custom] Cheats are ignored (A5): custom content is always on; the rows are gone.
 static char g_cuActive[CU_NAME_MAX];  // the active pack's folder ("" = Off); the Packs row sets it (packrows.inc PkPacksSet)
 static int g_cuPackKeySet;            // [Content] Pack exists in the ini (or the row wrote it): the new rule holds
@@ -89,7 +89,7 @@ static void HsNoteOffPack(const char *name, const char *why);
 static long long HsUnixOf(const FILETIME *ft);
 static void HsScanDone(void);
 static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why);  // v3.70 MERGE (P2 follow-up 1)
-static void CheReload(const char *why);  // v3.69 P5: cheats.inc (your data cheats: read again with the layers)
+static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail);  // v3.70 MERGE: handshake.inc
 static void PlcReload(const char *why);  // v3.105.0 PLACES: places.inc (the packs' place lists: read again with the layers)
 static void FnCustomChanged(void);  // v3.68 C YC368: font.inc (the sheet in use chosen again after Your Content switched)
 
@@ -266,6 +266,23 @@ static int CuReadRaw(const char *path, char *buf, DWORD cap, DWORD *len)
     *len = size;
     return 1;
 }
+// v3.115.0 X1: from cheats.inc (gone): a whole file into out, for places.inc and newthings.inc (their calls keep the name)
+static int CheReadFile(const char *path, char *out, DWORD cap, DWORD *got)  // 1 = read, 0 = none, -1 = over the cap
+{
+    HANDLE f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);  // v3.72 UN372: a pack folder may be Cyrillic
+    DWORD size, n = 0;
+    *got = 0;
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    size = GetFileSize(f, NULL);
+    if (size == INVALID_FILE_SIZE || size > cap) {
+        CloseHandle(f);
+        return -1;
+    }
+    if (!ReadFile(f, out, size, &n, NULL)) n = 0;
+    CloseHandle(f);
+    *got = n;
+    return 1;
+}
 
 // v3.73 U2: one pack's info: pack.ini (the [Pack] section; CuPackIniParse) when the file exists, else pack.txt as before.
 static void CuReadPackInfo(const char *dir, char *text, CuPackInfo *info, CuPackExtra *x)
@@ -425,8 +442,8 @@ static int CuCountFonts(int layer)
     return n;
 }
 
-// v3.74 PACKS374: the loose files directly in custom\ (the log line): the files in widescreen\, textures\ (top level), fonts\
-// and cheats\cheats.ini. Listings only.
+// v3.74 PACKS374: the loose files directly in custom\ (the log line): the files in widescreen\, textures\ (top level) and fonts\.
+// Listings only.
 static int g_cuMigrLogged;
 static char g_cuGoneLogged[CU_NAME_MAX];
 static int CuCountLoose(void)
@@ -440,8 +457,33 @@ static int CuCountLoose(void)
         total += CuDirList(dir, "*", 0, &v);
         free(v);
     }
-    if (CuJoin(dir, sizeof dir, g_cuDir, "cheats\\cheats.ini") && U8GetAttr(dir) != INVALID_FILE_ATTRIBUTES) ++total;
     return total;
+}
+
+// v3.115.0 X1: the page Custom Content > Cheats and the reader of cheats.ini are gone (the editor in the game does that work). A
+// cheats\cheats.ini that still lies in custom\ or in a pack that loads is never opened: it is counted as an ignored file, listed so in
+// custom_report.txt, and named in the log once a session. After every CuScan, before CuSummary.
+#define CU_OLD_CHEATS "cheats.ini is not read any more since v3.115.0: use the editor in the game"
+static char g_cuOldCheat[CU_LAYER_MAX][CU_NAME_MAX];  // the folders named so far ("" = the loose file)
+static int g_cuOldCheatN;
+static void CuOldCheats(void)
+{
+    int k, i;
+    if (!g_cuEnabled) return;
+    for (k = 0; k < g_cuLayerN; ++k) {
+        char path[MAX_PATH];
+        const char *const name = k ? g_cuLayer[k].name : "";
+        DWORD a;
+        if (!CuJoin(path, sizeof path, g_cuLayer[k].dir, "cheats\\cheats.ini")) continue;
+        a = U8GetAttr(path);
+        if (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) continue;
+        ++g_cuIgnored;
+        HsNoteFile("cheats", k, "cheats.ini", path, "ignored", CU_OLD_CHEATS);
+        for (i = 0; i < g_cuOldCheatN && CuStrICmp(g_cuOldCheat[i], name); ++i) {}
+        if (i < g_cuOldCheatN || i >= CU_LAYER_MAX) continue;
+        strcpy_s(g_cuOldCheat[g_cuOldCheatN++], CU_NAME_MAX, name);
+        Log("custom: %s: " CU_OLD_CHEATS, CuRel(path));
+    }
 }
 
 // The layers (the folder, load_order.txt, the packs) and the file lists into out[2]. quiet: no per-file lines (a
@@ -553,11 +595,11 @@ static int CuScan(CuList out[2], int quiet)
                 strcpy_s(g_cuGoneLogged, sizeof g_cuGoneLogged, g_cuActive);
             }
             if (act >= 0) strcpy_s(g_cuActive, sizeof g_cuActive, names[act]);  // the folder's own spelling
-            else g_cuActive[0] = 0;  // SH4-374-001 (b3): never a name that is not a found folder (it is joined into paths: settings.ini, cheats.ini)
+            else g_cuActive[0] = 0;  // SH4-374-001 (b3): never a name that is not a found folder (it is joined into paths: settings.ini)
             nOrder = act >= 0 ? 1 : 0;  // a hidden ("-Name") or a 32nd+ pack named by the key loads too
             if (act >= 0) order[0] = act;
             if (!quiet && g_cuLooseFound)
-                Log("custom: %d loose file(s) directly in custom\\ (widescreen, textures, fonts, cheats) are not loaded: only the active pack loads (v3.74.0)", g_cuLooseFound);
+                Log("custom: %d loose file(s) directly in custom\\ (widescreen, textures, fonts) are not loaded: only the active pack loads (v3.74.0)", g_cuLooseFound);
             if (!quiet) Log("custom: the pack in use: %s%s%s", act >= 0 ? "\"" : "", act >= 0 ? names[act] : "none (Packs Off)", act >= 0 ? "\"" : "");
         }
     }
@@ -708,16 +750,16 @@ static void CuInit(void)  // DllMain (Init), after ReadIni (MwReadIni sets the W
     g_cuScanOn = g_cuOnAtStart = g_cuEnabled;  // v3.68 C YC368; v3.68 FIX1 (R8): + at the start
     g_cuTexAtStart = g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n;
     g_cuInitDone = 1;
+    CuOldCheats();  // v3.115.0 X1
     CuSummary("");
 #ifdef V373_IFACE_H  // v3.73 U2: (the slots are not bound yet: this only writes the log line of a table past 15 packs)
     PkRebindShown();
 #endif
-    CheReload(NULL);  // v3.69 P5: the cheats of every layer (cheats.inc)
     g_cuStartSync = 1;  // v3.74 PACKS374 (A1): the active pack's settings against presets_undo.ini at the first re-read (a frame end)
     InterlockedExchange(&g_cuRescanAsk, 1);
     HsScanDone();  // v3.70 P2: custom_report.txt + refined_session.ini
 }
-// v3.75 B3-03: CuInitGuarded's __except (DllMain, nothing else runs yet): a fault after g_cuInitDone = 1 (CuSummary, CheReload,
+// v3.75 B3-03: CuInitGuarded's __except (DllMain, nothing else runs yet): a fault after g_cuInitDone = 1 (CuOldCheats, CuSummary,
 // HsScanDone) left the re-read asked, and the first frame end (or Options exit) ran CuRescanNow unguarded on the game thread with
 // CuReadIni switching custom content back on. Latched now: off for the session, the pending re-read cancelled, none asked or run
 // again (CuRereadAsk, CuRescanNow, CuSetEnabled check the latch).
@@ -969,8 +1011,8 @@ static void CuRescanNow(void)
     WartCuSync(0);
     sprintf_s(when, sizeof when, " (re-read %s%s)", byRow ? "for Gameplay > Custom Content" : "at the Options exit",  // v3.68 C YC368: + the row
               wasOn != g_cuEnabled ? ": [Custom] Enabled changed" : "");
+    CuOldCheats();  // v3.115.0 X1
     CuSummary(when);
-    CheReload(byRow ? "for Gameplay > Custom Content" : "at the Options exit");  // v3.69 P5: the cheats of every layer (cheats.inc)
     HsScanDone();  // v3.70 P2
 #if defined V373_IFACE_H || defined PLC_TEST  // v3.105.0 PLACES (a frame end only, never CuInit: DllMain reads no exe file)
     PlcReload(g_cuStartSync ? "the start" : byRow ? "the pack was changed" : "an Options exit");

@@ -30,6 +30,11 @@ typedef int(__cdecl *MhFn0)(void);
 typedef int(__cdecl *MhFn1)(int);
 
 static int g_mhOn, g_mhOff;                    // installed; off for the session after a fault
+// v3.115.0 X2: [Menu] Enabled=0. The window can still show Playable Eileen's settings (her v1.58.0 has no page of her own): one page, opened by the pause
+// menu's row alone. While her table is not there (or not good) nothing of this file runs, as with the menu off (MhAway); a table that comes late needs
+// nothing more: the game's code is compared once, at the start, and never written.
+static int g_mhHers;
+static const char *g_mhHersNo;                 // why the window cannot be used then
 static MfStick g_mhStick;                      // v3.102.0 STICK: the right stick (menu_sim.h)
 static int g_mhPlaceDirty;                     // v3.102.0 STICK: the stick moved the window, the file does not have the place yet
 static void MhPlaceFlush(void);
@@ -65,19 +70,25 @@ static int MfEditPending(void) { return MfOpen() && (g_mhUi.edit.dirty || g_mhUi
 static int MfFocusPage(void) { return MfOpen() ? g_mhUi.page : -1; }
 static void MfCloseSoon(void) { g_mhCloseSoon = 1; }
 static int MfKeyVk(void) { return g_mhOn ? g_mhVk : 0; }
-static int MfPauseRow(void) { return g_mhOn; }
+static int MfHersOnly(void) { return g_mhHers; }
+static int MhAway(void) { return g_mhHers && !PrwOn() && g_mhSt.st == MFS_CLOSED && !g_mhMute.on; }  // v3.115.0 X2
+static int MfPauseRow(void) { return g_mhHers ? PrwOn() : g_mhOn; }  // v3.115.0 X2
 static int MhCanDraw(void) { return g_hstEnable && !g_hstOff; }  // v3.87 MERGE2A: hudstyle.inc draws nothing at all with [HUD] StyleModule=0 or after a fault of its own
 static int MfPauseReady(void) { return g_mhOn && !g_mhOff && MhCanDraw(); }
 static int g_mhDrawn;                          // v3.97.0 ROWS: MfDraw has been called: the frame hook is in
 static const char *MfRowsReach(void)           // v3.97.0 ROWS: perows.inc: NULL = the player can open this menu, else why not
 {
-    if (!MfPauseReady()) return "the floating menu is off";
+    if (g_mhHersNo) return g_mhHersNo;          // v3.115.0 X2
+    if (!MfPauseReady()) return g_mhHers && g_mhOn ? "its window cannot be drawn ([HUD] StyleModule=0, or a fault)" : "the floating menu is off";
     if (!g_mhDrawn) return "the floating menu was not drawn yet";
+    if (g_mhHers) return g_extraTick ? NULL : "the pause menu has no Extra Menu";  // v3.115.0 X2
     return g_mhVk || g_mhPadHold || g_extraTick ? NULL : "nothing opens the floating menu";  // (g_extraTick: the pause's Extra Menu is in, with our row)
 }
+static int g_mhOwn;                            // v3.115.0 X2: the window's own answer to the pause's row
 static void MfSay(const char *text)
 {
     if (!text || !text[0] || !g_mhOn) return;
+    if (g_mhHers && !g_mhOwn && g_mhSt.st != MFS_OPEN) return;  // v3.115.0 X2: with the menu off nobody's notice stands in play, as before
     strncpy_s(g_mhSay, sizeof g_mhSay, WdWord(text), _TRUNCATE);  // v3.95.0 LOAD
     Encode(g_mhSayEnc, sizeof g_mhSayEnc, g_mhSay);
     g_mhSayT = GetTickCount() + 2000;
@@ -233,7 +244,7 @@ static void MhBegin(unsigned now)  // the game took the overlay: the page as it 
     QueryPerformanceFrequency(&g_mhMoveF), QueryPerformanceCounter(&g_mhMoveT);  // v3.102.0 STICK
     MfUiDrop(&g_mhUi, now);
     MfRowsFresh();  // v3.97.0 ROWS
-    MrPresetRead();  // v3.107.0 MENU: the own presets' files, once an opening
+    if (!g_mhHers) MrPresetRead();  // v3.107.0 MENU: the own presets' files, once an opening
     {
         const unsigned who = g_mhUi.page == MFP_ENEMIES && g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n ? PaPIdOf(g_mhRow[g_mhUi.focus]) : 0;  // v3.102.0 PLAYAS: a chosen row of Play As
         MfPageBuild(g_mhUi.page);
@@ -300,7 +311,7 @@ static void MhTick(unsigned now)
         LogV("floating menu: opens (%s)", kFrom[g_mhSt.from & 3]);
         break;
     case MFC_REFUSE:
-        MfSay(MfWhyText(say));
+        g_mhOwn = 1, MfSay(MfWhyText(say)), g_mhOwn = 0;  // v3.115.0 X2
         LogT("floating menu: not opened (%s): reason %d", kFrom[g_mhSt.from & 3], say);
         if (say == MFW_EVENT || say == MFW_MENU)  // v3.91.2 MTEXT: which word it was
             LogT("floating menu: overlays allowed %d, event %d, player held %d, sub-mode %d (%08lX), text box %d, script %d / %02X", *(volatile int *)0x107BF50,
@@ -340,12 +351,13 @@ static void MfTick(void)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         LogAnomaly("floating menu", "a setting that waited for the closing faulted (code %08lX): it is saved and holds from the next start", GetExceptionCode());
     }
-    if (!g_mhOn) return;                       // [Menu] Enabled=0: nothing at all
+    if (!g_mhOn) return;                       // [Menu] Enabled=0 without the window for Playable Eileen's settings: nothing at all
     __try {
         MhTick(GetTickCount());
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         MhOff("its tick", GetExceptionCode());
     }
+    if (g_mhHers) return;                      // v3.115.0 X2: no cheat, no journey, no trial of the editor
     McTick();                                  // every tick, also while the menu is open and after a fault of ours (menucheat.inc; own __try)
     McaTick();                                 // v3.91 CHA: the same for menucheat_a.inc (own __try)
     // v3.88 MERGE: the menu ends inside MhTick, MfRowsTick ran before it: a queued journey would go one tick before the settings that waited for the
@@ -490,7 +502,7 @@ static void MhPoll(void)
 }
 static void MfPoll(void)
 {
-    if (!g_mhOn) return;
+    if (!g_mhOn || MhAway()) return;           // v3.115.0 X2
     __try {
         MhPoll();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -584,6 +596,7 @@ static void MhFrameC(void)
         LogV("floating menu: open, page %d, %s", g_mhUi.page, g_mhLive ? "the living picture" : "the frozen photo");
     }
     MhFreeze();                                // v3.91.2 MTEXT
+    if (g_mhHers && !PrwOn()) g_mhCloseSoon = 1;  // v3.115.0 X2: she went away under it (a fault in her dll): there is nothing left to show
     in = g_mhIn;
     g_mhIn.press = 0, g_mhIn.wheel = g_mhIn.moved = g_mhIn.home = 0;
 #ifdef EDE_HOOKS
@@ -766,7 +779,7 @@ static void MhDraw(void)
 static void MfDraw(void)
 {
     g_mhDrawn = 1, PrwTick();                  // v3.97.0 ROWS: every frame: the pause, Options and the title have no tick
-    if (!g_mhOn || g_mhOff) return;
+    if (!g_mhOn || g_mhOff || MhAway()) return;  // v3.115.0 X2
     __try {
         MhDraw();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -809,18 +822,24 @@ static void MfInstall(void)
     if (g_exe != (HMODULE)0x400000) return;
     if (!IniInt("Menu", "Enabled")) {
         Log("floating menu: off ([Menu] Enabled=0)");
-        return;
+        g_mhHers = 1, g_mfOne = MFP_EILEEN;    // v3.115.0 X2
+    } else {
+        IniStr("Menu", "Key", key, sizeof key);
+        g_mhVk = QsKey(key, _stricmp(key, "Off") ? VK_F8 : 0);
+        g_mhPadHold = IniInt("Menu", "PadHold") != 0;
     }
-    IniStr("Menu", "Key", key, sizeof key);
-    g_mhVk = QsKey(key, _stricmp(key, "Off") ? VK_F8 : 0);
-    g_mhPadHold = IniInt("Menu", "PadHold") != 0;
     g_mhSize = MfSizeSet(IniInt("Menu", "Size"));
     MfUiInit(&g_mhUi, MhPlaceIni("PosX", MF_POSX_DEF), MhPlaceIni("PosY", MF_POSY_DEF));  // v3.102.0 STICK
+    if (g_mhHers) g_mhUi.page = g_mfOne;       // v3.115.0 X2
     keep = IniInt("Menu", "KeepCheats");
     for (i = 0; i < (int)(sizeof kSite / sizeof kSite[0]) && !why; ++i)
         if (!SiteOk(&kSite[i])) why = "the game's overlay code is not the stock one";
     if (!why && !g_qsTickOn) why = "the game tick's hook is not in";
     if (!why && !g_omReady) why = "the input poll's hook is not in";
+    if (g_mhHers) {                            // v3.115.0 X2: perows.inc says why, and only beside Playable Eileen
+        g_mhHersNo = why, g_mhOn = !why;       // (MfRowsInit is not called: no row of ours is there)
+        return;
+    }
     if (why) {
         LogAnomaly("floating menu", "not available: %s", why);
         return;

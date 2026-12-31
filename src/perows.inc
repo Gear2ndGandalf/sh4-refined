@@ -8,6 +8,7 @@
 #include "perows_sim.h"
 __declspec(align(4)) struct { DWORD magic, version, size; volatile LONG takes; } SH4R_Rows = { 0x52524853, 1, 0x10, 0 };  // 'SHRR', winmm.def @204 DATA
 static const char *MfRowsReach(void);           // menu.inc: NULL = the player can open the floating menu, else why not
+static int MfHersOnly(void);                    // v3.115.0 X2: menu.inc: [Menu] Enabled=0
 static const PeTable *g_prwT;                    // hers (her dll is pinned before this is kept)
 static int g_prwHave, g_prwDead, g_prwN, g_prwGen = 1;  // copied (-1 = refused) | a call faulted | rows | PrwGen
 static PeRow g_prwRow[PRS_ROWS];                 // our copy, its strings in g_prwText
@@ -201,6 +202,21 @@ static int PrwSettle(int keep)
     if (!PrwOn()) return !(open && keep);       // (with takes 0 she has forgotten what save 0 left)
     return PwSettle(0, keep);
 }
+#define PW_NEVER_MS 30000u
+static void PwNever(const char *no)             // v3.115.0 X2: [Menu] Enabled=0 and her table does not come: one line says why the pause menu has no row for it
+{
+    static DWORD s_t;
+    static int s_said;
+    const DWORD now = GetTickCount();
+    HMODULE m;
+    if (s_said || !MfHersOnly()) return;
+    if (!s_t) s_t = now ? now : 1;
+    if ((LONG)(now - s_t) < (LONG)PW_NEVER_MS) return;
+    s_said = 1;
+    m = GetModuleHandleA("dsound.dll");
+    if (m && GetProcAddress(m, "SH4PE_Patches")) Log("eileen's settings: the pause menu has no row Eileen's Settings ([Menu] Enabled=0): %s", no);  // (without her: no line)
+}
+static int PrwOwnPlus(void) { return PrsOwnPlus(g_prwHave, PwAt(301) >= 0); }  // v3.115.0 X2: hud.inc: 1 = she can draw a health plus of her own
 static void PrwTick(void)
 {
     static int s_next, s_said;
@@ -212,7 +228,7 @@ static void PrwTick(void)
         if (!no && !s_said++) Log("eileen's settings: Playable Eileen's table (version %lu, %d rows) is shown in SH4 Refined's menus", g_prwT->version, g_prwN);
         else if (LogQuota(&s_q, 20)) Log("eileen's settings: %s%s", no ? "Playable Eileen's own menu shows them (from v1.58.0 on: only her ini): " : "shown in SH4 Refined's menus again", no ? no : "");
     }
-    if (no) return;
+    if (no) { PwNever(no); return; }            // v3.115.0 X2
     if (g_prwT->changed != s_changed) s_changed = g_prwT->changed, ++g_prwGen;
     if (++s_next >= g_prwN) s_next = 0;
     PwAsk(s_next);                              // one row a tick: a reason can change without `changed` (a scene, Play As, a hand-over)

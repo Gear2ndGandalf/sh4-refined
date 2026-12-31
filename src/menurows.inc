@@ -1229,7 +1229,7 @@ static MfRow *MrHerRow(int i)
     MfRow *const r = &g_mrHer[i];
     *r = zero;
     r->label = PrsLabel(p->id) ? PrsLabel(p->id) : p->label, r->help = p->help, r->unit = p->unit;
-    r->page = kMrHerPage[PrsTabOf(p)];
+    r->page = kMrHerPage[MfHersOnly() ? PRB_EILEEN : PrsTabOf(p)];  // v3.115.0 X2
     r->kind = (unsigned char)(p->kind == PRK_BAR ? MF_BAR : p->kind == PRK_SWITCH ? MF_SWITCH : MF_CHOICE);  // (Play As, 16: a choice)
     r->when = p->when, r->flags = MFR_CUSTOM;   // (her cheats are not MFR_CHEAT: they stay in her ini, whatever Keep Cheats says)
     r->lo = p->lo, r->hi = p->hi, r->step = p->step, r->big = PrsBig(p), r->def = p->def < p->lo ? p->lo - 1.0f : p->def;
@@ -1259,13 +1259,14 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
     static const char *const kHead[PRG_N] = { "Play As", "Her Look", "When You Play Her", "At Your Side", "In Scenes", "Eileen's HUD", "Colours", "Room 302", "Cutscenes" };
     const int page = kMrHerPage[ix], own = g_mrCount[page], rows = PwRows(), on = g_mrOursOn | MrOursOn();
     int see[PRP_N], n = 0, g, i, k, h;
+    const int one = MfHersOnly();               // v3.115.0 X2: all of hers on this one page, nothing of ours (MfRowsInit did not run: own is 0), so no doubles
     BYTE use[PRS_ROWS];
     if (!rows) return 0;
     for (i = 0; i < rows; ++i) use[i] = (BYTE)PrwShown((int)PwRowNo(i)->id);  // (asks her now)
     if (!PrwOn()) return 0;                     // (a call faulted)
     for (k = 0; k < PRP_N; ++k) {
         see[k] = PRP_SEE_OURS;
-        for (i = 0; i < rows; ++i)
+        for (i = 0; i < rows && !one; ++i)
             if (PwRowNo(i)->id == kPrsPair[k]) see[k] = PrsPair(k, use[i], PwStateOf(kPrsPair[k]), on >> k & 1), use[i] = (BYTE)(use[i] && (see[k] & PRP_SEE_HERS));
     }
     if (ix != PRB_EILEEN)
@@ -1276,7 +1277,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
             if (r->get == MrGet && r->arg == GPO(GP_REGEN)) n = MrHerBeside(PRA_REGEN, use, fill, out, n);
         }
     for (g = 0; g < PRG_N; ++g) {
-        if (PrsTab(g) != ix) continue;
+        if (!PrsHere(one, ix, g)) continue;
         h = n;
         if (g != PRG_PLAYAS) {                  // (Play As is one row and says it itself)
             if (fill) {
@@ -1292,7 +1293,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
                 if (k < 0 || (see[k] & PRP_SEE_OURS)) out[n++] = r;
             }
         for (i = 0; i < rows; ++i)
-            if (use[i] && !PrsAnchor(PwRowNo(i)->id) && PrsGroup(PwRowNo(i)) == g) out[n++] = fill ? MrHerRow(i) : &g_mrHer[i];
+            if (use[i] && !PrsBeside(one, PwRowNo(i)->id) && PrsGroup(PwRowNo(i)) == g) out[n++] = fill ? MrHerRow(i) : &g_mrHer[i];
         if (n == h && g != PRG_PLAYAS) --n;     // a heading without rows
     }
     return n;
@@ -1365,7 +1366,7 @@ static void MrTabsSeen(void)
 static void MrTabsNotice(void)
 {
     char b[8];
-    if (g_mrTabsDone || !MfOpen()) return;
+    if (g_mrTabsDone || !MfOpen() || MfHersOnly()) return;  // v3.115.0 X2: (no other tab there)
     g_mrTabsDone = 1;
     GetPrivateProfileStringA("Menu", "TabsSeen", "0", b, sizeof b, g_iniPath);
     if (b[0] == '1') return;

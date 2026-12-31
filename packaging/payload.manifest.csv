@@ -1,9 +1,9 @@
-# version=3.114.0
-# SH4 Refined package manifest (assemble3114.py, layout 2). path = where the file goes in the game folder; the file sits in
+# version=3.115.0
+# SH4 Refined package manifest (assemble3115.py, layout 2). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,CE4C17AB39535C620893211026ACABFF,5114880,core
+winmm.dll,3861B81329E946C2984F60A400ED2108,5089792,core
 SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
@@ -77,4 +77,4 @@ SH4Refined\data\enemy_pics.dat,87C16EC8FBDE70F953A02C48ED540B5E,3871792,core
 SH4Refined\Tools\Update-SH4Refined.ps1,9E5C1A83E78E52104C031CE8A9D93D41,23783,core
 SH4Refined\data\custom_example\README.txt,0DC27B8FA6861D4E8EF430B7837FAB39,17200,core
 SH4Refined\data\custom_example\load_order_example.txt,728EAC293B426F50B15D9DBA069E3218,639,core
-SH4Refined\data\custom_example\refined_words_template.txt,DD7A46922A296946DD28C07F94774679,246456,core
+SH4Refined\data\custom_example\refined_words_template.txt,DD09E0F4F45E33DA1868129065AAA5C7,240847,core

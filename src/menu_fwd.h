@@ -24,6 +24,7 @@ typedef struct MfRow {
 } MfRow;
 
 // ---- M1, menu.inc
+static int MfHersOnly(void);                   // v3.115.0 X2: [Menu] Enabled=0: this window can only show Playable Eileen's settings (one page, from the pause menu)
 static int MfOpen(void);                       // from the accepted request to the tick after leaving
 static int MfRowsWait(void);                   // v3.88 M: a row that acts "when you close the menu" was changed: chosen and saved, not in force yet (menurows.inc)
 static void MfRowsTick(void);                  // v3.88 M: every tick: puts those in force once the menu has closed and the world runs

@@ -173,6 +173,8 @@ typedef struct { float u; MfBox win, rail, head, dials, rows, foot; int vis; MfB
 #define MF_DW 500.0f
 #define MF_DH 652.0f
 #define MF_RAIL 58.0f
+static int g_mfOne = -1;  // v3.115.0 X2: the one page this window has ([Menu] Enabled=0: Playable Eileen's settings): no strip of tabs, no way to another page; -1 = all
+static float MfRailW(void) { return g_mfOne < 0 ? MF_RAIL : 0.0f; }  // v3.115.0 X2
 #define MF_HEADH 56.0f
 #define MF_DIALH 140.0f
 #define MF_SAMPLEH 118.0f  // the HUD page's sample (hudplus_sim.h HplSample)
@@ -203,11 +205,11 @@ static void MfLayoutPage(int W, int H, int size, float px, float py, int nDial, 
     float u = b * (float)size / 100.0f, lim = fw * ((float)W < 1.5f * (float)H ? 0.80f : 0.60f) / MF_DW, dh = nDial > 0 ? MF_DIALH : 0.0f, y, x;
     if (u > lim) u = lim;
     g->u = u;
-    g->win.w = MF_DW * u, g->win.h = MF_DH * u < fh ? MF_DH * u : fh;
+    g->win.w = (MF_DW - MF_RAIL + MfRailW()) * u, g->win.h = MF_DH * u < fh ? MF_DH * u : fh;
     g->win.x = floorf(m + (fw - g->win.w) * MfClamp(px, 0, 1) + 0.5f), g->win.y = floorf(m + (fh - g->win.h) * MfClamp(py, 0, 1) + 0.5f);
-    g->rail.x = g->win.x, g->rail.y = g->win.y, g->rail.w = MF_RAIL * u, g->rail.h = g->win.h;
-    x = g->win.x + (MF_RAIL + MF_PADX) * u, y = g->win.y;
-    g->head.x = x, g->head.y = y, g->head.w = g->win.w - (MF_RAIL + 2 * MF_PADX) * u, g->head.h = MF_HEADH * u;
+    g->rail.x = g->win.x, g->rail.y = g->win.y, g->rail.w = MfRailW() * u, g->rail.h = g->win.h;  // v3.115.0 X2: (no width: the pointer never meets it)
+    x = g->win.x + (MfRailW() + MF_PADX) * u, y = g->win.y;
+    g->head.x = x, g->head.y = y, g->head.w = g->win.w - (MfRailW() + 2 * MF_PADX) * u, g->head.h = MF_HEADH * u;
     g->sample = g->dials = g->rows = g->foot = g->head;
     g->cross.w = g->cross.h = 32.0f * u, g->cross.x = g->win.x + g->win.w - 42.0f * u, g->cross.y = y + 12.0f * u;
     g->sample.y = y += MF_HEADH * u, g->sample.h = sample ? MF_SAMPLEH * u : 0.0f;
@@ -691,7 +693,7 @@ static int MfUiStep(MfUi *ui, const MfGeo *g, const MfPage *p, const MfInput *in
     if (hit & MFA_CLOSE) {
         if (ui->ask0 < 0) return ev | MFE_CLOSE;
     }
-    if ((hit & (MFA_PREV | MFA_NEXT)) && !ui->hide) {
+    if ((hit & (MFA_PREV | MFA_NEXT)) && !ui->hide && g_mfOne < 0) {  // v3.115.0 X2
         MfUiPage(ui, ui->page + (hit & MFA_NEXT ? 1 : -1), now);
         return ev | MFE_PAGE | MFE_S_OK;
     }
@@ -934,7 +936,7 @@ static float MfPaintCaps(HstBatch *b, const HstLook *l, const HstFont *f, const 
     int i, n = 0, pass;
     if (k != MF_HEAD) d[n].a = v->cap[MFK_OK], d[n].c = NULL, d[n++].t = ui->ask >= 0 ? "Yes" : val ? "Change" : "Select";
     if (val) d[n].a = v->cap[MFK_RESET], d[n].c = NULL, d[n++].t = "Reset";
-    d[n].a = v->cap[MFK_PREV], d[n].c = v->cap[MFK_NEXT], d[n++].t = "Page";
+    if (g_mfOne < 0) d[n].a = v->cap[MFK_PREV], d[n].c = v->cap[MFK_NEXT], d[n++].t = "Page";
     if (v->move && ui->ask < 0) d[n].a = v->move, d[n].c = NULL, d[n++].t = "Move";  // v3.102.0 STICK
     d[n].a = v->cap[MFK_CLOSE], d[n].c = NULL, d[n++].t = ui->ask >= 0 ? "No" : "Close";
     for (pass = 0; pass < 2; ++pass) {  // measured first: the pad's and the keyboard's words differ in length
@@ -969,8 +971,9 @@ static void MfPaint(HstBatch *b, const HstLook *l, const HstFont *f, const MfVie
     char a1[160], a2[160];
     float x, y, w;
     int i;
-    HstPanel(b, l, HSP_WINDOW, x0, y0, x1, y1, 0.0f), HstPanel(b, l, HSP_RAIL, x0 + 2.0f * u, y0 + 2.0f * u, x0 + MF_RAIL * u, y1 - 2.0f * u, 0.0f);
-    for (i = 0; i < MF_PAGES; ++i) {
+    HstPanel(b, l, HSP_WINDOW, x0, y0, x1, y1, 0.0f);
+    if (g_mfOne < 0) HstPanel(b, l, HSP_RAIL, x0 + 2.0f * u, y0 + 2.0f * u, x0 + MF_RAIL * u, y1 - 2.0f * u, 0.0f);
+    for (i = 0; i < MF_PAGES && g_mfOne < 0; ++i) {
         const float pitch = MfTabPitch(g), cy = g->rail.y + (12.0f + pitch * ((float)i + 0.5f)) * u;  // v3.91 TABS
         const float half = 0.5f * (pitch - 3.0f < 42.0f ? pitch - 3.0f : 42.0f) * u;
         if (i == ui->page) HstPanel(b, l, HSP_ROW, x0 + 7.0f * u, cy - half, x0 + 53.0f * u, cy + half, 1.0f);

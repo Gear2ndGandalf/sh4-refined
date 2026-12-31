@@ -599,8 +599,11 @@ static float EdeKindSize(const EdThing *t)
     switch (t->type) {
     case 2: return 60.0f;                         // Whitestool
     case 3: return 34.0f;                         // Hummer
-    case 7: return 66.0f;                         // Gum Head
+    case 5: return 55.0f;                         // Wall Man (v3.115.0 X3: and the Wheelchair, the Tremer)
+    case 6: return 75.0f;                         // Wheelchair
+    case 7: return 66.0f;                         // Gum Head, Thief Gum Head
     case 8: return t->variant ? 60.0f : 84.0f;    // Bottom, Twin Victim
+    case 9: return 50.0f;                         // Tremer
     default: return 78.0f;                        // the dogs
     }
 }

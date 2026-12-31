@@ -106,10 +106,37 @@ static void EdpNewRows(const EdcList *l, EdpOut *o, int stage, int room, const E
         r = EdpAdd(o, EDP_STEP, EDP_ID_VISIT, kEdpWords[EDP_W_NEWVISIT], 0);
         EdpValue(r, kEdpWords[EDP_W_BOTH + h.visit], NULL);
     }
-    r = EdpAdd(o, EDP_STEP, EDP_ID_TURN, kEdpWords[EDP_W_TURN], 0);
-    _snprintf(a, sizeof a, "%d", h.turn);
-    EdpValue(r, a, NULL);
+    if (h.sort != NTH_ENEMY || !NthWallKind(h.type)) {  // (v3.115.0 X3: a Wall Man looks away from his wall, always)
+        r = EdpAdd(o, EDP_STEP, EDP_ID_TURN, kEdpWords[EDP_W_TURN], 0);
+        _snprintf(a, sizeof a, "%d", h.turn);
+        EdpValue(r, a, NULL);
+    }
     EdpAdd(o, EDP_DO, EDP_ID_AWAY, kEdpWords[EDP_W_AWAY], 0);
+}
+// v3.115.0 X3: the next kind this room takes. A Wall Man needs a wall: g_edpWall finds one near a point on the floor (editor.inc; NULL: none), and
+// a kind that stands comes back to the floor before it. g_edpNoWall: he was passed over because there is none
+typedef int (*EdpWall)(const float *foot, float *place, float *turn);
+static EdpWall g_edpWall;
+static int g_edpNoWall;
+static int EdpNewKind(EdcList *l, int stage, int room, int slot, const NthThing *h, int go)
+{
+    const int at = NthKindFind(h->type, h->look);
+    float foot[3] = { (float)h->x, (float)h->y, (float)h->z }, place[3], turn = (float)h->turn * EDC_PI / 180.0f;
+    int n, k;
+    g_edpNoWall = 0;
+    if (NthWallKind(h->type)) foot[0] += 90.0f * sinf(turn), foot[1] += NTH_WALL_HIGH, foot[2] += 90.0f * cosf(turn);
+    for (n = 1; n <= NTH_KINDS; ++n) {
+        const NthKind *const q = &kNthKinds[k = (at + n * go + n * NTH_KINDS) % NTH_KINDS];
+        if (!NthKindRoomOk(q->type, stage, room)) continue;
+        if (NthWallKind(q->type)) {
+            if (k != at && g_edpWall && g_edpWall(foot, place, &turn)) return EdnStand(l, stage, room, NTH_ENEMY, slot, EDN_WHAT_OF(q->type, q->look), place, turn, 0);
+            if (k != at) g_edpNoWall = 1;
+            continue;
+        }
+        return NthWallKind(h->type) ? EdnStand(l, stage, room, NTH_ENEMY, slot, EDN_WHAT_OF(q->type, q->look), foot, turn, 0)
+                                    : EdnKind(l, stage, room, NTH_ENEMY, slot, EDN_WHAT_OF(q->type, q->look));
+    }
+    return EDC_OK;
 }
 // left / right / Enter on a row of page 0 of a new thing
 static int EdpNewStep(EdcList *l, int stage, int room, const EdThing *t, int id, int dir, int big)
@@ -122,14 +149,13 @@ static int EdpNewStep(EdcList *l, int stage, int room, const EdThing *t, int id,
     switch (id) {
     case EDP_ID_KIND:
         if (sort != NTH_ENEMY) return EDC_OK;
-        k = (NthKindFind(h.type, h.look) + go + NTH_KINDS) % NTH_KINDS;
-        return EdnKind(l, stage, room, sort, slot, EDN_WHAT_OF(kNthKinds[k].type, kNthKinds[k].look));
+        return EdpNewKind(l, stage, room, slot, &h, go);
     case EDP_ID_ITEM:
         if (sort != NTH_ITEM) return EDC_OK;
         for (k = 0; k < NTH_ITEMS - 1 && kNthItems[k].item != h.item; ++k) {}
         return EdnKind(l, stage, room, sort, slot, kNthItems[(k + go + NTH_ITEMS) % NTH_ITEMS].item);
     case EDP_ID_VISIT: return h.world > 5 ? EDC_OK : EdnVisit(l, stage, room, sort, slot, (h.visit + go + 3) % 3);
-    case EDP_ID_TURN: return step ? EdnTurn(l, stage, room, sort, slot, h.turn + step * (big ? 15 : 5), 0) : EDC_OK;
+    case EDP_ID_TURN: return step && !(sort == NTH_ENEMY && NthWallKind(h.type)) ? EdnTurn(l, stage, room, sort, slot, h.turn + step * (big ? 15 : 5), 0) : EDC_OK;
     case EDP_ID_AWAY: return EdnAway(l, stage, room, sort, slot);
     }
     return EDC_OK;

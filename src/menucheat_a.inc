@@ -386,7 +386,7 @@ static void McaLoad(void)
     char b[64], *end;
     double v;
     int i;
-    if (g_iniFallback || GetPrivateProfileIntA("Menu", "KeepCheats", 0, g_iniPath) != 1) return;
+    if (g_iniFallback || GetPrivateProfileIntA("Menu", "KeepCheats", 0, g_iniPath) != 1 || !GetPrivateProfileIntA("Menu", "Enabled", 1, g_iniPath)) return;  // v3.115.0 X2
     for (i = 0; i < MCA_N; ++i) {
         const McSpec *s = &kMcaSpec[i];
         if (!GetPrivateProfileStringA("Menu", s->key, "", b, sizeof b, g_iniPath)) continue;

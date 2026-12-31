@@ -1929,6 +1929,8 @@ static void ExtraInstall(void)
     // texts (pm_rows, CT 653-748; the table's defaults ch_label 1, pm_back_label 1)
     Encode(pm_str_cheats, sizeof pm_str_cheats, "Extra Menu");
     Encode(pm_str_back, sizeof pm_str_back, "Back");
+    if (!IniInt("Menu", "Enabled")) Encode(pm_str_float, sizeof pm_str_float, "Eileen's Settings");  // v3.115.0 X2: the row's other word (MfPauseRow)
+    else
     Encode(pm_str_float, sizeof pm_str_float, "Floating Menu");  // v3.86 M1
     Encode(pm_str_save, sizeof pm_str_save, "Save Game");
     Encode(pm_str_load, sizeof pm_str_load, "Load Game");

@@ -1258,7 +1258,7 @@ WORD_RANDOMIZER =
 GAMEPLAY_RANDOMIZER_D = 
 # 2 places, first Gameplay / Custom Content (label, best up to 18): Custom Content
 WORD_CUSTOM_CONTENT = 
-# Gameplay / Custom Content (line, best up to 52): Your packs from Content Manager, and their cheats.
+# Gameplay / Custom Content (line, best up to 52): Your packs: from Content Manager or the editor.
 GAMEPLAY_CUSTOM_CONTENT_D = 
 # Gameplay / Blood Colour (label, best up to 18): Blood Colour
 GAMEPLAY_BLOOD_COLOUR_L = 
@@ -1293,32 +1293,8 @@ GAMEPLAY_ABOUT_L =
 GAMEPLAY_ABOUT_D = 
 # Gameplay > Custom Content / Packs (label, best up to 18): Packs
 YCONTENT_PACKS_L = 
-# Gameplay > Custom Content / Packs (line, best up to 52): The pack in use: only its files and cheats load.
+# Gameplay > Custom Content / Packs (line, best up to 52): The pack in use: only its files load.
 YCONTENT_PACKS_D = 
-# 2 places, first Gameplay > Custom Content / Cheats (label, best up to 18): Cheats
-WORD_CHEATS = 
-# Gameplay > Custom Content / Cheats (line, best up to 52): The cheats of the pack in use.
-YCONTENT_CHEATS_D = 
-# Custom Content > Cheats / Cheat 1 (label, best up to 18): Cheat 1
-PACK_CHEAT_1_L = 
-# 9 places, first Custom Content > Cheats / Cheat 1 (line, best up to 52): A cheat of the pack: On or Off (its on= line).
-WORD_A_CHEAT_OF_THE_PACK_ON_OR_OFF_ITS_ON_LINE = 
-# Custom Content > Cheats / Cheat 2 (label, best up to 18): Cheat 2
-PACK_CHEAT_2_L = 
-# Custom Content > Cheats / Cheat 3 (label, best up to 18): Cheat 3
-PACK_CHEAT_3_L = 
-# Custom Content > Cheats / Cheat 4 (label, best up to 18): Cheat 4
-PACK_CHEAT_4_L = 
-# Custom Content > Cheats / Cheat 5 (label, best up to 18): Cheat 5
-PACK_CHEAT_5_L = 
-# Custom Content > Cheats / Cheat 6 (label, best up to 18): Cheat 6
-PACK_CHEAT_6_L = 
-# Custom Content > Cheats / Cheat 7 (label, best up to 18): Cheat 7
-PACK_CHEAT_7_L = 
-# Custom Content > Cheats / Cheat 8 (label, best up to 18): Cheat 8
-PACK_CHEAT_8_L = 
-# Custom Content > Cheats / Cheat 9 (label, best up to 18): Cheat 9
-PACK_CHEAT_9_L = 
 # Gameplay > Player / Move Speed (label, best up to 18): Move Speed
 PLAYER_MOVE_SPEED_L = 
 # Gameplay > Player / Move Speed (line, best up to 52): How fast you walk and run.
@@ -2216,8 +2192,6 @@ BACK_ITEMS =
 BACK_SUPPLY_WEIGHTS = 
 # Options, several pages (line, best up to 52): Back to Sound.
 BACK_SOUND = 
-# Options, several pages (line, best up to 52): Needs Your Content on.
-YCONTENT_YOUR_CHEATS_GREY = 
 # Options, several pages (line, best up to 52): Needs Items on.
 WTW_ITEMS_OFF = 
 # Options, several pages (line, best up to 52): Needs Enemies on.
@@ -2268,8 +2242,6 @@ BACK_YOUR_CONTENT =
 BACK_PRESETS = 
 # Options, several pages (label, best up to 18): Off (folder)
 DY_OFF_FOLDER = 
-# Options, several pages (line, best up to 52): Back to More Packs.
-BACK_MORE_PACKS = 
 # Options, several pages (line, best up to 52): Back to Chances.
 BACK_CHANCES = 
 # 2 places, first Options, several pages (line, best up to 52): Never dies.
@@ -2740,74 +2712,6 @@ TEXT_LOADED_NOTHING_CHANGED =
 TEXT_COULD_NOT_BE_LOADED_SEE_THE_LOG = 
 # Interface > Custom content (notice, best up to 52): Loose files load too until a pack is chosen.
 TEXT_LOOSE_FILES_LOAD_TOO_UNTIL_A_PACK_IS_CHOSEN = 
-# Interface > Custom content (notice, best up to 52): Off: no custom files or cheats load.
-TEXT_OFF_NO_CUSTOM_FILES_OR_CHEATS_LOAD = 
-# Interface > Custom content (notice, best up to 52): This pack lists no cheats.
-TEXT_THIS_PACK_LISTS_NO_CHEATS = 
-# Interface > Custom content (notice, best up to 52): Choose a pack first.
-TEXT_CHOOSE_A_PACK_FIRST = 
-# Interface > Custom content (notice, best up to 52): This pack is no longer in use.
-TEXT_THIS_PACK_IS_NO_LONGER_IN_USE = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 53): the section name needs 1 to 32 letters, digits, _ - .
-TEXT_THE_SECTION_NAME_NEEDS_1_TO_32_LETTERS_DIGITS = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): the same name is already used by a cheat above it
-TEXT_THE_SAME_NAME_IS_ALREADY_USED_BY_A_CHEAT_ABOVE_I = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): a value is longer than 256 bytes
-TEXT_A_VALUE_IS_LONGER_THAN_256_BYTES = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): label: at most 18 printable ASCII characters
-TEXT_LABEL_AT_MOST_18_PRINTABLE_ASCII_CHARACTERS = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): desc: at most 52 printable ASCII characters
-TEXT_DESC_AT_MOST_52_PRINTABLE_ASCII_CHARACTERS = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): kind must be value, freeze or patch
-TEXT_KIND_MUST_BE_VALUE_FREEZE_OR_PATCH = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): kind=patch: code patches arrive in v3.70
-TEXT_KIND_PATCH_CODE_PATCHES_ARRIVE_IN_V3_70 = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 66): kind=patch needs at, expect and bytes of the same length (1 to 64)
-TEXT_KIND_PATCH_NEEDS_AT_EXPECT_AND_BYTES_OF_THE_SAME = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): type must be u8, u16, u32, i32 or f32
-TEXT_TYPE_MUST_BE_U8_U16_U32_I32_OR_F32 = 
-# Cheats (a line of a pack's cheat file) (value, best up to 19): at or ptr is needed
-TEXT_AT_OR_PTR_IS_NEEDED = 
-# Cheats (a line of a pack's cheat file) (value, best up to 23): use at or ptr, not both
-TEXT_USE_AT_OR_PTR_NOT_BOTH = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 79): at / ptr is not a valid address (ptr: a base and 1 to 5 offsets, joined with +)
-TEXT_AT_PTR_IS_NOT_A_VALID_ADDRESS_PTR_A_BASE_AND_1_T = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 54): the address is outside the exe's writable .data / .bss
-TEXT_THE_ADDRESS_IS_OUTSIDE_THE_EXE_S_WRITABLE_DATA_B = 
-# Cheats (a line of a pack's cheat file) (value, best up to 15): value is needed
-TEXT_VALUE_IS_NEEDED = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): value is not a number that fits the type
-TEXT_VALUE_IS_NOT_A_NUMBER_THAT_FITS_THE_TYPE = 
-# Cheats (a line of a pack's cheat file) (value, best up to 17): on must be 0 or 1
-TEXT_ON_MUST_BE_0_OR_1 = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): when= comes with the pack menus in v3.70
-TEXT_WHEN_COMES_WITH_THE_PACK_MENUS_IN_V3_70 = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): its bytes overlap a cheat that has priority
-TEXT_ITS_BYTES_OVERLAP_A_CHEAT_THAT_HAS_PRIORITY = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 52): more than 64 cheats in the file or 128 in all
-TEXT_MORE_THAN_64_CHEATS_IN_THE_FILE_OR_128_IN_ALL = 
-# Cheats (a line of a pack's cheat file) (notice, best up to 93): ptr must start at the address of a pointer in the exe's writable .data / .bss (a game global)
-TEXT_PTR_MUST_START_AT_THE_ADDRESS_OF_A_POINTER_IN_TH = 
-# Interface > Custom content (notice, best up to 52): On or Off: its on= line in cheats.ini.
-TEXT_ON_OR_OFF_ITS_ON_LINE_IN_CHEATS_INI = 
-# Interface > Custom content (notice, best up to 52): %d more: switch them in Content Manager.
-#   the marks: a number
-TEXT_MORE_SWITCH_THEM_IN_CONTENT_MANAGER = 
-# Interface > Custom content (notice, best up to 52): Too many cheats switched: leave Options first.
-TEXT_TOO_MANY_CHEATS_SWITCHED_LEAVE_OPTIONS_FIRST = 
-# Interface > Custom content (notice, best up to 52): Could not write cheats.ini: see the log.
-TEXT_COULD_NOT_WRITE_CHEATS_INI_SEE_THE_LOG = 
-# Interface > Custom content (notice, best up to 52): cheats.ini is a link or read-only: not written.
-TEXT_CHEATS_INI_IS_A_LINK_OR_READ_ONLY_NOT_WRITTEN = 
-# Interface > Custom content (notice, best up to 52): This cheat is gone: open the page again.
-TEXT_THIS_CHEAT_IS_GONE_OPEN_THE_PAGE_AGAIN = 
-# Interface > Custom content (value, best up to 14): %d more cheats
-#   the marks: a number
-TEXT_MORE_CHEATS = 
-# Options (notice, best up to 52): Needs Your Cheats on.
-TEXT_NEEDS_YOUR_CHEATS_ON = 
-# Options (notice, best up to 52): N more: switch them in Content Manager.
-TEXT_N_MORE_SWITCH_THEM_IN_CONTENT_MANAGER = 
 # Options (notice, best up to 52): Playable Eileen's healing after time unhurt.
 TEXT_PLAYABLE_EILEEN_S_HEALING_AFTER_TIME_UNHURT = 
 # Options (notice, best up to 52): %s: %s blood.
@@ -3987,6 +3891,16 @@ TEXT_A_CHANGE_LIST_IN_THIS_PACK_WAS_ADDED_OR_EDITED_B =
 # Editor in the game (value, best up to 13): New %s %d
 #   the marks: %s = the kind, %d = its number
 TEXT_NEW = 
+# Interface > Custom content (notice, best up to 52): Off: no custom files load.
+TEXT_OFF_NO_CUSTOM_FILES_LOAD = 
+# Editor in the game (notice, best up to 52): There is no flat, free wall close by for a Wall Man
+TEXT_THERE_IS_NO_FLAT_FREE_WALL_CLOSE_BY_FOR_A_WALL_M = 
+# Editor in the game (notice, best up to 63): It looks straight away from its wall, always at the same height
+TEXT_IT_LOOKS_STRAIGHT_AWAY_FROM_ITS_WALL_ALWAYS_AT_T = 
+# Editor in the game (notice, best up to 52): This kind of enemy cannot be in this room
+TEXT_THIS_KIND_OF_ENEMY_CANNOT_BE_IN_THIS_ROOM = 
+# Pause menu (value, best up to 17): Eileen's Settings
+TEXT_EILEEN_S_SETTINGS = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

@@ -3,6 +3,7 @@
 //   absent, old   no such dll, or one without SH4PE_Rows: takes 0 and both tabs as in v3.96.0
 //   bad           tables that are refused: another mark, too short, a bad row
 //   all           takes in every state, order and headings, doubles, Custom, a refused set, save 0 / save 1, settle, a list that changes under the player
+//   hers*     v3.115.0 X2: [Menu] Enabled=0: her v1.58.0 (one page with all 46 rows, no way to another), her v1.57.0, a late table, a refused one, none
 //   fault1..5     get, set, why, note, settle fault: one ANOMALY line, takes 0 for the session, never called again
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -321,13 +322,104 @@ static void Bad(void)  // each table is looked at once, as at a start
     Without("a refused table");
     Fresh(), g_prwHave = g_prwN = g_prwTextN = g_prwWordN = 0, T->version = 7, T->size = 0x80; PrwTick(); CK(TAKES == 1, "a later version is taken");
 }
+// ---- v3.115.0 X2: [Menu] Enabled=0
+#define ALL46 "1 709 [Her Look] 101 102 103 201 202 203 [When You Play Her] 401 402 501 502 503 504 601 602 603 1001 [At Your Side] 701 702 703 704 705 706 707 708 " \
+    "[In Scenes] 801 802 806 807 [Eileen's HUD] 307 308 309 310 [Room 302] 901 902 903 904 905 906 907 908 909 [Cutscenes] 803 804 805 "
+static void ExtraFake(void) {}
+static int Logged(const char *what)             // lines of the log with these words
+{
+    static char b[1 << 16]; size_t n; int k = 0; char *p = b;
+    if (!g_log) return -1;
+    fflush(g_log), fseek(g_log, 0, SEEK_SET), n = fread(b, 1, sizeof b - 1, g_log), b[n] = 0, fseek(g_log, 0, SEEK_END);
+    while ((p = strstr(p, what)) != NULL) ++k, ++p;
+    return k;
+}
+static void Neutral(const char *how)            // KeepCheats=1 with every cheat turned in the file: none holds, no tick of theirs runs
+{
+    int i;
+    for (i = 0; i < MC_N; ++i) CK(!kMcSpec[i].cheat || (g_mcV[i] == kMcSpec[i].def && !g_mcPend[i]), "%s: %s is %g", how, kMcSpec[i].key, g_mcV[i]);
+    for (i = 0; i < MCA_N; ++i) CK(g_mcaV[i] == kMcaSpec[i].def && !g_mcaPend[i], "%s: %s", how, kMcaSpec[i].key);
+    for (i = 0; i < MCB_N; ++i) CK(g_mcbV[i] == kMcbSpec[i].def && !g_mcbPend[i], "%s: %s", how, kMcbSpec[i].key);
+    CK(!g_mcAnyPend && !g_mcbAnyPend && McSpeedFactor() == 1.0f && !McInvOn(), "%s: a cheat holds", how);
+}
+static void HersInstall(void)                   // the start as Init runs it, over the game's own bytes
+{
+    static const struct { DWORD va; BYTE b[8]; int n; } s[] = { { 0x4F8DD0, { 0xA1, 0x50, 0xBF, 7, 1, 0x85, 0xC0 }, 7 }, { 0x4F8E40, { 0xA1, 0x54, 0xBF, 7, 1, 0x85, 0xC0 }, 7 }, { 0x4F8E60, { 0xE8, 0x8B, 0xA3, 0xF0, 0xFF }, 5 },
+        { 0x4F8B80, { 0x33, 0xC0, 0x50, 0xA3, 0x54, 0xBF, 7, 1 }, 8 }, { 0x55A160, { 0x8B, 0x44, 0x24, 4, 0x85, 0xC0, 0x74, 0x14 }, 8 }, { 0x56E960, { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 8 }, 6 }, { 0x4F5070, { 0xC6, 5, 0x30, 0x9C, 7, 1, 1 }, 7 } };
+    int i; char b[16];
+    TestWpps("Menu", "Enabled", "0", ""), TestWpps("Menu", "KeepCheats", "1", "");
+    for (i = 0; i < MC_N; ++i) if (kMcSpec[i].key && kMcSpec[i].cheat) sprintf_s(b, sizeof b, "%d", (int)(kMcSpec[i].def == kMcSpec[i].hi ? kMcSpec[i].lo : kMcSpec[i].hi)), TestWpps("Menu", kMcSpec[i].key, b, "");
+    for (i = 0; i < MCA_N; ++i) sprintf_s(b, sizeof b, "%d", (int)kMcaSpec[i].hi), TestWpps("Menu", kMcaSpec[i].key, b, "");
+    for (i = 0; i < MCB_N; ++i) sprintf_s(b, sizeof b, "%d", kMcbSpec[i].hi), TestWpps("Menu", kMcbSpec[i].key, b, "");
+    TestWpps("Menu", "TabsSeen", "0", "");
+    for (i = 0; i < 7; ++i) memcpy((void *)(ULONG_PTR)s[i].va, s[i].b, s[i].n);
+    g_exe = (HMODULE)0x400000, g_qsTickOn = 1, g_omReady = 1, g_extraTick = ExtraFake;
+    McLoad(), McaLoad(), McbLoad(); MfInstall();
+    for (i = 0; i < 7; ++i) CK(!memcmp((void *)(ULONG_PTR)s[i].va, s[i].b, s[i].n), "site %d was written", i);
+    CK(MfHersOnly() && g_mfOne == MFP_EILEEN && g_mhUi.page == MFP_EILEEN && !MfKeyVk() && !g_mhPadHold && !g_mrCount[MFP_EILEEN], "the start");
+    CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies);
+    Neutral("the start");
+}
+static void Nothing(const char *how, int s)     // s seconds of play: no row, no window, no notice, no tick of a cheat
+{
+    int i; const int w = g_iniWrites;
+    for (i = 0; i < s * 60; ++i) g_clkD += 1000.0 / 60, MfPoll(), MfTick(), MfDraw();
+    CK(!TAKES && !MfPauseRow() && !MfOpen(), "%s: takes %d, row %d", how, TAKES, MfPauseRow());
+    MfSay("somebody's notice"); CK(!g_mhSayT, "%s: a notice", how);
+    CK(g_iniWrites == w, "%s: %d writes", how, g_iniWrites - w);
+    Neutral(how);
+}
+static void HersOpen(void) { MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G); }
+static void Hers(const char *how)
+{
+    static const int kKeys[] = { MFI_Q, MFI_E, MFI_LB, MFI_RB };
+    int i, n, k; MfGeo a;
+    if (tmpfile_s(&g_log)) g_log = NULL;
+    HersInstall();
+    CK(Logged("floating menu: off ([Menu] Enabled=0)") == 1 && Logged("floating menu: ") == 1, "the start's line");
+    if (!T) { Nothing(how, 90); CK(!g_prwHave && Logged("the pause menu has no row Eileen's Settings ([Menu] Enabled=0): not there") == !strcmp(how, "hersold") && Logged("eileen's settings: ") == !strcmp(how, "hersold"), "%s: the log", how); return; }
+    if (!strcmp(how, "hersbad")) { T->magic ^= 1; Nothing(how, 90); CK(g_prwHave == -1 && Logged("is not used (another mark") == 1 && Logged("has no row Eileen's Settings ([Menu] Enabled=0): a table we cannot read") == 1, "refused"); return; }
+    // she is there, but not ready: a minute of play, then the table comes: the row is there in the same tick; nothing had to be written for it
+    T->ready = 0; Nothing(how, 20); CK(!Logged("has no row"), "too early"); Nothing(how, 60); CK(Logged("has no row Eileen's Settings ([Menu] Enabled=0): she is not ready") == 1, "the line"); T->ready = 1; MfTick(); CK(TAKES == 1 && MfPauseRow() && MfPauseReady(), "a late table: takes %d", TAKES);
+    MfSay("somebody's notice"); CK(!g_mhSayT, "a notice in play");
+    g_extraTick = NULL; PrwTick(); CK(!TAKES && !MfPauseRow(), "no Extra Menu: takes %d", TAKES); g_extraTick = ExtraFake;
+    g_hstEnable = 0; PrwTick(); CK(!TAKES && !MfPauseRow(), "no window: takes %d", TAKES); g_hstEnable = 1; PrwTick(); CK(TAKES == 1, "takes %d", TAKES);
+    HersOpen(); CK(MfFocusPage() == MFP_EILEEN, "page %d", MfFocusPage());
+    if (!strcmp(how, "hers157")) { char b[4096]; List(b, sizeof b); for (i = n = 0; i < g_mhPage.n; ++i) n += g_mhPage.rows[i]->set == MrHerSet; CK(n == 56 && strstr(b, "[Eileen's HUD] 301 302 303 304 305 306 307 308 309 310 [Colours] 1101 "), "%d rows: %s", n, b); CK(PrwOwnPlus() == 1, "her plus"); return; }
+    PAGE(ALL46); CK(PrwOwnPlus() == 0, "no plus of her own");
+    for (i = n = 0; i < g_mhPage.n; ++i) {
+        const MfRow *r = g_mhPage.rows[i];
+        if (r->kind == MF_HEAD) continue;
+        CK(r->set == MrHerSet && r->page == MFP_EILEEN, "a row of ours: %s", r->label);
+        for (k = 0; k < i; ++k) CK(g_mhPage.rows[k] != r, "%d twice", r->arg);
+        ++n;
+    }
+    CK(n == 46 && g_prwN == 46, "%d of %d rows", n, g_prwN);
+    CK(!g_mhSayT, "a notice at the opening: %s", g_mhSay);  // (the new tabs' one)
+    // no way to another page: keys, pad, the pointer over the whole window's left edge
+    for (i = 0; i < 4; ++i) { On(Row(503)); n = U->scroll; Key(kKeys[i]); CK(MfFocusPage() == MFP_EILEEN && U->focus == Row(503) && U->scroll == n, "control %d: page %d", i, MfFocusPage()); }
+    MhGeo(&a); CK(a.rail.w == 0.0f && fabsf(a.rows.x - a.win.x - MF_PADX * a.u) < 0.01f && a.vis > 5, "the strip: %g wide", a.rail.w);
+    for (i = 0; i < 40; ++i) for (k = 0; k < 4; ++k) {
+        g_mhIn.mx = a.win.x + 2.0f + 18.0f * k * a.u, g_mhIn.my = a.win.y + 60.0f * a.u + (a.win.h - 62.0f * a.u) * i / 40.0f, g_mhIn.moved = g_mhIn.mouse = 1; Key(MFI_ML);
+        CK(MfFocusPage() == MFP_EILEEN && U->rail < 0, "a click at %d, %d: page %d", k, i, MfFocusPage());
+    }
+    g_mhIn.mx = g_mhIn.my = 0; Wait(900); Fresh(), ++T->changed; Frame(0, 0);
+    // her rows work: a step, its end, a refused one with its words; a row that becomes ours goes, and comes back
+    On(Row(502)); Key(MFI_ENTER); CK(INI(502) == 1 - RowOf(502)->def, "Regen: %g", INI(502)); On(Row(307)); Key(MFI_KR); Wait(900); CK(INI(307) == 1, "Curse Meter: %g", INI(307));
+    K->refuse = 1; On(Row(705)); Key(MFI_ENTER); CK(Said("It could not be saved."), "%s", g_mhSay); K->refuse = 0; Unsay();
+    K->ours[IndexOf(309)] = 1; Wait(2000); CK(Row(309) < 0 && Row(308) >= 0 && MfFocusPage() == MFP_EILEEN, "309 is ours"); K->ours[IndexOf(309)] = 0; Wait(2000); PAGE(ALL46);
+    V(1) = 0; ++T->changed; Wait(2000); PAGE(ALL46); CK(MfRowWhy(g_mhPage.rows[Row(704)]) != NULL, "as Henry: grey, not ours in its place"); V(1) = 1; ++T->changed; Wait(100);
+    Neutral("the open window");
+    // she faults under the open window: it closes by itself, the row goes
+    K->fault = 3; Frame(0, 0); Frame(0, 0); CK(!TAKES && !MfPauseRow() && g_mhSt.st != MFS_OPEN, "a fault: takes %d, state %d", TAKES, g_mhSt.st);
+}
 int main(int argc, char **argv)
 {
-    static const char *const kRun[] = { "absent", "old", "bad", "all", "fault1", "fault2", "fault3", "fault4", "fault5" };
+    static const char *const kRun[] = { "absent", "old", "bad", "all", "fault1", "fault2", "fault3", "fault4", "fault5", "hers", "hers157", "hersbad", "hersold", "hersnone" };
     const char *how; int k;
     if (argc < 2 || strcmp(argv[1], "child")) {
         int run, sum = 0;
-        for (run = 0; run < 9; ++run) {
+        for (run = 0; run < 14; ++run) {
             int tries; DWORD rc = 1;
             for (tries = 0; tries < 20; ++tries) {
                 char exe[MAX_PATH], cmd[MAX_PATH + 32]; STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi; void *m;
@@ -340,7 +432,7 @@ int main(int argc, char **argv)
             }
             if (rc) printf("%s: FAILED (%lu)\n", kRun[run], rc), sum = 1;
         }
-        printf("perows_test: %s\n", sum ? "FAILED" : "9 runs ok");
+        printf("perows_test: %s\n", sum ? "FAILED" : "14 runs ok");
         return sum;
     }
     how = argv[2];
@@ -351,17 +443,22 @@ int main(int argc, char **argv)
     strcpy_s(g_iniPath, sizeof g_iniPath, "X:\\none\\SH4Refined.ini"); InitializeCriticalSection(&g_gpLock); g_hwnd = (HWND)(ULONG_PTR)1;
     for (k = 0; k < NKEYS; ++k) if (kIniKeys[k].def && kIniKeys[k].def[0]) TestWpps(kIniKeys[k].section, kIniKeys[k].key, kIniKeys[k].def, "");
     TestWpps("Menu", "TabsSeen", "1", ""); g_hstEnable = 1;
-    CamReadIni(1), HudSetInit(); MfUiInit(U, 1, 0.5f); MfRowsInit(); g_mhVk = VK_F8, g_mhPadHold = 0;
-    if (strcmp(how, "absent")) {
+    CamReadIni(1), HudSetInit();
+    if (strncmp(how, "hers", 4)) MfUiInit(U, 1, 0.5f), MfRowsInit(), g_mhVk = VK_F8, g_mhPadHold = 0;  // v3.115.0 X2
+    if (strcmp(how, "absent") && strcmp(how, "hersnone")) {
         char p[MAX_PATH]; HMODULE m;
-        GetModuleFileNameA(NULL, p, sizeof p); *strrchr(p, '\\') = 0; strcat_s(p, sizeof p, !strcmp(how, "old") ? "\\perows\\old\\dsound.dll" : "\\perows\\dsound.dll");
+        GetModuleFileNameA(NULL, p, sizeof p); *strrchr(p, '\\') = 0; strcat_s(p, sizeof p, !strcmp(how, "old") || !strcmp(how, "hersold") ? "\\perows\\old\\dsound.dll" : !strcmp(how, "hers") ? "\\perows\\new\\dsound.dll" : "\\perows\\dsound.dll");
         m = LoadLibraryA(p); CK(m && GetModuleHandleA("dsound.dll") == m, "no stand-in at %s", p); if (!m) return 1;
         CK(GetProcAddress(m, "SH4PE_Patches") != NULL, "exports");
-        if (strcmp(how, "old")) K = (Knobs *)GetProcAddress(m, "K"), T = (PeTable *)GetProcAddress(m, "SH4PE_Rows"), Fresh = (void (*)(void))GetProcAddress(m, "Fresh"), RowOf = (PeRow *(*)(int))GetProcAddress(m, "RowOf"), IndexOf = (int (*)(int))GetProcAddress(m, "IndexOf"), Fresh();
+        if (strcmp(how, "old") && strcmp(how, "hersold")) K = (Knobs *)GetProcAddress(m, "K"), T = (PeTable *)GetProcAddress(m, "SH4PE_Rows"), Fresh = (void (*)(void))GetProcAddress(m, "Fresh"), RowOf = (PeRow *(*)(int))GetProcAddress(m, "RowOf"), IndexOf = (int (*)(int))GetProcAddress(m, "IndexOf"), Fresh();
     }
+    if (!strncmp(how, "hers", 4)) { Hers(how); printf("%-7s %5d checks, %d bad\n", how, g_n, g_bad); return g_bad != 0; }  // v3.115.0 X2
     if (!strcmp(how, "all")) Takes();
     g_mhOn = 1, g_mhDrawn = 1; PrwTick(); MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G);
-    if (!K) { Without(how); g_clkD += 5000; Without(how); }
+    if (!K) {
+        if (tmpfile_s(&g_log)) g_log = NULL;  // v3.115.0 X2: with the menu on nobody misses the row Eileen's Settings
+        Without(how); g_clkD += 5000; Without(how); g_clkD += 60000; Without(how); CK(Logged("has no row") == 0, "a line about the other row");
+    }
     else if (!strcmp(how, "bad")) Bad();
     else if (!strcmp(how, "all")) { Rows(); Edit(); Doubles(); Companion(); Moves(); Settle(); Gone(); CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies); }
     else Fault(how[5] - '0');

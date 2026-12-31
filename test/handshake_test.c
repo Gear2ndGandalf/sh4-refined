@@ -29,23 +29,23 @@ int main(void)
     s.log = "C:\\Games\\SILENT HILL 4\\SH4Refined\\SH4Refined.log";
     s.customDir = "C:\\Games\\SILENT HILL 4\\SH4Refined\\custom";
     s.kinds = "widescreen,textures,fonts,presets,preview,cheats";
-    s.pid = 4242; s.started = 1764000000; s.heartbeat = 1764000100; s.scanTime = 1764000050; s.cheatScanTime = 1764000050;
+    s.pid = 4242; s.started = 1764000000; s.heartbeat = 1764000100; s.scanTime = 1764000050;
     s.contentEnabled = 1; s.layers = 3; s.packs = 2; s.wideKeys = 4; s.texKeys = 7; s.fonts = 1; s.ignored = 2; s.refused = 1;
-    s.conflicts = 1; s.scan = 3; s.maxPacks = 31; s.cheatsEnabled = 1; s.cheatFiles = 1; s.cheats = 2; s.usable = 1; s.on = 1;
+    s.conflicts = 1; s.scan = 3; s.maxPacks = 31;
     s.menuFont = "EBGaramond"; s.menuFontFile = "C:\\Games\\SILENT HILL 4\\SH4Refined\\fonts\\EBGaramond.sh4font";  // v3.70 MERGE (P2 follow-up 4)
-    s.cheatRefused = 1; s.cheatScan = 3; s.poke = 1; s.pokeDir = "D:\\x\\poke"; s.receiver = 0;
+    s.poke = 1; s.pokeDir = "D:\\x\\poke"; s.receiver = 0;
     n = HsFormatSession(buf, sizeof buf, &s);
     CHECK(n > 0 && n == strlen(buf));
     CHECK(strncmp(buf, "[Session]\r\nprotocol=1\r\n", 23) == 0);
     CHECK(HasLine(buf, "build=3.70.0") && HasLine(buf, "version=3.70.0") && HasLine(buf, "pid=4242"));
     CHECK(HasLine(buf, "started=1764000000") && HasLine(buf, "heartbeat=1764000100") && HasLine(buf, "state=play"));
     CHECK(HasLine(buf, "custom_dir=C:\\Games\\SILENT HILL 4\\SH4Refined\\custom"));
-    CHECK(HasLine(buf, "[Content]") && HasLine(buf, "[Cheats]") && HasLine(buf, "[Live]"));
+    CHECK(HasLine(buf, "[Content]") && !strstr(buf, "[Cheats]") /* v3.115.0 X1 */ && HasLine(buf, "[Live]"));
     CHECK(HasLine(buf, "wide_art_keys=4") && HasLine(buf, "texture_keys=7") && HasLine(buf, "scan=3") && HasLine(buf, "max_packs=31"));
     CHECK(HasLine(buf, "menu_font=EBGaramond") && HasLine(buf, "menu_font_file=C:\\Games\\SILENT HILL 4\\SH4Refined\\fonts\\EBGaramond.sh4font"));  // v3.70 MERGE
     CHECK(HasLine(buf, "kinds=widescreen,textures,fonts,presets,preview,cheats"));
-    CHECK(HasLine(buf, "code_patches=0") && HasLine(buf, "usable=1") && HasLine(buf, "receiver=off") && HasLine(buf, "poke=1"));
-    CHECK(strstr(buf, "[Content]") < strstr(buf, "[Cheats]") && strstr(buf, "[Cheats]") < strstr(buf, "[Live]"));
+    CHECK(HasLine(buf, "receiver=off") && HasLine(buf, "poke=1"));
+    CHECK(strstr(buf, "[Content]") < strstr(buf, "[Live]"));
     // too small a buffer: 0, never an overrun
     CHECK(HsFormatSession(buf, 100, &s) == 0);
     // a hostile value cannot add a line or a section

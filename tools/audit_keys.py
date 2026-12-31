@@ -677,7 +677,7 @@ DYNAMIC_OK = {   # (section.lower(), key.lower()): why the gate does not count i
     ('randomizer', 'specials'): 'retired in v3.65: the migration reads it once through a helper and removes it (a NULL write); the README says (retired)',
     ('randomizer', 'keepspecials'): 'retired in v3.65: same migration; the README names it in the Specials line',
     ('custom', 'enabled'): 'v3.74: no longer read; the README says so (v3.74 section); the writer custom.inc CuSetEnabled is called only by a row that no longer exists',
-    ('custom', 'cheats'): 'v3.74: no longer read; the README says so (v3.74 section); the writer cheats.inc CheSetEnabled is called only by a row that no longer exists',
+    ('custom', 'cheats'): 'v3.74: no longer read, v3.115.0: its code is gone too; the README says (retired)',
 }
 
 

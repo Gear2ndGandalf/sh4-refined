@@ -17,5 +17,6 @@ static int PrwSet(int id, float v, int save);   // 0 refused, 1 done, 2 done and
 static const char *PrwWhy(int id);              // NULL = usable, else the grey reason in English (at most 40; valid until the next Prw call)
 static const char *PrwNote(int id);             // NULL, or what a usable row waits for (at most 52)
 static int PrwSettle(int keep);                 // everything set with save 0: 1 = into her ini, 0 = forgotten; returns 0 = not all of it is saved
+static int PrwOwnPlus(void);                    // v3.115.0 X2: 1 = she can draw a health plus of her own (up to her v1.57.0, or not known yet)
 static void PrwTick(void);                      // every game tick and every frame of a pause / Options (cheap): works out takes
 #endif

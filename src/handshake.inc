@@ -1,9 +1,9 @@
 // ================================================================ v3.70 P2: the tools handshake (Refined -> Content Manager, Texture Studio, later tools)
-// SH4Refined\logs\refined_session.ini : [Session] [Content] [Cheats] [Live], written at the start, at every custom / cheats
+// SH4Refined\logs\refined_session.ini : [Session] [Content] [Live] (v3.115.0 X1: no [Cheats] any more), written at the start, at every custom
 //   scan (CuInit, CuRescanNow: HsScanDone) and every 5 s by the watcher thread (Watch -> HsTick), through <file>.tmp + a
 //   rename (MoveFileEx REPLACE_EXISTING), and DELETED at a clean exit (DllMain detach -> HsRemove). A tool treats a
 //   heartbeat older than 15 s or a dead pid as "the game is not running".
-// SH4Refined\logs\custom_report.txt : "# " header lines, then one TAB-separated line per custom\ file and per cheat, rewritten
+// SH4Refined\logs\custom_report.txt : "# " header lines, then one TAB-separated line per custom\ file, rewritten
 //   at each scan (the game thread, once per scan: a few KB; bounded by HS_REPORT_MAX_LINES and HS_NOTE_MAX).
 // The pure formatting is handshake_sim.h (test\handshake_test.c). Nothing here reads the game thread's state except a few
 // ints (a torn read only shows an older value for 5 s) and the file lists under their own locks. The ini's writers (the game
@@ -91,7 +91,7 @@ static void HsNote(const char *kind, int layer, const char *key, const char *pat
     r->mtime = mtime;
     r->layerIdx = layer;  // v3.70 MERGE: HsFontNotes' conflict labels
 }
-// v3.70 MERGE (P2 follow-up 3): a file noted from its path (the cheats.ini that is over 64 KB: cheats.inc CheReload)
+// v3.70 MERGE (P2 follow-up 3): a file noted from its path (custom.inc CuOldCheats)
 static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -362,7 +362,7 @@ static void HsFontNotes(HsSession *s)
     }
 }
 
-// CuInit / CuRescanNow after CuSummary and CheReload (the game thread): the numbers, custom_report.txt, refined_session.ini
+// CuInit / CuRescanNow after CuSummary (the game thread): the numbers, custom_report.txt, refined_session.ini
 static void HsScanDone(void)
 {
     char *buf = (char *)malloc(65536);
@@ -396,8 +396,8 @@ static void HsScanDone(void)
         s->kinds = g_hsKinds;
     }
     ++g_hsScan;
-    s->scan = s->cheatScan = g_hsScan;
-    s->scanTime = s->cheatScanTime = HsNow();
+    s->scan = g_hsScan;
+    s->scanTime = HsNow();
     s->contentEnabled = g_cuEnabled != 0;
     s->layers = g_cuLayerN;
     s->packs = g_cuLayerN > 0 ? g_cuLayerN - 1 : 0;
@@ -405,12 +405,6 @@ static void HsScanDone(void)
     s->ignored = g_cuIgnored;
     s->refused = g_cuRefusedScan;
     s->conflicts = g_cuConflicts;
-    s->cheatsEnabled = g_cheEnabled != 0;
-    s->codePatches = 0;  // code patches (kind=patch) are refused: v3.70 later
-    s->cheatFiles = g_cheFiles;
-    s->cheats = g_cheN;
-    s->cheatRefused = g_cheRefused;
-    s->usable = s->on = 0;
     if (!buf) return;
     HsFormatReportHeader(hdr, sizeof hdr, SH4WM_VERSION, g_hsScan, s->scanTime, g_cuDir);
     HsAppend(&buf, &cap, &n, hdr, strlen(hdr));
@@ -473,39 +467,6 @@ static void HsScanDone(void)
         HS_LINE(r->kind, r->key, r->layer, r->path, r->result, r->detail, r->size, r->mtime);
     }
     if (g_hsNoteLost) cut += g_hsNoteLost;
-    if (g_cheLockOk) EnterCriticalSection(&g_cheLock);
-    {
-        int lastLayer = -2;
-        long long mt = 0;
-        unsigned long long sz = 0;
-        for (i = 0; i < g_cheN; ++i) {
-            const CheCheat *c = &g_cheT[i];
-            char path[MAX_PATH], det[160];
-            WIN32_FILE_ATTRIBUTE_DATA a;
-            const char *res = "used";
-            if (c->layer != lastLayer) {
-                lastLayer = c->layer;
-                mt = 0;
-                sz = 0;
-                if (CuJoin(path, sizeof path, g_cuLayer[c->layer].dir, "cheats\\cheats.ini") && U8GetAttrEx(path, &a)) {  // v3.72 UN372
-                    mt = HsUnixOf(&a.ftLastWriteTime);
-                    sz = ((unsigned long long)a.nFileSizeHigh << 32) | a.nFileSizeLow;
-                }
-            }
-            if (c->status != CHE_OK) {
-                res = "refused";
-                _snprintf_s(det, sizeof det, _TRUNCATE, "line %d: %s", c->line, CheReason(c->status));
-            } else {
-                ++s->usable;
-                s->on += c->on != 0;
-                _snprintf_s(det, sizeof det, _TRUNCATE, "usable; on=%d%s", c->on != 0, g_cheEnabled ? "" : "; Your Cheats is Off");
-            }
-            _snprintf_s(path, sizeof path, _TRUNCATE, "%s%scheats\\cheats.ini", HsRel(g_cuLayer[c->layer].dir), c->layer > 0 ? "\\" : "");
-            if (c->layer <= 0) _snprintf_s(path, sizeof path, _TRUNCATE, "cheats\\cheats.ini");
-            HS_LINE("cheats", c->name, HsLayerName(c->layer), path, res, det, sz, mt);
-        }
-    }
-    if (g_cheLockOk) LeaveCriticalSection(&g_cheLock);
     {   // v3.70 fix 2 (HS370-004): a full refusal memo lost records: say so, so no unrecorded file is taken as used
         const int lost = HsRefusedLostNow();
         if (lost) {

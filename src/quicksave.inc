@@ -516,7 +516,6 @@ static int __cdecl QsTick(void)
             Log("quick %s: faulted (code %08lX at %p)", req == 1 ? "save" : "load", g_qsFaultCode, g_qsFaultAt);
         }
     }
-    BG_RUN(BGC_T_OTHER, CheTick());  // v3.69 P5 / fix 1 (CHE-003): your data cheats (cheats.inc; its own __try): truly LAST (after g_bldTick, g_subTick and the quick save / load step), so a user's cheat is the last writer of its address each tick; only the game's own promotion rule below (a read and its call) follows
     BG_RUN(BGC_T_OTHER, MfTick());  // v3.86 M1: the floating menu's way in and out, McTick, McQueueTick (menu.inc; its own __try): right before 0x4F8BA0
     {   // v3.18.0 N5 (RE_menu_polish 1.3 A): the overlay manager's promotion rule, read right before 0x4EF987 calls it
         const int r = ((int(__cdecl *)(void))0x4F8BA0)();

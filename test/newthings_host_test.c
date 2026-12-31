@@ -200,6 +200,20 @@ static int NwHasTree2(void) { return g_tree; }
 static int NwFloor(void *c, float x, float a, float b, float z, float *y) { (void)c, (void)z; Step(); if (x >= 50000.0f || a > 0.0f || b < 0.0f) return 0; *y = 0.0f; return 1; }
 static int NwSolid(void *c, float x, float y, float z) { (void)c, (void)x, (void)z; CHECK(y == -8.0f, "the wall is asked over the floor"); return g_wall; }
 static int SsFnsOk(void) { return g_ssOk; }
+static float g_wallAt = -9000.0f;  // v3.115.0 X3: a wall that looks along +x, its picture, the story's Wheelchairs
+static int g_pic = 1, g_chairs;
+static int NwRay(void *c, const float *a, const float *b, float *hit, float *n)
+{
+    float k;
+    (void)c;
+    Step();
+    if (a[0] <= g_wallAt) return -1;
+    if (b[0] > g_wallAt) return 0;
+    k = (a[0] - g_wallAt) / (a[0] - b[0]), hit[0] = g_wallAt, hit[1] = a[1] + (b[1] - a[1]) * k, hit[2] = a[2] + (b[2] - a[2]) * k, n[0] = 1, n[1] = n[2] = 0;
+    return 1;
+}
+static int NtWallPic(void) { Step(); return g_pic; }
+#define NT_CHAIRSGONE() g_chairs
 enum { SSW_OK, SSW_ENTRY, SSW_DOOR, SSW_OTHER, SSW_GHOST, SSW_BOX, SSW_WALL, SSW_FLOOR, SSW_ROOM, SSW_BODY, SSW_N };
 static int SsMonTest(void *c, float *p) { (void)c; Step(); CHECK(p[1] == 0.0f, "an enemy's place is asked on the floor"); return g_mon; }
 static int g_enmInstalled = 1, g_enmSaveSite = 1, g_qsLoading;
@@ -386,7 +400,11 @@ static void TestOrder(void)
     CHECK(g_enmHitFree == -1 && !g_enmSpaceTick, "the hit shapes' count is as before");
     // their looks, and a pack with 7 kinds: the files of a type once
     Fresh(), L0(7);
-    for (i = 0; i < NTH_KINDS; ++i) L1(En(2, 6, i + 1, 0, kNthKinds[i].type, kNthKinds[i].look, i * 200, 0));
+    {
+        int s = 0;
+        for (i = 0; i < NTH_KINDS; ++i)        // (the four of v3.115.0: TestKinds)
+            if (kNthKinds[i].type != 5 && kNthKinds[i].type != 6 && kNthKinds[i].type != 9 && !(kNthKinds[i].type == 7 && kNthKinds[i].look)) L1(En(2, 6, s + 1, 0, kNthKinds[i].type, kNthKinds[i].look, s * 200, 0)), ++s;
+    }
     L1(En(2, 6, 8, 0, 10, 1, 1700, 0));
     Pack(0), Reload(), Enter(2, 6);
     CHECK(g_makes == 8 && g_ensures == 7, "all kinds: %d made, %d file asks", g_makes, g_ensures);
@@ -698,9 +716,55 @@ static void TestFaults(void)
     Base(), g_enmInstalled = 0, Enter(2, 6), CHECK(!g_makes && NtOff() && !NtTrialSet(&g_l), "without the room hook"), g_enmInstalled = 1;
 }
 
+// v3.115.0 X3: Wall Man, Wheelchair, Thief Gum Head, Tremer
+static void Four(void)
+{
+    NthThing t = En(2, 6, 1, 0, 5, 0, 500, 0);
+    Fresh(), g_mon = g_wall = 0, g_pic = 1, g_chairs = 0, g_wallAt = 500.0f, g_arrive[0] = 5000.0f, g_arrive[2] = 5000.0f;
+    t.y = -200;
+    L0(9), L1(t), L1(En(2, 6, 2, 0, 7, 1, 1000, 0)), L1(En(2, 6, 3, 0, 9, 0, 1400, 0)), L1(En(5, 17, 1, 0, 6, 0, 1000, 0)), L1(En(7, 32, 1, 0, 6, 0, 1000, 0));
+    Pack(0), Reload();
+}
+#define WHY(w, r, s, text) CHECK(strstr(NtWhy(NTH_ENEMY, w, r, s), text) != NULL, "%d:%d %d: %s", w, r, s, NtWhy(NTH_ENEMY, w, r, s))
+static void TestKinds(void)
+{
+    static const int kState[3][3] = { { 2, 6, 5 }, { 5, 17, 6 }, { 2, 6, 9 } };
+    float hp[4] = { 0 };
+    int k, c;
+    Four(), Enter(2, 6);
+    CHECK(E_(1) && E_(2) && E_(3) && g_makes == 3 && g_ensures == 3, "three of them: %d made", g_makes);
+    CHECK(g_mk[0][0].a[0] == 2 && g_mk[0][1].a[0] == 5 && !g_mk[0][4].a[0] && g_mk[1][1].a[0] == 7 && g_mk[1][4].a[0] == 0x100 && g_mk[2][1].a[0] == 9 && !g_mk[2][4].a[0], "their type and look");
+    memcpy(&hp[1], &g_mk[0][2].a[0], 4), memcpy(&hp[2], &g_mk[0][2].a[1], 4); CHECK(hp[1] == 500.0f && hp[2] == -200.0f, "he hangs on the wall: %f %f", hp[1], hp[2]);
+    Four(), g_mon = SSW_WALL, Enter(2, 6); CHECK(E_(1) && !E_(2) && !E_(3), "in a wall: he alone may");
+    Four(), g_pic = 0, Enter(2, 6); CHECK(!E_(1) && E_(2) && E_(3), "no picture for his wall: no Wall Man");
+    WHY(2, 6, 1, "picture for its wall");
+    Four(), g_wallAt = 460.0f, Enter(2, 6); CHECK(!E_(1) && E_(2), "no wall behind him");
+    WHY(2, 6, 1, "no wall right behind it");
+    Four(), g_arrive[0] = 620.0f, g_arrive[2] = 0.0f, Enter(2, 6); CHECK(!E_(1) && E_(2), "you arrive there");
+    WHY(2, 6, 1, "too near");
+    Four(), g_l.t[0].x = 49990, g_wallAt = 49990.0f, Pack(0), Reload(), Enter(2, 6); CHECK(!E_(1), "no floor before the wall");
+    WHY(2, 6, 1, "no floor");
+    Four(), g_l.t[0].x = 49930, g_wallAt = 49930.0f, Pack(0), Reload(), Enter(2, 6); CHECK(E_(1) != NULL, "a floor before it");
+    Four(), g_l.t[0].y = 300, Pack(0), Reload(), Enter(2, 6); CHECK(!E_(1), "far under the floor");
+    Four(), g_gum = 0, Enter(2, 6); CHECK(E_(1) && !E_(2) && E_(3), "a thief needs the guard a Gum Head needs");
+    Four(), Enter(5, 17); CHECK(E_(1) && g_mk[0][1].a[0] == 6 && !g_mk[0][4].a[0], "a Wheelchair");
+    Four(), g_chairs = 1, Enter(5, 17); CHECK(E_(1) != NULL, "the story's end of them is world 7's");
+    Four(), Enter(7, 32); CHECK(E_(1) != NULL, "and there");
+    Four(), g_chairs = 1, Enter(7, 32); CHECK(!E_(1), "until the story takes them away");
+    WHY(7, 32, 1, "taken the Wheelchairs away");
+    for (k = 0; k < 3; ++k)                    // dead by their state only: the first two get health back while they lie
+        for (c = 0; c < 0x0C; ++c) {
+            const int w = kState[k][0], r = kState[k][1], s = kState[k][2] == 9 ? 3 : 1;
+            Four(), Enter(w, r), hp[0] = 0.0f, *(float **)(EnmWork(E_(s)) + 0x34) = hp, CLS((BYTE *)E_(s)) = c, NtTick();
+            CHECK(Set(NTH_ENEMY, w, r, s) == (c >= 0x0A), "type %d without health in state %X", kState[k][2], c);
+            Again(w, r); CHECK((E_(s) == NULL) == (c >= 0x0A), "and it stays dead");
+        }
+    Four(), g_wallAt = -9000.0f, g_l.t[0].slot = 1, g_arrive[0] = 5000.0f, g_arrive[2] = 5000.0f;
+}
+
 int main(void)
 {
-    TestOrder(), TestBits(), TestFile(), TestReasons(), TestRooms(), TestTrial(), TestOthers(), TestFaults();
+    TestOrder(), TestKinds(), TestBits(), TestFile(), TestReasons(), TestRooms(), TestTrial(), TestOthers(), TestFaults();
     printf("newthings_host_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;
 }

@@ -31,9 +31,6 @@ typedef int(__cdecl *Fn2)(int, int);
 #define MSG_OTHER 60000
 enum { CAMT_ROWV0 = 0, GPM_V0 = 0, GP_OHK = 1, GP_VMAX = 4, OP_MAX = 3, OP_SHD = 1, OLT_T_DISPLAY = 0, OLT_T_CONTROLS, OLT_T_INTERFACE };
 #define CU_NAME_MAX 65
-#define CHE_NAME_MAX 60
-#define CP_W_NEEDS_CHEATS "needs"
-#define CP_W_MORE_WORDS "more"
 #define WT_ARG_N 89
 static char g_log[4096], g_pool[1200][128];
 static int g_poolN;
@@ -81,21 +78,17 @@ static void SetLogicalPage(int lp) { g_lpage = lp; }
 #define V373_HAVE_PRESETS 1
 #include "v373_iface.h"
 static int PkPacksInput(int s) { (void)s; return 0; }
-static int PkCheatsInput(int s) { (void)s; return 0; }
-static int CpRowInput(int s) { (void)s; return 0; }
-static int CpOpener(int lp) { (void)lp; return 1; }
-static void CpBindPage(int lp) { (void)lp; }
 static int PkShownMore(void) { return 0; }
 static void PkBindPage(int lp)  // packrows.inc's, as far as the slots go
 {
     if (lp != LP_YCONTENT) return;
 #ifdef PEO_S0
-    DyHideSlots(2, PEO_S0 - 1);
+    DyHideSlots(1, PEO_S0 - 1);
 #else
     DyHideSlots(2, DY_N0 - 1);
 #endif
-    g_dy[0].shown = g_dy[1].shown = 1;
-    DySetText(0, "Packs", "p"), DySetText(1, "Cheats", "c");
+    g_dy[0].shown = 1;
+    DySetText(0, "Packs", "p");
 }
 static int g_buzz, g_stepNext = -1, g_greyBuzz, g_loaded, g_loadedSlot, g_wCur;
 static int __cdecl TBuzz(int id) { g_buzz += id == 0x9C44; return 0; }
@@ -189,7 +182,7 @@ static void Open(void)  // ResetPages, as far as the pages go
     memset(g_lcursor, 0, sizeof g_lcursor);
 #ifdef PEO_S0
     PeoOpen();
-    OlDyRefill(LP_YCONTENT), OlDyRefill(LP_YC_MORE), OlDyRefill(LP_PRESETS_MORE), OlDyRefill(LP_YC_PACK), OlDyRefill(LP_YC_PACK2);
+    OlDyRefill(LP_YCONTENT);
 #else
     OlDyRefill(LP_YCONTENT), OlDyRefill(LP_YC_MORE), OlDyRefill(LP_PRESETS), OlDyRefill(LP_PRESETS_MORE), OlDyRefill(LP_YC_PACK), OlDyRefill(LP_YC_PACK2);
 #endif
@@ -229,6 +222,18 @@ static char *Expected(void)  // v3.96.0's dump with these changes
     while (*a) {
         char x[600], was[80], now[80], *q;
         len = strcspn(a, "\n"), memcpy(x, a, len), x[len] = 0, a += len + (a[len] != 0);
+        // v3.115.0 X1: page 39 (Custom Content) has no Cheats row, its folder row a new line, and page 43 (Cheats opened it) is unused as 44 is
+        if ((q = strstr(x, " | Your packs from Content Manager, and their cheats. | ")) != NULL) {
+            char y[600];
+            strcpy(y, q + strlen(" | Your packs from Content Manager, and their cheats.")), sprintf(q, " | " OLW_GAMEPLAY_CUSTOM_CONTENT_D "%s", y);
+        }
+        if (!strncmp(x, "page 39 rows 3 ", 15)) x[13] = '2';
+        if (!strncmp(x, "  kind 11 arg 1 ", 16)) continue;
+        if (!strncmp(x, "page 43 ", 8)) {
+            n += sprintf(out + n, "page 43 rows 0 parent -1 row -1 cursor 0 table no title -\n");
+            while (*a == ' ') a += strcspn(a, "\n") + 1;
+            continue;
+        }
         {   // v3.103.0 CH: page 45 (Chances) has Save Preset (arg 25) after Preset: its folders open one row lower, the rows without a value text are one number on
             int g, rw, at;
             if (!strncmp(x, "page 45 rows 6 ", 15)) x[13] = '7';
@@ -474,7 +479,8 @@ static void TestWays(void)
     p = strstr(c, "\n    case WM_ENDSESSION:"), q = p ? strstr(p, "break;") : NULL, p = p ? strstr(p, "PeoLeave(1, ") : NULL, CHECK(p && q && p < q, "WM_ENDSESSION");
     CHECK(strstr(c, "|| PeoChanged()") != NULL, "PadChanged asks for hers");
     c = ReadAll(PEO_SRC_DIR "/look.inc"), CHECK(strstr(c, "\n            PeoFrame(g_slotPage[slot]);") != NULL, "look.inc: PeoFrame");
-    c = ReadAll(PEO_SRC_DIR "/packrows.inc"), CHECK(strstr(c, "\n    DyHideSlots(2, PEO_S0 - 1);") != NULL, "packrows.inc hides its own slots only");
+    c = ReadAll(PEO_SRC_DIR "/packrows.inc"), CHECK(strstr(c, "\n    DyHideSlots(1, PEO_S0 - 1);") != NULL, "packrows.inc hides its own slots only");
+    c = ReadAll(PEO_SRC_DIR "/sh4windowmod.c"), CHECK(strstr(c, "\n    if (!(req & REQ_JUMP)) g_lcursor[lp] = 0;") != NULL && strstr(c, "\n    if (lp == LP_YCONTENT) OlDyRefill(lp);") != NULL, "v3.115.0 X1: Custom Content opens on its first row (Packs), made from the packs there are now");
 }
 int main(int argc, char **argv)
 {

@@ -28,7 +28,7 @@ VERDICTS = ('name', 'number', 'game', 'looked', 'hidden', 'menu')  # tools\words
 SPEC = re.compile(r'%%|%[-+#0]*\d*(?:\.\d+)?(?:hh|h|ll|l)?[diouxXeEfgGcsp]')
 
 
-PLACES = {'chances_sim.h': 'Randomizer > Chances', 'chances.inc': 'Randomizer > Chances', 'cheats_sim.h': 'Cheats (a line of a pack\'s cheat file)',
+PLACES = {'chances_sim.h': 'Randomizer > Chances', 'chances.inc': 'Randomizer > Chances',
           'camera.inc': 'Camera', 'difficulty.inc': 'Gameplay > Difficulty', 'discard.inc': 'Items', 'extramenu.inc': 'Pause menu',
           'hudbars.inc': 'HUD > Health Bars', 'packrows.inc': 'Interface > Custom content', 'randomizer.inc': 'Randomizer',
           'room302.inc': 'Room 302', 'subtitles.inc': 'Interface > Subtitles', 'preview.inc': 'Options, preview', 'pvlive.inc': 'Options, preview',

@@ -4,7 +4,6 @@
 // Art file, the name Content Manager writes) crashed the game start (0xc0000142) with the old loop that used `count` before
 // CuRunInfo had set it; CuInit runs under __try/__except so a crash is reported as a failed check. build: test\build_hsscan_test.cmd
 // (the old-file variant: cl /DHS_TEST_OLD="path" ... , never set by the .cmd).
-#define CHE_NO_SECTIONS
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +25,7 @@ static int OwnWriteDir(int id, char *out, size_t n) { (void)id, (void)out, (void
 static DWORD g_wartFrame;
 static char g_logBuf[1 << 16];
 static size_t g_logLen;
-static int g_syncs, g_rsGen;
+static int g_syncs;
 static void Log(const char *fmt, ...)
 {
     va_list a;
@@ -53,7 +52,6 @@ static void *TestRealloc(void *p, size_t n) { return g_failAlloc ? NULL : reallo
 #include "../src/u8path.inc"
 #include "../src/custom_sim.h"
 #include "../src/custom.inc"
-#include "../src/cheats.inc"
 // ---- what handshake.inc reads from the rest of the dll (stubs)
 static int RzInGame(void) { return 0; }
 static int g_lhInPause;
@@ -280,6 +278,26 @@ int main(void)
         CHECK(strstr(rep, "# scan 1") != NULL, "case 4: no scan 1\n%s", rep);
         CHECK(Lines(rep, "widescreen") == 0 && Lines(rep, "textures") == 0, "case 4: no file lines\n%s", rep);
         free(rep);
+    }
+
+    // (5) v3.115.0 X1: a pack with a cheats.ini alone: one "ignored" line, no [Cheats] section, the kind's name still in kinds=
+    NewCase("5 a pack with a cheats.ini alone");
+    Mk("SH4Refined\\custom\\My Trainer\\cheats");
+    Put("SH4Refined\\custom\\My Trainer\\cheats\\cheats.ini", "[Cheat.A]\nkind=freeze\n", 0);
+    RunScan();
+    CHECK(!g_crashed, "case 5: CuInit crashed");
+    rep = g_crashed ? NULL : ReadReport();
+    CHECK(rep != NULL, "case 5: custom_report.txt missing");
+    if (rep) {
+        CHECK(Lines(rep, "cheats") == 1 && LineHas(rep, "cheats", "cheats.ini", "ignored") && strstr(rep, "use the editor in the game"), "case 5: one ignored line\n%s", rep);
+        free(rep);
+    }
+    {
+        char ses[4096];
+        HsSession s = g_hs;
+        s.state = s.pokeDir = s.menuFont = s.menuFontFile = "";
+        CHECK(HsFormatSession(ses, sizeof ses, &s) && !strstr(ses, "[Cheats]") && strstr(ses, "preview,cheats\r\n") && strstr(ses, "\r\nignored=1\r\n") && strstr(ses, "\r\npacks=1\r\n"),
+              "case 5: the session file\n%s", ses);
     }
 
     Wipe(g_root);

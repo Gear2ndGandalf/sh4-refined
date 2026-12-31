@@ -4108,7 +4108,7 @@ static int __cdecl EnmPoolAtReset(int count)
         EnmPursueClear(&g_enmPursue), g_enmHomeN = 0, g_enmLate.on = 0;  // v3.35 GH335
         EnmSeenReset(&g_enmSeen, 0);                                      // v3.38 EN338
         DropWorldReset();  // v3.30 AS330: Supply Drops' roll seed is re-rolled (drops.inc; New Game / load)
-        RsWorldReset();    // v3.69 fix 2: the restart watch (randomizer.inc: the bathroom's weapon is re-read; cheats.inc: value cheats are written again)
+        RsWorldReset();    // v3.69 fix 2: the restart watch (randomizer.inc: the bathroom's weapon is re-read)
         if (n != g_enmPoolNow || n != count) Log("enemies: world reset: bone pool %d records (asked %d)", n, count);
         g_enmPoolNow = n;
     } __except (EXCEPTION_EXECUTE_HANDLER) {

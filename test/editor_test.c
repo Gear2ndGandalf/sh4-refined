@@ -284,6 +284,7 @@ static void PureRing(void)
 }
 
 // ================================================================ part 2: the real host in a made-up room: the floor y 0, a wall at x = 3000, both 8000 wide
+static int g_corner; // v3.115.0 X3: a second wall, z = 1000, that looks along -z
 static int g_views, g_rays, g_noFloor, g_viewFault; static float g_fov = 900, g_near;
 static int __cdecl R_View(const float *m) { ++g_views; if (g_viewFault && !--g_viewFault) RaiseException(0xE0000009, 0, 0, NULL); memcpy((void *)0xFD5B00, m, 64), memcpy((void *)0xFD5AC0, m, 64); return 1; }
 static int __cdecl R_Mat(float *m) { memcpy(m, (void *)0xFD5AC0, 64); return 1; }
@@ -295,6 +296,7 @@ static int __cdecl R_Line(const float *l, float *pl)
     float best = 2; ++g_rays;
     if (l[5] > 0 && l[1] <= 0 && !g_noFloor) best = -l[1] / (l[5] - l[1]), pl[0] = pl[2] = 0, pl[1] = -1, pl[3] = 0;
     if (l[4] > 3000 && l[0] < 3000 && (3000 - l[0]) / (l[4] - l[0]) < best) best = (3000 - l[0]) / (l[4] - l[0]), pl[0] = -1, pl[1] = pl[2] = 0, pl[3] = 3000;
+    if (g_corner && l[6] > 1000 && l[2] < 1000 && (1000 - l[2]) / (l[6] - l[2]) < best) best = (1000 - l[2]) / (l[6] - l[2]), pl[0] = pl[1] = 0, pl[2] = -1, pl[3] = 1000;
     g_near = best; return best <= 1;
 }
 static int __cdecl R_Hit(const float *l, const float *pl, float *h) { int k; (void)pl; for (k = 0; k < 3; ++k) h[k] = l[k] + (l[4 + k] - l[k]) * g_near; return 1; }
@@ -538,6 +540,40 @@ static void OpenEd2(void) { OpenEd(); g_edeCam.pitch = 0.35f, g_edeCam.moved = 1
 static int AddOne(int sort) { VkTap('N'); T(g_edeSt.st == EDE_LIST && g_edeSt.item == 0); if (sort) KeyTap(0xD0); KeyTap(0x1C); return g_edeSt.st == EDE_HELD ? g_edeSt.sel : -1; }
 static int Has2(const NthList *l, int sort, int slot) { int i; for (i = 0; i < l->n; ++i) if (l->t[i].world == 2 && l->t[i].room == 4 && l->t[i].sort == sort && l->t[i].slot == slot) return i + 1; return 0; }
 #define TX(c) (++n, (c) ? 0 : (++bad, printf("FAIL line %d: %s\n", __LINE__, #c)))
+// v3.115.0 X3: a new Wall Man in the made-up room: its wall is x = 3000 and looks along -x
+static int RowOf(int id) { int k; for (k = 0; k < g_edeRows; ++k) if (g_edeRow[k].id == id) return k; return -1; }
+static void KindGo(int dir) { EdeOut o, more; memset(&o, 0, sizeof o), memset(&more, 0, sizeof more); o.row = RowOf(EDP_ID_KIND), o.dir = dir; T(o.row >= 0); g_mhSay[0] = 0; EdeRowDo(&o, 1, &more); }
+static void HandGo(int i, float ahead, float side, float up, int n) { EdeOut o; memset(&o, 0, sizeof o); o.act = EDE_O_MOVE, o.ahead = ahead, o.side = side, o.up = up; while (n--) EdeHands(&o, EDE_CHOSEN, i, 1); }
+static int OnTheWall(int i, float z) { float p[3]; EdePlace(i, p); return p[0] == 3000 && p[1] == -200 && NR(p[2], z, 1.1f) && NR(EdeTurnOf(i), -EDE_PI / 2, 0.001f); }
+static void WallMan(void)
+{
+    const float at[3] = { 2800, 0, 100 }, mid[3] = { 0, 0, 100 }; float p[3], z; int i, k, slot; EdeOut o;
+    NewRoom(); i = AddOne(NTH_ENEMY); KeyTap(0x1C); T(g_edeSt.st == EDE_CHOSEN); slot = EdnSlotOf(&g_edeThing[i]);
+    T(EdnPlace(&g_edeChanges, 2, 4, NTH_ENEMY, slot, at, 0) == EDC_OK && EdnKind(&g_edeChanges, 2, 4, NTH_ENEMY, slot, EDN_WHAT_OF(3, 0)) == EDC_OK); EdeDone(); k = g_edeChanges.nSteps;
+    // the next kind: he hangs on the wall, looks away from it; one step; no row and no ring to turn him; the size on the floor
+    KindGo(1); T(!strcmp(g_edeThing[i].name, "New Wall Man 1") && OnTheWall(i, 100) && g_edeChanges.nSteps == k + 1 && !g_mhSay[0]); T(RowOf(EDP_ID_TURN) < 0 && RowOf(EDP_ID_KIND) >= 0); Tick(2); T(!g_edeRingOn && !EdeRingFor(i) && g_edeMark[i].ring); T(EdeLiftOf(i, at) == 0);
+    // Gum Head after him (no Wheelchair in this room): before the wall, on the floor; and back; from the middle of the room: passed over, and said
+    KindGo(1); Tick(2); EdePlace(i, p); T(!strcmp(g_edeThing[i].name, "New Gum Head 1") && NR(p[0], 2910, 1) && NR(p[1], 0, 1) && NR(p[2], 100, 1)); T(RowOf(EDP_ID_TURN) >= 0); KindGo(-1); T(!strcmp(g_edeThing[i].name, "New Wall Man 1") && OnTheWall(i, 100));
+    T(EdnKind(&g_edeChanges, 2, 4, NTH_ENEMY, slot, EDN_WHAT_OF(3, 0)) == EDC_OK && EdnPlace(&g_edeChanges, 2, 4, NTH_ENEMY, slot, mid, 0) == EDC_OK); EdeDone(); KindGo(1); T(!strcmp(g_edeThing[i].name, "New Gum Head 1") && Said("flat, free wall")); KindGo(1); T(!Said("flat, free wall"));
+    T(EdnKind(&g_edeChanges, 2, 4, NTH_ENEMY, slot, EDN_WHAT_OF(3, 0)) == EDC_OK && EdnPlace(&g_edeChanges, 2, 4, NTH_ENEMY, slot, at, 0) == EDC_OK); EdeDone(); KindGo(1); T(OnTheWall(i, 100));
+    // small steps: along the wall; never off it, in it, up or down; more than 300 from it: he stays, and the way back is not lost
+    g_edeCam.yaw = 0; g_edeExactOn = 0; HandGo(i, 0.3f, 0, 0, 100); EdePlace(i, p); T(NR(fabsf(p[2] - 100), 30, 1.1f)); z = p[2]; T(OnTheWall(i, z)); HandGo(i, 0, 0, 5, 20); T(OnTheWall(i, z)); g_edePress = EDE_NUDGE, g_mhSay[0] = 0; HandGo(i, 0, 0, 5, 1); T(Said("same height")); g_edePress = 0;
+    HandGo(i, 0, 1, 0, 200); T(OnTheWall(i, z)); HandGo(i, 0, 1, 0, 300); T(OnTheWall(i, z)); T(fabsf(3000 - g_edeExact[0]) <= 301); HandGo(i, 0, -1, 0, 900); T(OnTheWall(i, z)); T(g_edeExact[0] <= 3000 && 3000 - g_edeExact[0] <= 301);
+    // he is not turned, and it is said
+    g_edeLast = 0; k = g_edeChanges.nSteps; g_mhSay[0] = 0; memset(&o, 0, sizeof o); o.act = EDE_O_TURN, o.snap = 1; EdeHands(&o, EDE_CHOSEN, i, 1); T(Said("away from its wall") && OnTheWall(i, z) && g_edeChanges.nSteps == k && !g_edeRed);
+    // the mouse: taken where he hangs and moved along the wall: the place under the pointer, one step; to the middle of the room: red, and let go there he is back, place and turn
+    g_edeCam.pos[0] = 2000, g_edeCam.pos[1] = -300, g_edeCam.pos[2] = z, g_edeCam.yaw = EDE_PI / 2, g_edeCam.pitch = 0.1f, g_edeCam.moved = 1; Tick(3); EdeFresh(); Tick(2); T(g_edeMark[i].on);
+    g_edeSt.sel = i, g_edeSt.st = EDE_CHOSEN; k = g_edeChanges.at; At(g_edeMark[i].x, g_edeMark[i].y); Tick(2); g_mlNow = 1; Tick(1); At(g_mxNow + 90, g_myNow); Tick(3); T(g_edeSt.st == EDE_HELD && !g_edeRed); EdePlace(i, p); T(p[0] == 3000 && p[1] == -200 && fabsf(p[2] - z) > 60 && fabsf(p[2] - z) < 140); T(NR(EdeTurnOf(i), -EDE_PI / 2, 0.001f));
+    T(fabsf(g_edeFoot[i][0] - g_edeGrabX - g_mxNow) < 6 && fabsf(g_edeFoot[i][1] - g_edeGrabY - g_myNow) < 6); g_mlNow = 0; Tick(2); T(g_edeSt.st == EDE_CHOSEN && g_edeChanges.at == k + 1); EdePlace(i, p); T(OnTheWall(i, p[2])); z = p[2];
+    At(g_edeMark[i].x, g_edeMark[i].y); Tick(2); g_mlNow = 1; Tick(1); At(g_mxNow + 60, g_myNow); Tick(3); At(640, 715); Tick(3); T(g_edeSt.st == EDE_HELD && g_edeRed && strstr(g_edeRed, "flat, free wall")); EdePlace(i, p); T(NR(p[1], -200, 1) && p[0] < 2700); g_mlNow = 0; Tick(2); T(g_edeSt.st == EDE_CHOSEN && !g_edeRed && OnTheWall(i, z));
+    // Esc while he is in the hand
+    At(g_edeMark[i].x, g_edeMark[i].y); Tick(2); g_mlNow = 1; Tick(1); At(g_mxNow - 80, g_myNow); Tick(3); EdePlace(i, p); T(fabsf(p[2] - z) > 40); KeyTap(1); g_mlNow = 0; Tick(2); T(OnTheWall(i, z)); 
+    // round the corner to the other wall: his turn goes with it, and comes back with the hold's end
+    g_corner = 1; g_edeSt.sel = i, g_edeSt.st = EDE_HELD; memset(&o, 0, sizeof o); o.act = EDE_O_GRAB; EdeHands(&o, EDE_CHOSEN, i, 1); { float q[3] = { 2600, 0, 900 }; T(EdeMoveTo(q, 1) && NR(q[0], 2600, 1) && q[1] == -200 && NR(q[2], 1000, 1)); memcpy(g_edeAt, q, 12), g_edeMoved = 1; EdeFresh(); T(NR(fabsf(EdeTurnOf(i)), EDE_PI, 0.001f)); }
+    EdeGoBack(); g_edeSt.st = EDE_CHOSEN; EdeFresh(); T(OnTheWall(i, z)); g_corner = 0;
+    KindGo(1); Tick(2); T(EdeRingFor(i) && g_edeRingOn); KindGo(-1); Tick(2); T(!EdeRingFor(i) && !g_edeRingOn && g_edeMark[i].on);
+    MfCloseSoon(), Tick(10); NoMaker();
+}
 static void NewThings(void)
 {
     int i, k, d, stock; float a[3], b[3], mid[3]; unsigned id; char q[MAX_PATH], s[160]; FILE *f; EdeOut o, more; unsigned long long sum;
@@ -698,7 +734,7 @@ int main(int argc, char **argv)
     PureState(), PureCamera(), PureRest(), PureRing(), printf("pure: %d\n", n - n0), n0 = n;
     Host(argc > 1 ? argv[1] : "sh4.exe"), printf("host: %d\n", n - n0), n0 = n;
     Packs(), printf("packs: %d\n", n - n0), n0 = n;
-    NewThings(), printf("new things: %d\n", n - n0), n0 = n;
+    NewThings(), WallMan(), printf("new things: %d\n", n - n0), n0 = n;
     Rings(), printf("ring: %d\n", n - n0), n0 = n;
     Names(), printf("names: %d\n", n - n0), n0 = n;
     Words(), printf("words checks: %d\n", n - n0);

@@ -1,5 +1,5 @@
 // v3.69 fix 2: restart_sim.h native test: the game-restart watch (New Game / Load Game / Quick Load / Continue) used by the story nets
-// (g_rzBathItem reset) and the cheats (a written-once value is written again).
+// (g_rzBathItem reset).
 #include <stdio.h>
 #include "../src/restart_sim.h"
 static int g_fail, g_n;

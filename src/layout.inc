@@ -113,8 +113,8 @@ static int OlBlue(int page, int row)
 {
     if (!g_olOn) return (page == 0 && (row == 1 || row == 2)) || (page == 1 && row == 0);  // the stock pages: Brightness, Gamma, Button Config
     if ((unsigned)page < LP_MAX && (unsigned)row < (unsigned)g_lpCount[page] && row < OL_ROWS && g_olKind[page][row] == OLK_DYN &&
-        g_olArg[page][row] < DY_N && (g_dy[g_olArg[page][row]].role == DYR_CHFOLDER || g_dy[g_olArg[page][row]].role == DYR_PEFOLDER /* v3.97.0 OPTIONS */))
-        return 1;  // v3.74 PACKS374: Custom Content's Cheats row is a folder to the player (blue)
+        g_olArg[page][row] < DY_N && g_dy[g_olArg[page][row]].role == DYR_PEFOLDER)
+        return 1;  // v3.97.0 OPTIONS: Player > Eileen is a folder to the player (blue)
     return (unsigned)page < LP_MAX && (unsigned)row < (unsigned)g_lpCount[page] && row < OL_ROWS && OlBlueKind(g_olKind[page][row]);
 }
 #include "fxpage_sim.h"  // v3.82 FX: OlFxPreviewPage (the page list; test\fx382_test.c)
@@ -129,7 +129,7 @@ OL_OPEN(30) OL_OPEN(31) OL_OPEN(32) OL_OPEN(33) OL_OPEN(34) OL_OPEN(35) OL_OPEN(
 OL_OPEN(38) OL_OPEN(39)  // v3.69: Display > Wide Screen, Gameplay > Your Content
 OL_OPEN(40) OL_OPEN(41) OL_OPEN(42)  // v3.73 P3 / P4: More Packs, Presets, More Presets
 OL_OPEN(45) OL_OPEN(46) OL_OPEN(47) OL_OPEN(48) OL_OPEN(49)  // v3.78 CH378b: + Item Spawns (47), Fine Tune (48), Enemy Spawns (49); v3.78 CH378: Randomizer > Chances, Chances > Enemy Drops, Enemy Drops > Fine Tune
-OL_OPEN(43) OL_OPEN(44)  // v3.74 MENU374B: the pack pages (no folder row uses them: a pack row / Your Cheats opens them, packrows.inc CpOpen)
+OL_OPEN(43) OL_OPEN(44)  // (unused pages since v3.115.0 X1)
 static const void *OlOpenFn(int lp)
 {
     static const void *const k365[] = { OlOpen22, OlOpen23, OlOpen24, OlOpen25, OlOpen26, OlOpen27, OlOpen28, OlOpen29,
@@ -393,7 +393,6 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_LOGDETAIL: *a = LdRowIn; break;  // v3.68 C LD368: Gameplay > Log Detail (modrows.inc; no origin page)
     case OLS_MOVIES: *a = MvRowIn; break;  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page)
     case OLS_PACING: *a = FpcRowIn; break;  // v3.70 P5: Display > Frame Pacing (pacediag.inc; no origin page)
-    case OLS_CHEATS: *a = ChRowIn; break;  // v3.69 P5: Gameplay > Your Content > Your Cheats (modrows.inc; no origin page)
     case OLS_FOG: *a = FogIn0; break;      // v3.80 E4: Effects > Depth of Field > Fog .. Fog Scatter (dof.inc; no origin page)
     case OLS_FOGDEN: *a = FogIn1; break;
     case OLS_FOGCOL: *a = FogIn2; break;
@@ -453,7 +452,6 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_LOGDETAIL: FillRow(r, LdRowIn, LdRowGet, g_mrLdIds, LOG_ROW_N, label, LdRowDesc); return 1;  // v3.68 C LD368
     case OLS_MOVIES: FillRow(r, MvRowIn, MvRowGet, g_mvIds, MV_N, label, MvRowDesc); return 1;  // v3.69 P1 I3
     case OLS_PACING: FillRow(r, FpcRowIn, FpcRowGet, g_fpcIds, 2, label, FpcRowDesc); return 1;  // v3.70 P5
-    case OLS_CHEATS: FillRow(r, ChRowIn, ChRowGet, g_olOnOffIds, 2, label, ChRowDesc); return 1;  // v3.69 P5
     case OLS_FOG: case OLS_FOGDEN: case OLS_FOGCOL: case OLS_FOGSCAT: FogFillRow(s - OLS_FOG, r, label); return 1;  // v3.80 E4 (dof.inc)
     case OLS_DARK: FxrFillRow(FXR_DARK, r, label); return 1;  // v3.81 L0 (fxrows.inc)
     case OLS_FOGSTYLE: FxrFillRow(FXR_STYLE, r, label); return 1;
@@ -502,7 +500,6 @@ static int OlSrcChanged(int s)
     case OLS_LOGDETAIL: return MrLdChanged();
     case OLS_MOVIES: return MvChanged();
     case OLS_PACING: return FpcChanged();
-    case OLS_CHEATS: return MrChChanged();
     case OLS_FOG: case OLS_FOGDEN: case OLS_FOGCOL: case OLS_FOGSCAT: return FogRowChanged(s - OLS_FOG);  // v3.80 E4
     case OLS_DARK: return FxrRowChanged(FXR_DARK);  // v3.81 L0
     case OLS_FOGSTYLE: return FxrRowChanged(FXR_STYLE);
@@ -724,15 +721,14 @@ typedef struct {
     signed char op[OL_ROWS], orow[OL_ROWS];
     int n;
 } OlDyTpl;
-static OlDyTpl g_olTpl[LP_YC_PACK2 - LP_YCONTENT + 1];  // v3.74 MENU374B: 6 (+ the pack pages 43 / 44)
-typedef char OlDyTplFits[sizeof g_olTpl / sizeof g_olTpl[0] == 6 && LP_YC_MORE == LP_YCONTENT + 1 && LP_PEILEEN == LP_YCONTENT + 2 /* v3.97.0 OPTIONS */ &&
-                         LP_PRESETS_MORE == LP_YCONTENT + 3 && LP_YC_PACK == LP_YCONTENT + 4 && LP_YC_PACK2 == LP_YCONTENT + 5 &&
-                         LP_YC_PACK2 + 1 == LP_V74_END ? 1 : -1];  // v3.78 CH378: LP_V74_END (LP_MAX is 48)
+static OlDyTpl g_olTpl[LP_PRESETS_MORE - LP_YCONTENT + 1];  // v3.115.0 X1: 4 (was 6: + the pack pages 43 / 44)
+typedef char OlDyTplFits[sizeof g_olTpl / sizeof g_olTpl[0] == 4 && LP_YC_MORE == LP_YCONTENT + 1 && LP_PEILEEN == LP_YCONTENT + 2 /* v3.97.0 OPTIONS */ &&
+                         LP_PRESETS_MORE == LP_YCONTENT + 3 ? 1 : -1];
 static int g_olTplOk;
 static void OlDyTplSave(void)  // the end of OlLayoutBuild (after the tree)
 {
     int k;
-    for (k = 0; k < (int)(sizeof g_olTpl / sizeof g_olTpl[0]); ++k) {  // v3.74 MENU374B: 6 (was 4)
+    for (k = 0; k < (int)(sizeof g_olTpl / sizeof g_olTpl[0]); ++k) {
         const int lp = LP_YCONTENT + k, n = g_lpCount[lp] > 0 && g_lpCount[lp] < OL_ROWS ? g_lpCount[lp] : 0;
         OlDyTpl *const tp = &g_olTpl[k];
         tp->n = n;
@@ -748,33 +744,16 @@ static void OlDyTplSave(void)  // the end of OlLayoutBuild (after the tree)
 // row when its slot is shown. Run only where the page is not on screen (ResetPages; SubScreen before LoadSlot, screen black):
 // a page's row count never changes while it is shown. Each child page's parent row follows its folder (-1 when left out:
 // the page is then unreachable, its g_lpParent kept)
-// v3.74 MENU374B: page c (43 / 44)'s parent row = the row that opened it (packrows.inc CpOpener: a dynamic slot, or -1 = Your
-// Cheats), looked up in the parent's live table as it is now (-1 when not there: Back lands on the first row)
-static void OlDynParentFix(int c)
-{
-    const int par = (unsigned)c < LP_MAX ? g_lpParent[c] : -1, from = CpOpener(c);
-    int r;
-    if ((unsigned)c >= LP_MAX) return;
-    g_lpParentRow[c] = -1;
-    if (par < 0 || from < -1) return;
-    for (r = 0; r < g_lpCount[par] && r < OL_ROWS; ++r)
-        if (from >= 0 ? g_olKind[par][r] == OLK_DYN && g_olArg[par][r] == from : g_olKind[par][r] == OLK_VALUE && g_olSrc[par][r] == OLS_CHEATS) {
-            g_lpParentRow[c] = r;
-            break;
-        }
-}
 static void OlDyRefill(int lp)
 {
     OlDyTpl *tp;
     DWORD *const t = (unsigned)lp < LP_MAX ? g_olLive[lp] : NULL;
     int i, n = 0, c;
     if (lp == LP_PEILEEN) return;  // v3.97.0 OPTIONS: page 41 is peopt.inc's (PeoRefill)
-    if (!g_olOn || !g_olTplOk || lp < LP_YCONTENT || lp > LP_YC_PACK2) return;  // v3.74 MENU374B: + 43, 44
+    if (!g_olOn || !g_olTplOk || lp < LP_YCONTENT || lp > LP_PRESETS_MORE) return;
     tp = &g_olTpl[lp - LP_YCONTENT];
     if (tp->n <= 0) return;  // (the page was not built: its folder is left out, nothing opens it)
-    if (lp <= LP_YC_MORE) PkBindPage(lp);
-    else if (OlDynOpened(lp)) CpBindPage(lp);  // v3.74 MENU374B: a pack's cheats (packrows.inc)
-    // v3.74 PACKS374: pages 40, 41, 42 and 44 are unused (only their Back row): nothing to bind
+    if (lp <= LP_YC_MORE) PkBindPage(lp);  // v3.74 PACKS374: pages 40 and 42 are unused (only their Back row): nothing to bind
     for (c = LP_YC_MORE; c <= LP_PRESETS_MORE; ++c)
         if (g_lpParent[c] == lp) g_lpParentRow[c] = -1;
     for (i = 0; i < tp->n && n < OL_ROWS - 1; ++i) {
@@ -792,8 +771,6 @@ static void OlDyRefill(int lp)
     t[7 * n] = 0;
     g_lpTable[lp] = t;
     g_lpCount[lp] = n;
-    for (c = LP_YC_PACK; c <= LP_YC_PACK2; ++c)  // v3.74 MENU374B: the pack pages' parent row (their opener), after either side's refill
-        if (c == lp || g_lpParent[c] == lp) OlDynParentFix(c);
     if (g_lcursor[lp] >= n) g_lcursor[lp] = n - 1;
     if (g_lcursor[lp] < 0) g_lcursor[lp] = 0;
     {
@@ -839,7 +816,7 @@ static void OlLayoutBuild(void)
         const int par = OlParent(lp, g_olMoves);  // v3.69: Wide Screen's parent is Sound with StockMoves=0
         int r;
         if (!g_lpCount[lp] || par < 0) continue;
-        if (OlDynOpened(lp)) {  // v3.74 MENU374B: opened by a pack row / Your Cheats (no folder row): the row is set at each opening
+        if (OlDynOpened(lp)) {  // (no folder row: the row is set at each opening)
             g_lpParent[lp] = par, g_lpParentRow[lp] = -1;
             continue;
         }
@@ -853,7 +830,7 @@ static void OlLayoutBuild(void)
             g_lpCount[lp] = 0, g_lpTable[lp] = NULL;
         }
     }
-    OlDyTplSave();  // v3.73 P3 / P4: pages 39 .. 42 as built  // v3.74 MENU374B: 39 .. 44 (every slot, both folders) are the templates OlDyRefill composes from
+    OlDyTplSave();  // v3.73 P3 / P4: pages 39 .. 42 as built (every slot, both folders) are the templates OlDyRefill composes from
     PeoTplSave();  // v3.97.0 OPTIONS
     for (lp = 0; lp < LP_MAX; ++lp) {
         if (g_lpCount[lp] > OL_MAX_ROWS) ++over;
@@ -873,7 +850,7 @@ static void OlLayoutBuild(void)
         "%d rows placed, %d folder rows, %d left out%s%s; %d of %d texts%s",  // (tools\logcheck.py LYL_IN reads this line: its end stays)
         g_olMoves ? "on" : "off", g_olMovesWhy, pages, OlTitle(LP_MENUS, g_olMoves), g_olPlaced, g_olFolders, g_olMissing,
         g_olMissing ? ": " : "", g_olMissed, g_ol4Used, OL4_N, over || g_ol4Full || g_wtLineFull ? " (OVER A LIMIT)" : "");
-    Log("options layout: v3.73 dynamic rows: %d rows built over %d slots (slots 35 .. 44 once a pack page); pages 39 .. 44 recomposed at each opening (packs %s, presets %s)",
+    Log("options layout: v3.73 dynamic rows: %d rows built over %d slots; page 39 recomposed at each opening (packs %s, presets %s)",
         g_dyRowsBuilt, DY_N, V373_HAVE_PACKS ? "in" : "not in this build", V373_HAVE_PRESETS ? "in" : "not in this build");
     Log("options layout: v3.65 weight rows: %d of %d built (Item Types 34, Enemy Types 21, Supply Weights 34), %d of %d lines; the "
         "hold repeat by the row input, the row draw if that stops", g_wtRowsBuilt, WT_ARG_N, g_wtLineN, V65_LINE_N);  // v3.65 RZ365A

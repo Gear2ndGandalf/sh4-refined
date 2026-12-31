@@ -25,7 +25,7 @@
 // MANAGED texture (it survives device resets as the game's own MANAGED textures do). At most WART_LIVE_MAX are alive; one
 // not drawn for WART_IDLE_MS is released at a frame end. A texture of an old device is dropped, never touched.
 #include "wideart_sim.h"
-#include "u8path.inc"  // v3.72 UN372: UTF-8 paths for custom\ (U8CreateFile, U8W, U8FromW; before custom.inc / texpack.inc / font.inc / cheats.inc / handshake.inc)
+#include "u8path.inc"  // v3.72 UN372: UTF-8 paths for custom\ (U8CreateFile, U8W, U8FromW; before custom.inc / texpack.inc / font.inc / handshake.inc)
 #include "custom_sim.h"  // v3.68 B CU368: the user content layer (custom.inc, included below after WartArtOf)
 
 // WART_LIVE_MAX (6) and WART_GAME_SLOTS (3): wideart_sim.h (v3.66 audit R6: moved there for the test)

@@ -184,7 +184,6 @@ EXTRA365 = [
     ('OLW_BACK_SUPPLY_WEIGHTS', 'D', 'Back to Supply Weights.'),
     # v3.69 (the Options Layout session's v369 layout): the two new folder pages' titles, and Wide Screen's Back line when its folder sits on Sound (StockMoves=0)
     ('OLW_T_WIDE_SCREEN', 'T', 'Wide Screen'), ('OLW_T_YOUR_CONTENT', 'T', 'Custom Content'), ('OLW_BACK_SOUND', 'D', 'Back to Sound.'),
-    ('OLW_YCONTENT_YOUR_CHEATS_GREY', 'D', 'Needs Your Content on.'),  # the DEPS reason of Your Cheats (layout_data.py grey=)
     ('OLW_WTW_ITEMS_OFF', 'D', 'Needs Items on.'), ('OLW_WTW_ENEMIES_OFF', 'D', 'Needs Enemies on.'),
     ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Drop Rate on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
     ('OLW_WTW_NEVER_LOOSE', 'D', 'Its model is in too few rooms.')  # v3.65 FIX3 F8  # v3.67 WP367: was 'Never found lying around.'  # v3.68 A368: the Options Layout session's words (its review of v3.67's, 2026-12-02); v3.67 'Its model loads in few rooms.'
@@ -218,9 +217,6 @@ EXTRA373 = [('OLW_T_MORE_PACKS', 'T', 'More Packs'), ('OLW_T_PRESETS', 'T', 'Pre
             ('OLW_BACK_YOUR_CONTENT', 'D', 'Back to Custom Content.'), ('OLW_BACK_PRESETS', 'D', 'Back to Presets.'),
             ('OLW_DY_OFF_FOLDER', 'L', 'Off (folder)')]  # dynrows.inc: an underscore pack folder's value (MSG_V73 + DY_VFOLDER; kind L, not V: its line is the provider's, test/vlines_test.c; the value limit 13 is checked in dynrows.inc)
 EXTRA += EXTRA373
-# v3.74 MENU374B: the pack pages' leaf title (replaced by the pack's name at run time) and page 44's Back line
-EXTRA374 = [('OLW_T_CHEATS', 'T', 'Cheats'), ('OLW_BACK_MORE_PACKS', 'D', 'Back to More Packs.')]
-EXTRA += EXTRA374
 # v3.78 CH378: the three Chances pages' titles (look.inc draws "Parent > Page"), their Back lines and Enemy Drops' grey reason
 EXTRA378 = [('OLW_T_CHANCES', 'T', 'Chances'), ('OLW_T_WORLD_ITEMS', 'T', 'World Items'), ('OLW_T_ENEMY_SPAWNS', 'T', 'Enemy Spawns'), ('OLW_T_ITEM_DROPS', 'T', 'Item Drops'),
             ('OLW_BACK_CHANCES', 'D', 'Back to Chances.'),

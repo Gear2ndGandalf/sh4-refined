@@ -21,7 +21,7 @@ enum { EDE_T_R302, EDE_T_PHOTO, EDE_T_SCENE, EDE_T_TEXT, EDE_T_ROOM, EDE_T_LOST,
        EDE_T_LEAVE, EDE_T_NOTHING, EDE_T_CHANGED, EDE_T_ONE, EDE_T_ALL, EDE_T_SPEED, EDE_T_LIGHT,
        EDE_T_NOSAVE, EDE_T_SAVED, EDE_T_SAVEDOFF, EDE_T_SAVEDWAIT, EDE_T_NOFOLDER, EDE_T_NOWAY,
        EDE_T_LOOKFLOOR, EDE_T_NEWOFF, EDE_T_NOTMADE, EDE_T_NEARDOOR, EDE_T_MANY, EDE_T_OTHERVISIT, EDE_T_H_NEW, EDE_T_P_NEW,
-       EDE_T_H_RING, EDE_T_SAVEAS, EDE_T_NAMEQ, EDE_T_NAME_SAVE, EDE_T_NAME_NOT, EDE_T_OURSQ, EDE_T_OURS_ADD, EDE_T_OURS_OTHER, EDE_T_NAMELESS, EDE_T_TAKEN, EDE_T_NEWNAME, EDE_T_NOJOIN,
+       EDE_T_H_RING, EDE_T_SAVEAS, EDE_T_NAMEQ, EDE_T_NAME_SAVE, EDE_T_NAME_NOT, EDE_T_OURSQ, EDE_T_OURS_ADD, EDE_T_OURS_OTHER, EDE_T_NAMELESS, EDE_T_TAKEN, EDE_T_NEWNAME, EDE_T_NOJOIN, EDE_T_NOWALL, EDE_T_ONWALL,
        EDE_T_H_LOOK, EDE_T_H_CHOSEN, EDE_T_H_HELD, EDE_T_H_LIST, EDE_T_H_PANEL, EDE_T_H_ASK, EDE_T_H_NAME, EDE_T_H_OURS, EDE_T_P_LOOK, EDE_T_P_CHOSEN, EDE_T_P_HELD, EDE_T_P_LIST, EDE_T_P_PANEL, EDE_T_P_ASK, EDE_T_P_NAME, EDE_T_P_OURS, EDE_T_N };
 static const char *const kEdeText[EDE_T_N] = {
     "Nothing can be edited inside a hole", "Needs the moving picture behind the menu", "Not while the game holds the camera", "Close the message first",
@@ -41,6 +41,8 @@ static const char *const kEdeText[EDE_T_N] = {
     "Move round it: turn   Ctrl: steps of 15 degrees   Let go: done   Esc or right mouse button: back to the turn it had",
     "Save under another name", "A name for the pack", "Save", "Do not save", "You have a pack with this name already", "Add to it", "Another name",
     "Type a name first", "Another pack has this name. Please type another one", "This pack was changed by hand and stays as it is. Please save under a new name", "Nothing can be added to that pack",
+    // v3.115.0 X3: a Wall Man
+    "There is no flat, free wall close by for a Wall Man", "It looks straight away from its wall, always at the same height",
     // the line at the bottom: keyboard and mouse
     "Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave",
     "Drag or arrow keys: move   Page Up / Down: height   Drag the ring or R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go",
@@ -818,6 +820,21 @@ static int EdeFloorAt(int i, const float *p, float *y)  // the floor under (or a
     if (!NwHasTree2() || !EdeFloorNear(p, y)) return EDE_T_NOFLOOR;
     return NwSolid(NULL, p[0], *y - 8.0f, p[2]) == 1 ? EDE_T_WALL : 0;
 }
+// v3.115.0 X3: a new Wall Man. The hand moves a point on the floor (g_edeExact) and he hangs on the wall nearest to it, looking away from it
+#define EDE_WALL_REACH 300.0f
+static int EdeOnWall(int i) { return i >= 0 && i < g_edeN && (g_edeThing[i].flags & ED_F_NEW) && g_edeThing[i].kind == ED_K_ENEMY && NthWallKind(g_edeThing[i].type); }
+static int EdeWallNear(const float *foot, float *place, float *turn)  // his place and turn on the nearest good wall (edpanel_sim.h asks too)
+{
+    float b[3], y;
+    if (!g_gtWorldOk || !NwHasTree2() || !NthWallNear(NwRay, NULL, foot, EDE_WALL_REACH, place, turn)) return 0;
+    b[0] = place[0] + sinf(*turn) * NTH_WALL_OUT, b[1] = place[1] + NTH_WALL_HIGH, b[2] = place[2] + cosf(*turn) * NTH_WALL_OUT;
+    return EdeFloorNear(b, &y);                // (the maker asks for a floor before the wall)
+}
+static void EdeHandOf(int i, const float *p)   // the hand's point for him where he hangs
+{
+    const float a = EdeTurnOf(i);
+    g_edeExact[0] = p[0] + sinf(a) * 40.0f, g_edeExact[1] = p[1] + NTH_WALL_HIGH, g_edeExact[2] = p[2] + cosf(a) * 40.0f, g_edeExactOn = 1;
+}
 static int EdeUnderPointer(float x, float y, float *p)  // where the pointer's ray meets the floor; a wall: the floor before it
 {
     const float *const eye = &g_edeLens.m[12];
@@ -833,7 +850,10 @@ static int EdeUnderPointer(float x, float y, float *p)  // where the pointer's r
     if (fabsf(g_nwPlane[1]) > 0.6f && d[1] > 0.0f) return 0;
     {
         const float l = sqrtf(d[0] * d[0] + d[2] * d[2]);
-        if (l > 1e-3f) p[0] -= d[0] / l * 90.0f, p[2] -= d[2] / l * 90.0f;
+        if (g_edeSt.st == EDE_HELD && EdeOnWall(g_edeSt.sel) && fabsf(g_nwPlane[1]) < 0.2f) {  // (straight out of the wall: he is where the pointer is)
+            const float s = g_nwPlane[0] * d[0] + g_nwPlane[2] * d[2] > 0.0f ? -40.0f : 40.0f;
+            p[0] += g_nwPlane[0] * s, p[2] += g_nwPlane[2] * s;
+        } else if (l > 1e-3f) p[0] -= d[0] / l * 90.0f, p[2] -= d[2] / l * 90.0f;
     }
     return NwFloor(NULL, p[0], p[1], p[1] + 2000.0f, p[2], &p[1]) ? 0 : EDE_T_NOFLOOR;
 }
@@ -849,6 +869,14 @@ static int EdeMoveTo(float *p, int floor)
     const int i = g_edeSt.sel;
     float y = p[1];
     g_edeRed = NULL;
+    if (EdeOnWall(i)) {                        // v3.115.0 X3: p is the hand's point, and becomes his place
+        float at[3], a;
+        const int why = !NwHasTree2() || !EdeFloorNear(p, &y) ? EDE_T_NOFLOOR : EdeWallNear((p[1] = y, p), at, &a) ? 0 : EDE_T_NOWALL;
+        if (!why || g_edeSt.st == EDE_HELD) memcpy(g_edeExact, p, sizeof g_edeExact), g_edeExactOn = 1;
+        if (why) { p[1] -= NTH_WALL_HIGH, g_edeRed = kEdeText[why]; return 0; }
+        memcpy(p, at, sizeof at);
+        return EdeTake(EdnStand(&g_edeChanges, g_edeStage, g_edeRoom, NTH_ENEMY, EdnSlotOf(&g_edeThing[i]), -1, at, a, g_edeLast == 1), 1);
+    }
     if (floor && !EdeHangs(i)) {
         const int why = EdeFloorAt(i, p, &y);
         p[1] = (why ? p[1] : y) + g_edeLift;
@@ -859,13 +887,14 @@ static int EdeMoveTo(float *p, int floor)
 static int EdeTurnTo(float a)
 {
     g_edeRed = NULL;
+    if (EdeOnWall(g_edeSt.sel)) { g_edeRed = kEdeText[EDE_T_ONWALL]; return 0; }  // v3.115.0 X3
     if (g_edeThing[g_edeSt.sel].flags & ED_F_NEW) a = EdeTurnWhole(a, &g_edeRest);
     return EdeTake(EdcTurn(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], EdeWrap(a), g_edeLast == 2), 2);
 }
 static float EdeLiftOf(int i, const float *p)  // how high over the floor it stands now
 {
     float y;
-    if (EdeHangs(i) || !NwHasTree2() || (!NwFloor(NULL, p[0], p[1] - 10.0f, p[1] + 600.0f, p[2], &y) && !EdeFloorNear(p, &y))) return 0.0f;
+    if (EdeHangs(i) || EdeOnWall(i) || !NwHasTree2() || (!NwFloor(NULL, p[0], p[1] - 10.0f, p[1] + 600.0f, p[2], &y) && !EdeFloorNear(p, &y))) return 0.0f;
     return p[1] - y;
 }
 static void EdeNotAdded(void)                  // the new thing in the hand was never there: every step of this hold goes, the last of them its adding, and none can be done again
@@ -885,7 +914,8 @@ static void EdeGoBack(void)                    // the hold ends where it began
         g_edeNew = 0, g_edeMoved = g_edeTurned = 0, g_edeLast = 0, g_edeRed = NULL, g_edeSt.dirty = g_edeSt.dirty0;
         return;
     }
-    if (g_edeMoved) EdcMove(&g_edeChanges, EdeRd, NULL, EDE_WHERE, t, g_edeFrom, g_edeLast == 1);
+    if (g_edeMoved && EdeOnWall(g_edeSt.sel)) EdnStand(&g_edeChanges, g_edeStage, g_edeRoom, NTH_ENEMY, EdnSlotOf(t), -1, g_edeFrom, g_edeFromTurn, g_edeLast == 1);  // v3.115.0 X3
+    else if (g_edeMoved) EdcMove(&g_edeChanges, EdeRd, NULL, EDE_WHERE, t, g_edeFrom, g_edeLast == 1);
     if (g_edeTurned) EdcTurn(&g_edeChanges, EdeRd, NULL, EDE_WHERE, t, g_edeFromTurn, g_edeLast == 2);
     memcpy(g_edeAt, g_edeFrom, sizeof g_edeAt);
     g_edeMoved = g_edeTurned = 0, g_edeLast = 0, g_edeRed = NULL, g_edeSt.dirty = g_edeSt.dirty0;
@@ -893,7 +923,7 @@ static void EdeGoBack(void)                    // the hold ends where it began
 static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, sel: before this step
 {
     int moved = 0;
-    if (o->fresh) g_edeLast = 0, g_edeExactOn = 0, g_edeRest = 0.0f;
+    if (o->fresh) g_edeLast = 0, g_edeExactOn = g_edeExactOn && g_edeSt.st == EDE_HELD && EdeOnWall(g_edeSt.sel), g_edeRest = 0.0f;
     if (o->act & EDE_O_CANCEL) {
         const int st = g_edeSt.st, s = g_edeSt.sel;
         g_edeSt.sel = sel, EdeGoBack(), g_edeSt.sel = s, g_edeSt.st = st;
@@ -910,6 +940,7 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
         }
         memcpy(g_edeAt, g_edeFrom, sizeof g_edeAt);
         g_edeFromTurn = EdeTurnOf(g_edeSt.sel), g_edeLift = EdeLiftOf(g_edeSt.sel, g_edeFrom);
+        if (EdeOnWall(g_edeSt.sel)) EdeHandOf(g_edeSt.sel, g_edeFrom);  // v3.115.0 X3
         memset(&g_edeSpin, 0, sizeof g_edeSpin), EdeRingAt(g_edeFrom, 0.0f, 0.0f, g_edeSpinAt);
         if (g_edeSt.ring) EdeSpinStep(&g_edeSpin, &g_edeLens, g_edeSpinAt, g_edeRingR, g_edeRingPx, g_mhIn.mx, g_mhIn.my);  // (from here on)
         g_edeMoved = g_edeTurned = 0, g_edeRed = NULL, g_edeRest = 0.0f;
@@ -926,6 +957,7 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
         }
     }
     if (o->act & EDE_O_DRAG) {
+        const float *const last = EdeOnWall(g_edeSt.sel) ? g_edeExact : g_edeAt;  // (v3.115.0 X3: his place is not where the hand is)
         float p[3];
         int why;
         if (EdeHangs(g_edeSt.sel)) {           // it stays at its own height: the ray meets that height, not a floor
@@ -938,7 +970,7 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
             }
         } else why = EdeUnderPointer(g_mhIn.mx + g_edeGrabX, g_mhIn.my + g_edeGrabY, p);
         if (why) g_edeRed = kEdeText[why], moved = 1;
-        else if (fabsf(p[0] - g_edeAt[0]) + fabsf(p[2] - g_edeAt[2]) > 0.5f || fabsf(p[1] + g_edeLift - g_edeAt[1]) > 0.5f || g_edeRed) {
+        else if (fabsf(p[0] - last[0]) + fabsf(p[2] - last[2]) > 0.5f || fabsf(p[1] + g_edeLift - last[1]) > 0.5f || g_edeRed) {
             if (EdeMoveTo(p, 1)) g_edeMoved = 1;
             memcpy(g_edeAt, p, sizeof g_edeAt), moved = 1;  // (the red one follows the pointer too)
         }
@@ -949,10 +981,16 @@ static void EdeHands(const EdeOut *o, int was, int sel, unsigned now)  // was, s
         EdePlace(i, p);
         if (!held && g_edeExactOn) memcpy(p, g_edeExact, sizeof p);
         if (!held) g_edeLift = EdeLiftOf(i, p);
+        if (EdeOnWall(i)) {                    // v3.115.0 X3: along his wall and to other walls; his height is the wall's
+            if (!floor && (g_edePress & EDE_NUDGE)) MfSay(kEdeText[EDE_T_ONWALL]);
+            if (!g_edeExactOn) EdeHandOf(i, p);
+            memcpy(p, g_edeExact, sizeof p);
+        }
         EdeAlong(g_edeCam.yaw, o, p);
-        if (o->up != 0.0f) g_edeLift -= o->up;
+        if (o->up != 0.0f && !EdeOnWall(i)) g_edeLift -= o->up;
         if (floor) p[1] -= g_edeLift;          // the floor's own height
-        if (EdeMoveTo(p, floor)) g_edeMoved = held, g_edeExactOn = !held && (g_edeThing[i].flags & ED_F_NEW), memcpy(g_edeExact, p, sizeof p);
+        if (EdeOnWall(i)) { if (floor && EdeMoveTo(p, 1)) g_edeMoved = held; else if (!floor && held) memcpy(p, g_edeAt, sizeof p); }
+        else if (EdeMoveTo(p, floor)) g_edeMoved = held, g_edeExactOn = !held && (g_edeThing[i].flags & ED_F_NEW), memcpy(g_edeExact, p, sizeof p);
         if (held) memcpy(g_edeAt, p, sizeof g_edeAt);
         else if (g_edeRed) {
             if (g_edePress & EDE_NUDGE) MfSay(g_edeRed), MhSound(0x9C44, now, 1);
@@ -1079,9 +1117,11 @@ static void EdeRowDo(const EdeOut *o, unsigned now, EdeOut *more)
     case EDE_R_LEAVE: EdeAskLeave(&g_edeSt, more); return;
     }
     if (g_edeSt.sel < 0) return;
+    g_edpWall = EdeWallNear, g_edpNoWall = 0;  // v3.115.0 X3
     e = EdpStep(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], g_edeSt.page, r.id, o->dir, o->big);  // (Enter = 0: a number goes back to 100 %)
     if (e == EDC_OK) MhSound(r.kind == EDP_DO ? 0x9C48 : 0x9C40, now, 1), EdeDone();
     else MfSay(EdcWhyOf(e)), MhSound(0x9C44, now, 1);
+    if (g_edpNoWall) g_edpNoWall = 0, MfSay(kEdeText[EDE_T_NOWALL]);  // (that kind was passed over)
 }
 static int EdeFrame(int front)
 {
@@ -1226,6 +1266,10 @@ static void EdeRings(HstBatch *b, const HstLook *l, int lit)  // a new thing nob
         int ok[EDE_RING_PT];
         if (!m->ring || !m->on || (i == g_edeSt.sel && g_edeRingOn)) continue;
         EdePlace(i, p);
+        if (EdeOnWall(i)) {                    // v3.115.0 X3: on the floor before his wall
+            const float w = EdeKindSize(&g_edeThing[i]) + 5.0f, t = EdeTurnOf(i);
+            p[0] += sinf(t) * w, p[1] += NTH_WALL_HIGH, p[2] += cosf(t) * w;
+        }
         EdeRingPts(p, EdeKindSize(&g_edeThing[i]), EdeTurnOf(i), &vp, s, ok);
         EdeRingDraw(b, l, s, ok, red ? l->danger : EdeRgb(l, m->group), a, 0);
     }
@@ -1238,7 +1282,7 @@ static void EdeRings(HstBatch *b, const HstLook *l, int lit)  // a new thing nob
 static int EdeRingFor(int i)                   // the chosen thing has a ring: it can be turned, it is there, its place is known
 {
     const EdThing *const t = i >= 0 && i < g_edeN ? &g_edeThing[i] : NULL;
-    return t && (t->flags & ED_F_PLACED) && t->why[ED_CH_TURN] == ED_OK && !EdeForeign(i) && !EdeGone(i) && g_edeLens.ok && (g_edeMark[i].on || g_edeSt.st == EDE_HELD);
+    return t && !EdeOnWall(i) && (t->flags & ED_F_PLACED) && t->why[ED_CH_TURN] == ED_OK && !EdeForeign(i) && !EdeGone(i) && g_edeLens.ok && (g_edeMark[i].on || g_edeSt.st == EDE_HELD);
 }
 static void EdeRingFit(const Viewport8 *vp, float u)  // where it is on the screen, for the drawing and the pointer
 {

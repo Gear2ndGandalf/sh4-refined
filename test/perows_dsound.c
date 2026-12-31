@@ -10,7 +10,11 @@
 #include "perows_knobs.h"
 __declspec(dllexport) int SH4PE_Patches[4];
 #ifndef OLD
+#ifdef NEW158                                   // v3.115.0 X2: her v1.58.0: 46 rows, no health plus of her own
+#include "out/perows_table_158.h"
+#else
 #include "out/perows_table.h"
+#endif
 typedef struct { PeRow r; BYTE more[0x40 - sizeof(PeRow)]; } BigRow;
 typedef struct { DWORD magic, version, size, rowSize; int count; const BigRow *rows; volatile LONG ready, changed; float (__cdecl *get)(DWORD); int (__cdecl *set)(DWORD, float, int);
     const char *(__cdecl *why)(DWORD); const char *(__cdecl *note)(DWORD); int (__cdecl *settle)(DWORD, int); int (__cdecl *reset)(int); const char *const *heads; int nheads; } Table;

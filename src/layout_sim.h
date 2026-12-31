@@ -54,15 +54,13 @@ enum {
     LP_FREE35, LP_FREE36, LP_FREE37,  // 25 .. 37 (but 27, 28) unused (were Item Types, Enemy Types, Supply Weights and their group pages)
     // v3.69 (the Options Layout session's v369 layout, LP_MAX 38 -> 40): the two new folder pages
     LP_WIDESCREEN,   // 38 Display > Wide Screen (slot 2; Display is slot 0): Cut-scene View, Movies, Menu Sides, Back
-    LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, packs 1-5, More Packs, Presets, Reload Now, Back
+    LP_YCONTENT,     // 39 Gameplay > Custom Content (slot 0; Gameplay is slot 2): Packs, Back
     // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.1, LP_MAX 40 -> 43): the dynamic pages (dynrows.inc)
     LP_YC_MORE,      // 40 Your Content > More Packs (slot 1; Your Content is slot 0): packs 6-15, Back
     LP_PEILEEN,      // 41 Player > Eileen (slot 2; Player is slot 1): Playable Eileen's settings (peopt.inc)  // v3.97.0 OPTIONS (was LP_PRESETS, unused since v3.74)
     LP_PRESETS_MORE, // 42 Presets > More Presets (slot 0; Presets is slot 2): presets 8-17, Back
-    // v3.74 MENU374B (NOTES_MENU374.md Part C item 2, LP_MAX 43 -> 45): a pack's own page with its cheats (dynamic slots 35 .. 44,
-    // shared: the two pages are never on screen together). No folder row opens them: a pack row / Your Cheats does (OlDynOpened)
-    LP_YC_PACK,      // 43 Your Content > <pack> (slot 1; Your Content is slot 0): opened by packs 1-5 and Your Cheats
-    LP_YC_PACK2,     // 44 More Packs > <pack> (slot 2; More Packs is slot 1): opened by packs 6-15
+    LP_FREE43,       // 43 unused since v3.115.0 X1 (was Custom Content > Cheats, a pack's cheats; v3.74 MENU374B, LP_MAX 43 -> 45)
+    LP_FREE44,       // 44 unused since v3.74 PACKS374
     // v3.78 CH378 (LP_MAX 45 -> 50): the Chances pages (the table pages' graph sits below their rows). A page never shares its slot
     // (id mod 3) with its parent (SubScreen loads the child into its own slot): 45 / 46 / 47 / 48 / 49 = slots 0 / 1 / 2 / 0 / 1
     // v3.106.0 CHP: Item Drops, World Items, Enemy Spawns; 48 (Fine Tune) is unused now
@@ -102,7 +100,7 @@ typedef char V65IdsFit[V65_LABEL0 + V65_LABEL_N == V65_VALUE0 && V65_VALUE0 + 89
                        V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && 38 - 22 <= 16 && LP_MAX == 50 && V66_TITLE38 + 2 <= 128 ? 1 : -1];  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2):
 // pages 38 / 39 keep MSG_V66 + 124 / 125; pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2 (dynrows.inc)
 // v3.73 (CONTRACT_P3P4.md 1.2 item 11): the V66 title range is PINNED to pages 38 / 39 (offsets 124, 125). It must never
-// follow LP_MAX: with 43 it would take 126 (modrows.inc CH_GREY_ID, Your Cheats' grey line), 127 and 128 (rzmon.inc's first
+// follow LP_MAX: with 43 it would take 126, 127 and 128 (rzmon.inc's first
 // text, Ghosts Appear). look.inc LkText and sh4windowmod.c MsgText both ask OlV66TitleLp; test\layout_sim_test.c checks it
 #define V66_TITLE_END (V66_TITLE38 + 2)
 static int OlV66TitleLp(int k) { return k >= V66_TITLE38 && k < V66_TITLE_END ? 38 + (k - V66_TITLE38) : -1; }  // MSG_V66 + k: a title's page, or -1
@@ -112,14 +110,8 @@ static int OlV66TitleLp(int k) { return k >= V66_TITLE38 && k < V66_TITLE_END ? 
 #define DY_VFOLDER 70   // 70          the value word "Off (folder)"
 #define DY_TITLE40 71   // 71 .. 73    "Parent > Page" of pages 40, 41, 42 (look.inc)
 #define V73_N 128       // 98 .. 127 free
-// v3.74 MENU374B (NOTES_MENU374.md Part C item 2): titles 74 / 75 (pages 43 / 44: DY_TITLE40 + 3 / + 4), then a second run of
-// slot texts for slots 35 .. 44 (the first run 0 .. 69 cannot grow in place: 70 .. 73 are taken), and two fixed words
-#define DY_N0 35        //             the first run's slots (0 .. 34)
-#define DY_LABEL1 76    // 76 .. 85    the label of dynamic slot 35 + j
-#define DY_LINE1 86     // 86 .. 95    the line of dynamic slot 35 + j
-#define DY_CHGREY 96    // 96          "Needs Your Cheats on." (packrows.inc: a cheat row's grey reason)
-#define DY_MORE 97      // 97          "N more: switch them in Content Manager." (the words; the row's own line carries N)
-#define DY_END1 98      //             the end of the v3.74 run (sh4windowmod.c MsgText: DyText answers 76 .. 97)
+// v3.74 MENU374B: titles 74 / 75 (pages 43 / 44: DY_TITLE40 + 3 / + 4)  // v3.115.0 X1: 76 .. 97 free (were slots 35 .. 44 and two words)
+#define DY_N0 35        //             the slots that have texts (all of them: 0 .. 34)
 // v3.78 CH378: the Chances pages' texts in the free end of the block: titles of pages 45 .. 47 (look.inc), the value texts of the
 // 18 value rows (chances.inc CnText), Enemy Drops' grey reason "Never dies." and Fine Tune's folder line
 #define CN_TITLE0 98     // 98 .. 100   "Parent > Page" of pages 45, 46, 47
@@ -135,8 +127,7 @@ static int OlV66TitleLp(int k) { return k >= V66_TITLE38 && k < V66_TITLE_END ? 
 static int CnTitleOff(int lp) { return lp - LP_V74_END < 3 ? CN_TITLE0 + (lp - LP_V74_END) : CN_TITLE1 + (lp - LP_V74_END - 3); }
 static int CnTitleLp(int k) { return k >= CN_TITLE0 && k < CN_TITLE0 + 3 ? LP_V74_END + (k - CN_TITLE0) : k >= CN_TITLE1 && k < CN_TITLE1 + 2 ? LP_V74_END + 3 + (k - CN_TITLE1) : -1; }
 typedef char V73IdsFit[DY_LINE0 == DY_LABEL0 + DY_N0 && DY_VFOLDER == DY_LINE0 + DY_N0 && DY_TITLE40 == DY_VFOLDER + 1 &&
-                       DY_TITLE40 + (LP_V74_END - 40) == DY_LABEL1 && DY_LINE1 == DY_LABEL1 + 10 && DY_CHGREY == DY_LINE1 + 10 &&
-                       DY_MORE == DY_CHGREY + 1 && DY_END1 == DY_MORE + 1 && DY_END1 <= V73_N ? 1 : -1];
+                       DY_TITLE40 + (LP_V74_END - 40) <= CN_TITLE0 && CN_END <= V73_N ? 1 : -1];
 
 // ---------------------------------------------------------------- the row kinds
 enum {
@@ -233,10 +224,10 @@ enum {
     OLS_LANTERN,  // v3.91 LANT: Effects > Environment > Lantern (fxrows.inc FxrFillRow; no origin page: OlSrcNew)
     OLS_CUSTOM, OLS_LOGDETAIL,
     OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
-    OLS_CHEATS,  // v3.69 P5: Gameplay > Your Content > Your Cheats ([Custom] Cheats; cheats.inc CheSetEnabled; modrows.inc CheRowIn; no origin page: built by OlSrcNew)
+    OLS_FREE_CH,  // v3.115.0 X1: unused (was Your Cheats): the numbers after it stay
     OLS_PACING,  // v3.70 P5: Display > Frame Pacing (pacediag.inc FpcRowIn; no origin page: built by OlSrcNew)
     // v3.80 L0: reserved for unit E4 (Effects > Depth of Field > Fog, Fog Density, Fog Colour, Fog Scatter): no row yet, so no source is
-    // placed (test\layout_sim_test.c exempts them as OLS_CUSTOM / OLS_CHEATS); E4 adds the rows to kOlDof and the layout.inc cases
+    // placed (test\layout_sim_test.c exempts them as OLS_CUSTOM); E4 adds the rows to kOlDof and the layout.inc cases
     OLS_FOG, OLS_FOGDEN, OLS_FOGCOL, OLS_FOGSCAT,
     // v3.81 L0: Effects > Setup > Darkness (fxrows.inc; E3's pass reads g_fxDark), Effects > Depth of Field > Fog Style (fxrows.inc; F2 reads
     // g_fxFogStyle), Gameplay > Combat > Difficulty (difficulty.inc; R2): built by layout.inc OlSrcNew, no origin page
@@ -295,8 +286,8 @@ typedef struct {
 #define OLWT(arg, pp, pn, line, sect, key) OLR(OLK_WEIGHT, OLS_NONE, arg, 0, line, pp, pn),
 // v3.73 (CONTRACT_P3P4.md 1.3): a dynamic row (slot = its dynamic slot; no source: each source stays placed once)
 #define OLDYN(slot, pp, pn) OLR(OLK_DYN, OLS_NONE, slot, 0, 0, pp, pn)
-#define DY_N 45  // the dynamic slots (dynrows.inc's table: 0 .. 4 packs 1-5, 5 Reload Now, 6 .. 15 packs 6-15, 16 Undo, 17 Save,
-                 // 18 .. 24 presets 1-7, 25 .. 34 presets 8-17; v3.74 MENU374B: 35 the pack's switch, 36 .. 44 cheats 1-9: pages 43 / 44)
+#define DY_N 35  // the dynamic slots (dynrows.inc's table: 0 .. 4 packs 1-5, 5 Reload Now, 6 .. 15 packs 6-15, 16 Undo, 17 Save,
+                 // 18 .. 24 presets 1-7, 25 .. 34 presets 8-17; since v3.97.0 21 .. 34 are Playable Eileen's, since v3.115.0 X1 1 .. 20 are free)
 // v3.66 PK366: Gameplay > About's line: the plan's line 1 with the build's version, then the testers (about_sim.h
 // AboutBuild; layout.inc OlAboutInit fills it before the rows are built). Until then: the plan's line 1.
 static char g_olAboutDesc[160] = OLW_GAMEPLAY_ABOUT_D;
@@ -517,13 +508,11 @@ static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page
     OLR_S(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_SOUND, 0, 0),  // StockMoves=0: the folder is on Sound (the Display fallback)
     OL_END };
 static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page 39)  // v3.74 PACKS374: Gameplay > Custom Content
-    // v3.74 PACKS374 (staging/v374/PACKS374_SPEC.md): Packs (dynamic slot 0: Off / each pack, packrows.inc PkPacksInput) and
-    // Cheats (slot 1: drawn blue as a folder, opens page 43 bound to the active pack). Gone: Your Content, Your Cheats, the
-    // pack rows, More Packs, Presets, Reload Now
-    // v3.109.0 OPT: Cheats (blue) first, as on every page; while it is grey (no pack chosen) the page opens on Packs (sh4windowmod.c SubScreen)
-    OLDYN(1, "ycontent", "Cheats"), OLDYN(0, "ycontent", "Packs"),
+    // v3.74 PACKS374 (staging/v374/PACKS374_SPEC.md): Packs (dynamic slot 0: Off / each pack, packrows.inc PkPacksInput). Gone: Your
+    // Content, Your Cheats, the pack rows, More Packs, Presets, Reload Now; v3.115.0 X1: Cheats (slot 1) and its page 43
+    OLDYN(0, "ycontent", "Packs"),
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
-// v3.74 PACKS374: pages 40, 41, 42 and 44 are UNUSED (their ids stay so no other page is renumbered): no row opens them
+// v3.74 PACKS374: pages 40, 42, 43 (v3.115.0 X1) and 44 are UNUSED (their ids stay so no other page is renumbered): no row opens them
 // (OlUnusedPage), each holds only its Back row
 static const OlRowDef kOlYcMore[] = { OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
 static const OlRowDef kOlPEileen[] = {  // v3.97.0 OPTIONS: Player > Eileen (page 41): dynamic slots 26 .. 33 (peopt.inc); no row and no page without Playable Eileen
@@ -531,10 +520,6 @@ static const OlRowDef kOlPEileen[] = {  // v3.97.0 OPTIONS: Player > Eileen (pag
     OLDYN(30, "peileen", "Eileen"), OLDYN(31, "peileen", "Eileen In Scenes"), OLDYN(32, "peileen", "Eileen In Endings"), OLDYN(33, "peileen", "Fits"),
     OL_BACK(OLW_BACK_PLAYER), OL_END };
 static const OlRowDef kOlPresetsMore[] = { OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.97.0 OPTIONS: its parent id 41 is another page now
-// v3.74 MENU374B: a pack's page (43): cheats 1-9 (slots 36 .. 44)  // v3.74 PACKS374: the active pack's; no "This Pack" row (slot 35 unused)
-#define OL_PACK_ROWS(pp) OLDYN(36, pp, "Cheat 1"), OLDYN(37, pp, "Cheat 2"), OLDYN(38, pp, "Cheat 3"),     OLDYN(39, pp, "Cheat 4"), OLDYN(40, pp, "Cheat 5"), OLDYN(41, pp, "Cheat 6"), OLDYN(42, pp, "Cheat 7"), OLDYN(43, pp, "Cheat 8"),     OLDYN(44, pp, "Cheat 9")
-static const OlRowDef kOlPack[] = { OL_PACK_ROWS("pack"), OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
-static const OlRowDef kOlPackMore[] = { OL_BACK(OLW_BACK_MORE_PACKS), OL_END };
 static const OlRowDef kOlPlayer[] = {
     // v3.109.0 OPT: the page's blue rows first, in their old order
     OLDYN(34, "player", "Eileen"),  // only with Playable Eileen (peopt.inc)
@@ -660,9 +645,8 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_YCONTENT, OLW_T_MORE_PACKS, "ycontent_more", kOlYcMore },
     { LP_PLAYER, OLW_PLAYER_EILEEN_L, "peileen", kOlPEileen },  // v3.97.0 OPTIONS (was the unused shell presets)
     { LP_GAMEPLAY /* v3.97.0 OPTIONS: was 41 */, OLW_T_MORE_PRESETS, "presets_more", kOlPresetsMore },
-    // v3.74 MENU374B: ids 43, 44 (a pack's cheats; the title's leaf is the pack's name at run time: packrows.inc)
-    { LP_YCONTENT, OLW_T_CHEATS, "pack", kOlPack },
-    { LP_YC_MORE, OLW_T_CHEATS, "pack_more", kOlPackMore },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free43", kOlUnused },  // v3.115.0 X1 (was a pack's cheats)
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free44", kOlUnused },
     // v3.78 CH378: ids 45 .. 47
     { LP_RANDO, OLW_T_CHANCES, "chances", kOlChances },
     { LP_CHANCES, OLW_T_ITEM_DROPS, "drops", kOlDrops },
@@ -670,11 +654,11 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_GAMEPLAY, OLW_T_UNUSED, "free48", kOlUnused },  // v3.106.0 CHP (was Fine Tune)
     { LP_CHANCES, OLW_T_ENEMY_SPAWNS, "enemyspawns", kOlEnemySp },  // v3.78 CH378b: id 49
 };
-// v3.74 MENU374B: the pages opened by a dynamic row (a pack row, Your Cheats) instead of a folder row: their parent row is the
-// row that opened them (set at each opening), and no row of the parent names them
-static int OlDynOpened(int lp) { return lp == LP_YC_PACK || lp == LP_PEILEEN /* v3.97.0 OPTIONS: the Player page's folder row, slot 34 */; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
+// v3.74 MENU374B: the page opened by a dynamic row instead of a folder row: its parent row is the
+// row that opened it (set at each opening), and no row of the parent names it
+static int OlDynOpened(int lp) { return lp == LP_PEILEEN; }  // v3.97.0 OPTIONS: the Player page's folder row, slot 34
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
-static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 || lp == LP_FREE23 || lp == LP_FREE48 /* v3.106.0 CHP */ ||
+static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS_MORE || lp == LP_FREE43 /* v3.115.0 X1 */ || lp == LP_FREE44 || lp == LP_FREE23 || lp == LP_FREE48 /* v3.106.0 CHP */ ||
                                          (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
@@ -683,7 +667,7 @@ static const int kOlBuildOrder[OL_PAGES] = {
     LP_FREE48, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_FREE23 /* v3.106.0 CHP */, LP_CHANCES /* v3.78 CH378 / CH378b */,
     LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_EBODY /* v3.94.0 MENU: before Room 302 */, LP_FREE26, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,
-    LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PEILEEN /* v3.97.0 OPTIONS (was LP_PRESETS) */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+    LP_WIDESCREEN /* v3.69 */, LP_FREE44, LP_FREE43 /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PEILEEN /* v3.97.0 OPTIONS (was LP_PRESETS) */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 

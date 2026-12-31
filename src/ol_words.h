@@ -1008,7 +1008,7 @@
 #define OLW_GAMEPLAY_RANDOMIZER_L                    "Randomizer"  /* Gameplay / Randomizer */
 #define OLW_GAMEPLAY_RANDOMIZER_D                    "Random items and enemies; drop and spawn chances."  /* Gameplay / Randomizer */
 #define OLW_GAMEPLAY_CUSTOM_CONTENT_L                "Custom Content"  /* Gameplay / Custom Content */
-#define OLW_GAMEPLAY_CUSTOM_CONTENT_D                "Your packs from Content Manager, and their cheats."  /* Gameplay / Custom Content */
+#define OLW_GAMEPLAY_CUSTOM_CONTENT_D                "Your packs: from Content Manager or the editor."  /* Gameplay / Custom Content */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_L                  "Blood Colour"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_D                  "The colour of all blood."  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_RED              "Red"  /* Gameplay / Blood Colour */
@@ -1034,28 +1034,8 @@
 #define OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP              "Deep: also samples each second; for bug hunts."  /* Gameplay / Log Detail / Deep */
 #define OLW_GAMEPLAY_ABOUT_L                         "About"  /* Gameplay / About */
 #define OLW_GAMEPLAY_ABOUT_D                         "SH4 Refined v3.66.0. Thanks to the QA testers:"  /* Gameplay / About */
-#define OLW_YCONTENT_CHEATS_L                        "Cheats"  /* Gameplay > Custom Content / Cheats */
-#define OLW_YCONTENT_CHEATS_D                        "The cheats of the pack in use."  /* Gameplay > Custom Content / Cheats */
 #define OLW_YCONTENT_PACKS_L                         "Packs"  /* Gameplay > Custom Content / Packs */
-#define OLW_YCONTENT_PACKS_D                         "The pack in use: only its files and cheats load."  /* Gameplay > Custom Content / Packs */
-#define OLW_PACK_CHEAT_1_L                           "Cheat 1"  /* Custom Content > Cheats / Cheat 1 */
-#define OLW_PACK_CHEAT_1_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 1 */
-#define OLW_PACK_CHEAT_2_L                           "Cheat 2"  /* Custom Content > Cheats / Cheat 2 */
-#define OLW_PACK_CHEAT_2_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 2 */
-#define OLW_PACK_CHEAT_3_L                           "Cheat 3"  /* Custom Content > Cheats / Cheat 3 */
-#define OLW_PACK_CHEAT_3_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 3 */
-#define OLW_PACK_CHEAT_4_L                           "Cheat 4"  /* Custom Content > Cheats / Cheat 4 */
-#define OLW_PACK_CHEAT_4_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 4 */
-#define OLW_PACK_CHEAT_5_L                           "Cheat 5"  /* Custom Content > Cheats / Cheat 5 */
-#define OLW_PACK_CHEAT_5_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 5 */
-#define OLW_PACK_CHEAT_6_L                           "Cheat 6"  /* Custom Content > Cheats / Cheat 6 */
-#define OLW_PACK_CHEAT_6_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 6 */
-#define OLW_PACK_CHEAT_7_L                           "Cheat 7"  /* Custom Content > Cheats / Cheat 7 */
-#define OLW_PACK_CHEAT_7_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 7 */
-#define OLW_PACK_CHEAT_8_L                           "Cheat 8"  /* Custom Content > Cheats / Cheat 8 */
-#define OLW_PACK_CHEAT_8_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 8 */
-#define OLW_PACK_CHEAT_9_L                           "Cheat 9"  /* Custom Content > Cheats / Cheat 9 */
-#define OLW_PACK_CHEAT_9_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 9 */
+#define OLW_YCONTENT_PACKS_D                         "The pack in use: only its files load."  /* Gameplay > Custom Content / Packs */
 #define OLW_PEILEEN_OUTFIT_L                         "Outfit"  /* Player > Eileen / Outfit */
 #define OLW_PEILEEN_OUTFIT_D                         "What she wears."  /* Player > Eileen / Outfit */
 #define OLW_PEILEEN_BLOOD_L                          "Blood"  /* Player > Eileen / Blood */
@@ -1765,7 +1745,6 @@
 #define OLW_T_WIDE_SCREEN                            "Wide Screen"  /* v3.65 */
 #define OLW_T_YOUR_CONTENT                           "Custom Content"  /* v3.65 */
 #define OLW_BACK_SOUND                               "Back to Sound."  /* v3.65 */
-#define OLW_YCONTENT_YOUR_CHEATS_GREY                "Needs Your Content on."  /* v3.65 */
 #define OLW_WTW_ITEMS_OFF                            "Needs Items on."  /* v3.65 */
 #define OLW_WTW_ENEMIES_OFF                          "Needs Enemies on."  /* v3.65 */
 #define OLW_WTW_SUPPLY_OFF                           "Needs Drop Rate on."  /* v3.65 */
@@ -1793,8 +1772,6 @@
 #define OLW_BACK_YOUR_CONTENT                        "Back to Custom Content."  /* R1 */
 #define OLW_BACK_PRESETS                             "Back to Presets."  /* R1 */
 #define OLW_DY_OFF_FOLDER                            "Off (folder)"  /* R1 */
-#define OLW_T_CHEATS                                 "Cheats"  /* R1 */
-#define OLW_BACK_MORE_PACKS                          "Back to More Packs."  /* R1 */
 #define OLW_T_CHANCES                                "Chances"  /* R1 */
 #define OLW_T_WORLD_ITEMS                            "World Items"  /* R1 */
 #define OLW_T_ENEMY_SPAWNS                           "Enemy Spawns"  /* R1 */
@@ -2916,28 +2893,8 @@
     X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP, "OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP") \
     X('L', OLW_GAMEPLAY_ABOUT_L, "OLW_GAMEPLAY_ABOUT_L") \
     X('D', OLW_GAMEPLAY_ABOUT_D, "OLW_GAMEPLAY_ABOUT_D") \
-    X('L', OLW_YCONTENT_CHEATS_L, "OLW_YCONTENT_CHEATS_L") \
-    X('D', OLW_YCONTENT_CHEATS_D, "OLW_YCONTENT_CHEATS_D") \
     X('L', OLW_YCONTENT_PACKS_L, "OLW_YCONTENT_PACKS_L") \
     X('D', OLW_YCONTENT_PACKS_D, "OLW_YCONTENT_PACKS_D") \
-    X('L', OLW_PACK_CHEAT_1_L, "OLW_PACK_CHEAT_1_L") \
-    X('D', OLW_PACK_CHEAT_1_D, "OLW_PACK_CHEAT_1_D") \
-    X('L', OLW_PACK_CHEAT_2_L, "OLW_PACK_CHEAT_2_L") \
-    X('D', OLW_PACK_CHEAT_2_D, "OLW_PACK_CHEAT_2_D") \
-    X('L', OLW_PACK_CHEAT_3_L, "OLW_PACK_CHEAT_3_L") \
-    X('D', OLW_PACK_CHEAT_3_D, "OLW_PACK_CHEAT_3_D") \
-    X('L', OLW_PACK_CHEAT_4_L, "OLW_PACK_CHEAT_4_L") \
-    X('D', OLW_PACK_CHEAT_4_D, "OLW_PACK_CHEAT_4_D") \
-    X('L', OLW_PACK_CHEAT_5_L, "OLW_PACK_CHEAT_5_L") \
-    X('D', OLW_PACK_CHEAT_5_D, "OLW_PACK_CHEAT_5_D") \
-    X('L', OLW_PACK_CHEAT_6_L, "OLW_PACK_CHEAT_6_L") \
-    X('D', OLW_PACK_CHEAT_6_D, "OLW_PACK_CHEAT_6_D") \
-    X('L', OLW_PACK_CHEAT_7_L, "OLW_PACK_CHEAT_7_L") \
-    X('D', OLW_PACK_CHEAT_7_D, "OLW_PACK_CHEAT_7_D") \
-    X('L', OLW_PACK_CHEAT_8_L, "OLW_PACK_CHEAT_8_L") \
-    X('D', OLW_PACK_CHEAT_8_D, "OLW_PACK_CHEAT_8_D") \
-    X('L', OLW_PACK_CHEAT_9_L, "OLW_PACK_CHEAT_9_L") \
-    X('D', OLW_PACK_CHEAT_9_D, "OLW_PACK_CHEAT_9_D") \
     X('L', OLW_PEILEEN_OUTFIT_L, "OLW_PEILEEN_OUTFIT_L") \
     X('D', OLW_PEILEEN_OUTFIT_D, "OLW_PEILEEN_OUTFIT_D") \
     X('L', OLW_PEILEEN_BLOOD_L, "OLW_PEILEEN_BLOOD_L") \
@@ -3647,7 +3604,6 @@
     X('T', OLW_T_WIDE_SCREEN, "OLW_T_WIDE_SCREEN") \
     X('T', OLW_T_YOUR_CONTENT, "OLW_T_YOUR_CONTENT") \
     X('D', OLW_BACK_SOUND, "OLW_BACK_SOUND") \
-    X('D', OLW_YCONTENT_YOUR_CHEATS_GREY, "OLW_YCONTENT_YOUR_CHEATS_GREY") \
     X('D', OLW_WTW_ITEMS_OFF, "OLW_WTW_ITEMS_OFF") \
     X('D', OLW_WTW_ENEMIES_OFF, "OLW_WTW_ENEMIES_OFF") \
     X('D', OLW_WTW_SUPPLY_OFF, "OLW_WTW_SUPPLY_OFF") \
@@ -3675,8 +3631,6 @@
     X('D', OLW_BACK_YOUR_CONTENT, "OLW_BACK_YOUR_CONTENT") \
     X('D', OLW_BACK_PRESETS, "OLW_BACK_PRESETS") \
     X('L', OLW_DY_OFF_FOLDER, "OLW_DY_OFF_FOLDER") \
-    X('T', OLW_T_CHEATS, "OLW_T_CHEATS") \
-    X('D', OLW_BACK_MORE_PACKS, "OLW_BACK_MORE_PACKS") \
     X('T', OLW_T_CHANCES, "OLW_T_CHANCES") \
     X('T', OLW_T_WORLD_ITEMS, "OLW_T_WORLD_ITEMS") \
     X('T', OLW_T_ENEMY_SPAWNS, "OLW_T_ENEMY_SPAWNS") \
@@ -3841,8 +3795,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Gameplay", "") \
     X("ycontent", "Gameplay > Custom Content", "gameplay") \
     X("ycontent_more", "Custom Content > More Packs", "ycontent") \
-    X("pack", "Custom Content > Cheats", "ycontent") \
-    X("pack_more", "More Packs > Cheats", "ycontent_more") \
+    X("free43", "Unused", "gameplay") \
+    X("free44", "Unused", "gameplay") \
     X("peileen", "Player > Eileen", "player") \
     X("presets_more", "Gameplay > More Presets", "gameplay") \
     X("player", "Gameplay > Player", "gameplay") \
@@ -4024,17 +3978,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Blood Colour", 'v', "") \
     X("gameplay", "Log Detail", 'v', "") \
     X("gameplay", "About", 'a', "") \
-    X("ycontent", "Cheats", 'd', "") \
     X("ycontent", "Packs", 'd', "") \
-    X("pack", "Cheat 1", 'd', "") \
-    X("pack", "Cheat 2", 'd', "") \
-    X("pack", "Cheat 3", 'd', "") \
-    X("pack", "Cheat 4", 'd', "") \
-    X("pack", "Cheat 5", 'd', "") \
-    X("pack", "Cheat 6", 'd', "") \
-    X("pack", "Cheat 7", 'd', "") \
-    X("pack", "Cheat 8", 'd', "") \
-    X("pack", "Cheat 9", 'd', "") \
     X("peileen", "Outfit", 'd', "") \
     X("peileen", "Blood", 'd', "") \
     X("peileen", "Condition", 'd', "") \

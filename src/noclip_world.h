@@ -35,6 +35,23 @@ static int NwFloor(void *ctx, float x, float yTop, float yBot, float z, float *f
     return *fy == *fy && *fy - *fy == 0.0f;
 }
 
+// v3.115.0 X3: the first solid thing from a to b (newthings_sim.h NthRay): 1 = its place and its direction against the ray, 0 = none, -1 = a lies in it, or
+// the room has no planes
+static int NwRay(void *ctx, const float *a, const float *b, float *hit, float *n)
+{
+    float l;
+    int k;
+    if (NwSolid(ctx, a[0], a[1], a[2])) return -1;
+    for (k = 0; k < 3; ++k) g_nwLine[k] = a[k], g_nwLine[4 + k] = b[k];
+    g_nwLine[3] = g_nwLine[7] = 1.0f;
+    if (!((int(__cdecl *)(float *, float *))0x561CD0)(g_nwLine, g_nwPlane) || !((int(__cdecl *)(float *, float *, float *))0x41E9C0)(g_nwLine, g_nwPlane, g_nwHit)) return 0;
+    l = sqrtf(g_nwPlane[0] * g_nwPlane[0] + g_nwPlane[1] * g_nwPlane[1] + g_nwPlane[2] * g_nwPlane[2]);
+    if (!(l > 0.5f && l < 2.0f)) return 0;
+    if (g_nwPlane[0] * (b[0] - a[0]) + g_nwPlane[1] * (b[1] - a[1]) + g_nwPlane[2] * (b[2] - a[2]) > 0.0f) l = -l;
+    for (k = 0; k < 3; ++k) hit[k] = g_nwHit[k], n[k] = g_nwPlane[k] / l;
+    return hit[0] - hit[0] == 0.0f && hit[1] - hit[1] == 0.0f && hit[2] - hit[2] == 0.0f;
+}
+
 static void NwStock(void *ctx, const float *old, const float *want, float *out)
 {
     (void)ctx;

@@ -149,6 +149,14 @@ static void TestRefusals(void)
     SIGNED("item 2 70 1 0 9 0 0 0 0\n", NTH_ROOM, 3);
     SIGNED("enemy 2 6 1 0 1 0 0 0 0 0\n", NTH_KIND, 3);
     SIGNED("enemy 2 6 1 0 10 2 0 0 0 0\n", NTH_KIND, 3);
+    // v3.115.0 X3: the kinds of an earlier version's list only, so far: what else the game has stays out
+    SIGNED("enemy 2 6 1 0 5 1 0 0 0 0\n", NTH_KIND, 3);
+    SIGNED("enemy 5 17 1 0 6 1 0 0 0 0\n", NTH_KIND, 3);
+    SIGNED("enemy 2 6 1 0 7 2 0 0 0 0\n", NTH_KIND, 3);
+    SIGNED("enemy 2 6 1 0 6 0 0 0 0 0\n", NTH_KINDROOM, 3);
+    SIGNED("enemy 2 3 1 0 9 0 0 0 0 0\n", NTH_KINDROOM, 3);
+    CHECK(Good(HEAD "enemy 2 6 1 0 5 0 0 0 0 0\n") && Good(HEAD "enemy 5 17 1 0 6 0 0 0 0 0\n") && Good(HEAD "enemy 7 32 1 0 6 0 0 0 0 0\n"));
+    CHECK(Good(HEAD "enemy 2 6 1 0 7 1 0 0 0 0\n") && Good(HEAD "enemy 2 6 1 0 9 0 0 0 0 0\n"));
     SIGNED("enemy 2 6 1 0 266 0 0 0 0 0\n", NTH_KIND, 3);
     SIGNED("item 2 6 1 0 6 0 0 0 0\n", NTH_ITEMNO, 3);
     SIGNED("item 2 6 1 0 7 0 0 0 0\n", NTH_ITEMNO, 3);
@@ -233,7 +241,7 @@ static void TestRefusals(void)
 // ---------------------------------------------------------------- random lists
 static int Allowed(const NthThing *t)  // the limits, said again here
 {
-    static const int kind[7][2] = { { 2, 0 }, { 3, 0 }, { 7, 0 }, { 8, 0 }, { 8, 1 }, { 10, 0 }, { 10, 1 } };
+    static const int kind[11][2] = { { 2, 0 }, { 3, 0 }, { 7, 0 }, { 8, 0 }, { 8, 1 }, { 10, 0 }, { 10, 1 }, { 5, 0 }, { 6, 0 }, { 7, 1 }, { 9, 0 } };
     const NthRoomRow *w;
     int i;
     if (t->sort > 1 || t->world < 2 || t->world > 8 || t->slot < 1 || t->slot > 8 || t->visit > 2 || (t->world > 5 && t->visit)) return 0;
@@ -243,7 +251,9 @@ static int Allowed(const NthThing *t)  // the limits, said again here
     if (t->turn < 0 || t->turn > 359) return 0;
     if (t->sort == NTH_ITEM) return !t->type && !t->look && t->item >= 1 && t->item <= 11 && t->item != 6 && t->item != 7;
     if (t->item || (w->closed >> t->room & 1u)) return 0;
-    for (i = 0; i < 7; ++i)
+    if (t->type == 6 && !(t->world == 5 && t->room == 17) && !(t->world == 7 && t->room == 32)) return 0;
+    if (t->type == 9 && t->world == 2 && t->room == 3) return 0;
+    for (i = 0; i < 11; ++i)
         if (kind[i][0] == t->type && kind[i][1] == t->look) return 1;
     return 0;
 }
@@ -251,7 +261,7 @@ static int Place(void) { const unsigned k = Rnd(8); return k == 0 ? 100000 : k =
 static void RandomList(int n)
 {
     static unsigned char used[2][9][50][9];
-    static const int kind[7][2] = { { 2, 0 }, { 3, 0 }, { 7, 0 }, { 8, 0 }, { 8, 1 }, { 10, 0 }, { 10, 1 } };
+    static const int kind[11][2] = { { 2, 0 }, { 3, 0 }, { 7, 0 }, { 8, 0 }, { 8, 1 }, { 10, 0 }, { 10, 1 }, { 5, 0 }, { 6, 0 }, { 7, 1 }, { 9, 0 } };
     static const int item[9] = { 1, 2, 3, 4, 5, 8, 9, 10, 11 };
     memset(used, 0, sizeof used);
     memset(&g_list, 0, sizeof g_list);
@@ -264,7 +274,8 @@ static void RandomList(int n)
         t->sort = (unsigned char)sort, t->world = (unsigned char)world, t->room = (unsigned char)room, t->slot = (unsigned char)slot;
         t->visit = (unsigned char)visit;
         if (sort == NTH_ENEMY) {
-            const int k = (int)Rnd(7);
+            int k = (int)Rnd(11);
+            if ((kind[k][0] == 6 && !(world == 5 && room == 17) && !(world == 7 && room == 32)) || (kind[k][0] == 9 && world == 2 && room == 3) || (kind[k][0] == 5 && world == 8 && room == 10)) k = 0;
             t->type = (unsigned char)kind[k][0], t->look = (unsigned char)kind[k][1];
         } else {
             t->item = (unsigned char)item[Rnd(9)];
@@ -404,8 +415,75 @@ static void TestRooms(void)
     CHECK(!NthRoomOk(1, 1, 0) && !NthRoomOk(9, 1, 0) && !NthRoomOk(2, -1, 0) && !NthRoomOk(2, 64, 0) && !NthRoomOk(2, 6, 3) && !NthRoomOk(2, 6, -1));
     CHECK(!NthEnemyRoomOk(1, 1, 0) && !NthEnemyRoomOk(9, 1, 0));
     for (m = 0; m < 16; ++m) CHECK(NthItemOk(m) == (NthItemText(m) != NULL) && NthItemOk(m) == PlcItemOk((unsigned)m));
-    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 7 && !NthItemOk(-1));
+    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 11 && !NthItemOk(-1));
     for (m = 0; m < NTH_KINDS; ++m) CHECK(NthKindFind(kNthKinds[m].type, kNthKinds[m].look) == m);
+}
+
+// ---------------------------------------------------------------- v3.115.0 X3: which kind where, and a Wall Man's wall
+static void TestKindRooms(void)
+{
+    int w, r, k, n5 = 0, n6 = 0, n9 = 0;
+    for (w = 2; w <= 8; ++w)
+        for (r = 0; r < 64; ++r)
+            for (k = 0; k < NTH_KINDS; ++k) {
+                const int t = kNthKinds[k].type, ok = NthKindRoomOk(t, w, r);
+                if (t == 6) n6 += ok; else if (t == 5) n5 += !ok; else if (t == 9) n9 += !ok; else CHECK(ok);
+            }
+    CHECK(n5 == 1 && !NthKindRoomOk(5, 8, 10) && NthKindRoomOk(5, 8, 17) && NthKindRoomOk(5, 4, 40));
+    CHECK(n6 == 2 && n9 == 1 && NthKindRoomOk(6, 5, 17) && NthKindRoomOk(6, 7, 32) && !NthKindRoomOk(9, 2, 3) && NthKindRoomOk(9, 2, 4));
+    CHECK(NthEnemyRoomOk(5, 17, 0) && NthEnemyRoomOk(7, 32, 0));
+}
+static float g_box[8][6];  // solid: from x y z, to x y z
+static int g_boxN, g_tilt;
+static int BoxRay(void *ctx, const float *a, const float *b, float *hit, float *n)
+{
+    float best = 2.0f;
+    int i, k;
+    (void)ctx;
+    for (i = 0; i < g_boxN; ++i) {
+        float in = -1.0f, out = 2.0f;
+        int ax = -1;
+        for (k = 0; k < 3; ++k) {
+            const float d = b[k] - a[k];
+            float s, e, h;
+            if (d == 0.0f) { if (a[k] <= g_box[i][k] || a[k] >= g_box[i][3 + k]) { in = 3.0f; break; } continue; }
+            s = (g_box[i][k] - a[k]) / d, e = (g_box[i][3 + k] - a[k]) / d;
+            if (s > e) h = s, s = e, e = h;
+            if (s > in) in = s, ax = k;
+            if (e < out) out = e;
+        }
+        if (in >= out || out < 0.0f || in > 1.0f) continue;
+        if (in < 0.0f) return -1;
+        if (in < best) best = in, n[0] = n[1] = n[2] = 0.0f, n[ax] = b[ax] > a[ax] ? -1.0f : 1.0f;
+    }
+    if (best > 1.0f) return 0;
+    if (g_tilt) n[1] = 0.5f;
+    for (k = 0; k < 3; ++k) hit[k] = a[k] + (b[k] - a[k]) * best;
+    return 1;
+}
+static void Box(float x0, float y0, float z0, float x1, float y1, float z1) { float *b = g_box[g_boxN++]; b[0] = x0, b[1] = y0, b[2] = z0, b[3] = x1, b[4] = y1, b[5] = z1; }
+static int Wall(float x, float z, float *p, float *t) { const float f[3] = { x, 0, z }; p[0] = p[1] = p[2] = *t = 7; return NthWallNear(BoxRay, NULL, f, 300, p, t); }
+static int Is3(const float *p, float x, float y, float z) { return fabsf(p[0] - x) < 0.6f && fabsf(p[1] - y) < 0.6f && fabsf(p[2] - z) < 0.6f; }
+static void TestWall(void)
+{
+    const float half = 1.5707963f;
+    float p[3], t, q[3] = { 1000, -200, 50 };
+    g_boxN = 0, Box(1000, -700, -2000, 1100, 0, 2000);
+    CHECK(Wall(800, 50, p, &t) && Is3(p, 1000, -200, 50) && fabsf(t + half) < 0.001f);                      // straight out of it, 200 up
+    CHECK(Wall(705, 50, p, &t) && !Wall(690, 50, p, &t) && !Wall(1050, 50, p, &t) && !Wall(-5000, 0, p, &t));  // near; not from inside it
+    CHECK(Wall(1300, 50, p, &t) && Is3(p, 1100, -200, 50) && fabsf(t - half) < 0.001f);                     // the other side of it
+    CHECK(NthWallAt(BoxRay, NULL, q, -half) && NthWallAt(BoxRay, NULL, q, -half + 0.2f) && !NthWallAt(BoxRay, NULL, q, -half + 0.5f) && !NthWallAt(BoxRay, NULL, q, half) && !NthWallAt(BoxRay, NULL, q, 0));
+    q[0] = 990; CHECK(NthWallAt(BoxRay, NULL, q, -half)); q[0] = 960; CHECK(!NthWallAt(BoxRay, NULL, q, -half)); q[0] = 1040; CHECK(!NthWallAt(BoxRay, NULL, q, -half));
+    g_tilt = 1; CHECK(!Wall(800, 50, p, &t)); g_tilt = 0;                                                    // a slope is no wall
+    Box(600, -700, -2000, 650, 0, 2000); CHECK(Wall(800, 50, p, &t) && Is3(p, 650, -200, 50) && Wall(830, 50, p, &t) && Is3(p, 1000, -200, 50));  // the nearest
+    g_boxN = 0, Box(1000, -420, -2000, 1100, 0, 2000); CHECK(!Wall(800, 50, p, &t));                        // too low for his stain
+    g_boxN = 0, Box(1000, -700, -2000, 1100, 0, 100), Box(1015, -700, 100, 1100, 0, 2000);                  // a step in the wall: to one side of it
+    CHECK(Wall(800, 90, p, &t) && Is3(p, 1000, -200, 10) && Wall(800, 110, p, &t) && Is3(p, 1000, -200, -10) && Wall(800, 185, p, &t) && Is3(p, 1015, -200, 185));
+    g_boxN = 0, Box(1000, -700, -2000, 1100, 0, 2000), Box(900, -100, -2000, 1000, 0, 2000);                // a low bench before it is no matter
+    CHECK(Wall(800, 50, p, &t) && Is3(p, 1000, -200, 50));
+    Box(950, -400, 0, 1000, 0, 100); CHECK(Wall(800, 80, p, &t) && Is3(p, 1000, -200, 200) && !Wall(800, 50, p, &t));  // a cupboard is: beside it, or nowhere near
+    g_boxN = 0, Box(1000, -700, -2000, 1100, 0, 2000), Box(840, -700, 35, 850, 0, 65);                      // a post between: not behind it
+    CHECK(Wall(800, 50, p, &t) && Is3(p, 1000, -200, 130));
 }
 
 // ---------------------------------------------------------------- the save bits
@@ -511,6 +589,7 @@ static void TestIds(void)
 int main(void)
 {
     TestRefusals();
+    TestKindRooms(), TestWall();
     TestRoundTrip();
     TestDamaged();
     TestRooms();

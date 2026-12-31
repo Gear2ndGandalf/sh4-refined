@@ -3609,7 +3609,20 @@ def test_lens380():  # v3.80 E5: both the new and the old lens lines
     check(s.pp_lens_rooms == [('2:1', 40, 60, 100), ('2:2', 15, 15, 70)], 'v3.80 E5: the v3.52 room lines still read')
 
 
+def test_cheats3115():  # v3.115.0 X1: an old log's "cheats:" lines are no problem, a new log has none and may name a cheats.ini once
+    first, rest = PK366_OWN.lstrip('\n').split('\n', 1)
+    stamp = first.split(' ', 1)[0] + ' '
+    _, r0 = run(PK366_OWN)
+    for x in ('cheats: 1 cheats.ini file(s), 2 cheat(s): 2 usable (1 with on=1), 0 refused; Your Cheats On; writable data of the exe: 3 range(s)',
+              'cheats: [Cheat.A] freeze u8 at 0x005D5248 = 1 (My Trainer) on: written at every game tick',
+              'custom: SH4Refined\\custom\\My Trainer\\cheats\\cheats.ini: cheats.ini is not read any more since v3.115.0: use the editor in the game'):
+        _, r = run(first + '\n' + stamp + x + '\n' + rest)
+        drop = lambda t: [l for l in t.split('\n') if 'line' not in l.lower()]
+        check(drop(r) == drop(r0), 'v3.115.0 X1: the line changes nothing in the report: %s' % x[:40])
+
+
 def main():
+    test_cheats3115()  # v3.115.0 X1
     test_r2_375()  # v3.75 R2
     test_pv362()  # v3.62 PV362
     test_gf3633()  # v3.63.3 GF3633
@@ -4666,6 +4679,18 @@ def main():
     check('her table was refused (an id twice, row 101)' in r, "v3.97.0: a refused table (%r)" % (s.prw,))
     s, r = run(V333_END)
     check("eileen's settings" not in r, 'v3.97.0: no line of hers, no line')
+    check('hud pieces' not in r and not s.hud_who, 'v3.115.0 X2: no line of the HUD, no line')
+    s, r = run(V333_END + "10:00:33.000 eileen's settings: the pause menu has no row Eileen's Settings ([Menu] Enabled=0): she is not ready\n")  # v3.115.0 X2
+    check("never shown by SH4 Refined; no row in the pause menu with the floating menu off: she is not ready [10:00:33" in r, 'v3.115.0 X2: no row, and why (%r)' % (s.prw,))
+    who = "10:00:03.000 hud: Playable Eileen On: health %s (HUD Style Stock, or our HUD is off), player's curse ring SH4 Refined's, belt colours SH4 Refined's, examine icon Playable Eileen's\n"
+    s, r = run(V333_END + on + who % "Playable Eileen's")
+    check("hud pieces: Playable Eileen On: health Playable Eileen's (HUD Style Stock, or our HUD is off), curse ring SH4 Refined's" in r and "it was the game's gauge" not in r, 'v3.115.0 X2: her v1.57.0 draws it (%r)' % (s.hud_who,))
+    s, r = run(V333_END + on.replace('56 rows', '46 rows') + who % "the game's gauge")
+    check("health the game's gauge (HUD Style Stock, or our HUD is off)" in r and "it was the game's gauge" not in r, 'v3.115.0 X2: her v1.58.0 draws none (%r)' % (s.hud_who,))
+    s, r = run(V333_END + on.replace('56 rows', '46 rows') + who % "Playable Eileen's")
+    check("her table has 46 rows: from v1.58.0 on she has no health of her own, it was the game's gauge" in r, 'v3.115.0 X2: the wrong words of v3.114.0 (%r)' % (s.hud_who,))
+    s, r = run(V333_END + "10:00:03.000 hud: no Playable Eileen: health SH4 Refined's, player's curse ring none, belt colours SH4 Refined's, examine icon SH4 Refined's\n")
+    check("hud pieces: no Playable Eileen: health SH4 Refined's, curse ring none" in r, 'v3.115.0 X2: without her (%r)' % (s.hud_who,))
     # v3.98.0 JOIN: her reaching hand and her movement (earm.inc, emove.inc), and the HUD's one new line
     h = ("10:00:01.000 eileen's hand: SH4 Refined's (first game tick): 004F7452, 004F745B, 004F72D0, 004FFF21\n"
          "10:00:01.001 eileen's movement: SH4 Refined's (first game tick): hook in at 0052DF2C; walk speed in the game's own factor\n"

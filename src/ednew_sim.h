@@ -112,9 +112,10 @@ static const char *EdnKindName(int sort, unsigned what)  // "Sniffer Dog", "Nutr
 #define EDN_S_KIND   "That cannot be added"
 #define EDN_S_VISIT  "This room is not there on that visit"
 #define EDN_S_GONE   "It is not there any more"
-enum { EDN_OK, EDN_302, EDN_WORLD, EDN_ROOM, EDN_CLOSED, EDN_FULL8E, EDN_FULL8I, EDN_FULL, EDN_SPENT, EDN_KIND, EDN_BADVISIT, EDN_GONE, EDN_W_N };
+#define EDN_S_KINDROOM "This kind of enemy cannot be in this room"  // v3.115.0 X3
+enum { EDN_OK, EDN_302, EDN_WORLD, EDN_ROOM, EDN_CLOSED, EDN_FULL8E, EDN_FULL8I, EDN_FULL, EDN_SPENT, EDN_KIND, EDN_BADVISIT, EDN_GONE, EDN_KINDROOM, EDN_W_N };
 static const char *const kEdnWhy[EDN_W_N] = { "", EDN_S_302, EDN_S_WORLD, EDN_S_ROOM, EDN_S_CLOSED, EDN_S_FULL8E, EDN_S_FULL8I,
-                                              EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT, EDN_S_GONE };
+                                              EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT, EDN_S_GONE, EDN_S_KINDROOM };
 
 // ---------------------------------------------------------------- where one may be added
 // the caller's answer to "is the game's bit of this slot set in the running save" (1 = killed or taken already)

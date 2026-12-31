@@ -1334,7 +1334,7 @@ static void RzSupplyPreload(void)
 static int g_qsLoading;  // quicksave.inc (a tentative definition: the same object)
 static volatile LONG g_rsWorldReset;  // set by enemies.inc's world-reset hook (0x419830: New Game, the title's Load)
 static RsWatch g_rsWatch;
-static int g_rsGen;      // +1 at the first gameplay tick after every New Game / Load Game / Quick Load / Continue (cheats.inc re-arms its values on it)
+static int g_rsGen;      // +1 at the first gameplay tick after every New Game / Load Game / Quick Load / Continue (the log's number)
 static int g_rsFault;
 static void RsWorldReset(void) { InterlockedExchange(&g_rsWorldReset, 1); }
 static void RzSetStoryFlag(int n) { *(volatile BYTE *)(ULONG_PTR)(0x13D80A0u + (unsigned)n / 8u) |= (BYTE)(1u << (n & 7)); }
@@ -1374,7 +1374,7 @@ static void RzNetsTick(int playing, int stage, int room)
         Log("weapon limits: the Torch is already yours: story flag 0x21D set (Walter's ambushes as after the Forest torch)");
     }
 }
-// the dispatcher tick (quicksave.inc, after Supply Drops, before the cheats): the restart watch, the bathroom's item, the two nets. Its own __try.
+// the dispatcher tick (quicksave.inc, after Supply Drops): the restart watch, the bathroom's item, the two nets. Its own __try.
 static void RzOwnTick(void)
 {
     const int rate = *(volatile int *)0x5D5248;
@@ -1387,7 +1387,7 @@ static void RzOwnTick(void)
             ++g_rsGen;
             g_rzBathItem = 0;  // v3.69 fix 2 (audit D3): the old game's bathroom weapon is not this game's
             g_rzBathPlanOk = 0;  // v3.69 fix 3 (WL-P3-001): nor its plan: unknown until the next scan or the bathroom's script
-            LogV("restart: a New Game / load / quick load / continue: generation %d (the bathroom's weapon is re-read; value cheats are written again)", g_rsGen);
+            LogV("restart: a New Game / load / quick load / continue: generation %d (the bathroom's weapon is re-read)", g_rsGen);
         }
         if (playing && !g_rzBathItem) g_rzBathItem = RzBathFromPlan();
         RzNetsTick(playing, stage, room);

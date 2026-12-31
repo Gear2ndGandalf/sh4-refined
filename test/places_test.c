@@ -16,8 +16,8 @@
 
 // ---- the dll's parts custom.inc uses (stubs)
 #define OWN_DIR "SH4Refined"
-static HMODULE g_exe = (HMODULE)0x400000;  // (cheats.inc checks it: the game exe)
-static HMODULE g_self;  // v3.69 fix 1 (CHE-001): Refined's own dll (cheats.inc CheDeny); NULL until the test sets it
+static HMODULE g_exe = (HMODULE)0x400000;  // (the game exe)
+static HMODULE g_self;  // Refined's own dll
 static char g_dir[MAX_PATH], g_iniPath[MAX_PATH], g_wartDir[MAX_PATH];
 static int g_iniFallback;
 #include "../src/ownpath_sim.h"  // v3.76 L2: the path table (custom.inc's stock font places)
@@ -29,7 +29,6 @@ static DWORD g_wartFrame;
 static char g_logBuf[1 << 16];
 static size_t g_logLen;
 static int g_syncs;
-static int g_rsGen;  //  // v3.69 fix 2: randomizer.inc's restart generation (cheats.inc re-arms its value cheats when it moves)
 static void Log(const char *fmt, ...)
 {
     va_list a;
@@ -54,7 +53,7 @@ static const char *MwWhat(DWORD site) { (void)site; return "test"; }
 static int g_failAlloc;
 static void *TestRealloc(void *p, size_t n) { return g_failAlloc ? NULL : realloc(p, n); }
 #define CU_REALLOC TestRealloc
-#include "../src/u8path.inc"  // v3.72 MERGE: custom.inc / cheats.inc open by UTF-8 path (UN372)
+#include "../src/u8path.inc"  // v3.72 MERGE: custom.inc opens by UTF-8 path (UN372)
 #include "../src/custom_sim.h"
 #include "../src/custom.inc"
 // v3.70 P2: handshake.inc's hooks are not under test here (test\handshake_test.c: the formats)
@@ -65,7 +64,6 @@ static long long HsUnixOf(const FILETIME *ft) { (void)ft; return 0; }
 static void HsScanDone(void) {}
 static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why) { (void)path; (void)size; (void)mtime; (void)why; }  // v3.70 MERGE
 static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail) { (void)kind; (void)layer; (void)key; (void)path; (void)result; (void)detail; }  // v3.70 MERGE
-#include "../src/cheats.inc"
 // ---- the game: its data at its own addresses (this array lies over them), the Randomizer's rules
 #include <math.h>
 #include "../src/spawnsite_sim.h"

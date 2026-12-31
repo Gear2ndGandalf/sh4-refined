@@ -42,6 +42,9 @@ static void Parser(void)
     Load("NO_SUCH_KEY = x\nWORD_BACK = A\nWORD_BACK = B\nWORD_OFF =\nWORD_ON\n= x\n");
     OK(g_t.count.unknown == 1 && g_t.count.doubled == 1 && g_t.count.empty == 1 && g_t.count.badline == 2);
     OK(Is("WORD_BACK", "A") && English("WORD_OFF") && English("WORD_ON"));
+    // v3.115.0 X1: a player's file with keys of the page that went (Custom Content > Cheats) still loads: they count as unknown
+    Load("WORD_CHEATS = Tricks\nYCONTENT_CHEATS_D = x\nWORD_BACK = A\nTEXT_CHOOSE_A_PACK_FIRST = y\nWORD_ON = B\n");
+    OK(Is("WORD_BACK", "A") && Is("WORD_ON", "B") && g_t.count.used == 2 && g_t.count.unknown == 3 && !g_t.count.badline);
     // two files: the first wins without being "doubled"
     Load("WORD_BACK = lang\n");
     OK(WdRead(&g_t, "WORD_BACK = base\nWORD_ON = base\n", 32) == WD_OK);

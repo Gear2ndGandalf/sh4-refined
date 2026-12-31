@@ -59,11 +59,16 @@ static void HsNoteOffPack(const char *name, const char *why) { (void)name; (void
 static long long HsUnixOf(const FILETIME *ft) { (void)ft; return 0; }
 static void HsScanDone(void) {}
 static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why) { (void)path; (void)size; (void)mtime; (void)why; }  // v3.70 MERGE
-static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail) { (void)kind; (void)layer; (void)key; (void)path; (void)result; (void)detail; }  // v3.70 MERGE
+static int g_notes;       // v3.115.0 X1: custom.inc CuOldCheats: a cheats.ini that lies there is reported as ignored
+static char g_note[400];  // the last one
+static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail)
+{
+    ++g_notes;
+    sprintf_s(g_note, sizeof g_note, "%s|%d|%s|%s|%s|%s", kind, layer, key, strrchr(path, '\\') ? strrchr(path, '\\') + 1 : path, result, detail);
+}
 static void WartCuSync(int quiet) { (void)quiet; ++g_syncs; }
 static int g_fnReloads;  // v3.68 C YC368: font.inc FnCustomChanged (the sheet chosen again after Your Content switched)
 static void FnCustomChanged(void) { ++g_fnReloads; }
-static void CheReload(const char *why) { (void)why; }  // v3.69 P5: cheats.inc (its own test: cheats_scan_test.c)
 // v3.68 FIX1 (D1): the game's texture list as the test sees it (texpack.inc TpCuAlive reads the real one)
 static void *g_alive[2048];
 static int g_aliveN;
@@ -735,7 +740,40 @@ int main(void)
         CHECK(g_cuFonts == 1 && CuFontPath(2, "x", path, sizeof path, &layer) && layer == 2 && strstr(path, a), "font place in the Russian pack");
     }
 
-    // ---- v3.75 B3-03: a fault caught by the start-up guard after the re-read was asked (CuInit's end: CheReload / HsScanDone)
+    // ---- v3.115.0 X1: cheats.ini is not read any more: a pack that holds nothing else loads as a pack without an error; the log names
+    // each such file once a session, the loose one too; without such a file there is no line
+    {
+        const char *const why = "cheats.ini is not read any more since v3.115.0: use the editor in the game";
+        char ini[MAX_PATH + 40];
+        CHECK(!Count(why) && !g_notes, "X1: no cheats.ini so far, no line (%d notes)", g_notes);
+        Mk("elsewhere\\old\\cheats");
+        Mk("elsewhere\\old\\My Trainer\\cheats");
+        Mk("elsewhere\\old\\Plain\\widescreen");
+        Put("elsewhere\\old\\Plain\\widescreen\\barmem.dds", "DDS plain", 0);
+        Put("elsewhere\\old\\My Trainer\\cheats\\cheats.ini", "[Cheat.A]\nkind=freeze\ntype=u8\nat=0x5D5248\nvalue=1\non=1\n", 0);
+        sprintf_s(ini, sizeof ini, "[Custom]\nFolder=%selsewhere\\old\n", g_root);
+        Put("SH4Refined\\SH4Refined.ini", ini, 0);
+        g_logLen = 0, g_logBuf[0] = 0, g_notes = 0;
+        CuRereadAsk();
+        CuRescanNow();
+        CHECK(g_cuLayerN == 3 && !strcmp(g_cuLayer[1].name, "My Trainer") && !strcmp(g_cuLayer[2].name, "Plain"),
+              "X1: the pack with a cheats.ini alone is a pack, the folder cheats is none (%d)\n%s", g_cuLayerN, g_logBuf);
+        CHECK(CuLayerOf(CU_KIND_WIDE, BARMEM, 0) == 2, "X1: the pack after it loads");
+        CHECK(Count(why) == 1 && Has("My Trainer\\cheats\\cheats.ini: cheats.ini is not"), "X1: one line, with its place:\n%s", g_logBuf);
+        CHECK(!Has("refused:") && !Has("faulted") && Has("0 refused (above)") && Has("1 file(s) ignored"), "X1: no error, one ignored file:\n%s", g_logBuf);
+        CHECK(g_notes == 1 && !strcmp(g_note, "cheats|1|cheats.ini|cheats.ini|ignored|cheats.ini is not read any more since v3.115.0: use the editor in the game"),
+              "X1: the report's note: %d %s", g_notes, g_note);
+        Put("elsewhere\\old\\cheats\\cheats.ini", "[Cheat.B]\n", 0);
+        CuRereadAsk();
+        CuRescanNow();
+        CHECK(Count(why) == 2 && Has("old\\cheats\\cheats.ini: cheats.ini is not") && g_notes == 3, "X1: the loose file has its own line, the pack's comes once a session (%d notes):\n%s", g_notes, g_logBuf);
+        CuRereadAsk();
+        CuRescanNow();
+        CHECK(Count(why) == 2 && g_notes == 5, "X1: no third line (%d notes)", g_notes);
+        CHECK(CuCountLoose() == 0, "X1: a loose cheats.ini is no loose file that could load (%d)", CuCountLoose());
+    }
+
+    // ---- v3.75 B3-03: a fault caught by the start-up guard after the re-read was asked (CuInit's end: CuSummary / HsScanDone)
     // latches custom content off for the session: the ask is cancelled and no later path (Options exit, a pack row, the Your
     // Content row, the frame end's re-read with its CuReadIni) switches it on again. (Last: the latch is for the session.)
     {

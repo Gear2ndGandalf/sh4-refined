@@ -1,6 +1,6 @@
 // v3.70 P2: the tools handshake, pure formatting (test\handshake_test.c). No Windows calls: handshake.inc fills the
 // structs and writes the files (.tmp + rename); the Content Manager, Texture Studio and later tools read them.
-//   SH4Refined\logs\refined_session.ini  (protocol 1: [Session] [Content] [Cheats] [Live]; heartbeat every 5 s)
+//   SH4Refined\logs\refined_session.ini  (protocol 1: [Session] [Content] [Live]; heartbeat every 5 s)
 //   SH4Refined\logs\custom_report.txt    (format 1: "# " header lines, then one TAB-separated line per file / cheat)
 // Every text field is cleaned (TAB, CR, LF -> space) so one value is always one line and one column.
 #ifndef HANDSHAKE_SIM_H
@@ -19,9 +19,8 @@
 typedef struct {
     const char *build, *version, *game, *state, *log, *customDir, *kinds, *pokeDir, *menuFont, *menuFontFile;
     unsigned long pid;
-    long long started, heartbeat, scanTime, cheatScanTime;
+    long long started, heartbeat, scanTime;
     int contentEnabled, layers, packs, wideKeys, texKeys, fonts, ignored, refused, conflicts, scan, maxPacks;
-    int cheatsEnabled, codePatches, cheatFiles, cheats, usable, on, cheatRefused, cheatScan;
     int poke, receiver;
 } HsSession;
 
@@ -103,8 +102,6 @@ static size_t HsFormatSession(char *out, size_t cap, const HsSession *s)
     ok &= HsAdd(out, cap, &n, "\r\n[Content]\r\nenabled=%d\r\nlayers=%d\r\npacks=%d\r\nwide_art_keys=%d\r\ntexture_keys=%d\r\nfont_sheets=%d\r\nignored=%d\r\nrefused=%d\r\nconflicts=%d\r\nscan=%d\r\nscan_time=%lld\r\nkinds=%s\r\nmax_packs=%d\r\nmenu_font=%s\r\nmenu_font_file=%s\r\n",
                 s->contentEnabled, s->layers, s->packs, s->wideKeys, s->texKeys, s->fonts, s->ignored, s->refused, s->conflicts, s->scan,
                 s->scanTime, b[3], s->maxPacks, b[5], b[6]);
-    ok &= HsAdd(out, cap, &n, "\r\n[Cheats]\r\nenabled=%d\r\ncode_patches=%d\r\nfiles=%d\r\ncheats=%d\r\nusable=%d\r\non=%d\r\nrefused=%d\r\nscan=%d\r\nscan_time=%lld\r\n",
-                s->cheatsEnabled, s->codePatches, s->cheatFiles, s->cheats, s->usable, s->on, s->cheatRefused, s->cheatScan, s->cheatScanTime);
     ok &= HsAdd(out, cap, &n, "\r\n[Live]\r\npoke=%d\r\ndir=%s\r\nreceiver=%s\r\n", s->poke, b[4], s->receiver ? "on" : "off");
     return ok ? n : 0;
 }
@@ -121,7 +118,7 @@ static size_t HsFormatReportHeader(char *out, size_t cap, const char *version, i
     return n;
 }
 
-// one line (CRLF): kind (widescreen|textures|fonts|cheats) key layer path result (used|duplicate|ignored|refused|conflict|off|unverified: v3.71 R04, a font sheet past the check cap, the reason in detail)
+// one line (CRLF): kind (widescreen|textures|fonts|cheats: v3.115.0 X1, only a cheats.ini that is ignored) key layer path result (used|duplicate|ignored|refused|conflict|off|unverified: v3.71 R04, a font sheet past the check cap, the reason in detail)
 // detail size mtime. layer empty = a loose file. Returns the length, 0 if it did not fit.
 static size_t HsFormatReportLine(char *out, size_t cap, const char *kind, const char *key, const char *layer, const char *path,
                                  const char *result, const char *detail, unsigned long long size, long long mtime)

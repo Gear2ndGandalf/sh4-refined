@@ -15,6 +15,7 @@
 #define NEWTHINGS_SIM_H
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "places_sim.h"          // PlcItemOk, PlcFnv
 #include "newrooms_table.inc"    // tools\gen_newrooms.py
 
@@ -38,9 +39,13 @@ typedef struct { unsigned char type, look; const char *name; } NthKind;
 static const NthKind kNthKinds[] = {
     { 2, 0, "Whitestool" },
     { 3, 0, "Hummer" },
+    { 5, 0, "Wall Man" },        // v3.115.0 X3: this one, Wheelchair, Thief Gum Head, Tremer
+    { 6, 0, "Wheelchair" },
     { 7, 0, "Gum Head" },
+    { 7, 1, "Thief Gum Head" },
     { 8, 0, "Twin Victim" },
     { 8, 1, "Bottom" },
+    { 9, 0, "Tremer" },
     { 10, 0, "Sniffer Dog" },
     { 10, 1, "Tough Sniffer Dog" },
 };
@@ -90,10 +95,80 @@ static int NthEnemyRoomOk(int world, int room, int visit)
     return NthRoomOk(world, room, visit) && !(kNthRooms[world - 2].closed >> room & 1u);
 }
 
+// v3.115.0 X3: some kinds not in every room. A Wheelchair rolls along a way that the game has for a few rooms only and crashes without one
+// (0x4C99C0; the Subway's rooms 0 and 1 have one too, and take no new enemies); the game makes no Tremer in 2:3 while you stand in its one half;
+// a Wall Man's stain in 8:10 is no stain but a piece of skin: the game asks for that picture and never draws it, its own there have none (seen live)
+static int NthKindRoomOk(int type, int world, int room)
+{
+    if (type == 6) return (world == 5 && room == 17) || (world == 7 && room == 32);
+    return !(type == 9 && world == 2 && room == 3) && !(type == 5 && world == 8 && room == 10);
+}
+
+// ---------------------------------------------------------------- v3.115.0 X3: a Wall Man's place
+// He hangs on a wall: his place is on it, NTH_WALL_HIGH over the floor before it, and he looks straight away from it (the game's own: at most
+// 5.4 units and 1.7 degrees off, measured in 4:26, 4:40, 8:10, 8:17, 8:23). His stain on the wall is some 200 wide and 420 high.
+#define NTH_WALL_HIGH 200.0f
+#define NTH_WALL_OUT 60.0f       // the tries begin this far before the wall
+static int NthWallKind(int type) { return type == 5; }
+// the first solid thing on the way from a to b: its place, and its direction out of the solid (length 1). 1 = one, 0 = none, -1 = a is in it already
+typedef int (*NthRay)(void *ctx, const float *a, const float *b, float *hit, float *n);
+static int NthWallHit(NthRay ray, void *ctx, const float *h, const float *n, float side, float down, float off, float lean)  // the wall is at h + side, down
+{
+    const float x = h[0] + n[2] * side, y = h[1] + down, z = h[2] - n[0] * side;
+    const float a[3] = { x + n[0] * NTH_WALL_OUT, y, z + n[2] * NTH_WALL_OUT }, b[3] = { x - n[0] * (off + 1.0f), y, z - n[2] * (off + 1.0f) };
+    float hit[3], m[3], d;
+    if (ray(ctx, a, b, hit, m) != 1 || fabsf(m[1]) > 0.2f || m[0] * n[0] + m[2] * n[2] < lean) return 0;
+    d = (hit[0] - x) * n[0] + (hit[2] - z) * n[2];
+    return d <= off && d >= -off;
+}
+static int NthWallFlat(NthRay ray, void *ctx, const float *h, const float *n)  // free and flat where he and his stain are (a wide round wall is good too: he hangs on one in 4:26, 7.2 off at the sides)
+{
+    return NthWallHit(ray, ctx, h, n, 0, 0, 6, 0.97f) && NthWallHit(ray, ctx, h, n, -80, 40, 10, 0.95f) && NthWallHit(ray, ctx, h, n, 80, 40, 10, 0.95f) &&
+           NthWallHit(ray, ctx, h, n, -80, -280, 10, 0.95f) && NthWallHit(ray, ctx, h, n, 80, -280, 10, 0.95f);
+}
+static int NthWallAt(NthRay ray, void *ctx, const float *place, float turn)  // a wall is there and he looks away from it (as strict as whole units and degrees allow, and a little more)
+{
+    const float n[3] = { sinf(turn), 0.0f, cosf(turn) };
+    return NthWallHit(ray, ctx, place, n, 0, 0, 12, 0.96f);
+}
+// the nearest flat wall for him around a point on the floor, at most reach away. 1 = place and turn (radians)
+static int NthWallNear(NthRay ray, void *ctx, const float *foot, float reach, float *place, float *turn)
+{
+    static const float kSide[7] = { 0, 40, -40, 80, -80, 120, -120 };
+    const float q[3] = { foot[0], foot[1] - NTH_WALL_HIGH, foot[2] };
+    float c[24][3];  // how far, its direction x and z
+    int n = 0, k, i;
+    for (k = 0; k < 24; ++k) {
+        const float a = (float)k * 0.2617994f, b[3] = { q[0] + sinf(a) * reach * 1.01f, q[1], q[2] + cosf(a) * reach * 1.01f };
+        float hit[3], m[3], l, d;
+        const int r = ray(ctx, q, b, hit, m);
+        if (r < 0) return 0;
+        if (!r || fabsf(m[1]) > 0.2f || (l = sqrtf(m[0] * m[0] + m[2] * m[2])) < 0.5f) continue;
+        d = ((q[0] - hit[0]) * m[0] + (q[2] - hit[2]) * m[2]) / l;
+        for (i = 0; i < n && (fabsf(c[i][0] - d) > 1.0f || c[i][1] * m[0] + c[i][2] * m[2] < 0.999f * l); ++i) {}  // (the same wall again)
+        if (i == n && d >= 0.0f && d <= reach) c[n][0] = d, c[n][1] = m[0] / l, c[n][2] = m[2] / l, ++n;
+    }
+    for (; n > 0; --n) {
+        for (k = 0, i = 1; i < n; ++i)
+            if (c[i][0] < c[k][0]) k = i;
+        for (i = 0; i < 7; ++i) {
+            const float m[3] = { c[k][1], 0.0f, c[k][2] };
+            const float h[3] = { q[0] - m[0] * c[k][0] + m[2] * kSide[i], q[1], q[2] - m[2] * c[k][0] - m[0] * kSide[i] };
+            const float before[3] = { h[0] + m[0] * NTH_WALL_OUT, h[1], h[2] + m[2] * NTH_WALL_OUT };
+            float hit[3], o[3];
+            if (!NthWallFlat(ray, ctx, h, m) || ray(ctx, q, before, hit, o)) continue;  // (nothing between: not the other side of a thin wall)
+            memcpy(place, h, sizeof h), *turn = atan2f(m[0], m[2]);
+            return 1;
+        }
+        memmove(c[k], c[n - 1], sizeof c[0]);
+    }
+    return 0;
+}
+
 // ---------------------------------------------------------------- refusals
 enum { NTH_OK, NTH_BIG, NTH_ZERO, NTH_LINES, NTH_CUT, NTH_CR, NTH_HEAD, NTH_ID, NTH_BLANK, NTH_WORD, NTH_FORM, NTH_NUMBER, NTH_WORLD,
        NTH_VISIT, NTH_SLOT, NTH_ROOM, NTH_KIND, NTH_ITEMNO, NTH_PLACE, NTH_TURN, NTH_CLOSED, NTH_TWICE, NTH_ORDER, NTH_MANY,
-       NTH_ENDLINE, NTH_COUNT, NTH_SUM, NTH_BEHIND, NTH_SORT, NTH_SPACE, NTH_NEWER, NTH_N };
+       NTH_ENDLINE, NTH_COUNT, NTH_SUM, NTH_BEHIND, NTH_SORT, NTH_SPACE, NTH_NEWER, NTH_KINDROOM, NTH_N };
 static const char *const kNthWhy[NTH_N] = {
     "", "the file is over 64 KB", "there is a zero byte in it", "it has over 512 lines", "the file is cut short",
     "the line ends must be line feeds only", "it does not begin with \"sh4things 1\"", "the second line must be \"id\" and 8 hex digits, not 0",
@@ -105,7 +180,7 @@ static const char *const kNthWhy[NTH_N] = {
     "the end line cannot be read", "the end line names another number of lines",
     "the end line's sum does not fit: the file was changed or is damaged", "there is something behind the end line",
     "this is neither an enemy nor an item", "the text does not fit",
-    "it was made by a newer version of SH4 Refined" };
+    "it was made by a newer version of SH4 Refined", "this kind of enemy cannot be in this room" };
 typedef struct { int why, line; } NthResult;  // why NTH_*; line: of the file (0 = the whole file), NthWrite: the thing's number
 static int NthNo(NthResult *r, int why, int line) { r->why = why, r->line = line; return 0; }
 
@@ -124,6 +199,7 @@ static int NthJudge(int sort, const int *v)
         if (v[i] < -NTH_PLACE_MAX || v[i] > NTH_PLACE_MAX) return NTH_PLACE;
     if (v[9] < 0 || v[9] > 359) return NTH_TURN;
     if (sort == NTH_ENEMY && !NthEnemyRoomOk(v[0], v[1], v[3])) return NTH_CLOSED;
+    if (sort == NTH_ENEMY && !NthKindRoomOk(v[4], v[0], v[1])) return NTH_KINDROOM;
     return NTH_OK;
 }
 static void NthValues(const NthThing *t, int *v)

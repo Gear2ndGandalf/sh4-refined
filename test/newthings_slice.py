@@ -42,7 +42,7 @@ out.append('static unsigned SlResident(void)\n{\n    struct { unsigned resident;
 q, cu, main = src('quicksave.inc'), src('custom.inc'), src('sh4windowmod.c')
 assert 0 < q.index('NtTick()') < q.index('DropTick()')
 assert cu.index('    PlcReload(g_cuStartSync') < cu.index('    NtReload(g_cuStartSync')
-at = [main.index('#include "%s"' % n) for n in ('newthings_fwd.h', 'texpack.inc', 'cheats.inc', 'enemies.inc', 'spawnsite.inc', 'hitpool.inc', 'rzmon.inc', 'drops.inc', 'newthings.inc', 'edplay.inc')]
+at = [main.index('#include "%s"' % n) for n in ('newthings_fwd.h', 'texpack.inc', 'places.inc', 'enemies.inc', 'spawnsite.inc', 'hitpool.inc', 'rzmon.inc', 'drops.inc', 'newthings.inc', 'edplay.inc')]
 assert at == sorted(at), 'the order of the modules'
 os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
 open(os.path.join(HERE, 'out', 'newthings_slice.inc'), 'w', encoding='utf-8', newline='\n').write('// made by newthings_slice.py\n' + ''.join(out))

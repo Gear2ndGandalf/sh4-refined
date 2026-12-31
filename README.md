@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.114.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.115.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,11 +53,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.114.0** finishes the editor inside the game and mends a crash of the original game. New, not yet tested in game.
-- Things are turned with a ring around them; packs get the name you type.
-- The editor opens in Room 302 too.
-- The editor's words can be translated like the rest of the mod.
-- More than five events in one moment no longer end the game (Room 302, after early jumps between worlds).
+**v3.115.0** brings four more kinds of enemies into the editor inside the game. New, not yet tested in game.
+- Wall Man, Wheelchair, Thief Gum Head and Tremer; the Wall Man hangs himself on the nearest wall.
+- Playable Eileen's settings can be reached with the floating menu switched off.
+- The page Custom Content > Cheats is gone; the editor does its work.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

@@ -12,6 +12,7 @@
 #include <math.h>
 static unsigned char g_game[0x1800000];
 static int g_checks, g_fail;
+static int g_ownPlus = 1; static int PrwOwnPlus(void) { return g_ownPlus; }  // v3.115.0 X2: perows.inc: 1 = she can draw a health plus of her own
 #define CHECK(c, ...) do { ++g_checks; if (!(c) && ++g_fail < 40) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 // ---------------------------------------------------------------- the stubs (sh4windowmod.c, gameplay.inc, layout.inc, screenfx.inc ...)
@@ -232,6 +233,13 @@ static void TestTable(void)
     for (i = 0; i < 20; ++i) Frame();
     CHECK(g_logs >= 3 && g_logs <= 4, "%d lines for three states", g_logs);
     CHECK(HudOwns(4) && HudOwns(8) && HudOwns(2), "a new one leaves all four");
+    // v3.115.0 X2: HUD Style Stock: up to her v1.57.0 her own plus stands there, from v1.58.0 on the game's gauge; her table can come after the first line
+    Fresh(0), Pe(HUDP_NEW), g_hudWas = -1, g_ownPlus = 1; Frame();
+    CHECK(strstr(g_last, "health Playable Eileen's (HUD Style Stock"), "v1.57.0: %s", g_last);
+    i = g_logs, g_ownPlus = 0; Frame(), Frame();
+    CHECK(g_logs == i + 1 && strstr(g_last, "Playable Eileen On: health the game's gauge (HUD Style Stock") && strstr(g_last, "player's curse ring SH4 Refined's"), "v1.58.0: %d, %s", g_logs - i, g_last);
+    g_peOn = 0; Frame(); i = g_logs, g_ownPlus = 1; Frame(); CHECK(g_logs == i && strstr(g_last, "health the game's gauge"), "Off: %s", g_last);
+    Fresh(4), Pe(HUDP_NEW), Frame();
     g_yield.knows = 1;
     CHECK(!HudOwns(4) && !HudOwns(2) && HudOwns(1), "knows: only the plus");
     Pe(HUDP_NONE);

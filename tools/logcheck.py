@@ -667,6 +667,10 @@ PRW_ON = re.compile(r"^eileen's settings: Playable Eileen's table \(version (\d+
 PRW_AGAIN = "eileen's settings: shown in SH4 Refined's menus again"
 PRW_OFF = re.compile(r"^eileen's settings: Playable Eileen's own menu shows them(?: \(from v1\.58\.0 on: only her ini\))?: (.+)$")
 PRW_BAD = re.compile(r"^eileen's settings: Playable Eileen's table is not used \((.+), row (\d+)\): her own menu shows them(?: \(from v1\.58\.0 on: only her ini\))?$")
+PRW_NOROW = re.compile(r"^eileen's settings: the pause menu has no row Eileen's Settings \(\[Menu\] Enabled=0\): (.+)$")  # v3.115.0 X2
+# v3.115.0 X2 (hud.inc HudSay): who draws what. Up to v3.114.0 the line said Playable Eileen's health also beside her v1.58.0, which has none of its own
+HUD_WHO = re.compile(r"^hud: (no Playable Eileen|Playable Eileen Off \(Henry\)|an older Playable Eileen On|Playable Eileen On): health (SH4 Refined's|Playable Eileen's|the game's gauge)"
+                     r"(?: \((.+?)\))?, player's curse ring (none|SH4 Refined's|Playable Eileen's), belt colours (SH4 Refined's|Playable Eileen's), examine icon (SH4 Refined's|Playable Eileen's)$")
 # v3.98.0 JOIN: her reaching hand (earm.inc, bit 16) and her movement (emove.inc, bit 32) in Room 302
 EH_OURS = re.compile(r"^(?:eileen|henry)'s hand: SH4 Refined's \((.+?)\): 004F7452, 004F745B, 004F72D0, 004FFF21$")
 EH_DOOR = re.compile(r"^(?:eileen|henry)'s hand: door (\d+) pressed: (it waits for (?:her|his) hand|it does not open now: the game answers at once|no wait)$")
@@ -1856,7 +1860,8 @@ class Session:
         self.r3_anom = 0          # v3.50 R302: its ANOMALY lines
         self.r3_pehead = None     # v3.61 R3361: (ts, FirstPersonBody, HideHead) Playable Eileen's switches as last read
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
-        self.prw = {'on': None, 'back': [], 'again': 0, 'bad': None, 'fault': None}  # v3.97.0 ROWS: Playable Eileen's settings in our menus
+        self.prw = {'on': None, 'back': [], 'again': 0, 'bad': None, 'fault': None, 'norow': None}  # v3.97.0 ROWS: Playable Eileen's settings in our menus  # v3.115.0 X2: + norow
+        self.hud_who = []         # v3.115.0 X2: (ts, who is there, health, why, ring, belt, icon), one a change
         self.j9, self.j9_shade, self.j9_wall = Counter(), Counter(), Counter()  # v3.99.0 JOIN
         self.j9_bend = self.j9_nobend = self.j9_day = None
         self.j9_wrong = []
@@ -6966,6 +6971,10 @@ class Session:
         if m:
             p['bad'] = (ts, m.group(1), int(m.group(2)))
             return True
+        m = PRW_NOROW.match(msg)  # v3.115.0 X2
+        if m:
+            p['norow'] = (ts, m.group(1))
+            return True
         return False
 
     def parse_j9(self, ts, msg):
@@ -7102,7 +7111,7 @@ class Session:
     def prw_line(self):
         """v3.97.0 ROWS: one line about her settings in our menus (None without any of its lines)."""
         p = self.prw
-        if not (p['on'] or p['back'] or p['bad'] or p['fault']):
+        if not (p['on'] or p['back'] or p['bad'] or p['fault'] or p['norow']):
             return None
         line = "  eileen's settings: "
         if p['bad']:
@@ -7115,8 +7124,22 @@ class Session:
             line += '; given back %d time(s): %s' % (len(p['back']), ', '.join('%s [%s]' % (w, t) for t, w in p['back'][:3]))
         if p['again']:
             line += '; shown again %d time(s)' % p['again']
+        if p['norow']:  # v3.115.0 X2
+            line += '; no row in the pause menu with the floating menu off: %s [%s]' % (p['norow'][1], p['norow'][0])
         if p['fault']:
             line += '; FAIL: ' + p['fault']
+        return line
+
+    def hud_who_line(self):
+        """v3.115.0 X2: who drew the health and the curse ring last (None without a line)."""
+        if not self.hud_who:
+            return None
+        ts, who, health, why, ring, belt, icon = self.hud_who[-1]
+        line = "  hud pieces: %s: health %s%s, curse ring %s, belt %s, examine icon %s (%d change(s), last %s)" % (
+            who, health, ' (%s)' % why if why else '', ring, belt, icon, len(self.hud_who), ts)
+        on = self.prw['on']
+        if health == "Playable Eileen's" and on and on[2] <= 46:
+            line += "; her table has %d rows: from v1.58.0 on she has no health of her own, it was the game's gauge" % on[2]
         return line
 
     def eb_line(self):
@@ -8463,6 +8486,10 @@ class Session:
             return
         if msg.startswith(("eileen's hand: ", "henry's hand: ", "eileen's movement: ")) and self.parse_eh(ts, msg):  # v3.98.0 JOIN
             return
+        m = HUD_WHO.match(msg) if msg.startswith('hud: ') else None  # v3.115.0 X2
+        if m:
+            self.hud_who.append((ts,) + m.groups())
+            return
         if msg.startswith("eileen's settings: ") and self.parse_prw(ts, msg):  # v3.97.0 ROWS
             return
         if msg.startswith(('room 302', 'settings: [Room302] ')):  # v3.50 R302
@@ -9168,6 +9195,9 @@ class Session:
         if line:
             out.append(line)
         line = self.prw_line()  # v3.97.0 ROWS: her settings in our menus
+        if line:
+            say(line)
+        line = self.hud_who_line()  # v3.115.0 X2
         if line:
             say(line)
         line = self.frg_line()  # v3.56 FR356: the rate guard and the final room's sites

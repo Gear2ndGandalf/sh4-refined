@@ -15,7 +15,21 @@
 #define NT_TTYPE ((volatile short *)0x10A0E7C)
 #define NT_OBJS (*(const BYTE *const volatile *)0x13D8200)        // the event objects: +4 task, +0x0C next, +0x22 item, +0x24 its bit
 #define NT_LOADING() (*(volatile int *)0xFD5A74 != 0 || g_qsLoading)
+#define NT_CHAIRSGONE() ((*(volatile const BYTE *)0x13D8143 & 0x40) != 0)  // v3.115.0 X3: story flag 0x51E: from then on world 7 has no Wheelchairs (0x4CC430)
 #define NT_GAME() (g_exe == (HMODULE)0x400000)
+// v3.115.0 X3: the stain a Wall Man draws on his wall is in this room (as EnmJfHere: the game's own getter, reads only). His draw reads it without
+// a look, and a room without it is a crash (0x4C5570). Other bytes there than the game's own, or a fault: no Wall Man
+static int NtWallPic(void)
+{
+    static const Site kPic[] = {
+        { 0x4C53D0, { 0x83, 0xEC, 0x08, 0x53, 0x57, 0x8D, 0x5C, 0x24, 0x08, 0x8D, 0x7C, 0x24, 0x0C, 0xE8, 0x7E, 0xFF, 0xFF, 0xFF }, 18 },
+        { 0x4C5500, { 0x8B, 0x44, 0x24, 0x04, 0x50, 0xE8, 0xC6, 0xE1, 0x0A, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0x01, 0xC3 }, 18 } };
+    __try {
+        return SiteOk(&kPic[0]) && SiteOk(&kPic[1]) && ((void *(__cdecl *)(void))0x4C53D0)() != NULL;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
 static int NtHitFree(void)  // the free hit shapes now (g_enmHitFree is not known at a room load: hitpool.inc counts at the ticks)
 {
     return g_hpTickOff ? -1 : HpCountFree(*(const BYTE *const *)(ULONG_PTR)HP_STOCK_HEAD, HP_STOCK_BASE, HP_STOCK_N, (size_t)(ULONG_PTR)g_hpBlk, g_hpExtra);
@@ -241,16 +255,23 @@ static int NtFloorNear(const float *p, float *y)  // under it, or a little over 
 {
     return NwFloor(NULL, p[0], p[1] - 60.0f, p[1] + 400.0f, p[2], y) || NwFloor(NULL, p[0], p[1] - 200.0f, p[1] - 60.0f, p[2], y);
 }
+static float NtTurn(int deg) { return (float)(deg > 180 ? deg - 360 : deg) * 0.01745329252f; }
 static const char *NtPlaceWhy(const NthThing *t)  // NULL = it may stand there
 {
     float p[3], pp[3], y;
+    const int wall = t->sort == NTH_ENEMY && NthWallKind(t->type);  // v3.115.0 X3
     p[0] = (float)t->x, p[1] = (float)t->y, p[2] = (float)t->z;
     if (!g_gtWorldOk || !NwHasTree2()) return "the room's walls and floor cannot be asked";
+    if (wall) {  // his place is on the wall: the floor before it counts
+        const float a = NtTurn(t->turn);
+        if (!NthWallAt(NwRay, NULL, p, a)) return "there is no wall right behind it";
+        p[0] += sinf(a) * NTH_WALL_OUT, p[1] += NTH_WALL_HIGH, p[2] += cosf(a) * NTH_WALL_OUT;
+    }
     if (!NtFloorNear(p, &y)) return "there is no floor at its place";
     if (t->sort == NTH_ITEM) return NwSolid(NULL, p[0], y - 8.0f, p[2]) == 1 ? "its place is inside a wall" : NULL;
     if (!SsFnsOk()) return "the room's walls and floor cannot be asked";
     p[1] = y;
-    switch (SsMonTest(NULL, p)) {  // (a tight corner or somebody who stands there: the game's own places are like that too)
+    if (!wall) switch (SsMonTest(NULL, p)) {  // (a tight corner or somebody who stands there: the game's own places are like that too)
     case SSW_WALL: return "its place is inside a wall";
     case SSW_FLOOR: return "there is no floor at its place";
     }
@@ -290,13 +311,14 @@ static const char *NtJudge(const NtOne *o, int mgr, int boss)  // NULL = make it
     if (t->type == 7 && !RmGumGuard()) return "Gum Heads need the crash guard, which is not in";
     if (o->why[0]) return o->why;  // (its files: NtBeforeC)
     if (!EnmLoadedHere(t->type, t->look)) return "its files are not in this room";
+    if (t->type == 5 && !NtWallPic()) return "the picture for its wall is not in this room";  // v3.115.0 X3
+    if (t->type == 6 && t->world == 7 && NT_CHAIRSGONE()) return "the story has taken the Wheelchairs away";
     if (ENM_FIND(o->id)) return "it stands there already";
     {
         const char *const s = NtSpaceWhy(t->type);
         return s ? s : NtPlaceWhy(t);
     }
 }
-static float NtTurn(int deg) { return (float)(deg > 180 ? deg - 360 : deg) * 0.01745329252f; }
 static void NtCmd1(int tag, DWORD a) { EnmCmd(tag, &a); }
 static void NtDescribe(const NthThing *t, BYTE *d)  // the commands a room script would have for it; the game's descriptor is as before then, also after a fault
 {
@@ -429,7 +451,8 @@ static const char *NtWhy(int sort, int world, int room, int slot)
 // killed: as the game's own EnemyIsDead 0x45BB90 has it (but for a hidden one): down for good (0x0B), or lying with no health left (10). A Gum
 // Head (7), a Twin Victim (8) and a dog (10) with no health left die whatever they do just then (none of them gets health back from 0, and the
 // game counts them as killed when the room is left): it takes them a second, and a Quick Save in that second must hold the bit. A Hummer (3) gets
-// health back while it flies, a Whitestool (2) never loses any: these two only by their state
+// health back while it flies, a Whitestool (2) never loses any: these two only by their state. v3.115.0 X3: and a Wall Man (5), a Wheelchair (6),
+// a Tremer (9): the first two get health back too, and all three are in the state 0x0B as soon as they are down for good
 static int NtKilled(const BYTE *w)
 {
     const int type = *(const int *)(w + 0x20), cls = *(const int *)(w + 0x3C);

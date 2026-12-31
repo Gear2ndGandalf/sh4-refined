@@ -749,6 +749,52 @@ static int Add(int stage, int room, int sort, int what, int *slot)
     const float at[3] = { 100, -1250, 3480 };
     return EdnAdd(&L, stage, room, sort, what, at, 0, NULL, NULL, slot);
 }
+// v3.115.0 X3: the kinds that ask for more: a wall, a room
+static int g_noWall, g_wallAsks;
+static float g_wallFoot[3];
+static int OneWall(const float *foot, float *place, float *turn)
+{
+    ++g_wallAsks, memcpy(g_wallFoot, foot, 12);
+    if (g_noWall) return 0;
+    place[0] = 500.4f, place[1] = foot[1] - 200.0f, place[2] = foot[2] + 10.0f, *turn = -1.5707963f;
+    return 1;
+}
+static void TestWallKind(void)
+{
+    static EdThing w[8];
+    static NthList one;
+    EdpRow r[16];
+    NthThing a, b;
+    int n, k, slot, steps;
+#define KIND(st, rm, dir) CHECK(!EdpStep(&L, Rd, NULL, st, rm, 0, &w[0], 0, EDP_ID_KIND, dir, 0), "a kind")
+    EdcReset(&L), EdcMap(&L, Rd, NULL);
+    Add(2, 6, NTH_ENEMY, EDN_WHAT_OF(3, 0), &slot), EdListNew(one.t, EdnRoom(&L, 2, 6, one.t, NTH_MAX), 2, 6, 0, ED_OK, w, 8);
+    g_edpWall = NULL; KIND(2, 6, 1); CHECK(Got(2, 6, NTH_ENEMY, 1).type == 7 && g_edpNoWall, "nobody to find a wall: passed over");
+    KIND(2, 6, -1); CHECK(Got(2, 6, NTH_ENEMY, 1).type == 3 && g_edpNoWall, "and back");
+    g_edpWall = OneWall, g_noWall = 1, g_wallAsks = 0; KIND(2, 6, 1); CHECK(Got(2, 6, NTH_ENEMY, 1).type == 7 && g_edpNoWall && g_wallAsks == 1, "no wall");
+    KIND(2, 6, -1); g_noWall = 0, a = Got(2, 6, NTH_ENEMY, 1), steps = L.nSteps; KIND(2, 6, 1); b = Got(2, 6, NTH_ENEMY, 1);
+    CHECK(b.type == 5 && !b.look && b.x == 500 && b.y == a.y - 200 && b.z == a.z + 10 && b.turn == 270 && !g_edpNoWall && L.nSteps == steps + 1, "on the wall: %d %d %d, %d", b.x, b.y, b.z, b.turn);
+    CHECK(g_wallFoot[0] == (float)a.x && g_wallFoot[1] == (float)a.y && g_wallFoot[2] == (float)a.z, "asked from where it stood");
+    n = EdpRows(&L, Rd, NULL, 2, 6, 0, &w[0], 0, r, 16);
+    for (k = 0; k < n; ++k) CHECK(r[k].id != EDP_ID_TURN, "no row to turn him");
+    CHECK(n == 4 && !EdpStep(&L, Rd, NULL, 2, 6, 0, &w[0], 0, EDP_ID_TURN, 1, 0) && Got(2, 6, NTH_ENEMY, 1).turn == 270, "and no turn");
+    KIND(2, 6, 1); b = Got(2, 6, NTH_ENEMY, 1);
+    CHECK(b.type == 7 && !b.look && b.x == 410 && b.y == a.y && b.z == a.z + 10 && b.turn == 270, "the next one stands before the wall: %d %d %d", b.x, b.y, b.z);
+    CHECK(EdcUndo(&L) && Got(2, 6, NTH_ENEMY, 1).type == 5 && EdcUndo(&L), "two steps"); b = Got(2, 6, NTH_ENEMY, 1);
+    CHECK(!NthCompare(&a, &b) && b.type == 3 && b.x == a.x && b.y == a.y && b.turn == a.turn, "each is one step back");
+    {                                          // a hold is one step, place and turn
+        const float p[3] = { 1, 2, 3 }, q[3] = { 4, 5, 6 };
+        steps = L.nSteps, k = L.at;
+        CHECK(!EdnStand(&L, 2, 6, NTH_ENEMY, 1, -1, p, 1.0f, 0) && !EdnStand(&L, 2, 6, NTH_ENEMY, 1, -1, q, 2.0f, 1) && L.at == k + 1, "one step");
+        b = Got(2, 6, NTH_ENEMY, 1); CHECK(b.x == 4 && b.z == 6 && b.turn == 115 && b.type == 3, "the last of it, turn %d", b.turn);
+        CHECK(EdnStand(&L, 2, 6, NTH_ENEMY, 2, -1, p, 0, 0) == EDC_OF_EDN(EDN_GONE) && EdnStand(&L, 2, 6, NTH_ENEMY, 1, EDN_WHAT_OF(6, 1), p, 0, 0) == EDC_OF_EDN(EDN_KIND), "refused");
+    }
+    CHECK(EdnKind(&L, 2, 6, NTH_ENEMY, 1, EDN_WHAT_OF(6, 0)) == EDC_OF_EDN(EDN_KINDROOM) && !strcmp(kEdcWhy[EDC_OF_EDN(EDN_KINDROOM)], "This kind of enemy cannot be in this room"), "no Wheelchair here");
+    EdcReset(&L), g_edpWall = NULL;
+    CHECK(!Add(5, 17, NTH_ENEMY, EDN_WHAT_OF(3, 0), &slot), "room 5:17"); EdListNew(one.t, EdnRoom(&L, 5, 17, one.t, NTH_MAX), 5, 17, 0, ED_OK, w, 8);
+    KIND(5, 17, 1); CHECK(Got(5, 17, NTH_ENEMY, 1).type == 6 && !Got(5, 17, NTH_ENEMY, 1).look, "a Wheelchair");
+#undef KIND
+}
 static int Closed(int *stage)  // a room that takes no new enemies
 {
     int w, r;
@@ -999,8 +1045,12 @@ static void New(void)
     CHECK(Got(2, 6, NTH_ENEMY, 1).type == 10 && Got(2, 6, NTH_ENEMY, 1).look == 1, "and back");
     STEP(0, EDP_ID_KIND, 0, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "Enter goes on");
-    for (i = 0; i < 7; ++i) STEP(0, EDP_ID_KIND, 1, 0);
-    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "seven kinds");
+    for (i = 0; i < 9; ++i) STEP(0, EDP_ID_KIND, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "nine kinds: no Wheelchair in this room, no wall for a Wall Man");
+    TestWallKind();
+    EdcReset(&L);
+    Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot);
+    STEP(0, EDP_ID_KIND, 1, 0); STEP(0, EDP_ID_KIND, 1, 0);
     STEP(0, EDP_ID_VISIT, 1, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 1, "first");
     STEP(0, EDP_ID_VISIT, 0, 0);

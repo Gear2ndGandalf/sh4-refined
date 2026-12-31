@@ -67,7 +67,7 @@ static int EmOverlay(DWORD cb) { M(0x107BF54) = 1, M(0x107BF58) = 1, M(0x107BF5C
 // the shared look's real pure half (hudstyle.inc's device part is counted), the real HUD settings' rules, the real plus of the HUD page's sample
 #include "../src/hudstyle_sim.h"
 static int g_hstEnable = 1, g_hstOff;
-static void HstWant(int user, int on, int style) { (void)user, (void)on, (void)style; }
+static int g_wants; static void HstWant(int user, int on, int style) { (void)user, (void)on, (void)style; ++g_wants; }  // v3.115.0 X2: counted
 static int g_cells, g_baked, g_vis;  // v3.90 HUD: the sheet is there, whose it still is (0 = the style asked for), the filter's look
 static int HstCells(void *dev, HstPick *p) { (void)dev; if (g_baked) p->style = g_baked; return g_cells; }
 static HstFont g_fontNow; static const HstFont *HstFontNow(void) { return &g_fontNow; }
@@ -144,7 +144,7 @@ static float VGet(int a) { return g_val[a]; } static void VSet(int a, float v, i
 static const MfRow kR[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 300, 10, 50, 100, "%", VGet, VSet, NULL, 0 }, { "Bar", "h", 0, MF_BAR, 0, 0, 1, 100, 1, 10, 0, NULL, VGet, VSet, NULL, 1 },
                              { "Go", "h", 0, MF_ACTION, 1, MFR_QUEUED, 0, 0, 0, 0, -1, NULL, NULL, NULL, NULL, 2 }, { "Switch", "h", 0, MF_SWITCH, 0, 0, 0, 1, 1, 1, 0, NULL, VGet, VSet, NULL, 3 } };
 static int g_pvRows; static const MfRow *PvRow(int i);  // v3.88 P
-static void (*g_extraTick)(void); static int g_prwTicks, g_rowsMoved; static void PrwTick(void) { ++g_prwTicks; } static int MfRowsMoved(int p) { (void)p; return g_rowsMoved; } static void MfRowsFresh(void) {} static const char *MfRowNote(const MfRow *r) { (void)r; return NULL; }  // v3.97.0 ROWS
+static void (*g_extraTick)(void); static int g_prwTicks, g_rowsMoved; static int g_prwOn; static int PrwOn(void) { return g_prwOn; } static void PrwTick(void) { ++g_prwTicks; } static int MfRowsMoved(int p) { (void)p; return g_rowsMoved; } static void MfRowsFresh(void) {} static const char *MfRowNote(const MfRow *r) { (void)r; return NULL; }  // v3.97.0 ROWS
 static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { if (g_pvRows) return PvRow(i); (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
 static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return g_pvRows == 3 ? 8 : g_pvRows == 1 ? 5 /* menupv_host.h PR_N */ : 4; } static void MfPageBuild(int p) { (void)p; } static int g_preReads; static void MrPresetRead(void) { ++g_preReads; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
 static int g_lastN, g_peakN, g_lostN;
@@ -258,6 +258,7 @@ static void Keep(void) { memcpy(g_was, (void *)0x62BC00, sizeof g_was), memcpy(g
 static void Gone(int phase) { G_Reset(), M(0xFD5C20) = phase, M(0x12E3E2C) = 0, G_Sound(-1); }
 static int Kept(void) { return !memcmp(g_was, (void *)0x62BC00, sizeof g_was) && !memcmp(g_wasDrop, (void *)0x55A160, sizeof g_wasDrop); }
 #endif
+static void F8(int ticks); static void HersHost(void);  // v3.115.0 X2
 static void F8(int ticks) { g_keyVk[VK_F8] = 1, Tick(ticks), g_keyVk[VK_F8] = 0, Tick(1); }
 static void PvHost(void);  // v3.88 P
 // v3.90 HUD (the user, 2026-12-25): the window is Flat whatever HUD Style says; only the sample wears the HUD's style. One frame of the HUD page,
@@ -407,6 +408,52 @@ static void StickHost(void)  // v3.102.0 STICK: the right stick moves the window
       for (i = 0; i < 4; ++i) { g_iniX = k[i].x, g_iniY = k[i].y, MfInstall(); T(fabsf(g_mhUi.px - k[i].px) < 1e-4f && fabsf(g_mhUi.py - k[i].py) < 1e-4f); }
       g_iniX = g_iniY = NULL, MfInstall(); }
 }
+static void HersHost(void)  // v3.115.0 X2: [Menu] Enabled=0 with Playable Eileen's table: the pause's row opens one page; nothing else of the menu runs
+{
+    static const int kKey[2] = { 0x10, 0x12 }, kBtn[2] = { 4, 5 };
+    const int mc = g_mcTicks, mca = g_mcaTicks, pre = g_preReads; int i, k, l, w; MfGeo g;
+#define HERS() (Fresh(), g_mhUi.page = MFP_EILEEN)
+#define STILL() (g_mcTicks == mc && g_mcaTicks == mca && g_preReads == pre)
+    g_extraTick = NULL, g_mhHers = 1, g_mfOne = MFP_EILEEN, g_mhVk = 0, g_mhPadHold = 0, g_prwOn = 0;
+    HERS(); T(!strcmp(MfRowsReach(), "the pause menu has no Extra Menu")); g_extraTick = (void (*)(void))TxDc; T(!MfRowsReach()); g_hstOff = 1; T(MfRowsReach() != NULL); g_hstOff = 0;
+    g_mhKeys.dead = 123, w = g_wants; F8(5), Pad(8, 1), Tick(60), Pad(8, 0), Tick(5); MfSay("x"); T(g_mhKeys.dead == 123); T(!MfOpen() && !MfPauseRow() && !g_mhSayT && g_wants == w && STILL());
+    g_prwOn = 1; T(MfPauseRow() && MfPauseReady()); F8(40), Pad(8, 1), Tick(60), Pad(8, 0), Tick(5); MfSay("x"); T(!MfOpen() && !g_mhSayT && g_wants > w && STILL() && Play());
+    for (l = 0; l < 2; ++l) for (i = 0; i < 3; ++i) {      // inside the pause, or after it closed; closed by Esc, B, the cross
+        HERS(); M(0x107BF54) = 2, M(0x107BF58) = 2, M(0xFD5C20) = 2, M(0x12E3E2C) = 2, G_Sound(0), *(BYTE *)0x1079C30 = 0;
+        g_bridge = l; T(MfFromPause() == l); if (!l) G_Leave(), --g_leaves;
+        Tick(12); T(Up() && MfFocusPage() == MFP_EILEEN && g_draws > 0);
+        for (k = 0; k < 2; ++k) { Key(kKey[k], 1), Tick(3), Key(kKey[k], 0), Tick(3); T(Up() && MfFocusPage() == MFP_EILEEN); Pad(kBtn[k], 1), Tick(3), Pad(kBtn[k], 0), Tick(3); T(Up() && MfFocusPage() == MFP_EILEEN); }
+        MhGeo(&g); T(g.rail.w == 0.0f && g.win.x >= 0.0f);
+        for (k = 0; k < 26; ++k) { g_mxNow = g.win.x + (k & 1 ? 30.0f : 6.0f) * g.u, g_myNow = g.win.y + g.head.h + 4.0f * g.u + (g.win.h - g.head.h - 8.0f * g.u) * k / 26.0f; if (k & 1 && g_myNow >= g.rows.y && g_myNow < g.foot.y) continue; g_mlNow = 1, Tick(2), g_mlNow = 0, Tick(2); T(Up() && MfFocusPage() == MFP_EILEEN && g_mhUi.rail < 0); }
+        T(STILL());
+        {   // the picture: no strip, no icons, no cap for another page; with all pages the same rows have them (so the numbers below are theirs)
+            static HstBatch b; static HstVtx vtx[MF_VTX]; HstLook look; HstPick pick; MfView v; int q, strip, nv[2], nc[2]; float wd[2];
+            memset(&pick, 0, sizeof pick), pick.style = HSS_FLAT, pick.opacity = 1.0f, pick.bright = 100, HstLookMake(&look, &pick, 0, 1.0f);
+            memset(&v, 0, sizeof v), v.g = &g, v.p = &g_mhPage, v.ui = &g_mhUi, v.an = &g_mhAn; MhCaps(&v);
+            for (q = 0; q < 2; ++q) {
+                g_mfOne = q ? -1 : MFP_EILEEN; MhGeo(&g);
+                HstBegin(&b, vtx, MF_VTX, FxW(), FxH()); MfPaint(&b, &look, HstFontNow(), &v); nv[q] = b.n;
+                HstBegin(&b, vtx, MF_VTX, FxW(), FxH()); wd[q] = MfPaintCaps(&b, &look, HstFontNow(), &v, 100, 100, 9999) / g.u, nc[q] = b.n;
+            }
+            // what the strip is made of, drawn by itself: its panel, the chosen page's panel, the icons
+            HstBegin(&b, vtx, MF_VTX, FxW(), FxH()); HstPanel(&b, &look, HSP_RAIL, g.win.x + 2.0f * g.u, g.win.y + 2.0f * g.u, g.win.x + MF_RAIL * g.u, g.win.y + g.win.h - 2.0f * g.u, 0.0f);
+            for (q = 0; q < MF_PAGES; ++q) {
+                const float pitch = MfTabPitch(&g), cy = g.rail.y + (12.0f + pitch * ((float)q + 0.5f)) * g.u, half = 0.5f * (pitch - 3.0f < 42.0f ? pitch - 3.0f : 42.0f) * g.u;
+                if (q == MFP_EILEEN) HstPanel(&b, &look, HSP_ROW, g.win.x + 7.0f * g.u, cy - half, g.win.x + 53.0f * g.u, cy + half, 1.0f);
+                MfRailIcon(&b, &look, HstFontNow(), q, g.win.x + 30.0f * g.u, cy, g.u, look.text);
+            }
+            strip = b.n;
+            g_mfOne = MFP_EILEEN; MhGeo(&g);
+            if (!l && !i) printf("the window alone: %d vertices, with the strip %d (strip %d, caps %d); its caps %.0f and %.0f units\n", nv[0], nv[1], strip, nc[1] - nc[0], wd[0], wd[1]);
+            T(nv[1] - nv[0] == strip + nc[1] - nc[0] && nc[1] > nc[0] && wd[0] + 20.0f < wd[1]);
+        }
+        if (i == 0) Key(1, 1); else if (i == 1) Pad(1, 1); else g_mxNow = g.cross.x + 8, g_myNow = g.cross.y + 8, Tick(2), g_mlNow = 1;
+        Tick(3); T(!MfOpen()); Key(1, 0), Pad(1, 0), g_mlNow = 0, g_mxNow = g_myNow = 5; Tick(12); T(Play() && STILL());
+    }
+    HERS(); M(0x107BF54) = 2, M(0x107BF58) = 2, M(0xFD5C20) = 2, g_bridge = 0; T(!MfFromPause()); G_Leave(), --g_leaves; M(0xECB1B4) = 1; Tick(8); T(!MfOpen() && !strcmp(g_mhSay, "Not during a scene") && g_mhSayT); M(0xECB1B4) = 0;  // its own answer is said
+    HERS(); g_bridge = 1, M(0x107BF54) = 2, M(0x107BF58) = 2, M(0xFD5C20) = 2, M(0x12E3E2C) = 2, G_Sound(0), *(BYTE *)0x1079C30 = 0; T(MfFromPause()); Tick(12); T(Up()); g_prwOn = 0; Tick(8); T(Play() && !MfPauseRow() && STILL());  // she went away under it
+    Fresh(), g_mhHers = 0, g_mfOne = -1, g_mhVk = VK_F8, g_mhPadHold = 1, g_extraTick = NULL;
+}
 int main(void)
 {
     DWORD o; int i, k, l;
@@ -417,7 +464,13 @@ int main(void)
       *(void **)0x6E8EA4 = g_in, M(0x107A1A0 + 4 * 0x11) = 1, M(0x107A1A0 + 4) = 2, M(0x107A1A0 + 8) = 4;
       // the install: off, a wrong byte, no hook, a key in use, good
       for (i = 0; i < 7; ++i) memcpy((void *)(ULONG_PTR)s[i].va, s[i].b, s[i].c);
-      g_enabled = 0, MfInstall(); T(!g_mhOn && !MfPauseRow()); F8(3); T(!MfOpen() && !g_mcTicks); g_enabled = 1;
+      // v3.115.0 X2: off = no key, no row, no tick, no anomaly line; a wrong byte is only a reason (perows.inc says it, and only beside Playable Eileen)
+      T(!MfHersOnly() && g_mfOne == -1); g_enabled = 0;
+      for (i = 0; i < 7; ++i) { *(BYTE *)(ULONG_PTR)s[i].va ^= 1, MfInstall(); T(!g_mhOn && !MfPauseRow() && !g_anom && !strcmp(MfRowsReach(), "the game's overlay code is not the stock one")); g_prwOn = 1, Tick(3), g_prwOn = 0; T(!g_mcTicks && !g_wants); *(BYTE *)(ULONG_PTR)s[i].va ^= 1; }
+      g_qsTickOn = 0, MfInstall(); T(!g_mhOn && !g_anom); g_qsTickOn = 1;
+      MfInstall(); T(g_mhOn && MfHersOnly() && !MfPauseRow() && !MfKeyVk() && !g_mhPadHold && !g_anom && g_mfOne == MFP_EILEEN && g_mhUi.page == MFP_EILEEN && !strcmp(g_lastLog, "floating menu: off ([Menu] Enabled=0)"));
+      F8(3); Pad(8, 1), Tick(60), Pad(8, 0), Tick(3); T(!MfOpen() && !g_mcTicks && !g_mcaTicks && !g_wants);
+      g_enabled = 1, g_mhHers = 0, g_mhHersNo = NULL, g_mfOne = -1, g_mhUi.page = 0, g_mhOn = 0;
       for (i = 0; i < 7; ++i) { *(BYTE *)(ULONG_PTR)s[i].va ^= 1, k = g_anom, MfInstall(); T(!g_mhOn && g_anom == k + 1); *(BYTE *)(ULONG_PTR)s[i].va ^= 1; }
       g_omReady = 0, MfInstall(); T(!g_mhOn); g_omReady = 1, g_skVk = VK_F8, MfInstall(); T(g_mhOn && !MfKeyVk()); g_skVk = 0, g_mhOn = 0, MfInstall(); T(g_mhOn && MfKeyVk() == VK_F8); }
     memcpy((void *)0x573370, "\xE9\xAB\x61\xFF\xFF", 5), memcpy((void *)0x569520, "\xB8\x01\x00\x00\x00\xC3", 6);  // v3.88 MERGE: the read queue is empty
@@ -547,6 +600,7 @@ int main(void)
     g_mfLiveFault = 0, g_photoOnly = 0;
     T(g_seamAsk > 30 && g_seamPhoto > 100 && g_seamLive > 200);
 #endif
+    HersHost();                                // v3.115.0 X2
     T(g_preReads > 0);  // v3.107.0 MENU: opening the menu reads the own presets
     printf("menu_host_test: %d checks, %d bad\n", n, bad);
     return bad != 0;

@@ -4,6 +4,16 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.115.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **Four more kinds of enemies in the editor:** Wall Man, Wheelchair, Thief Gum Head and Tremer (editor in the game: N, New enemy, then the row Kind). There are eleven kinds now.
+- **The Wall Man hangs on a wall.** Move him and he goes to the nearest flat, free wall and looks into the room; where there is none close by he turns red, and let go he is back at his old place.
+- **The Wheelchair rolls only where the game has a way for it:** room 5:17 (Building World) and room 7:32 (Hospital World). The Tremer cannot be in room 2:3, the Wall Man not in room 8:10. The row Kind leaves out what a room does not take.
+- **The Thief Gum Head steals as the game's own does:** one thing at a time, never a key item, never the weapon in your hand. Kill it and the thing lies there; what it still has when you enter Room 302 comes back the game's way.
+- They take damage, die, drop things and stay gone like the other new enemies. A pack with one of the new kinds needs v3.115.0: an older SH4 Refined leaves out all new enemies and pickups of such a pack and says so in its log.
+- **Playable Eileen's settings without the floating menu.** With `[Menu] Enabled=0` the pause menu's Extra Menu has a row "Eileen's Settings" now: one page with all her settings and nothing else. Her rows in Options > Gameplay > Player and Play As on the title menu are there then too.
+- **The page Custom Content > Cheats is gone,** as v3.114.0 announced. The editor in the game does its work (floating menu, Travel, Editor). A `cheats.ini` in a pack or in `custom\cheats` is not read any more and does no harm; the log names it once.
+- Repaired: with `[Menu] Enabled=0` a kept Invisible Body (Keep Cheats) still worked. No cheat is loaded then any more.
+
 ## v3.114.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Turn things with a ring (editor in the game).** What you chose has a ring around it, with an arrow that shows where it looks. Drag the ring and the thing turns; hold Ctrl for steps of 15 degrees; Esc or the right mouse button puts it back. R and T still turn it.
 - **Your packs get the name you type.** The first "Save as a pack" asks for a name, "My Edit 1" and so on is there already; Enter keeps it. "Save under another name" makes a second pack. If you have a pack of that name, you can add your changes to it. With a controller the proposed name is taken; another one needs a keyboard.

@@ -404,7 +404,7 @@ static void McbLoad(void)
 {
     char b[32], *end;
     int i;
-    if (g_iniFallback || GetPrivateProfileIntA("Menu", "KeepCheats", 0, g_iniPath) != 1) return;
+    if (g_iniFallback || GetPrivateProfileIntA("Menu", "KeepCheats", 0, g_iniPath) != 1 || !GetPrivateProfileIntA("Menu", "Enabled", 1, g_iniPath)) return;  // v3.115.0 X2
     for (i = 0; i < MCB_N; ++i) {
         const McbSpec *s = &kMcbSpec[i];
         double v;
