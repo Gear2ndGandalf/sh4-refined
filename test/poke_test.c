@@ -777,6 +777,53 @@ static void TestRemake(void)
     }
 }
 
+static void TestPaint(void)  // v3.118.0 PAINT: game_view.ini, the room's file name, studio.ini
+{
+    static char out[TPK_VIEW_HEAD + 8 * TPK_VIEW_LINE];
+    TpKey k[5] = { 0xF000000000000001ull, 0x28ae5b01237f3457ull, 0x28ae5b01237f3457ull, 0x0000000000000abcull, 0x28ae5b01237f3457ull };
+    char b[32], big[1200];
+    TpkView v, w;
+    int n;
+    memset(&v, 0, sizeof v);
+    v.seq = 1798700000123ull, v.game = "C:\\Games\\Silent Hill 4", v.bank = "rl00a", v.stage = 1, v.room = 1, v.half = 0, v.variant = 26, v.hasHit = 1;
+    v.eye[0] = 1.5f, v.eye[1] = -900.25f, v.eye[2] = 3000, v.dir[2] = 1, v.hit[0] = 1.5f, v.hit[1] = -900.25f, v.hit[2] = 4000, v.yaw = 0, v.pitch = 0.25f, v.fov = 0.8f, v.aspect = 16.0f / 9;
+    n = TpkViewText(out, sizeof out, &v, k, 5);
+    CHECK(n == (int)strlen(out) && n < TPK_VIEW_HEAD + 5 * TPK_VIEW_LINE);
+    CHECK(!strcmp(out, "[View]\r\nprotocol=1\r\nseq=1798700000123\r\ngame=C:\\Games\\Silent Hill 4\r\nbank=rl00a\r\nstage=1\r\nroom=1\r\nhalf=0\r\nvariant=26\r\n"
+                       "eye=1.500,-900.250,3000.000\r\ndir=0.000000,0.000000,1.000000\r\nyaw=0.000000\r\npitch=0.250000\r\nfov=0.800000\r\naspect=1.777778\r\nhit=1.500,-900.250,4000.000\r\n"
+                       "key=\r\nu=\r\nv=\r\n\r\n[Loaded]\r\n0000000000000abc=1\r\n28ae5b01237f3457=1\r\nf000000000000001=1\r\n"));
+    w = v, w.hasHit = 0, w.hit[0] = (float)sqrt(-1.0), w.bank = "";
+    CHECK(TpkViewText(out, sizeof out, &w, k, 0) > 0 && strstr(out, "hit=\r\n") && strstr(out, "bank=\r\n") && strstr(out, "[Loaded]\r\n") + 10 == out + strlen(out));
+    w.hasHit = 1; CHECK(!TpkViewText(out, sizeof out, &w, k, 0));
+    w = v, w.dir[1] = (float)sqrt(-1.0); CHECK(!TpkViewText(out, sizeof out, &w, k, 0));
+    w = v, w.eye[0] = 3e9f; CHECK(!TpkViewText(out, sizeof out, &w, k, 0));
+    w = v, w.fov = 0; CHECK(!TpkViewText(out, sizeof out, &w, k, 0));
+    w = v, w.aspect = (float)sqrt(-1.0); CHECK(!TpkViewText(out, sizeof out, &w, k, 0));
+    CHECK(!TpkViewText(out, TPK_VIEW_HEAD + 5 * TPK_VIEW_LINE - 1, &v, k, 5) && TpkViewText(out, TPK_VIEW_HEAD + 5 * TPK_VIEW_LINE, &v, k, 5) == n);
+    memset(big, 'x', sizeof big), big[sizeof big - 1] = 0, w = v, w.game = big; CHECK(!TpkViewText(out, sizeof out, &w, k, 0));
+    {   // the longest that is let in fits its room, with the widest numbers
+        w = v, big[TPK_VIEW_HEAD - 600] = 0, w.game = big, w.bank = "", w.seq = ~0ull, w.stage = w.room = w.half = w.variant = -2147483647 - 1;
+        for (n = 0; n < 3; ++n) w.eye[n] = w.dir[n] = w.hit[n] = -9.9e6f;
+        w.yaw = w.pitch = -9.9e6f; n = TpkViewText(out, TPK_VIEW_HEAD, &w, k, 0); CHECK(n > 0 && n < TPK_VIEW_HEAD);
+    }
+    CHECK(TpkRoomRow(1, 1, 26) == 26 && TpkRoomRow(10, 2, 5) == 5 && TpkRoomRow(2, 4, 26) == 4 && TpkRoomRow(9, 1, 0) == 1 && TpkRoomRow(8, 30, 1) == 30);
+    TpkBankName("rl00a.bin", b, sizeof b); CHECK(!strcmp(b, "rl00a"));
+    TpkBankName("RL00A_Text.BIN", b, sizeof b); CHECK(!strcmp(b, "RL00A_Text"));
+    TpkBankName("..\\x.bin", b, sizeof b); CHECK(!b[0]);
+    TpkBankName("m_048.sfd", b, sizeof b); CHECK(!b[0]);
+    TpkBankName("", b, sizeof b); CHECK(!b[0]);
+    TpkBankName("abcdefghij.bin", b, 6); CHECK(!b[0]);
+#define SAYS(s, now) TpkStudioSays(s, strlen(s), now)
+    CHECK(SAYS("", 100) == TPK_PV_OLD && SAYS("[Studio]\r\nprotocol=1\r\nversion=1.19.5\r\n", 100) == TPK_PV_OLD);
+    CHECK(SAYS("[Studio]\r\nprotocol=1\r\nversion=1.20.0\r\npaint_view=1\r\nheartbeat=1000\r\n", 1003) == TPK_PV_OPEN);
+    CHECK(SAYS("\xEF\xBB\xBF; a note\n[Studio]\n protocol = 1 \nPaint_View=1\nheartbeat=1000", 1012) == TPK_PV_OPEN);
+    CHECK(SAYS("[Studio]\nprotocol=1\npaint_view=1\nheartbeat=1000\n", 1013) == TPK_PV_KNOWS && SAYS("[Studio]\nprotocol=1\npaint_view=1\nheartbeat=1000\n", 900) == TPK_PV_KNOWS);
+    CHECK(SAYS("[Studio]\nprotocol=1\npaint_view=1\n", 1000) == TPK_PV_KNOWS && SAYS("[Studio]\nprotocol=2\npaint_view=1\nheartbeat=1000\n", 1000) == TPK_PV_OLD);
+    CHECK(SAYS("[Studio]\nprotocol=1\npaint_view=0\nheartbeat=1000\n", 1000) == TPK_PV_OLD && SAYS("[Other]\nprotocol=1\npaint_view=1\nheartbeat=1000\n", 1000) == TPK_PV_OLD);
+    CHECK(SAYS("[Studio]\nprotocol=1\npaint_view=1\nheartbeat=18446744073709551615\n", 1000) == TPK_PV_KNOWS && SAYS("[Studio]\nprotocol=1\npaint_view=1\nheartbeat=-5\n", 5) == TPK_PV_OPEN);
+#undef SAYS
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) {
@@ -798,6 +845,7 @@ int main(int argc, char **argv)
     TestBands();  // v3.71.0 P2 PS371
     TestSplitModel();
     TestRemake();  // v3.74.0 RM374
+    TestPaint();  // v3.118.0 PAINT
     printf("poke_test: %d check(s), %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
     }

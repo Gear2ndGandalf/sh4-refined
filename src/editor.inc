@@ -23,6 +23,7 @@ enum { EDE_T_R302, EDE_T_PHOTO, EDE_T_SCENE, EDE_T_TEXT, EDE_T_ROOM, EDE_T_LOST,
        EDE_T_LOOKFLOOR, EDE_T_NEWOFF, EDE_T_NOTMADE, EDE_T_NEARDOOR, EDE_T_MANY, EDE_T_OTHERVISIT, EDE_T_H_NEW, EDE_T_P_NEW,
        EDE_T_H_RING, EDE_T_SAVEAS, EDE_T_NAMEQ, EDE_T_NAME_SAVE, EDE_T_NAME_NOT, EDE_T_OURSQ, EDE_T_OURS_ADD, EDE_T_OURS_OTHER, EDE_T_NAMELESS, EDE_T_TAKEN, EDE_T_NEWNAME, EDE_T_NOJOIN, EDE_T_NOWALL, EDE_T_ONWALL,
        EDE_T_HW_NEW, EDE_T_HW_CHOSEN, EDE_T_HW_HELD, EDE_T_PW_NEW, EDE_T_PW_HELD,
+       EDE_T_PAINT, EDE_T_PAINT_OLD, EDE_T_PAINT_OPEN, EDE_T_PAINT_START, EDE_T_PAINT_NOT, EDE_T_HP_LOOK,
        EDE_T_H_LOOK, EDE_T_H_CHOSEN, EDE_T_H_HELD, EDE_T_H_LIST, EDE_T_H_PANEL, EDE_T_H_ASK, EDE_T_H_NAME, EDE_T_H_OURS, EDE_T_P_LOOK, EDE_T_P_CHOSEN, EDE_T_P_HELD, EDE_T_P_LIST, EDE_T_P_PANEL, EDE_T_P_ASK, EDE_T_P_NAME, EDE_T_P_OURS, EDE_T_N };
 static const char *const kEdeText[EDE_T_N] = {
     "Nothing can be edited inside a hole", "Needs the moving picture behind the menu", "Not while the game holds the camera", "Close the message first",
@@ -49,6 +50,9 @@ static const char *const kEdeText[EDE_T_N] = {
     "Mouse or arrow keys: move   Enter or click: put down   Esc: add nothing", "Drag or arrow keys: move   Enter: panel   Ctrl+Z: undo   Esc: let go",
     "Drag it along the wall   Let go: put down   Esc: back to where it was",
     "Left stick: move   {0}: put down   {1}: add nothing", "Left stick: move   {0}: put down   {1}: back",
+    // v3.118.0 PAINT: "Paint this"
+    "Paint what is in the middle", "Needs a newer SH4 Texture Studio", "SH4 Texture Studio shows this place now", "Open SH4 Texture Studio: it goes to this place", "This place could not be handed over",
+    "Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   P: paint this   B: light   H: back to the start   Enter: more   Esc: leave",
     // the line at the bottom: keyboard and mouse
     "Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave",
     "Drag or arrow keys: move   Page Up / Down: height   Drag the ring or R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go",
@@ -75,8 +79,8 @@ static const char *const kEdeText[EDE_T_N] = {
 #define EDE_NEXTMAT ((const float *)0xFD5B00)  // what 0x4F7080 keeps for the next picture
 #define EDE_BODIES 24
 #define EDE_BONES 128
-#define EDE_ROWS 24
-enum { EDE_R_PLAY = 1000, EDE_R_SAVE, EDE_R_ROOMBACK, EDE_R_LEAVE, EDE_R_SAVEAS };
+#define EDE_ROWS 25
+enum { EDE_R_PLAY = 1000, EDE_R_SAVE, EDE_R_ROOMBACK, EDE_R_LEAVE, EDE_R_SAVEAS, EDE_R_PAINT };
 typedef struct { int thing, slot, n; BYTE *rec, *task, *model; EdeBone *bones; unsigned id; EdeBone was[1 + EDE_BONES]; } EdeBody;  // slot: of a new enemy (thing -1: it is no longer in the list), 0 = the game's own
 static int g_edeLight;                         // how often the picture under the signs is doubled (0 .. 3); it stays as it was set until the game ends
 static int g_edeKey = -1;                      // [Menu] Editor; -1 = not read yet
@@ -99,7 +103,7 @@ static EdeLens g_edeLens;
 static EdcList g_edeChanges, g_edeWas;         // the changes of the session, and as they were when the editor opened
 static int g_edeInited;
 static EdpRow g_edeRow[EDE_ROWS];
-static int g_edeRows;
+static int g_edeRows, g_edePaint;             // paint: v3.118.0, TPK_PV_* as the rows were made with it
 static __declspec(align(16)) float g_edeBase[16], g_edeMat[16];
 static EdeBody g_edeBody[EDE_BODIES];
 static int g_edeBodyN;
@@ -412,7 +416,7 @@ static void EdeFresh(void)                     // signs, rows and bodies follow 
     EdeTail();
     for (i = 0; i < g_edeStock; ++i) g_edeMark[i].changed = (unsigned char)EdeChanged(i);
     g_edeRows = 0;
-    if (g_edeSt.sel >= 0) g_edeRows = EdpRows(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], g_edeSt.page, g_edeRow, EDE_ROWS - 5);
+    if (g_edeSt.sel >= 0) g_edeRows = EdpRows(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], g_edeSt.page, g_edeRow, EDE_ROWS - 6);
     if (g_edeRows < 0) g_edeRows = 0;
     if (g_edeRows && g_edeRow[0].kind == EDP_TEXT && !strcmp(g_edeRow[0].name, g_edeThing[g_edeSt.sel].name))  // (its name stands over the window already)
         memmove(&g_edeRow[0], &g_edeRow[1], (size_t)--g_edeRows * sizeof g_edeRow[0]);
@@ -420,6 +424,10 @@ static void EdeFresh(void)                     // signs, rows and bodies follow 
     EdeRowAdd(EDE_R_SAVE, EDE_T_SAVE, 1);
     if (g_edePack[0]) EdeRowAdd(EDE_R_SAVEAS, EDE_T_SAVEAS, 1);
     EdeRowAdd(EDE_R_ROOMBACK, EDE_T_ROOMBACK, EdcCount(&g_edeChanges, g_edeStage, g_edeRoom) > 0);
+    if ((g_edePaint = TpkPaintState()) != TPK_PV_NONE) {  // v3.118.0 PAINT
+        EdpRow *const r = EdeRowAdd(EDE_R_PAINT, EDE_T_PAINT, g_edePaint != TPK_PV_OLD);
+        if (!r->on) r->why = kEdeText[EDE_T_PAINT_OLD];
+    }
     EdeRowAdd(EDE_R_LEAVE, EDE_T_LEAVE, 1);
     EdeBodies();
 }
@@ -806,7 +814,7 @@ static void EdePoll(const BYTE *in, unsigned now, int front)
     static const struct { BYTE dik, k; } kDik[] = { { 0x11, EDE_K_FWD }, { 0x1F, EDE_K_BACK }, { 0x1E, EDE_K_LEFT }, { 0x20, EDE_K_RIGHT }, { 0x12, EDE_K_UP }, { 0x10, EDE_K_DOWN },
         { 0x2A, EDE_K_FAST }, { 0x36, EDE_K_FAST }, { 0x1D, EDE_K_CTRL }, { 0x9D, EDE_K_CTRL }, { 0xC8, EDE_K_AU }, { 0xD0, EDE_K_AD }, { 0xCB, EDE_K_AL }, { 0xCD, EDE_K_AR },
         { 0xC9, EDE_K_PGUP }, { 0xD1, EDE_K_PGDN }, { 0x0F, EDE_K_TAB }, { 0x1C, EDE_K_ENTER }, { 0x9C, EDE_K_ENTER }, { 0x01, EDE_K_ESC }, { 0x3F, EDE_K_F5 } };
-    static const struct { char vk; BYTE k; } kVk[] = { { 'R', EDE_K_R }, { 'T', EDE_K_T }, { 'L', EDE_K_L }, { 'Z', EDE_K_Z }, { 'Y', EDE_K_Y }, { 'B', EDE_K_LIGHT }, { 'H', EDE_K_HOME }, { 'N', EDE_K_NEW } };  // (by their letter: Z and Y change places on some keyboards)
+    static const struct { char vk; BYTE k; } kVk[] = { { 'R', EDE_K_R }, { 'T', EDE_K_T }, { 'L', EDE_K_L }, { 'Z', EDE_K_Z }, { 'Y', EDE_K_Y }, { 'B', EDE_K_LIGHT }, { 'H', EDE_K_HOME }, { 'N', EDE_K_NEW }, { 'P', EDE_K_PAINT } };  // (by their letter: Z and Y change places on some keyboards)
     static const BYTE kBtn[12] = { EDE_K_PA, EDE_K_PB, EDE_K_PX, EDE_K_PY, EDE_K_PLB, EDE_K_PRB, EDE_K_PLT, EDE_K_PRT, EDE_K_N, EDE_K_PSTART, EDE_K_PLS, EDE_K_PRS };
     static const BYTE kPov[4] = { EDE_K_PU, EDE_K_PR, EDE_K_PD, EDE_K_PL };
     EdeKeys down = 0, press;
@@ -1168,6 +1176,30 @@ static int EdeOnRing(float x, float y, int row, int hover, float u)  // v3.114.0
 }
 
 // ---------------------------------------------------------------- a frame
+static void EdePaint(int mid, unsigned now)    // v3.118.0: "Paint this": where the pointer is (mid: the middle of the picture), for SH4 Texture Studio (poke.inc TpkPaintWrite)
+{
+    const float W = FxW(), H = FxH(), *const m = g_edeLens.m, *const eye = &m[12];
+    const int st = TpkPaintState();
+    float far_[3];
+    TpkView v;
+    int k;
+    if (st == TPK_PV_NONE) return;
+    memset(&v, 0, sizeof v);
+    if (st == TPK_PV_OLD || !EdeRay(&g_edeLens, mid ? 0.5f * W : g_mhIn.mx, mid ? 0.5f * H : g_mhIn.my, v.dir)) {
+        MfSay(kEdeText[st == TPK_PV_OLD ? EDE_T_PAINT_OLD : EDE_T_PAINT_NOT]), MhSound(0x9C44, now, 0);
+        return;
+    }
+    v.stage = g_edeStage, v.room = g_edeRoom, v.half = g_edeHalf;
+    v.yaw = atan2f(m[8], m[10]), v.pitch = asinf(m[9] > 1.0f ? 1.0f : m[9] < -1.0f ? -1.0f : m[9]);
+    v.fov = 2.0f * atanf(0.5f * H / fabsf(g_edeLens.ky)), v.aspect = W / fabsf(g_edeLens.kx) * fabsf(g_edeLens.ky) / H;
+    for (k = 0; k < 3; ++k) v.eye[k] = eye[k], far_[k] = eye[k] + v.dir[k] * 12000.0f;
+    if (NwHasTree2() && EdeLine(eye, far_) && ((int(__cdecl *)(float *, float *, float *))0x41E9C0)(g_nwLine, g_nwPlane, g_nwHit)) {
+        v.hasHit = 1;
+        for (k = 0; k < 3; ++k) v.hit[k] = g_nwHit[k], v.hasHit &= EdeFinite(g_nwHit[k]);
+    }
+    if (!TpkPaintWrite(&v)) { MfSay(kEdeText[EDE_T_PAINT_NOT]), MhSound(0x9C44, now, 0); return; }
+    MfSay(kEdeText[st == TPK_PV_OPEN ? EDE_T_PAINT_OPEN : EDE_T_PAINT_START]), MhSound(0x9C48, now, 0);
+}
 static void EdeRowDo(const EdeOut *o, unsigned now, EdeOut *more)
 {
     const EdpRow r = g_edeRow[o->row];
@@ -1180,6 +1212,7 @@ static void EdeRowDo(const EdeOut *o, unsigned now, EdeOut *more)
     case EDE_R_SAVE: MhSound(0x9C48, now, 0), EdeSave(); return;
     case EDE_R_SAVEAS: MhSound(0x9C48, now, 0), EdeSaveNew(); return;
     case EDE_R_ROOMBACK: EdcRoomBack(&g_edeChanges, g_edeStage, g_edeRoom), MhSound(0x9C48, now, 0), g_edeLast = 0, EdeDone(); return;
+    case EDE_R_PAINT: EdePaint(1, now); return;
     case EDE_R_LEAVE: EdeAskLeave(&g_edeSt, more); return;
     }
     if (g_edeSt.sel < 0) return;
@@ -1204,6 +1237,7 @@ static int EdeFrame(int front)
         return 1;
     }
     EdeWasBits();                              // (a pack may have been read since the last frame: a save)
+    if ((TpkPaintState() > TPK_PV_OLD) != (g_edePaint > TPK_PV_OLD)) EdeFresh();  // v3.118.0: the Studio was opened for the first time while the editor is up
     QueryPerformanceCounter(&t), QueryPerformanceFrequency(&f);
     memset(&in, 0, sizeof in), memset(&w, 0, sizeof w), memset(&more, 0, sizeof more);
     in.dt = f.QuadPart > 0 ? (float)((double)(t.QuadPart - g_edeT0.QuadPart) / (double)f.QuadPart) : 0.0f;
@@ -1243,6 +1277,7 @@ static int EdeFrame(int front)
         char was_[OPE_MAX + 1];
         strcpy_s(was_, sizeof was_, g_edeName.s), MhSound(0x9C48, now, 0), EdeNameAsk(was_);
     }
+    if (o.act & EDE_O_PAINT) EdePaint(o.mid, now);
     if (o.act & EDE_O_LIGHT) g_edeLight = (g_edeLight + 1) & 3, MhSound(0x9C40, now, 1);
     if ((o.act & EDE_O_FLYTO) && (g_edeThing[g_edeSt.sel].flags & ED_F_PLACED)) {
         float p[3];
@@ -1551,6 +1586,7 @@ static int EdeHelpText(int st, int ring, int carry, int pad, int wall)  // which
     if (st == EDE_HELD && carry) return wall ? (pad ? EDE_T_PW_NEW : EDE_T_HW_NEW) : pad ? EDE_T_P_NEW : EDE_T_H_NEW;
     if (wall && st == EDE_HELD) return pad ? EDE_T_PW_HELD : EDE_T_HW_HELD;
     if (wall && st == EDE_CHOSEN && !pad) return EDE_T_HW_CHOSEN;
+    if (st == EDE_LOOK && !pad && g_edePaint > TPK_PV_OLD) return EDE_T_HP_LOOK;
     return (pad ? EDE_T_P_LOOK : EDE_T_H_LOOK) + st - EDE_LOOK;
 }
 static void EdeHelp(char *out, size_t cap)     // the bottom line, with the pad's own names of its buttons

@@ -4,6 +4,11 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.118.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **Paint this.** In the editor in the game, point at a wall, a floor or a thing and press P, or take the line "Paint what is in the middle" at the end of its panel. SH4 Texture Studio then goes to the same room, looks at the same place and has the picture that is there ready for painting. With a controller you use the line in the panel; it takes the middle of the picture.
+- **It needs the next version of SH4 Texture Studio.** The one in this package (1.19.5) cannot do it yet. Until a newer one is there, the line is grey and says so, and the key P does nothing but tell you.
+- Nothing is painted or changed in the game by this: SH4 Refined only writes down where you are looking (`game_view.ini`, beside the other files that the two programs share). With `[Textures] Poke=0`, or without SH4 Texture Studio, the line is not there at all.
+
 ## v3.117.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Several mods at once.** Until now one pack was on at a time. Now a whole list of them can be on together, and the first one wins: `[Content] Packs=My Edit 1|Blue Memos|HD Fonts` in `SH4Refined\SH4Refined.ini`. Where two mods change the same enemy, pickup, door or picture, the upper one counts; everything else of the lower one still works. Of settings, and of new enemies and pickups, only the first mod that has some counts. The new SH4 Content Manager makes this list for you with switches; you can also write it by hand.
 - **The row Packs** (Options > Gameplay > Custom Content) shows such a list as "My Mods (3)". One step takes a single pack instead, one step back brings the list again.

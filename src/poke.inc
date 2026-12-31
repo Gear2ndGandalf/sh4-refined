@@ -1057,6 +1057,79 @@ static int TpkWriteFile(const char *name, const char *text, int len)  // .tmp + 
     return 0;
 }
 
+// ---------------------------------------------------------------- v3.118.0 PAINT: "Paint this" of the editor in the game (editor.inc EdePaint)
+// The editor asks TpkPaintState which words it shows, and TpkPaintWrite writes game_view.ini beside session.ini: where the player looks, what the
+// pointer's ray meets, which file the room is, which pictures are loaded. The Studio opens the same place; its strokes come back as pokes, as ever.
+#define TPK_ROOMINFO 0x4F6E30   // RoomGetInfo(): the current room's row of the room table (words: 0 = the room's own file); NULL = no table
+#define TPK_FILEENTRY 0x573440  // FileGetTableEntry(id): { name, size, bank }
+#define TPK_FILES 729u          // the file table's length
+#define TPK_VARIANT (*(const volatile int *)0xFD5AB0)  // the version of the room (only in Room 302 and the holes: TpkRoomRow)
+static volatile LONG g_tpkStudio = TPK_PV_OLD;  // what studio.ini says (TPK_PV_*; the watcher, every 2 s)
+static unsigned __int64 g_tpkViewSeq;           // the last one written (game thread)
+
+static void TpkReadStudio(void)
+{
+    char path[MAX_PATH], text[TPK_STUDIO_MAX];
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    HANDLE f;
+    DWORD got = 0;
+    TpkPath(path, sizeof path, "studio.ini");
+    if (!U8GetAttrEx(path, &fa)) { InterlockedExchange(&g_tpkStudio, TPK_PV_OLD); return; }
+    f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING, 0);
+    if (f == INVALID_HANDLE_VALUE) return;      // (being replaced: the next time)
+    if (fa.nFileSizeHigh || fa.nFileSizeLow > sizeof text || !ReadFile(f, text, sizeof text, &got, NULL)) got = 0;
+    CloseHandle(f);
+    InterlockedExchange(&g_tpkStudio, TpkStudioSays(text, got, TpkUnixNow()));
+}
+static int TpkPaintState(void) { return g_tpkOn && g_tpkThread ? (int)g_tpkStudio : TPK_PV_NONE; }
+
+static void TpkRoomBank(char *out, size_t cap)  // "" = not known
+{
+    out[0] = 0;
+    __try {
+        const unsigned *const row = ((const unsigned *(__cdecl *)(void))TPK_ROOMINFO)();
+        if (row && (row[0] & 0xFF00F000u) == 0xF000F000u && (row[0] & 0xFFFu) < TPK_FILES) {
+            const char *const *const e = ((const char *const *(__cdecl *)(unsigned))TPK_FILEENTRY)(row[0]);
+            if (e && *e) TpkBankName(*e, out, cap);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out[0] = 0;
+    }
+}
+// Game thread, once a press. 1 = written.
+static int TpkPaintWrite(TpkView *v)
+{
+    char game[MAX_PATH], bank[32], *s;
+    TpKey *k;
+    FILETIME ft;
+    ULARGE_INTEGER u;
+    LARGE_INTEGER t0, t1, fq;
+    size_t gl;
+    int i, n = 0, len, ok = 0;
+    QueryPerformanceCounter(&t0);
+    strcpy_s(game, sizeof game, g_dir);
+    gl = strlen(game);
+    while (gl && game[gl - 1] == '\\') game[--gl] = 0;
+    TpkRoomBank(bank, sizeof bank);
+    GetSystemTimeAsFileTime(&ft);
+    u.LowPart = ft.dwLowDateTime, u.HighPart = ft.dwHighDateTime;
+    v->seq = (u.QuadPart - 116444736000000000ull) / 10000ull;
+    if (v->seq <= g_tpkViewSeq) v->seq = g_tpkViewSeq + 1;
+    v->game = game, v->bank = bank, v->variant = TpkRoomRow(v->stage, v->room, TPK_VARIANT);
+    EnterCriticalSection(&g_tpLock);
+    k = (TpKey *)malloc((size_t)(g_tpkLiveN + 1) * sizeof *k);
+    for (i = 0; k && i < g_tpkLiveN; ++i)
+        if (TpkLiveCheck(&g_tpkLive[i])) k[n++] = g_tpkLive[i].key;
+    LeaveCriticalSection(&g_tpLock);
+    s = k ? (char *)malloc(TPK_VIEW_HEAD + (size_t)n * TPK_VIEW_LINE) : NULL;
+    if (s && (len = TpkViewText(s, TPK_VIEW_HEAD + (size_t)n * TPK_VIEW_LINE, v, k, n)) != 0 && TpkWriteFile("game_view.ini", s, len)) ok = 1, g_tpkViewSeq = v->seq;
+    QueryPerformanceCounter(&t1), QueryPerformanceFrequency(&fq);
+    LogV("paint this: %s: stage %d room %d half %d version %d (%s), eye %.0f %.0f %.0f, %s, %d picture(s) loaded, %.1f ms", ok ? "game_view.ini written" : "game_view.ini could NOT be written",
+         v->stage, v->room, v->half, v->variant, bank[0] ? bank : "file not known", v->eye[0], v->eye[1], v->eye[2], v->hasHit ? "the ray meets the room" : "the ray meets nothing", n, (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)(fq.QuadPart ? fq.QuadPart : 1));
+    free(s), free(k);
+    return ok;
+}
+
 static void TpkWriteSession(void)
 {
     char s[2400];  // v3.72 ST372: 1600 + the [Overlay] section (24 keys)
@@ -1069,8 +1142,8 @@ static void TpkWriteSession(void)
     o = sprintf_s(s, sizeof s,
                   "[Session]\r\nprotocol=%d\r\ngame=%s\r\npid=%lu\r\nheartbeat=%lu\r\nbuild=%s\r\n\r\n"
                   "[Capabilities]\r\nactions=poke,revert,revert_all\r\nformats=DXT1,DXT3,DXT5,A8R8G8B8,X8R8G8B8\r\nmax_mb=%u\r\n"
-                  "resize=0\r\nremake=%d\r\nwhy=\r\n\r\n[Probe]\r\n",  // v3.74.0 RM374: remake=1: a pending:size key shows at the next room load also when the game keeps its texture loaded
-                  TPK_PROTOCOL, game, GetCurrentProcessId(), TpkUnixNow(), SH4WM_VERSION, g_tpkMaxMB, g_tpkRemakeOn && EnmRoomHookIn());
+                  "resize=0\r\nremake=%d\r\npaint_view=%d\r\nwhy=\r\n\r\n[Probe]\r\n",  // v3.74.0 RM374: remake=1: a pending:size key shows at the next room load also when the game keeps its texture loaded
+                  TPK_PROTOCOL, game, GetCurrentProcessId(), TpkUnixNow(), SH4WM_VERSION, g_tpkMaxMB, g_tpkRemakeOn && EnmRoomHookIn(), EdeOffered() != 0);  // v3.118.0 PAINT: paint_view=1: the editor in the game writes game_view.ini
     EnterCriticalSection(&g_tpkQLock);
     if (g_tpkProbe.have)
         o += sprintf_s(s + o, sizeof s - o, "key=%016I64x\r\nwidth=%lu\r\nheight=%lu\r\nformat=%s\r\nlevels=%lu\r\npool=%s\r\n"
@@ -1418,6 +1491,7 @@ static DWORD WINAPI TpkWatch(void *unused)
         const DWORD now = GetTickCount();
         if (first || now - lastBeat >= 2000) {
             TpkWriteSession();
+            TpkReadStudio();  // v3.118.0 PAINT
             lastBeat = now, first = 0;
         }
         TpkPollRequest(now);

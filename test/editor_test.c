@@ -24,6 +24,11 @@ static PlcWord *g_plcW, g_plcLost[4096]; static int g_plcN, g_plcLostN, g_plcMod
 #endif
 #include <windows.h>
 #include "../src/edsave.inc"
+// ---- v3.118.0 PAINT: poke.inc's two answers
+#include "../src/poke_sim.h"
+static int g_pvState, g_pvN, g_pvOk = 1; static TpkView g_pv;
+static int TpkPaintState(void) { return g_pvState; }
+static int TpkPaintWrite(TpkView *v) { g_pv = *v, ++g_pvN; return g_pvOk; }
 // ---- v3.111.0: what "Play it" and "Save as a pack" ask of custom.inc, packrows.inc, places.inc and edplay.inc
 #define CU_NAME_MAX 160
 // v3.117.0 PACKS: the mods that are on, up to the first empty name; g_cuActive = the first of them, as in custom.inc
@@ -860,6 +865,36 @@ static void Several(void)
     NoMaker(), Unread(), memset(&g_nt, 0, sizeof g_nt), memset(g_cuOn, 0, sizeof g_cuOn), g_edePack[0] = 0; system("rmdir /s /q out\\edpacks");
 }
 
+static void Paint(void)  // v3.118.0: "Paint this"
+{
+    float d[3], l, e; EdeOut o, more; int k, f;
+    New(); S.st = EDE_LOOK, S.sel = -1; I.row = I.hover = -1, I.pad = 0; Idle();
+    T(Tap(EDE_K_PAINT) == EDE_O_PAINT && !O.mid && S.st == EDE_LOOK); Idle(); T(!(Tap(EDE_K_PA) & EDE_O_PAINT)); Idle();
+    On(EDE_K_CTRL); T(!(Tap(EDE_K_PAINT) & EDE_O_PAINT)); Off(EDE_K_CTRL), Idle(); On(EDE_K_MR), Idle(); T((Tap(EDE_K_PAINT) & EDE_O_PAINT) && O.mid); Off(EDE_K_MR), Idle();
+    I.row = -2; T(Tap(EDE_K_PAINT) == EDE_O_PAINT && O.mid); I.row = -1, Idle(); I.pad = 1; T(Tap(EDE_K_PAINT) == EDE_O_PAINT && O.mid); I.pad = 0, Idle();
+    for (k = EDE_LOOK; k < EDE_STATES; ++k) { New(); S.st = k, S.sel = k == EDE_LOOK ? -1 : 0, S.byPad = 1; I.row = I.hover = -1; Idle(); f = Tap(EDE_K_PAINT) & EDE_O_PAINT; T(!f == !(k == EDE_LOOK || k == EDE_CHOSEN || k == EDE_PANEL) && S.st == k); Off(EDE_K_PAINT), Idle(); }
+    // the real editor: no receiver = no line, no word; an old Studio = a grey line with its reason; else the line, the key and the help
+    g_pvState = TPK_PV_NONE; Room(); OpenEd(); T(RowOf(EDE_R_PAINT) < 0); g_mhSay[0] = 0; VkTap('P'); T(!g_pvN && !g_mhSay[0] && EdeHelpText(EDE_LOOK, 0, 0, 0, 0) == EDE_T_H_LOOK); f = g_edeRows; Leave();
+    g_pvState = TPK_PV_OLD; Room(); OpenEd(); k = RowOf(EDE_R_PAINT); T(k == g_edeRows - 2 && g_edeRows == f + 1 && !g_edeRow[k].on && strstr(g_edeRow[k].why, "newer SH4 Texture Studio")); g_mhSay[0] = 0; VkTap('P'); T(!g_pvN && Said("newer SH4 Texture Studio") && EdeHelpText(EDE_LOOK, 0, 0, 0, 0) == EDE_T_H_LOOK);
+    g_pvState = TPK_PV_KNOWS; Tick(1); T(g_edeRow[RowOf(EDE_R_PAINT)].on && EdeHelpText(EDE_LOOK, 0, 0, 0, 0) == EDE_T_HP_LOOK && EdeHelpText(EDE_LOOK, 0, 0, 1, 0) == EDE_T_P_LOOK);  // (it was opened meanwhile)
+    g_edeCam.moved = 1, g_edeCam.yaw = 0.3f, g_edeCam.pitch = 0.2f; Tick(2); At(900, 200); Tick(2); g_mhSay[0] = 0; VkTap('P');
+    T(g_pvN == 1 && Said("Open SH4 Texture Studio") && g_pv.stage == 2 && g_pv.room == 4 && !g_pv.half && g_edeOn);
+    T(NR(g_pv.yaw, 0.3, 1e-4) && NR(g_pv.pitch, 0.2, 1e-4) && NR(g_pv.eye[0], g_edeCam.pos[0], 0.01) && NR(g_pv.eye[1], g_edeCam.pos[1], 0.01) && NR(g_pv.eye[2], g_edeCam.pos[2], 0.01));
+    T(EdeRay(&g_edeLens, 900, 200, d) && NR(d[0], g_pv.dir[0], 1e-5) && NR(d[1], g_pv.dir[1], 1e-5) && NR(d[2], g_pv.dir[2], 1e-5) && NR(d[0] * d[0] + d[1] * d[1] + d[2] * d[2], 1, 1e-4));
+    {   // fov and aspect: the ray of the picture's upper edge lies half of fov above the middle, the one of its side half of the width
+        float m[3], u[3], r[3]; const float W2 = FxW(), H2 = FxH();
+        EdeRay(&g_edeLens, g_edeLens.cx, g_edeLens.cy, m), EdeRay(&g_edeLens, g_edeLens.cx, g_edeLens.cy - 0.5f * H2, u), EdeRay(&g_edeLens, g_edeLens.cx + 0.5f * W2, g_edeLens.cy, r);
+        T(NR(acos(m[0] * u[0] + m[1] * u[1] + m[2] * u[2]), 0.5 * g_pv.fov, 1e-3) && NR(tan(acos(m[0] * r[0] + m[1] * r[1] + m[2] * r[2])) / tan(0.5 * g_pv.fov), g_pv.aspect, 1e-2));
+        T(NR(g_pv.pitch, asin(m[1]), 1e-3) && g_pv.pitch > 0);  // + looks down (y down)
+    }
+    if (g_pv.hasHit) { for (l = 0, k = 0; k < 3; ++k) e = g_pv.hit[k] - g_pv.eye[k], l += e * e; l = sqrtf(l); for (k = 0; k < 3; ++k) T(NR((g_pv.hit[k] - g_pv.eye[k]) / (l > 0 ? l : 1), g_pv.dir[k], 1e-3)); }
+    g_pvState = TPK_PV_OPEN; g_mhSay[0] = 0; memset(&o, 0, sizeof o), memset(&more, 0, sizeof more); o.row = RowOf(EDE_R_PAINT); EdeRowDo(&o, 1, &more);
+    T(g_pvN == 2 && Said("shows this place now") && EdeRay(&g_edeLens, 0.5f * FxW(), 0.5f * FxH(), d) && NR(d[0], g_pv.dir[0], 1e-5) && NR(d[2], g_pv.dir[2], 1e-5));
+    g_pvOk = 0; g_mhSay[0] = 0; VkTap('P'); T(g_pvN == 3 && Said("could not be handed over")); g_pvOk = 1;
+    g_edeLens.ok = 0, g_mhSay[0] = 0; EdePaint(1, 1); T(g_pvN == 3 && Said("could not be handed over"));
+    T(!g_edeChanges.nSteps); Leave(); g_pvState = 0;
+}
+
 int main(int argc, char **argv)
 {
     int n0;
@@ -874,6 +909,7 @@ int main(int argc, char **argv)
     Rings(), printf("ring: %d\n", n - n0), n0 = n;
     Names(), printf("names: %d\n", n - n0), n0 = n;
     Several(), printf("several mods: %d\n", n - n0), n0 = n;
+    Paint(), printf("paint: %d\n", n - n0), n0 = n;
     Words(), printf("words checks: %d\n", n - n0);
     printf("editor_test: %d checks, %d failed%s\n", n, bad, r ? " (menu_host_test said no)" : "");
     return bad || r ? 1 : 0;

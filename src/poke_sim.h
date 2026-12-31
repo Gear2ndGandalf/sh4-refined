@@ -565,4 +565,81 @@ static int TpkRemakeNote(TpkRemake *s, TpKey k, int res, unsigned madeSeqNow)
 // Is a live texture (its creation number) one the entry releases? Only those that were alive when the key ended pending.
 static int TpkRemakeDue(unsigned entrySeq, unsigned madeSeq) { return madeSeq <= entrySeq; }
 
+// ---------------------------------------------------------------- 13. v3.118.0 PAINT: "Paint this" (game_view.ini, written by the editor in the game)
+// The form: SH4TextureStudio\docs\TEXTURE_POKE_SPEC.md, its last heading; studio.ini: staging\hub\PAINT_THIS_AS_BUILT.md.
+#define TPK_PV_NONE 0           // the receiver does not run: the editor does not speak of it
+#define TPK_PV_OLD 1            // the Studio here does not say that it reads game_view.ini
+#define TPK_PV_KNOWS 2          // it does, but it is not open
+#define TPK_PV_OPEN 3           // it is open now
+#define TPK_STUDIO_BEAT 12u     // seconds a heartbeat counts (the Studio writes one every 2 s)
+#define TPK_STUDIO_MAX 4096
+#define TPK_VIEW_HEAD 1400      // bytes of [View] at most, its paths and names with it
+#define TPK_VIEW_LINE 20        // "<16 digits>=1\r\n"
+typedef struct {
+    unsigned __int64 seq;       // ms since 1970, UTC
+    const char *game, *bank;    // bank: the room's file without ".bin", "" = not known
+    int stage, room, half, variant, hasHit;
+    float eye[3], dir[3], hit[3], yaw, pitch, fov, aspect;  // the game's axes (y down); radians, pitch + looks down, fov upright
+} TpkView;
+// The row of the room table, as RoomGetInfo 0x4F6E30 picks it: only Room 302 and the holes go by the version; elsewhere the game may leave an old one standing.
+static int TpkRoomRow(int stage, int room, int version) { return stage == 1 || stage == 10 ? version : room; }
+static int TpkFin(float v) { return v == v && v < 1e7f && v > -1e7f; }
+static int __cdecl TpkViewCmp(const void *a, const void *b) { const TpKey x = *(const TpKey *)a, y = *(const TpKey *)b; return x < y ? -1 : x > y; }
+// The file's text; keys = the pictures that are loaded (sorted here, each named once). 0 = a number that is none, or no room for it.
+static int TpkViewText(char *out, size_t cap, const TpkView *v, TpKey *keys, int n)
+{
+    int i, o;
+    for (i = 0; i < 3; ++i)
+        if (!TpkFin(v->eye[i]) || !TpkFin(v->dir[i]) || (v->hasHit && !TpkFin(v->hit[i]))) return 0;
+    if (!TpkFin(v->yaw) || !TpkFin(v->pitch) || !(v->fov > 0.01f && v->fov < 3.13f) || !(v->aspect > 0.1f && v->aspect < 20.0f)) return 0;
+    if (n < 0 || strlen(v->game) + strlen(v->bank) > TPK_VIEW_HEAD - 600 || cap < TPK_VIEW_HEAD + (size_t)n * TPK_VIEW_LINE) return 0;
+    o = sprintf_s(out, cap, "[View]\r\nprotocol=%d\r\nseq=%I64u\r\ngame=%s\r\nbank=%s\r\nstage=%d\r\nroom=%d\r\nhalf=%d\r\nvariant=%d\r\n"
+                            "eye=%.3f,%.3f,%.3f\r\ndir=%.6f,%.6f,%.6f\r\nyaw=%.6f\r\npitch=%.6f\r\nfov=%.6f\r\naspect=%.6f\r\n",
+                  TPK_PROTOCOL, v->seq, v->game, v->bank, v->stage, v->room, v->half, v->variant, v->eye[0], v->eye[1], v->eye[2],
+                  v->dir[0], v->dir[1], v->dir[2], v->yaw, v->pitch, v->fov, v->aspect);
+    o += v->hasHit ? sprintf_s(out + o, cap - o, "hit=%.3f,%.3f,%.3f\r\n", v->hit[0], v->hit[1], v->hit[2]) : sprintf_s(out + o, cap - o, "hit=\r\n");
+    o += sprintf_s(out + o, cap - o, "key=\r\nu=\r\nv=\r\n\r\n[Loaded]\r\n");
+    if (n > 1) qsort(keys, n, sizeof *keys, TpkViewCmp);
+    for (i = 0; i < n; ++i)
+        if (!i || keys[i] != keys[i - 1]) o += sprintf_s(out + o, cap - o, "%016I64x=1\r\n", keys[i]);
+    return o;
+}
+// "rl00a.bin" -> "rl00a"; anything that is no such name -> ""
+static void TpkBankName(const char *file, char *out, size_t cap)
+{
+    size_t n = 0;
+    while (n + 1 < cap && ((file[n] >= 'a' && file[n] <= 'z') || (file[n] >= 'A' && file[n] <= 'Z') || (file[n] >= '0' && file[n] <= '9') || file[n] == '_')) out[n] = file[n], ++n;
+    out[_stricmp(file + n, ".bin") ? 0 : n] = 0;
+}
+// studio.ini (the Studio writes it, [Studio] protocol=1 paint_view=1 heartbeat=<seconds since 1970>): TPK_PV_*
+static int TpkStudioSays(const char *text, size_t len, unsigned now)
+{
+    const char *p = text, *end = text + len;
+    unsigned __int64 v, beat = 0;
+    int in = 0, proto = 0, view = 0;
+    if (len >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;
+    while (p < end) {
+        const char *le = p, *eq;
+        char *s, *e;
+        while (le < end && *le != '\n') ++le;
+        s = (char *)p, e = (char *)le;
+        TpkTrim(&s, &e);
+        p = le < end ? le + 1 : end;
+        if (s >= e || *s == ';' || *s == '#') continue;
+        if (*s == '[') { in = TpkIeq(s, e, "[Studio]"); continue; }
+        for (eq = s; eq < e && *eq != '='; ++eq) {}
+        if (!in || eq >= e) continue;
+        {
+            char *ks = s, *ke = (char *)eq, *vs = (char *)eq + 1, *ve = e;
+            TpkTrim(&ks, &ke), TpkTrim(&vs, &ve);
+            if (!TpkParseU64(vs, ve, &v)) continue;
+            if (TpkIeq(ks, ke, "protocol")) proto = v == TPK_PROTOCOL;
+            else if (TpkIeq(ks, ke, "paint_view")) view = v == 1;
+            else if (TpkIeq(ks, ke, "heartbeat")) beat = v;
+        }
+    }
+    if (!proto || !view) return TPK_PV_OLD;
+    return beat <= (unsigned __int64)now + TPK_STUDIO_BEAT && beat + TPK_STUDIO_BEAT >= now ? TPK_PV_OPEN : TPK_PV_KNOWS;
+}
+
 #endif

@@ -10,7 +10,7 @@
 typedef unsigned long long EdeKeys;
 // ---------------------------------------------------------------- the controls
 enum { EDE_K_FWD, EDE_K_BACK, EDE_K_LEFT, EDE_K_RIGHT, EDE_K_UP, EDE_K_DOWN, EDE_K_FAST, EDE_K_CTRL, EDE_K_AU, EDE_K_AD, EDE_K_AL, EDE_K_AR,
-       EDE_K_PGUP, EDE_K_PGDN, EDE_K_R, EDE_K_T, EDE_K_TAB, EDE_K_L, EDE_K_Z, EDE_K_Y, EDE_K_ENTER, EDE_K_ESC, EDE_K_F5, EDE_K_LIGHT, EDE_K_HOME, EDE_K_NEW, EDE_K_MENU, EDE_K_ML, EDE_K_MR,
+       EDE_K_PGUP, EDE_K_PGDN, EDE_K_R, EDE_K_T, EDE_K_TAB, EDE_K_L, EDE_K_Z, EDE_K_Y, EDE_K_ENTER, EDE_K_ESC, EDE_K_F5, EDE_K_LIGHT, EDE_K_HOME, EDE_K_NEW, EDE_K_PAINT, EDE_K_MENU, EDE_K_ML, EDE_K_MR,
        EDE_K_PA, EDE_K_PB, EDE_K_PX, EDE_K_PY, EDE_K_PLB, EDE_K_PRB, EDE_K_PLT, EDE_K_PRT, EDE_K_PSTART, EDE_K_PLS, EDE_K_PRS, EDE_K_PU, EDE_K_PD, EDE_K_PL, EDE_K_PR, EDE_K_N };
 #define EDE_B(k) (1ull << (k))
 #define EDE_PADKEYS (EDE_B(EDE_K_PR + 1) - EDE_B(EDE_K_PA))
@@ -58,6 +58,7 @@ static int EdeAskRows(int st) { return st == EDE_ASK ? EDE_ASK_N : st == EDE_NAM
 #define EDE_O_NAMENO 0x200000u // nothing is saved
 #define EDE_O_ADDTO  0x400000u // into the pack that has the name
 #define EDE_O_RENAME 0x800000u // another name
+#define EDE_O_PAINT  0x1000000u // v3.118.0: "Paint this": the place under the pointer (mid: in the middle of the picture) for SH4 Texture Studio
 
 typedef struct {
     EdeKeys live, press;
@@ -78,6 +79,7 @@ typedef struct {
     int snap;                  // turn to the next 15 degrees that way
     int row, dir, big;
     int sort;                  // EDE_O_ADD: NTH_ENEMY, NTH_ITEM
+    int mid;                   // EDE_O_PAINT
     float flyAhead, flySide, flyUp, yaw, pitch;  // the camera: parts of the speed (1 = full), and radians
     int fast, wheel;
 } EdeOut;
@@ -247,6 +249,12 @@ static void EdeRingTake(EdeSt *s, EdeOut *o)      // v3.114.0 A1: by the ring, a
 }
 #define EDE_IS(set, k) (((set) & EDE_B(k)) != 0)
 #define EDE_DIR(set, minus, plus) (EDE_IS(set, plus) - EDE_IS(set, minus))
+static int EdePaintKey(const EdeIn *in, EdeOut *o)  // v3.118.0. The controller has no pointer; one over the window, or while the mouse looks round, points at nothing
+{
+    if (!EDE_IS(in->press, EDE_K_PAINT) || EDE_IS(in->live, EDE_K_CTRL)) return 0;
+    o->act |= EDE_O_PAINT, o->mid = in->pad || in->row != -1 || EDE_IS(in->live, EDE_K_MR);
+    return 1;
+}
 static void EdeSmall(EdeSt *s, const EdeIn *in, EdeOut *o)  // the arrow keys, Page Up / Down, R / T
 {
     const EdeKeys nudge = in->live & EDE_NUDGE;
@@ -376,6 +384,7 @@ static void EdeStep(EdeSt *s, const EdeIn *in, const EdeWorld *w, EdeOut *o)
         if (EDE_IS(k, EDE_K_CTRL) && (p & (EDE_B(EDE_K_Z) | EDE_B(EDE_K_Y)))) { o->act |= EDE_IS(p, EDE_K_Z) ? EDE_O_UNDO : EDE_O_AGAIN; return; }
         if (w->pages > 1 && (EDE_IS(p, EDE_K_TAB) || EDE_IS(p, EDE_K_PLB) || EDE_IS(p, EDE_K_PRB))) { s->page = !s->page, s->focus = 0, o->act |= EDE_O_PICKED; return; }
         if (EDE_IS(p, EDE_K_F5)) { o->act |= EDE_O_PLAY; return; }  // v3.114.0: from the panel too (the help names the key)
+        if (EdePaintKey(in, o)) return;
         if (EDE_IS(p, EDE_K_PX)) { EdeGrab(s, w, 1, o); return; }
         if (click && in->row != -1) goto row;
         if (click) goto click;
@@ -414,6 +423,7 @@ click:
         if (EDE_IS(p, EDE_K_F5) || EDE_IS(p, EDE_K_PSTART)) { o->act |= EDE_O_PLAY; return; }
         if (EDE_IS(p, EDE_K_LIGHT) || (s->sel < 0 && EDE_IS(p, EDE_K_PX))) { o->act |= EDE_O_LIGHT; return; }
         if (EDE_IS(p, EDE_K_HOME) || EDE_IS(p, EDE_K_PRS)) { o->act |= EDE_O_HOME; return; }
+        if (EdePaintKey(in, o)) return;
         if (EDE_IS(p, EDE_K_L) || EDE_IS(p, EDE_K_PY)) {
             s->st = EDE_LIST, s->down = 0, s->rep.dir = 0;
             for (d = 0; d < w->nList && (s->sel >= 0 ? w->list[d] != s->sel : w->list[d] < 0); ++d) {}  // on the chosen one, else the first thing

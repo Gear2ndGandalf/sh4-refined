@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.117.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.118.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,10 +53,9 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.117.0** lets several mods work at once. New, not yet tested in game.
-- The mods in your list are on together; where two change the same thing, the upper one counts.
-- What you save in the editor goes to the top, the other mods stay on behind it.
-- SH4 Content Manager 0.9.1 comes with it: one page with a switch for every mod.
+**v3.118.0** adds "Paint this" to the editor in the game. New, not yet tested in game.
+- Point at a wall or a thing and press P: SH4 Texture Studio goes to that place.
+- It needs the next version of SH4 Texture Studio; until then the line in the panel is grey.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

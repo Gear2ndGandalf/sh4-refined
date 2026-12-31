@@ -2214,3 +2214,9 @@ TEXT_NOT_WHILE_REGENERATION_IS_ON	OLW_HERREGEN_GREY	Not while Regeneration is on
 PEILEEN_EILEEN_S_REGEN_L	OLW_PEILEEN_EILEEN_S_REGEN_L	Eileen's Regen
 PEILEEN_EILEEN_S_REGEN_D	OLW_PEILEEN_EILEEN_S_REGEN_D	Eileen heals slowly when unhurt.
 PEILEEN_EILEEN_S_REGEN_VD_ON	OLW_PEILEEN_EILEEN_S_REGEN_VD_ON	On: she heals slowly once unhurt for a while.
+TEXT_PAINT_WHAT_IS_IN_THE_MIDDLE	src:editor.inc	Paint what is in the middle
+TEXT_NEEDS_A_NEWER_SH4_TEXTURE_STUDIO	src:editor.inc	Needs a newer SH4 Texture Studio
+TEXT_SH4_TEXTURE_STUDIO_SHOWS_THIS_PLACE_NOW	src:editor.inc	SH4 Texture Studio shows this place now
+TEXT_OPEN_SH4_TEXTURE_STUDIO_IT_GOES_TO_THIS_PLACE	src:editor.inc	Open SH4 Texture Studio: it goes to this place
+TEXT_THIS_PLACE_COULD_NOT_BE_HANDED_OVER	src:editor.inc	This place could not be handed over
+TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_3	src:editor.inc	Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   P: paint this   B: light   H: back to the start   Enter: more   Esc: leave

@@ -3926,6 +3926,18 @@ PEILEEN_EILEEN_S_REGEN_L =
 PEILEEN_EILEEN_S_REGEN_D = 
 # Player > Eileen / Eileen's Regen / On (line, best up to 52): On: she heals slowly once unhurt for a while.
 PEILEEN_EILEEN_S_REGEN_VD_ON = 
+# Editor in the game (notice, best up to 52): Paint what is in the middle
+TEXT_PAINT_WHAT_IS_IN_THE_MIDDLE = 
+# Editor in the game (notice, best up to 52): Needs a newer SH4 Texture Studio
+TEXT_NEEDS_A_NEWER_SH4_TEXTURE_STUDIO = 
+# Editor in the game (notice, best up to 52): SH4 Texture Studio shows this place now
+TEXT_SH4_TEXTURE_STUDIO_SHOWS_THIS_PLACE_NOW = 
+# Editor in the game (notice, best up to 52): Open SH4 Texture Studio: it goes to this place
+TEXT_OPEN_SH4_TEXTURE_STUDIO_IT_GOES_TO_THIS_PLACE = 
+# Editor in the game (notice, best up to 52): This place could not be handed over
+TEXT_THIS_PLACE_COULD_NOT_BE_HANDED_OVER = 
+# Editor in the game (notice, best up to 169): Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   P: paint this   B: light   H: back to the start   Enter: more   Esc: leave
+TEXT_RIGHT_MOUSE_BUTTON_LOOK_W_A_S_D_Q_E_FLY_CLICK_CH_3 = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 
