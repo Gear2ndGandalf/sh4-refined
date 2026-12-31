@@ -22,6 +22,7 @@ enum { EDE_T_R302, EDE_T_PHOTO, EDE_T_SCENE, EDE_T_TEXT, EDE_T_ROOM, EDE_T_LOST,
        EDE_T_NOSAVE, EDE_T_SAVED, EDE_T_SAVEDOFF, EDE_T_SAVEDWAIT, EDE_T_NOFOLDER, EDE_T_NOWAY,
        EDE_T_LOOKFLOOR, EDE_T_NEWOFF, EDE_T_NOTMADE, EDE_T_NEARDOOR, EDE_T_MANY, EDE_T_OTHERVISIT, EDE_T_H_NEW, EDE_T_P_NEW,
        EDE_T_H_RING, EDE_T_SAVEAS, EDE_T_NAMEQ, EDE_T_NAME_SAVE, EDE_T_NAME_NOT, EDE_T_OURSQ, EDE_T_OURS_ADD, EDE_T_OURS_OTHER, EDE_T_NAMELESS, EDE_T_TAKEN, EDE_T_NEWNAME, EDE_T_NOJOIN, EDE_T_NOWALL, EDE_T_ONWALL,
+       EDE_T_HW_NEW, EDE_T_HW_CHOSEN, EDE_T_HW_HELD, EDE_T_PW_NEW, EDE_T_PW_HELD,
        EDE_T_H_LOOK, EDE_T_H_CHOSEN, EDE_T_H_HELD, EDE_T_H_LIST, EDE_T_H_PANEL, EDE_T_H_ASK, EDE_T_H_NAME, EDE_T_H_OURS, EDE_T_P_LOOK, EDE_T_P_CHOSEN, EDE_T_P_HELD, EDE_T_P_LIST, EDE_T_P_PANEL, EDE_T_P_ASK, EDE_T_P_NAME, EDE_T_P_OURS, EDE_T_N };
 static const char *const kEdeText[EDE_T_N] = {
     "Nothing can be edited inside a hole", "Needs the moving picture behind the menu", "Not while the game holds the camera", "Close the message first",
@@ -43,6 +44,10 @@ static const char *const kEdeText[EDE_T_N] = {
     "Type a name first", "Another pack has this name. Please type another one", "This pack was changed by hand and stays as it is. Please save under a new name", "Nothing can be added to that pack",
     // v3.115.0 X3: a Wall Man
     "There is no flat, free wall close by for a Wall Man", "It looks straight away from its wall, always at the same height",
+    // v3.116.0: the line at the bottom with a Wall Man: he has no height and no turn of his own
+    "Mouse or arrow keys: move   Enter or click: put down   Esc: add nothing", "Drag or arrow keys: move   Enter: panel   Ctrl+Z: undo   Esc: let go",
+    "Drag it along the wall   Let go: put down   Esc: back to where it was",
+    "Left stick: move   {0}: put down   {1}: add nothing", "Left stick: move   {0}: put down   {1}: back",
     // the line at the bottom: keyboard and mouse
     "Right mouse button: look   W A S D, Q, E: fly   Click: choose   Tab: next   L: list   N: new   B: light   H: back to the start   Enter: more   Esc: leave",
     "Drag or arrow keys: move   Page Up / Down: height   Drag the ring or R, T: turn   Enter: panel   Ctrl+Z: undo   Esc: let go",
@@ -1381,10 +1386,15 @@ static int EdeNote(int i, char *s, size_t cap)  // what there is to know about a
     strncpy_s(s, cap, why, _TRUNCATE);
     return s[0] != 0;
 }
+static float EdeChipY(float y, float h, float m, float u, int two)  // v3.116.0: a sign's name (and its note under it) ends above the message over the bottom line
+{
+    const float low = h - 0.5f * m - 34.0f * u - 22.0f * u - 34.0f * u - (two ? 34.0f * u : 0.0f);
+    return y < low ? y : low;
+}
 static void EdeSigns(HstBatch *b, const HstLook *l, const HstFont *f, const EdeGeo *g, int hover, int lit)
 {
     const float u = g->u;
-    char s[160], nm[16];
+    char s[160], note[160], nm[16];
     int i, pass;
     EdeRings(b, l, lit);
     for (pass = 0; pass < 2; ++pass)           // the hidden and the quiet ones first
@@ -1410,9 +1420,12 @@ static void EdeSigns(HstBatch *b, const HstLook *l, const HstFont *f, const EdeG
         if (i < 0 || (pass && i == g_edeSt.sel) || !g_edeMark[i].on) continue;
         if (g_edeMark[i].changed) _snprintf_s(s, sizeof s, _TRUNCATE, "%s  (%s)", EdeW(EdeName(i, nm)), EdeW(kEdeText[EDE_T_CHANGED]));
         else strncpy_s(s, sizeof s, EdeW(EdeName(i, nm)), _TRUNCATE);
-        EdeChip(b, l, f, g_edeMark[i].x + 18.0f * u, g_edeMark[i].y, u, s, g_edeMark[i].dim ? l->textDim : l->text);
-        if (!pass && g_edeRed && g_edeSt.st == EDE_HELD) EdeChip(b, l, f, g_edeMark[i].x + 18.0f * u, g_edeMark[i].y + 34.0f * u, u, EdeW(g_edeRed), l->danger);
-        else if (EdeNote(i, s, sizeof s)) EdeChip(b, l, f, g_edeMark[i].x + 18.0f * u, g_edeMark[i].y + 34.0f * u, u, EdeW(s), l->warn);
+        {
+            const int red = !pass && g_edeRed && g_edeSt.st == EDE_HELD, two = red || EdeNote(i, note, sizeof note);
+            const float x = g_edeMark[i].x + 18.0f * u, y = EdeChipY(g_edeMark[i].y, g->h, g->m, u, two);
+            EdeChip(b, l, f, x, y, u, s, g_edeMark[i].dim ? l->textDim : l->text);
+            if (two) EdeChip(b, l, f, x, y + 34.0f * u, u, EdeW(red ? g_edeRed : note), red ? l->danger : l->warn);
+        }
     }
 }
 static void EdeWindow(HstBatch *b, const HstLook *l, const HstFont *f, const EdeGeo *g)
@@ -1471,11 +1484,19 @@ static void EdeWindow(HstBatch *b, const HstLook *l, const HstFont *f, const Ede
     if (g->first > 0) MfFit(b, l, f, x1 - 18.0f * u, y0 + g->head - 18.0f * u, 16.0f * u, HSL_RIGHT, "...", l->textDim, 1.0f, 40.0f * u);
     if (g->first + g->shown < g->n) MfFit(b, l, f, x1 - 18.0f * u, y0 + g->win.h - 17.0f * u, 16.0f * u, HSL_RIGHT, "...", l->textDim, 1.0f, 40.0f * u);
 }
+static int EdeHelpText(int st, int ring, int carry, int pad, int wall)  // which line stands at the bottom. wall: of a Wall Man, who has no height and no turn of his own
+{
+    if (st == EDE_HELD && ring) return EDE_T_H_RING;
+    if (st == EDE_HELD && carry) return wall ? (pad ? EDE_T_PW_NEW : EDE_T_HW_NEW) : pad ? EDE_T_P_NEW : EDE_T_H_NEW;
+    if (wall && st == EDE_HELD) return pad ? EDE_T_PW_HELD : EDE_T_HW_HELD;
+    if (wall && st == EDE_CHOSEN && !pad) return EDE_T_HW_CHOSEN;
+    return (pad ? EDE_T_P_LOOK : EDE_T_H_LOOK) + st - EDE_LOOK;
+}
 static void EdeHelp(char *out, size_t cap)     // the bottom line, with the pad's own names of its buttons
 {
     static const BYTE kBtn[5] = { 0, 1, 2, 3, 9 };
     const int fam = g_padFam > 0 && g_padFam < PADFAM_N ? g_padFam : 1;
-    const char *s = EdeW(kEdeText[g_edeSt.st == EDE_HELD && g_edeSt.ring ? EDE_T_H_RING : g_edeSt.st == EDE_HELD && g_edeSt.carry ? (g_edePad ? EDE_T_P_NEW : EDE_T_H_NEW) : (g_edePad ? EDE_T_P_LOOK : EDE_T_H_LOOK) + g_edeSt.st - EDE_LOOK]);
+    const char *s = EdeW(kEdeText[EdeHelpText(g_edeSt.st, g_edeSt.ring, g_edeSt.carry, g_edePad, EdeOnWall(g_edeSt.sel))]);
     size_t n = 0;
     for (; *s && n + 1 < cap; ++s) {
         if (s[0] == '{' && s[1] >= '0' && s[1] <= '5' && s[2] == '}') {

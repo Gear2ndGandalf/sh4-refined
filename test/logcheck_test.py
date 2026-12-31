@@ -4691,6 +4691,18 @@ def main():
     check("her table has 46 rows: from v1.58.0 on she has no health of her own, it was the game's gauge" in r, 'v3.115.0 X2: the wrong words of v3.114.0 (%r)' % (s.hud_who,))
     s, r = run(V333_END + "10:00:03.000 hud: no Playable Eileen: health SH4 Refined's, player's curse ring none, belt colours SH4 Refined's, examine icon SH4 Refined's\n")
     check("hud pieces: no Playable Eileen: health SH4 Refined's, curse ring none" in r, 'v3.115.0 X2: without her (%r)' % (s.hud_who,))
+    # v3.116.0 STICK: the lines of stickfix.inc
+    stick = "10:00:01.000 stick: a quick flick from one side to the other no longer freezes the stick (00406F50, at start; both sticks, Henry and Eileen); hidden [Fixes] StickFlick=0 turns it off\n"
+    s, r = run(V333_END + stick + "10:09:01.000 stick session: quick flicks mended: left stick 12 sideways, 3 up and down; right stick 0 and 1\n")
+    check("stick, the repair of a quick flick: SH4 Refined's; mended: left 12 sideways, 3 up and down, right 0 and 1" in r, 'v3.116.0: ours, counted (%r)' % (s.stick,))
+    s, r = run(V333_END + "10:00:01.000 stick: the repair of a quick flick is Playable Eileen's (v1.58)\n")
+    check("a quick flick: Playable Eileen's" in r and 'mended' not in r, 'v3.116.0: hers (%r)' % (s.stick,))
+    s, r = run(V333_END + "10:00:01.000 stick: the repair of a quick flick is off ([Fixes] StickFlick=0): the game's own code\n")
+    check("a quick flick: off ([Fixes] StickFlick=0)" in r, 'v3.116.0: off (%r)' % (s.stick,))
+    s, r = run(V333_END + "10:00:01.000 stick: 00406F50 is not the GOG v7 code (another mod?): the repair of a quick flick is not in\n")
+    check("NOT in: other bytes at 00406F50" in r and any('GOG v7 code' in str(w) for w in s.warnings), 'v3.116.0: not in, a warning (%r)' % (s.stick,))
+    s, r = run(V333_END)
+    check('quick flick' not in r, 'v3.116.0: no line of the stick, no line')
     # v3.98.0 JOIN: her reaching hand and her movement (earm.inc, emove.inc), and the HUD's one new line
     h = ("10:00:01.000 eileen's hand: SH4 Refined's (first game tick): 004F7452, 004F745B, 004F72D0, 004FFF21\n"
          "10:00:01.001 eileen's movement: SH4 Refined's (first game tick): hook in at 0052DF2C; walk speed in the game's own factor\n"

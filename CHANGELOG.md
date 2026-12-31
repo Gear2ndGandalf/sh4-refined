@@ -4,6 +4,10 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.116.0 (new, not yet tested in game; the last tested version is v3.107.0)
+- **A quick flick of a stick works at once.** Throw a stick from one side straight to the other and the stock game holds both sides for a moment: it reads the stick as centred until you let go of it. That is repaired for both sticks, every room, Henry and Eileen. You notice it with Analog Movement off; with it on, walking never had this fault. Playable Eileen has had the same repair for a long time and keeps it for now; without her mod it was missing.
+- **The editor in the game:** the name and the note beside a thing near the lower edge of the picture no longer lie under the message there, and with a Wall Man chosen the line at the bottom only names the keys that do something for him (he has no height and no turn of his own).
+
 ## v3.115.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Four more kinds of enemies in the editor:** Wall Man, Wheelchair, Thief Gum Head and Tremer (editor in the game: N, New enemy, then the row Kind). There are eleven kinds now.
 - **The Wall Man hangs on a wall.** Move him and he goes to the nearest flat, free wall and looks into the room; where there is none close by he turns red, and let go he is back at his old place.

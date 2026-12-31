@@ -145,6 +145,7 @@ static const char *R3PeText(char *b, size_t n)
     return b;
 }
 
+#include "stickfix.inc"  // v3.116.0 STICK: a quick flick of a stick (after the probe and R3PeLists)
 #include "hbody.inc"  // v3.62 HY362: Henry's first-person body (after the probe's state; R3Install / R3Tick / the rows call it)
 #include "ebody_env.h"  // v3.94.0 CORE: Eileen's first-person body, through Playable Eileen's sites (the parts: ebody_env.h)
 #include "ebody_rows_sim.h"
@@ -385,6 +386,7 @@ static void R3Install(void)
     sprintf_s(g_r3PeIni, sizeof g_r3PeIni, "%sSH4PlayableEileen.ini", g_dir);
     R3ReadIni(1);
     R3Decide(0, "at start");
+    SfDecide(0);  // v3.116.0 STICK: a quick flick of a stick (after the probe; her Init reads the offer after ours)
     HyInstall();  // v3.62 HY362: Henry's body (after the probe)
     EaHisLook("at start");  // v3.100.0 HENRY: his reaching hand (after his body's host is known)
 }
@@ -516,6 +518,7 @@ static void R3Tick(void)
         const int stage = (int)*(volatile DWORD *)0xFD5A90;
         float w;
         if (!g_r3Decided) R3Decide(1, "first game tick");
+        if (g_sfState == SF_WAIT) SfDecide(1);  // v3.116.0 STICK: Playable Eileen has had her turn
         HyTick();  // v3.62 HY362
         EaHisLook("his row is On");  // v3.100.0 HENRY: his reaching hand
         w = 10.5f * g_moveK * R3WalkK();

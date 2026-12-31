@@ -545,6 +545,26 @@ static int RowOf(int id) { int k; for (k = 0; k < g_edeRows; ++k) if (g_edeRow[k
 static void KindGo(int dir) { EdeOut o, more; memset(&o, 0, sizeof o), memset(&more, 0, sizeof more); o.row = RowOf(EDP_ID_KIND), o.dir = dir; T(o.row >= 0); g_mhSay[0] = 0; EdeRowDo(&o, 1, &more); }
 static void HandGo(int i, float ahead, float side, float up, int n) { EdeOut o; memset(&o, 0, sizeof o); o.act = EDE_O_MOVE, o.ahead = ahead, o.side = side, o.up = up; while (n--) EdeHands(&o, EDE_CHOSEN, i, 1); }
 static int OnTheWall(int i, float z) { float p[3]; EdePlace(i, p); return p[0] == 3000 && p[1] == -200 && NR(p[2], z, 1.1f) && NR(EdeTurnOf(i), -EDE_PI / 2, 0.001f); }
+static void LowTexts(void)  // v3.116.0: a sign's texts at the lower edge, and the bottom line of a Wall Man
+{
+    static const float kH[4] = { 480, 1080, 1440, 2160 };
+    int k, y;
+    for (k = 0; k < 4; ++k) {
+        const float h = kH[k], u = h / 1080.0f, m = 24.0f * u, line = h - 0.5f * m - 34.0f * u, msg = line - 22.0f * u - 15.0f * u;  // the message's upper edge
+        for (y = 0; y <= (int)h; y += 3) {
+            const float one = EdeChipY((float)y, h, m, u, 0), two = EdeChipY((float)y, h, m, u, 1);
+            T(one <= (float)y && two <= one && one + 15.0f * u < msg && two + 34.0f * u + 15.0f * u < msg);
+            T((float)y + 49.0f * u >= msg - 5.0f * u || (one == (float)y && two == (float)y));  // away from the edge nothing moves
+        }
+    }
+    for (k = 0; k < 32; ++k) {
+        const int ring = k & 1, carry = k >> 1 & 1, pad = k >> 2 & 1, wall = k >> 3 & 1, held = k >> 4 & 1, t = EdeHelpText(held ? EDE_HELD : EDE_CHOSEN, ring && held, carry && held, pad, wall);
+        T(t >= 0 && t < EDE_T_N && kEdeText[t] && kEdeText[t][0]);
+        if (!wall || (held && ring)) T(t == (held && ring ? EDE_T_H_RING : held && carry ? (pad ? EDE_T_P_NEW : EDE_T_H_NEW) : (pad ? EDE_T_P_LOOK : EDE_T_H_LOOK) + (held ? EDE_HELD : EDE_CHOSEN) - EDE_LOOK));
+        else T(!strstr(kEdeText[t], "height") && !strstr(kEdeText[t], "turn") && (t < EDE_T_P_LOOK && t >= EDE_T_H_LOOK ? 0 : 1));
+    }
+    T(EdeHelpText(EDE_LIST, 0, 0, 0, 1) == EDE_T_H_LIST && EdeHelpText(EDE_PANEL, 0, 0, 1, 1) == EDE_T_P_PANEL && EdeHelpText(EDE_LOOK, 0, 0, 0, 0) == EDE_T_H_LOOK);
+}
 static void WallMan(void)
 {
     const float at[3] = { 2800, 0, 100 }, mid[3] = { 0, 0, 100 }; float p[3], z; int i, k, slot; EdeOut o;
@@ -734,7 +754,7 @@ int main(int argc, char **argv)
     PureState(), PureCamera(), PureRest(), PureRing(), printf("pure: %d\n", n - n0), n0 = n;
     Host(argc > 1 ? argv[1] : "sh4.exe"), printf("host: %d\n", n - n0), n0 = n;
     Packs(), printf("packs: %d\n", n - n0), n0 = n;
-    NewThings(), WallMan(), printf("new things: %d\n", n - n0), n0 = n;
+    NewThings(), WallMan(), LowTexts(), printf("new things: %d\n", n - n0), n0 = n;
     Rings(), printf("ring: %d\n", n - n0), n0 = n;
     Names(), printf("names: %d\n", n - n0), n0 = n;
     Words(), printf("words checks: %d\n", n - n0);

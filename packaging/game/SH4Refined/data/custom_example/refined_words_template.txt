@@ -3901,6 +3901,16 @@ TEXT_IT_LOOKS_STRAIGHT_AWAY_FROM_ITS_WALL_ALWAYS_AT_T =
 TEXT_THIS_KIND_OF_ENEMY_CANNOT_BE_IN_THIS_ROOM = 
 # Pause menu (value, best up to 17): Eileen's Settings
 TEXT_EILEEN_S_SETTINGS = 
+# Editor in the game (notice, best up to 71): Mouse or arrow keys: move   Enter or click: put down   Esc: add nothing
+TEXT_MOUSE_OR_ARROW_KEYS_MOVE_ENTER_OR_CLICK_PUT_DOWN = 
+# Editor in the game (notice, best up to 68): Drag or arrow keys: move   Enter: panel   Ctrl+Z: undo   Esc: let go
+TEXT_DRAG_OR_ARROW_KEYS_MOVE_ENTER_PANEL_CTRL_Z_UNDO = 
+# Editor in the game (notice, best up to 69): Drag it along the wall   Let go: put down   Esc: back to where it was
+TEXT_DRAG_IT_ALONG_THE_WALL_LET_GO_PUT_DOWN_ESC_BACK = 
+# Editor in the game (notice, best up to 52): Left stick: move   {0}: put down   {1}: add nothing
+TEXT_LEFT_STICK_MOVE_0_PUT_DOWN_1_ADD_NOTHING = 
+# Editor in the game (notice, best up to 52): Left stick: move   {0}: put down   {1}: back
+TEXT_LEFT_STICK_MOVE_0_PUT_DOWN_1_BACK = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

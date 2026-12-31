@@ -671,6 +671,12 @@ PRW_NOROW = re.compile(r"^eileen's settings: the pause menu has no row Eileen's 
 # v3.115.0 X2 (hud.inc HudSay): who draws what. Up to v3.114.0 the line said Playable Eileen's health also beside her v1.58.0, which has none of its own
 HUD_WHO = re.compile(r"^hud: (no Playable Eileen|Playable Eileen Off \(Henry\)|an older Playable Eileen On|Playable Eileen On): health (SH4 Refined's|Playable Eileen's|the game's gauge)"
                      r"(?: \((.+?)\))?, player's curse ring (none|SH4 Refined's|Playable Eileen's), belt colours (SH4 Refined's|Playable Eileen's), examine icon (SH4 Refined's|Playable Eileen's)$")
+# v3.116.0 STICK (stickfix.inc): the repair of a quick flick: whose it is, and how often it was needed
+SF_SAID = (('stick: a quick flick from one side to the other no longer freezes', "SH4 Refined's"),
+           ("stick: the repair of a quick flick is Playable Eileen's", "Playable Eileen's"),
+           ('stick: the repair of a quick flick is off', 'off ([Fixes] StickFlick=0)'),
+           ('stick: 00406F50 is not the GOG v7 code', 'NOT in: other bytes at 00406F50 (another mod?)'))
+SF_END = re.compile(r"^stick session: quick flicks mended: left stick (\d+) sideways, (\d+) up and down; right stick (\d+) and (\d+)$")
 # v3.98.0 JOIN: her reaching hand (earm.inc, bit 16) and her movement (emove.inc, bit 32) in Room 302
 EH_OURS = re.compile(r"^(?:eileen|henry)'s hand: SH4 Refined's \((.+?)\): 004F7452, 004F745B, 004F72D0, 004FFF21$")
 EH_DOOR = re.compile(r"^(?:eileen|henry)'s hand: door (\d+) pressed: (it waits for (?:her|his) hand|it does not open now: the game answers at once|no wait)$")
@@ -1862,6 +1868,7 @@ class Session:
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
         self.prw = {'on': None, 'back': [], 'again': 0, 'bad': None, 'fault': None, 'norow': None}  # v3.97.0 ROWS: Playable Eileen's settings in our menus  # v3.115.0 X2: + norow
         self.hud_who = []         # v3.115.0 X2: (ts, who is there, health, why, ring, belt, icon), one a change
+        self.stick = [None, None]  # v3.116.0 STICK: whose repair, the four counts
         self.j9, self.j9_shade, self.j9_wall = Counter(), Counter(), Counter()  # v3.99.0 JOIN
         self.j9_bend = self.j9_nobend = self.j9_day = None
         self.j9_wrong = []
@@ -7142,6 +7149,16 @@ class Session:
             line += "; her table has %d rows: from v1.58.0 on she has no health of her own, it was the game's gauge" % on[2]
         return line
 
+    def stick_line(self):
+        """v3.116.0 STICK: the repair of a quick flick (None without a line)."""
+        who, n = self.stick
+        if not who and not n:
+            return None
+        line = "  stick, the repair of a quick flick: %s" % (who or 'no line of its start')
+        if n:
+            line += '; mended: left %d sideways, %d up and down, right %d and %d' % n
+        return line
+
     def eb_line(self):
         """v3.94.0: the Eileen's body summary line (None without any of its lines)."""
         e = self.eb
@@ -8486,6 +8503,17 @@ class Session:
             return
         if msg.startswith(("eileen's hand: ", "henry's hand: ", "eileen's movement: ")) and self.parse_eh(ts, msg):  # v3.98.0 JOIN
             return
+        if msg.startswith('stick'):  # v3.116.0 STICK
+            m = SF_END.match(msg)
+            if m:
+                self.stick[1] = tuple(int(v) for v in m.groups())
+                return
+            for head, who in SF_SAID:
+                if msg.startswith(head):
+                    self.stick[0] = who
+                    if who.startswith('NOT in'):
+                        self.add_group(self.warnings, norm(msg), ts, msg)
+                    return
         m = HUD_WHO.match(msg) if msg.startswith('hud: ') else None  # v3.115.0 X2
         if m:
             self.hud_who.append((ts,) + m.groups())
@@ -9195,6 +9223,9 @@ class Session:
         if line:
             out.append(line)
         line = self.prw_line()  # v3.97.0 ROWS: her settings in our menus
+        if line:
+            say(line)
+        line = self.stick_line()  # v3.116.0 STICK
         if line:
             say(line)
         line = self.hud_who_line()  # v3.115.0 X2

@@ -1213,6 +1213,7 @@ static void LhSessionEndC(const char *why)
     BgSessionLine();  // v3.66 MERGE: the bindings' line (bindguard.inc: live applies, guard restores, repairs, forced polls; X-IN's notes)
     KfgSessionLine();  // v3.100.1 PARK: the kept-file guard's counts (keptfile.inc)
     SixSessionLine();  // v3.114.0 SIX: the longest list of a tick (sixreq.inc)
+    SfSessionLine();  // v3.116.0 STICK: the quick flicks mended (stickfix.inc)
 }
 
 static void LhSessionEnd(const char *why)

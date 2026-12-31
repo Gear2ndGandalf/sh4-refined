@@ -2202,3 +2202,8 @@ TEXT_THERE_IS_NO_FLAT_FREE_WALL_CLOSE_BY_FOR_A_WALL_M	src:editor.inc	There is no
 TEXT_IT_LOOKS_STRAIGHT_AWAY_FROM_ITS_WALL_ALWAYS_AT_T	src:editor.inc	It looks straight away from its wall, always at the same height
 TEXT_THIS_KIND_OF_ENEMY_CANNOT_BE_IN_THIS_ROOM	src:ednew_sim.h	This kind of enemy cannot be in this room
 TEXT_EILEEN_S_SETTINGS	src:extramenu.inc	Eileen's Settings
+TEXT_MOUSE_OR_ARROW_KEYS_MOVE_ENTER_OR_CLICK_PUT_DOWN	src:editor.inc	Mouse or arrow keys: move   Enter or click: put down   Esc: add nothing
+TEXT_DRAG_OR_ARROW_KEYS_MOVE_ENTER_PANEL_CTRL_Z_UNDO	src:editor.inc	Drag or arrow keys: move   Enter: panel   Ctrl+Z: undo   Esc: let go
+TEXT_DRAG_IT_ALONG_THE_WALL_LET_GO_PUT_DOWN_ESC_BACK	src:editor.inc	Drag it along the wall   Let go: put down   Esc: back to where it was
+TEXT_LEFT_STICK_MOVE_0_PUT_DOWN_1_ADD_NOTHING	src:editor.inc	Left stick: move   {0}: put down   {1}: add nothing
+TEXT_LEFT_STICK_MOVE_0_PUT_DOWN_1_BACK	src:editor.inc	Left stick: move   {0}: put down   {1}: back

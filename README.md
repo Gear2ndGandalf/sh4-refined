@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.115.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.116.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,10 +53,9 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.115.0** brings four more kinds of enemies into the editor inside the game. New, not yet tested in game.
-- Wall Man, Wheelchair, Thief Gum Head and Tremer; the Wall Man hangs himself on the nearest wall.
-- Playable Eileen's settings can be reached with the floating menu switched off.
-- The page Custom Content > Cheats is gone; the editor does its work.
+**v3.116.0** repairs the sticks. New, not yet tested in game.
+- A stick thrown quickly from one side to the other works at once, for Henry and Eileen.
+- The editor's texts no longer lie on each other at the lower edge.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
