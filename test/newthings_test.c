@@ -415,7 +415,7 @@ static void TestRooms(void)
     CHECK(!NthRoomOk(1, 1, 0) && !NthRoomOk(9, 1, 0) && !NthRoomOk(2, -1, 0) && !NthRoomOk(2, 64, 0) && !NthRoomOk(2, 6, 3) && !NthRoomOk(2, 6, -1));
     CHECK(!NthEnemyRoomOk(1, 1, 0) && !NthEnemyRoomOk(9, 1, 0));
     for (m = 0; m < 16; ++m) CHECK(NthItemOk(m) == (NthItemText(m) != NULL) && NthItemOk(m) == PlcItemOk((unsigned)m));
-    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 20 && !NthItemOk(-1));
+    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 21 && !NthItemOk(-1));
     for (m = 0; m < NTH_KINDS; ++m) CHECK(NthKindFind(kNthKinds[m].type, kNthKinds[m].look) == m);
 }
 
@@ -602,7 +602,7 @@ static void TestGhosts(void)
     int i, room, slot;
     for (i = 0; i < 6; ++i) CHECK(NthKindFind(kind[i][0], kind[i][1]) == 11 + i && NthGhostKind(kind[i][0]) && !strncmp(kNthKinds[11 + i].name, "Victim ", 7));
     for (i = 0; i < 11; ++i) CHECK(!NthGhostKind(kNthKinds[i].type));
-    CHECK(NthKindFind(12, 0) == 17 && NthKindFind(13, 0) == 18 && NthKindFind(15, 0) == 19 && NthKindFind(11, 4) < 0 && NthKindFind(14, 0) < 0 && NthKindFind(15, 1) < 0);  // v3.121.0 NAMED: Cynthia, Jasper, Richard; no Andrew
+    CHECK(NthKindFind(12, 0) == 17 && NthKindFind(13, 0) == 18 && NthKindFind(15, 0) == 19 && NthKindFind(11, 4) < 0 && NthKindFind(14, 0) == 20 && NTH_KINDS == 21 && NthKindFind(14, 1) < 0 && NthKindFind(15, 1) < 0);  // v3.121.0 NAMED: Cynthia, Jasper, Richard; v3.122.0 ANYGHOST: Andrew, the last
     for (i = 0; i < NTH_KINDS; ++i) CHECK(NthNamedKind(kNthKinds[i].type, kNthKinds[i].look) == (i >= 17));
     // the file: two ghosts of two worlds with one room number and slot are refused; every other mixture is as before
     CHECK(Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 2 6 2 0 13 1 0 0 0 0\nenemy 3 6 3 0 12 1 0 0 0 0\n") && g_back.n == 3);
@@ -617,7 +617,29 @@ static void TestGhosts(void)
     BAD(HEAD "enemy 2 6 1 1 15 0 0 0 0 0\nenemy 2 6 2 2 15 0 0 0 0 0\n", NTH_NAMED, 4);
     BAD(HEAD "enemy 2 6 1 0 15 0 0 0 0 0\nenemy 3 6 1 0 12 0 0 0 0 0\n", NTH_TWIN, 4);
     BAD(HEAD "enemy 2 3 1 0 12 0 0 0 0 0\n", NTH_KINDROOM, 3);
-    BAD(HEAD "enemy 2 6 1 0 14 0 0 0 0 0\n", NTH_KIND, 3);
+    // v3.122.0 ANYGHOST: Andrew beside the others, one of him in a room, a look he has not
+    CHECK(Good(HEAD "enemy 2 6 1 0 14 0 0 0 0 0\nenemy 2 6 2 0 15 0 0 0 0 0\nenemy 4 8 1 0 14 0 0 0 0 0\n") && g_back.n == 3 && g_back.t[0].type == 14);
+    BAD(HEAD "enemy 4 8 1 1 14 0 0 0 0 0\nenemy 4 8 2 2 14 0 0 0 0 0\n", NTH_NAMED, 4);
+    BAD(HEAD "enemy 2 6 1 0 14 1 0 0 0 0\n", NTH_KIND, 3);
+    {   // the flags: whose create touches which, and a flag borrowed for one call
+        unsigned char fl[256], before[256];
+        int ty, lk, w, b, m;
+        for (ty = 0; ty < 18; ++ty) for (lk = 0; lk < 4; ++lk) for (w = 2; w <= 8; ++w)
+            CHECK(NthFlagOf(ty, lk, w) == (ty == 11 && w == 4 ? 0x2D3 : ty == 13 && lk == 1 ? 0x23B : ty == 12 && lk == 0 ? 0x13E : 0) && NthFlagRec(ty, lk) == (ty != 13 ? 0 : lk ? 0x23B : 0x236));
+        CHECK(NthFlagAsked(0x13E) && !NthFlagAsked(0x2D3) && !NthFlagAsked(0x23B));
+        for (b = 0; b < 2048; b += 7) for (m = 0; m < 8; ++m) {  // m: set before, asked, the game sets it meanwhile
+            const int set = m & 1, ask = m >> 1 & 1;
+            int old;
+            for (w = 0; w < 256; ++w) fl[w] = (unsigned char)(w * 37);
+            if (set) fl[b / 8] |= 1 << (b & 7); else fl[b / 8] &= ~(1 << (b & 7));
+            memcpy(before, fl, sizeof before), old = NthFlagHold(fl, b, ask);
+            CHECK(old == set && (fl[b / 8] >> (b & 7) & 1) == (set | ask));
+            if (m & 4) fl[b / 8] |= 1 << (b & 7);
+            fl[(b / 8 + 1) & 255] ^= 0x55, before[(b / 8 + 1) & 255] ^= 0x55;  // (another flag that changes meanwhile stays changed)
+            NthFlagBack(fl, b, old);
+            CHECK(!memcmp(fl, before, sizeof before));
+        }
+    }
     BAD(HEAD "enemy 2 6 1 0 15 1 0 0 0 0\n", NTH_KIND, 3);
     memset(&g_list, 0, sizeof g_list), g_list.id = 7, g_list.n = 2;
     t.sort = NTH_ENEMY, t.world = 2, t.room = 6, t.slot = 4, t.type = 15, g_list.t[0] = t, t.slot = 2, g_list.t[1] = t;
@@ -634,6 +656,7 @@ static void TestGhosts(void)
     CHECK(NthRecGood(rec) && f[0] == 700.0f && f[1] == 0.0f && f[2] == -300.0f && f[4] == 0.0f && f[6] == 0.0f && fabsf(f[5] * f[5] + f[7] * f[7] - 1.0f) < 1e-6f);
     CHECK(NthRecId(rec) == id && NthRecShort(rec, 0x24) == 13 && NthRecShort(rec, 0x26) == NTH_PINNED && rec[0x33] == 1 && rec[0x34] == 5 && rec[0x35] == 0x17 && rec[0x36] == 2 && rec[0x37] == 6);
     t.type = 15, t.look = 0, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && bad[0x33] == 0 && bad[0x34] == 4 && bad[0x35] == 0x1C);  // v3.121.0 NAMED: Richard, Cynthia, Jasper
+    t.type = 14, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && NthRecShort(bad, 0x24) == 14 && bad[0x33] == 0 && bad[0x34] == 8 && bad[0x35] == 0x17);  // v3.122.0 ANYGHOST
     t.type = 12, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && bad[0x34] == 2 && bad[0x35] == 0x20); t.type = 13, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && bad[0x34] == 5 && bad[0x35] == 0x17); t.look = 1;
     memcpy(bad, rec, sizeof bad), bad[0x26] = 0x0A; CHECK(!NthRecGood(bad));
     memcpy(bad, rec, sizeof bad), bad[0x37] = 7; CHECK(!NthRecGood(bad));

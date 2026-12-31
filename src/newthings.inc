@@ -48,6 +48,8 @@ typedef struct {
     unsigned id;               // of an enemy
     const unsigned char *task;
     int made, dead, pin;       // pin: v3.120.0 GHOST: its Sword stands here
+    int lay;                   // v3.122.0 ANYGHOST: how it lies is kept (NtLayTick), since layAt
+    float layAt;
     char why[120];             // "" = it was made
 } NtOne;
 static NthList g_ntPack, g_ntTrial, g_ntNone;
@@ -111,17 +113,16 @@ static const char *NtName(const NthThing *t)
 }
 
 // ---------------------------------------------------------------- v3.120.0 GHOST: under a Sword
-// The one place that says which ghost waits for the story. The creates of these two set a story flag (0x4AFA90: in world 4 0x2D3, which the prison's
-// events read; 0x47FB50 with look 1: 0x23B): one of ours before the game's own would tell the story that it has happened
-// v3.121.0 NAMED: Cynthia, Jasper and Richard: the Randomizer's own guards decide (rzmon.inc RmStoryGuard), here are only the words
+// v3.121.0 NAMED: where Cynthia, Jasper, Richard and Andrew may be: the Randomizer's own guards decide (rzmon.inc RmStoryGuard), here are only the words.
+// v3.122.0 ANYGHOST: no ghost waits for the story any more. The first line is for a game whose code for her or him is not the one we know
 static const char *NtNamedWhy(const NthThing *t, int after)
 {
     static char s[120];
     const char *f;
     switch (RmStoryGuard(t->type, t->look, t->world, t->room, after)) {
     case RMG_OK: return NULL;
-    case RMG_CY_FLAG: case RMG_JA_FLAG: case RMG_RI_DEAD: f = "the story of your game has not come to the ghost of %s yet"; break;
-    case RMG_RI_3BF: f = "the ghost of %s has not left the room of the story in your game yet"; break;
+    case RMG_CY_FLAG: case RMG_AN_FLAG: case RMG_AN_2DC: f = "another mod has changed the game here: %s has to wait for the story"; break;
+    case RMG_LIVING: f = "%s is alive and with you, or in this room"; break;
     case RMG_STOCK: f = "the game has a place of its own for %s in this room"; break;
     case RMG_EVENT: f = "the story shows the real %s in this room"; break;
     case RMG_LIVE: f = "%s is in the room already"; break;
@@ -136,11 +137,42 @@ static const char *NtNamedWhy(const NthThing *t, int after)
 // after: 0 = before the game's script (are its files wanted?), 1 = right after it: who is in the room counts too
 static const char *NtStoryWhy(const NthThing *t, int after)  // NULL = the story has nothing against it
 {
-    if (t->sort != NTH_ENEMY) return NULL;
-    if (NthNamedKind(t->type, t->look)) return NtNamedWhy(t, after);  // v3.121.0 NAMED
-    if (t->type == 11 && t->world == 4 && !NT_FLAG(0x2D3)) return "the ghosts of the Water Prison have not appeared in your game yet";
-    if (t->type == 13 && t->look == 1 && !NT_FLAG(0x23B)) return "Victim 04 has not appeared in your game yet";
-    return NULL;
+    return t->sort == NTH_ENEMY && NthNamedKind(t->type, t->look) ? NtNamedWhy(t, after) : NULL;
+}
+// v3.122.0 ANYGHOST: every make of ours. The create of one of ours leaves the story flags as they were (NthFlagOf). The game itself never makes ours again
+// (0x4852B0, 0x4853A0 need a record of it in the game's table): EnmPurgeCopyRecords takes those out at each room load and each tick, and only a room's end
+// (before a load) and a save (it stands there still) write one
+static BYTE *NtCreate(const NthThing *t, BYTE *d, int room, unsigned id)
+{
+    const int f = t->sort == NTH_ENEMY ? NthFlagOf(t->type, t->look, t->world) : 0;
+    const int was = f ? NthFlagHold(NT_FLAGS, f, NthFlagAsked(f)) : 1;
+    BYTE *task = NULL;
+    __try {
+        task = ENM_CREATE(d, room, id);
+    } __finally {
+        if (f) NthFlagBack(NT_FLAGS, f, was);
+    }
+    if (!was && LogQuota(&g_ntLogV, 300)) LogV("new things: room %d:%d: the make of %s left story flag %X as it was: %s", t->world, room, NtName(t), f, NT_FLAG(f) ? "SET, it was clear" : "clear");
+    return task;
+}
+// v3.122.0 ANYGHOST: a Sword into Andrew in world 4 before story flag 2DC plays the scene "Andrew pinned" (0x4CE050: flag 2DC, item 0x64). The game asks for it once, at
+// the end of the Sword's move (0x543797: is the word 0x13D67E0, whom it was used on, 14?), and wrote that word at the move's beginning, a second or more before.
+// For ours the word is made 0 in between; nothing else reads it. No code is changed; if that place is not the game's own, Andrew keeps to the story there
+#ifndef NT_TEST
+#define NT_SWORD_TYPE (*(volatile int *)(ULONG_PTR)0x13D67E0)            // gSwordGhostType
+#define NT_SWORD_TASK (*(const BYTE *const volatile *)(ULONG_PTR)0x10A4EE0)  // sSwordTarget
+static int NtPinQuiet(void)
+{
+    static const Site kAsk = { 0x543797, { 0x83, 0x3D, 0xE0, 0x67, 0x3D, 0x01, 0x0E, 0x75, 0x05, 0xE8, 0xAB, 0xA8, 0xF8, 0xFF, 0x89, 0x35, 0xE0, 0x4E, 0x0A, 0x01 }, 20 };
+    return SiteOk(&kAsk);
+}
+#endif
+static void NtSwordTick(void)
+{
+    const BYTE *t;
+    if (NT_SWORD_TYPE != 14 || ENM_STAGE != 4 || NT_FLAG(0x2DC) || (t = NT_SWORD_TASK) == NULL || !NthIsOurId(ENM_ID(t))) return;
+    NT_SWORD_TYPE = 0;
+    if (LogQuota(&g_ntLogQ, 400)) Log("new things: room %d:%d: a Sword of Obedience into a pack's Andrew: the story's scene of him is not played", ENM_STAGE, ENM_ROOM);
 }
 static void NtRecordGone(const unsigned char *r)  // the game's record of one of ours is about to be deleted
 {
@@ -476,7 +508,7 @@ static int NtMakeHeld(NtOne *o, int room)
     __try {
         *NT_TTYPE = 0;
         memcpy(slot, rec, sizeof rec);
-        ENM_CREATE(d, room, o->id);
+        NtCreate(&o->t, d, room, o->id);
     } __finally {
         *NT_TTYPE = type;
         for (i = 0, r = ENM_RECORDS; i < 64; ++i, r += NTH_REC)
@@ -500,7 +532,7 @@ static int NtMake(NtOne *o, int room)
     NtDescribe(&o->t, d);
     __try {
         *NT_TTYPE = 0;  // (0x52C900 gives it to a pickup's task; the stock ones have 0)
-        task = ENM_CREATE(d, room, o->id);
+        task = NtCreate(&o->t, d, room, o->id);
     } __finally {
         *NT_TTYPE = type;
     }
@@ -597,12 +629,28 @@ static int NtKilled(const BYTE *w)
     const int type = *(const int *)(w + 0x20), cls = *(const int *)(w + 0x3C);
     return EnmCopyKilled(type, cls) || ((cls == 10 || type == 7 || type == 8 || type == 10) && !EnmGhostType(type) && EnmHpFromBlock(*(const float *const *)(w + 0x34), 1.0f) <= 0.0f);
 }
+// v3.122.0 ANYGHOST: Jasper before story flag 236 and Victim 04 before 23B: the game writes no record of them when you leave (0x47DFD0), and how ours lies under its
+// Sword would be forgotten: it is kept while it lies there, once a second, by the same writer (pincopy.inc PcpLiveRecord)
+static void NtLayTick(NtOne *o)
+{
+    const int f = o->t.sort == NTH_ENEMY && o->made == 1 ? NthFlagRec(o->t.type, o->t.look) : 0;
+    const BYTE *t, *w;
+    BYTE rec[NTH_REC];
+    if (!f || NT_FLAG(f)) return;
+    if ((t = ENM_FIND(o->id)) == NULL || (w = EnmWork(t)) == NULL || *(const int *)(w + 0x3C) != NTH_PINNED || NthPinAt(NT_PINS, o->id, o->t.world, o->t.room) < 0) {
+        o->lay = 0;
+        return;
+    }
+    if (o->lay && g_enmClock - o->layAt < 1.0f) return;
+    if (PcpLiveRecord(t, o->id, o->t.type, rec) && NthKeptPut(g_ntKept, NT_PINS, rec, g_enmClock)) o->lay = 1, o->layAt = g_enmClock;
+}
 static void NtTickC(void)
 {
     const BYTE *t = NULL;
     int i, n = 0;
     if (NT_LOADING() || ENM_STAGE != g_ntRoomStage || ENM_ROOM != g_ntRoomNo) return;
     if (g_ntRoomFrom == NT_FROM_TRIAL ? !g_ntTrialOn : !NthMarkIs(NT_BLOCK, NTH_BLOCK_BYTES, g_ntRoomId)) return;  // (the trial has ended here; another game's bits)
+    for (i = 0; i < g_ntRoomN; ++i) NtLayTick(&g_ntRoom[i]);  // v3.122.0 ANYGHOST
     while ((t = ENM_NEXT(t)) != NULL && n++ < 96) {
         const BYTE *const w = EnmWork(t);
         unsigned id;
@@ -618,6 +666,11 @@ static void NtTickC(void)
 }
 static void NtTick(void)
 {
+    __try {
+        NtSwordTick();  // v3.122.0 ANYGHOST: also after a fault elsewhere: ours may still stand there
+    } __except (NtFaultNote(GetExceptionInformation())) {
+        NtFault("the tick (the Sword)");
+    }
     if (!g_ntAlive || g_ntOff) return;
     __try {
         NtTickC();

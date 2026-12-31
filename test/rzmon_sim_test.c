@@ -2445,6 +2445,29 @@ static void TestStoryGhosts370(void)
     CHECK(RM_PATCH_MAX >= 6 * RM_ROOM_MAX && RM_CMD7_WORD == 0x00010007u && RM_CMD6_WORD == 0x00010006u, "P4: the stack holds a command word too");
 }
 
+// v3.122.0 ANYGHOST: a pack's ghosts ask the same guards in Any Time with 130, 3BF and 2DC taken as set (rzmon.inc RmStoryGuard); the Randomizer's own answers stay
+static void TestAnyGhost(void)
+{
+    const unsigned lift = RMF_ANYTIME | RMF_CYWRAP | RMF_ANWRAP, story = RMF_130 | RMF_3BF | RMF_2DC, four = 1u << 16 | 1u << 17 | 1u << 18 | 1u << 19;
+    int s, r, f, n = 0;
+    for (s = 2; s <= 8; ++s)
+        for (r = 1; r < 50; ++r) {
+            const unsigned done = RmGuardAllowed(s, r, 0xFFFFFFFFu & ~lift, 2, 0, 0, 0, 0, NULL) & four;  // a story that is over
+            CHECK((RmGuardAllowed(s, r, lift | story, 2, 0, 0, 0, 0, NULL) & four) == done, "%d:%d: at the start of the story as at its end", s, r);
+            n += done == four;
+        }
+    CHECK(n > 200, "%d rooms take all four", n);
+    CHECK(!(RmGuardAllowed(2, 6, lift, 2, 0, 0, 0, 0, NULL) & 1u << 16) && !(RmGuardAllowed(5, 6, lift, 2, 0, 0, 0, 0, NULL) & 1u << 19), "the Randomizer's own Any Time still keeps 130 and 3BF");
+    CHECK(!(RmGuardAllowed(5, 3, lift | story, 2, 0, 0, 0, 0, NULL) & 1u << 19), "5:3");
+    for (f = 0; f < 16; ++f)  // she is only ever near in world 2's first visit, and not after her end
+        for (s = 0; s < 3; ++s) {
+            const int f130 = f & 1, f137 = f >> 1 & 1, a = f >> 2 & 1, b = f >> 3 & 1, over = b || (f130 && !a);
+            CHECK(!RmCynthiaNear(3, 0, 6, s, 6, f130, f137, a, b) && !RmCynthiaNear(2, 1, 6, s, 6, f130, f137, a, b), "elsewhere");
+            CHECK(RmCynthiaNear(2, 0, 6, s, 6, f130, f137, a, b) == (!over && s != 0) && RmCynthiaNear(2, 0, 6, s, 7, f130, f137, a, b) == (!over && s == 1), "flags %X, mode %d", f, s);
+            CHECK(RmCynthiaNear(2, 0, 21, s, 7, f130, f137, a, b) == ((f137 && !a) || (!over && s == 1)), "2:21, flags %X, mode %d", f, s);
+        }
+}
+
 int main(int argc, char **argv)
 {
     const char *exe = argc > 1 ? argv[1] : "sh4.exe";
@@ -2467,6 +2490,7 @@ int main(int argc, char **argv)
     TestStack();
     TestRz365C();  // v3.65 RZ365C (its exe parts only with the stock exe)
     TestStoryGhosts370();  // v3.70 P4 (its exe parts only with the stock exe)
+    TestAnyGhost();        // v3.122.0 ANYGHOST
     printf("rzmon_sim_test: %d check(s), %d failure(s)\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

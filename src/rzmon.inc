@@ -1120,9 +1120,14 @@ static void RmRoomFacts(int room, unsigned *types, unsigned *placed, int *boss) 
     *placed = g_rmScan[0].roomPlaced[r] | (g_rmScanHas1 ? g_rmScan[1].roomPlaced[r] : 0u);
     *boss = g_rmScan[0].roomBoss[r] || (g_rmScanHas1 && g_rmScan[1].roomBoss[r]);
 }
-// v3.121.0 NAMED: may a pack's new Cynthia (0C v0), Jasper (0D v0) or Richard (0F) be made in this room now (newthings.inc)? The guards above in Story
-// mode, whatever Ghosts Appear says, also with Enemies off. after 0: before the room's script: who is in the room is not asked yet (the last room's may
-// still be there). RMG_OK, or the rule that keeps it out; RMG_N = the stage's scripts cannot be read (fail closed)
+// v3.121.0 NAMED: may a pack's new Cynthia (0C v0), Jasper (0D v0), Richard (0F) or Andrew (0E) be made in this room now (newthings.inc)? The guards above,
+// also with Enemies off. v3.122.0 ANYGHOST: in Any Time whatever Ghosts Appear says, and without the two waits Any Time keeps (they are the Randomizer's): Cynthia's
+// 130 (what counts is whether she herself is near: RmCynthiaNear) and Richard's 3BF outside 5:3 (his clock 0x4BFCB0 runs in 5:3 only). 13E is lifted only with
+// her sites checked (g_rmCynWrap; newthings.inc sets it for her create), 665 / 2E4 only with Andrew's three jumps in: they are, whatever the settings say (RmInit).
+// after 0: before the room's script: who is in the room is not asked yet (the last room's may still be there). RMG_OK, or the rule that keeps it out;
+// RMG_LIVING; RMG_N = the stage's scripts cannot be read (fail closed)
+#define RM_CYN_MODE (*(volatile const int *)(ULONG_PTR)0xFD5BC8)            // gGame.cynthiaMode
+#define RM_CYN_AT (*(volatile const unsigned char *)(ULONG_PTR)0xFCE81A)  // the companion's record: her room
 static int RmStoryGuard(int type, int look, int stage, int room, int after)
 {
     unsigned char why[RM_TARGET_N];
@@ -1135,8 +1140,11 @@ static int RmStoryGuard(int type, int look, int stage, int room, int after)
         if (stage != g_rmScanStage) RmScanStage(stage);  // (as RmBeforeScriptC does a moment later: no word of ours is in the scripts)
         if (g_rmScan[0].bad || (g_rmScanHas1 && g_rmScan[1].bad)) return RMG_N;
         RmRoomFacts(room, &types, &placed, &boss);
-        RmGuardAllowed(stage, room, RmGuardFlags(stage, room) & ~(unsigned)RMF_LIFTS, ENM_DIFFICULTY(), types, placed, boss, after ? RmLiveTargets() : 0u, why);
-        return why[t];
+        RmGuardAllowed(stage, room, RmGuardFlags(stage, room) | RMF_ANYTIME | RMF_130 | RMF_3BF | RMF_2DC, ENM_DIFFICULTY(), types, placed, boss, after ? RmLiveTargets() : 0u, why);
+        if (why[t] != RMG_OK) return why[t];
+        if (t == 16 && RmCynthiaNear(stage, ENM_HALF() ? 1 : 0, room, RM_CYN_MODE, RM_CYN_AT, ENM_FLAG(0x130) != 0, ENM_FLAG(0x137) != 0, ENM_FLAG(0x14A) != 0, ENM_FLAG(0x14B) != 0)) return RMG_LIVING;
+        if (t == 18 && stage == 4 && !ENM_FLAG(0x2DC) && !NtPinQuiet()) return RMG_AN_2DC;
+        return RMG_OK;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_rmScanStage = -1;  // (a scan that broke off is no scan)
         return RMG_N;

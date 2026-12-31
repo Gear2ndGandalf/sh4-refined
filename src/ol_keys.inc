@@ -1952,7 +1952,7 @@ static const WdKey kWdKeys[WD_KEYS_N] = {
     { "TEXT_VICTIM_13", "Victim 13", 'V', 13 },
     { "TEXT_VICTIM_04", "Victim 04", 'V', 13 },
     { "TEXT_ONLY_ONE_OF_THIS_GHOST_CAN_BE_IN_A_ROOM", "Only one of this ghost can be in a room", 'N', 52 },
-    { "TEXT_IT_WAITS_UNTIL_THE_STORY_ALLOWS_IT", "It waits until the story allows it", 'N', 52 },
+    { "TEXT_PART_OF_PLAYABLE_EILEEN_IS_MISSING_REINSTALL_HER", "Part of Playable Eileen is missing. Reinstall her.", 'N', 52 },
     { "TEXT_PAPER_CUTTING_KNIFE", "Paper-Cutting Knife", 'V', 19 },
     { "TEXT_BROKEN_WINE_BOTTLE", "Broken Wine Bottle", 'V', 18 },
     { "TEXT_KEYS_OF_LIBERATION", "Keys of Liberation", 'V', 18 },

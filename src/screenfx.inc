@@ -1956,7 +1956,8 @@ static void FxUnpauseNote(void)
     }
     if (!s_paused || phase != 0) return;
     s_paused = 0;
-    if (g_fx[FX_FILTER] == FXF_THERMAL && ThermHeatLive() && ThHeatOk() && !(g_thStamp == g_fxFrame && g_thN > 0) && LogQuota(&s_qBare, 6))
+    // v3.122.0: not in world 1 (Room 302 is seen through his own eyes: no body is drawn there, a false alarm after its scenes)
+    if (*(volatile int *)0xFD5A90 != 1 && g_fx[FX_FILTER] == FXF_THERMAL && ThermHeatLive() && ThHeatOk() && !(g_thStamp == g_fxFrame && g_thN > 0) && LogQuota(&s_qBare, 6))
         LogAnomaly("thermal", "the first live frame after a pause has no heat body (stage %d room %X, picture %d)",
                    *(volatile int *)0xFD5A90, *(volatile int *)0xFD5A94, pic);
 }

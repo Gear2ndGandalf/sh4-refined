@@ -2235,4 +2235,4 @@ TEXT_VICTIM_14	src:newthings_sim.h	Victim 14
 TEXT_VICTIM_13	src:newthings_sim.h	Victim 13
 TEXT_VICTIM_04	src:newthings_sim.h	Victim 04
 TEXT_ONLY_ONE_OF_THIS_GHOST_CAN_BE_IN_A_ROOM	src:ednew_sim.h	Only one of this ghost can be in a room
-TEXT_IT_WAITS_UNTIL_THE_STORY_ALLOWS_IT	src:edpanel_sim.h	It waits until the story allows it
+TEXT_PART_OF_PLAYABLE_EILEEN_IS_MISSING_REINSTALL_HER	src:halfpe.inc	Part of Playable Eileen is missing. Reinstall her.

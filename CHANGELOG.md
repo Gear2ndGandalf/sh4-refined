@@ -4,6 +4,16 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.122.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **The ghosts of your own packs no longer wait for the story.** Cynthia, Jasper and Richard now stand where you put them from the start of the game, in every world. The Randomizer keeps its own setting for this ("Any Time").
+- **Andrew is there too**, the tenth ghost of the editor in the game (New enemy). Like the others he never dies: only a **Sword of Obedience** holds him. Pinning him does not give the reward of the game's own Andrew and does not move the story on.
+- **What stays:** a ghost of yours stays out of rooms where the story shows the real person (your Cynthia also while the living Cynthia walks with you), where the game has its own ghost of that person, and out of a boss's room. One of each in a room.
+- **A pack with Andrew needs v3.122.0.** An older version leaves out all the new things of such a pack.
+- **Shadows start as dark as in the original game.** Effects > Shadows > Darkness now begins at 100 % for new players (it was 85 %). If you already play with SH4 Refined, your own value stays.
+- **A half removed Playable Eileen is noticed.** If only her `dsound.dll` was taken away, the game crashes later in the story. The game now says so once when you start to play ("Part of Playable Eileen is missing. Reinstall her."), and the installer says it too, with the way to put it right.
+- **SH4 Content Manager 0.9.4** comes with this version (was 0.9.3): it knows all ten ghosts, Andrew too.
+
 ## v3.121.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **Three more ghosts for your own packs.** The editor in the game (New enemy) now also offers the ghosts of **Cynthia, Jasper and Richard**. Like the six of v3.120.0 they never die: only a **Sword of Obedience** holds them, on both visits and after saving and loading, until you pull it out.

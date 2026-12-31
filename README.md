@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.121.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.122.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,9 +53,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.121.0** brings three more ghosts to the editor in the game. New, not yet tested in game.
-- New enemy: the ghosts of Cynthia, Jasper and Richard, each once the story has come to that ghost.
-- A room takes one of each at most. Only a Sword of Obedience holds them.
+**v3.122.0** lets the ghosts of your own packs come at any time. New, not yet tested in game.
+- New enemy: Cynthia, Jasper and Richard no longer wait for the story, and Andrew is new. Only a Sword of Obedience holds them.
+- Shadows start as dark as in the original game for new players. Your own setting stays.
+- The game and the installer say so when only half of Playable Eileen is left.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

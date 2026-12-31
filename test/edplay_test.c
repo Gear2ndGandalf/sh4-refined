@@ -1078,6 +1078,11 @@ static void TestGhosts(void)
     n = Words(g_nc, 0, &l), NClean(2, 6), memset(&g_ntPack, 0, sizeof g_ntPack), memset(g_eps, 0, sizeof g_eps), g_belt = 9, g_given = g_pinsOut = 0;
     CHECK(NPlay(g_nc, n, 0, &l), "a trial with the three: %s", EdyWhy()), EPin(5, 2, 6, NthEnemyId(6, 3)), EdyTick(), NMove(2, 9), CHECK(!EPins() && g_pinsOut == 1 && g_given == 1, "Richard's Sword comes back: %d, %d", EPins(), g_given);
     l.t[3].room = 6, CHECK(!EdyThings(&l), "two Richards"), l.t[3].type = 11, CHECK(EdyThings(&l), "a victim instead");
+    // v3.122.0 ANYGHOST: Andrew: one runs and his Sword comes back; two in a room do not
+    memset(&l, 0, sizeof l), PutT(&l, Thing(NTH_ENEMY, 4, 8, 1, EDN_WHAT_OF(14, 0))), PutT(&l, Thing(NTH_ENEMY, 4, 8, 2, EDN_WHAT_OF(11, 0)));
+    n = Words(g_nc, 0, &l), NClean(4, 8), memset(&g_ntPack, 0, sizeof g_ntPack), memset(g_eps, 0, sizeof g_eps), g_belt = 9, g_given = g_pinsOut = 0;
+    CHECK(NPlay(g_nc, n, 0, &l), "a trial with Andrew: %s", EdyWhy()), EPin(5, 4, 8, NthEnemyId(8, 1)), EdyTick(), NMove(4, 9), CHECK(!EPins() && g_pinsOut == 1 && g_given == 1, "Andrew's Sword comes back: %d, %d", EPins(), g_given);
+    l.t[1].type = 14, CHECK(!EdyThings(&l), "two Andrews");
     memset(&l, 0, sizeof l), memset(&g_ntPack, 0, sizeof g_ntPack);
     PutT(&l, Thing(NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(11, 0))), PutT(&l, Thing(NTH_ENEMY, 2, 6, 2, EDN_WHAT_OF(12, 1))), n = Words(g_nc, 0, &l), g_edyLogQ = 0;
     for (k = 0; k < 4; ++k) {                  // 0: another room, 1: the same room, 2: F5 again, 3: another world, the game has moved the Sword

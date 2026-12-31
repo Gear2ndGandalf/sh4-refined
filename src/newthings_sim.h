@@ -57,6 +57,7 @@ static const NthKind kNthKinds[] = {
     { 12, 0, "Cynthia" },        // v3.121.0 NAMED: one person each: NthNamedKind. Where and when: rzmon.inc RmStoryGuard
     { 13, 0, "Jasper" },
     { 15, 0, "Richard" },
+    { 14, 0, "Andrew" },         // v3.122.0 ANYGHOST
 };
 #define NTH_KINDS ((int)(sizeof kNthKinds / sizeof *kNthKinds))
 typedef struct { unsigned char item; const char *name; } NthItemName_;
@@ -80,8 +81,27 @@ static int NthKindFind(int type, int look)  // the index in kNthKinds, -1 = no s
     return -1;
 }
 static int NthGhostKind(int type) { return type >= 11 && type <= 15; }  // v3.120.0 GHOST: the game's own list (0x5430E0): whom a Sword of Obedience can hold
-// v3.121.0 NAMED: Cynthia, Jasper, Richard: a room holds one of each at most, whatever the visits (two would share one hair, one set of flames)
-static int NthNamedKind(int type, int look) { return ((type == 12 || type == 13) && !look) || type == 15; }
+// v3.121.0 NAMED: Cynthia, Jasper, Richard (v3.122.0 ANYGHOST: and Andrew): a room holds one of each at most, whatever the visits (two would share one hair, one set of flames)
+static int NthNamedKind(int type, int look) { return ((type == 12 || type == 13) && !look) || type == 14 || type == 15; }
+// v3.122.0 ANYGHOST: the story flag that the create of one of ours would set (it must stay as it was), or that it asks for (NthFlagAsked: Cynthia's); 0 = none.
+// 0x4AFA90 in world 4: event key 0xC19, whose one effect is 0x2D3; 0x47FB50 with look 1: 0x23B; 0x4B58C0 with look 0 ends itself without 0x13E
+static int NthFlagOf(int type, int look, int world) { return type == 11 && world == 4 ? 0x2D3 : type == 13 && look == 1 ? 0x23B : type == 12 && !look ? 0x13E : 0; }
+static int NthFlagAsked(int flag) { return flag == 0x13E; }
+// the flag the game asks for before it writes the record of one of ours (0x47DFD0): 0 = none
+static int NthFlagRec(int type, int look) { return type != 13 ? 0 : look ? 0x23B : 0x236; }
+// a flag borrowed for one call: Hold gives back whether it was set and sets it when on; Back clears it again only if it was clear (the other bits are not touched)
+static int NthFlagHold(volatile unsigned char *flags, int flag, int on)
+{
+    volatile unsigned char *const b = flags + flag / 8;
+    const unsigned char m = (unsigned char)(1 << (flag & 7));
+    const int was = (*b & m) != 0;
+    if (on && !was) *b = (unsigned char)(*b | m);
+    return was;
+}
+static void NthFlagBack(volatile unsigned char *flags, int flag, int was)
+{
+    if (!was) flags[flag / 8] = (unsigned char)(flags[flag / 8] & ~(1 << (flag & 7)));
+}
 static int NthItemOk(int item) { return item >= 0 && PlcItemOk((unsigned)item); }
 static const char *NthItemText(int item)  // NULL = no such item
 {
@@ -195,7 +215,7 @@ static const char *const kNthWhy[NTH_N] = {
     "this is neither an enemy nor an item", "the text does not fit",
     "it was made by a newer version of SH4 Refined", "this kind of enemy cannot be in this room",
     "a ghost of another world has the same room number and slot",  // v3.120.0 GHOST
-    "Cynthia, Jasper and Richard can each be in a room only once" };  // v3.121.0 NAMED
+    "Cynthia, Jasper, Richard and Andrew can each be in a room only once" };  // v3.121.0 NAMED, v3.122.0 ANYGHOST
 typedef struct { int why, line; } NthResult;  // why NTH_*; line: of the file (0 = the whole file), NthWrite: the thing's number
 static int NthNo(NthResult *r, int why, int line) { r->why = why, r->line = line; return 0; }
 
@@ -244,7 +264,7 @@ static int NthGhostTwin(const NthThing *t, int n, int world, int room, int slot)
     return -1;
 }
 static int NthIsGhost(const NthThing *t) { return t->sort == NTH_ENEMY && NthGhostKind(t->type); }
-// v3.121.0 NAMED: the place in t[0 .. n) of the same named ghost in another slot of q's room, -1 = none (or q is none of the three)
+// v3.121.0 NAMED: the place in t[0 .. n) of the same named ghost in another slot of q's room, -1 = none (or q is none of them)
 static int NthNamedTwin(const NthThing *t, int n, const NthThing *q)
 {
     int i;
@@ -516,14 +536,14 @@ static int NthKeptPut(NthKept *k, const unsigned char *pins, const unsigned char
 // no record was kept (another world's after a load, another kind in this slot now): one as the game writes it, lying on its back at p (in the world, on the
 // floor), turned as the thing is. Way and animation as in the user's own records of pinned ghosts (save\SH4Refined_pins.dat: types 11 and 13; 12 of Cynthia,
 // whose Sword routine 0x4B4450 is Victim 13's too). v3.121.0 NAMED: Jasper has Victim 04's (0x481DB0); Richard's 0x4BA980 lies in 0x1C and keeps the way
-// he had when he fell, 4 (read, no record of his was at hand)
+// he had when he fell, 4 (read, no record of his was at hand). v3.122.0 ANYGHOST: Andrew's 0x47A760 lies in 0x17, way 8 from 0x47BD60 (read too)
 static void NthLie(unsigned char *r, const NthThing *t, unsigned id, const float *p, float turn)
 {
     const float f[8] = { p[0], p[1], p[2], 0.0f, 0.0f, sinf(turn * 0.5f), 0.0f, cosf(turn * 0.5f) };
     const short type = t->type, state = NTH_PINNED;
     memset(r, 0, NTH_REC);
     memcpy(r, f, sizeof f), memcpy(r + 0x20, &id, 4), memcpy(r + 0x24, &type, 2), memcpy(r + 0x26, &state, 2);
-    r[0x33] = t->look, r[0x34] = type == 15 ? 4 : type == 13 ? 5 : 2, r[0x35] = type == 15 ? 0x1C : type == 13 ? 0x17 : type == 12 ? 0x20 : 0x19;
+    r[0x33] = t->look, r[0x34] = type == 14 ? 8 : type == 15 ? 4 : type == 13 ? 5 : 2, r[0x35] = type == 15 ? 0x1C : type == 13 || type == 14 ? 0x17 : type == 12 ? 0x20 : 0x19;
     r[0x36] = t->world, r[0x37] = t->room;
 }
 

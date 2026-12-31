@@ -339,18 +339,24 @@ static int PcpFileWrite(void)  // 1 = the whole store is in the file (a temp fil
 // back: the writer's EnemyRecordAlloc 0x464060 ages them all by one. 1 = out holds it
 static int PcpLiveRecord(const BYTE *t, unsigned cid, int type, BYTE *out)
 {
-    int ages[64], i, ok = 0;
+    int ages[64], i, ok = 0, was = 1;
+    const int need = NthIsOurId(cid) ? NthFlagRec(type, (int)(EnmModeWord(t) >> 8 & 0xF)) : 0;  // v3.122.0 ANYGHOST: Jasper's and Victim 04's writer 0x47DFD0 writes nothing before the story has come to them: one of ours is written all the same
     BYTE *r;
     if (!g_pcpWriterOk || type < 0x0B || type > 0x0F || !PcpFreeRecord() || ENM_RECFIND(cid)) return 0;
     for (i = 0; i < 64; ++i) ages[i] = *(const int *)(ENM_RECORDS + 0x50 * i + 0x38);
-    ((void(__cdecl *)(const BYTE *, int))0x4638E0)(t, type);
-    if ((r = ENM_RECFIND(cid)) != NULL) {
-        memcpy(out, r, 0x50);
-        ok = 1;
+    if (need) was = NthFlagHold(NT_FLAGS, need, 1);
+    __try {
+        ((void(__cdecl *)(const BYTE *, int))0x4638E0)(t, type);
+    } __finally {
+        if (need) NthFlagBack(NT_FLAGS, need, was);
+        if (!AbnormalTermination() && (r = ENM_RECFIND(cid)) != NULL) {
+            memcpy(out, r, 0x50);
+            ok = 1;
+        }
+        for (i = 0; i < 64 && (r = ENM_RECFIND(cid)) != NULL; ++i) ENM_RECDEL(r);  // v3.122.0: also when the writer faulted: no half record stays, no age is changed
+        for (i = 0; i < 64; ++i)
+            if (*(const short *)(ENM_RECORDS + 0x50 * i + 0x26) != 0) *(int *)(ENM_RECORDS + 0x50 * i + 0x38) = ages[i];
     }
-    for (i = 0; i < 64 && (r = ENM_RECFIND(cid)) != NULL; ++i) ENM_RECDEL(r);
-    for (i = 0; i < 64; ++i)
-        if (*(const short *)(ENM_RECORDS + 0x50 * i + 0x26) != 0) *(int *)(ENM_RECORDS + 0x50 * i + 0x38) = ages[i];
     return ok;
 }
 // the pinned copies of this stage now: one per pin of a copy id in the game's table

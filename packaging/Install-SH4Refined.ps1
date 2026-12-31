@@ -1066,6 +1066,18 @@ function Assert-FreeSpace([long]$ToolBytes = 0) {
 # Finds Playable Eileen and warns when its plugin is older than v1.26.1 (it then reads only the root ini).
 # Its files are only read.
 function Test-PlayableEileen {
+    # v3.122: half removed (her dsound.dll gone, her henry01.bin still there: not the size of the game's own, which her installer keeps,
+    # and another file of hers beside it: after her own uninstaller a player's body mod may be there):
+    # the game then crashes between world 3 and world 4. Installing her again repairs it (and takes this warning back).
+    $size = { param($rel) $f = New-Object System.IO.FileInfo (Get-GamePath $rel); if ($f.Exists) { $f.Length } else { 0 } }
+    $own = & $size 'PlayableEileen_Uninstall\vanilla\data\henry01.bin'; $now = & $size 'data\henry01.bin'
+    $more = (& $size 'data\henry01_healthy_dress_clean.bin') + (& $size 'data\eileen_hd.manifest')
+    if ($own -and $now -and $own -ne $now -and $more -and -not (& $size 'dsound.dll')) {
+        Write-Warn ('Playable Eileen found, but only half of it: its dsound.dll is missing and its data\henry01.bin is still there. ' +
+                    'The game crashes later in the story like this. Install Playable Eileen again, or take it out with ' +
+                    'PlayableEileen_Uninstall\Uninstall_PlayableEileen.bat in the game folder.')
+        return
+    }
     $ini = Get-GamePath 'SH4PlayableEileen.ini'
     $logs = @((Get-GamePath 'SH4EileenWeapons.log'), (Get-GamePath 'SH4EileenWeapons.prev.log'))
     if (-not ([System.IO.File]::Exists($ini) -or [System.IO.File]::Exists($logs[0]))) { return }

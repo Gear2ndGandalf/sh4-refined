@@ -3,6 +3,9 @@
 #ifndef NEWTHINGS_FWD_H
 #define NEWTHINGS_FWD_H
 #include "newthings_sim.h"
+#ifndef NT_FLAGS  // (the test has its own)
+#define NT_FLAGS ((volatile unsigned char *)(ULONG_PTR)0x13D80A0)  // v3.122.0 ANYGHOST: the story flags
+#endif
 
 // ---- the list in use
 // The pack's list is read when the packs are read again; the trial's (the editor's "Play it") stands in its place from the next room entry
@@ -36,6 +39,7 @@ static void NtKeptClear(void);                      // enemies.inc EnmLoadWatch:
 static int NtKeptRec(unsigned id, int world, unsigned char *r);  // pincopy.inc PcpCapture: how it lies in another room; 0 = not known
 static void NtKeptBack(const unsigned char *r);     // pincopy.inc PcpRestoreAtLoad: from the save's side file
 static int NtSwordAt(int room, int slot);           // editor.inc: a Sword stands in a ghost of this number somewhere: no new thing begins in this slot
-static int NtNamedHere(int type, int look);         // v3.121.0 NAMED: enemies.inc: 1 = a pack's Cynthia, Jasper or Richard of this kind is in the room: no copy of the story's comes in
+static int NtPinQuiet(void);                        // v3.122.0 ANYGHOST: rzmon.inc RmStoryGuard: 1 = a Sword into our Andrew can be kept from playing the story's scene
+static int NtNamedHere(int type, int look);         // v3.121.0 NAMED: enemies.inc: 1 = a pack's Cynthia, Jasper, Richard or Andrew of this kind is in the room: no copy of the story's comes in
 static int NtBrought(int type, int look);       // rzmon.inc: this kind is in the room's files only because of a new enemy
 #endif

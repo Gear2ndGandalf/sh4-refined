@@ -770,12 +770,12 @@ static void TestGhosts(void)
         n = EdpRows(&L, Rd, NULL, 2, 6, 0, &w[0], 0, r, 16);
         if (NthIsGhost(&a)) {
             ++seen;
-            CHECK(NthNamedKind(a.type, a.look) ? !strcmp(r[4].name, "It waits until the story allows it") && r[4].kind == EDP_TEXT && strstr("Cynthia Jasper Richard", r[1].value) != NULL : r[4].id == EDP_ID_VISIT, "v3.121.0 NAMED: %s: %s", r[1].value, r[4].name);
+            CHECK((!NthNamedKind(a.type, a.look) || strstr("Cynthia Jasper Richard Andrew", r[1].value) != NULL) && r[4].id == EDP_ID_VISIT, "v3.122.0 ANYGHOST: no line about the story: %s: %s", r[1].value, r[4].name);
             CHECK(r[1].id == EDP_ID_KIND && (NthNamedKind(a.type, a.look) || !strncmp(r[1].value, "Victim ", 7)) && r[2].kind == EDP_TEXT && !strcmp(r[2].name, "This ghost never dies:") && !strcmp(r[3].name, "a Sword of Obedience holds it down"), "its line: %s %s", r[1].value, r[2].name);
         } else for (e = 0; e < n; ++e) CHECK(!strstr(r[e].name, "never dies"), "no ghost, no line");
         if (a.type == 10 && !a.look) break;
     }
-    CHECK(seen == 9 && a.type == 10, "nine ghosts: %d", seen);
+    CHECK(seen == 10 && a.type == 10, "ten ghosts: %d", seen);
     // the slot: a new enemy keeps out of the number of another world's ghost, as long as there is another; without ghosts as ever
     EdcReset(&L), Add(2, 6, NTH_ENEMY, dog, &slot), Add(3, 6, NTH_ENEMY, dog, &s2); CHECK(slot == 1 && s2 == 1, "no ghosts: the lowest: %d %d", slot, s2);
     EdcReset(&L), Add(2, 6, NTH_ENEMY, ghost, &slot), Add(3, 6, NTH_ENEMY, dog, &s2); CHECK(slot == 1 && s2 == 2, "beside a ghost's number: %d", s2);
@@ -808,7 +808,7 @@ static void TestGhosts(void)
 // v3.121.0 NAMED: Cynthia, Jasper and Richard: one of each in a room: Add, the Kind row, "Add to it"
 static void TestNamed(void)
 {
-    static const int who[3] = { EDN_WHAT_OF(12, 0), EDN_WHAT_OF(13, 0), EDN_WHAT_OF(15, 0) };
+    static const int who[4] = { EDN_WHAT_OF(12, 0), EDN_WHAT_OF(13, 0), EDN_WHAT_OF(15, 0), EDN_WHAT_OF(14, 0) };  // v3.122.0 ANYGHOST: + Andrew
     static EdThing w[8];
     static NthList one;
     static EdcList mine;
@@ -816,10 +816,10 @@ static void TestNamed(void)
     const float at[3] = { 5, 0, 6 };
     int i, k, e, slot, s2, seen;
     CHECK(!strcmp(kEdcWhy[no], "Only one of this ghost can be in a room") && !strcmp(kEdnWhy[EDN_NAMED], kEdcWhy[no]) && EDC_N == no + 1, "its sentence: %s", kEdcWhy[no]);
-    for (i = 0; i < 3; ++i) {
+    for (i = 0; i < 4; ++i) {
         EdcReset(&L), EdcMap(&L, Rd, NULL);
         CHECK(!Add(2, 6, NTH_ENEMY, who[i], &slot) && slot == 1 && Add(2, 6, NTH_ENEMY, who[i], &s2) == no, "%d: a second", i);
-        CHECK(!Add(2, 7, NTH_ENEMY, who[i], &s2) && !Add(3, 7, NTH_ENEMY, who[i], &s2) && !Add(2, 6, NTH_ENEMY, who[(i + 1) % 3], &s2), "%d: other rooms, another one", i);
+        CHECK(!Add(2, 7, NTH_ENEMY, who[i], &s2) && !Add(3, 7, NTH_ENEMY, who[i], &s2) && !Add(2, 6, NTH_ENEMY, who[(i + 1) % 4], &s2), "%d: other rooms, another one", i);
         CHECK(!EdnPlace(&L, 2, 6, NTH_ENEMY, 1, at, 0) && !EdnVisit(&L, 2, 6, NTH_ENEMY, 1, 1), "%d: itself is no second", i);
         CHECK(!Add(2, 6, NTH_ENEMY, dog, &slot) && EdnVisit(&L, 2, 6, NTH_ENEMY, slot, 2) == EDC_OK && EdnKind(&L, 2, 6, NTH_ENEMY, slot, who[i]) == no && Got(2, 6, NTH_ENEMY, slot).type == 10, "%d: nor for the other visit", i);
         // the Kind row passes it over and says so, both ways; the other two are offered
@@ -832,7 +832,7 @@ static void TestNamed(void)
                 CHECK(EDN_WHAT_OF(a.type, a.look) != who[i] && !g_edpNoGhost, "passed over");
                 if (a.type == 10 && !a.look) break;
             }
-            CHECK(seen == 2 && s2 == 1 && k < NTH_KINDS, "%d: %d others, said %d times", i, seen, s2);
+            CHECK(seen == 3 && s2 == 1 && k < NTH_KINDS, "%d: %d others, said %d times", i, seen, s2);
         }
         CHECK(EdnNthList(&L, 0, &one) && one.n == 2 && !EdnAway(&L, 2, 6, NTH_ENEMY, 2) && !EdnKind(&L, 2, 6, NTH_ENEMY, 1, who[i]), "%d: with it gone the dog can be it", i);
         // "Add to it": both have one there, in one slot or in two; exactly alike it is one; the other pack's is elsewhere: joined
@@ -845,7 +845,7 @@ static void TestNamed(void)
         EdcReset(&L), Add(2, 7, NTH_ENEMY, who[i], &slot), Add(2, 6, NTH_ENEMY, dog, &slot);
         e = EdcJoin(&L, &mine, NULL, NULL); CHECK(!e && EdnNthList(&L, 0, &one) && one.n == 3 && EDN_WHAT_OF(Got(2, 6, NTH_ENEMY, 2).type, 0) == who[i], "%d: joined: %s", i, kEdcWhy[e]);
     }
-    CHECK(Add(2, 3, NTH_ENEMY, who[0], &slot) == EDC_OF_EDN(EDN_KINDROOM) && Add(2, 6, NTH_ENEMY, EDN_WHAT_OF(14, 0), &slot) == EDC_OF_EDN(EDN_KIND), "2:3; Andrew");
+    CHECK(Add(2, 3, NTH_ENEMY, who[0], &slot) == EDC_OF_EDN(EDN_KINDROOM) && Add(2, 6, NTH_ENEMY, EDN_WHAT_OF(14, 1), &slot) == EDC_OF_EDN(EDN_KIND), "2:3; no second look of Andrew");
 }
 // v3.115.0 X3: the kinds that ask for more: a wall, a room
 static int g_noWall, g_wallAsks;
@@ -1143,13 +1143,13 @@ static void New(void)
     CHECK(Got(2, 6, NTH_ENEMY, 1).type == 10 && Got(2, 6, NTH_ENEMY, 1).look == 1, "and back");
     STEP(0, EDP_ID_KIND, 0, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).type == 11, "Enter goes on");
-    for (i = 0; i < 18; ++i) STEP(0, EDP_ID_KIND, 1, 0);
-    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 11 && !Got(2, 6, NTH_ENEMY, 1).look, "eighteen kinds: no Wheelchair in this room, no wall for a Wall Man");
+    for (i = 0; i < 19; ++i) STEP(0, EDP_ID_KIND, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 11 && !Got(2, 6, NTH_ENEMY, 1).look, "nineteen kinds: no Wheelchair in this room, no wall for a Wall Man");
     TestWallKind();
     TestGhosts(), TestNamed();
     EdcReset(&L);
     Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot);
-    for (i = 0; i < 11; ++i) STEP(0, EDP_ID_KIND, 1, 0);  // round to the first (v3.121.0 NAMED: + 3)
+    for (i = 0; i < 12; ++i) STEP(0, EDP_ID_KIND, 1, 0);  // round to the first (v3.121.0 NAMED: + 3; v3.122.0 ANYGHOST: + 1)
     STEP(0, EDP_ID_VISIT, 1, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 1, "first");
     STEP(0, EDP_ID_VISIT, 0, 0);

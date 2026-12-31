@@ -309,6 +309,17 @@ static unsigned RmGuardAllowed(int stage, int room, unsigned flags, int difficul
     }
     return m;
 }
+// v3.122.0 ANYGHOST: is the living Cynthia with you, or in this room (for a pack's Cynthia: RmStoryGuard)? As the game decides it at a room's entry: 0x4FA7A0
+// (first visit of world 2 only: room 21 with 137 set and 14A clear: she joins there and then), 0x4ED490 (mode 1 = with Henry; 2 = she stays in the room of
+// her record; 0 = not there), 0x4ED000 (she ends with 14B, and with 130 until 14A). Her other places are event rooms (kRmEventRooms: also the two where she first joins)
+static int RmCynthiaNear(int stage, int half, int room, int mode, int recRoom, int f130, int f137, int f14A, int f14B)
+{
+    if (stage != 2 || half) return 0;
+    if (room == 21 && f137 && !f14A) return 1;
+    if (f14B || (f130 && !f14A)) return 0;
+    return mode == 1 || (mode != 0 && recRoom == room);
+}
+#define RMG_LIVING (RMG_N + 1)  // RmStoryGuard only: she is near
 // v3.70 P4: the targets Any Time lets into (stage, room) that Story would keep out (the same inputs; 0 in Story), and the
 // words of the lifted rule a target passed by (for the "is made" line)
 static unsigned RmAnyTimeLifted(int stage, int room, unsigned flags, int difficulty, unsigned roomTypes, unsigned roomPlaced,

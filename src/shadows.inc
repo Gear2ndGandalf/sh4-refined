@@ -38,7 +38,7 @@
 // hallway, split the same way, with the last darkness seen. The copies end when play resumes or the game leaves play
 // (v3.41: their targets stay for the next pause), and are released when the device resets.
 // v3.42 SM342 (USER_FEEDBACK_v341: "Soft shadow looks good now, but it's pitch black"; the user's choice): a Darkness row
-// under Shadow Edge, 100 / 85 / 70 / 55 % (v3.43 SH343: + 40 / 25 %) ([Shadows] Darkness, default 85, any 0..100 from the ini): the share of the
+// under Shadow Edge, 100 / 85 / 70 / 55 % (v3.43 SH343: + 40 / 25 %) ([Shadows] Darkness, default 100 (v3.122.0; 85 before), any 0..100 from the ini): the share of the
 // frame's inside darkness kept, applied after Playable Eileen's ShadowDarkness (its TEXTUREFACTOR write at 0x55FC56,
 // before the mask pass, is not touched: the hook reads the live value), the colour kept (tinted stages 9-11). Soft: the
 // composite's K x d. Stock: the game's own draw, with stage 0's ALPHAARG1 = TFACTOR and an alpha byte from

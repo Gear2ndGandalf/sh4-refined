@@ -439,7 +439,7 @@ static unsigned ShPeScale(unsigned tf, float k)  // Playable Eileen's [Lighting]
 
 // ---------------------------------------------------------------- v3.42 SM342: Darkness (the Shadows page's second row)
 // USER_FEEDBACK_v341: "Soft shadow looks good now, but it's pitch black. Could you lighten that up?" The user's choice:
-// a Darkness row, 100 / 85 / 70 / 55 % (v3.43 SH343: + 40 / 25 %), default 85 %, on top of Playable Eileen's [Lighting] ShadowDarkness (which
+// a Darkness row, 100 / 85 / 70 / 55 % (v3.43 SH343: + 40 / 25 %), default 100 % (v3.122.0; 85 before), on top of Playable Eileen's [Lighting] ShadowDarkness (which
 // scales TEXTUREFACTOR's alpha at 0x55FC56, before the mask pass: untouched), for Stock and Soft alike. d = pct / 100 is
 // the share of the frame's inside darkness that is kept: the inside of a shadow is dst (1 - A) + c A with A = d x
 // stock's own A (1 - (1 - a)^2, a = the frame's TEXTUREFACTOR alpha, PE's scaling included), the colour c unchanged
@@ -449,7 +449,7 @@ static unsigned ShPeScale(unsigned tf, float k)  // Playable Eileen's [Lighting]
 //          that draw only (TEXTUREFACTOR put back right after): each copy blends a x s8 / 255, so the inside is
 //          1 - (1 - a s)^2 = d (1 - (1 - a)^2) for s = (1 - sqrt(1 - d K)) / a. The one-copy 2 px fringe scales by about s.
 // [Shadows] Darkness is a percentage 0..100 (the row's four values, any other one from the ini is used as it is and the
-// row shows the nearest; "85", "85%", "85 %"); not a number: 85.
+// row shows the nearest; "85", "85%", "85 %"); not a number: SH_DARK_DEF.
 // v3.52 SH352 (USER_FEEDBACK_v351 D5: "Darkness scrolls the wrong way"): the row runs 25 -> 100 %, so Left is lighter and
 // Right darker (StepValue: Right = the next index). The ini keeps the percentage, so every old value reads unchanged; the
 // value texts are made from this table at start (ShTexts), so the text ids keep their slots.
@@ -459,7 +459,7 @@ static unsigned ShPeScale(unsigned tf, float k)  // Playable Eileen's [Lighting]
 #define SH_DARK_N   8  // v3.43 SH343: + 40 and 25 % (the host / the user: 55 % still dark in play); ids appended  // v3.120.0: + 125, 150
 #define SH_DARK_N100 6 // ... of them up to 100 %
 #define SH_DARK_MAX 150
-#define SH_DARK_DEF 85
+#define SH_DARK_DEF 100
 static const int kShDarkPct[SH_DARK_N] = { 25, 40, 55, 70, 85, 100, 125, 150 };  // v3.52 SH352: lightest first (was 100 .. 25)
 static int ShDarkIndex(int pct)  // the row's value nearest pct (a tie: the lighter one, the first in the row)
 {

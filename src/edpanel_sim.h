@@ -13,7 +13,7 @@ typedef struct { int kind, id, on; char name[48], value[48]; const char *why; } 
 enum { EDP_W_AWAY, EDP_W_BRING, EDP_W_TURN, EDP_W_BACK, EDP_W_ITEM, EDP_W_DOOR, EDP_W_STOCK, EDP_W_SHUT, EDP_W_OPEN, EDP_W_FOR,
        EDP_W_ALL, EDP_W_EASY, EDP_W_NORMAL, EDP_W_HARD, EDP_W_HEALTH, EDP_W_SPEED, EDP_W_DAMAGE, EDP_W_KIND, EDP_W_CHECK1,
        EDP_W_CHECK2, EDP_W_VISIT, EDP_W_PLACE, EDP_W_MIXED, EDP_W_GONE, EDP_W_ORIG,
-       EDP_W_NEWKIND, EDP_W_NEWVISIT, EDP_W_BOTH, EDP_W_FIRST, EDP_W_SECOND, EDP_W_HELP, EDP_W_PISTOL, EDP_W_GHOST1, EDP_W_GHOST2, EDP_W_NAMED, EDP_W_N };
+       EDP_W_NEWKIND, EDP_W_NEWVISIT, EDP_W_BOTH, EDP_W_FIRST, EDP_W_SECOND, EDP_W_HELP, EDP_W_PISTOL, EDP_W_GHOST1, EDP_W_GHOST2, EDP_W_N };
 static const char *const kEdpWords[EDP_W_N] = {
     "Take it away", "Bring it back", "Turn", "Back to the original", "What it holds", "This door", "As in the game",
     "Locked for good", "Always open", "For", "All levels", "Easy", "Normal", "Hard", "Health", "Speed", "Damage",
@@ -21,8 +21,7 @@ static const char *const kEdpWords[EDP_W_N] = {
     "Mixed", "Taken away", "In the game",
     "Kind", "Visit", "Both", "First", "Second",
     "Only there as help after failed tries", "Only in One Weapon Mode with the pistol",  // v3.114.0 B1: Room 302
-    "This ghost never dies:", "a Sword of Obedience holds it down",  // v3.120.0 GHOST
-    "It waits until the story allows it" };  // v3.121.0 NAMED
+    "This ghost never dies:", "a Sword of Obedience holds it down" };  // v3.120.0 GHOST
 
 typedef struct { EdpRow *out; int cap, n; } EdpOut;
 static EdpRow *EdpAdd(EdpOut *o, int kind, int id, const char *name, int why)
@@ -104,7 +103,6 @@ static void EdpNewRows(const EdcList *l, EdpOut *o, int stage, int room, const E
         r = EdpAdd(o, EDP_STEP, EDP_ID_KIND, kEdpWords[EDP_W_NEWKIND], 0);
         EdpValue(r, EdnKindName(NTH_ENEMY, EdnValue(&h, EDN_WHAT)), NULL);
         if (NthIsGhost(&h)) EdpAdd(o, EDP_TEXT, EDP_ID_NOTE, kEdpWords[EDP_W_GHOST1], 0), EdpAdd(o, EDP_TEXT, EDP_ID_NOTE, kEdpWords[EDP_W_GHOST2], 0);  // v3.120.0 GHOST
-        if (NthNamedKind(h.type, h.look)) EdpAdd(o, EDP_TEXT, EDP_ID_NOTE, kEdpWords[EDP_W_NAMED], 0);  // v3.121.0 NAMED
     }
     if (h.world <= 5) {  // (worlds 6 to 8 have one list: no choice, no row)
         r = EdpAdd(o, EDP_STEP, EDP_ID_VISIT, kEdpWords[EDP_W_NEWVISIT], 0);
@@ -120,7 +118,7 @@ static void EdpNewRows(const EdcList *l, EdpOut *o, int stage, int room, const E
 // v3.115.0 X3: the next kind this room takes. A Wall Man needs a wall: g_edpWall finds one near a point on the floor (editor.inc; NULL: none), and
 // a kind that stands comes back to the floor before it. g_edpNoWall: he was passed over because there is none
 // v3.120.0 GHOST: g_edpNoGhost: ghosts were passed over, for a ghost of another world has this one's number (NthGhostTwin)
-// v3.121.0 NAMED: g_edpNoNamed: Cynthia, Jasper or Richard was passed over, for the room has that one already (NthNamedTwin)
+// v3.121.0 NAMED: g_edpNoNamed: Cynthia, Jasper, Richard or Andrew was passed over, for the room has that one already (NthNamedTwin)
 typedef int (*EdpWall)(const float *foot, float *place, float *turn);
 static EdpWall g_edpWall;
 static int g_edpNoWall, g_edpNoGhost, g_edpNoNamed;

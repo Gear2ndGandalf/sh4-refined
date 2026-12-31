@@ -513,8 +513,8 @@ static void TestDark342(void)
         CHECK(ShParseDark("150", &pct) && pct == 150 && ShParseDark("400", &pct) && pct == 150, "parse 150, 400 -> 150");  // v3.120.0 DEEP
         CHECK(!ShParseDark("", &pct) && pct == SH_DARK_DEF && !ShParseDark("abc", &pct) && pct == SH_DARK_DEF &&
               !ShParseDark("-5", &pct) && pct == SH_DARK_DEF && !ShParseDark("85x", &pct) && pct == SH_DARK_DEF &&
-              !ShParseDark(NULL, &pct) && pct == SH_DARK_DEF, "not a number: the default 85");
-        CHECK(SH_DARK_DEF == 85 && kShDarkPct[ShDarkIndex(SH_DARK_DEF)] == 85, "default 85 %% is a row value");
+              !ShParseDark(NULL, &pct) && pct == SH_DARK_DEF, "not a number: the default 100");
+        CHECK(SH_DARK_DEF == 100 && kShDarkPct[ShDarkIndex(SH_DARK_DEF)] == 100, "default 100 %% (v3.122.0) is a row value");
         for (k = 0; k < SH_DARK_N; ++k) CHECK(ShDarkIndex(kShDarkPct[k]) == k, "row value %d -> index %d", kShDarkPct[k], k);
         CHECK(ShDarkIndex(48) == 2 && ShDarkIndex(47) == 1 && ShDarkIndex(77) == 3 && ShDarkIndex(78) == 4 && ShDarkIndex(93) == 5 &&
               ShDarkIndex(92) == 4, "nearest row value (48 -> 55, 47 -> 40, 77 -> 70, 78 -> 85, 93 -> 100)");  // v3.52 SH352: the new indices

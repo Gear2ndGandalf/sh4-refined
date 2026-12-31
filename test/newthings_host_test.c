@@ -100,7 +100,10 @@ static void GObjs(void)  // the list of event objects
 static BYTE g_recs[64 * 0x50];
 // ---- v3.120.0 GHOST: the game's Swords, story flags, the room's origin
 static BYTE g_pins[18 * 0x40];
-static BYTE g_flag[128];
+static BYTE g_flag[512];
+#undef NT_FLAGS  // (newthings_fwd.h has the game's)
+#define NT_FLAGS ((volatile unsigned char *)g_flag)
+static int g_anStock;                  // 1 = Andrew's jumps are not in: his create ends itself
 static float g_enmClock;
 #define NT_PINS g_pins
 #define ENM_PINS ((const BYTE *)g_pins)
@@ -162,6 +165,10 @@ static BYTE *GCreate(BYTE *d, int room, unsigned id)
     Step();
     Tr(type ? "ENEMY" : "ITEM");
     if (g_refuse == 1) return NULL;
+    if (type == 12 && !(mode >> 8 & 0xF) && !NT_FLAG(0x13E)) return NULL;                      // v3.122.0 ANYGHOST: what the game's creates do with the story flags
+    if (type == 14 && g_anStock && (!NT_FLAG(0x665) || !NT_FLAG(0x2E4))) return NULL;
+    if (type == 11 && g_stage == 4) g_flag[0x2D3 >> 3] |= 1 << (0x2D3 & 7);
+    if (type == 13 && (mode >> 8 & 0xF) == 1) g_flag[0x23B >> 3] |= 1 << (0x23B & 7);
     t = GNew(id, type);
     if (!t) return NULL;
     t->mode = mode;
@@ -295,6 +302,14 @@ static int CheReadFile(const char *path, char *out, DWORD cap, DWORD *got)
 #define NT_GAME() 1
 static int NtHitFree(void) { return NT_HITS; }
 static int RmStoryGuard(int type, int look, int stage, int room, int after);  // v3.121.0 NAMED: the real one (newthings_slice.py)
+static int PcpLiveRecord(const BYTE *t, unsigned cid, int type, BYTE *out);     // v3.122.0 ANYGHOST: the real one too
+static int g_swType, g_quiet = 1, g_cynMode, g_cynAt;
+static const BYTE *g_swTask;
+#define NT_SWORD_TYPE g_swType
+#define NT_SWORD_TASK g_swTask
+#define RM_CYN_MODE g_cynMode
+#define RM_CYN_AT g_cynAt
+static int NtPinQuiet(void) { return g_quiet; }
 #include "../src/newthings.inc"
 // what it reads: the stage's scripts (g_place: what they place), the story flags, the Randomizer's rows
 #define ENM_FLAG(n) NT_FLAG(n)
@@ -337,7 +352,18 @@ static PcpSave g_pcpPend;
 static PcpTried g_pcpTried;
 static LONG g_pcpQuota;
 static EnmSnapStore g_enmSnap;
-static int PcpLiveRecord(const BYTE *t, unsigned cid, int type, BYTE *out) { CHECK(*(const int *)(REC(t) + 0x20) == (int)cid && *(short *)(REC(t) + 0x24) == type, "whose"); return g_noWriter ? 0 : (memcpy(out, REC(t), 0x50), 1); }
+#define g_pcpWriterOk 1
+#define ENM_RECFIND(id) GRecOf(id)
+static int PcpFreeRecord(void) { int i; for (i = 0; i < 64; ++i) if (!*(short *)(g_recs + 0x50 * i + 0x26)) return 1; return 0; }
+static int GMayWrite(const BYTE *t) { return TYPE(t) != 13 || ((((const GTask *)t)->mode >> 8 & 0xF) ? NT_FLAG(0x23B) : NT_FLAG(0x236)); }  // 0x47DFD0
+static void GWriter(const BYTE *t, int type)
+{
+    int k = 0;
+    CHECK(*(short *)(REC(t) + 0x24) == type && *(unsigned *)(REC(t) + 0x20) == GId(t), "whose");
+    if (g_noWriter || !GMayWrite(t)) return;
+    while (*(short *)(g_recs + 0x50 * k + 0x26)) ++k;
+    memcpy(g_recs + 0x50 * k, REC(t), 0x50);
+}
 static void EnmMonstersHomeAtLoad(void) {}
 static void EnmWheelchairHome(void) {}
 static void EnmProbeTable(void) {}
@@ -853,7 +879,7 @@ static void Walk(int w, int r)  // through a door: those that lie write their re
 {
     int i, k = 0;
     for (i = 0; i < 96; ++i)
-        if (g_task[i].used && !g_task[i].item && CLS(g_task[i].raw) == 0x0B && TYPE(g_task[i].raw) >= 11 && TYPE(g_task[i].raw) <= 15) {
+        if (g_task[i].used && !g_task[i].item && CLS(g_task[i].raw) == 0x0B && TYPE(g_task[i].raw) >= 11 && TYPE(g_task[i].raw) <= 15 && GMayWrite(g_task[i].raw)) {
             for (; k < 63 && *(short *)(g_recs + 0x50 * k + 0x26); ++k) {}
             memcpy(g_recs + 0x50 * k, REC(g_task[i].raw), 0x50);
         }
@@ -945,11 +971,33 @@ static void TestGhosts(void)
         Ghosts(), g_enmCopies = 0, Leave(), g_pcpPend = s, g_pcpPendOn = 1, Again(2, 6), CHECK(!g_enmSnapAny && strstr(g_log, "Enemy Copies is off"), "copies off: the copy's stays out, as before");
         Ghosts(), Enter(2, 6), Stab(1), g_noWriter = 1, PcpCapture(&s, &miss), CHECK(!s.n && miss == 1, "the game's writer finds no place");
     }
-    // the story
-    Ghosts(), memset(g_flag, 0, sizeof g_flag), Enter(4, 8), CHECK(Why(NTH_ENEMY, 6, "Water Prison") && !g_ensures, "world 4 before its own ghosts: no files either: %d", g_ensures);
-    g_flag[0x2D3 >> 3] = 1 << (0x2D3 & 7), Again(4, 8), CHECK(E_(6) != NULL, "and after");
-    Again(5, 8), CHECK(Why(NTH_ENEMY, 4, "Victim 04 has not appeared"), "Victim 04 before his own");
-    g_flag[0x23B >> 3] = 1 << (0x23B & 7), Again(5, 8), CHECK(E_(4) != NULL, "and after"), Again(2, 6), CHECK(E_(1) && E_(2), "the others never wait");
+    // v3.122.0 ANYGHOST: nobody waits for the story, and the story does not notice: every flag is as it was, whatever was set
+    for (k = 0; k < 8; ++k) {
+        BYTE was[sizeof g_flag];
+        Ghosts(), memset(g_flag, k & 1 ? 0xFF : 0, sizeof g_flag);
+        if (k & 2) g_flag[0x2D3 >> 3] ^= 1 << (0x2D3 & 7);
+        if (k & 4) g_flag[0x23B >> 3] ^= 1 << (0x23B & 7);
+        memcpy(was, g_flag, sizeof was);
+        Enter(4, 8), CHECK(E_(6) && !memcmp(was, g_flag, sizeof was), "world 4 before its own ghosts, %d: %s", k, NtWhy(NTH_ENEMY, 4, 8, 6));
+        Stab(6), NtTick(), Walk(4, 9), CHECK(Kept() == 1, "kept"), Walk(4, 8), CHECK(Lies(6, 533, 0x1A) && !memcmp(was, g_flag, sizeof was), "made lying, %d", k);
+        Enter(5, 8), CHECK(E_(4) && !memcmp(was, g_flag, sizeof was), "Victim 04 before his own, %d", k);
+        // his record: the game writes none before 23B; ours is kept all the same, over a door, a save and a load
+        Stab(4), NtTick(), Walk(5, 9), CHECK(Kept() == 1, "Victim 04 is kept, %d: %d", k, Kept()), Walk(5, 8), CHECK(Lies(4, 533, 0x1A), "as he lay, %d", k);
+        for (i = 0; i < 2; ++i) SaveLoad(i), CHECK(Lies(4, 533, 0x1A), "a save and a load, %d", k);
+        CHECK(!memcmp(was, g_flag, sizeof was), "all the while, %d", k);
+        Pull(4), NtTick(), Walk(5, 9), Walk(5, 8), CHECK(E_(4) && CLS(E_(4)) != 0x0B && !memcmp(was, g_flag, sizeof was), "pulled out, %d", k);
+        Again(2, 6), CHECK(E_(1) && E_(2), "the others never wait");
+    }
+    // the game's own go on: only the makes of ours are held (the slice asserts it), and a fault in the make puts the flag back
+    for (k = 1, n = 0; k < 400; ++k) {
+        Ghosts(), memset(g_flag, 0, sizeof g_flag), Leave(), g_stage = 4, g_room = 8, g_res = 1u << 2, g_cmdN = 0, g_trace[0] = 0, g_makes = 0, g_ttype = 1234, memcpy(g_descWas, g_desc, 0x94);
+        g_faultStep = k, g_step = 0, EnmWrap(8), g_faultStep = 0;
+        for (i = 0; i < (int)sizeof g_flag; ++i) CHECK(!g_flag[i], "step %d: flag byte %X", k, i);
+        if (g_step < k) break;
+        n += g_ntOff;
+    }
+    CHECK(n > 5 && k < 400, "faults: %d of %d", n, k);
+    Ghosts(), Enter(2, 6);
     CHECK(NtSwordAt(6, 1) == 0, "no Sword"), Stab(1), CHECK(NtSwordAt(6, 1) && !NtSwordAt(6, 2) && !NtSwordAt(7, 1), "a Sword's slot");
     // the game does not make it: its records are left as they were
     Ghosts(), Enter(2, 6), Stab(1), Walk(2, 7), g_refuse = 1, Walk(2, 6), CHECK(Why(NTH_ENEMY, 1, "did not make it") && !GRecOf(NthEnemyId(6, 1)) && Kept() == 1, "refused"), g_refuse = 0;
@@ -995,7 +1043,11 @@ static int NGuest(int type, int look, unsigned id)  // the room with him in it: 
 }
 static void TestNamed(void)
 {
-    static const struct { int f, who; const char *say; } kF[] = { { 0x130, 1, "ghost of Cynthia" }, { 0x13E, 1, "ghost of Cynthia" }, { 0x236, 2, "ghost of Jasper" }, { 0x38F, 4, "ghost of Richard" } };
+    static const int kF[] = { 0x130, 0x13E, 0x236, 0x38F, 0x3BF };
+    static const struct { int mode, at, half, f130, f137, f14A, f14B, by; const char *say; } kC[] = {
+        { 0, 6, 0, 0, 0, 0, 0, 0, "before she joins" }, { 1, 4, 0, 0, 0, 0, 0, 1, "with him" }, { 2, 6, 0, 0, 0, 0, 0, 1, "she stays in this room" }, { 2, 7, 0, 0, 0, 0, 0, 0, "in another room" },
+        { 1, 6, 0, 1, 0, 0, 0, 0, "after 130 she is gone" }, { 1, 4, 0, 1, 1, 1, 0, 1, "she has joined again" }, { 2, 7, 0, 1, 1, 1, 0, 0, "again, in another room" }, { 1, 6, 0, 1, 1, 1, 1, 0, "after her end" },
+        { 1, 6, 1, 0, 0, 0, 0, 0, "the second visit" } };
     int k, i, w, r, n, made = 0, kept = 0;
     // after their time in the story: they stand, they never die, and each has its files read
     Named(2, 6), Enter(2, 6);
@@ -1011,13 +1063,28 @@ static void TestNamed(void)
     Walk(2, 7), NtKeptClear(), Walk(2, 6);
     CHECK(Lies(1, 540, 0x20) && REC(E_(1))[0x34] == 2 && Lies(2, 1040, 0x17) && REC(E_(2))[0x34] == 5 && Lies(3, 1540, 0x1C) && REC(E_(3))[0x34] == 4, "at their Swords");
     Pull(3), Walk(2, 7), Walk(2, 6), CHECK(E_(3) && CLS(E_(3)) != 0x0B && Lies(1, 540, 0x20), "Richard's is pulled out");
-    // the story: each flag for its own; no files are read for one that waits; Any Time lifts nothing here
-    for (k = 0; k < 4; ++k)
+    // v3.122.0 ANYGHOST: no story flag keeps any of them out, whatever Ghosts Appear says, and each flag is as it was
+    for (k = 0; k < 6; ++k)
         for (i = 0; i < 2; ++i) {
-            Named(2, 6), NFlag(kF[k].f, 0), g_anyTime = i, Enter(2, 6);
-            CHECK(NWho() == (15 & ~kF[k].who) && g_ensures == 3 && strstr(g_log, kF[k].say) && strstr(g_log, "has not come to"), "flag %X, any time %d: %d %s", kF[k].f, i, NWho(), g_log);
-            NFlag(kF[k].f, 1), CHECK(NWho() == (15 & ~kF[k].who), "it is set while you are there: nothing changes"), Again(2, 6), CHECK(NWho() == 15, "the next entry: %d", NWho());
+            BYTE was[sizeof g_flag];
+            Named(2, 6), g_anyTime = i;
+            if (k < 5) NFlag(kF[k], 0); else memset(g_flag, 0, sizeof g_flag);
+            memcpy(was, g_flag, sizeof was), Enter(2, 6), CHECK(NWho() == 15 && g_ensures == 4 && !memcmp(was, g_flag, sizeof was), "flag %d, any time %d: %d", k, i, NWho());
+            Stab(1), Stab(2), Stab(3), NtTick(), Walk(2, 7), CHECK(Kept() == 3, "kept, flag %d: %d", k, Kept()), Walk(2, 6), CHECK(Lies(1, 533, 0x1A) && Lies(2, 1033, 0x1A) && Lies(3, 1533, 0x1A), "flag %d", k);
+            SaveLoad(i), CHECK(Lies(1, 533, 0x1A) && Lies(2, 1033, 0x1A) && Lies(3, 1533, 0x1A) && !memcmp(was, g_flag, sizeof was), "a save and a load, flag %d", k);
         }
+    // Jasper's Sword is pulled out and put in again elsewhere before 236: the new place counts
+    Named(2, 6), NFlag(0x236, 0), Enter(2, 6), Stab(2), NtTick(), Pull(2), NtTick(), Stab(2), ((float *)REC(E_(2)))[0] += 50.0f, NtTick(), Walk(2, 7), Walk(2, 6), CHECK(Lies(2, 1083, 0x1A), "the second time");
+    // her create is not the one we know: she waits for 13E, the others do not
+    Named(2, 6), NFlag(0x13E, 0), g_rmCynWrap = 0, Enter(2, 6), CHECK(NWho() == 14 && Why(NTH_ENEMY, 1, "another mod") && g_ensures == 3, "no wrapper: %d", NWho()), NFlag(0x13E, 1), Again(2, 6), CHECK(NWho() == 15, "and after"), g_rmCynWrap = 1;
+    // the living Cynthia: with him or in this room
+    for (k = 0; k < (int)(sizeof kC / sizeof kC[0]); ++k) {
+        Named(2, 6), memset(g_flag, 0, sizeof g_flag), NFlag(0x130, kC[k].f130), NFlag(0x137, kC[k].f137), NFlag(0x14A, kC[k].f14A), NFlag(0x14B, kC[k].f14B);
+        g_cynMode = kC[k].mode, g_cynAt = kC[k].at, g_half = kC[k].half, Enter(2, 6);
+        CHECK(NWho() == (kC[k].by ? 14 : 15) && (!kC[k].by || Why(NTH_ENEMY, 1, "is alive and with you")), "%s: %d", kC[k].say, NWho()), g_half = 0;
+        CHECK(!RmStoryGuard(12, 0, 3, 6, 0) && !RmStoryGuard(13, 0, 2, 6, 0), "another world, another ghost: %s", kC[k].say);
+    }
+    g_cynMode = g_cynAt = 0;
     // the game's own in this room, on either visit; a boss's room; Victim 13 and 04 are others
     for (k = 0; k < 2; ++k) {
         Named(2, 6), NPlace(k, 2, 6, 12, 0, 0), Enter(2, 6), CHECK(NWho() == 14 && Why(NTH_ENEMY, 1, "a place of its own for Cynthia") && g_ensures == 3, "the game's Cynthia: %d", NWho());
@@ -1043,9 +1110,9 @@ static void TestNamed(void)
     Named(2, 6);
     CHECK(G(12, 2, 1) == RMG_EVENT && G(12, 2, 24) == RMG_EVENT && G(12, 2, 3) == RMG_CY_ROOM && G(12, 3, 20) == RMG_CY_ROOM && G(12, 7, 20) == RMG_CY_ROOM && !G(12, 3, 6) && !G(12, 5, 3), "Cynthia's rooms");
     CHECK(G(13, 3, 6) == RMG_EVENT && G(13, 3, 21) == RMG_EVENT && !G(13, 2, 1) && !G(13, 5, 3) && G(15, 5, 12) == RMG_EVENT && G(15, 5, 3) == RMG_RI_ROOM && !G(15, 5, 6) && !G(15, 2, 1), "Jasper's and Richard's");
-    NFlag(0x3BF, 0), CHECK(G(15, 5, 6) == RMG_RI_3BF && G(15, 5, 3) == RMG_RI_ROOM && !G(15, 4, 6) && !G(13, 5, 6), "world 5 before 3BF");
+    NFlag(0x3BF, 0), CHECK(!G(15, 5, 6) && G(15, 5, 3) == RMG_RI_ROOM && !G(15, 4, 6) && !G(13, 5, 6), "world 5 before 3BF: only 5:3");
     for (g_diff = 0; g_diff < 5; ++g_diff) for (k = 12; k <= 15; k += k == 13 ? 2 : 1) CHECK((G(k, 4, 13) == RMG_PRISON) == (g_diff < 2) && !G(k, 4, 14), "4:13, difficulty %d", g_diff);
-    CHECK(RmStoryGuard(14, 0, 2, 6, 0) != RMG_OK && RmStoryGuard(12, 1, 2, 6, 0) != RMG_OK, "Andrew, a victim: not asked here");
+    CHECK(RmStoryGuard(14, 0, 2, 6, 0) == RMG_OK && RmStoryGuard(12, 1, 2, 6, 0) != RMG_OK, "a victim is not asked here");
     // every room that takes new enemies: made where the guards let them, else with a reason in words that names the one
     for (w = 2; w <= 8; ++w)
         for (r = 1; r < NTH_ROOMS; ++r) {
@@ -1067,10 +1134,56 @@ static void TestNamed(void)
     memset(g_pins, 0, sizeof g_pins), g_diff = 1;
 }
 
+// v3.122.0 ANYGHOST: Andrew (1) and a dog (2)
+static void Andrew(int w, int r, int flags)
+{
+    Named(w, r), L0(34), L1(En(w, r, 1, 0, 14, 0, 500, 0)), L1(En(w, r, 2, 0, 10, 0, 2000, 0)), Pack(0), Reload();
+    memset(g_flag, flags, sizeof g_flag), g_swType = 0, g_swTask = NULL, g_quiet = g_rmAnWrap = 1, g_anStock = 0;
+}
+static void TestAndrew(void)
+{
+    BYTE was[sizeof g_flag];
+    int k, i, w, r, n, made = 0, kept = 0;
+    for (k = 0; k < 4; ++k) {  // worlds 4 and 2, no flag and every flag
+        const int st = k & 1 ? 2 : 4, rm = k & 1 ? 6 : 8, fl = k & 2 ? 0xFF : 0;
+        Andrew(st, rm, fl), memcpy(was, g_flag, sizeof was), Enter(st, rm);
+        CHECK(E_(1) && E_(2) && g_mk[0][1].a[0] == 14 && !g_mk[0][4].a[0] && g_ensures == 2 && NtNamedHere(14, 0) && !NtNamedHere(15, 0), "Andrew, %d: %s", k, NtWhy(NTH_ENEMY, st, rm, 1));
+        Stab(1), NtTick(), CHECK(!Set(NTH_ENEMY, st, rm, 1), "never killed"), Walk(st, 9), CHECK(Kept() == 1 && !NtNamedHere(14, 0), "kept"), Walk(st, rm), CHECK(Lies(1, 533, 0x1A), "a door");
+        for (i = 0; i < 2; ++i) SaveLoad(i), CHECK(Lies(1, 533, 0x1A), "a save and a load");
+        Walk(st, 9), NtKeptClear(), Walk(st, rm), CHECK(Lies(1, 540, 0x17) && REC(E_(1))[0x34] == 8, "at his Sword");
+        Pull(1), Walk(st, 9), Walk(st, rm), CHECK(E_(1) && CLS(E_(1)) != 0x0B && !memcmp(was, g_flag, sizeof was), "pulled out; the flags, %d", k);
+    }
+    // the Sword into ours in world 4 before 2DC: the game does not ask for the scene; into its own, or anywhere else, all is as ever
+    Andrew(4, 8, 0), Enter(4, 8), g_swTask = E_(1), g_swType = 14, NtTick(), CHECK(!g_swType && strstr(g_log, "is not played"), "quiet");
+    for (i = 0; i < (int)sizeof g_flag; ++i) CHECK(!g_flag[i], "no flag, %X", i);
+    g_swType = 11, NtTick(), CHECK(g_swType == 11, "a victim"), g_swType = 14, g_swTask = NULL, NtTick(), CHECK(g_swType == 14, "nobody");
+    g_guest = GNew(0x04080007u, 14), g_swTask = g_guest->raw, NtTick(), CHECK(g_swType == 14, "the game's own Andrew");
+    g_guest->id = 0x1E000011u, NtTick(), CHECK(g_swType == 14, "a copy of him");
+    g_swTask = E_(1), NFlag(0x2DC, 1), NtTick(), CHECK(g_swType == 14, "after 2DC the game asks for nothing"), NFlag(0x2DC, 0);
+    g_ntOff = 1, NtTick(), CHECK(!g_swType, "also when new things are off after a fault"), g_ntOff = 0;
+    g_swType = 14, g_swTask = (const BYTE *)4, NtTick(), CHECK(g_ntOff, "a fault there is held"), g_ntOff = 0;
+    Andrew(2, 6, 0), Enter(2, 6), g_swTask = E_(1), g_swType = 14, NtTick(), CHECK(g_swType == 14, "the scene is world 4's");
+    // what we need of the game is not there: he keeps to the story
+    Andrew(4, 8, 0), g_quiet = 0, Enter(4, 8), CHECK(!E_(1) && E_(2) && Why(NTH_ENEMY, 1, "another mod") && g_ensures == 1, "not quiet"), NFlag(0x2DC, 1), Again(4, 8), CHECK(E_(1) != NULL, "after 2DC");
+    Andrew(2, 6, 0), g_quiet = 0, Enter(2, 6), CHECK(E_(1) != NULL, "another world");
+    Andrew(2, 6, 0), g_rmAnWrap = 0, g_anStock = 1, Enter(2, 6), CHECK(!E_(1) && Why(NTH_ENEMY, 1, "another mod"), "no jumps"), NFlag(0x665, 1), NFlag(0x2E4, 1), Again(2, 6), CHECK(E_(1) != NULL, "after 665 and 2E4");
+    // the rooms: the real one, the game's own, one is there, a boss
+    Andrew(4, 8, 0), NPlace(1, 4, 8, 14, 0, 0), Enter(4, 8), CHECK(!E_(1) && Why(NTH_ENEMY, 1, "a place of its own for Andrew"), "the game's own"), NPlace(0, 4, 8, 0, 0, 1), Again(4, 8), CHECK(!E_(1) && Why(NTH_ENEMY, 1, "room of a boss"), "a boss");
+    Andrew(2, 6, 0xFF), Enter(2, 6), NGuest(14, 0, 0x02060007u), CHECK(!E_(1) && Why(NTH_ENEMY, 1, "Andrew is in the room already"), "the Randomizer's");
+    for (w = 2; w <= 8; ++w)
+        for (r = 1; r < NTH_ROOMS; ++r) {
+            if (!NthEnemyRoomOk(w, r, 0) || !NthKindRoomOk(14, w, r)) continue;
+            Andrew(w, r, 0), Enter(w, r), n = RmStoryGuard(14, 0, w, r, 0), CHECK((E_(1) != NULL) == !n && E_(2), "Andrew in %d:%d, guard %d", w, r, n);
+            if (n) ++kept, CHECK(Why(NTH_ENEMY, 1, "Andrew") && w == 4 && n == RMG_EVENT, "%d:%d: %s", w, r, NtWhy(NTH_ENEMY, w, r, 1)); else ++made;
+        }
+    printf("Andrew: made in %d places, kept out of %d\n", made, kept), CHECK(made > 100 && RmStoryGuard(14, 0, 4, 3, 0) == RMG_EVENT && RmStoryGuard(14, 0, 4, 35, 0) == RMG_EVENT, "%d, %d", made, kept);
+    g_swTask = NULL, g_swType = 0, g_anStock = 0, memset(g_pins, 0, sizeof g_pins), g_diff = 1;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    TestOrder(), TestKinds(), TestBits(), TestFile(), TestReasons(), TestRooms(), TestTrial(), TestOthers(), TestFaults(), TestGhosts(), TestNamed();
+    TestOrder(), TestKinds(), TestBits(), TestFile(), TestReasons(), TestRooms(), TestTrial(), TestOthers(), TestFaults(), TestGhosts(), TestNamed(), TestAndrew();
     printf("newthings_host_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;
 }

@@ -53,6 +53,12 @@ assert at == sorted(at), 'the order of the modules'
 # v3.120.0 GHOST: how one of ours lies under its Sword, into a save's side file and out of it (pincopy.inc)
 pc = src('pincopy.inc')
 out[:0] = [fn(pc, 'static void PcpRestoreAtLoad(int room)\n'), fn(pc, 'static void PcpCapture(PcpSave *s, int *miss)\n')]
+# v3.122.0 ANYGHOST: the writer of one record; the flags are borrowed in two places only; the purge takes ours out before the game can make them again
+f = fn(pc, 'static int PcpLiveRecord(const BYTE *t, unsigned cid, int type, BYTE *out)\n'); g = '((void(__cdecl *)(const BYTE *, int))0x4638E0)(t, type);'
+assert f.count(g) == 1; out[:0] = [f.replace(g, 'GWriter(t, type);')]
+nt = src('newthings.inc'); assert nt.count('ENM_CREATE(') == 1 and nt.count('NthFlagHold(') == 1 and pc.count('NthFlagHold(') == 1
+f = fn(en, 'static void EnmTickC(void)\n{'); assert 0 < f.index('EnmPurgeCopyRecords();') < f.index('if (g_enmFail) return;')
+f = fn(en, 'static void __cdecl EnmWrap(int room)\n'); assert f.index('EnmPurgeCopyRecords()') < f.index('if (!g_enmFail)')
 w = fn(en, 'static void EnmLoadWatch(const char *when)\n') if 'static void EnmLoadWatch(const char *when)\n' in en else en[en.index('static void EnmLoadWatch('):]
 assert w.index('NtKeptClear()') < w.index('g_enmLoadSeen = '), 'a load: what was kept goes once'
 f = fn(en, 'static void __cdecl EnmWrap(int room)\n')

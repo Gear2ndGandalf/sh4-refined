@@ -437,12 +437,14 @@ static void QsLoad(const char *via)
 // then the stock call (its eax is returned)
 static void SkFrame(void);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key: the press, its state, the switch)
 static void MfTick(void), MfSayDraw(int above);  // v3.86 M1: menu.inc
+static void HlfTick(void);  // v3.122.0 HALFPE: halfpe.inc
 static int __cdecl QsTick(void)
 {
     const int req = g_qsReq;
     MfRepair();  // v3.86 M1: first, before the game reads its list of steps (menulive.inc)
     g_qsReq = 0;
     PaTick();  // v3.102.0 PLAYAS: Play As: takes, gives back, writes its places (playas.inc; its own __try): before anything that may start a load
+    HlfTick();  // v3.122.0 HALFPE: once, in the first tick of play
     if (g_extraTick) {
         BgPush(BGC_MENU);  // v3.35 FX335: the frame ledger (budget.inc)
         __try {

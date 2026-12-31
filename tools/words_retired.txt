@@ -168,3 +168,4 @@ retired TEXT_EXTRA_MENU v3.119.0: the pause menu's Extra Menu is called Submenu 
 retired TEXT_BACK_TO_THE_EXTRA_MENU v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings
 retired TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_EXTR v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings
 retired TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING v3.119.0: the pause menu's Extra Menu is called Submenu now, its Camera is Camera Settings
+retired TEXT_IT_WAITS_UNTIL_THE_STORY_ALLOWS_IT v3.122.0: no ghost of a pack waits for the story any more
