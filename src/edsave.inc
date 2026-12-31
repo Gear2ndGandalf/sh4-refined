@@ -30,8 +30,14 @@ typedef struct {
     char why[160];                  // one plain sentence when code != EDW_OK
 } EdwResult;
 static char g_edwPack[EDS_NAME_BYTES + 1];
-static const char *EdwPackName(void) { return g_edwPack; }  // for the pack row: PkPacksApply(EdwPackName(), 1, "editor"); "" = none
+static const char *EdwPackName(void) { return g_edwPack; }  // for the pack row: PkPacksFront(EdwPackName(), .., "editor"); "" = none
 
+#ifndef SH4WM_VERSION  // (the tests; the dll has it from sh4windowmod.c)
+#define SH4WM_VERSION "0.0.0"
+#endif
+#ifndef EDW_Today
+#define EDW_Today GetLocalTime
+#endif
 #define EDW_PATH MAX_PATH
 static const char *const kEdwFile[EDS_ALL] = { "places\\1 places.patch.txt", "places\\2 more.patch.txt", "pack.ini", "editor\\changes.txt", "places\\new.things.txt" };  // (EDS_F_*)
 #define EDW_READ_MAX (16u << 20)  // (a file of ours is far smaller)
@@ -183,7 +189,26 @@ static int EdwLoad(const char *custom, const char *name, unsigned exeSize, PlcU6
     return why;
 }
 
-// the new things of a pack of this editor (places\new.things.txt). 1 = out has them (n 0: the pack has none); 0 = the file is there and is not good, or cannot be read now
+// v3.117.0 PACKS: 1 = its place lists are to the byte what the editor wrote (l: its list, just read by EdwLoad)
+static int EdwAsWritten(const char *custom, const char *name, const EdsList *l)
+{
+    char dir[EDW_PATH], p[EDW_PATH];
+    int i;
+    for (i = EDS_F_PLACES1; i <= EDS_F_PLACES2; ++i) {
+        unsigned len = 0;
+        unsigned char *b;
+        int same;
+        if (!EdwJoin(dir, custom, name) || !EdwJoin(p, dir, kEdwFile[i])) return 0;
+        if (EdwThere(p) != l->rec[i].has) return 0;
+        if (!l->rec[i].has) continue;
+        b = EdwRead(p, l->rec[i].size, &len);
+        same = b && len == l->rec[i].size && PlcFnv(PLC_FNV0, b, len) == l->rec[i].sum;
+        free(b);
+        if (!same) return 0;
+    }
+    return 1;
+}
+// the new things of a pack (places\new.things.txt). 1 = out has them (n 0: the pack has none); 0 = the file is there and is not good, or cannot be read now
 static int EdwThings(const char *custom, const char *name, NthList *out)
 {
     char dir[EDW_PATH], p[EDW_PATH];
@@ -392,6 +417,8 @@ static int EdwSave(const char *custom, const char *name, int addToIt, const char
 {
     EdsPack p;
     int state = EDW_NAME_TAKEN, k, why, ok;
+    SYSTEMTIME day;
+    char made[16];
     memset(r, 0, sizeof *r);
     if (!EdsSafeName(name, r->name)) {
         for (k = 1; k <= 99; ++k) {
@@ -408,7 +435,8 @@ static int EdwSave(const char *custom, const char *name, int addToIt, const char
         snprintf(r->why, sizeof r->why, "The name is taken.");
         return 0;
     }
-    why = EdsBuildNew(&p, c, n, exeSize, exeMark, r->name, author, text, id);
+    EDW_Today(&day), snprintf(made, sizeof made, "%04u-%02u-%02u", day.wYear % 10000u, day.wMonth % 100u, day.wDay % 100u);  // v3.117.0 PACKS
+    why = EdsBuildPack(&p, c, n, exeSize, exeMark, r->name, author, text, id, SH4WM_VERSION, made);
     if (why) return EdwFail(r, kEdsWhy[why]);
     if (!EdwThere(custom)) EdwMkDir(custom);
     if (state == EDW_NAME_OURS) EdwMend(custom, r->name);

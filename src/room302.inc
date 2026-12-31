@@ -26,6 +26,7 @@
 #include "ebody_rows_sim.h"  // v3.94.0 MENU: EY_UI_N for the Room 302 page's table
 #include "earm_sim.h"  // v3.98.0 ARM: R3_EARM (the offer bit), her reaching hand (earm.inc)
 #include "emove_sim.h"  // v3.98.0 MOVE: R3_EMOVE (the offer bit)
+#include "stickfix_sim.h"  // v3.117.0: R3_STICK (the offer bit)
 
 #define MSG_R3 (MSG_V50 + 32)  // V50 + 32 .. 63 (BRIEF_COMMON: w6's)
 enum { R3M_ROW, R3M_ROWD, R3M_ROWD_PE, R3M_TITLE, R3M_L0, R3M_D0 = R3M_L0 + R3K_N, R3M_DPE = R3M_D0 + R3K_N, R3M_DNA,
@@ -38,6 +39,7 @@ enum { R3G_LOOK, R3G_WALK, R3G_N };
 R3Export SH4R_Room302 = { R3X_MAGIC, R3X_VERSION, sizeof(R3Export), R302F_ALL | R3_HBODY | R3_EBODY  // v3.62 HY362: + R3_HBODY (fixed, read by Playable Eileen 1.26+ at its Init)  // v3.94.0 CORE: + R3_EBODY
                             | R3_EARM  // v3.98.0 ARM: her reaching hand (earm.inc; taken back at Init when a site is not the stock one)
                             | R3_EMOVE  // v3.98.0 MOVE: her movement (emove.inc; taken back at Init when the site is not the stock one)
+                            | R3_STICK  // v3.117.0: a quick flick of a stick (stickfix.inc; taken back at Init when it is off or the place is not the stock one). Here, for her Init runs first
                             , 0,
                             0, 0, 0.0f, 0.0f, 0.0f, 50.0f, 25.0f, 0.0f, 1.0f };
 static volatile LONG g_r3Own[R3G_N] = { R3_OWN_NONE, R3_OWN_NONE };
@@ -386,7 +388,7 @@ static void R3Install(void)
     sprintf_s(g_r3PeIni, sizeof g_r3PeIni, "%sSH4PlayableEileen.ini", g_dir);
     R3ReadIni(1);
     R3Decide(0, "at start");
-    SfDecide(0);  // v3.116.0 STICK: a quick flick of a stick (after the probe; her Init reads the offer after ours)
+    SfDecide(0);  // v3.116.0 STICK: a quick flick of a stick (after the probe)
     HyInstall();  // v3.62 HY362: Henry's body (after the probe)
     EaHisLook("at start");  // v3.100.0 HENRY: his reaching hand (after his body's host is known)
 }

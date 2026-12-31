@@ -21,6 +21,7 @@
 #include <stdlib.h>  // v3.68 FIX1: realloc / free (CuLiveSet)
 
 #define CU_LAYER_MAX 32                // layers (the loose files + 31 packs); the rest of the packs are not read (logged)
+#define CU_PACKS_MAX (CU_LAYER_MAX - 1)  // v3.117.0 PACKS: mods on at once ([Content] Packs)
 #define CU_NAME_MAX 65                 // a pack folder name: 64 UTF-8 bytes + the terminator (v3.72 UN372: was 64; longer: not read, logged)
 #define CU_ORDER_MAX 64                // load_order.txt lines used
 #define CU_FILE_BYTES (32u << 20)      // a custom file at most (32 MB)

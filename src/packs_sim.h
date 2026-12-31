@@ -482,36 +482,125 @@ static int PkCycleOrder(char (*names)[CU_NAME_MAX], int n, const char *orderText
 }
 
 // v3.75 A2-08: where the Packs row goes on Left (step 0) / Right: cur 0 = Off, 1 .. n = the offered packs. -1 = nothing to choose
-// (no pack offered): the row changes nothing and writes nothing (it used to write "Pack=" and switch the loose files off).
+// (nothing offered): the row changes nothing and writes nothing (it used to write "Pack=" and switch the loose files off).
 static int PkStepIndex(int n, int cur, int step)
 {
     if (n <= 0) return -1;
     return (cur + (step == 0 ? n : 1)) % (n + 1);
 }
 
-// The active pack: keySet = [Content] Pack exists in the ini; value = its value; folders = the pack folders that exist (n);
-// firstOn = the index (into folders) of the first pack that was on in the old load order (-1 = none). Returns the index into
-// folders of the active pack, -1 = Off. *how: one of PK_ACT_* (the log line).
-enum { PK_ACT_OFF, PK_ACT_KEY, PK_ACT_GONE, PK_ACT_MIGRATE, PK_ACT_MIGRATE_NONE };
-static int PkActiveChoice(int keySet, const char *value, const char *const *folders, int n, int firstOn, int *how)
+// v3.117.0 PACKS: several mods at once: [Content] Packs=a|b|c, the first one wins; Pack= always holds the first of them (an older SH4 Refined
+// reads only that one). Was: PkActiveChoice (one pack). A list = names[n][CU_NAME_MAX], no name twice (case ignored), at most CU_PACKS_MAX.
+static int PkFolderName(const char *s)  // SH4-374-001 (b3): a plain folder name only (it is joined into paths), and one that fits
 {
-    int i, h;
-    if (!keySet) {  // v3.74.0's first start (A2, the soft cut): the first pack that was on
-        h = firstOn >= 0 && firstOn < n ? PK_ACT_MIGRATE : PK_ACT_MIGRATE_NONE;
-        if (how) *how = h;
-        return h == PK_ACT_MIGRATE ? firstOn : -1;
-    }
-    if (!value || !value[0]) {
-        if (how) *how = PK_ACT_OFF;
-        return -1;
-    }
+    return s[0] && strlen(s) < CU_NAME_MAX && !strpbrk(s, "\\/:*?\"<>|") && strcmp(s, ".") && strcmp(s, "..");
+}
+static int PkListAt(char (*l)[CU_NAME_MAX], int n, const char *name)  // its place, -1 = not in the list
+{
+    int i;
     for (i = 0; i < n; ++i)
-        if (folders[i] && !CuStrICmp(folders[i], value)) {
-            if (how) *how = PK_ACT_KEY;
-            return i;
-        }
-    if (how) *how = PK_ACT_GONE;
+        if (!CuStrICmp(l[i], name)) return i;
     return -1;
+}
+static int PkListSame(char (*a)[CU_NAME_MAX], int an, char (*b)[CU_NAME_MAX], int bn)  // the same mods in the same order
+{
+    int i;
+    for (i = 0; i < an && i < bn; ++i)
+        if (CuStrICmp(a[i], b[i])) return 0;
+    return an == bn;
+}
+static const char *PkListPart(const char **s, char sep, size_t *len)  // the next part without the blanks at its ends; empty ones are passed over; NULL = no more
+{
+    while (**s) {
+        const char *a = *s, *e = a;
+        while (*e && *e != sep) ++e;
+        *s = *e ? e + 1 : e;
+        while (a < e && PkBlank(*a)) ++a;
+        while (e > a && PkBlank(e[-1])) --e;
+        if (e > a) return *len = (size_t)(e - a), a;
+    }
+    return *len = 0, NULL;
+}
+static int PkListTake(const char *p, size_t len, char (*out)[CU_NAME_MAX], int n, int max)  // one part into the list; returns the new count
+{
+    char nm[CU_NAME_MAX];
+    if (!p || len >= sizeof nm || n >= max) return n;
+    memcpy(nm, p, len), nm[len] = 0;
+    if (!PkFolderName(nm) || PkListAt(out, n, nm) >= 0) return n;
+    return strcpy_s(out[n], CU_NAME_MAX, nm), n + 1;
+}
+static int PkListParse(const char *value, char (*out)[CU_NAME_MAX], int max)  // returns the count
+{
+    const char *p;
+    size_t len;
+    int n = 0;
+    while (value && (p = PkListPart(&value, '|', &len)) != NULL) n = PkListTake(p, len, out, n, max);
+    return n;
+}
+static void PkListJoin(char (*l)[CU_NAME_MAX], int n, char *out, size_t cap)  // a|b|c; a name that does not fit any more ends it (never a cut one)
+{
+    int i;
+    out[0] = 0;
+    for (i = 0; i < n && strlen(out) + strlen(l[i]) + 2 <= cap; ++i) {
+        if (i) strcat_s(out, cap, "|");
+        strcat_s(out, cap, l[i]);
+    }
+}
+static int PkListFront(char (*l)[CU_NAME_MAX], int n, const char *name, char *off)  // name goes to the front, the others keep their order; off = the one that fell off the end, ""
+{
+    int at = PkListAt(l, n, name);
+    off[0] = 0;
+    if (at < 0) {
+        if (n >= CU_PACKS_MAX) strcpy_s(off, CU_NAME_MAX, l[n = CU_PACKS_MAX - 1]);
+        at = n++;
+    }
+    memmove(l[1], l[0], (size_t)at * CU_NAME_MAX);
+    strcpy_s(l[0], CU_NAME_MAX, name);
+    return n;
+}
+static int PkListDrop(char (*l)[CU_NAME_MAX], int n, const char *name)  // without that one; returns the count
+{
+    const int at = PkListAt(l, n, name);
+    if (at < 0) return n;
+    memmove(l[at], l[at + 1], (size_t)(n - 1 - at) * CU_NAME_MAX);
+    return n - 1;
+}
+// What the ini asks for (packs, pack: the two values, NULL = the key is not there). Returns the count; *how: neither key = the old soft cut
+// (v3.74.0); only Pack= = that one; both = the list if its first name is Pack='s. If they differ, a program that knows only Pack= wrote last
+// (an older SH4 Refined or Content Manager): then that one alone counts, empty = Off.
+enum { PK_LIST_NONE, PK_LIST_PACK, PK_LIST_PACKS, PK_LIST_OLDER };
+static int PkListChoice(const char *packs, const char *pack, char (*out)[CU_NAME_MAX], int max, int *how)
+{
+    const char *a = packs, *b = pack, *first, *one;
+    size_t la = 0, lb = 0, i = 0;
+    *how = packs ? PK_LIST_PACKS : pack ? PK_LIST_PACK : PK_LIST_NONE;
+    if (*how == PK_LIST_NONE) return 0;
+    one = pack ? PkListPart(&b, 0, &lb) : NULL;
+    if (packs) {
+        first = PkListPart(&a, '|', &la);
+        while (pack && la == lb && i < la && CuLower((unsigned char)first[i]) == CuLower((unsigned char)one[i])) ++i;
+        if (!pack || (la == lb && i == la)) return PkListParse(packs, out, max);
+        *how = PK_LIST_OLDER;
+    }
+    return PkListTake(one, lb, out, 0, max);
+}
+// The asked names among the folders of custom\ (folders[i] NULL = no mod: a kind folder, "_" in front). order = their indices, in the list's
+// order; gone[k] = the asked name k has no folder. Returns the count
+static int PkListPlace(char (*ask)[CU_NAME_MAX], int nAsk, const char *const *folders, int n, int *order, unsigned char *gone)
+{
+    int i, k, c = 0;
+    for (k = 0; k < nAsk; ++k) {
+        for (i = 0; i < n && !(folders[i] && !CuStrICmp(folders[i], ask[k])); ++i) {}
+        gone[k] = i == n;
+        if (i < n) order[c++] = i;
+    }
+    return c;
+}
+// The Packs row: 0 = Off, then the list (hasList), then the mods offered one by one. Where it stands with nOn mods on; one = the place of the only
+// one among those offered, -1 = not offered (stands as Off)
+static int PkRowAt(int hasList, int nOn, int one)
+{
+    return nOn > 1 ? hasList : nOn == 1 && one >= 0 ? hasList + 1 + one : 0;
 }
 
 // The settings at a start or a switch (A1): the undo file's record (recPack / recMd5; hasUndo = the file exists, a file with no

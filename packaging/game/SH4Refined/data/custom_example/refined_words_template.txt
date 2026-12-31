@@ -72,7 +72,7 @@ DISPLAY_FRAME_RATE_VD_180 =
 DISPLAY_FRAME_PACING_L = 
 # Display / Frame Pacing (line, best up to 52): Evens out how long each picture stays on screen.
 DISPLAY_FRAME_PACING_D = 
-# 82 places, first Display / Frame Pacing (value, best up to 13): Off
+# 83 places, first Display / Frame Pacing (value, best up to 13): Off
 WORD_OFF = 
 # Display / Frame Pacing / Off (line, best up to 52): Off: the game's own timing, as before.
 DISPLAY_FRAME_PACING_VD_OFF = 
@@ -184,7 +184,7 @@ CONTROLS_ANALOG_MOVEMENT_L =
 CONTROLS_ANALOG_MOVEMENT_D = 
 # Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
 CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
-# 41 places, first Controls / Analog Movement (value, best up to 13): On
+# 42 places, first Controls / Analog Movement (value, best up to 13): On
 WORD_ON = 
 # Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
 CONTROLS_ANALOG_MOVEMENT_VD_ON = 
@@ -1311,7 +1311,7 @@ PLAYER_MOVE_SPEED_VD_X2 =
 PLAYER_REGENERATION_L = 
 # Gameplay > Player / Regeneration (line, best up to 52): Heals you slowly when unhurt.
 PLAYER_REGENERATION_D = 
-# Gameplay > Player / Regeneration / Off (line, best up to 52): Off: no healing over time.
+# 2 places, first Player > Eileen / Eileen's Regen / Off (line, best up to 52): Off: no healing over time.
 PLAYER_REGENERATION_VD_OFF = 
 # Gameplay > Player / Regeneration / x1 (line, best up to 52): x1: 15 % health a minute, after 30 seconds unhurt.
 PLAYER_REGENERATION_VD_X1 = 
@@ -3008,7 +3008,7 @@ TEXT_NO_SUCH_ROW =
 TEXT_LOCKED_IN_THE_LAST_FIGHT = 
 # Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): SH4 Refined has this setting
 TEXT_SH4_REFINED_HAS_THIS_SETTING = 
-# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Only while you play Eileen
+# Options, several pages (line, best up to 52): Only while you play Eileen
 TEXT_ONLY_WHILE_YOU_PLAY_EILEEN = 
 # Gameplay > Player / Eileen (line, best up to 52): Her look, her rules and her scenes.
 PLAYER_EILEEN_D = 
@@ -3475,8 +3475,6 @@ TEXT_LIGHT =
 TEXT_THERE_IS_NOTHING_TO_SAVE_YET = 
 # Editor in the game (notice, best up to 52): Saved: the pack "%s" is in use from the next room on
 TEXT_SAVED_THE_PACK_S_IS_IN_USE_FROM_THE_NEXT_ROOM_ON = 
-# Editor in the game (notice, best up to 52): Saved as "%s", which is in use now. "%s" is off
-TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF = 
 # Editor in the game (notice, best up to 53): Saved: the pack "%s". Your own files are switched off
 TEXT_SAVED_THE_PACK_S_YOUR_OWN_FILES_ARE_SWITCHED_OFF = 
 # Editor in the game (notice, best up to 52): There is no folder to save packs in
@@ -3911,6 +3909,23 @@ TEXT_DRAG_IT_ALONG_THE_WALL_LET_GO_PUT_DOWN_ESC_BACK =
 TEXT_LEFT_STICK_MOVE_0_PUT_DOWN_1_ADD_NOTHING = 
 # Editor in the game (notice, best up to 52): Left stick: move   {0}: put down   {1}: back
 TEXT_LEFT_STICK_MOVE_0_PUT_DOWN_1_BACK = 
+# Interface > Custom content (notice, best up to 52): Several mods on, first wins. Set in Content Manager.
+TEXT_SEVERAL_MODS_ON_FIRST_WINS_SET_IN_CONTENT_MANAGE = 
+# Interface > Custom content (value, best up to 13): My Mods (%d)
+#   the marks: %d = how many mods are on
+TEXT_MY_MODS = 
+# Editor in the game (notice, best up to 52): Saved as "%s", which is in use now. "%s" is off
+TEXT_SAVED_AS_S_WHICH_IS_IN_USE_NOW_S_IS_OFF = 
+# Editor in the game (notice, best up to 52): Saved as "%s". The new things of "%s" are off now
+TEXT_SAVED_AS_S_THE_NEW_THINGS_OF_S_ARE_OFF_NOW = 
+# Options, several pages (line, best up to 52): Not while Regeneration is on.
+TEXT_NOT_WHILE_REGENERATION_IS_ON = 
+# Player > Eileen / Eileen's Regen (label, best up to 18): Eileen's Regen
+PEILEEN_EILEEN_S_REGEN_L = 
+# Player > Eileen / Eileen's Regen (line, best up to 52): Eileen heals slowly when unhurt.
+PEILEEN_EILEEN_S_REGEN_D = 
+# Player > Eileen / Eileen's Regen / On (line, best up to 52): On: she heals slowly once unhurt for a while.
+PEILEEN_EILEEN_S_REGEN_VD_ON = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

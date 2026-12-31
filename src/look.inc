@@ -296,6 +296,7 @@ static int LkRowGrey(int slot, int row)
     if (CmLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 MC: Steering > Mouse Camera / Mouse Sensitivity (camera.inc)
     if (StwLkGrey(g_slotPage[slot], row)) return 1;  // v3.89 W: Steering > See Through Walls (walls.inc)
     if (McbOlLkGrey(g_slotPage[slot], row)) return 1;  // v3.106.0 SFX: Random Music / Random Sounds refused (menucheat_b.inc)
+    if (RhLkGrey(g_slotPage[slot], row)) return 1;  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen as Henry, or with Regeneration on (regen.inc)
     if (TtmLkGrey(g_slotPage[slot], row)) return 1;  // v3.112.0 TITLE: Interface > Title Menu with nothing of ours on the title (title.inc)
     if (ObLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 OB: Enemies > Seen in Visions while Obscure Victims is Off (obscure.inc)
     k = LkDepOfRow(g_slotPage[slot], row);

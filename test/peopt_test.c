@@ -434,6 +434,28 @@ static void TestWith(void)
     for (i = 0; i < PS_N; ++i) { int w; CHECK(strlen(kPsRow[i].label) <= 18 && strlen(kPsRow[i].help) <= 52, "%s: too long", kPsRow[i].label); for (w = 0; w < kPsRow[i].nwords; ++w) CHECK(strlen(kPsRow[i].words[w]) <= 13, "word"); }
     CHECK(g_peoWordN < 2 * PEO_WSN, "%d words", g_peoWordN);
 }
+// v3.117.0 REGEN: our row Eileen's Regen on page 41: only beside a table of hers without the row 502
+static int RegenRow(int lp) { int r, at = -1, n = 0; for (r = 0; r < g_lpCount[lp]; ++r) if (g_olKind[lp][r] == OLK_VALUE && g_olSrc[lp][r] == OLS_HERREGEN) at = r, ++n; return n > 1 ? -2 : at; }
+static int RegenRows(void) { int lp, n = 0; for (lp = 0; lp < LP_MAX; ++lp) n += RegenRow(lp) != -1; return n; }
+static void TestRegen(void)
+{
+    static const char *const kF[] = { "Outfit", "Blood", "Condition", "Grace Period", "", "Eileen", "Eileen In Scenes", "Eileen In Endings", "Fits" };
+    int i;
+    Back0(), g_psGone = 0, Fresh(), Player();  // v1.59.0
+    CHECK(g_lpCount[LP_PEILEEN] == 9 && !RegenRows(), "beside her row 502: 9 rows, none of ours (%d)", g_lpCount[LP_PEILEEN]);
+    g_psGone = 1, Fresh(), Open(), Same("with our row, the other pages", 1), Player();
+    CHECK(g_lpCount[LP_PEILEEN] == 10 && RegenRow(LP_PEILEEN) == 4 && RegenRows() == 1 && g_lpCount[LP_PLAYER] == 11, "without 502: our row once, right after Grace Period (%d rows, row %d)", g_lpCount[LP_PEILEEN], RegenRow(LP_PEILEEN));
+    for (i = 0; i < 9; ++i) if (i != 4) CHECK(!strcmp(Label(LP_PEILEEN, i), kF[i]), "page 41 row %d: %s", i, Label(LP_PEILEEN, i));
+    CHECK(g_olKind[LP_PEILEEN][9] == OLK_BACK && g_lpTable[LP_PEILEEN][7 * 4] == 0x10000 + OLS_HERREGEN, "Back last; the row's own record");
+    Go(REQ_OPEN | LP_PEILEEN), PeoFrame(LP_PEILEEN), Press(LP_PEILEEN, 30, 1), CHECK(!strcmp(Value(LP_PEILEEN, 5), "At Your Side"), "the rows under it keep their inputs: %s", Value(LP_PEILEEN, 5));
+    PeoLeave(0, "t"), Go(REQ_BACK), Back0();
+    g_psShown = 1, Player(), CHECK(g_lpCount[LP_PEILEEN] == 2 && RegenRow(LP_PEILEEN) == 0 && RowOf(LP_PLAYER, PEO_FOLDER) == 0, "alone on the page: the folder stands (%d)", g_lpCount[LP_PEILEEN]);
+    Back0(), g_subScreenOn = 0, Open(), CHECK(RowOf(LP_PLAYER, PEO_FOLDER) < 0, "no fade route: no folder"), g_subScreenOn = 1;
+    Fresh(), Player(), Go(REQ_OPEN | LP_PEILEEN), g_psOn = 0, PeoFrame(LP_PEILEEN), PeoFrameEnd();
+    CHECK(g_lpage == LP_PLAYER && RowOf(LP_PLAYER, PEO_FOLDER) < 0, "she goes away on her page: the Player page, no folder to ours either");
+    Fresh(), Open(), CHECK(!RegenRows() && g_lpCount[LP_PEILEEN] == 0, "without her: no page"), Same("without her, her table read once", 0);
+    g_psGone = 0, Back0(), Fresh();
+}
 static void Change(void) { g_log[0] = 0, Back0(), Player(), Press(LP_PLAYER, 23, 1); CHECK(PeoChanged() && g_peoPend, "a change is held"); }
 static void Frames(int n) { while (n--) PeoFrame(g_lpage), PeoFrameEnd(); }
 static void Closing(int discard) { *(int *)(g_menu + 0x108) = 1, *(int *)(g_menu + 0x114) = discard; for (g_fade = 0; g_fade < 0x78; g_fade += 8) PeoFrameEnd(); }
@@ -486,7 +508,7 @@ int main(int argc, char **argv)
 {
     if (argc > 2 && !strcmp(argv[1], "--pages")) { FILE *f; int i; Fresh(), Player(), Dump(); f = fopen(argv[2], "wb"); for (i = 0; i < 2; ++i) g_dumpN = 0, DumpPage(i ? 41 : 10), fwrite(g_dump, 1, g_dumpN, f); fclose(f); return 0; }
     g_gold = ReadAll(argc > 1 ? argv[1] : "data\\peo_pages_v3960.txt");
-    TestWithout(), TestWith(), TestWays();
+    TestWithout(), TestWith(), TestRegen(), TestWays();
     printf("peopt_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;
 }

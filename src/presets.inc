@@ -372,28 +372,44 @@ static int PsLoadPreset(int idx)
     return PsApplyBack(kCnPresets[idx].name, what, kCnPresets[idx].text, kCnPresets[idx].length, 0);  // v3.103.0 CH (was PsApplyCore)
 }
 #include "ownpreset.inc"  // v3.103.0 CH: the player's own five
+// v3.117.0 PACKS: of several mods the settings.ini of the first one that has one counts (also when it cannot be read: then none is applied), the
+// others' are not applied; the undo record names that mod. Without the keys (the soft cut) only the first pack's, as since v3.74.0.
 static void PsPackSync(const char *why)
 {
+    const char *mod = g_cuActive;
+    char over[300] = "";
+    int k, has = 0;
     char dir[MAX_PATH], set[MAX_PATH], p[MAX_PATH], recPack[CU_NAME_MAX], recMd5[40], md5[33] = "";
     DWORD got = 0;
     int hasUndo, act;
     if (g_iniFallback || !g_cuInitDone) return;
-    if (g_cuActive[0] && CuJoin(dir, sizeof dir, g_cuDir, g_cuActive) && CuJoin(set, sizeof set, dir, "settings.ini")) {
-        const int r = CuReadRaw(set, g_psText, PS_FILE_MAX + 1, &got);
-        if (r == 1) PkMd5Hex((const unsigned char *)g_psText, got, md5);
-        else if (r == -1) Log("presets: %s is 64 KB or more: not applied", CuRel(set));
+    for (k = 0; k < (g_cuPackKeySet ? g_cuOnN : g_cuOnN > 0); ++k) {
+        if (!CuJoin(dir, sizeof dir, g_cuDir, g_cuOn[k]) || !CuJoin(set, sizeof set, dir, "settings.ini")) continue;
+        if (has) {
+            const size_t at = strlen(over);
+            if (U8GetAttr(set) != INVALID_FILE_ATTRIBUTES) _snprintf_s(over + at, sizeof over - at, _TRUNCATE, "%s\"%s\"", at ? ", " : "", g_cuOn[k]);
+            continue;
+        }
+        {
+            const int r = CuReadRaw(set, g_psText, PS_FILE_MAX + 1, &got);
+            if (!r) continue;
+            has = 1, mod = g_cuOn[k];
+            if (r == 1) PkMd5Hex((const unsigned char *)g_psText, got, md5);
+            else if (r == -1) Log("presets: %s is 64 KB or more: not applied", CuRel(set));
+        }
     }
+    if (over[0]) Log("presets: the settings.ini of %s not applied: of several mods only the first one's counts, that of \"%s\"", over, mod);
     hasUndo = PsUndoPath(p, sizeof p, 0) && U8GetAttr(p) != INVALID_FILE_ATTRIBUTES;
     recPack[0] = recMd5[0] = 0;
     if (hasUndo && CuReadText(p, g_psText, PS_FILE_MAX + 2)) PkUndoRecord(g_psText, recPack, sizeof recPack, recMd5, sizeof recMd5);
-    act = PkSyncAction(hasUndo, recPack, recMd5, g_cuActive, md5);
+    act = PkSyncAction(hasUndo, recPack, recMd5, mod, md5);
     LogV("presets: the pack settings at %s: recorded %s (%s), in use %s (%s): %s", why, recPack[0] ? recPack : "none", recMd5[0] ? recMd5 : "-",
-         g_cuActive[0] ? g_cuActive : "none", md5[0] ? md5 : "no settings.ini", act == PK_SYNC_NONE ? "nothing to do" : act == PK_SYNC_UNDO ? "put back" :
+         mod[0] ? mod : "none", md5[0] ? md5 : "no settings.ini", act == PK_SYNC_NONE ? "nothing to do" : act == PK_SYNC_UNDO ? "put back" :
          act == PK_SYNC_APPLY ? "apply" : "put back, then apply");
     if (act == PK_SYNC_NONE) return;
     if ((act & PK_SYNC_UNDO) && !PsUndoApply(recPack, why)) {
-        Log("presets: the settings of \"%s\" are not applied: the values before the last pack could not all be put back", g_cuActive);
+        Log("presets: the settings of \"%s\" are not applied: the values before the last pack could not all be put back", mod);
         return;
     }
-    if (act & PK_SYNC_APPLY) PsPackApply(g_cuActive, md5, why);
+    if (act & PK_SYNC_APPLY) PsPackApply(mod, md5, why);
 }

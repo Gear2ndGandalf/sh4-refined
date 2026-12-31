@@ -217,6 +217,7 @@ static void PwNever(const char *no)             // v3.115.0 X2: [Menu] Enabled=0
     if (m && GetProcAddress(m, "SH4PE_Patches")) Log("eileen's settings: the pause menu has no row Eileen's Settings ([Menu] Enabled=0): %s", no);  // (without her: no line)
 }
 static int PrwOwnPlus(void) { return PrsOwnPlus(g_prwHave, PwAt(301) >= 0); }  // v3.115.0 X2: hud.inc: 1 = she can draw a health plus of her own
+static int PrwRegenGone(void) { return PrsRegenGone(g_prwHave, PwAt(502) >= 0); }  // v3.117.0 REGEN: regen.inc, menurows.inc. (What was read stays true: also while her rows are not shown)
 static void PrwTick(void)
 {
     static int s_next, s_said;

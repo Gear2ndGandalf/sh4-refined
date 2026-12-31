@@ -66,11 +66,18 @@ static int g_cuScanOn = 1;  // v3.68 C YC368: [Custom] Enabled as the lists were
 // active pack is the first pack on in the old order; once it exists only the active pack loads: the loose files directly in
 // custom\ (layer 0: widescreen, fonts, textures) do not (g_cuLooseOff), the other packs are listed only.
 // [Custom] Enabled and [Custom] Cheats are ignored (A5): custom content is always on; the rows are gone.
-static char g_cuActive[CU_NAME_MAX];  // the active pack's folder ("" = Off); the Packs row sets it (packrows.inc PkPacksSet)
-static int g_cuPackKeySet;            // [Content] Pack exists in the ini (or the row wrote it): the new rule holds
+// v3.117.0 PACKS: several mods at once: [Content] Packs=a|b|c (packs_sim.h PkListChoice), the first one wins. The layers are the list in its order.
+static char g_cuAsk[CU_PACKS_MAX][CU_NAME_MAX];  // what the ini or the row asks for, a mod whose folder is not there too (none while the keys are missing)
+static int g_cuAskN;
+static char g_cuOn[CU_PACKS_MAX][CU_NAME_MAX];   // the mods that are on now, first wins; after a scan the folders' own spelling: g_cuOn[k] = layer k + 1
+static int g_cuOnN;
+static char g_cuGone[CU_PACKS_MAX][CU_NAME_MAX];  // the asked mods without a folder at the last scan (one log line each)
+static int g_cuGoneN, g_cuOlderSaid;
+static char g_cuActive[CU_NAME_MAX];  // always g_cuOn[0] ("" = Off): the first mod's folder
+static int g_cuPackKeySet;            // [Content] Packs or Pack exists in the ini (or the row wrote it): the new rule holds
 static int g_cuLooseOff;              // the last scan left layer 0 (the loose files) out
 static int g_cuLooseFound;            // the loose files found at the last scan (the log line)
-static int g_cuActiveRow = 0;         // the row changed g_cuActive but could not write the ini: CuReadIni keeps it
+static int g_cuActiveRow = 0;         // the row changed the list but could not write the ini: CuReadIni keeps it
 static int g_cuStartSync;             // CuInit: PsPackSync at the first re-read
 static CRITICAL_SECTION g_cuLock;                              // the lists (the game thread and the texture loaders)
 static unsigned long long g_cuBytesBank, g_cuBytesWide;        // [Custom] MaxMB: bank replacements alive (+ reserved), live Wide Art
@@ -82,6 +89,12 @@ static TpKey g_cuNameKeys[WART_MAX];
 static int g_cuNameN;
 static int g_tpInstalled;                                      // texpack.inc: the loader hooks are in place (TexPackInstall)
 
+static void CuOnSet(char (*l)[CU_NAME_MAX], int n)  // v3.117.0 PACKS
+{
+    if (n) memmove(g_cuOn, l, (size_t)n * CU_NAME_MAX);
+    g_cuOnN = n;
+    strcpy_s(g_cuActive, sizeof g_cuActive, n ? g_cuOn[0] : "");
+}
 static int CuDumpOn(void) { return g_cuDump && g_cuEnabled; }
 static void HsNotesReset(void);  // v3.70 P2: handshake.inc (the tools handshake: custom_report.txt, refined_session.ini)
 static void HsNote(const char *kind, int layer, const char *key, const char *path, unsigned long long size, long long mtime, const char *result, const char *detail);
@@ -166,14 +179,26 @@ static void CuReadIni(void)
         }
     }
     g_cuEnabled = !g_cuInitFailed;  // v3.74 PACKS374 (A5): [Custom] Enabled is ignored (left in the ini; the row is gone); v3.75 B3-03: off after a start-up fault
-    if (!g_cuActiveRow) {  // v3.74 PACKS374: [Content] Pack ("\x01" = the key is missing)
-        char v[CU_NAME_MAX + 8];
-        if (g_iniFallback) v[0] = '\x01', v[1] = 0;
-        else GetPrivateProfileStringA("Content", "Pack", "\x01", v, sizeof v, g_iniPath);
-        g_cuPackKeySet = !(v[0] == '\x01' && !v[1]);
-        if (!g_cuPackKeySet || strlen(v) >= CU_NAME_MAX) v[0] = 0;
-        U8Normalize(v, sizeof v);
-        strcpy_s(g_cuActive, sizeof g_cuActive, strlen(v) < CU_NAME_MAX && !strpbrk(v, "\\/:*?\"<>|") && strcmp(v, ".") && strcmp(v, "..") ? v : "");  // SH4-374-001 (b3): a plain folder name only
+    if (!g_cuActiveRow) {  // v3.74 PACKS374: [Content] Pack ("\x01" = the key is missing); v3.117.0 PACKS: + Packs
+        static char s_v[2][8192];
+        const char *v[2] = { NULL, NULL };
+        int i, how;
+        if (!g_iniFallback) {
+            GetPrivateProfileStringA("Content", "Packs", "\x01", s_v[0], sizeof s_v[0], g_iniPath);
+            GetPrivateProfileStringA("Content", "Pack", "\x01", s_v[1], sizeof s_v[1], g_iniPath);
+        }
+        for (i = 0; i < 2 && !g_iniFallback; ++i) {
+            if (s_v[i][0] == '\x01' && !s_v[i][1]) continue;
+            U8Normalize(s_v[i], sizeof s_v[i]);
+            v[i] = s_v[i];
+        }
+        g_cuAskN = PkListChoice(v[0], v[1], g_cuAsk, CU_PACKS_MAX, &how);
+        g_cuPackKeySet = how != PK_LIST_NONE;
+        CuOnSet(g_cuAsk, g_cuAskN);
+        if (how == PK_LIST_OLDER && !g_cuOlderSaid)
+            Log("custom: [Content] Pack=%s is not the first of Packs=%.300s: an older SH4 Refined or Content Manager wrote it last: only Pack counts%s", v[1], v[0],
+                g_cuAskN ? "" : " (Off)");
+        g_cuOlderSaid = how == PK_LIST_OLDER;
     }
     g_cuDump = g_iniFallback ? 0 : GetPrivateProfileIntA("Custom", "Dump", 0, g_iniPath) != 0;
     g_cuMaxMB = CuMaxMBClamp(g_iniFallback ? CU_MAXMB_DEF : GetPrivateProfileIntA("Custom", "MaxMB", CU_MAXMB_DEF, g_iniPath));
@@ -445,7 +470,6 @@ static int CuCountFonts(int layer)
 // v3.74 PACKS374: the loose files directly in custom\ (the log line): the files in widescreen\, textures\ (top level) and fonts\.
 // Listings only.
 static int g_cuMigrLogged;
-static char g_cuGoneLogged[CU_NAME_MAX];
 static int CuCountLoose(void)
 {
     static const char *const kSub[3] = { "widescreen", "textures", "fonts" };
@@ -494,7 +518,7 @@ static int CuScan(CuList out[2], int quiet)
     CuDirEnt *v = NULL;
     CuOrder *ord;
     char (*names)[CU_NAME_MAX];
-    int n, i, k, *order, *why, nOrder, packs = 0;
+    int n, i, k, *order, *why, nOrder, packs = 0, *inList;
     int *aux = NULL, *fileOff, *iniV, *st, *placed, *offerOf, fontsN[CU_LAYER_MAX];  // v3.73 U2: the pack table's per-folder facts
     CuPackTable *pt = &g_cuPackScan;                                      // v3.73 U2
     memset(out, 0, 2 * sizeof out[0]);
@@ -502,6 +526,7 @@ static int CuScan(CuList out[2], int quiet)
     memset(fontsN, 0, sizeof fontsN);
     HsNotesReset();  // v3.70 P2
     g_cuLayerN = 0;
+    CuOnSet(NULL, 0);  // v3.117.0 PACKS: (made anew from the layers below)
     g_cuFonts = g_cuIgnored = g_cuRefusedScan = g_cuConflicts = 0;
     g_cuTempSkip = 0;  // v3.72 UN372
     if (!g_cuEnabled || U8GetAttr(g_cuDir) == INVALID_FILE_ATTRIBUTES) return 0;
@@ -514,7 +539,7 @@ static int CuScan(CuList out[2], int quiet)
     names = (char(*)[CU_NAME_MAX])calloc(n ? n : 1, CU_NAME_MAX);
     order = (int *)calloc(n ? n : 1, sizeof *order);
     why = (int *)calloc(n ? n : 1, sizeof *why);
-    aux = (int *)calloc(5 * (size_t)(n ? n : 1), sizeof *aux);  // v3.73 U2  // v3.74 PACKS374: 5 (+ offerOf)
+    aux = (int *)calloc(6 * (size_t)(n ? n : 1), sizeof *aux);  // v3.73 U2  // v3.74 PACKS374: + offerOf  // v3.117.0 PACKS: 6 (+ inList)
     if (!ord || !text || !names || !order || !why || !aux) {
         Log("custom: no memory for the scan: no custom content this time");
         g_cuLayerN = 0;
@@ -536,7 +561,7 @@ static int CuScan(CuList out[2], int quiet)
         strcpy_s(names[i], CU_NAME_MAX, v[i].name);
     }
     // v3.73 U2: what load_order.txt itself says ("-Name") and what [CustomPacks] says, per folder, BEFORE the keys are applied
-    fileOff = aux, iniV = aux + n, st = aux + 2 * n, placed = aux + 3 * n, offerOf = aux + 4 * n;
+    fileOff = aux, iniV = aux + n, st = aux + 2 * n, placed = aux + 3 * n, offerOf = aux + 4 * n, inList = aux + 5 * n;
     for (i = 0; i < n; ++i) {
         int j;
         fileOff[i] = 0, iniV[i] = -1, placed[i] = -1;
@@ -568,45 +593,44 @@ static int CuScan(CuList out[2], int quiet)
         free(sect), free(ikey), free(ival);
     }
 #endif
-    nOrder = CuOrderPacks(names, n, ord, order, CU_LAYER_MAX - 1, why);
-    {   // v3.74 PACKS374: the offered order (the Packs row), the active pack, the layers (only the active pack once the key exists)
+    nOrder = CuOrderPacks(names, n, ord, order, CU_PACKS_MAX, why);
+    // v3.74 PACKS374: the offered order (the Packs row), the layers (v3.117.0 PACKS: once a key exists the list's mods, in its order; was: one pack)
+    for (i = 0; i < n; ++i) offerOf[i] = -1;
+    for (k = 0; k < nOrder; ++k) offerOf[order[k]] = k;
+    g_cuLooseOff = g_cuPackKeySet;
+    g_cuLooseFound = CuCountLoose();
+    if (!g_cuPackKeySet) {
+        if (!quiet || !g_cuMigrLogged)
+            Log("custom: [Content] Pack is not in SH4Refined.ini (the first start of v3.74.0): %d pack(s) on in the old load order, the first is %s%s%s; "
+                "%d loose file(s) directly in custom\\ still load as before until a pack is chosen in Options > Gameplay > Custom Content",
+                nOrder, nOrder ? "\"" : "", nOrder ? names[order[0]] : "none", nOrder ? "\"" : "", g_cuLooseFound);
+        g_cuMigrLogged = 1;
+    } else {
         const char **cand = (const char **)calloc(n ? n : 1, sizeof *cand);
-        int how = PK_ACT_OFF, act = -1;
-        for (i = 0; i < n; ++i) offerOf[i] = -1;
-        for (k = 0; k < nOrder; ++k) offerOf[order[k]] = k;
-        if (cand) {
-            for (i = 0; i < n; ++i) cand[i] = why[i] == CU_PACK_KIND || why[i] == CU_PACK_UNDERSCORE ? NULL : names[i];
-            act = PkActiveChoice(g_cuPackKeySet, g_cuActive, cand, n, nOrder ? order[0] : -1, &how);
-            free((void *)cand);
+        unsigned char gone[CU_PACKS_MAX];
+        char (*was)[CU_NAME_MAX] = (char(*)[CU_NAME_MAX])malloc(sizeof g_cuGone);
+        const int wasN = was ? g_cuGoneN : 0;
+        memset(gone, 0, sizeof gone);
+        if (was) memcpy(was, g_cuGone, sizeof g_cuGone);
+        for (i = 0; i < n && cand; ++i) cand[i] = why[i] == CU_PACK_KIND || why[i] == CU_PACK_UNDERSCORE ? NULL : names[i];
+        nOrder = cand ? PkListPlace(g_cuAsk, g_cuAskN, cand, n, order, gone) : 0;  // (a hidden "-Name" or a 32nd+ mod loads too)
+        for (k = 0; k < nOrder; ++k) inList[order[k]] = 1, why[order[k]] = CU_PACK_USED;
+        for (g_cuGoneN = k = 0; k < g_cuAskN; ++k) {
+            if (!gone[k]) continue;
+            if (!quiet || PkListAt(was, wasN, g_cuAsk[k]) < 0)
+                Log("custom: [Content] %s: no such pack folder in custom\\: \"%s\" is passed over%s", g_cuAskN > 1 ? "Packs" : "Pack", g_cuAsk[k],
+                    nOrder ? "" : " (nothing custom loads)");
+            strcpy_s(g_cuGone[g_cuGoneN++], CU_NAME_MAX, g_cuAsk[k]);
         }
-        g_cuLooseOff = g_cuPackKeySet;
-        g_cuLooseFound = CuCountLoose();
-        if (!g_cuPackKeySet) {
-            strcpy_s(g_cuActive, sizeof g_cuActive, act >= 0 ? names[act] : "");
-            if (!quiet || !g_cuMigrLogged)
-                Log("custom: [Content] Pack is not in SH4Refined.ini (the first start of v3.74.0): the pack in use is %s%s%s (%s); "
-                    "%d loose file(s) directly in custom\\ still load as before until a pack is chosen in Options > Gameplay > Custom Content",
-                    act >= 0 ? "\"" : "", act >= 0 ? names[act] : "none", act >= 0 ? "\"" : "",
-                    how == PK_ACT_MIGRATE ? "the first pack on in load_order.txt" : "no pack was on", g_cuLooseFound);
-            g_cuMigrLogged = 1;
-        } else {
-            if (how == PK_ACT_GONE && (!quiet || CuStrICmp(g_cuGoneLogged, g_cuActive))) {
-                Log("custom: [Content] Pack=%s: no such pack folder in custom\\: Off (nothing custom loads)", g_cuActive);
-                strcpy_s(g_cuGoneLogged, sizeof g_cuGoneLogged, g_cuActive);
-            }
-            if (act >= 0) strcpy_s(g_cuActive, sizeof g_cuActive, names[act]);  // the folder's own spelling
-            else g_cuActive[0] = 0;  // SH4-374-001 (b3): never a name that is not a found folder (it is joined into paths: settings.ini)
-            nOrder = act >= 0 ? 1 : 0;  // a hidden ("-Name") or a 32nd+ pack named by the key loads too
-            if (act >= 0) order[0] = act;
-            if (!quiet && g_cuLooseFound)
-                Log("custom: %d loose file(s) directly in custom\\ (widescreen, textures, fonts) are not loaded: only the active pack loads (v3.74.0)", g_cuLooseFound);
-            if (!quiet) Log("custom: the pack in use: %s%s%s", act >= 0 ? "\"" : "", act >= 0 ? names[act] : "none (Packs Off)", act >= 0 ? "\"" : "");
-        }
+        free((void *)cand), free(was);
+        if (!quiet && g_cuLooseFound)
+            Log("custom: %d loose file(s) directly in custom\\ (widescreen, textures, fonts) are not loaded: only the packs in use load (v3.74.0)", g_cuLooseFound);
     }
     for (i = 0; i < n; ++i) {  // v3.73 U2: the state of every pack folder (a kind folder has none), then made to agree with what was placed
         st[i] = CuPackState(why[i] == CU_PACK_UNDERSCORE, why[i] == CU_PACK_TOOMANY, fileOff[i], iniV[i]);
         if (why[i] == CU_PACK_OFF && (st[i] == CU_PS_ON || st[i] == CU_PS_ON_INI)) st[i] = CU_PS_OFF_ORDER;
         else if (why[i] == CU_PACK_USED && (st[i] == CU_PS_OFF_ORDER || st[i] == CU_PS_OFF_INI)) st[i] = fileOff[i] ? CU_PS_ON_INI : CU_PS_ON;
+        if (inList[i]) st[i] = CU_PS_ON;  // v3.117.0 PACKS: whatever load_order.txt says
     }
     for (i = 0; i < n; ++i)
         if (!quiet && (why[i] == CU_PACK_OFF || why[i] == CU_PACK_TOOMANY || (why[i] == CU_PACK_UNDERSCORE && names[i][1])))
@@ -639,6 +663,18 @@ static int CuScan(CuList out[2], int quiet)
             R->offer = offerOf[order[k]];  // v3.74 PACKS374
         }
         ++packs;
+    }
+    for (k = 1; k < g_cuLayerN; ++k) strcpy_s(g_cuOn[k - 1], CU_NAME_MAX, g_cuLayer[k].name);  // v3.117.0 PACKS: the mods that are on
+    CuOnSet(g_cuOn, g_cuLayerN - 1);
+    if (g_cuPackKeySet && !quiet) {
+        char all[1200];
+        all[0] = 0;
+        for (k = 0; k < g_cuOnN; ++k) {
+            const size_t at = strlen(all);
+            _snprintf_s(all + at, sizeof all - at, _TRUNCATE, "%s\"%s\"", k ? ", " : "", g_cuOn[k]);
+        }
+        if (g_cuOnN > 1) Log("custom: %d mods in use, the first one wins: %s", g_cuOnN, all);
+        else Log("custom: the pack in use: %s", g_cuOnN ? all : "none (Packs Off)");
     }
     for (i = 0; i < n; ++i) {  // v3.73 U2: the other folders (off), A..Z; not the kind folders, not the names refused by U8NameOk
         CuPackRow *R;
@@ -678,7 +714,7 @@ static int CuScan(CuList out[2], int quiet)
                 if (layers > 1)
                     Log("custom: %s %s%s%016I64x%s: \"%s\" used; also in \"%s\"%s", k == CU_KIND_WIDE ? "Wide Art" : "texture", nm,
                         *nm ? " (" : "", e->key, *nm ? ")" : "", CuLayerLabel(e->layer), CuLayerLabel(l->e[j < i + count ? j : i].layer),
-                        ord->n ? " (your own files, then load_order.txt, then A..Z)" : " (your own files, then A..Z)");
+                        g_cuLooseOff ? " (the order of [Content] Packs)" : ord->n ? " (your own files, then load_order.txt, then A..Z)" : " (your own files, then A..Z)");
                 if (same)
                     Log("custom: %s %016I64x: two files in one folder: %s is used (the first A..Z), the other one is a fallback",
                         k == CU_KIND_WIDE ? "Wide Art" : "texture", e->key, CuRel(l->f[e->file].path));
@@ -726,9 +762,9 @@ static void CuSummary(const char *when)
     }
     for (i = 0; i < g_cuList[0].n; i = CuRunInfo(g_cuList[0].e, g_cuList[0].n, i, &count, &same, &layers)) ++wk;
     for (i = 0; i < g_cuList[1].n; i = CuRunInfo(g_cuList[1].e, g_cuList[1].n, i, &count, &same, &layers)) ++tk;
-    Log("custom: %s\\: %d pack(s)%s%s%s + your own files: %d Wide Art key(s) (%d file(s)), %d texture key(s) (%d file(s)), %d font "
+    Log("custom: %s\\: %d pack(s)%s%s%s%s: %d Wide Art key(s) (%d file(s)), %d texture key(s) (%d file(s)), %d font "
         "sheet(s); %d file(s) ignored, %d refused (above); %d conflict(s)%s; limits: %u MB a file, Wide Art 1x / 2x, [Custom] MaxMB "
-        "%d; dump %s%s", CuRel(g_cuDir), g_cuLayerN - 1, packs[0] ? " (" : "", packs, packs[0] ? ")" : "", wk, g_cuList[0].n, tk,
+        "%d; dump %s%s", CuRel(g_cuDir), g_cuLayerN - 1, packs[0] ? " (" : "", packs, packs[0] ? ")" : "", g_cuLooseOff ? "" : " + your own files", wk, g_cuList[0].n, tk,
         g_cuList[1].n, g_cuFonts, g_cuIgnored, g_cuRefusedScan, g_cuConflicts, g_cuConflicts ? " (above)" : "", CU_FILE_BYTES >> 20,
         g_cuMaxMB, g_cuDump ? "ON ([Custom] Dump=1: SH4Refined\\logs\\custom_dump\\)"  /* v3.76 L2 */ : "off", when);
     for (i = 1; i < g_cuLayerN; ++i)
@@ -755,7 +791,7 @@ static void CuInit(void)  // DllMain (Init), after ReadIni (MwReadIni sets the W
 #ifdef V373_IFACE_H  // v3.73 U2: (the slots are not bound yet: this only writes the log line of a table past 15 packs)
     PkRebindShown();
 #endif
-    g_cuStartSync = 1;  // v3.74 PACKS374 (A1): the active pack's settings against presets_undo.ini at the first re-read (a frame end)
+    g_cuStartSync = 1;  // v3.74 PACKS374 (A1): the packs' settings against presets_undo.ini at the first re-read (a frame end)
     InterlockedExchange(&g_cuRescanAsk, 1);
     HsScanDone();  // v3.70 P2: custom_report.txt + refined_session.ini
 }

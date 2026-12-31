@@ -33,6 +33,7 @@ int main(void)
     s.contentEnabled = 1; s.layers = 3; s.packs = 2; s.wideKeys = 4; s.texKeys = 7; s.fonts = 1; s.ignored = 2; s.refused = 1;
     s.conflicts = 1; s.scan = 3; s.maxPacks = 31;
     s.menuFont = "EBGaramond"; s.menuFontFile = "C:\\Games\\SILENT HILL 4\\SH4Refined\\fonts\\EBGaramond.sh4font";  // v3.70 MERGE (P2 follow-up 4)
+    strcpy_s(s.mods, sizeof s.mods, "My Edit 1|Blue Memos");  // v3.117.0 PACKS
     s.poke = 1; s.pokeDir = "D:\\x\\poke"; s.receiver = 0;
     n = HsFormatSession(buf, sizeof buf, &s);
     CHECK(n > 0 && n == strlen(buf));
@@ -44,6 +45,7 @@ int main(void)
     CHECK(HasLine(buf, "wide_art_keys=4") && HasLine(buf, "texture_keys=7") && HasLine(buf, "scan=3") && HasLine(buf, "max_packs=31"));
     CHECK(HasLine(buf, "menu_font=EBGaramond") && HasLine(buf, "menu_font_file=C:\\Games\\SILENT HILL 4\\SH4Refined\\fonts\\EBGaramond.sh4font"));  // v3.70 MERGE
     CHECK(HasLine(buf, "kinds=widescreen,textures,fonts,presets,preview,cheats"));
+    CHECK(HasLine(buf, "mods=My Edit 1|Blue Memos") && HasLine(buf, "packs=2") && strstr(buf, "mods=") < strstr(buf, "[Live]"));  // v3.117.0 PACKS
     CHECK(HasLine(buf, "receiver=off") && HasLine(buf, "poke=1"));
     CHECK(strstr(buf, "[Content]") < strstr(buf, "[Live]"));
     // too small a buffer: 0, never an overrun

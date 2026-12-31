@@ -39,13 +39,14 @@ static void SfDecide(int atTick)  // room302.inc: R3Install (after its probe), t
 {
     const int stock = !memcmp((const void *)(ULONG_PTR)kSfSite.va, kSfSite.stock, kSfSite.len);  // (a plain compare: her hook there is expected)
     if (!atTick && !GetPrivateProfileIntA("Fixes", "StickFlick", 1, g_iniPath)) {
+        InterlockedAnd((volatile LONG *)&SH4R_Room302.offer, ~(LONG)R3_STICK);  // v3.117.0: (offered since the dll was loaded)
         Log("stick: the repair of a quick flick is off ([Fixes] StickFlick=0): the game's own code%s", g_r3Pe ? ", or Playable Eileen's repair" : "");
         return;
     }
     g_sfState = SfDecideRule(stock, g_r3Pe != NULL, atTick);
     if (g_sfState == SF_WAIT) {
-        if (stock) InterlockedOr((volatile LONG *)&SH4R_Room302.offer, (LONG)R3_STICK);  // (she reads it after us; one that knows it leaves the place alone)
-        return;
+        if (!stock) InterlockedAnd((volatile LONG *)&SH4R_Room302.offer, ~(LONG)R3_STICK);  // v3.117.0: offered since the dll was loaded (room302.inc: her
+        return;                                                                            // Init runs before ours; one of hers that knows it left the place alone)
     }
     InterlockedAnd((volatile LONG *)&SH4R_Room302.offer, ~(LONG)R3_STICK);  // set again below when ours is in
     if (g_sfState == SF_IN && !PokeBranch(kSfSite.va, 0xE9, SfAxis, 5)) {

@@ -26,6 +26,8 @@ static BOOL TWx(const char *s, const char *v, const char *f) { return Refuse() ?
 #define OWN_DIR "SH4Refined"
 #define WTP_TILT 0x08u
 static char g_dir[MAX_PATH], g_dirU[MAX_PATH], g_iniPath[MAX_PATH], g_cuDir[MAX_PATH], g_cuActive[65], g_log[1 << 20];
+static char g_cuOn[31][65];  // v3.117.0 PACKS
+static int g_cuOnN, g_cuPackKeySet = 1;
 static int g_iniFallback, g_snapOn, g_cuInitDone, g_snapShine;
 static LONG g_sparkleOn;
 static FILETIME g_gpIniTime, g_spIniTime;
@@ -591,6 +593,49 @@ static void TestRename(void)
         for (i = 0; i < g.nLab; ++i) CHECK(lab[i].x + GrTextW(lab[i].text, lab[i].scale) <= CN_TABLE_X + CN_TABLE_W + 0.5f);
     }
 }
+// v3.117.0 PACKS: PsPackSync over a list of mods: the first settings.ini counts, its undo record names its mod
+static void ModFile(const char *mod, const char *text)
+{
+    char d[MAX_PATH], p[MAX_PATH];
+    CreateDirectoryA(g_cuDir, NULL), sprintf(d, "%s\\%s", g_cuDir, mod), CreateDirectoryA(d, NULL), sprintf(p, "%s\\settings.ini", d);
+    if (text) PutFile(p, text, strlen(text));
+    else DeleteFileA(p);
+}
+static void Sync(const char *a, const char *b, const char *c)  // these mods on, the first one wins
+{
+    const char *m[3] = { a, b, c };
+    for (g_cuOnN = 0; g_cuOnN < 3 && m[g_cuOnN]; ++g_cuOnN) strcpy(g_cuOn[g_cuOnN], m[g_cuOnN]);
+    strcpy(g_cuActive, a ? a : ""), g_log[0] = 0, PsPackSync("a test");
+}
+static int Dist(const char *want) { char v[40]; GetPrivateProfileStringA("Camera", "Distance", "-", v, sizeof v, g_iniPath); return !strcmp(v, want); }
+static int Rec(const char *want)  // the mod in the undo record
+{
+    static char t[PS_FILE_MAX + 2];
+    char p[MAX_PATH], pack[65] = "", md[40];
+    if (PsUndoPath(p, sizeof p, 0) && CuReadText(p, t, sizeof t)) PkUndoRecord(t, pack, sizeof pack, md, sizeof md);
+    return !strcmp(pack, want);
+}
+static void TestMods(void)
+{
+    static char big[PS_FILE_MAX + 100];
+    char p[MAX_PATH];
+    FreshIni(), Put("Camera", "Distance", "7"), Reread();
+    if (PsUndoPath(p, sizeof p, 0)) DeleteFileA(p);
+    sprintf(g_cuDir, "%sSH4Refined\\custom", g_dir), g_cuInitDone = 1;
+    ModFile("None", NULL), ModFile("One", "[Camera]\r\nDistance=1\r\n"), ModFile("Two", "[Camera]\r\nDistance=2\r\nHeight=5\r\n");
+    Sync("None", "One", "Two"); CHECK(Dist("1") && Rec("One") && strstr(g_log, "the settings.ini of \"Two\" not applied") && strstr(g_log, "that of \"One\""));
+    Sync("None", "One", "Two"); CHECK(Dist("1") && Rec("One") && !strstr(g_log, "2 set") && strstr(g_log, "nothing to do"));  // the same again
+    Put("Camera", "Distance", "4"); Sync("Two2", "One", NULL); CHECK(Dist("4") && Rec("One") && !strstr(g_log, "not applied"));  // the player's own change stays, whatever stands above
+    Sync("Two", "One", "None"); CHECK(Dist("2") && Rec("Two") && strstr(g_log, "the settings.ini of \"One\" not applied"));
+    Sync("None", NULL, NULL); CHECK(Dist("7") && Rec(""));  // back to the player's
+    Sync(NULL, NULL, NULL); CHECK(Dist("7") && Rec(""));
+    memset(big, ';', sizeof big - 1), ModFile("Big", big);
+    Sync("Big", "One", NULL); CHECK(Dist("7") && Rec("") && strstr(g_log, "64 KB or more") && strstr(g_log, "\"One\" not applied"));  // too big counts too: none is applied
+    g_cuPackKeySet = 0; Sync("None", "One", NULL); CHECK(Dist("7") && Rec(""));  // without the keys only the first pack's, as before
+    Sync("One", "Two", NULL); CHECK(Dist("1") && Rec("One"));
+    g_cuPackKeySet = 1; Sync(NULL, NULL, NULL); CHECK(Dist("7"));
+    g_cuInitDone = 0, g_cuDir[0] = 0;
+}
 int main(int argc, char **argv)
 {
     InitializeCriticalSection(&g_cs);
@@ -601,7 +646,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
     { DWORD t0 = GetTickCount();
 #define RUN(f) f(), printf("  %-14s %6lu ms, %d failed\n", #f, GetTickCount() - t0, g_fail)
-    RUN(TestTyping), RUN(TestLines), RUN(TestExact), RUN(TestRename), RUN(TestMissing), RUN(TestWaiting), RUN(TestSaveFails), RUN(TestBroken), RUN(TestRound), RUN(TestLoadFails); }
+    RUN(TestTyping), RUN(TestLines), RUN(TestExact), RUN(TestRename), RUN(TestMissing), RUN(TestWaiting), RUN(TestSaveFails), RUN(TestBroken), RUN(TestRound), RUN(TestLoadFails), RUN(TestMods); }
     printf("ownpreset: %d checks, %d failed\n", g_n, g_fail);
     return g_fail != 0;
 }

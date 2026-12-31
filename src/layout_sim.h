@@ -251,6 +251,7 @@ enum {
     OLS_RZ_MUSIC, OLS_RZ_SOUNDS,  // v3.106.0 SFX: Gameplay > Randomizer > Random Music / Random Sounds (menucheat_b.inc McbOlFill; no origin page: OlSrcNew); at the end
     OLS_TITLEMENU,  // v3.112.0 TITLE: Interface > Title Menu ([Interface] TitleMenu; title.inc TtmFillRow; no origin page: OlSrcNew); at the end
     OLS_LANPASS,  // v3.112.0 LSH: Effects > Environment > Lantern Shadows ([ScreenEffects] LanternPass; fxrows.inc FxrFillRow; no origin page: OlSrcNew); at the end
+    OLS_HERREGEN,  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen ([Gameplay] EileenRegen; regen.inc RhRowIn; no origin page: OlSrcNew); at the end
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -517,6 +518,7 @@ static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page
 static const OlRowDef kOlYcMore[] = { OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
 static const OlRowDef kOlPEileen[] = {  // v3.97.0 OPTIONS: Player > Eileen (page 41): dynamic slots 26 .. 33 (peopt.inc); no row and no page without Playable Eileen
     OLDYN(26, "peileen", "Outfit"), OLDYN(27, "peileen", "Blood"), OLDYN(28, "peileen", "Condition"), OLDYN(29, "peileen", "Grace Period"),
+    OLV(OLS_HERREGEN, "peileen", "Eileen's Regen"),  // v3.117.0 REGEN: ours; only with a Playable Eileen without the row Regen (peopt.inc PeoRefill)
     OLDYN(30, "peileen", "Eileen"), OLDYN(31, "peileen", "Eileen In Scenes"), OLDYN(32, "peileen", "Eileen In Endings"), OLDYN(33, "peileen", "Fits"),
     OL_BACK(OLW_BACK_PLAYER), OL_END };
 static const OlRowDef kOlPresetsMore[] = { OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.97.0 OPTIONS: its parent id 41 is another page now

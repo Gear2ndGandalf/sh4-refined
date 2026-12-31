@@ -52,6 +52,12 @@ static DWORD g_rgLastMs;
 static float g_rgHealed;                      // HP Refined healed this session
 static volatile LONG g_rgQWho, g_rgQRun, g_rgQAnom, g_rgQSteal;  // LogQuota counters
 
+// v3.117.0 REGEN: Eileen's Regen (regen_sim.h Rh*): what is in force; g_rhUnsaved: the row's value could not be written
+static RhVal g_rh = { 1, RH_RATE_DEF, RH_DELAY_DEF, 0 };
+static int g_rhUnsaved;
+static int PrwRegenGone(void);                // perows.inc: 1 = her settings table is read and has no row 502 (her v1.60.0 on)
+static const char *const kRhKey[3] = { "EileenRegen", "EileenRegenRate", "EileenRegenDelay" };
+
 static void RgPeLook(int force)
 {
     HMODULE ds;
@@ -94,6 +100,13 @@ static int RgRowModeNow(void)  // RGR_OWN / RGR_PE / RGR_LEGACY (regen_sim.h)
     RgPeState(&pe, &hasA, &act, &hasE, &en);
     return RgRowMode(pe, hasA, act);
 }
+static int RhNow(void)  // v3.117.0 REGEN: 1 = Eileen's Regen is in charge now
+{
+    int pe, hasA, act, hasE, en;
+    RgPeState(&pe, &hasA, &act, &hasE, &en);
+    return RhWho(g_rgReady, (int)g_rgLevel, pe, hasA, act, hasE, en, PrwRegenGone(), &g_rh);
+}
+static int RgOffStillHeals(void) { return !g_rgLevel && (RgRowModeNow() == RGR_PE || RhNow()); }  // v3.117.0 REGEN: Regeneration Off, but the slow healing goes on: its line says so
 static int RgStealViaGameNow(void)  // playercheats.inc PcHeal: 1 = Life Steal through the game's heal path (PE's guard acts)
 {
     int pe, hasA, act, hasE, en;
@@ -188,9 +201,101 @@ static void RgReadIni(void)
         g_rgDelay = RgClampDelay(d);
     }
 }
+// ---------------------------------------------------------------- v3.117.0 REGEN: Eileen's Regen: its values and its row (menurows.inc MO_HERREGEN)
+// Options as it opened: the values and our ini's own texts ("Auto" comes back as "Auto"); gameplay.inc's snapshot, changed, discard, through Rg*
+static RhVal g_rhSnap;
+static char g_rhSnapT[3][64];
+static int g_rhSnapUnsaved;
+static void RhSnapshot(void)  // under GpLock
+{
+    int i;
+    g_rhSnap = g_rh, g_rhSnapUnsaved = g_rhUnsaved;
+    for (i = 0; i < 3; ++i) GetPrivateProfileStringA("Gameplay", kRhKey[i], "\x01", g_rhSnapT[i], sizeof g_rhSnapT[i], g_iniPath);
+}
+static int RhChanged(void) { return RhShows(&g_rh) != RhShows(&g_rhSnap); }
+static void RhBack(const char *from)  // under GpLock: as Options opened, the file too
+{
+    int i, ok = 1;
+    g_rh = g_rhSnap, g_rhUnsaved = g_rhSnapUnsaved;
+    if (!g_iniFallback) {
+        for (i = 0; i < 3; ++i) ok &= WritePrivateProfileStringA("Gameplay", kRhKey[i], g_rhSnapT[i][0] == '\x01' ? NULL : g_rhSnapT[i], g_iniPath) != 0;
+        if (!ok) g_rhUnsaved = 1;
+    }
+    Log("regeneration: Eileen's Regen %s again (%s)%s", RhShows(&g_rh) ? "On" : "Off", from, ok ? "" : " but SH4Refined.ini could not be written");
+}
+static void RhRead(int start)  // start: our missing keys are added ("Auto"). Hers are only read
+{
+    static const char *const kHers[3] = { "Regen", "RegenRate", "RegenDelay" };
+    char pe[MAX_PATH], a[3][64], b[3][64];
+    const char *own[3], *hers[3];
+    RhVal v;
+    int i, bad;
+    sprintf_s(pe, sizeof pe, "%sSH4PlayableEileen.ini", g_dir);
+    for (i = 0; i < 3; ++i) {
+        if (start) IniStr("Gameplay", kRhKey[i], a[i], sizeof a[i]);
+        else GetPrivateProfileStringA("Gameplay", kRhKey[i], "Auto", a[i], sizeof a[i], g_iniPath);
+        GetPrivateProfileStringA("Defense", kHers[i], "\x01", b[i], sizeof b[i], pe);
+        own[i] = a[i], hers[i] = b[i][0] == '\x01' ? NULL : b[i];
+    }
+    bad = RhResolve(own, hers, &v);
+    for (i = 0; i < 3; ++i) if (bad >> i & 1) IniNotUnderstood("Gameplay", kRhKey[i], a[i], "Playable Eileen's own value");
+    if (!start && v.on == g_rh.on && v.rate == g_rh.rate && v.delay == g_rh.delay && v.own == g_rh.own) return;
+    g_rh = v;
+    if (!start) RhSnapshot();  // (an edit outside the game: "No" at the exit never undoes it, as with Regen)
+    if (GetFileAttributesA(pe) != INVALID_FILE_ATTRIBUTES)
+        Log("regeneration: Eileen's Regen %s, %g %% of max health a minute, %g s after the last loss (from %s); used only with a Playable Eileen that has no slow "
+            "healing of her own (v1.60.0 on)", v.on ? "On" : "Off", v.rate, v.delay, !v.own ? "SH4PlayableEileen.ini [Defense]" : v.own == 7 ? "SH4Refined.ini [Gameplay]" : "both ini files");
+}
+static void RhSetLocked(int on, const char *from)  // under GpLock. The first change makes all three values ours: her ini is not asked any more
+{
+    char t[3][16];
+    int i, ok = 1;
+    RhTurn(&g_rh, on);
+    g_rhUnsaved = 0;
+    if (g_iniFallback) return;  // (a step without saving, or a write-protected ini)
+    strcpy_s(t[0], sizeof t[0], on ? "On" : "Off"), sprintf_s(t[1], sizeof t[1], "%g", g_rh.rate), sprintf_s(t[2], sizeof t[2], "%g", g_rh.delay);
+    for (i = 2; i >= 0; --i) ok &= WritePrivateProfileStringA("Gameplay", kRhKey[i], t[i], g_iniPath) != 0;  // (the switch last)
+    if (!ok) g_rhUnsaved = 1;
+    Log("regeneration: Eileen's Regen %s (%s)%s", t[0], from, ok ? "" : " applies now but could not be saved in SH4Refined.ini");
+}
+static const char *RhWhy(void)  // the row's grey reason; NULL = usable. (The row is there only with PrwRegenGone)
+{
+    int pe, hasA, act, hasE, en;
+    if (!g_rgReady) return OLW_NA_GAME;
+    RgPeState(&pe, &hasA, &act, &hasE, &en);
+    if (!pe || !hasE || !en) return OLW_HERREGEN_HENRY;  // (as her own rows beside it)
+    return g_rgLevel ? OLW_HERREGEN_GREY : NULL;
+}
+// the row in Options (Gameplay > Player > Eileen, layout.inc OLS_HERREGEN; peopt.inc leaves it out without PrwRegenGone): the same value, reasons and setter
+static int __cdecl RhRowIn(BYTE *cfg, int count)
+{
+    int v;
+    (void)cfg;
+    (void)count;
+    if (RhWhy()) return GreyRowBuzz();
+    GpLock();
+    v = StepValue(RhShows(&g_rh), 2);
+    if (v >= 0 && g_snapOn && v == RhShows(&g_rhSnap)) RhBack("Options");  // back at what it was: the file's own words again
+    else if (v >= 0) RhSetLocked(v, "Options");
+    GpUnlock();
+    return 0;
+}
+static int __cdecl RhRowGet(void) { return RhShows(&g_rh); }
+static int __cdecl RhRowDesc(void)
+{
+    const char *const w = RhWhy();
+    return Ol4Add(w ? w : RhShows(&g_rh) ? OLW_PEILEEN_EILEEN_S_REGEN_VD_ON : OLW_PEILEEN_EILEEN_S_REGEN_VD_OFF);
+}
+static int RhRowChanged(void) { return g_snapOn && RhChanged(); }
+static int RhLkGrey(int page, int row)          // look.inc LkRowGrey
+{
+    if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
+    return g_lpTable[page][7 * row] == (DWORD)(ULONG_PTR)RhRowIn && RhWhy() != NULL;
+}
 static void RgInit(void)  // GameplayInstall (GpReadIni / GpTexts): before the Options tables
 {
     RgReadIni();
+    RhRead(1);  // v3.117.0 REGEN
     RgTexts();
 }
 
@@ -226,22 +331,24 @@ static int RgRowGet(void)
 static int RgRowDesc(void)
 {
     if (!g_rgReady) return MSG_RG0 + RGT_NA;
-    if (!RgRowGet() && RgRowModeNow() == RGR_PE) return MSG_RG0 + RGT_PE;  // v3.102.0 PEC (RgRowGrey, RgValueIdGreyed and RgRowDescPe are gone with the grey)
+    if (RgOffStillHeals()) return MSG_RG0 + RGT_PE;  // v3.117.0 REGEN: + while Eileen's Regen heals;  // v3.102.0 PEC (RgRowGrey, RgValueIdGreyed and RgRowDescPe are gone with the grey)
     return MSG_RG0 + RGT_D0 + RgRowGet();
 }
 // snapshot / changed / discard / ini re-read (gameplay.inc, under GpLock)
-static void RgSnapshot(void) { g_rgSnap = g_rgLevel; }
-static int RgChanged(void) { return g_rgLevel != g_rgSnap; }
+static void RgSnapshot(void) { g_rgSnap = g_rgLevel; RhSnapshot(); }  // v3.117.0 REGEN: + RhSnapshot, RhChanged, RhBack
+static int RgChanged(void) { return g_rgLevel != g_rgSnap || RhChanged(); }
 static int RgRowChanged(void) { return g_snapOn && g_rgLevel != g_rgSnap; }
 static void RgDiscard(void)
 {
     if (g_rgLevel != g_rgSnap) RgSetLocked((int)g_rgSnap, "Options: No at the exit");
+    if (RhChanged()) RhBack("Options: No at the exit");  // v3.117.0 REGEN
 }
 static void RgIniReread(void)  // GpIniReread: SH4Refined.ini changed (an edit outside the game)
 {
     char buf[64];
     int v, known, d;
     if (g_iniFallback) return;
+    if (!g_rhUnsaved) RhRead(0);  // v3.117.0 REGEN
     GetPrivateProfileStringA("Gameplay", "RegenDelay", "\x01", buf, sizeof buf, g_iniPath);
     d = buf[0] == '\x01' ? RG_DELAY_DEF : IvInt(buf, INT_MIN, INT_MAX, (int)g_rgDelay, &known);  // v3.47 RG347 inspection 1: a deleted key = the default; v3.75 IV375 A1-02: an empty / unknown value keeps the current one
     if (buf[0] != '\x01' && !known) IniNotUnderstood("Gameplay", "RegenDelay", buf, "the current value");
@@ -275,7 +382,7 @@ static int RgBusy(void)
     if (PaPlaying()) return 1;  // v3.102.0 PLAYAS: Henry's hidden body is not healed while a being is played
     return *(volatile const int *)0xECB1B4 != 0 || *(volatile const int *)0xFD5A74 != 0 || g_qsLoading;  // a movie, a load
 }
-static const char *RgBody(int who) { return who == RGW_EILEEN || who == RGW_TOPUP ? "Eileen" : "Henry"; }
+static const char *RgBody(int who) { return who == RGW_EILEEN || who == RGW_TOPUP || who == RGW_SLOW ? "Eileen" : "Henry"; }
 static void RgTickC(void)
 {
     const DWORD now = GetTickCount();
@@ -287,6 +394,7 @@ static void RgTickC(void)
     RgPeState(&pe, &hasA, &act, &hasE, &en);
     level = RgRowGet();
     who = RgWho(1, level, pe, hasA, act, hasE, en);
+    if (who == RGW_OFF && RhWho(1, level, pe, hasA, act, hasE, en, PrwRegenGone(), &g_rh)) who = RGW_SLOW;  // v3.117.0 REGEN
     if (who != g_rgWho) {
         if (LogQuota(&g_rgQWho, 100))
             Log("regeneration: who heals: %s (Refined's Regen %s, RegenDelay %ld s)", kRgWhoName[who], kRgLevelName[level], g_rgDelay);
@@ -303,11 +411,11 @@ static void RgTickC(void)
     in.paused = phase != 0 && phase != 1;  // 2 = paused (pause menu, inventory, map, files, Options): as PE's PauseGuard
     in.busy = RgBusy();
     in.aura = *(volatile const float *)0x10A3320 > 0.0f || *(volatile const float *)0x10A2EE0 > 0.0f;
-    in.r302 = stage == 1 && !(*(volatile const BYTE *)0x13D8143 & 0x80);
+    in.r302 = stage != 1 ? 0 : who == RGW_SLOW ? 2 : !(*(volatile const BYTE *)0x13D8143 & 0x80);  // v3.117.0 REGEN: Eileen's Regen never heals in Room 302
     in.dt = RgDt(*(volatile const int *)0x5D5248);
-    in.perSec = who == RGW_HENRY || who == RGW_EILEEN || who == RGW_TOPUP ? RgPerSec(level, mx) : 0.0f;
+    in.perSec = who == RGW_HENRY || who == RGW_EILEEN || who == RGW_TOPUP ? RgPerSec(level, mx) : who == RGW_SLOW ? RhPerSec(&g_rh, mx) : 0.0f;
     in.topUp = who == RGW_TOPUP;  // v3.102.0 PEC
-    in.delay = (float)g_rgDelay;
+    in.delay = who == RGW_SLOW ? g_rh.delay : (float)g_rgDelay;  // v3.117.0 REGEN
     add = RgStep(&g_rg, &in, &st, &lost);
     if (add > 0.0f) {
         float after;
@@ -323,13 +431,13 @@ static void RgTickC(void)
     ev = RgRunStep(&g_rgRun, st, add, hp, g_rg.clock);
     if (ev == 1) {
         if (LogQuota(&g_rgQRun, 400))
-            LogV("regeneration: heals %s from %.1f / %.0f HP (%s: %.3f HP a second)", RgBody(who), hp, mx, kRgLevelName[level],
+            LogV("regeneration: heals %s from %.1f / %.0f HP (%s: %.3f HP a second)", RgBody(who), hp, mx, who == RGW_SLOW ? "Eileen's Regen" : kRgLevelName[level],
                  in.perSec);
     } else if (ev == 2) {
         if (LogQuota(&g_rgQRun, 400)) {
             if (g_rgRun.why == RGS_WAIT && lost > 0.0f)
-                LogV("regeneration: stops: hurt (-%.1f HP; %.1f / %.0f HP, +%.1f HP in %.1f s): no healing for %ld s", lost, hp, mx,
-                     g_rgRun.gained, g_rgRun.at - g_rgRun.start, g_rgDelay);
+                LogV("regeneration: stops: hurt (-%.1f HP; %.1f / %.0f HP, +%.1f HP in %.1f s): no healing for %.0f s", lost, hp, mx,
+                     g_rgRun.gained, g_rgRun.at - g_rgRun.start, in.delay);
             else
                 LogV("regeneration: stops: %s (%.1f / %.0f HP, +%.1f HP in %.1f s)", kRgStateName[g_rgRun.why], hp, mx, g_rgRun.gained,
                      g_rgRun.at - g_rgRun.start);

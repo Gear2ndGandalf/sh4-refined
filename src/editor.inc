@@ -19,7 +19,7 @@
 enum { EDE_T_R302, EDE_T_PHOTO, EDE_T_SCENE, EDE_T_TEXT, EDE_T_ROOM, EDE_T_LOST, EDE_T_FAR, EDE_T_NOFLOOR, EDE_T_WALL, EDE_T_NOUNDO, EDE_T_NOAGAIN, EDE_T_NOBACK,
        EDE_T_KEEPQ, EDE_T_KEEP, EDE_T_DROP, EDE_T_STAY, EDE_T_LIST, EDE_T_EMPTY, EDE_T_LG0, EDE_T_LG1, EDE_T_LG2, EDE_T_LG3, EDE_T_PLAY, EDE_T_SAVE, EDE_T_ROOMBACK,
        EDE_T_LEAVE, EDE_T_NOTHING, EDE_T_CHANGED, EDE_T_ONE, EDE_T_ALL, EDE_T_SPEED, EDE_T_LIGHT,
-       EDE_T_NOSAVE, EDE_T_SAVED, EDE_T_SAVEDOFF, EDE_T_SAVEDWAIT, EDE_T_NOFOLDER, EDE_T_NOWAY,
+       EDE_T_NOSAVE, EDE_T_SAVED, EDE_T_SAVEDOFF, EDE_T_SAVEDFOR, EDE_T_SAVEDWAIT, EDE_T_NOFOLDER, EDE_T_NOWAY,
        EDE_T_LOOKFLOOR, EDE_T_NEWOFF, EDE_T_NOTMADE, EDE_T_NEARDOOR, EDE_T_MANY, EDE_T_OTHERVISIT, EDE_T_H_NEW, EDE_T_P_NEW,
        EDE_T_H_RING, EDE_T_SAVEAS, EDE_T_NAMEQ, EDE_T_NAME_SAVE, EDE_T_NAME_NOT, EDE_T_OURSQ, EDE_T_OURS_ADD, EDE_T_OURS_OTHER, EDE_T_NAMELESS, EDE_T_TAKEN, EDE_T_NEWNAME, EDE_T_NOJOIN, EDE_T_NOWALL, EDE_T_ONWALL,
        EDE_T_HW_NEW, EDE_T_HW_CHOSEN, EDE_T_HW_HELD, EDE_T_PW_NEW, EDE_T_PW_HELD,
@@ -31,7 +31,8 @@ static const char *const kEdeText[EDE_T_N] = {
     "Keep these changes?", "Keep them", "Throw them away", "Go on editing",
     "Things in this room", "Nothing here can be edited", "Enemies", "Pickups", "Doors", "Other",
     "Play it", "Save as a pack", "This room back to the original", "Leave the editor", "Nothing chosen", "changed", "This one", "All of its kind", "Speed", "Light",
-    "There is nothing to save yet", "Saved: the pack \"%s\" is in use from the next room on", "Saved as \"%s\", which is in use now. \"%s\" is off",
+    "There is nothing to save yet", "Saved: the pack \"%s\" is in use from the next room on", "Saved as \"%s\". The new things of \"%s\" are off now",
+    "Saved as \"%s\", which is in use now. \"%s\" is off",
     "Saved: the pack \"%s\". Your own files are switched off", "There is no folder to save packs in", "This cannot be done now",
     // v3.113.0: new enemies and pickups (more of their words: ednew_sim.h, edlist_sim.h, edpanel_sim.h)
     "Look at the floor first", "New things are off until the game is started again", "Not in the room now: %s",
@@ -115,7 +116,8 @@ static unsigned long long g_edeSum;            // the list as it was then (EdcSu
 // v3.113.0: new enemies and pickups. They stand behind the game's own things in g_edeThing, made anew after every change (EdeTail)
 static int g_edeStock;                         // the game's own things of the room
 static unsigned g_edeId;                       // the pack's number for its new things; 0 = none yet
-static NthList g_edeMine, g_edeOther, g_edeTried;  // of the list of changes; of a pack in use that is not this list's; what "Play it" took last
+static NthList g_edeMine, g_edeOther, g_edeTried;  // of the list of changes; of another mod, as long as the list has none; what "Play it" took last
+static NthList g_edeTheirs;                    // v3.117.0 PACKS: of the first other mod that has some (EdeTheirs): g_edeOther, or nothing (EdeTail)
 static EdAddLine g_edeAdd[ED_ADDS];            // the two lines on top of the list
 static int g_edeNew;                           // 1 = what is in the hand was made by this very hold: letting go of it takes it away again
 static float g_edeRest, g_edeExact[3];         // less than a degree that is not turned yet; where small steps really are (their places are whole units)
@@ -360,12 +362,9 @@ static EdpRow *EdeRowAdd(int id, int text, int on)
     strncpy_s(r->name, sizeof r->name, kEdeText[text], _TRUNCATE);
     return r;
 }
-static int EdeBit(void *ctx, int sort, int world, int room, int slot)  // a slot no new thing may take: killed or taken in this save already, or another pack's
+static int EdeBit(void *ctx, int sort, int world, int room, int slot)  // a slot no new thing may take: killed or taken in this save already (v3.117.0 PACKS: another mod's are never there together with the list's: they take no slot)
 {
-    int i;
     (void)ctx;
-    for (i = 0; i < g_edeOther.n; ++i)
-        if (g_edeOther.t[i].sort == sort && g_edeOther.t[i].world == world && g_edeOther.t[i].room == room && g_edeOther.t[i].slot == slot) return 1;
     return NtBitNow(g_edeId, sort, world, room, slot);
 }
 static void EdeMarkNew(int i, int pack)
@@ -382,13 +381,14 @@ static void EdeTail(void)                      // the room's new things as the l
     NthThing rest[2 * NTH_SLOTS];
     int i, k, n = 0;
     if (!EdnNthList(&g_edeChanges, g_edeId, &g_edeMine)) g_edeMine.n = 0;  // (cannot be: every change was judged)
+    g_edeOther = g_edeTheirs;                                              // v3.117.0 PACKS: only one mod's new things are made: with some in the list its own
+    if (g_edeMine.n) g_edeOther.n = 0;
     g_edeN = g_edeStock + EdListNew(g_edeMine.t, g_edeMine.n, EDE_WHERE, ED_OK, g_edeThing + g_edeStock, ED_ROOM_MAX - g_edeStock);
     for (i = g_edeStock; i < g_edeN; ++i) EdeMarkNew(i, 0);
-    for (i = 0; i < g_edeOther.n && n < 2 * NTH_SLOTS; ++i) {              // another pack's: shown, not changed; a slot of both is the list's own ("Play it" does the same)
+    for (i = 0; i < g_edeOther.n && n < 2 * NTH_SLOTS; ++i) {              // another mod's: shown, not changed
         const NthThing *const o = &g_edeOther.t[i];
         if (o->world != g_edeStage || o->room != g_edeRoom) continue;
-        for (k = 0; k < g_edeMine.n && NthCompare(&g_edeMine.t[k], o); ++k) {}
-        if (k == g_edeMine.n) rest[n++] = *o;
+        rest[n++] = *o;
     }
     k = g_edeN, g_edeN += EdListNew(rest, n, EDE_WHERE, ED_W_PACK, g_edeThing + g_edeN, ED_ROOM_MAX - g_edeN);
     for (i = k; i < g_edeN; ++i) EdeMarkNew(i, 1);
@@ -452,26 +452,86 @@ static void EdeView(void)
     if (g_edeCam.moved) EdeCamMat(&g_edeCam, g_edeMat);
     EdePush(g_edeMat);
 }
-static int EdeOwnPack(void)                    // the pack in use is one of this editor's
+static int EdeSameName(const char *a, const char *b)  // as Windows sees folders
 {
-    return g_cuActive[0] && g_cuDir[0] && EdwNameState(g_cuDir, g_cuActive) == EDW_NAME_OURS;
+    WCHAR x[EDW_PATH], y[EDW_PATH];
+    return EdwW(a, x) && EdwW(b, y) && !lstrcmpiW(x, y);
+}
+// v3.117.0 PACKS: several mods may be on (g_cuOn, the first wins). The editor goes on with the first of them that it made itself, whatever stands above it
+static const char *EdeOwnPack(void)            // "" = none of them is one of this editor's
+{
+    int i;
+    for (i = 0; i < g_cuOnN && g_cuDir[0]; ++i) {
+        const int state = EdwNameState(g_cuDir, g_cuOn[i]);
+        if (state == EDW_NAME_OURS) return g_cuOn[i];
+        if (state == EDW_NAME_UNREAD) break;   // (it may be one: not now, and no other one in its place)
+    }
+    return "";
+}
+static int EdeIsOn(const char *name)
+{
+    int i;
+    for (i = 0; i < g_cuOnN && name[0]; ++i)
+        if (EdeSameName(g_cuOn[i], name)) return 1;
+    return 0;
+}
+// the first mod with a file of new things, but for the one named `but` (may be ""): the one whose are made (newthings.inc NtReloadC). "" = none; l = its list
+static const char *EdeThingsOf(const char *but, NthList *l)
+{
+    int i;
+    memset(l, 0, sizeof *l);
+    for (i = 0; i < g_cuOnN && g_cuEnabled && g_cuDir[0] && !NtOff(); ++i) {
+        if (but[0] && EdeSameName(g_cuOn[i], but)) continue;
+        if (!EdwThings(g_cuDir, g_cuOn[i], l) || l->id) return g_cuOn[i];  // (a file that is not good: nobody's are made)
+    }
+    return "";
+}
+static EdsChange g_edeOut[EDC_WORDS];
+static int EdeListOf(int n, PlcWord *w)        // g_edeOut as words, without the new things' (w NULL: only how many)
+{
+    int i, k = 0;
+    for (i = 0; i < n; ++i) {
+        if (EDN_IN(g_edeOut[i].va)) continue;
+        if (w) memset(&w[k], 0, sizeof w[k]), w[k].va = g_edeOut[i].va, memcpy(&w[k].now, g_edeOut[i].now, 4), memcpy(&w[k].was, g_edeOut[i].old, 4), w[k].mod = PLC_NOMOD;
+        ++k;
+    }
+    return k;
+}
+// every number of one of the editor's own packs, also those a mod above keeps out: a save writes the whole pack again. -1 = too many
+static int EdeWordsOf(const char *name, PlcWord *w)
+{
+    const int n = PlcWordsOf(PlcModOf(name), w, EDC_WORDS);
+    unsigned size;
+    PlcU64 mark;
+    EdsList l;
+    // the game may have fewer (a file refused, place lists off, a save that was mended just now): then the editor's own list of what it wrote.
+    // A pack changed by hand counts as the game has it (the save goes into a new one)
+    if (PlcExe(&size, &mark) && !EdwLoad(g_cuDir, name, size, mark, g_edeOut, EDC_WORDS, &l) && EdeListOf(l.n, NULL) != n && EdwAsWritten(g_cuDir, name, &l)) {
+        Log("editor: the pack \"%s\": %d of its %d numbers were read: the editor takes its own list", name, n < 0 ? 0 : n, EdeListOf(l.n, NULL));
+        return EdeListOf(l.n, w);
+    }
+    return n;
 }
 static void EdeSync(void)                      // which list the editor starts from: the own pack in use, or what is not saved yet
 {
-    int ok;
+    int ok, n;
     static NthList s_own;
+    static PlcWord s_w[EDC_WORDS];
     const int fresh = !g_edeInited;
+    const char *own;
     if (fresh) EdcReset(&g_edeChanges), g_edeInited = 1, g_edeSum = 0, g_edePack[0] = 0, g_edeId = 0;
     if (EdcSum(&g_edeChanges) != g_edeSum) return;                    // changes that are not saved: they stay, whatever pack is in use
-    if (EdeOwnPack()) {
-        if (EdwMend(g_cuDir, g_cuActive)) g_plcKey = 0, InterlockedCompareExchange(&g_cuRescanAsk, 1, 0);  // (a crash in the middle of a save)
+    own = EdeOwnPack();
+    if (own[0]) {
+        if (EdwMend(g_cuDir, own)) g_plcKey = 0, InterlockedCompareExchange(&g_cuRescanAsk, 1, 0);  // (a crash in the middle of a save)
         // (its new things from its own file, not from the maker's list: that one is empty when the maker is off, and a save would throw them away)
-        ok = EdwThings(g_cuDir, g_cuActive, &s_own);
-        if (ok && !strcmp(g_edePack, g_cuActive) && EdcSumOf(g_plcW, g_plcN) + EdnSumOf(&s_own) == g_edeSum) return;  // (as it was left: its steps can still be undone)
-        strcpy_s(g_edePack, sizeof g_edePack, g_cuActive);
+        n = EdeWordsOf(own, s_w);              // v3.117.0 PACKS: only its own, never another mod's
+        ok = EdwThings(g_cuDir, own, &s_own) && n >= 0;
+        if (ok && !strcmp(g_edePack, own) && EdcSumOf(s_w, n) + EdnSumOf(&s_own) == g_edeSum) return;  // (as it was left: its steps can still be undone)
+        strcpy_s(g_edePack, sizeof g_edePack, own);
         g_edeId = s_own.n ? s_own.id : 0;
-        if (!ok || !EdcTakeIn(&g_edeChanges, EdeRd, NULL, g_plcW, g_plcN) || !EdnTakeIn(&g_edeChanges, &s_own)) {
-            Log("editor: the numbers of the pack \"%s\" could not be taken in: a save makes a new pack", g_cuActive);
+        if (!ok || !EdcTakeIn(&g_edeChanges, EdeRd, NULL, s_w, n) || !EdnTakeIn(&g_edeChanges, &s_own)) {
+            Log("editor: the numbers of the pack \"%s\" could not be taken in: a save makes a new pack", own);
             EdcReset(&g_edeChanges), g_edePack[0] = 0, g_edeId = 0;
         } else LogV("editor: goes on with the pack \"%s\": %d changes", g_edePack, EdcCount(&g_edeChanges, 0, 0));
     } else if (g_edePack[0]) EdcReset(&g_edeChanges), g_edePack[0] = 0, g_edeId = 0;  // its pack is no longer in use: a new list
@@ -492,8 +552,7 @@ static int EdeOpen(void)
     if (err) Log("editor: room %d:%d: its list is not complete (%d)", g_edeStage, g_edeRoom, err);
     EdeSync();
     g_edeStock = g_edeN;
-    if (g_edePack[0] && !strcmp(g_edePack, g_cuActive)) g_edeOther.n = 0;
-    else memcpy(&g_edeOther, NtList(), sizeof g_edeOther);
+    EdeThingsOf(g_edePack, &g_edeTheirs);
     memcpy(&g_edeWas, &g_edeChanges, sizeof g_edeWas);
     memset(g_edeMark, 0, sizeof g_edeMark), memset(g_edeHang, 0, sizeof g_edeHang);
     for (i = 0; i < g_edeN; ++i) {
@@ -540,13 +599,14 @@ static void EdeEnd(const char *why)
     }
     LogV("editor: closed (%s): %d changes kept", why, EdcCount(&g_edeChanges, 0, 0));
 }
-static EdsChange g_edeOut[EDC_WORDS];
 static void EdePlay(void)                      // "Play it": the menu closes, the room is loaded again with the changes in it (edplay.inc)
 {
     const int n = EdcOut(&g_edeChanges, g_edeOut, EDC_WORDS);
-    const int whole = g_edePack[0] && !strcmp(g_edePack, g_cuActive);  // (the list of the pack in use: what was taken out of it is out)
+    const char *const own = EdeIsOn(g_edePack) ? g_edePack : NULL;  // (the list of a mod that is on: what was taken out of it is out)
     static NthList s_new;
-    if (n < 0 || !EdnNthList(&g_edeChanges, g_edeId, &s_new) || !EdyStartNew(g_edeOut, n, whole, &s_new, g_edeStage, g_edeRoom)) {
+    int ok = n >= 0 && EdnNthList(&g_edeChanges, g_edeId, &s_new);
+    if (ok && !s_new.n && g_edeTheirs.n) s_new = g_edeTheirs;  // v3.117.0 PACKS: as after a save: one mod's new things, the list's own first
+    if (!ok || !EdyStartNew(g_edeOut, n, own, &s_new, g_edeStage, g_edeRoom)) {
         MfSay(n >= 0 && EdyWhy()[0] ? EdyWhy() : kEdeText[EDE_T_NOWAY]);
         return;
     }
@@ -565,34 +625,41 @@ static unsigned EdeRnd(void *ctx)              // numbers nobody chose: a pack's
     return (unsigned)(h ^ h >> 32);
 }
 // v3.114.0 A1: the list l as the pack `name` (UTF-8; "" = the next "My Edit n"); add: it is one of the editor's own; have: the number its new things have.
-// 1 = saved: l is the session's list now and the pack is in use. 0 = *r says why not, and nothing has changed
+// 1 = saved: l is the session's list now and the pack is the first of those that are on (v3.117.0 PACKS: no other
+// goes off, but for the one the list was of when it is saved under another name: what was taken back in the list would come back from there). 0 = *r says why not, and nothing has changed
 static int EdeWrite(const EdcList *l, const char *name, int add, unsigned have, EdwResult *r)
 {
     const int n = EdcOut(l, g_edeOut, EDC_WORDS);
-    char say[256], off[CU_NAME_MAX], nm[CU_NAME_MAX + 8], shown[EDS_NAME_BYTES + 1];
+    char say[256], off[CU_NAME_MAX], from[CU_NAME_MAX], nm[CU_NAME_MAX + 8], shown[EDS_NAME_BYTES + 1];
     const unsigned id = EdnId(have, EdeRnd, NULL);  // (two packs with one number would share what was killed and taken)
+    static NthList s_l;
     unsigned size;
     PlcU64 mark;
     memset(r, 0, sizeof *r);
     r->code = EDW_FAILED, strcpy_s(r->why, sizeof r->why, kEdeText[EDE_T_NOWAY]);
     if (n < 0 || !PlcExe(&size, &mark)) return 0;
+    strcpy_s(off, sizeof off, EdeThingsOf("", &s_l));  // v3.117.0 PACKS: whose new things are made now
+    if (!s_l.n || !EdnNthList(l, id, &s_l) || !s_l.n) off[0] = 0;  // (they stay when the saved pack has none)
     if (!EdwSave(g_cuDir, name, add, "", "Made with the editor in the game.", g_edeOut, n, size, mark, id, r)) {
         Log("editor: not saved: %s", r->why);
         return 0;
     }
     if (l != &g_edeChanges) memcpy(&g_edeChanges, l, sizeof g_edeChanges), g_edeLast = 0;
-    strcpy_s(off, sizeof off, g_cuActive);
+    strcpy_s(from, sizeof from, EdeIsOn(g_edePack) ? g_edePack : "");
     strcpy_s(g_edePack, sizeof g_edePack, EdwPackName());
-    g_edeId = id, g_edeOther.n = 0;            // (another pack is off now)
+    if (EdeSameName(from, g_edePack)) from[0] = 0;
+    g_edeId = id;
     g_edeSum = EdcSum(&g_edeChanges);
     memcpy(&g_edeWas, &g_edeChanges, sizeof g_edeWas);
     g_edeSt.dirty = 0;
     Log("editor: %d changes (%d numbers) saved as the pack \"%s\"", EdcCount(&g_edeChanges, 0, 0), n, g_edePack);
-    PkPacksApply(g_edePack, 1, "editor");      // read at the next frame
+    PkPacksFront(g_edePack, from, "editor");   // read at the next frame
+    EdeThingsOf(g_edePack, &g_edeTheirs);
     EdeFresh();
     EdeNameShown(g_edePack, shown, sizeof shown);
     if (!g_cuEnabled) _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVEDWAIT], shown);
-    else if (off[0] && strcmp(off, g_edePack)) PkPacksName(off, nm, sizeof nm), _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVEDOFF], shown, nm);
+    else if (off[0] && !EdeSameName(off, g_edePack) && !EdeSameName(off, from)) PkPacksName(off, nm, sizeof nm), _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVEDOFF], shown, nm);
+    else if (from[0]) PkPacksName(from, nm, sizeof nm), _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVEDFOR], shown, nm);
     else _snprintf_s(say, sizeof say, _TRUNCATE, kEdeText[EDE_T_SAVED], shown);
     MfSay(say);
     return 1;
@@ -643,11 +710,6 @@ static void EdeSave(void)                      // "Save as a pack": into the edi
     EdeSaveNew();                              // changed by hand since: that pack stays as it is
     if (g_edeSt.st == EDE_NAME) MfSay(kEdeText[EDE_T_NEWNAME]);
 }
-static int EdeSameName(const char *a, const char *b)  // as Windows sees folders
-{
-    WCHAR x[EDW_PATH], y[EDW_PATH];
-    return EdwW(a, x) && EdwW(b, y) && !lstrcmpiW(x, y);
-}
 static void EdeNameOnDisk(char *name)          // "both" for the folder "Both": from here on as the folder has it (the pack list knows it by that name)
 {
     char p[EDW_PATH], got[EDS_NAME_BYTES + 1];
@@ -691,14 +753,13 @@ static void EdeAddTo(void)                     // "Add to it": what that pack ho
     PlcU64 mark;
     EdsList head;
     EdwResult r;
-    int i, n = 0, why = -1;
+    int n = 0, why = -1;
     g_edeSt.st = g_edeSt.back;
     r.why[0] = 0;
     if (l && w && PlcExe(&size, &mark)) {
         EdwMend(g_cuDir, g_edeTo);             // (a crash in the middle of a save)
         if (!EdwLoad(g_cuDir, g_edeTo, size, mark, g_edeOut, EDC_WORDS, &head) && EdwThings(g_cuDir, g_edeTo, &s_new)) {
-            for (i = 0; i < head.n; ++i)
-                if (!EDN_IN(g_edeOut[i].va)) w[n].va = g_edeOut[i].va, memcpy(&w[n].now, g_edeOut[i].now, 4), memcpy(&w[n].was, g_edeOut[i].old, 4), ++n;
+            n = EdeListOf(head.n, w);
             id = s_new.n ? s_new.id : 0;
             if (EdcTakeIn(l, EdeRd, NULL, w, n) && EdnTakeIn(l, &s_new)) why = EdcJoin(l, &g_edeChanges, EdeBitOf, &id);
         }

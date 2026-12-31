@@ -164,6 +164,7 @@ static void PutU(const char *rel, const char *text, DWORD extra)  // a file by a
     CloseHandle(f);
 }
 static int Has(const char *s) { return strstr(g_logBuf, s) != NULL; }
+static const char *Tail2(const char *p) { return !strncmp(p, g_root, strlen(g_root)) ? p + strlen(g_root) : p; }  // (the scratch root itself may lie below a folder SH4Refined)
 static const char *Tail(const CuFile *f) { return f ? f->path + strlen(g_root) : "(none)"; }
 
 // every file under dir: count and a sum of sizes and times (nothing in custom\ may change)
@@ -206,6 +207,107 @@ static void Wipe(const char *dir)
 #define SHIRO 0x5b12cc95feadefc9ULL
 #define BARMEM 0x446280f9c1ab8428ULL
 
+// ---- v3.117.0 PACKS: the Packs row over the real scan (packrows.inc; the Options' engine stubbed)
+#define LP_YCONTENT 39
+#define PEO_S0 21
+static struct { int shown, value, grey, yellow, index; char key[80]; } g_dy[35];
+static char g_rowValue[80], g_rowLine[80], g_syncSaw[80];
+static int g_olOn = 1, g_snapOn = 1, g_step = -1, g_rowSyncs;
+static void DySetPacksValue(const char *s) { strcpy_s(g_rowValue, sizeof g_rowValue, s); }
+static void DySetText(int slot, const char *label, const char *line) { (void)slot, (void)label, strcpy_s(g_rowLine, sizeof g_rowLine, line); }
+static void DyHideSlots(int a, int b) { (void)a, (void)b; }
+static int StepValue(int cur, int n) { (void)cur, (void)n; return g_step; }
+static void PsPackSync(const char *why) { (void)why, ++g_rowSyncs, sprintf_s(g_syncSaw, sizeof g_syncSaw, "%d %s", g_cuOnN, g_cuActive); }
+#include "../src/packrows.inc"
+static const char *On(void) { static char s[2200]; PkListJoin(g_cuOn, g_cuOnN, s, sizeof s); return s; }
+static void Reread(void) { g_logLen = 0, g_logBuf[0] = 0; CuRereadAsk(), CuRescanNow(), PkRebindShown(); }
+static void Ini(const char *content)  // the ini with these lines behind [Content], then a re-read
+{
+    char t[1200];
+    sprintf_s(t, sizeof t, "[Custom]\nFolder=%smods\n%s", g_root, content);
+    SetFileAttributesA(g_iniPath, FILE_ATTRIBUTE_NORMAL);
+    Put("SH4Refined\\SH4Refined.ini", t, 0), WritePrivateProfileStringA(NULL, NULL, NULL, g_iniPath);
+    Reread();
+}
+static const char *Keys(void)  // the two keys as they stand in the file
+{
+    static char s[400];
+    char a[180], b[180];
+    WritePrivateProfileStringA(NULL, NULL, NULL, g_iniPath);
+    GetPrivateProfileStringA("Content", "Packs", "-", a, sizeof a, g_iniPath), GetPrivateProfileStringA("Content", "Pack", "-", b, sizeof b, g_iniPath);
+    return sprintf_s(s, sizeof s, "%s / %s", a, b), s;
+}
+static void Step(int right) { g_step = right ? 2 : 0; PkPacksInput(0), g_step = -1; Reread(); }
+#define ROW(value, on, keys) CHECK(!strcmp(g_rowValue, value) && !strcmp(On(), on) && !strcmp(Keys(), keys), "row '%s', on '%s', ini '%s'", g_rowValue, On(), Keys())
+static void TestSeveral(void)
+{
+    char t[MAX_PATH];
+    CuList tl[2];
+    Mk("mods\\widescreen"), Mk("mods\\A\\widescreen"), Mk("mods\\B b\\widescreen"), Mk("mods\\B b\\textures"), Mk("mods\\C\\widescreen"), Mk("mods\\D\\widescreen"), Mk("mods\\_U\\widescreen");
+    Put("mods\\widescreen\\shiromemo.dds", "DDS loose", 0), Put("mods\\A\\widescreen\\shiromemo.dds", "DDS a", 0), Put("mods\\A\\widescreen\\barmem.dds", "DDS a", 1);
+    Put("mods\\B b\\widescreen\\shiromemo.dds", "DDS b", 0), Put("mods\\B b\\textures\\0123456789abcdef.dds", "DDS b", 2);
+    Put("mods\\C\\widescreen\\barmem.dds", "DDS c", 0), Put("mods\\D\\widescreen\\shiromemo.dds", "DDS d", 0), Put("mods\\_U\\widescreen\\shiromemo.dds", "DDS u", 0);
+    Put("mods\\load_order.txt", "C\nA\n-D\n", 0);
+    // the list: its own order, "-Name" and load_order.txt do not matter; "_", a kind folder and a folder that is not there are passed over
+    Ini("[Content]\nPacks=B b|d|Gone|A|_U|widescreen\nPack=B b\n");
+    CHECK(!strcmp(On(), "B b|D|A") && !strcmp(g_cuActive, "B b") && g_cuLayerN == 4 && !strcmp(g_cuLayer[2].name, "D"), "three of the list are on: %s", On());
+    CHECK(CuLayerOf(CU_KIND_WIDE, SHIRO, 0) == 1 && CuLayerOf(CU_KIND_WIDE, SHIRO, 1) == 2 && CuLayerOf(CU_KIND_WIDE, SHIRO, 2) == 3 && !CuCand(CU_KIND_WIDE, SHIRO, 3), "the first one's picture, the others' behind it, no loose one");
+    CHECK(CuLayerOf(CU_KIND_WIDE, BARMEM, 0) == 3 && !CuCand(CU_KIND_WIDE, BARMEM, 1) && CuLayerOf(CU_KIND_TEX, 0x0123456789abcdefULL, 0) == 1, "what only a lower mod has; a mod that is not in the list has nothing");
+    CHECK(Count("is passed over") == 3 && Has("\"Gone\" is passed over") && !Has("your own files"), "a line for each that is not there:\n%s", g_logBuf);
+    CHECK(!strcmp(Keys(), "B b|d|Gone|A|_U|widescreen / B b"), "the ini is not rewritten: %s", Keys());
+    Reread(); CHECK(!Has("passed over") && g_cuOnN == 3, "not again at the next re-read:\n%s", g_logBuf);
+    g_logLen = 0, g_logBuf[0] = 0, CuScan(tl, 0), CuListFree(&tl[0]), CuListFree(&tl[1]);  // (as at the start)
+    CHECK(Has("3 mods in use, the first one wins: \"B b\", \"D\", \"A\"") && Has("\"B b\" used; also in \"D\" (the order of [Content] Packs)") && !Has("A..Z") && !Has("the pack \"D\" is off"), "the start's lines:\n%s", g_logBuf);
+    CHECK(g_cuPacks.n > 0 && PkFind("D")->state == CU_PS_ON && PkFind("D")->layer == 2 && PkFind("C")->layer == -1, "the pack table");
+    Mk("mods\\Gone"), Reread(); CHECK(!strcmp(On(), "B b|D|Gone|A"), "its folder is there again: on, in its place: %s", On());
+    sprintf_s(t, sizeof t, "%smods\\Gone", g_root), RemoveDirectoryA(t), Reread(); CHECK(Count("is passed over") == 1 && g_cuOnN == 3, "gone again: said again:\n%s", g_logBuf);
+    // an older program wrote only Pack=
+    Ini("[Content]\nPacks=B b|A\nPack=C\n"); CHECK(!strcmp(On(), "C") && Count("wrote it last: only Pack counts") == 1, "Pack= alone: %s\n%s", On(), g_logBuf);
+    Reread(); CHECK(!strcmp(On(), "C") && !Has("wrote it last"), "said once");
+    Ini("[Content]\nPacks=B b|A\nPack=\n"); CHECK(!g_cuOnN && g_cuPackKeySet && g_cuLayerN == 1 && !g_cuActive[0], "Pack= empty: Off");
+    Ini("[Content]\nPacks=B b|A\nPack=b B\n"); CHECK(!strcmp(On(), "B b|A"), "case ignored: the list");
+    Ini("[Content]\nPack=A\n"); CHECK(!strcmp(On(), "A") && g_cuLayerN == 2 && !CuCand(CU_KIND_WIDE, SHIRO, 1), "Packs= missing: as before");
+    // neither key: every pack that is on in the old order, and the loose files
+    Ini(""); CHECK(!strcmp(On(), "C|A|B b") && !g_cuPackKeySet && !g_cuLooseOff && CuLayerOf(CU_KIND_WIDE, SHIRO, 0) == 0, "the old soft cut: %s", On());
+    CHECK(!strcmp(g_rowValue, "My Mods (3)") && !strcmp(g_rowLine, PK_W_PACKS_SOFT), "its row: %s", g_rowValue);
+    PkSnapshot(), Step(1); CHECK(g_dy[0].yellow, "changed");
+    ROW("C", "C", "C / C");
+    PkDiscard(); CHECK(!strcmp(g_syncSaw, "3 C"), "No: the first pack's settings again at once: %s", g_syncSaw);
+    Reread(); CHECK(!strcmp(On(), "C|A|B b") && !g_cuPackKeySet && !strcmp(Keys(), "- / -") && !g_dy[0].yellow, "No: both keys gone again: %s, %s", On(), Keys());
+    // the row with a list: Off, My Mods, C, A, B b
+    g_pkMineN = 0, Ini("[Content]\nPacks=B b|Gone|C|A\nPack=B b\n"), PkSnapshot(), PkPacksFill();
+    ROW("My Mods (3)", "B b|C|A", "B b|Gone|C|A / B b");
+    CHECK(!strcmp(g_rowLine, PK_W_PACKS_MANY) && strlen(PK_W_PACKS_MANY) <= PK_LINE_MAX && !g_dy[0].yellow, "its line: %s", g_rowLine);
+    Step(1); ROW("C", "C", "C / C"); CHECK(g_dy[0].yellow && !strcmp(g_rowLine, PK_W_PACKS_LINE), "one mod, changed");
+    Step(1); ROW("A", "A", "A / A");
+    Step(0), Step(0); ROW("My Mods (3)", "B b|C|A", "B b|Gone|C|A / B b"); CHECK(!g_dy[0].yellow, "the list again, also the one that is not there now");
+    Step(0); ROW("Off", "", " / "); CHECK(!strcmp(g_rowLine, PK_W_PACKS_OFF) && g_cuPackKeySet, "Off is no missing key");
+    Step(0); ROW("B b", "B b", "B b / B b");
+    PkDiscard(), Reread(); ROW("My Mods (3)", "B b|C|A", "B b|Gone|C|A / B b"); CHECK(!PkChanged(), "No: the whole list");
+    g_step = -1, PkPacksInput(0); CHECK(!strcmp(Keys(), "B b|Gone|C|A / B b"), "no step, no change");
+    // a save in the editor: to the front, nothing goes off
+    PkPacksFront("A", "", "editor"), Reread(); ROW("My Mods (3)", "A|B b|C", "A|B b|Gone|C / A"); CHECK(PkChanged(), "changed");
+    Mk("mods\\New"), PkPacksFront("New", "", "editor"), Reread(); ROW("My Mods (4)", "New|A|B b|C", "New|A|B b|Gone|C / New");
+    Step(1), Step(0); ROW("My Mods (4)", "New|A|B b|C", "New|A|B b|Gone|C / New");
+    Ini("[Content]\nPacks=\nPack=\n"), PkPacksFront("A", "", "editor"), Reread(); ROW("A", "A", "A / A");
+    // saved under another name: in place of the mod it was made from; the others stay, also one that is not there
+    Ini("[Content]\nPacks=B b|Gone|A|C\nPack=B b\n"), PkPacksFront("New", "a", "editor"), Reread(); ROW("My Mods (3)", "New|B b|C", "New|B b|Gone|C / New");
+    PkPacksFront("New", "NEW", "editor"), Reread(); ROW("My Mods (3)", "New|B b|C", "New|B b|Gone|C / New");
+    Ini("[Content]\nPacks=\nPack=\n"), PkPacksFront("A", "", "editor"), Reread();
+    // the list is offered only while two of its mods are there
+    strcpy_s(g_pkMine[0], CU_NAME_MAX, "X"), strcpy_s(g_pkMine[1], CU_NAME_MAX, "C"), g_pkMineN = 2;
+    Ini("[Content]\nPacks=C\nPack=C\n"), Step(0); ROW("Off", "", " / ");
+    // the ini cannot be written: the choice stands over a re-read
+    Ini("[Content]\nPacks=B b|A\nPack=B b\n"), SetFileAttributesA(g_iniPath, FILE_ATTRIBUTE_READONLY);
+    PkPacksFront("C", "", "editor"); CHECK(Has("could not write [Content] Packs and Pack"), "said:\n%s", g_logBuf);
+    Reread(); ROW("My Mods (3)", "C|B b|A", "B b|A / B b");
+    SetFileAttributesA(g_iniPath, FILE_ATTRIBUTE_NORMAL), g_cuActiveRow = 0;
+    // more than 31 fall off the end
+    { char l[900] = "[Content]\nPack=m00\nPacks="; int i; for (i = 0; i < 31; ++i) sprintf_s(l + strlen(l), sizeof l - strlen(l), "%sm%02d", i ? "|" : "", i), sprintf_s(t, sizeof t, "mods\\m%02d", i), Mk(t);
+      Ini(l); CHECK(g_cuOnN == 31 && g_cuLayerN == 32 && !strcmp(g_rowValue, "My Mods (31)"), "31 mods: %d", g_cuOnN); }
+    PkPacksFront("A", "", "editor"); CHECK(Has("\"m30\" is off now: 31 mods at most"), "a 32nd"); Reread(); CHECK(g_cuOnN == 31 && !strcmp(g_cuOn[0], "A") && !strcmp(g_cuOn[30], "m29"), "the first one, the last one: %s", g_cuOn[30]);
+    Ini("[Custom2]\nx=1\n");
+}
 int main(void)
 {
     char tmp[MAX_PATH], path[MAX_PATH], cudir[MAX_PATH];
@@ -283,7 +385,7 @@ int main(void)
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == 3, "font 3");
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\data\\fonts\\MyFont"), "stock fonts (v3.76 data\\fonts)");
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\fonts\\MyFont"), "stock fonts (the old SH4Refined\\fonts)");
-    CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && !strstr(path, "SH4Refined"), "game fonts\\");
+    CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && !strstr(Tail2(path), "SH4Refined"), "game fonts\\");
     CHECK(!CuFontPath(k, "MyFont", path, sizeof path, &layer), "no more");
     // a bad file falls through: the next one is the PES file
     CuRefuse(CuCand(CU_KIND_WIDE, SHIRO, 0), CU_BAD_FILE, "Wide Art", SHIRO, "a test reason");
@@ -772,6 +874,8 @@ int main(void)
         CHECK(Count(why) == 2 && g_notes == 5, "X1: no third line (%d notes)", g_notes);
         CHECK(CuCountLoose() == 0, "X1: a loose cheats.ini is no loose file that could load (%d)", CuCountLoose());
     }
+
+    TestSeveral();  // v3.117.0 PACKS
 
     // ---- v3.75 B3-03: a fault caught by the start-up guard after the re-read was asked (CuInit's end: CuSummary / HsScanDone)
     // latches custom content off for the session: the ask is cancelled and no later path (Options exit, a pack row, the Your

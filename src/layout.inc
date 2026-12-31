@@ -417,6 +417,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_RZ_MUSIC: *a = McbOlMusicIn; break;  // v3.106.0 SFX
     case OLS_RZ_SOUNDS: *a = McbOlSoundsIn; break;
     case OLS_LANPASS: *a = FxrIn9; break;   // v3.112.0 LSH: Effects > Environment > Lantern Shadows (fxrows.inc)
+    case OLS_HERREGEN: *a = RhRowIn; break;  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen (regen.inc; no origin page)
     case OLS_TITLEMENU: *a = TtmRowIn; break;  // v3.112.0 TITLE: Interface > Title Menu (title.inc; no origin page)
     case OLS_SEETHRU: *a = StwIn; break;     // v3.89 W: Controls > Camera > Steering > See Through Walls (walls.inc)
     case OLS_HUDSTYLE: *a = HstIn0; break;  // v3.86 U6: Interface > HUD, HUD > Colours (hudset.inc; no origin page)
@@ -457,6 +458,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_FOGSTYLE: FxrFillRow(FXR_STYLE, r, label); return 1;
     case OLS_DIFF: DifFillRow(r, label); return 1;  // v3.81 L0 (difficulty.inc)
     case OLS_MENUWORDS: WdFillRow(r, label); return 1;  // v3.95.0 LOAD (words.inc)
+    case OLS_HERREGEN: FillRow(r, RhRowIn, RhRowGet, g_olOnOffIds, 2, label, RhRowDesc); return 1;  // v3.117.0 REGEN (regen.inc)
     case OLS_TITLEMENU: TtmFillRow(r, label); return 1;  // v3.112.0 TITLE (title.inc)
     case OLS_OBSCURE: ObFillRow(r, label); return 1;  // v3.83 OV (obscure.inc)
     case OLS_OBREVEAL: ObRevFillRow(r, label); return 1;  // v3.84 OB (obscure.inc)
@@ -505,6 +507,7 @@ static int OlSrcChanged(int s)
     case OLS_FOGSTYLE: return FxrRowChanged(FXR_STYLE);
     case OLS_DIFF: return DifRowChanged();
     case OLS_MENUWORDS: return WdChanged();  // v3.95.0 LOAD
+    case OLS_HERREGEN: return RhRowChanged();  // v3.117.0 REGEN
     case OLS_TITLEMENU: return TtmChanged();  // v3.112.0 TITLE
     case OLS_OBSCURE: return ObRowChanged();  // v3.83 OV
     case OLS_OBREVEAL: return ObRevRowChanged();  // v3.84 OB

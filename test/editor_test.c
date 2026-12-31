@@ -15,7 +15,7 @@ static int SsMonTest(void *ctx, float *c);
 #include "../src/noclip_sim.h"
 #include "../src/noclip_world.h"
 #include "../src/places_sim.h"
-static PlcWord *g_plcW; static int g_plcN;
+static PlcWord *g_plcW, g_plcLost[4096]; static int g_plcN, g_plcLostN, g_plcModN;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,13 +26,32 @@ static PlcWord *g_plcW; static int g_plcN;
 #include "../src/edsave.inc"
 // ---- v3.111.0: what "Play it" and "Save as a pack" ask of custom.inc, packrows.inc, places.inc and edplay.inc
 #define CU_NAME_MAX 160
-static char g_cuActive[CU_NAME_MAX], g_cuDir[MAX_PATH]; static int g_cuEnabled = 1; static volatile long g_cuRescanAsk; static PlcU64 g_plcKey;
+// v3.117.0 PACKS: the mods that are on, up to the first empty name; g_cuActive = the first of them, as in custom.inc
+static char g_cuOn[32][CU_NAME_MAX], g_plcMod[32][CU_NAME_MAX];
+#define g_cuActive (g_cuOn[0])
+static int OnN(void) { int n = 0; while (n < 31 && g_cuOn[n][0]) ++n; return n; }
+#define g_cuOnN OnN()
+static int PlcModOf(const char *name) { int i; for (i = 0; i < g_plcModN; ++i) if (!_stricmp(g_plcMod[i], name)) return i; return -1; }
+static int __cdecl PlcByVa(const void *a, const void *b) { const unsigned x = ((const PlcWord *)a)->va, y = ((const PlcWord *)b)->va; return x < y ? -1 : x > y; }
+static int PlcWordsOf(int mod, PlcWord *out, int cap)  // (places.inc's; the real one: edplay_test.c)
+{
+    int i, n = 0;
+    for (i = 0; i < g_plcN + g_plcLostN; ++i) {
+        const PlcWord *const w = i < g_plcN ? &g_plcW[i] : &g_plcLost[i - g_plcN];
+        if (w->mod != mod) continue;
+        if (n >= cap) return -1;
+        out[n++] = *w;
+    }
+    qsort(out, n, sizeof *out, PlcByVa);
+    return n;
+}
+static char g_cuDir[MAX_PATH]; static int g_cuEnabled = 1; static volatile long g_cuRescanAsk; static PlcU64 g_plcKey;
 static int g_edy, g_stops, g_ticks, g_plays, g_playOk = 1, g_playN, g_playWhole, g_playStage, g_playRoom, g_applies; static EdsChange g_playC[4096];
 static void EdyStop(const char *why) { (void)why, ++g_stops; }
 static void EdyTick(void) { ++g_ticks; }
 static const char *EdyWhy(void) { return "Not here, or not at this moment."; }
-static NthList g_playNew;
-static int EdyStartNew(const EdsChange *c, int n, int whole, const NthList *things, int stage, int room) { ++g_plays, g_playN = n, g_playNew = *things, g_playWhole = whole, g_playStage = stage, g_playRoom = room; if (n > 0) memcpy(g_playC, c, n * sizeof *c); return g_playOk; }
+static NthList g_playNew; static char g_playOwn[CU_NAME_MAX];
+static int EdyStartNew(const EdsChange *c, int n, const char *own, const NthList *things, int stage, int room) { ++g_plays, g_playN = n, g_playNew = *things, g_playWhole = own != NULL, strcpy_s(g_playOwn, sizeof g_playOwn, own ? own : ""), g_playStage = stage, g_playRoom = room; if (n > 0) memcpy(g_playC, c, n * sizeof *c); return g_playOk; }
 // ---- v3.113.0: what the maker of new things (newthings.inc) and enemies.inc answer
 static NthList g_nt; static int g_ntIsOff; static BYTE *g_ntTask[2][NTH_SLOTS + 1]; static const char *g_ntWhy[2][NTH_SLOTS + 1]; static BYTE g_ntBits[NTH_BLOCK_BYTES];
 static const NthList *NtList(void) { return &g_nt; }
@@ -43,7 +62,17 @@ static const char *NtWhy(int sort, int world, int room, int slot) { return world
 static BYTE *EnmWork(const BYTE *t) { return *(BYTE *const *)(t + 0x408); }
 static unsigned EnmModeWord(const BYTE *t) { return *(const unsigned *)(t + 0x41C); }
 static int PlcExe(unsigned *size, PlcU64 *mark) { *size = 100, *mark = 200; return 1; }
-static void PkPacksApply(const char *folder, int keySet, const char *from) { (void)keySet, (void)from, ++g_applies; strcpy_s(g_cuActive, sizeof g_cuActive, folder); }
+static void PkPacksFront(const char *folder, const char *instead, const char *from)  // to the front, in place of `instead`; nothing else goes off
+{
+    int i, n = OnN();
+    for (i = 0; i < n && _stricmp(g_cuOn[i], instead); ++i) {}
+    if (i < n) for (--n; i <= n; ++i) memcpy(g_cuOn[i], g_cuOn[i + 1], CU_NAME_MAX);
+    (void)from, ++g_applies;
+    for (i = 0; i < n && _stricmp(g_cuOn[i], folder); ++i) {}
+    if (i == n) g_cuOn[n + 1][0] = 0;
+    for (; i > 0; --i) memcpy(g_cuOn[i], g_cuOn[i - 1], CU_NAME_MAX);
+    strcpy_s(g_cuOn[0], CU_NAME_MAX, folder);
+}
 static void PkPacksName(const char *folder, char *out, size_t cap) { _snprintf_s(out, cap, _TRUNCATE, "The %s", folder); }
 static int g_view302, g_aside, g_asides;     // v3.114.0 B1: hbody.inc
 static int HyViewTaken(void) { return g_view302; }
@@ -460,21 +489,28 @@ static void Host(const char *exe)
 // ================================================================ v3.111.0: "Play it", "Save as a pack", and what the editor starts from
 static PlcMap g_rMap; static PlcWord g_rW[4096];
 static int R_Put(unsigned char *at, unsigned va, unsigned v) { (void)va; memcpy(at, &v, 4); return 1; }
-static void Unread(void) { if (g_plcN) PlcBack((BYTE *)PLC_LO, g_plcW, g_plcN, R_Put); g_plcN = 0, g_plcW = g_rW; }
-static int ReadPack(void)                      // as the game does at the next frame: the lists of the pack in use, by the real reader, into the game's numbers
+static int g_rRefused;
+static void Unread(void) { if (g_plcN) PlcBack((BYTE *)PLC_LO, g_plcW, g_plcN, R_Put); g_plcN = g_plcLostN = g_plcModN = 0, g_plcW = g_rW; }
+static int ReadPack(void)                      // as the game does at the next frame: the lists of the mods that are on, by the real reader, into the game's numbers
 {
-    static const char *const kF[2] = { "1 places", "2 more" }; char q[MAX_PATH]; unsigned start[PLC_STARTS], len; PlcResult res; int i, n = 0;
-    Unread();
+    static const char *const kF[2] = { "1 places", "2 more" }; char q[MAX_PATH]; unsigned start[PLC_STARTS], len; PlcResult res; int i, m;
+    static PlcWord w[4096];
+    Unread(), g_rRefused = 0;
     for (i = 0; i < PLC_STARTS; ++i) start[i] = *(unsigned *)(ULONG_PTR)((i >= 13 ? ED_SCRIPTS_2 : ED_SCRIPTS_1) + 4 * (i % 13));
     if (!PlcMapMake(&g_rMap, (BYTE *)PLC_LO, start, PLC_STARTS)) return -1;
-    for (i = 0; i < 2 && g_cuActive[0]; ++i) {
-        unsigned char *b; snprintf(q, sizeof q, "%s\\%s\\places\\%s.patch.txt", g_cuDir, g_cuActive, kF[i]);
-        if ((b = EdwRead(q, 1 << 20, &len)) == NULL) continue;
-        if (!PlcParse(b, len, 100, 200, (BYTE *)PLC_LO, &g_rMap, g_rW + n, 4096 - n, &res)) { printf("  the reader refuses %s: %s\n", q, kPlcWhy[res.why]); free(b); return -1; }
-        n += res.n, free(b);
+    for (m = 0; m < g_cuOnN; ++m) {
+        strcpy_s(g_plcMod[g_plcModN++], CU_NAME_MAX, g_cuOn[m]);
+        for (i = 0; i < 2; ++i) {
+            unsigned char *b; snprintf(q, sizeof q, "%s\\%s\\places\\%s.patch.txt", g_cuDir, g_cuOn[m], kF[i]);
+            if ((b = EdwRead(q, 1 << 20, &len)) == NULL) continue;
+            if (!PlcParseMod(b, len, 100, 200, (BYTE *)PLC_LO, &g_rMap, w, 4096, &res, m, g_plcW, g_plcN)) { ++g_rRefused, free(b); continue; }
+            free(b), res.n = PlcSplit(w, res.n, g_plcLost, &g_plcLostN);
+            memcpy(g_rW + g_plcN, w, res.n * sizeof *w);
+            if (res.n && !PlcWrite((BYTE *)PLC_LO, &g_rMap, g_rW + g_plcN, res.n, R_Put)) return -1;
+            g_plcN += res.n;
+        }
     }
-    if (n && !PlcWrite((BYTE *)PLC_LO, &g_rMap, g_rW, n, R_Put)) return -1;
-    return g_plcN = n;
+    return g_plcN;
 }
 static void MoveDog(void) { HoldDog(); g_mlNow = 0; Tick(3); T(g_edeSt.st == EDE_CHOSEN && EdcNow(&g_edeChanges, g_edeThing[g_dog].placeVa, NULL)); }
 static int Said(const char *s) { return strstr(g_mhSay, s) != NULL; }
@@ -508,8 +544,8 @@ static void Packs(void)
     // changes that are not saved outlive another choice in Packs; saved ones do not: its pack is off, so the list is a new one
     OpenEd(); MoveDog(); Leave(); strcpy_s(g_cuActive, sizeof g_cuActive, ""); OpenEd(); T(g_edeChanges.n == 3 && !strcmp(g_edePack, "My Edit 1")); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole); Tick(10); OpenEd(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 1")); T(ReadPack() == 3); Leave();
     strcpy_s(g_cuActive, sizeof g_cuActive, ""), Unread(); OpenEd(); T(!g_edeChanges.n && !g_edePack[0]); Leave();
-    // somebody else's pack in use: only what is new goes into a pack of the editor's, and it says that the other one is off
-    CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); Room(); OpenEd(); T(!g_edeChanges.n && !g_edePack[0]); MoveDog(); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole && g_playN == 3); Tick(10); OpenEd(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 2") && Said("\"The Other\" is off")); T(ReadPack() == 3); Leave();
+    // somebody else's pack in use: only what is new goes into a pack of the editor's, which goes to the front; v3.117.0: the other one stays on
+    CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); Room(); OpenEd(); T(!g_edeChanges.n && !g_edePack[0]); MoveDog(); i = g_plays; EdePlay(); T(g_plays == i + 1 && !g_playWhole && g_playN == 3); Tick(10); OpenEd(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 2") && !strcmp(g_cuOn[1], "Other") && Said("My Edit 2") && !Said("off")); T(ReadPack() == 3); Leave();
     // a list of the pack changed by hand: it stays as it is, the changes go into a new pack
     f = fopen("out\\edpacks\\My Edit 2\\places\\1 places.patch.txt", "ab"), fputs("# mine\n", f), fclose(f); was = FileSum("My Edit 2\\places\\1 places.patch.txt"); OpenEd(); T(!strcmp(g_edePack, "My Edit 2")); g_edeSt.sel = g_dog; T(EdeTurnTo(1)); SaveIt(); T(!strcmp(g_cuActive, "My Edit 3") && was == FileSum("My Edit 2\\places\\1 places.patch.txt")); T(ReadPack() == 4); Leave();
     // a save that fails says so and loses nothing: a program holds the file
@@ -535,6 +571,20 @@ static int NewKept(void) { return !memcmp(g_nKeep, &g_nModel.root, sizeof(EdeBon
 static void VkTap(int vk) { g_keyVk[vk] = 1, Tick(1), g_keyVk[vk] = 0, Tick(1); }
 static void Ctrl(int vk) { Key(0x1D, 1), g_keyVk[vk] = 1, Tick(1), Key(0x1D, 0), g_keyVk[vk] = 0, Tick(1); }
 static void NoMaker(void) { memset((void *)g_ntTask, 0, sizeof g_ntTask), memset((void *)g_ntWhy, 0, sizeof g_ntWhy), memset(&g_nt, 0, sizeof g_nt), memset(g_ntBits, 0, sizeof g_ntBits), g_ntIsOff = 0; }
+static void PutThings(const char *mod, const NthList *l)  // that mod's file of new things; n 0: none
+{
+    static unsigned char b[NTH_FILE_MAX]; char q[MAX_PATH]; NthResult r; unsigned len; FILE *f;
+    snprintf(q, sizeof q, "%s\\%s\\places", g_cuDir, mod), CreateDirectoryA(q, NULL), strcat_s(q, sizeof q, "\\new.things.txt"), DeleteFileA(q);
+    if (!l->n) return;
+    len = NthWrite(l, b, sizeof b, &r); T(len > 0);
+    f = fopen(q, "wb"); T(f != NULL); if (f) fwrite(b, 1, len, f), fclose(f);
+}
+static void PutLists(const char *mod, const EdsChange *c, int words)  // somebody else's mod with a place list
+{
+    EdsPack p; char q[MAX_PATH]; FILE *f;
+    snprintf(q, sizeof q, "%s\\%s", g_cuDir, mod), CreateDirectoryA(q, NULL), strcat_s(q, sizeof q, "\\places"), CreateDirectoryA(q, NULL), strcat_s(q, sizeof q, "\\1 places.patch.txt");
+    T(!EdsBuild(&p, c, words, 100, 200, mod, "", "")); f = fopen(q, "wb"); T(f != NULL); if (f) fwrite(p.f[0].b, 1, p.f[0].len, f), fclose(f); EdsFree(&p);
+}
 static void NewRoom(void) { NoMaker(); Unread(); g_cuActive[0] = 0; Room(); g_edePack[0] = 0; OpenEd(); g_edeCam.pitch = 0.35f, g_edeCam.moved = 1; Tick(2); }
 static void OpenEd2(void) { OpenEd(); g_edeCam.pitch = 0.35f, g_edeCam.moved = 1; Tick(2); }  // down to the floor (the room's own camera looks level)
 static int AddOne(int sort) { VkTap('N'); T(g_edeSt.st == EDE_LIST && g_edeSt.item == 0); if (sort) KeyTap(0xD0); KeyTap(0x1C); return g_edeSt.st == EDE_HELD ? g_edeSt.sel : -1; }
@@ -658,14 +708,16 @@ static void NewThings(void)
     // ... changed by hand: that pack stays, the save makes another one, with another number
     f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(!EdwThings(g_cuDir, "My Edit 1", &g_nt)); OpenEd2(); T(!g_edePack[0] && !g_edeChanges.n && !g_edeId); i = AddOne(NTH_ENEMY); KeyTap(0x1C); SaveIt(); T(!strcmp(g_cuActive, "My Edit 2") && g_edeId && g_edeId != id); id = g_edeId;
     snprintf(q, sizeof q, "%s\\My Edit 2\\places\\new.things.txt", g_cuDir), f = fopen(q, "ab"), fputs("# mine\n", f), fclose(f); T(EdnTurn(&g_edeChanges, 2, 4, NTH_ENEMY, 1, 77, 0) == EDC_OK); EdeDone(); SaveIt(); T(!strcmp(g_cuActive, "My Edit 3") && g_edeId != id && EdwThings(g_cuDir, "My Edit 3", &g_nt) && g_nt.id == g_edeId); Leave();
-    // somebody else's pack: its new things are shown, not changed, in no way; their slots are not taken; its bodies stay as they are; a save of the editor's own puts it off
-    NewRoom(); Leave(); CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); g_edePack[0] = 0; memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 3; for (k = 0; k < 3; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k == 1 ? 5 : 4, g_nt.t[k].slot = 1, g_nt.t[k].type = 10, g_nt.t[k].x = 300; g_nt.t[2].sort = NTH_ITEM, g_nt.t[2].type = 0, g_nt.t[2].item = 9;
+    // somebody else's pack: its new things are shown, not changed, in no way; v3.117.0: with new things of the list's own they are not there (only one mod's are made): no slot is theirs; its bodies stay as they are; a save of the editor's own says that they are off
+    NewRoom(); Leave(); CreateDirectoryA("out\\edpacks\\Other", NULL), strcpy_s(g_cuActive, sizeof g_cuActive, "Other"); g_edePack[0] = 0; memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 3; for (k = 0; k < 3; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k == 1 ? 5 : 4, g_nt.t[k].slot = 1, g_nt.t[k].type = 10, g_nt.t[k].x = 300; g_nt.t[2].sort = NTH_ITEM, g_nt.t[2].type = 0, g_nt.t[2].item = 9; PutThings("Other", &g_nt);
     NewBody(1, 10, 0); OpenEd2(); T(g_edeN == stock + 2 && g_edeMark[stock].fresh == 2 && g_edeMark[stock].dim && !g_edeMark[stock].move && !g_edeMark[stock].ring && !g_edeMark[stock + 1].ring && NewKept() && !g_edeSt.dirty); T(EdeNote(stock, s, sizeof s) && strstr(s, "pack in use")); g_edeSt.sel = stock, g_edeSt.st = EDE_CHOSEN; Tick(1); g_mhSay[0] = 0; KeyTap(0xCD); T(Said("pack in use") && !g_edeChanges.n && NewKept());
-    for (k = 0; k < g_edeRows; ++k) T(g_edeRow[k].id != EDP_ID_AWAY && g_edeRow[k].id != EDP_ID_KIND); g_edeSt.sel = -1, g_edeSt.st = EDE_LOOK; i = AddOne(NTH_ENEMY); T(i == stock && EdnSlotOf(&g_edeThing[i]) == 2 && g_edeN == stock + 3); KeyTap(0x1C); k = g_plays; EdePlay(); T(g_plays == k + 1 && !g_playWhole && g_playNew.n == 1 && Has2(&g_playNew, NTH_ENEMY, 2)); Tick(10); OpenEd2(); T(g_edeN == stock + 3);
-    // ... a slot both have: the list's own is shown, once
-    a[0] = 700, a[1] = a[2] = 0; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &k) == EDC_OK && k == 1); EdeDone(); T(g_edeN == stock + 3 && g_edeMark[stock].fresh == 1); SaveIt(); T(!g_edeOther.n && g_edeN == stock + 2 && g_edeId != 5); Leave(); T(NewKept());
+    for (k = 0; k < g_edeRows; ++k) T(g_edeRow[k].id != EDP_ID_AWAY && g_edeRow[k].id != EDP_ID_KIND); g_edeSt.sel = -1, g_edeSt.st = EDE_LOOK; i = AddOne(NTH_ENEMY); T(i == stock && EdnSlotOf(&g_edeThing[i]) == 1 && g_edeN == stock + 1 && !g_edeOther.n && g_edeTheirs.n == 3); KeyTap(0x1C); k = g_plays; EdePlay(); T(g_plays == k + 1 && !g_playWhole && g_playNew.n == 1 && Has2(&g_playNew, NTH_ENEMY, 1) && g_playNew.id != 5); Tick(10); OpenEd2(); T(g_edeN == stock + 1);
+    // ... undone: they are there again, and "Play it" is asked with them, as a save would leave them; done again
+    T(EdcUndo(&g_edeChanges)); EdeDone(); T(g_edeN == stock + 2 && g_edeMark[stock].fresh == 2 && g_edeOther.n == 3); T(EdcAgain(&g_edeChanges)); EdeDone(); T(g_edeN == stock + 1 && !g_edeOther.n); T(EdcUndo(&g_edeChanges)); EdeDone(); k = g_plays; EdePlay(); T(g_plays == k + 1 && g_playNew.n == 3 && g_playNew.id == 5); Tick(10); OpenEd2(); T(AddOne(NTH_ENEMY) == stock); KeyTap(0x1C); EdeDone(); T(g_edeN == stock + 1);
+    // ... a second one of its own takes the slot that the other mod has too
+    a[0] = 700, a[1] = a[2] = 0; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, a, 0, NULL, NULL, &k) == EDC_OK && k == 2); EdeDone(); T(g_edeN == stock + 2 && g_edeMark[stock].fresh == 1); SaveIt(); T(!g_edeOther.n && g_edeN == stock + 2 && g_edeId != 5 && !strcmp(g_cuOn[1], "Other") && Said("The new things of \"The Other\" are off now")); Leave(); T(NewKept());
     // ... a pack with many things elsewhere: this room's are all shown
-    memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 21; for (k = 0; k < 21; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k < 8 ? 1 : k < 16 ? 2 : k < 20 ? 3 : 4, g_nt.t[k].slot = 1 + k % 8, g_nt.t[k].type = 10; g_cuActive[0] = 0, g_edePack[0] = 0; Room(); OpenEd2(); T(g_edeN == stock + 1 && g_edeMark[stock].fresh == 2); MfCloseSoon(), Tick(10); NoMaker();
+    memset(&g_nt, 0, sizeof g_nt); g_nt.id = 5, g_nt.n = 21; for (k = 0; k < 21; ++k) g_nt.t[k].world = 2, g_nt.t[k].room = k < 8 ? 1 : k < 16 ? 2 : k < 20 ? 3 : 4, g_nt.t[k].slot = 1 + k % 8, g_nt.t[k].sort = k < 20 ? NTH_ITEM : NTH_ENEMY, *(k < 20 ? &g_nt.t[k].item : &g_nt.t[k].type) = k < 20 ? 9 : 10; strcpy_s(g_cuActive, sizeof g_cuActive, "Other"), g_cuOn[1][0] = 0, g_edePack[0] = 0, PutThings("Other", &g_nt); Room(); OpenEd2(); T(g_edeN == stock + 1 && g_edeMark[stock].fresh == 2); MfCloseSoon(), Tick(10); NoMaker();
     // sixteen of them, in every shape of the picture and under every special filter: all of the drawing fits; the sign, the plus and the ring are there
     for (d = 0; d < 14; ++d) { static const float kW[2] = { 640, 3840 }, kH[2] = { 480, 2160 }; static const int kVis[7] = { HBT_STOCK, HBT_THERMAL, HBT_SPIRIT, HBT_NV, HBT_MONO, HBT_IR, HBT_SKETCH }; int with;
         NewRoom(); g_w = kW[d & 1], g_h = kH[d & 1], g_vis = kVis[d / 2]; Tick(2); i = g_lastN; for (k = 0; k < 16; ++k) a[0] = 60.0f * (k % 8) - 400, a[1] = 0, a[2] = k < 8 ? 900.0f : 1100.0f, TX(EdnAdd(&g_edeChanges, 2, 4, k & 1, k & 1 ? EDN_DEF_ITEM : EDN_DEF_ENEMY, a, 0, NULL, NULL, NULL) == EDC_OK); EdeDone(); k = g_lostN; Tick(2); with = g_lastN; T(g_edeN == stock + 16 && g_lostN == k && with > i + 16 * EDE_RING * 6);
@@ -744,6 +796,70 @@ static LONG WINAPI Crash(EXCEPTION_POINTERS *e)
     printf("FAIL: a crash, code %08lX at %p (%p), after %d checks\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void *)e->ExceptionRecord->ExceptionInformation[1], n);
     return EXCEPTION_EXECUTE_HANDLER;
 }
+// ================================================================ v3.117.0 PACKS: several mods are on
+static EdsChange OneCh(unsigned va, float now, int kind) { EdsChange c; memset(&c, 0, sizeof c); c.va = va, c.len = 4, c.kind = (unsigned char)kind, memcpy(c.now, &now, 4), memcpy(c.old, (void *)(ULONG_PTR)va, 4); return c; }
+static void ListIs(const char *a, const char *b, const char *c) { memset(g_cuOn, 0, sizeof g_cuOn), strcpy_s(g_cuOn[0], CU_NAME_MAX, a), strcpy_s(g_cuOn[1], CU_NAME_MAX, b), strcpy_s(g_cuOn[2], CU_NAME_MAX, c); }
+static int FileOf(const char *name, EdsChange *c, int cap)  // the numbers in that pack's own list; -1 = not read
+{
+    EdsList l;
+    return EdwLoad(g_cuDir, name, 100, 200, c, cap, &l) ? -1 : l.n;
+}
+static int OtherDog(void)  // the place (its address) of the first enemy in another room that may be moved
+{
+    static EdThing o[ED_ROOM_MAX]; int r, i, m;
+    for (r = 5; r < 60; ++r) for (m = EdListRoom(EdeRd, NULL, 2, r, 0, o, ED_ROOM_MAX, NULL), i = 0; i < m; ++i) if (o[i].kind == g_edeThing[g_dog].kind && o[i].why[ED_CH_MOVE] == ED_OK) return (int)o[i].placeVa;
+    return 0;
+}
+static void Several(void)
+{
+    static EdsChange c[64]; static NthList none, theirs; EdsChange o[2]; float dog[3], p[3]; int i, k, got, two; unsigned va, was2, x;
+    if (g_dog < 0) return;
+    system("rmdir /s /q out\\edpacks 2>nul"), CreateDirectoryA("out\\edpacks", NULL), strcpy_s(g_cuDir, sizeof g_cuDir, "out\\edpacks");
+    g_cuEnabled = 1, g_playOk = 1, g_ready = 1, NoMaker(), memset(&g_nt, 0, sizeof g_nt), memset(g_cuOn, 0, sizeof g_cuOn);
+    // the own mod: the dog moved and turned
+    NewRoom(); MoveDog(); g_edeSt.sel = g_dog; T(EdeTurnTo(1)); EdeDone(); EdePlace(g_dog, dog); SaveIt(); T(!strcmp(g_cuOn[0], "My Edit 1") && g_edeChanges.n == 4); T(ReadPack() == 4); Leave();
+    // another mod above it holds the dog, and a thing of another room
+    Unread(); two = OtherDog(); T(two); if (!two) return; va = two, memcpy(&was2, (void *)(ULONG_PTR)va, 4);
+    o[0] = OneCh(g_edeThing[g_dog].placeVa, 77.0f, EDS_PLACE), o[1] = OneCh(va, 88.0f, EDS_PLACE), PutLists("Other", o, 2);
+    ListIs("Other", "My Edit 1", ""); T(ReadPack() == 2 && g_plcLostN == 4 && !g_rRefused);
+    // opened: the own mod's four numbers, also those that are not in force; nothing of the other; "the original" is the game's own
+    Room(); OpenEd(); T(!strcmp(g_edePack, "My Edit 1") && g_edeChanges.n == 4 && !EdcNow(&g_edeChanges, va, NULL)); EdePlace(g_dog, p); T(p[0] == dog[0] && p[1] == dog[1] && p[2] == dog[2] && NR(EdeTurnOf(g_dog), 1, 1e-4));
+    T(EdcHas(&g_edeChanges, g_edeThing[g_dog].placeVa) && !memcmp(&EdcHas(&g_edeChanges, g_edeThing[g_dog].placeVa)->stock, &g_edeThing[g_dog].place[0], 4)); T(EdcStock(&g_edeChanges, va) == was2 && EdcStock(&g_edeChanges, g_edeThing[g_dog].placeVa) == *(const unsigned *)o[0].old);
+    // changed, tried as the list of that mod, saved: it is the first now, the other one stays on; it has its own four numbers and no more
+    g_edeSt.sel = g_dog; T(EdeTurnTo(2)); EdeDone(); k = g_plays; EdePlay(); T(g_plays == k + 1 && g_playWhole && !strcmp(g_playOwn, "My Edit 1") && g_playN == 4); Tick(10);
+    OpenEd(); T(g_edeChanges.n == 4); SaveIt(); T(!strcmp(g_cuOn[0], "My Edit 1") && !strcmp(g_cuOn[1], "Other") && !g_cuOn[2][0] && Said("My Edit 1") && !Said("off"));
+    got = FileOf("My Edit 1", c, 64); T(got == 4); for (i = 0; i < got; ++i) T(c[i].va != va); T(ReadPack() == 5 && g_plcLostN == 1); memcpy(&x, (void *)(ULONG_PTR)va, 4); T(!memcmp(&x, o[1].now, 4)); T(!memcmp((void *)(ULONG_PTR)g_edeThing[g_dog].placeVa, &dog[0], 4)); Leave();
+    // left as it was: its steps can still be undone, also when the order is another one again
+    OpenEd(); T(g_edeChanges.nSteps > 0 && g_edeChanges.n == 4); Leave(); ListIs("Other", "My Edit 1", ""); T(ReadPack() == 2); OpenEd(); T(g_edeChanges.nSteps > 0 && g_edeChanges.n == 4); Leave();
+    // the game has not read its lists (off after an error, a file refused): the editor's own list has them all, none is lost by a save
+    Unread(); Room(); OpenEd(); T(!strcmp(g_edePack, "My Edit 1") && g_edeChanges.n == 4); g_edeSt.sel = g_dog; T(EdeTurnTo(3)); SaveIt(); T(FileOf("My Edit 1", c, 64) == 4); Leave();
+    g_cuEnabled = 0; Room(); OpenEd(); T(g_edeChanges.n == 4); Leave(); g_cuEnabled = 1;
+    // a number of the own mod that the reader never judged (changed by hand, and kept out by the mod above): the list does not take it, that pack stays, a save makes a new one
+    {
+        const unsigned sum = FileSum("My Edit 1\\places\\1 places.patch.txt"); char q[MAX_PATH]; unsigned len; unsigned char *b; FILE *f; EdsChange odd; static PlcWord w[64];
+        snprintf(q, sizeof q, "%s\\My Edit 1\\places\\1 places.patch.txt", g_cuDir), b = EdwRead(q, 1 << 20, &len); T(b && sum);
+        for (i = 0; i < 2; ++i) {
+            odd = OneCh(g_edeThing[g_dog].placeVa, i ? 1.0e9f : 55.0f, EDS_PLACE), memcpy(odd.old, o[0].old, 4), PutLists("My Edit 1", &odd, 1), ListIs("Other", "My Edit 1", ""); T(ReadPack() == 2 && g_plcLostN == 1 && !g_rRefused && PlcWordsOf(1, w, 64) == 1 && w[0].out);
+            Room(); OpenEd(); T(i ? !g_edePack[0] && !g_edeChanges.n : !strcmp(g_edePack, "My Edit 1") && g_edeChanges.n == 1); Leave();
+        }
+        f = fopen(q, "wb"); T(f != NULL); if (f) fwrite(b, 1, len, f), fclose(f); free(b); T(FileSum("My Edit 1\\places\\1 places.patch.txt") == sum);
+    }
+    // two of the editor's own: the first of them; a new pack goes before both and none goes off
+    ListIs("Other", "", ""); ReadPack(); NewRoom(); ListIs("Other", "", ""); Turned(2.5f); SaveIt(); T(!strcmp(g_cuOn[0], "My Edit 2") && !strcmp(g_cuOn[1], "Other")); Leave();
+    ListIs("Other", "My Edit 2", "My Edit 1"); ReadPack(); Room(); OpenEd(); T(!strcmp(g_edePack, "My Edit 2") && g_edeChanges.n == 1 && NR(EdeTurnOf(g_dog), 2.5, 1e-4)); Turned(6); g_ready = 0; EdeSaveNew(); g_ready = 1; T(!strcmp(g_cuOn[0], "My Edit 3") && !strcmp(g_cuOn[1], "Other") && !strcmp(g_cuOn[2], "My Edit 1") && !g_cuOn[3][0] && Said("Saved as \"") && Said("My Edit 2\" is off")); Leave();
+    // none of the editor's: a new list; the list of a mod that went off with changes not saved: tried as one that is on no list
+    ListIs("Other", "", ""); ReadPack(); OpenEd(); T(!g_edePack[0] && !g_edeChanges.n); Leave();
+    ListIs("Other", "My Edit 1", ""); ReadPack(); OpenEd(); T(g_edeChanges.n == 4); g_edeSt.sel = g_dog; T(EdeTurnTo(8)); EdeDone(); Leave(); ListIs("Other", "", ""); ReadPack(); OpenEd(); T(!strcmp(g_edePack, "My Edit 1")); k = g_plays; EdePlay(); T(g_plays == k + 1 && !g_playWhole && g_playN == 4); Tick(10); OpenEd(); SaveIt(); T(!strcmp(g_cuOn[0], "My Edit 1") && !strcmp(g_cuOn[1], "Other")); Leave();
+    // new things of the other mod: they stay as long as the own one has none, and then nothing is said; with some of its own they are off, and it says so once
+    memset(&theirs, 0, sizeof theirs), theirs.id = 5, theirs.n = 1, theirs.t[0].world = 2, theirs.t[0].room = 4, theirs.t[0].slot = 3, theirs.t[0].type = 10, theirs.t[0].x = 300; PutThings("Other", &theirs), g_nt = theirs;
+    ListIs("Other", "My Edit 1", ""); ReadPack(); Room(); OpenEd(); T(g_edeOther.n == 1 && g_edeN == g_edeStock + 1); g_edeSt.sel = g_dog; T(EdeTurnTo(9)); SaveIt(); T(Said("My Edit 1") && !Said("off") && g_edeOther.n == 1);
+    p[0] = 500, p[1] = 0, p[2] = 300; T(EdnAdd(&g_edeChanges, 2, 4, NTH_ENEMY, EDN_DEF_ENEMY, p, 0, NULL, NULL, &k) == EDC_OK); EdeDone(); T(!g_edeOther.n && g_edeN == g_edeStock + 1); SaveIt(); T(Said("Saved as \"The My Edit 1\"") || Said("Saved as \"My Edit 1\"")); T(Said("The new things of \"The Other\" are off now"));
+    T(EdwThings(g_cuDir, "My Edit 1", &g_nt) && g_nt.n == 1 && g_nt.id == g_edeId); g_edeSt.sel = g_dog; T(EdeTurnTo(10)); SaveIt(); T(Said("My Edit 1") && !Said("off")); T(FileOf("My Edit 1", c, 64) > 4); Leave();
+    // ... the own one below the other: its new things are in the list, though the other's are the ones that are made
+    ListIs("Other", "My Edit 1", ""); g_nt = theirs; ReadPack(); Room(); OpenEd(); T(g_edeMine.n == 1 && !g_edeOther.n && g_edeId && g_edeId != 5); Leave(); PutThings("Other", &none);
+    NoMaker(), Unread(), memset(&g_nt, 0, sizeof g_nt), memset(g_cuOn, 0, sizeof g_cuOn), g_edePack[0] = 0; system("rmdir /s /q out\\edpacks");
+}
+
 int main(int argc, char **argv)
 {
     int n0;
@@ -757,6 +873,7 @@ int main(int argc, char **argv)
     NewThings(), WallMan(), LowTexts(), printf("new things: %d\n", n - n0), n0 = n;
     Rings(), printf("ring: %d\n", n - n0), n0 = n;
     Names(), printf("names: %d\n", n - n0), n0 = n;
+    Several(), printf("several mods: %d\n", n - n0), n0 = n;
     Words(), printf("words checks: %d\n", n - n0);
     printf("editor_test: %d checks, %d failed%s\n", n, bad, r ? " (menu_host_test said no)" : "");
     return bad || r ? 1 : 0;

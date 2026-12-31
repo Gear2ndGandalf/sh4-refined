@@ -389,7 +389,7 @@ static void HsScanDone(void)
         }
         s->build = s->version = SH4WM_VERSION;
         s->started = HsNow();
-        s->maxPacks = CU_LAYER_MAX - 1;
+        s->maxPacks = CU_PACKS_MAX;
         s->game = g_hsGame;
         s->log = g_hsLog;
         s->customDir = g_cuDir;
@@ -401,6 +401,7 @@ static void HsScanDone(void)
     s->contentEnabled = g_cuEnabled != 0;
     s->layers = g_cuLayerN;
     s->packs = g_cuLayerN > 0 ? g_cuLayerN - 1 : 0;
+    PkListJoin(g_cuOn, g_cuOnN, s->mods, sizeof s->mods);  // v3.117.0 PACKS
     s->fonts = g_cuFonts;
     s->ignored = g_cuIgnored;
     s->refused = g_cuRefusedScan;

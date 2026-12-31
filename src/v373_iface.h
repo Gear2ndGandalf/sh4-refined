@@ -54,6 +54,7 @@ static void OlDyRefill(int lp);     // layout.inc: recompose page lp (39 .. 42) 
 // PkSnapshot / PkChanged / PkDiscard: from modrows.inc MrSnapshot / MrChanged / MrDiscard (the Options' open / exit question / No).
 // PkRebindShown: the end of custom.inc CuRescanNow (U2's call): the bound slots' value / grey / line by key, never a row count.
 static void PkBindPage(int lp);
+static void PkPacksFront(const char *folder, const char *instead, const char *from);  // v3.117.0 PACKS: the editor's save: this mod first in the list, in place of `instead` ("" = none); nothing else goes off
 static int PkShownMore(void);
 static int PkPacksInput(int slot);   // v3.74 PACKS374: the Packs row (was PkRowInput / PkReloadInput)
 static void PkSnapshot(void);
@@ -62,8 +63,8 @@ static void PkDiscard(void);
 static void PkRebindShown(void);
 
 // v3.74 PACKS374 (presets.inc): a pack's settings.ini against presets_undo.ini's record (Amendment A1): the same = nothing; else
-// the undo file's values back, then the active pack's settings applied and recorded. At the start (custom.inc, first re-read)
-// and at every switch of the Packs row (packrows.inc PkPacksApply).
+// the undo file's values back, then the settings of the first mod that has a settings.ini applied and recorded (v3.117.0 PACKS). At the start (custom.inc, first re-read)
+// and at every switch of the Packs row (packrows.inc PkPacksSet).
 static void PsPackSync(const char *why);
 
 // ---------------------------------------------------------------- P4: presets (presets.inc, U5)

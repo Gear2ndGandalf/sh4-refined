@@ -91,14 +91,14 @@ marks	The other %d items share the rest: %s.	xx	1 a number, 2 a percentage
 marks	The other %d enemies share the rest: %s.	xx	1 a number, 2 a percentage
 marks	%d enemies keep the chance you set.	x	a number
 editor.inc	*	*	menu	v3.111.0 EDITOR E3: the in-game editor; its words are one table (kEdeText), unit E7 brings them into the language files
-custom.inc	CuScan	(char(*)[CU_NAME_MAX])calloc(n?n:1,CU_NAME_MAX)	name	v3.111.0: the folders' names (packs)
-custom.inc	CuScan	v[i].name	name	v3.111.0: a pack's folder
+custom.inc	CuScan	g_cuLayer[k].name	name	v3.117.0 PACKS: the folders' names (packs)
+packs_sim.h	PkListPart	len=(size_t)(e-a)	name	v3.117.0 PACKS: the length of a pack's folder name, no text
+packs_sim.h	PkListPart	len=0	name	v3.117.0 PACKS: the length of a pack's folder name, no text
 editor.inc	EdeSave	r.why	menu	v3.111.0 EDITOR: why it was not saved; floating menu, later
 edsave.inc	EdwSave	r->name	name	v3.111.0 EDITOR: the pack's name
 editor_sim.h	EdeNameShown	(c&3)<<6|(*in&0x3F)	name	v3.114.0: a pack's name as the player typed it
 editor_sim.h	EdeNameShown	in++	name	v3.114.0: a pack's name as the player typed it
 packrows.inc	PkPacksInput	g_cuPacks.r[i].folder	name	v3.111.0: a pack's folder
-u8path.inc	U8Normalize	malloc(n*3+4)	name	v3.111.0: a file's or a folder's name
 # v3.114.0 C1: the editor's words. They are looked up where they are shown (editor.inc EdeW): table <file> <list, text or function> <why>
 table	editor.inc	kEdeText	shown by the editor
 table	edpanel_sim.h	kEdpWords	shown by the editor
@@ -142,3 +142,4 @@ marks	%s (was %s)	ww	the value now, then the value the game has
 marks	Moved %d	x	%d = how far
 table	edlist_sim.h	kEdNewName	shown by the editor
 marks	New %s %d	wx	%s = the kind, %d = its number
+marks	My Mods (%d)	x	%d = how many mods are on

@@ -79,15 +79,17 @@ enum { PLK_NONE, PLK_PLACE, PLK_TURN, PLK_THERE, PLK_ITEM, PLK_STAT, PLK_LOCK, P
 // PLK_WAITS = the level word of an enemy that must stay (every change refuses the file, with its own reason)
 #define PLK_OF(f) ((f) & 7u)
 #define PLC_FORCE 8u           // a pack's number stands there
+#define PLC_NOMOD 200         // v3.117.0 PACKS: PlcWord.mod of words that are no mod's (a trial of the editor; a file judged by itself)
 #define PLC_THING(f) ((f) >> 4)  // the object (rooms), 0x10000 + row (enemy table), 0x20000 + row (locks)
 typedef struct { unsigned va; short stage, room, taken, twin; } PlcSpot;  // v3.110.0 EDITOR E1: a plain pickup; twin = the same one in the other half, -1
 typedef struct { unsigned va; short stage, door; } PlcRow;                // v3.110.0 EDITOR E1: a lock row
 typedef struct {
     unsigned f[(PLC_HI - PLC_LO) / 4u];        // object << 4 | PLC_FORCE | PLK_* (0: a word no list may change)
-    unsigned char held[PLC_OBJ_MAX];           // 1 = a number of this object is in force
+    unsigned char held[PLC_OBJ_MAX];           // a number of this object is in force: v3.117.0 PACKS: its mod + 1 (was 1); 0 = none
     int objects, places, turns;
     int enemies, waits, spots, locks, words;   // v3.110.0 EDITOR E1: waits = of the enemies, those that must stay; words = all fields
-    unsigned char statF[PLC_STAT_ROWS * 50], lockF[PLC_LOCK_MAX];
+    unsigned char statF[PLC_STAT_ROWS * 50], lockF[PLC_LOCK_MAX];  // v3.117.0 PACKS: lockF = its mod + 1
+    unsigned char statMod[PLC_STAT_ROWS];      // v3.117.0 PACKS: the mod + 1 whose numbers this row has
     PlcSpot spot[PLC_SPOT_MAX];
     PlcRow lock[PLC_LOCK_MAX];
 } PlcMap;
@@ -219,21 +221,49 @@ static int PlcMapHeld(const PlcMap *m, unsigned va)  // the object of a room's l
 {
     return va >= PLC_LO && va < PLC_HI && !(va & 3u) && m->held[PLC_THING(m->f[(va - PLC_LO) / 4u])];
 }
-static void PlcMark(PlcMap *m, unsigned va)  // the word at va (a field) is a pack's now
+// v3.117.0 PACKS: which mod holds the THING the word at va (a field) belongs to: its number + 1, 0 = none. A thing is an enemy or another object
+// of a room, a pickup in both halves of its world, one kind's numbers at every level, or a doorway with all its doors: a list below that
+// mod changes nothing of it, not even a number the mod leaves alone
+static int PlcHolder(const PlcMap *m, unsigned va)
+{
+    const unsigned t = PLC_THING(PlcField(m, va));
+    int i, k;
+    if (va >= PLC_LO) {
+        if (m->held[t]) return m->held[t];
+        for (i = 0; i < m->spots; ++i)
+            if (PLC_THING(PlcField(m, m->spot[i].va)) == t && m->spot[i].twin >= 0 &&
+                (k = m->held[PLC_THING(PlcField(m, m->spot[m->spot[i].twin].va))]) != 0) return k;
+        return 0;
+    }
+    if (va < PLC_STAT_HI) return m->statMod[t - 0x10000u];
+    {
+        const PlcRow *const l = &m->lock[t - 0x20000u];
+        const unsigned char *const g = PlcStory(l->stage, l->door);
+        for (i = 0; i < m->locks; ++i) {
+            if (!m->lockF[i] || m->lock[i].stage != l->stage) continue;
+            if (m->lock[i].door == l->door) return m->lockF[i];
+            for (k = 1; g && k < 4 && g[k]; ++k)
+                if (m->lock[i].door == g[k]) return m->lockF[i];
+        }
+    }
+    return 0;
+}
+static void PlcMark(PlcMap *m, unsigned va, int mod)  // the word at va (a field) is a pack's now
 {
     if (va >= PLC_LO) {
         unsigned *f = &m->f[(va - PLC_LO) / 4u];
-        *f |= PLC_FORCE, m->held[PLC_THING(*f)] = 1;
+        *f |= PLC_FORCE, m->held[PLC_THING(*f)] = (unsigned char)(mod + 1);
     } else if (va < PLC_STAT_HI) {
-        m->statF[(va - PLC_STAT_LO) / 4u] = 1;
+        m->statF[(va - PLC_STAT_LO) / 4u] = 1, m->statMod[(va - PLC_STAT_LO) / 200u] = (unsigned char)(mod + 1);
     } else {
-        m->lockF[PLC_THING(PlcField(m, va)) - 0x20000u] = 1;  // (the whole row: its numbers belong together)
+        m->lockF[PLC_THING(PlcField(m, va)) - 0x20000u] = (unsigned char)(mod + 1);  // (the whole row: its numbers belong together)
     }
 }
 
 // ---------------------------------------------------------------- a file
-typedef struct { unsigned va, was, now; int line; } PlcWord;
-typedef struct { int why, line, n, things; unsigned at; int num[PLK_N]; } PlcResult;  // why PLC_*; n = numbers changed; num[PLK_*] = of each kind (locks: rows)
+typedef struct { unsigned va, was, now; int line; short mod, out; } PlcWord;  // v3.117.0 PACKS: mod = whose (PLC_NOMOD = no mod's); out = a mod above holds the thing: not written; was = the game's own number
+typedef struct { int why, line, n, things; unsigned at; int num[PLK_N], out; } PlcResult;  // v3.117.0 PACKS: out = of n, those with PlcWord.out (not in things and num)
+//  // why PLC_*; n = numbers changed; num[PLK_*] = of each kind (locks: rows)
 typedef struct { const unsigned char *b; unsigned i, end; } PlcCur;
 static int PlcHex(PlcCur *c, int lo, int hi, PlcU64 *v)  // lo..hi hex digits
 {
@@ -268,7 +298,7 @@ static unsigned PlcAfter(const PlcWord *w, int n, const unsigned char *mem, unsi
         if (w[c].va < va) a = c + 1;
         else b = c;
     }
-    return a < n && w[a].va == va ? w[a].now : PlcRead(mem, va);
+    return a < n && w[a].va == va && !w[a].out ? w[a].now : PlcRead(mem, va);
 }
 enum { PLS_OTHER, PLS_SHUT, PLS_OPEN };
 // a finished lock row. The first argument is a story flag for the types 0, 1, 2, 5 and 6 but a message for 3 and 4
@@ -331,8 +361,17 @@ static int PlcWordJudge(const PlcWord *w, int n, int k, const unsigned char *mem
 }
 // The whole file judged against the exe (size, mark), the memory at PLC_LO and the map. Nothing is written. 1 = good:
 // w[0 .. r->n) = the words to write, in address order. cap = room in w
-static int PlcParse(const unsigned char *b, unsigned len, unsigned exeSize, PlcU64 exeMark, const unsigned char *mem, const PlcMap *m,
-                    PlcWord *w, int cap, PlcResult *r)
+// v3.117.0 PACKS: for the mod number `mod`; in[0 .. nIn) = the words in force. What belongs to a thing another mod holds is read and compared
+// with the game's own numbers but comes out with `out` set, and the rest is judged without it. mod PLC_NOMOD: any such word refuses the file
+static unsigned PlcGames(const PlcWord *in, int nIn, const unsigned char *mem, unsigned va)  // the game's own number at va
+{
+    int i;
+    for (i = 0; i < nIn; ++i)
+        if (in[i].va == va) return in[i].was;
+    return PlcRead(mem, va);
+}
+static int PlcParseMod(const unsigned char *b, unsigned len, unsigned exeSize, PlcU64 exeMark, const unsigned char *mem, const PlcMap *m,
+                       PlcWord *w, int cap, PlcResult *r, int mod, const PlcWord *in, int nIn)
 {
     unsigned i, size, count, last = 0, first = 0, obj = 0;
     int line = 0, end = 0, pass, n = 0, k;
@@ -376,15 +415,16 @@ static int PlcParse(const unsigned char *b, unsigned len, unsigned exeSize, PlcU
                     const unsigned word = a & ~3u;
                     if (!n || w[n - 1].va != word) {
                         const unsigned f = PlcField(m, word);
+                        const int by = f && mod != PLC_NOMOD ? PlcHolder(m, word) : 0, out = by && by != mod + 1;  // v3.117.0 PACKS
                         if (!f) return PlcNo(r, PLC_FIELD, line, a);
-                        if (f & PLC_FORCE) return PlcNo(r, PLC_TAKEN, line, a);
+                        if ((f & PLC_FORCE) && !out) return PlcNo(r, PLC_TAKEN, line, a);
                         if (n >= cap) return PlcNo(r, PLC_ROOM, line, a);
-                        w[n].va = word, w[n].line = line;
-                        w[n].was = PlcRead(mem, word);
+                        w[n].va = word, w[n].line = line, w[n].mod = (short)mod, w[n].out = (short)out;
+                        w[n].was = out && (f & PLC_FORCE) ? PlcGames(in, nIn, mem, word) : PlcRead(mem, word);
                         w[n].now = w[n].was, ++n;
                     }
                     if (!PlcHex(&c, 2, 2, &v) || !PlcHex(&o, 2, 2, &x)) return PlcNo(r, PLC_FORM, line, a);
-                    if (*PlcPtr(mem, a) != (unsigned char)x) return PlcNo(r, PLC_OLD, line, a);
+                    if (((const unsigned char *)&w[n - 1].was)[a & 3u] != (unsigned char)x) return PlcNo(r, PLC_OLD, line, a);
                     ((unsigned char *)&w[n - 1].now)[a & 3u] = (unsigned char)v;
                 }
                 last = a;
@@ -393,13 +433,30 @@ static int PlcParse(const unsigned char *b, unsigned len, unsigned exeSize, PlcU
         }
     for (k = 0; k < n; ++k) {  // the result: every number, and what belongs together
         const unsigned f = PlcField(m, w[k].va);
-        const int why = PlcWordJudge(w, n, k, mem, m);
+        const int why = w[k].out ? PLC_OK : PlcWordJudge(w, n, k, mem, m);
         if (why) return PlcNo(r, why, w[k].line, w[k].va);
+        if (w[k].out) {
+            ++r->out;
+            continue;
+        }
         r->num[PLK_OF(f)] += PLK_OF(f) != PLK_LOCK || PLC_THING(f) != obj;
         if (PLC_THING(f) != obj) obj = PLC_THING(f), ++r->things;
     }
     r->n = n;
     return 1;
+}
+static int PlcParse(const unsigned char *b, unsigned len, unsigned exeSize, PlcU64 exeMark, const unsigned char *mem, const PlcMap *m,
+                    PlcWord *w, int cap, PlcResult *r)  // one file by itself: no word of it may be another's
+{
+    return PlcParseMod(b, len, exeSize, exeMark, mem, m, w, cap, r, PLC_NOMOD, NULL, 0);
+}
+static int PlcSplit(PlcWord *w, int n, PlcWord *lost, int *nLost)  // v3.117.0 PACKS: the words with `out` go to the end of lost; returns how many stay in w
+{
+    int i, k = 0;
+    for (i = 0; i < n; ++i)
+        if (w[i].out) lost[(*nLost)++] = w[i];
+        else w[k++] = w[i];
+    return k;
 }
 
 // ---------------------------------------------------------------- write and take back (w: checked by PlcParse just before)
@@ -417,7 +474,7 @@ static int PlcWrite(unsigned char *mem, PlcMap *m, const PlcWord *w, int n, PlcP
     int i;
     for (i = 0; i < n; ++i)
         if (!put((unsigned char *)PlcPtr(mem, w[i].va), w[i].va, w[i].now)) return PlcBack(mem, w, i, put), 0;
-    for (i = 0; i < n; ++i) PlcMark(m, w[i].va);
+    for (i = 0; i < n; ++i) PlcMark(m, w[i].va, w[i].mod);
     return 1;
 }
 #endif

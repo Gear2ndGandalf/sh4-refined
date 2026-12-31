@@ -1044,6 +1044,12 @@
 #define OLW_PEILEEN_CONDITION_D                      "Her healthy or injured body and moves."  /* Player > Eileen / Condition */
 #define OLW_PEILEEN_GRACE_PERIOD_L                   "Grace Period"  /* Player > Eileen / Grace Period */
 #define OLW_PEILEEN_GRACE_PERIOD_D                   "Brief safety after a hit and during dodges."  /* Player > Eileen / Grace Period */
+#define OLW_PEILEEN_EILEEN_S_REGEN_L                 "Eileen's Regen"  /* Player > Eileen / Eileen's Regen */
+#define OLW_PEILEEN_EILEEN_S_REGEN_D                 "Eileen heals slowly when unhurt."  /* Player > Eileen / Eileen's Regen */
+#define OLW_PEILEEN_EILEEN_S_REGEN_V_OFF             "Off"  /* Player > Eileen / Eileen's Regen */
+#define OLW_PEILEEN_EILEEN_S_REGEN_VD_OFF            "Off: no healing over time."  /* Player > Eileen / Eileen's Regen / Off */
+#define OLW_PEILEEN_EILEEN_S_REGEN_V_ON              "On"  /* Player > Eileen / Eileen's Regen */
+#define OLW_PEILEEN_EILEEN_S_REGEN_VD_ON             "On: she heals slowly once unhurt for a while."  /* Player > Eileen / Eileen's Regen / On */
 #define OLW_PEILEEN_EILEEN_L                         "Eileen"  /* Player > Eileen / Eileen */
 #define OLW_PEILEEN_EILEEN_D                         "Hidden keeps her story going unseen."  /* Player > Eileen / Eileen */
 #define OLW_PEILEEN_EILEEN_IN_SCENES_L               "Eileen In Scenes"  /* Player > Eileen / Eileen In Scenes */
@@ -1861,6 +1867,8 @@
 #define OLW_TITLEMENU_NO_NAME_D                      "Stock: no line with who you play."  /* R1 */
 #define OLW_TITLEMENU_GREY                           "SH4 Refined adds nothing to the title now."  /* R1 */
 #define OLW_LANTERN_FIRST                            "Turn the Lantern on first."  /* R1 */
+#define OLW_HERREGEN_HENRY                           "Only while you play Eileen"  /* R1 */
+#define OLW_HERREGEN_GREY                            "Not while Regeneration is on."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2903,6 +2911,12 @@
     X('D', OLW_PEILEEN_CONDITION_D, "OLW_PEILEEN_CONDITION_D") \
     X('L', OLW_PEILEEN_GRACE_PERIOD_L, "OLW_PEILEEN_GRACE_PERIOD_L") \
     X('D', OLW_PEILEEN_GRACE_PERIOD_D, "OLW_PEILEEN_GRACE_PERIOD_D") \
+    X('L', OLW_PEILEEN_EILEEN_S_REGEN_L, "OLW_PEILEEN_EILEEN_S_REGEN_L") \
+    X('D', OLW_PEILEEN_EILEEN_S_REGEN_D, "OLW_PEILEEN_EILEEN_S_REGEN_D") \
+    X('V', OLW_PEILEEN_EILEEN_S_REGEN_V_OFF, "OLW_PEILEEN_EILEEN_S_REGEN_V_OFF") \
+    X('D', OLW_PEILEEN_EILEEN_S_REGEN_VD_OFF, "OLW_PEILEEN_EILEEN_S_REGEN_VD_OFF") \
+    X('V', OLW_PEILEEN_EILEEN_S_REGEN_V_ON, "OLW_PEILEEN_EILEEN_S_REGEN_V_ON") \
+    X('D', OLW_PEILEEN_EILEEN_S_REGEN_VD_ON, "OLW_PEILEEN_EILEEN_S_REGEN_VD_ON") \
     X('L', OLW_PEILEEN_EILEEN_L, "OLW_PEILEEN_EILEEN_L") \
     X('D', OLW_PEILEEN_EILEEN_D, "OLW_PEILEEN_EILEEN_D") \
     X('L', OLW_PEILEEN_EILEEN_IN_SCENES_L, "OLW_PEILEEN_EILEEN_IN_SCENES_L") \
@@ -3720,6 +3734,8 @@
     X('D', OLW_TITLEMENU_NO_NAME_D, "OLW_TITLEMENU_NO_NAME_D") \
     X('D', OLW_TITLEMENU_GREY, "OLW_TITLEMENU_GREY") \
     X('D', OLW_LANTERN_FIRST, "OLW_LANTERN_FIRST") \
+    X('D', OLW_HERREGEN_HENRY, "OLW_HERREGEN_HENRY") \
+    X('D', OLW_HERREGEN_GREY, "OLW_HERREGEN_GREY") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3755,6 +3771,7 @@ enum {
     OLM_GRAIN_STRENGTH,  /* Effects > Film Grain > Strength: [ScreenEffects] NoiseStrength */
     OLM_SHADOWS_SHADOWS,  /* Effects > Shadows > Shadows: cfg+0x19 */
     OLM_GAMEPLAY_LOG_DETAIL,  /* Gameplay > Log Detail: [Log] Level (1 Normal, 2 Detailed default, 3 Every Step, 4 Deep) */
+    OLM_PEILEEN_EILEEN_S_REGEN,  /* Player > Eileen > Eileen's Regen: [Gameplay] EileenRegen */
     OLM_COMBAT_QUICK_CHARGE,  /* Gameplay > Combat > Quick Charge: [Gameplay] QuickCharge */
     OLM_COMBAT_LIFE_STEAL,  /* Gameplay > Combat > Life Steal: [Gameplay] LifeSteal */
     OLM_ITEMS_TOOLBELT,  /* Gameplay > Items > Toolbelt: [Gameplay] ExtendedToolbelt */
@@ -3983,6 +4000,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("peileen", "Blood", 'd', "") \
     X("peileen", "Condition", 'd', "") \
     X("peileen", "Grace Period", 'd', "") \
+    X("peileen", "Eileen's Regen", 'v', "") \
     X("peileen", "Eileen", 'd', "") \
     X("peileen", "Eileen In Scenes", 'd', "") \
     X("peileen", "Eileen In Endings", 'd', "") \
@@ -4372,6 +4390,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED, OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP, OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DEEP, OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP) \
+    X("peileen", "Eileen's Regen", OLW_PEILEEN_EILEEN_S_REGEN_D, OLW_PEILEEN_EILEEN_S_REGEN_V_OFF, OLW_PEILEEN_EILEEN_S_REGEN_VD_OFF) \
+    X("peileen", "Eileen's Regen", OLW_PEILEEN_EILEEN_S_REGEN_D, OLW_PEILEEN_EILEEN_S_REGEN_V_ON, OLW_PEILEEN_EILEEN_S_REGEN_VD_ON) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_NORMAL, OLW_PLAYER_MOVE_SPEED_VD_NORMAL) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_25, OLW_PLAYER_MOVE_SPEED_VD_X1_25) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_5, OLW_PLAYER_MOVE_SPEED_VD_X1_5) \
@@ -4745,6 +4765,7 @@ static const OlMapEntry kOlMap[] = {
     { OLM_GAMEPLAY_LOG_DETAIL, "2", "Detailed" },
     { OLM_GAMEPLAY_LOG_DETAIL, "3", "Every Step" },
     { OLM_GAMEPLAY_LOG_DETAIL, "4", "Deep" },
+    { OLM_PEILEEN_EILEEN_S_REGEN, "Auto", "On" },
     { OLM_COMBAT_QUICK_CHARGE, "1.5x", "x1.5" },
     { OLM_COMBAT_QUICK_CHARGE, "2x", "x2" },
     { OLM_COMBAT_QUICK_CHARGE, "3x", "x3" },

@@ -74,7 +74,7 @@ static void MrSnapshot(void)
 {
     g_mrSnapCu = g_cuEnabled != 0;
     g_mrSnapLd = g_logLevel;
-    PkSnapshot();  // v3.73 P3  // v3.74 PACKS374: the active pack and whether [Content] Pack existed (packrows.inc)
+    PkSnapshot();  // v3.73 P3  // v3.74 PACKS374: the list of packs and whether its keys existed (packrows.inc)
 }
 static int MrCuChanged(void) { return g_snapOn && (g_cuEnabled != 0) != g_mrSnapCu; }  // v3.70.1 P4: the rows' own yellow (layout.inc OlSrcChanged)
 static int MrLdChanged(void) { return g_snapOn && g_logLevel != g_mrSnapLd; }
@@ -82,7 +82,7 @@ static int MrChanged(void) { return g_snapOn && (g_logLevel != g_mrSnapLd || PkC
 static void MrDiscard(void)
 {
     if (!g_snapOn) return;
-    PkDiscard();  // v3.74 PACKS374: the pack of the Options' open again, with its settings (packrows.inc)
+    PkDiscard();  // v3.74 PACKS374: the packs of the Options' open again, with their settings (packrows.inc)
     // v3.74 PACKS374: no CuSetEnabled here: [Custom] Enabled is left in the ini untouched (A5)
     LogLevelSet(g_mrSnapLd, "Options: No at the exit");
 }
@@ -90,6 +90,6 @@ static void MrDiscard(void)
 static void MrInstall(void)  // Init (DllMain), before the Options tables are built
 {
     MrTexts();
-    LogV("options: Gameplay > Custom Content (the pack in use: %s) and Log Detail ([Log] Level %d): live rows, texts MSG_V66 + 96 .. %d",
-         g_cuActive[0] ? g_cuActive : "none", g_logLevel, 96 + MRM_N - 1);
+    LogV("options: Gameplay > Custom Content (the pack in use: %s%s) and Log Detail ([Log] Level %d): live rows, texts MSG_V66 + 96 .. %d",
+         g_cuActive[0] ? g_cuActive : "none", g_cuOnN > 1 ? " and more behind it" : "", g_logLevel, 96 + MRM_N - 1);
 }

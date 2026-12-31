@@ -22,6 +22,7 @@ typedef struct {
     long long started, heartbeat, scanTime;
     int contentEnabled, layers, packs, wideKeys, texKeys, fonts, ignored, refused, conflicts, scan, maxPacks;
     int poke, receiver;
+    char mods[2080];  // v3.117.0 PACKS: the mods that are on, a|b|c, the first one wins (as [Content] Packs in SH4Refined.ini; those without a folder left out)
 } HsSession;
 
 // Copies src into dst (cap bytes), TAB / CR / LF -> space, always terminated. NULL src = "".
@@ -88,8 +89,9 @@ static int HsAdd(char *out, size_t cap, size_t *n, const char *fmt, ...)
 static size_t HsFormatSession(char *out, size_t cap, const HsSession *s)
 {
     size_t n = 0;
-    char b[7][520];
+    char b[7][520], mods[sizeof s->mods];
     int ok = 1;
+    HsClean(mods, sizeof mods, s->mods);
     HsClean(b[0], sizeof b[0], s->game);
     HsClean(b[1], sizeof b[1], s->log);
     HsClean(b[2], sizeof b[2], s->customDir);
@@ -99,9 +101,9 @@ static size_t HsFormatSession(char *out, size_t cap, const HsSession *s)
     HsClean(b[6], sizeof b[6], s->menuFontFile);
     ok &= HsAdd(out, cap, &n, "[Session]\r\nprotocol=%d\r\nbuild=%s\r\nversion=%s\r\npid=%lu\r\nstarted=%lld\r\nheartbeat=%lld\r\ngame=%s\r\nstate=%s\r\nlog=%s\r\ncustom_dir=%s\r\n",
                 HS_PROTOCOL, s->build, s->version, s->pid, s->started, s->heartbeat, b[0], s->state, b[1], b[2]);
-    ok &= HsAdd(out, cap, &n, "\r\n[Content]\r\nenabled=%d\r\nlayers=%d\r\npacks=%d\r\nwide_art_keys=%d\r\ntexture_keys=%d\r\nfont_sheets=%d\r\nignored=%d\r\nrefused=%d\r\nconflicts=%d\r\nscan=%d\r\nscan_time=%lld\r\nkinds=%s\r\nmax_packs=%d\r\nmenu_font=%s\r\nmenu_font_file=%s\r\n",
+    ok &= HsAdd(out, cap, &n, "\r\n[Content]\r\nenabled=%d\r\nlayers=%d\r\npacks=%d\r\nwide_art_keys=%d\r\ntexture_keys=%d\r\nfont_sheets=%d\r\nignored=%d\r\nrefused=%d\r\nconflicts=%d\r\nscan=%d\r\nscan_time=%lld\r\nkinds=%s\r\nmax_packs=%d\r\nmenu_font=%s\r\nmenu_font_file=%s\r\nmods=%s\r\n",
                 s->contentEnabled, s->layers, s->packs, s->wideKeys, s->texKeys, s->fonts, s->ignored, s->refused, s->conflicts, s->scan,
-                s->scanTime, b[3], s->maxPacks, b[5], b[6]);
+                s->scanTime, b[3], s->maxPacks, b[5], b[6], mods);
     ok &= HsAdd(out, cap, &n, "\r\n[Live]\r\npoke=%d\r\ndir=%s\r\nreceiver=%s\r\n", s->poke, b[4], s->receiver ? "on" : "off");
     return ok ? n : 0;
 }

@@ -176,7 +176,7 @@ static int EdcJudge(EdcList *l)
     const int m = EdcWhere(l, EDN_LO);
     NthList things;
     int i;
-    for (i = 0; i < m; ++i) l->pw[i].va = l->w[i].va, l->pw[i].was = l->w[i].stock, l->pw[i].now = l->w[i].now, l->pw[i].line = 0;
+    for (i = 0; i < m; ++i) l->pw[i].va = l->w[i].va, l->pw[i].was = l->w[i].stock, l->pw[i].now = l->w[i].now, l->pw[i].line = 0, l->pw[i].mod = PLC_NOMOD, l->pw[i].out = 0;  // (v3.117.0 PACKS)
     for (i = 0; i < m; ++i)
         if (!PlcField(&l->map, l->pw[i].va) || PlcWordJudge(l->pw, m, i, EDC_MEM(l), &l->map)) return 0;
     return EdnNthList(l, 0, &things);

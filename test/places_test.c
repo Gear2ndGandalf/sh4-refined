@@ -302,8 +302,10 @@ static void Save(const char *rel)  // g_txt into the scratch root
     WriteFile(f, g_txt, g_txtN, &w, NULL), SetFileTime(f, NULL, NULL, &ft), CloseHandle(f);
 }
 static void Del(const char *rel) { char p[MAX_PATH]; sprintf_s(p, sizeof p, "%s%s", g_root, rel); DeleteFileA(p); }
+static const char *g_pmPacks;  // v3.117.0 PACKS: [Content] Packs
 static void Pack(const char *name)  // Options > Custom Content > Packs, then the next frame end
 {
+    WritePrivateProfileStringA("Content", "Packs", g_pmPacks, g_iniPath);  // (NULL = not there)
     WritePrivateProfileStringA("Content", "Pack", name, g_iniPath);
     WritePrivateProfileStringA(NULL, NULL, NULL, g_iniPath);
     g_logLen = 0, g_logBuf[0] = 0;
@@ -1253,6 +1255,112 @@ static void Example(int k, const char *note)
     n = fread(rm, 1, sizeof rm - 1, f), fclose(f), rm[n] = 0;
     CHECK(strstr(rm, g_txt) != NULL, "example %d stands in the README word for word (test\\%s)", k, p);
 }
+// ---------------------------------------------------------------- v3.117.0 PACKS: several mods at once
+static void PmOn(const char *list, const char *first) { g_pmPacks = list, Pack(first), g_pmPacks = NULL; }
+#define PM_AB "Pack A|Pack B"
+#define PM_BA "Pack B|Pack A"
+#define PM_SHUTALL(type, msg) { int k_; for (k_ = 1; k_ < 4 && kPlcStory[0][k_]; ++k_) { const TLock *s_ = Lock(kPlcStory[0][0], kPlcStory[0][k_]); Chg(s_->va + 4, type), Chg(s_->va + 8, msg); } }
+static int g_pmNA, g_pmNB;
+static unsigned g_pmOwn;               // the x of an enemy or thing only B moves
+static const TLock *g_pmL1, *g_pmL2;     // two ordinary doors
+static void PmFileA(void)
+{
+    ChgF(DOG, 5.0f), Chg(g_twinA->va, 5), Chg(g_twinB->va, 5), ChgF(STAT(15, 2, 0), 240.0f), Chg(g_pmL1->va + 4, 4), Chg(g_pmL1->va + 8, 0x618B40u);
+    PM_SHUTALL(4, 0x618B40u);
+    g_pmNA = g_rowN, Rows(), Save(A1);
+}
+static void PmFileB(void)  // other numbers of A's things, and some of its own
+{
+    ChgF(DOG + 8, 500.0f), Chg(g_dogOut, 0), Chg(g_twinA->va, 11), Chg(g_twinB->va, 11), ChgF(STAT(15, 1, 0), 77.0f), ChgF(STAT(15, 2, 5), 20.0f);
+    Chg(g_pmL1->va + 4, 5), Chg(g_pmL1->va + 8, 0), Chg(g_pmL1->va + 16, 0), Chg(g_pmL1->va + 24, 0);
+    PM_SHUTALL(3, 0x618B28u);
+    ChgF(g_pmOwn, F(g_pmOwn) + 1.0f), ChgF(STAT(16, 2, 0), 99.0f), Chg(g_pmL2->va + 4, 4), Chg(g_pmL2->va + 8, 0x618B40u);
+    g_pmNB = g_rowN, Rows(), Save(B1);
+}
+static int PmDogIs(float x, float z, unsigned level) { return F(DOG) == x && F(DOG + 8) == z && U(g_dogOut) == level; }
+static int PmStoryIs(unsigned type) { int k, ok = 1; for (k = 1; k < 4 && kPlcStory[0][k]; ++k) ok &= U(Lock(kPlcStory[0][0], kPlcStory[0][k])->va + 4) == type; return ok; }
+static int PmA(void) { return PmDogIs(5.0f, 900.0f, 0x1Fu) && U(g_twinA->va) == 5 && U(g_twinB->va) == 5 && F(STAT(15, 2, 0)) == 240.0f && F(STAT(15, 1, 0)) != 77.0f && F(STAT(15, 2, 5)) == 10.0f && U(g_pmL1->va + 4) == 4 && PmStoryIs(4); }
+static int PmB(void) { return PmDogIs(-200.0f, 500.0f, 0) && U(g_twinA->va) == 11 && U(g_twinB->va) == 11 && F(STAT(15, 2, 0)) == 120.0f && F(STAT(15, 1, 0)) == 77.0f && F(STAT(15, 2, 5)) == 20.0f && U(g_pmL1->va + 4) == 5 && !U(g_pmL1->va + 8) && PmStoryIs(3); }
+static int PmBOwn(void) { float w; memcpy(&w, g_stock + (g_pmOwn - DLO), 4); return F(g_pmOwn) == w + 1.0f && F(STAT(16, 2, 0)) == 99.0f && U(g_pmL2->va + 4) == 4; }
+static unsigned PmStock(unsigned va) { unsigned x; memcpy(&x, va >= DLO ? g_stock + (va - DLO) : g_stockS + (va - SLO), 4); return x; }
+static int PmWords(const char *mod, PlcWord *w, int want, int wantOut)  // all of a mod's words: in address order, none twice, the game's own numbers in was
+{
+    const int m = PlcModOf(mod), few = PlcWordsOf(m, w, want - 1), n = m < 0 ? -1 : PlcWordsOf(m, w, 200);
+    int i, bad = 0, out = 0;
+    for (i = 0; i < n; ++i) bad += (i && w[i].va <= w[i - 1].va) || w[i].was != PmStock(w[i].va) || w[i].mod != m || (!w[i].out && U(w[i].va) != w[i].now), out += w[i].out;
+    if (n != want || bad || out != wantOut) return printf("  %s: %d words (%d), %d out (%d), %d bad\n", mod, n, want, out, wantOut, bad), 0;
+    return few == -1;  // (one too many for the room)
+}
+static void TestSeveralMods(void)
+{
+    static PlcWord wa[200], wb[200], w2[200];
+    unsigned va, tw;
+    int i, k, bad = 0;
+    char rel[MAX_PATH];
+    Pack(""), Del(A1), Del(A2), Del(B1), CHECK(Same(g_stock), "stock at the start");
+    for (i = 0; i < g_m->spots; ++i) bad += g_m->spot[i].twin >= 0 && g_m->spot[g_m->spot[i].twin].twin != i;
+    CHECK(!bad, "a pickup's other half knows it too (%d)", bad);
+    for (g_pmL1 = g_lock; g_pmL1->type != 1 || g_pmL1->story; ++g_pmL1) {}
+    for (g_pmL2 = g_pmL1 + 1; (g_pmL2->type != 1 && g_pmL2->type != 2) || g_pmL2->story || (g_pmL2->stage == g_pmL1->stage && g_pmL2->door == g_pmL1->door); ++g_pmL2) {}
+    for (g_pmOwn = 0, va = DOG + 40; !g_pmOwn; va += 4)
+        if (PLK_OF(PlcField(g_m, va)) == PLK_PLACE && PLC_THING(PlcField(g_m, va)) != PLC_THING(PlcField(g_m, DOG))) g_pmOwn = va;
+    PmFileA(), PmFileB();
+    Pack("Pack A"), CHECK(PmA() && g_plcN == g_pmNA && !g_plcLostN, "A alone: %s", g_logBuf);
+    Pack("Pack B"), CHECK(PmB() && PmBOwn() && g_plcN == g_pmNB, "B alone: %s", g_logBuf);
+    // both: every thing of the first; of the second what the first does not touch, never a number of a thing the first has
+    PmOn(PM_AB, "Pack A");
+    CHECK(PmA() && PmBOwn() && !Has(": refused"), "A first: %s", g_logBuf);
+    CHECK(Has("one.patch.txt: taken") && Has("b.patch.txt: taken: 4 number(s) of 3 thing(s)") && Has("number(s) of it are not in force: a mod above it"), "the lines: %s", g_logBuf);
+    CHECK(g_plcN == g_pmNA + 4 && g_plcLostN == g_pmNB - 4 && PmWords("Pack A", wa, g_pmNA, 0) && PmWords("pack b", wb, g_pmNB, g_pmNB - 4), "whose words: %d in, %d not", g_plcN, g_plcLostN);
+    CHECK(PlcModOf("Pack A") == 0 && PlcModOf("Pack B") == 1 && PlcModOf("Pack C") == -1, "their numbers");
+    CHECK(PlcHolds(DOG) && !PlcOut(g_dogOut) && PlcItemHeld(g_twinA->va) && PlcWas(g_twinA->va, &tw) && tw == PmStock(g_twinA->va), "what the Randomizer asks: the dog is there");
+    PmOn(PM_AB, "Pack A"), CHECK(!Has("places:") && PmA(), "the same again: nothing read");
+    // turned round
+    PmOn(PM_BA, "Pack B");
+    CHECK(PmB() && PmBOwn() && g_plcN == g_pmNB && g_plcLostN == g_pmNA && Has("taken back") && PlcOut(g_dogOut), "B first: nothing of A is left: %s", g_logBuf);
+    CHECK(PmWords("Pack B", w2, g_pmNB, 0) && PmWords("Pack A", wa, g_pmNA, g_pmNA), "whose words");
+    for (i = bad = 0; i < g_pmNB; ++i) bad += w2[i].va != wb[i].va || w2[i].now != wb[i].now || w2[i].was != wb[i].was;
+    CHECK(!bad, "a mod's words are the same wherever it stands");
+    Pack(""), CHECK(Same(g_stock) && !g_plcMap && !g_plcLost && !g_plcLostN && !g_rzWas, "Off: back to the byte: %s", g_logBuf);
+    // the first one's number of ONE half (its place) holds the pickup in both
+    for (va = g_twinA->va; PLK_OF(PlcField(g_m, va)) != PLK_PLACE; va -= 4) {}
+    CHECK(PLC_THING(PlcField(g_m, va)) == PLC_THING(PlcField(g_m, g_twinA->va)), "(its own place)");
+    ChgF(va, F(va) + 2.0f), Rows(), Save(A1), PmOn(PM_AB, "Pack A");
+    CHECK(U(g_twinA->va) == PmStock(g_twinA->va) && U(g_twinB->va) == PmStock(g_twinB->va) && PmDogIs(-200.0f, 500.0f, 0) && PmBOwn() && g_plcLostN == 2, "a pickup moved in one half: B's item stays out in both: %s", g_logBuf);
+    // a broken file of one mod leaves the other alone
+    Pack(""), PmFileA(), Text(Ln(DOG + 8, 1e9f, 900.0f)), Save(B1), PmOn(PM_AB, "Pack A");
+    CHECK(PmA() && Has("b.patch.txt: refused") == 0 && g_plcN == g_pmNA, "a bad number of a thing A has is not judged: %s", g_logBuf);
+    Pack(""), Text(Ln(g_pmOwn, 1e9f, F(g_pmOwn))), Save(B1), PmOn(PM_AB, "Pack A");
+    CHECK(PmA() && Has("b.patch.txt: refused") && Has(kPlcWhy[PLC_FAR]) && g_plcN == g_pmNA && !g_plcLostN, "the second one's file is bad: %s", g_logBuf);
+    Pack(""), PmFileB(), Text("x\n"), Save(A1), PmOn(PM_AB, "Pack A");
+    CHECK(PmB() && PmBOwn() && Has("one.patch.txt: refused") && g_plcN == g_pmNB && !g_plcLostN, "the first one's file is bad: B has everything: %s", g_logBuf);
+    // old bytes that are not the game's: also where another mod's number stands
+    Pack(""), Dog(), Save(A1), Text(Ln(DOG, 1.0f, -70.0f)), Save(B1), PmOn(PM_AB, "Pack A");
+    CHECK(DogMoved() && OnlyDog() && Has("b.patch.txt: refused") && Has(kPlcWhy[PLC_OLD]), "a file made over another mod's numbers is refused: %s", g_logBuf);
+    // two files of ONE mod for one number: the second is refused, also when a mod above has the thing
+    Pack(""), Del(A1), Text(Ln(DOG, 1.0f, -200.0f)), Save(B1), Text(Ln(DOG, 2.0f, -200.0f)), Save("SH4Refined\\custom\\Pack B\\places\\c.patch.txt"), PmOn(PM_AB, "Pack A");
+    CHECK(F(DOG) == 1.0f && Has("c.patch.txt: refused") && Has(kPlcWhy[PLC_TAKEN]) && PmWords("Pack B", wb, 1, 0), "the first of the two holds: %s", g_logBuf);
+    Pack(""), Dog(), Save(A1), PmOn(PM_AB, "Pack A");
+    CHECK(DogMoved() && Has("c.patch.txt: refused") && Has(kPlcWhy[PLC_TAKEN]) && PmWords("Pack B", wb, 1, 1) && F(DOG) == -70.0f, "and the same below another mod: %s", g_logBuf);
+    Pack(""), Del("SH4Refined\\custom\\Pack B\\places\\c.patch.txt"), Del(A1), Del(B1);
+    // more than 8 files, one thing each
+    for (k = 0, va = g_pmOwn; k < 24; va += 4) {
+        if (PLK_OF(PlcField(g_m, va)) != PLK_PLACE || (k && PLC_THING(PlcField(g_m, va)) == PLC_THING(PlcField(g_m, w2[k - 1].va)))) continue;
+        w2[k].va = va, sprintf_s(rel, sizeof rel, "SH4Refined\\custom\\Pack %c\\places\\n%02d.patch.txt", k & 1 ? 'B' : 'A', k);
+        Text(Ln(va, F(va) + 3.0f, F(va))), Save(rel), ++k;
+    }
+    PmOn(PM_AB, "Pack A");
+    for (k = bad = 0; k < 24; ++k) { float x; memcpy(&x, g_stock + (w2[k].va - DLO), 4), bad += F(w2[k].va) != x + 3.0f; }
+    CHECK(!bad && g_plcN == 24 && Count(": taken:") == 24, "24 files of two mods, all in (%d not)", bad);
+    // the first write into the table fails: nothing of that mod, the other one stands
+    Pack(""), CHECK(Same(g_stock), "stock");
+    for (k = 0; k < 24; ++k) sprintf_s(rel, sizeof rel, "SH4Refined\\custom\\Pack %c\\places\\n%02d.patch.txt", k & 1 ? 'B' : 'A', k), Del(rel);
+    PmFileA(), PmFileB(), g_pokes = 0, g_pokeFailAt = 1, PmOn(PM_AB, "Pack A"), g_pokeFailAt = 0;
+    CHECK(PmB() && PmBOwn() && Has("one.patch.txt: refused") && !g_plcLostN, "A cannot be written: B has everything: %s", g_logBuf);
+    Pack(""), g_pokes = 0, g_pokeFailAt = 2, PmOn(PM_AB, "Pack A"), g_pokeFailAt = 0;
+    CHECK(PmA() && !PmBOwn() && F(g_pmOwn) != 0 && Has("b.patch.txt: refused") && !g_plcLostN && g_plcN == g_pmNA, "B cannot be written: only A, nothing kept of B: %s", g_logBuf);
+    PlcEnd(), CHECK(Same(g_stock), "the dll's end"), PlcTakeBack(), g_plcKey = 1, Pack(""), Del(A1), Del(B1);
+}
 static void TestReadme(void)
 {
     const TLock *l;
@@ -1280,7 +1388,7 @@ int main(int argc, char **argv)
     Mk("SH4Refined\\custom\\Pack A\\places"), Mk("SH4Refined\\custom\\Pack B\\places");
     CuInit();
     CHECK(!g_plcN && !Has("places:"), "nothing at the start (DllMain)");
-    TestMap(), TestTables(), TestBad(), TestNew(), TestRandom(), TestPack(), TestNewPack(), TestSites(), TestVictims(), TestScans(), TestPromise(), TestReadme();
+    TestMap(), TestTables(), TestBad(), TestNew(), TestRandom(), TestPack(), TestNewPack(), TestSites(), TestVictims(), TestScans(), TestPromise(), TestSeveralMods(), TestReadme();
     Wipe(full);
     printf("places_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

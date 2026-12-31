@@ -75,7 +75,7 @@ static void TestLimits(void)
         CHECK(sentence ? w->s[0] == ' ' && w->s[1] != ' ' : w->s[0] != ' ', "%s: leading blank", w->name);
         CHECK(w->s[strlen(w->s) - 1] != ' ', "%s: trailing blank", w->name);
         CHECK(strstr(w->s + (sentence ? 1 : 0), "  ") == NULL, "%s: two blanks", w->name);
-        if ((w->kind == 'D' || w->kind == 'S') && strcmp(w->name, "OLW_GAMEPLAY_ABOUT_D"))  // v3.66 PK366: About's line 1 ends with
+        if ((w->kind == 'D' || w->kind == 'S') && strcmp(w->name, "OLW_GAMEPLAY_ABOUT_D") && strcmp(w->name, "OLW_HERREGEN_HENRY") /* v3.117.0 REGEN: as the rows of her table beside it say it */)  // v3.66 PK366: About's line 1 ends with
             CHECK(w->s[strlen(w->s) - 1] == '.', "%s: a description ends with a full stop", w->name);  // ':' (OLW_ABOUT_TESTERS follows)
         CHECK(strstr(w->s, "Option ") == NULL || !strcmp(w->name, "OLW_RESERVED"), "%s names \"Option N\" (PLAN section 3)", w->name);
         CHECK(strstr(w->s, "Next door") == NULL, "%s: \"Next door.\" is \"Next room.\" now", w->name);
@@ -106,6 +106,7 @@ static const char *const kMvIni[] = { "Original", "Zoom", "FullWidth" };  // v3.
 static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 Fifth (MonLabel(4)'s old word; [Window] Monitor keeps the device name)
 static const char *const kGpDropIni[] = { "Off", "Very Rare", "Rare", "Normal", "Abundant" };  // v3.80 L0: gameplay.inc kGpName[GP_DROP]; x0.5 / x1 / x2 on screen
 static const char *const kFogStyleIni[] = { "Simple", "Complex" };  // v3.83 EN: [ScreenEffects] FogStyle (fxrows.inc kFxrStyleName), shown Off / On
+static const char *const kRhWord[2] = { "Off", "Auto" };  // v3.117.0 REGEN
 static const MapIni kMapIni[] = {
     { OLM_SETUP_LANTERN_SHADOWS, kZeroOne, 2, "fxrows.inc kFxr01Name (v3.112.0 LSH: Lantern Shadows Off / On)" },
     { OLM_FOG_COMPLEX_FOG, kFogStyleIni, 2, "fxrows.inc kFxrStyleName (v3.83 EN: Complex Fog Off / On; v3.84 PAGE: on the Fog page)" },
@@ -145,6 +146,7 @@ static const MapIni kMapIni[] = {
     { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
     { OLM_SETUP_PREVIEW, kPvModeName, PVM_N, "preview_sim.h kPvModeName ([ScreenEffects] Preview: Off / Stock / Live; Stock shows as On)" },  // v3.77 ON377
     { OLM_HUD_CHARGE_RING, kHudSetWord[HUDR_CHARGE], 3, "hudset_sim.h kHudSetWord ([HUD] ChargeRing: Always shows as On)" },  // v3.90 HUD
+    { OLM_PEILEEN_EILEEN_S_REGEN, kRhWord, 2, "[Gameplay] EileenRegen: Auto (the normal word) shows as On; a step writes Off / On" },  // v3.117.0 REGEN
     { OLM_HUD_REGEN_EFFECT, kHudSetWord[HUDR_REGEN], 3, "hudset_sim.h kHudSetWord ([HUD] RegenEffect: On shows as Healing, Always as On)" },
 };
 

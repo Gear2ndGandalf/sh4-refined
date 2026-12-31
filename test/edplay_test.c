@@ -322,7 +322,7 @@ static void TestRandomTrials(int withPack, int things)  // things 1: v3.113.0: +
         n = RandList(c);
         for (i = 0; things && i < (int)sizeof g_took0; ++i) *At(0x1078618u + i) = (BYTE)R(256);
         memcpy(g_took0, At(0x1078618u), sizeof g_took0);
-        ok = things ? GoNew(c, n, stage, room) : EdyStart(c, n, 0, stage, room);
+        ok = things ? GoNew(c, n, stage, room) : EdyStart(c, n, NULL, stage, room);
         if (!ok || !EdyOn() || !g_edy || !InGame(c, n)) { ++bad; CHECK(0, "trial %d: not started: %s | %s", t, EdyWhy(), g_logBuf); continue; }
         if (step >= 1) EdyTick(), bad += g_asked != room;
         if (step >= 2) GMove(stage, room), lifted += memcmp(g_pre, BLK, 128) != 0;
@@ -570,10 +570,10 @@ static void TestPackAndTrial(void)
     c[0] = Ch(DOG, Fl(22.0f)), c[1] = Ch(hp + 20, Fl(0.0f)), c[2] = Ch(lock + 4, 5);
     for (i = 3, k = 2; k < 8; ++k) i = Add(c, i, Ch(lock + 4 * k, 0));
     Clean(2, 4), CHECK(Play(c, i), "over the pack: %s %s", EdyWhy(), g_logBuf);
-    CHECK(F(DOG) == 22.0f && F(DOG + 8) == 900.0f && F(DOG + 20) == 1.5f, "a place of the trial is a whole one; the pack's turn stays");
-    CHECK(F(hp) == 50.0f && F(hp + 20) == 0.0f && F(hp + 12) != *(float *)(g_stockS + (hp + 12 - SLO)), "the pack's other numbers of the enemy stay");
+    CHECK(F(DOG) == 22.0f && F(DOG + 8) == 900.0f && F(DOG + 20) == *(float *)(g_stock + (DOG + 20 - DLO)), "v3.117.0: the thing is the trial's: also the pack's turn goes");
+    CHECK(F(hp) == *(float *)(g_stockS + (hp - SLO)) && F(hp + 20) == 0.0f && F(hp + 12) == *(float *)(g_stockS + (hp + 12 - SLO)), "v3.117.0: a kind of enemy is one thing too");
     CHECK(U(lock + 4) == 5 && U(lock + 8) == 0, "a lock row of the trial is a whole one");
-    CHECK(Has("over 7 number(s) of the active pack, as one list"), "one line: %s", g_logBuf);
+    CHECK(Has("(7 number(s) stood), as one list"), "one line: %s", g_logBuf);
     // read again with the same pack: it stays; with another: it ends, and that one is in
     g_logLen = 0, Pack("Pack A"), CHECK(EdyOn() && F(DOG) == 22.0f && !Has("places:"), "the same pack read again: the trial stays: %s", g_logBuf);
     Text(Ln(DOG, 60.0f, -200.0f)), Save(B1), Pack("Pack B"), CHECK(!EdyOn() && F(DOG) == 60.0f && F(hp) == *(float *)(g_stockS + (hp - SLO)) && Has("the trial has ended") && Has("Pack B"), "another pack: %s", g_logBuf);
@@ -606,6 +606,117 @@ static void TestPackAndTrial(void)
     Clean(2, 4), CHECK(Play(c, 1), "in"), g_pokes = 0, g_pokeFailAt = 3, g_cuRescanAsk = 0, EdyStop("x"), g_pokeFailAt = 0;
     CHECK(Has("ANOMALY") && !g_plcN && g_cuRescanAsk == 1 && !g_plcKey, "the pack is asked for again: %s", g_logBuf);
     GMove(2, 9), Pack("Pack A"), CHECK(SameBase() && g_plcN == 7, "and is in again");
+}
+// ================================================================ v3.117.0 PACKS: several mods: the trial is to the byte what the save gives
+static void On(const char *names)  // the mods that are on, first wins, "A|B|C": [Content] Pack is missing and load_order.txt names them (the old soft cut), "-" before the rest
+{
+    static const char *const all[4] = { "Pack A", "Pack B", "Pack C", "Own" };
+    char t[400] = "", *p, *next = NULL;
+    int i;
+    char l[200];
+    strcpy_s(l, sizeof l, names);
+    for (p = strtok_s(l, "|", &next); p; p = strtok_s(NULL, "|", &next)) strcat_s(t, sizeof t, p), strcat_s(t, sizeof t, "\r\n");
+    for (i = 0; i < 4; ++i) if (!strstr(names, all[i])) strcat_s(t, sizeof t, "-"), strcat_s(t, sizeof t, all[i]), strcat_s(t, sizeof t, "\r\n");
+    strcpy_s(g_txt, sizeof g_txt, t), g_txtN = (unsigned)strlen(t), Save("SH4Refined\\custom\\load_order.txt");
+    Pack(NULL);
+}
+static void Lists(const char *mod, const EdsChange *c, int n)  // its two files, as a save writes them; n 0: none
+{
+    static const char *const f[2] = { "1 places", "2 more" };
+    EdsPack p;
+    char rel[200];
+    int i;
+    CHECK(!EdsBuild(&p, c, n, g_exeN, g_exeH, mod, "", ""), "built");
+    for (i = 0; i < 2; ++i) {
+        sprintf_s(rel, sizeof rel, "SH4Refined\\custom\\%s\\places\\%s.patch.txt", mod, f[i]);
+        if (!n || !p.f[i].len) { Del(rel); continue; }
+        memcpy(g_txt, p.f[i].b, g_txtN = p.f[i].len), Save(rel);
+    }
+    EdsFree(&p);
+}
+static int Other(const EdsChange *from, int n, EdsChange *out)  // another mod's say on some of the same things
+{
+    static const unsigned char kItem[9] = { 1, 2, 3, 4, 5, 8, 9, 10, 11 };
+    const int gone = R(2), item = R(2), lock = R(2), by = 1 + (int)R(8);
+    int i, j, k = 0;
+    for (i = 0; i < n; ++i) {
+        EdsChange c = from[i];
+        if (c.kind == EDS_GONE ? !gone : c.kind == EDS_ITEM ? !item : c.kind == EDS_LOCK ? !lock : R(3) == 0) continue;
+        if (c.kind == EDS_PLACE) c = Ch(c.va, Fl((float)R(9000) - 4500.0f));
+        if (c.kind == EDS_TURN) c = Ch(c.va, Fl((float)R(300) * 0.01f + 0.005f));
+        if (c.kind == EDS_STAT && R(2)) memcpy(c.now, c.old, 4);
+        if (c.kind == EDS_ITEM) { for (j = 0; j < 9 && kItem[j] != c.now[0]; ++j) {} c.now[0] = kItem[(j + by) % 9]; }
+        out[k++] = c;
+    }
+    return k;
+}
+static void TestSeveral(void)
+{
+    static EdsChange pool[2048], m[4][2048], c[2048];
+    static BYTE d[DN], st[SN];
+    static PlcWord w[4096];
+    static const char *const name[4] = { "Pack A", "Pack B", "Pack C", "Own" };
+    static const char *const order[6] = { "Pack A|Own|Pack B|Pack C", "Own|Pack A|Pack B|Pack C", "Pack B|Pack C|Own|Pack A", "Pack C|Pack B|Pack A|Own", "Pack A|Pack B|Pack C", "Pack C|Pack A" };
+    int t, i, k, n, np, nm[4], bad = 0, lost = 0, back = 0, done = 0, second = 0;
+    char o[200];
+    Mk("SH4Refined\\custom\\Pack C\\places"), Mk("SH4Refined\\custom\\Own\\places"), Del(A2);
+    // by hand: A holds the dog's place, the own mod its turn and an enemy, B the dog and that enemy too
+    {
+        const unsigned hp = 0x5B8D80u + 200 * 3 + 40;
+        Del(A1), Del(B1), On(""), CHECK(Same(g_stock), "nothing on: %s", g_logBuf);
+        m[0][0] = Ch(DOG, Fl(11.0f)), Lists("Pack A", m[0], 1);
+        m[3][0] = Ch(DOG + 20, Fl(1.5f)), m[3][1] = Ch(hp, Fl(50.0f)), Lists("Own", m[3], 2);
+        m[1][0] = Ch(DOG, Fl(33.0f)), m[1][1] = Ch(hp + 20, Fl(0.0f)), Lists("Pack B", m[1], 2), Lists("Pack C", c, 0);
+        On("Pack A|Own|Pack B"), Base();
+        CHECK(F(DOG) == 11.0f && F(DOG + 20) != 1.5f && F(hp) == 50.0f && F(hp + 20) != 0.0f && g_plcModN == 3 && g_plcLostN == 3, "the first has the dog, the own one the enemy: %d %d %s", g_plcModN, g_plcLostN, g_logBuf);
+        n = PlcWordsOf(PlcModOf("own"), w, 4096), CHECK(n == 2 && w[0].va == hp && !w[0].out && w[1].va == DOG + 20 && w[1].out && w[1].was == *(unsigned *)(g_stock + (DOG + 20 - DLO)), "all of the own mod's words, and nothing of another: %d", n);
+        c[0] = m[3][0], Clean(2, 4), CHECK(EdyStart(c, 1, "Own", 2, 4), "the enemy given back: %s", EdyWhy());
+        CHECK(F(DOG) == *(float *)(g_stock + (DOG - DLO)) && F(DOG + 20) == 1.5f, "the dog is the list's: also its place is not A's");
+        CHECK(F(hp) == *(float *)(g_stockS + (hp - SLO)) && F(hp + 20) == 0.0f, "what only the own mod kept out comes in: B's number of that enemy");
+        for (k = i = 0; i < g_plcN; ++i) k += g_plcW[i].mod == PLC_NOMOD && !g_plcW[i].out;
+        CHECK(g_plcN == 2 && k == 2 && PlcHolder(g_plcMap, DOG) == PLC_NOMOD + 1 && g_plcLostN == 3 && g_plcModN == 3, "the words of a trial are no mod's; the lists of the mods wait: %d %d", g_plcN, k);
+        EdyStop("x"), CHECK(SameBase() && PlcWordsOf(1, w, 4096) == 2 && PlcHolder(g_plcMap, DOG) == 1 && PlcHolder(g_plcMap, hp) == 2, "all as before");
+        Clean(2, 4), CHECK(!EdyStart(c, 0, NULL, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY]), "nothing of its own: nothing to try");
+        Clean(2, 4), CHECK(EdyStart(c, 0, "Own", 2, 4) && F(DOG) == 11.0f && F(hp + 20) == 0.0f && F(hp) != 50.0f, "the own mod emptied: only the others'"), EdyStop("x"), CHECK(SameBase(), "back");
+        Clean(2, 4), CHECK(!EdyStart(c, 0, "Pack C", 2, 4), "a mod that is not on");
+    }
+    for (t = 0; t < 400 && bad < 5; ++t) {
+        const char *const ord = order[R(6)];
+        const int on = strstr(ord, "Own") != NULL;
+        np = RandList(pool);
+        for (i = 0; i < 4; ++i) nm[i] = Other(pool, np, m[i]), Lists(name[i], m[i], nm[i]);
+        On(ord), Base();
+        if (Has(": refused, nothing")) { ++bad, CHECK(0, "%d: %s", t, g_logBuf); continue; }
+        lost += g_plcLostN > 0;
+        if (on && nm[3]) {  // nothing of the own mod is lost, wherever it stands
+            n = PlcWordsOf(PlcModOf("Own"), w, 4096);
+            for (i = k = 0; i < n; ++i) { int j; second += w[i].out; for (j = 0; j < nm[3] && m[3][j].va != w[i].va; ++j) {} k += j < nm[3] && !memcmp(m[3][j].now, &w[i].now, 4) && !memcmp(m[3][j].old, &w[i].was, 4); }
+            if (n != nm[3] || k != n) ++bad, CHECK(0, "%d: the own mod has %d words, %d came, %d right", t, nm[3], n, k);
+        }
+        n = Other(pool, np, c), Clean(2, 4);
+        if (!EdyStart(c, n, on ? "Own" : NULL, 2, 4)) {
+            if (n && strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY])) ++bad, CHECK(0, "%d: not started: %s %s", t, EdyWhy(), g_logBuf);
+            continue;
+        }
+        memcpy(d, At(DLO), DN), memcpy(st, At(SLO), SN), ++done;
+        EdyStop("x");
+        if (!SameBase()) ++bad, CHECK(0, "%d: not as before", t);
+        Lists("Own", c, n), sprintf_s(o, sizeof o, "Own|%s", !strncmp(ord, "Own|", 4) ? ord + 4 : ord);
+        {   // the same order without the own mod behind it
+            char *q = strstr(o + 3, "|Own");
+            if (q) memmove(q, q + 4, strlen(q + 4) + 1);
+        }
+        On(o);
+        if (Has(": refused, nothing")) { ++bad, CHECK(0, "%d: after the save: %s", t, g_logBuf); continue; }
+        back += g_plcLostN > 0;
+        if (memcmp(d, At(DLO), DN) || memcmp(st, At(SLO), SN)) {
+            for (i = 0; i < (int)DN && d[i] == At(DLO)[i]; ++i) {}
+            ++bad, CHECK(0, "%d (%s): the trial is not what the save gives, first at %X", t, ord, DLO + i);
+        }
+    }
+    CHECK(!bad && done > 300 && lost > 200 && back > 200 && second > 200, "%d trials against their saves: %d bad; %d times a mod kept another's words out, %d after the save, %d words of the own mod not in force", done, bad, lost, back, second);
+    for (i = 0; i < 4; ++i) Lists(name[i], c, 0);
+    Del("SH4Refined\\custom\\load_order.txt"), Pack("");
 }
 // ================================================================ v3.113.0: new things
 #define TKN At(0x1078618u)
@@ -719,7 +830,7 @@ static void NClean(int stage, int room)
 }
 static int NPlay(const EdsChange *c, int n, int whole, const NthList *l)
 {
-    if (!EdyStartNew(c, n, whole, l, STAGE, ROOM)) return 0;
+    if (!EdyStartNew(c, n, whole ? "Own" : NULL, l, STAGE, ROOM)) return 0;
     EdyTick();
     if (!g_asked) return 0;
     NMove(STAGE, g_asked), g_asked = 0;
@@ -738,7 +849,7 @@ static void TestNewRules(void)
 {
     static NthList mine, pack, l;
     static EdsChange out[2048];
-    int n, i, k, lost, e;
+    int n, i, k, e;
     memset(&mine, 0, sizeof mine), memset(&pack, 0, sizeof pack), memset(&g_ntPack, 0, sizeof g_ntPack);
     Pack(""), Base();
     // the invented words are cut off, wherever they stand; nothing else is
@@ -768,20 +879,18 @@ static void TestNewRules(void)
     // the pack's own: whole 0 they stay (the editor's hold in the same slot), whole 1 the editor's list is all
     pack.id = 0xABCD0001u, PutT(&pack, Thing(NTH_ITEM, 2, 4, 1, 1)), PutT(&pack, Thing(NTH_ITEM, 2, 4, 2, 2)), PutT(&pack, Thing(NTH_ITEM, 2, 9, 1, 3)), CHECK(pack.n == 3, "a pack");
     e = mine.n;
-    CHECK(EdyThings(&pack, &mine, 0, 2, 4, &l, &lost) && l.n == e + 2 && lost == 1 && l.t[0].item == 9 && l.t[1].slot == 2, "over the pack's: %d, %d give way", l.n, lost);
-    CHECK(EdyThings(&pack, &mine, 1, 2, 4, &l, &lost) && l.n == e && !lost, "in place of the pack's");
-    CHECK(EdyThings(&pack, &mine, 0, 2, 9, &l, &lost) && l.n == e + 2 && !lost, "the slot of another room is no loss here: %d", l.n);
+    CHECK(EdyThings(&mine) && EdyThings(&pack) && e == mine.n && !EdyThingsSame(&mine, &pack) && EdyThingsSame(&pack, &pack), "both are good lists");
     g_ntPack = pack, l.n = 0;
     NClean(2, 4), CHECK(NewIs(NTH_ITEM, 1) && NPlay(g_nc, 1, 1, &l) && g_ntTrialOn && !NewIs(NTH_ITEM, 1) && !NewIs(NTH_ITEM, 2), "whole and empty: the pack's are not there"), NMove(2, 4), CHECK(NewIs(NTH_ITEM, 1) && !g_edy && TOOKOK(), "after it they are");
     NClean(2, 4), CHECK(NPlay(g_nc, 0, 1, &l) && !NewIs(NTH_ITEM, 1), "nothing but that: a trial: %s", EdyWhy()), NMove(2, 9);
-    NClean(2, 4), CHECK(!EdyStartNew(g_nc, 0, 0, &l, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY]), "not over it: nothing would change");
-    NClean(2, 4), CHECK(NPlay(g_nc, 1, 0, &l) && NewIs(NTH_ITEM, 1) && NewIs(NTH_ITEM, 2) && g_newFrom == 2, "laid over it: they are there"), NMove(2, 9);
+    NClean(2, 4), CHECK(!EdyStartNew(g_nc, 0, 0, &pack, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_EMPTY]), "the ones that stand already, and nothing else: nothing would change");
+    NClean(2, 4), CHECK(NPlay(g_nc, 1, 0, &pack) && NewIs(NTH_ITEM, 1) && NewIs(NTH_ITEM, 2) && g_newFrom == 2 && Has("has 3 new thing(s)") && !Has("are not there"), "no new things of the list's own: those of the mod that is on are there"), NMove(2, 9);
+    // v3.117.0: only one mod's: with some of the list's own the pack's are not there, not even in a free slot, and nothing of them is lost afterwards
+    NClean(2, 4), CHECK(NPlay(g_nc, 1, 0, &mine) && NewIs(NTH_ITEM, 1) && !NewIs(NTH_ITEM, 2) && NtList()->n == mine.n && Has("are not there"), "its own alone"), NMove(2, 4), CHECK(NewIs(NTH_ITEM, 2) && NtList()->n == 3 && TOOKOK(), "after it the mod's again");
     // 256 of mine and the pack's: this room's are all in
     memset(&mine, 0, sizeof mine);
     for (i = 0; i < 20000 && mine.n < NTH_MAX; ++i) PutT(&mine, Thing(NTH_ITEM, 2 + R(7), 10 + R(30), 1 + R(8), 9));
-    CHECK(mine.n == NTH_MAX, "a full list: %d", mine.n), CHECK(EdyThings(&pack, &mine, 0, 2, 4, &l, &lost) && l.n == NTH_MAX && !lost, "full");
-    for (i = k = 0; i < l.n; ++i) k += l.t[i].world == 2 && l.t[i].room == 4;
-    CHECK(k == 2, "the room's own are in a full list: %d", k);
+    CHECK(mine.n == NTH_MAX, "a full list: %d", mine.n), CHECK(EdyThings(&mine), "full");
     // refused: a bad one, twice the same slot, too many
     memset(&mine, 0, sizeof mine), PutT(&mine, Thing(NTH_ITEM, 2, 4, 1, 9)), mine.t[1] = mine.t[0], mine.n = 2, NClean(2, 4);
     CHECK(!EdyStartNew(g_nc, 1, 0, &mine, 2, 4) && !strcmp(EdyWhy(), kEdyWhy[EDW_REFUSED]) && SameBase() && !g_edy && !g_ntTrialOn, "twice the same slot");
@@ -899,7 +1008,7 @@ static void TestNewRandom(void)
             case A_START:
                 RandThings(&mine, STAGE, ROOM, 1 + (int)R(9), (int)R(6)), n = R(2) ? RandList(g_nc) : 0, n = Words(g_nc, n, &mine), i = 0;
                 if (STAGE < 2) { g_faultAt = 0; break; }
-                __try { i = EdyStartNew(g_nc, n, g_ntPack.n && !R(3), &mine, STAGE, ROOM); } __except (EXCEPTION_EXECUTE_HANDLER) { i = -1; }
+                __try { i = EdyStartNew(g_nc, n, g_ntPack.n && !R(3) ? "Own" : NULL, &mine, STAGE, ROOM); } __except (EXCEPTION_EXECUTE_HANDLER) { i = -1; }
                 if (i == 1) ++trials;
                 if (!i && !w && !g_faults && mine.n) ++bad, CHECK(0, "game %d: a trial was not started: %s | %s", t, EdyWhy(), g_logBuf);
                 break;
@@ -969,7 +1078,7 @@ int main(int argc, char **argv)
         if (f == PLK_PLACE) g_placeVa[g_placeN++] = va;
         if (f == PLK_TURN) g_turnVa[g_turnN++] = va;
     }
-    TestWalk(), TestRules(), TestAround(), TestPackAndTrial();
+    TestWalk(), TestRules(), TestAround(), TestPackAndTrial(), TestSeveral();
     Pack("");
     {   // a pack with one of each for the random trials
         char s[2000] = "";
@@ -980,7 +1089,7 @@ int main(int argc, char **argv)
         strcat_s(s, sizeof s, Ln(DOG, 11.0f, -200.0f)), strcat_s(s, sizeof s, Ln(DOG + 8, 33.0f, 900.0f));
         Text(s), Save(A1);
     }
-    TestRandomTrials(0, 0), TestRandomTrials(1, 0), TestRandomTrials(0, 1), TestRandomTrials(1, 1);
+    Pack(""), TestRandomTrials(0, 0), TestRandomTrials(1, 0), TestRandomTrials(0, 1), TestRandomTrials(1, 1);
     TestNewRules(), TestNewSaves(), TestNewRandom();
     Wipe(full);
     printf("edplay_test: %d checks (and %d of places_test), %d failed\n", g_checks - k, k, g_fails);

@@ -304,6 +304,8 @@ EXTRA3112 = [('OLW_TITLEMENU_WORD_D', 'D', "Full: SH4 Refined's word under the l
              ('OLW_TITLEMENU_NO_NAME_D', 'D', 'Stock: no line with who you play.'), ('OLW_TITLEMENU_GREY', 'D', 'SH4 Refined adds nothing to the title now.')]
 EXTRA3112 += [('OLW_LANTERN_FIRST', 'D', 'Turn the Lantern on first.')]  # v3.112.0 LSH: Lantern Shadows while Lantern is Off (fxrows.inc)
 EXTRA += EXTRA3112
+# v3.117.0 REGEN: Eileen's Regen, its grey reasons (regen.inc RhWhy; both menus)
+EXTRA += [('OLW_HERREGEN_HENRY', 'D', 'Only while you play Eileen'), ('OLW_HERREGEN_GREY', 'D', 'Not while Regeneration is on.')]
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

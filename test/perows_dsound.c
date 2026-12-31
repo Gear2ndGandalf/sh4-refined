@@ -10,7 +10,9 @@
 #include "perows_knobs.h"
 __declspec(dllexport) int SH4PE_Patches[4];
 #ifndef OLD
-#ifdef NEW158                                   // v3.115.0 X2: her v1.58.0: 46 rows, no health plus of her own
+#ifdef NEW160                                   // v3.117.0 REGEN: her v1.60.0: without the rows 502 to 504
+#include "out/perows_table_160.h"
+#elif defined NEW158                                   // v3.115.0 X2: her v1.58.0: 46 rows, no health plus of her own
 #include "out/perows_table_158.h"
 #else
 #include "out/perows_table.h"
@@ -72,6 +74,10 @@ __declspec(dllexport) void Fresh(void)          // the table and the values as a
     for (i = 0; i < ROWS_N; ++i) memset(&g_row[i], 0xEE, sizeof g_row[i]), g_row[i].r = kRows[i], K.val[i] = K.ini[i] = kRows[i].def;
     SH4PE_Rows.magic = 0x52504853, SH4PE_Rows.version = 1, SH4PE_Rows.size = 0x40, SH4PE_Rows.rowSize = 0x40, SH4PE_Rows.count = ROWS_N, SH4PE_Rows.ready = 1;
 }
+#if defined NEW158 || defined NEW160            // v3.117.0 REGEN: who is played, and whether she heals herself (a stand-in for v1.60.0 can be told to lie: K.active)
+__declspec(dllexport) int __cdecl SH4PE_Enabled(void) { return V(1) != 0.0f; }
+__declspec(dllexport) int __cdecl SH4PE_RegenActive(void) { const int i = At(502); return K.active || (V(1) != 0.0f && i >= 0 && K.val[i] != 0.0f && V(503) > 0.0f); }
+#endif
 __declspec(dllexport) PeRow *RowOf(int id) { return &g_row[At((DWORD)id)].r; }
 __declspec(dllexport) int IndexOf(int id) { return At((DWORD)id); }
 #endif

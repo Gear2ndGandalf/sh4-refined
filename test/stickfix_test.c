@@ -72,7 +72,7 @@ static void Fresh(void)
     }
     FlushInstructionCache(GetCurrentProcess(), B(0x406000), 0x3000);
     g_sfState = SF_NO, memset((void *)g_sfFlicks, 0, sizeof g_sfFlicks), g_pokes = g_fail = g_logs = g_anoms = 0, g_last[0] = 0, g_iniOn = 1;
-    g_r3Pe = NULL, g_r3PeVer = 0, g_lists = 0, SH4R_Room302.offer = 63;
+    g_r3Pe = NULL, g_r3PeVer = 0, g_lists = 0, SH4R_Room302.offer = 63 | 64;  // v3.117.0: offered since the dll was loaded
 }
 typedef struct { BYTE b[0x2A4]; } Input;
 static const DWORD kId[4] = { 0, 4, 8, 0x14 };  // lX, lY, lRy, lRx, as the poll asks them
@@ -253,6 +253,17 @@ int main(int argc, char **argv)
         T(!bad, "Playable Eileen's PadAxis: the same events (%d of 200000 differ)", bad);
     }
 
+    // v3.117.0: her Init (dsound.dll) runs before ours, seen live: the bit must stand in the dll as it is loaded, not only from SfDecide on
+    {
+        static char src[200000];
+        FILE *s = fopen("..\\src\\room302.inc", "rb");
+        const char *a, *e, *m;
+        src[s ? fread(src, 1, sizeof src - 1, s) : 0] = 0;
+        if (s) fclose(s);
+        a = strstr(src, "R3Export SH4R_Room302 = {"), e = a ? strstr(a, "};") : NULL, m = a ? strstr(a, "| R3_STICK") : NULL;
+        T(a && e && m && m < e, "the bit stands in SH4R_Room302's own initial value");
+    }
+
     // who does it
     T(SfDecideRule(1, 0, 0) == SF_IN && SfDecideRule(0, 0, 0) == SF_NO, "without her: at the start");
     T(SfDecideRule(1, 1, 0) == SF_WAIT && SfDecideRule(0, 1, 0) == SF_WAIT && SfDecideRule(0, 1, 1) == SF_NO && SfDecideRule(1, 1, 1) == SF_IN,
@@ -269,6 +280,8 @@ int main(int argc, char **argv)
     T(g_sfState == SF_NO && !g_pokes && SH4R_Room302.offer == 63 && strstr(g_last, "Playable Eileen's (v1.59)"), "v1.59.0: hers stays");
     Fresh(), g_r3Pe = (HMODULE)1, g_r3PeVer = 1 << 16 | 60, SfDecide(0), *B(0x406F54) = 0x90, SfDecide(1);
     T(g_sfState == SF_NO && !g_pokes && SH4R_Room302.offer == 63 && strstr(g_last, "another mod"), "another mod came in between: the bit is taken back");
+    Fresh(), g_r3Pe = (HMODULE)1, g_r3PeVer = 1 << 16 | 60, g_iniOn = 0, SfDecide(0);
+    T(g_sfState == SF_NO && !g_pokes && SH4R_Room302.offer == 63, "StickFlick=0 beside her: not offered from our start on");
     Fresh(), g_r3Pe = (HMODULE)1, g_fail = 1, SfDecide(0), SfDecide(1);
     T(g_sfState == SF_NO && g_anoms == 1 && SH4R_Room302.offer == 63, "beside her, a failed write: the bit is taken back");
     Fresh(), *B(0x406F54) = 0x90, SfDecide(0);

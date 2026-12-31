@@ -80,13 +80,14 @@ static float RgDt(int rate)
 }
 
 // ---------------------------------------------------------------- who heals (regen.inc RgWho)
-enum { RGW_NA, RGW_OFF, RGW_HENRY, RGW_EILEEN, RGW_PE, RGW_LEGACY, RGW_TOPUP, RGW_N };  // v3.102.0 PEC: + RGW_TOPUP
+enum { RGW_NA, RGW_OFF, RGW_HENRY, RGW_EILEEN, RGW_PE, RGW_LEGACY, RGW_TOPUP, RGW_SLOW, RGW_N };  // v3.102.0 PEC: + RGW_TOPUP; v3.117.0 REGEN: + RGW_SLOW
 static const char *const kRgWhoName[RGW_N] = {
     "nobody (Refined's regeneration is not installed)", "nobody (Regeneration Off)", "SH4 Refined (Henry)",
     "SH4 Refined (Eileen: Playable Eileen's own regeneration is off)",
     "Playable Eileen's own regeneration (Refined's is Off)",
     "Playable Eileen (before v1.23.2: no SH4PE_RegenActive; the row is its ini front end, Refined does not heal)",
-    "SH4 Refined on top of Playable Eileen's own (the chosen speed in all)" };
+    "SH4 Refined on top of Playable Eileen's own (the chosen speed in all)",
+    "SH4 Refined (Eileen's Regen: the slow healing Playable Eileen had before v1.60.0)" };
 // pe: dsound.dll with SH4PE_Patches is loaded; hasActive / active: SH4PE_RegenActive exported / its value; hasEnabled /
 // enabled: SH4PE_Enabled exported / its value (1 = Eileen); ready: Refined's regeneration is installed
 static int RgWho(int ready, int level, int pe, int hasActive, int active, int hasEnabled, int enabled)
@@ -121,11 +122,84 @@ static float RgTopUp(float want, float rise, float mx, float dt)
     return want > rise ? want - rise : 0.0f;
 }
 
+// ---------------------------------------------------------------- v3.117.0 REGEN: Eileen's Regen
+// The slow healing of Playable Eileen before her v1.60.0 (her [Defense], RegenGameFrame), taken over: 5 % of max health a minute, 60 s after the last loss,
+// never in Room 302 (stage 1). Only when her settings table is read and has no row 502 any more: beside an older version her own healing and rows stay alone.
+// Values: SH4Refined.ini [Gameplay] EileenRegen / EileenRegenRate / EileenRegenDelay; each one that is "Auto" (or missing, or not understood) is hers from
+// SH4PlayableEileen.ini [Defense] Regen / RegenRate / RegenDelay (missing there: 1 / 5 / 60), read as she reads it, in her limits.
+#define RH_RATE_DEF 5.0f     // % of max health a minute
+#define RH_RATE_MAX 15.0f
+#define RH_DELAY_DEF 60.0f   // seconds
+#define RH_DELAY_MIN 30.0f
+#define RH_DELAY_MAX 120.0f
+enum { RHK_ON = 1, RHK_RATE = 2, RHK_DELAY = 4 };
+typedef struct { int on; float rate, delay; int own; } RhVal;  // own: RHK_* = the value is ours
+static int RhNum(const char *s, double *v)  // 1 = a number and nothing else (a decimal comma counts, as in hers)
+{
+    char b[64], *e, *c;
+    size_t n = strlen(s);
+    if (n >= sizeof b) return 0;
+    memcpy(b, s, n + 1);
+    if ((c = strchr(b, ',')) != NULL && !strchr(b, '.') && !strchr(c + 1, ',')) *c = '.';
+    *v = strtod(b, &e);
+    if (e == b) return 0;
+    while (*e == ' ' || *e == '\t') ++e;
+    return !*e && *v == *v;
+}
+static float RhClamp(double v, float lo, float hi) { return !(v > lo) ? lo : v > hi ? hi : (float)v; }  // (not a number: lo)
+static double RhHers(const char *s, double def)  // her IniFloatIn: missing = def, else atof (a comma as above; no number = 0)
+{
+    char b[64], *c;
+    size_t n;
+    if (!s) return def;
+    if ((n = strlen(s)) >= sizeof b) return 0.0;  // (the ini reader cuts at 63)
+    memcpy(b, s, n + 1);
+    if ((c = strchr(b, ',')) != NULL && !strchr(b, '.') && !strchr(c + 1, ',')) *c = '.';
+    return atof(b);
+}
+// own[3]: our three texts, hers[3]: hers (NULL = the key is missing). Returns RHK_* of ours that were not understood (hers holds for them)
+static int RhResolve(const char *const own[3], const char *const hers[3], RhVal *o)
+{
+    double v;
+    int bad = 0;
+    o->own = 0;
+    o->on = RhHers(hers[0], 1.0) != 0.0;
+    o->rate = RhClamp(RhHers(hers[1], RH_RATE_DEF), 0.0f, RH_RATE_MAX);
+    o->delay = RhClamp(RhHers(hers[2], RH_DELAY_DEF), RH_DELAY_MIN, RH_DELAY_MAX);
+    if (own[0] && !RgStrEqI(own[0], "Auto")) {
+        if (RgStrEqI(own[0], "On") || !strcmp(own[0], "1")) o->on = 1, o->own |= RHK_ON;
+        else if (RgStrEqI(own[0], "Off") || !strcmp(own[0], "0")) o->on = 0, o->own |= RHK_ON;
+        else bad |= RHK_ON;
+    }
+    if (own[1] && !RgStrEqI(own[1], "Auto")) {
+        if (RhNum(own[1], &v)) o->rate = RhClamp(v, 0.0f, RH_RATE_MAX), o->own |= RHK_RATE;
+        else bad |= RHK_RATE;
+    }
+    if (own[2] && !RgStrEqI(own[2], "Auto")) {
+        if (RhNum(own[2], &v)) o->delay = RhClamp(v, RH_DELAY_MIN, RH_DELAY_MAX), o->own |= RHK_DELAY;
+        else bad |= RHK_DELAY;
+    }
+    return bad;
+}
+static int RhShows(const RhVal *v) { return v->on && v->rate > 0.0f; }  // the row's value (a rate of 0 heals nobody: Off, as RegenActive had it)
+static void RhTurn(RhVal *v, int on)  // the row: from now on all three are ours; On must heal, so a rate of 0 becomes the normal one
+{
+    v->on = on != 0;
+    if (on && !(v->rate > 0.0f)) v->rate = RH_RATE_DEF;
+    v->own = RHK_ON | RHK_RATE | RHK_DELAY;
+}
+// 1 = Eileen's Regen is in charge. gone: her table is read and has no row 502; the rest as RgWho. (Stage 1 and the waits: RgStep)
+static int RhWho(int ready, int level, int pe, int hasActive, int active, int hasEnabled, int enabled, int gone, const RhVal *v)
+{
+    return ready && level <= 0 && pe && hasActive && !active && hasEnabled && enabled && gone && RhShows(v);
+}
+static float RhPerSec(const RhVal *v, float mx) { return mx > 0.0f && RhShows(v) ? mx * v->rate / 100.0f / 60.0f : 0.0f; }
+
 // ---------------------------------------------------------------- the tick
-enum { RGS_OFF, RGS_HEAL, RGS_FULL, RGS_WAIT, RGS_AURA, RGS_R302, RGS_BUSY, RGS_DEAD, RGS_PAUSED, RGS_RESET, RGS_HERS, RGS_N };  // v3.102.0 PEC: + RGS_HERS
+enum { RGS_OFF, RGS_HEAL, RGS_FULL, RGS_WAIT, RGS_AURA, RGS_R302, RGS_BUSY, RGS_DEAD, RGS_PAUSED, RGS_RESET, RGS_HERS, RGS_NO302, RGS_N };  // v3.102.0 PEC: + RGS_HERS; v3.117.0 REGEN: + RGS_NO302
 static const char *const kRgStateName[RGS_N] = { "off", "healing", "full", "hurt", "near a ghost aura",
                                                  "Room 302's own heal", "busy", "no health", "paused", "a door or load",
-                                                 "Playable Eileen's own is as fast" };
+                                                 "Playable Eileen's own is as fast", "in Room 302" };
 typedef struct {
     double clock;      // gameplay seconds (unpaused ticks with a valid sample)
     double hurtAt;     // clock at the last HP loss
@@ -140,7 +214,7 @@ typedef struct {
     int paused;        // game phase 2 (pause menu, inventory, map, Options, ...)
     int busy;          // not free for healing: event, door, scripted input, interaction, dying state, load, movie
     int aura;          // she stands in a ghost / haunting aura this frame
-    int r302;          // the game's own Room 302 heal runs (stage 1, story flag 0x51F clear)
+    int r302;          // 1 = the game's own Room 302 heal runs (stage 1, story flag 0x51F clear); v3.117.0 REGEN: 2 = Eileen's Regen in stage 1: never
     float dt;          // this tick's seconds (RgDt)
     float perSec;      // HP a second Refined may heal now (0 = Refined does not heal: Off, PE's own, older PE)
     float delay;       // RegenDelay seconds
@@ -185,7 +259,7 @@ static float RgStep(RgState *s, const RgIn *in, int *state, float *lost)
     else if (!(hp > 0.0f)) *state = RGS_DEAD;
     else if (waiting) *state = RGS_WAIT;
     else if (in->aura) *state = RGS_AURA;
-    else if (in->r302) *state = RGS_R302;
+    else if (in->r302) *state = in->r302 == 2 ? RGS_NO302 : RGS_R302;  // v3.117.0 REGEN
     else if (in->busy) *state = RGS_BUSY;
     else if (!(hp < mx)) *state = RGS_FULL;
     else {

@@ -21,9 +21,14 @@
 #ifndef PLC_MEM  // (test\places_test.c: the same addresses in its own image)
 #define PLC_MEM ((BYTE *)(ULONG_PTR)PLC_LO)
 #endif
-#define PLC_FILES 8  // files of all packs in use
+#define PLC_FILES 64  // files of all packs in use (v3.117.0 PACKS: was 8)
 static PlcMap *g_plcMap;     // while a list is in force
 static PlcWord *g_plcW;      // the words in force, in the order written
+// v3.117.0 PACKS: several mods at once. The mods with a place list, the first one wins for each thing (places_sim.h PlcHolder); PlcWord.mod = its number here
+static char g_plcMod[CU_LAYER_MAX][CU_NAME_MAX];
+static int g_plcModN;
+static PlcWord *g_plcLost;   // the words of the lists that are not in force: a mod above holds their things (the editor must not lose them)
+static int g_plcLostN;
 static int g_plcN, g_plcOff;  // g_plcOff: faulted, off for the session
 static PlcU64 g_plcKey;      // the files of the last reading (0 = none, or read again next time)
 static volatile LONG g_plcLogQ;
@@ -31,6 +36,34 @@ static void RmPlacesAgain(void);  // rzmon.inc
 static int (*g_plcTrial)(const char *why, int same);  // v3.111.0 EDITOR E5: set while the editor's trial stands in g_plcW (edplay.inc); returns 1 = it stays
 static void DropStatsAgain(void);  // v3.110.0 EDITOR E1: drops.inc
 
+static int PlcModOf(const char *name)  // v3.117.0 PACKS: its number, -1 = it has no place list in the last reading
+{
+    int i;
+    for (i = 0; i < g_plcModN; ++i)
+        if (!CuStrICmp(g_plcMod[i], name)) return i;
+    return -1;
+}
+static int __cdecl PlcByVa(const void *a, const void *b)
+{
+    const unsigned x = ((const PlcWord *)a)->va, y = ((const PlcWord *)b)->va;
+    return x < y ? -1 : x > y;
+}
+// v3.117.0 PACKS: every word of one mod's lists, in force or not (PlcWord.out), in address order; -1 = more than cap. Not while a trial stands in g_plcW
+static int PlcWordsOf(int mod, PlcWord *out, int cap)
+{
+    int i, k, n = 0;
+    for (k = 0; k < 2; ++k) {
+        const PlcWord *const w = k ? g_plcLost : g_plcW;
+        const int all = k ? g_plcLostN : g_plcN;
+        for (i = 0; i < all; ++i) {
+            if (w[i].mod != mod) continue;
+            if (n >= cap) return -1;
+            out[n++] = w[i];
+        }
+    }
+    qsort(out, n, sizeof *out, PlcByVa);
+    return n;
+}
 static int PlcHolds(unsigned va) { return g_plcN && PlcMapHeld(g_plcMap, va); }  // va = any word of an object
 // v3.110.0 EDITOR E1: the word at va is a pack's number of this kind (PLK_*)
 static int PlcIsOf(unsigned va, unsigned kind)
@@ -103,6 +136,7 @@ static int PlcTakeBack(void)  // returns the words left to another writer
     g_rzWas = NULL;  // v3.110.0 EDITOR E1
     free(g_plcW), g_plcW = NULL;
     free(g_plcMap), g_plcMap = NULL;
+    free(g_plcLost), g_plcLost = NULL, g_plcLostN = 0;  // v3.117.0 PACKS
     return other;
 }
 static int PlcName(const char *s)  // (FindFirstFile's "*.patch.txt" also finds longer endings by the short name)
@@ -110,7 +144,27 @@ static int PlcName(const char *s)  // (FindFirstFile's "*.patch.txt" also finds 
     const size_t n = strlen(s);
     return n > 10 && !_stricmp(s + n - 10, ".patch.txt");
 }
-typedef struct { char path[MAX_PATH]; DWORD size; } PlcFile;
+typedef struct { char path[MAX_PATH]; DWORD size; int mod; } PlcFile;
+static int PlcTakeIn(const PlcFile *f, PlcWord *w, PlcResult *r, int cap)  // v3.117.0 PACKS: a judged file: what a mod above holds is kept aside, the rest written
+{
+    const int n0 = g_plcN;
+    int n, i, k;
+    if (r->out) {
+        for (i = 0; i < r->n; ++i)  // (two files of one mod for one number: the second is refused, as when nothing stands above the mod)
+            for (k = 0; w[i].out && k < g_plcLostN; ++k)
+                if (g_plcLost[k].va == w[i].va && g_plcLost[k].mod == w[i].mod) return r->why = PLC_TAKEN, r->line = w[i].line, r->at = w[i].va, 0;
+        PlcWord *const l = (PlcWord *)realloc(g_plcLost, (g_plcLostN + r->out) * sizeof *l);
+        if (!l) return r->why = PLC_ROOM, 0;
+        g_plcLost = l;
+    }
+    n = PlcSplit(w, r->n, g_plcLost, &g_plcLostN);
+    if (n > cap - n0) return r->why = PLC_ROOM, g_plcLostN -= r->out, 0;
+    memcpy(g_plcW + n0, w, n * sizeof *w);
+    g_plcN += n;  // (first: a fault while writing takes back what stands there)
+    if (!PlcWrite(PLC_MEM, g_plcMap, g_plcW + n0, n, PlcPutGame)) return g_plcN = n0, g_plcLostN -= r->out, r->why = PLC_PAGE, 0;  // v3.110.0 EDITOR E1: (what was written is back)
+    (void)f;
+    return r->n = n, 1;
+}
 static void PlcOne(const PlcFile *f, int cap)  // one file: read, judged, written or refused, one line
 {
     unsigned size;
@@ -118,23 +172,23 @@ static void PlcOne(const PlcFile *f, int cap)  // one file: read, judged, writte
     PlcResult r;
     DWORD got = 0;
     BYTE *b = f->size <= PLC_FILE_MAX ? (BYTE *)malloc(f->size + 1u) : NULL;
+    PlcWord *w = b ? (PlcWord *)malloc(cap * sizeof *w) : NULL;  // v3.117.0 PACKS
     memset(&r, 0, sizeof r);
     if (f->size > PLC_FILE_MAX) r.why = PLC_BIG;
-    else if (!b || CheReadFile(f->path, (char *)b, f->size, &got) != 1 || got != f->size || !PlcExe(&size, &mark)) {
+    else if (!w || CheReadFile(f->path, (char *)b, f->size, &got) != 1 || got != f->size || !PlcExe(&size, &mark)) {
         Log("places: %s: refused: the file or this exe's own file cannot be read now", CuRel(f->path));
         g_plcKey = 0;  // (tried again at the next Options exit)
-        free(b);
+        free(b), free(w);
         return;
-    } else if (PlcParse(b, got, size, mark, PLC_MEM, g_plcMap, g_plcW + g_plcN, cap - g_plcN, &r)) {
-        const int n0 = g_plcN;
-        g_plcN += r.n;  // (first: a fault while writing takes back what stands there)
-        if (PlcWrite(PLC_MEM, g_plcMap, g_plcW + n0, r.n, PlcPutGame))
+    } else if (PlcParseMod(b, got, size, mark, PLC_MEM, g_plcMap, w, cap, &r, f->mod, g_plcW, g_plcN)) {
+        if (PlcTakeIn(f, w, &r, cap)) {
             Log("places: %s: taken: %d number(s) of %d thing(s) changed (places %d, turns %d, enemies taken out %d, pickups %d, enemy kinds' numbers %d, "
                 "door locks %d); seen at the next entry into their rooms%s", CuRel(f->path), r.n, r.things, r.num[PLK_PLACE], r.num[PLK_TURN],
                 r.num[PLK_THERE], r.num[PLK_ITEM], r.num[PLK_STAT], r.num[PLK_LOCK], r.num[PLK_STAT] + r.num[PLK_LOCK] ? ", locks, speed and damage at once" : "");
-        else g_plcN = n0, r.why = PLC_PAGE;  // v3.110.0 EDITOR E1: (what was written is back)
+            if (r.out) Log("places: %s: %d number(s) of it are not in force: a mod above it in the list has changed the same things", CuRel(f->path), r.out);
+        }
     }
-    free(b);
+    free(b), free(w);
     if (r.why) {
         char at[60];
         at[0] = 0;
@@ -162,6 +216,7 @@ static void PlcReloadC(const char *why)
                     continue;
                 }
                 if (!CuJoin(s_f[n].path, sizeof s_f[n].path, dir, v[i].name)) continue;
+                s_f[n].mod = k - 1;  // v3.117.0 PACKS
                 s_f[n].size = v[i].fd.nFileSizeHigh ? 0xFFFFFFFFu : v[i].fd.nFileSizeLow;
                 key = PlcFnv(key, (const BYTE *)s_f[n].path, (unsigned)strlen(s_f[n].path) + 1u);
                 key = PlcFnv(key, (const BYTE *)&s_f[n].size, 4);
@@ -179,6 +234,9 @@ static void PlcReloadC(const char *why)
         const int other = PlcTakeBack();
         Log("places: taken back (%s): %d number(s)%s", why, was - other, other ? "; some were changed by another writer since and are left" : "");
     }
+    g_plcModN = 0;  // v3.117.0 PACKS: the mods by their place in the list
+    if (n)
+        for (k = 1; k < g_cuLayerN; ++k) strcpy_s(g_plcMod[g_plcModN++], CU_NAME_MAX, g_cuLayer[k].name);
     if (n) {
         unsigned start[PLC_STARTS];
         for (k = 0; k < PLC_STARTS; ++k) start[k] = RzScript(k % 13, k / 13);

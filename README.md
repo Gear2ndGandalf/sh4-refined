@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.116.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.117.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,9 +53,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.116.0** repairs the sticks. New, not yet tested in game.
-- A stick thrown quickly from one side to the other works at once, for Henry and Eileen.
-- The editor's texts no longer lie on each other at the lower edge.
+**v3.117.0** lets several mods work at once. New, not yet tested in game.
+- The mods in your list are on together; where two change the same thing, the upper one counts.
+- What you save in the editor goes to the top, the other mods stay on behind it.
+- SH4 Content Manager 0.9.1 comes with it: one page with a switch for every mod.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

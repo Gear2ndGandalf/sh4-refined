@@ -88,6 +88,7 @@ static void PeoShowAll(void)
     int i;
     for (i = 0; i < PEO_N; ++i) PeoShow(i);
 }
+static int PeoRegenRow(void) { return PrwOn() && PrwRegenGone(); }  // v3.117.0 REGEN: our row Eileen's Regen on page 41: hers (502) is gone; it stands and goes with her rows
 static void PeoBind(void)  // which rows are there, their labels and words
 {
     int i, w, inFolder = 0;
@@ -107,6 +108,7 @@ static void PeoBind(void)  // which rows are there, their labels and words
         PeoShow(i);
         if (i >= PEO_FIRST_IN_FOLDER) ++inFolder;
     }
+    if (PeoRegenRow() && g_subScreenOn) ++inFolder;  // v3.117.0 REGEN
     if (inFolder) {
         g_dy[PEO_FOLDER].shown = 1;
         DySetText(PEO_FOLDER, OLW_PLAYER_EILEEN_L, OLW_PLAYER_EILEEN_D);
@@ -126,6 +128,7 @@ static void PeoRefill(int lp)
         DWORD *const r = g_olLive[lp] + 7 * n;
         const int k = tp->arg[i], e = k - PEO_S0;
         if (tp->kind[i] == OLK_DYN && !g_dy[k].shown) continue;
+        if (tp->kind[i] == OLK_VALUE && tp->src[i] == OLS_HERREGEN && !PeoRegenRow()) continue;  // v3.117.0 REGEN
         memcpy(r, tp->rec + 7 * i, 7 * 4);
         if (tp->kind[i] == OLK_DYN && e >= 0 && e < PEO_N) r[4] = (DWORD)(g_peoNW[e] + (g_dy[k].value >= g_peoNW[e]));  // + "Custom" while it stands there
         g_olKind[lp][n] = tp->kind[i], g_olArg[lp][n] = tp->arg[i], g_olSrc[lp][n] = tp->src[i];

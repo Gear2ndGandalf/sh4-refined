@@ -478,8 +478,7 @@ static void TestWords(void)
 static void TestPacks374(void)
 {
     static char names[8][CU_NAME_MAX] = { "zeta", "Alpha", "widescreen", "_hidden", "Beta", "gamma", "cheats", "Delta" };
-    const char *folders[3] = { "Alpha", "Beta", "gamma" };
-    int out[8], n, how = -1;
+    int out[8], n;
     char pk[CU_NAME_MAX], md[40], hx[33];
     // the cycle: listed (no "-") in the file's order, then the unlisted A..Z; kind folders and "_" names never
     n = PkCycleOrder(names, 8, "gamma\r\n-Beta\r\nzeta\r\nnope\r\n", out, 31);
@@ -493,13 +492,6 @@ static void TestPacks374(void)
     // v3.75 A2-08: the Packs row with no pack offered changes nothing (-1); else 0 = Off, 1 .. n = the packs, Left wraps to the last
     CHECK(PkStepIndex(0, 0, 0) == -1 && PkStepIndex(0, 0, 2) == -1, "no pack offered: Left / Right change nothing");
     CHECK(PkStepIndex(3, 0, 2) == 1 && PkStepIndex(3, 3, 2) == 0 && PkStepIndex(3, 0, 0) == 3 && PkStepIndex(3, 2, 0) == 1, "the cycle of 3 packs");
-    // the active pack and the migration choice (A2)
-    CHECK(PkActiveChoice(0, NULL, folders, 3, 1, &how) == 1 && how == PK_ACT_MIGRATE, "missing key: the first pack on");
-    CHECK(PkActiveChoice(0, NULL, folders, 3, -1, &how) == -1 && how == PK_ACT_MIGRATE_NONE, "missing key, no pack on: Off");
-    CHECK(PkActiveChoice(0, "Beta", folders, 3, 0, &how) == 0 && how == PK_ACT_MIGRATE, "missing key: a value is not read");
-    CHECK(PkActiveChoice(1, "", folders, 3, 0, &how) == -1 && how == PK_ACT_OFF, "empty key: Off (no migration)");
-    CHECK(PkActiveChoice(1, "BETA", folders, 3, 0, &how) == 1 && how == PK_ACT_KEY, "the key, case ignored (A5)");
-    CHECK(PkActiveChoice(1, "Gone", folders, 3, 0, &how) == -1 && how == PK_ACT_GONE, "a name with no folder: Off");
     // the settings at a start / a switch (A1)
     CHECK(PkSyncAction(0, "", "", "", "") == PK_SYNC_NONE, "no undo, Off: nothing");
     CHECK(PkSyncAction(0, "", "", "Alpha", "") == PK_SYNC_NONE, "no undo, a pack without settings.ini: nothing");
@@ -529,6 +521,65 @@ static void TestPacks374(void)
     CHECK(!strcmp(hx, "d174ab98d277d9f5a5611c2c9f419d9f"), "md5 62: %s", hx);
 }
 
+// ---------------------------------------------------------------- v3.117.0 PACKS: several mods at once
+static char g_l[CU_PACKS_MAX][CU_NAME_MAX];
+static const char *Joined(int n) { static char s[4096]; PkListJoin(g_l, n, s, sizeof s); return s; }
+#define LIST(value, want) CHECK((n = PkListParse(value, g_l, CU_PACKS_MAX), !strcmp(Joined(n), want)), "list '%s': '%s'", value ? value : "NULL", Joined(n))
+#define CHOICE(packs, pack, why, want) CHECK((n = PkListChoice(packs, pack, g_l, CU_PACKS_MAX, &how), how == why && !strcmp(Joined(n), want)), "choice '%s' / '%s': %d '%s'", packs ? packs : "-", pack ? pack : "-", how, Joined(n))
+static void TestList(void)
+{
+    char big[8192], off[CU_NAME_MAX], cut[12];
+    const char *f[5] = { "Alpha", NULL, "Beta", "gamma", "Delta" };
+    static char ask[4][CU_NAME_MAX] = { "GAMMA", "Gone", "alpha", "_hidden" };
+    static char lA[2][CU_NAME_MAX] = { "a", "b" }, lB[3][CU_NAME_MAX] = { "A", "B", "c" }, lC[2][CU_NAME_MAX] = { "b", "a" };
+    unsigned char gone[4];
+    int n, how, i, ord[5];
+    CHECK(CU_PACKS_MAX == 31, "31 mods");
+    LIST("My Edit 1|Blue Memos|HD Fonts", "My Edit 1|Blue Memos|HD Fonts");
+    LIST(" \t A b \t|| | B|", "A b|B");
+    LIST("One|two|ONE|Two|three|one", "One|two|three");
+    LIST("a/b|..|.|c\\d|e:f|g*|h?|\"i\"|<j>|good", "good");
+    LIST("", ""); LIST(NULL, ""); LIST("|||", "");
+    LIST("\xD0\x98\xD0\xB2|x", "\xD0\x98\xD0\xB2|x");
+    memset(big, 'n', 64), strcpy(big + 64, "|ok"); LIST(big, big);  // 64 bytes: the longest name
+    memset(big, 'n', 65), strcpy(big + 65, "|ok"); LIST(big, "ok");  // never a cut name
+    for (big[0] = 0, i = 0; i < 40; ++i) sprintf_s(big + strlen(big), sizeof big - strlen(big), "%s%064d", i ? "|" : "", i);
+    n = PkListParse(big, g_l, CU_PACKS_MAX);
+    CHECK(n == 31 && atoi(g_l[30]) == 30 && strlen(Joined(31)) == 31 * 64 + 30 && !strncmp(big, Joined(31), 31 * 64 + 30), "31 of 40 long names, and back: %d", n);
+    PkListParse("abc|def|ghi", g_l, 31); PkListJoin(g_l, 3, cut, 8); CHECK(!strcmp(cut, "abc|def"), "just fits: '%s'", cut);
+    PkListJoin(g_l, 3, cut, 7); CHECK(!strcmp(cut, "abc"), "a name that does not fit is left out whole: '%s'", cut);
+    // which key counts
+    CHOICE(NULL, NULL, PK_LIST_NONE, "");
+    CHOICE(NULL, "Beta", PK_LIST_PACK, "Beta");
+    CHOICE(NULL, "", PK_LIST_PACK, "");
+    CHOICE(NULL, "a|b", PK_LIST_PACK, "");
+    CHOICE("A|B|C", "a", PK_LIST_PACKS, "A|B|C");
+    CHOICE(" A |B", "A", PK_LIST_PACKS, "A|B");
+    CHOICE("A|B", NULL, PK_LIST_PACKS, "A|B");
+    CHOICE("", "", PK_LIST_PACKS, "");
+    CHOICE("", NULL, PK_LIST_PACKS, "");
+    CHOICE("A|B", "C", PK_LIST_OLDER, "C");
+    CHOICE("A|B", "B", PK_LIST_OLDER, "B");
+    CHOICE("A|B", "", PK_LIST_OLDER, "");
+    CHOICE("", "C", PK_LIST_OLDER, "C");
+    CHOICE("Ab|B", "A", PK_LIST_OLDER, "A");
+    CHOICE("a/b|B", "a/b", PK_LIST_PACKS, "B");  // a first name that cannot be one is the first all the same: the others work
+    // where the folders are
+    n = PkListPlace(ask, 4, f, 5, ord, gone);
+    CHECK(n == 2 && ord[0] == 3 && ord[1] == 0 && !gone[0] && gone[1] && !gone[2] && gone[3], "the list's own order, the others passed over (%d)", n);
+    // the same list
+    CHECK(PkListSame(lA, 2, lB, 2) && !PkListSame(lA, 2, lB, 3) && !PkListSame(lA, 2, lC, 2) && PkListSame(lA, 0, lB, 0), "the same mods in the same order");
+    // to the front (a save in the editor)
+    n = PkListFront(g_l, PkListParse("a|b|c", g_l, 31), "C", off); CHECK(!strcmp(Joined(n), "C|a|b") && !off[0], "one of the list: '%s'", Joined(n));
+    n = PkListFront(g_l, n, "new", off); CHECK(!strcmp(Joined(n), "new|C|a|b") && !off[0], "a new one: '%s'", Joined(n));
+    n = PkListDrop(g_l, PkListParse("a|b|c", g_l, 31), "B"); CHECK(!strcmp(Joined(n), "a|c"), "one out: '%s'", Joined(n));
+    n = PkListDrop(g_l, n, "C"), n = PkListDrop(g_l, n, "not there"); CHECK(!strcmp(Joined(n), "a") && !PkListDrop(g_l, n, "a"), "the last one out: '%s'", Joined(n));
+    n = PkListFront(g_l, 0, "x", off); CHECK(n == 1 && !strcmp(g_l[0], "x"), "into an empty list");
+    n = PkListFront(g_l, PkListParse(big, g_l, 31), "x", off); CHECK(n == 31 && !strcmp(g_l[0], "x") && atoi(g_l[30]) == 29 && atoi(off) == 30, "a 32nd falls off the end: %s", off);
+    // the row: Off, the list, the single mods
+    CHECK(PkRowAt(1, 3, -1) == 1 && PkRowAt(1, 1, 0) == 2 && PkRowAt(0, 1, 0) == 1 && PkRowAt(1, 0, -1) == 0 && PkRowAt(1, 1, -1) == 0, "where the row stands");
+}
+
 int main(void)
 {
     TestIni();
@@ -539,6 +590,7 @@ int main(void)
     TestLine();
     TestWords();
     TestPacks374();  // v3.74 PACKS374
+    TestList();  // v3.117.0 PACKS
     printf("packs_sim_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

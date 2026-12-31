@@ -3,6 +3,7 @@
 // may change). This file: when, and the game's own calls. After menucheat.inc and playas.inc (their guards and helpers).
 // - The way in: EdyStart judges on a copy of the game's tables (EdsBuild's text through PlcParse, as a pack's files), so a
 //   refusal has changed nothing. Then the pack's numbers go back and the pack's and the trial's stand as one list in
+//   (v3.117.0 PACKS: "the pack" = all mods that are on; g_plcMod and g_plcLost stay as they are, the trial's words have PLC_NOMOD)
 //   places.inc's own g_plcW / g_plcMap: the Randomizer, Supply Drops and PlcEnd see the trial as a pack. The pack's list waits
 //   in g_edyPack, never freed: the way back needs no memory and no file.
 // - v3.114.0 B1: Room 302 too: its own rooms change by the same request, the start of a visit (GameRoom302Step0Start) does not run again.
@@ -113,11 +114,12 @@ static void EdyAgain(void)
 static void EdyFlag(void) { g_edy = g_edyTab || g_edyRec || g_edyLate; }
 static int EdyPutCopy(unsigned char *at, unsigned va, unsigned v) { (void)va; memcpy(at, &v, 4); return 1; }
 typedef struct { PlcMap *map; PlcWord *w; int n, things; } EdyNew;
-static int EdyJudge(const EdsChange *c, int n, int whole, EdyNew *o)  // -1 = good (o is the caller's), else EDW_*
+static int EdyJudge(const EdsChange *c, int n, int own, EdyNew *o)  // -1 = good (o is the caller's), else EDW_*
 {
     static const struct { unsigned lo, hi; } kPart[3] = { { PLC_STAT_LO, PLC_STAT_HI }, { PLC_LOCK_LO, PLC_LOCKS + 56u }, { PLC_LO, PLC_HI } };
     unsigned char *img = (unsigned char *)malloc(PLC_HI - PLC_STAT_LO), *mem = img ? img + (PLC_LO - PLC_STAT_LO) : NULL;
-    EdsChange *m = (EdsChange *)malloc((n + g_plcN) * sizeof *m);
+    EdsChange *m = (EdsChange *)malloc((n + g_plcN + g_plcLostN + 1) * sizeof *m);
+    PlcMap *held = (PlcMap *)malloc(sizeof *held);  // v3.117.0 PACKS: EdyMerge's own
     unsigned start[PLC_STARTS], size;
     PlcU64 mark;
     EdsPack p;
@@ -125,13 +127,14 @@ static int EdyJudge(const EdsChange *c, int n, int whole, EdyNew *o)  // -1 = go
     int i, k, ret = EDW_MEM;
     memset(&p, 0, sizeof p), memset(o, 0, sizeof *o);
     o->map = (PlcMap *)malloc(sizeof *o->map);
-    if (img && m && o->map) {
+    if (img && m && held && o->map) {
         for (i = 0; i < 3; ++i) memcpy(img + (kPart[i].lo - PLC_STAT_LO), (const void *)(ULONG_PTR)kPart[i].lo, kPart[i].hi - kPart[i].lo);
         for (i = 0; i < PLC_STARTS; ++i) start[i] = RzScript(i % 13, i / 13);
         PlcBack(mem, g_plcW, g_plcN, EdyPutCopy);
         if (!PlcExe(&size, &mark) || !PlcMapMake(o->map, mem, start, PLC_STARTS)) ret = EDW_LISTS;
         else if ((o->w = (PlcWord *)malloc(o->map->words * sizeof *o->w)) != NULL) {
-            k = EdyMerge(o->map, g_plcW, whole ? 0 : g_plcN, c, n, m);
+            *held = *o->map;
+            k = EdyMerge(held, g_plcW, g_plcN, g_plcLost, g_plcLostN, own, c, n, m);
             ret = EdsBuild(&p, m, k, size, mark, "trial", "", "");
             if (ret) EDY_LOG("places: the editor's changes were not tried: %s", kEdsWhy[ret]);
             ret = ret == EDS_MEMORY ? EDW_MEM : ret ? EDW_REFUSED : -1;
@@ -146,7 +149,7 @@ static int EdyJudge(const EdsChange *c, int n, int whole, EdyNew *o)  // -1 = go
         }
     }
     EdsFree(&p);
-    free(m), free(img);
+    free(m), free(held), free(img);
     if (ret >= 0) free(o->w), free(o->map);
     return ret;
 }
@@ -323,15 +326,14 @@ static int EdySaveSkip(const unsigned char *task, int type)
 }
 
 // ---------------------------------------------------------------- the way in
-// whole 1 = c is all that shall stand (the list of the active pack itself, changed); 0 = it is laid over the active pack's numbers
-// c: no invented words are in it. nt 1 = g_edyNew is the trial's list of new things
-static int EdyGo(const EdsChange *c, int n, int whole, int nt, int stage, int room)
+// own: the number of the mod the list is of, -1 = none that is on. c: no invented words are in it. nt 1 = g_edyNew is the trial's list of new things
+static int EdyGo(const EdsChange *c, int n, int own, int nt, int stage, int room)
 {
     EdyNew o;
     int w, pack;
     if (!McSaveCopyOnce()) return g_edyWhy = kEdyWhy[EDW_COPY], 0;
     __try {
-        w = EdyJudge(c, n, whole, &o);
+        w = EdyJudge(c, n, own, &o);
         if (w < 0) {
             pack = g_plcN;
             g_edyHere = McHerePlace(&g_edyAt), g_edyStage = stage, g_edyRoom = room, g_edyN = n;
@@ -340,8 +342,9 @@ static int EdyGo(const EdsChange *c, int n, int whole, int nt, int stage, int ro
             else {
                 g_edyNt = nt && NtTrialSet(&g_edyNew);
                 g_edyGo = 0, g_edyT0 = GetTickCount();
-                EDY_LOG("places: the editor's trial in room %d:%d: %d change(s) %s %d number(s) of the active pack, as one list: %d number(s) of %d thing(s); "
-                        "the room is loaded again", stage, room, n, whole ? "in place of" : "over", pack, o.n, o.things);
+                EDY_LOG("places: the editor's trial in room %d:%d: %d change(s) before what the mods say of other things (%d number(s) stood%s%s%s), as one list: "
+                        "%d number(s) of %d thing(s); the room is loaded again", stage, room, n, pack, own >= 0 ? "; the list is all of \"" : "",
+                        own >= 0 ? g_plcMod[own] : "", own >= 0 ? "\"" : "", o.n, o.things);
             }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -353,38 +356,48 @@ static int EdyGo(const EdsChange *c, int n, int whole, int nt, int stage, int ro
     return w < 0;
 }
 // see edplay_fwd.h
-static int EdyStartNew(const EdsChange *c, int n, int whole, const NthList *things, int stage, int room)
+static int EdyHasWords(int mod)  // v3.117.0 PACKS: that mod has numbers, in force or not
+{
+    int i;
+    for (i = 0; i < g_plcN + g_plcLostN; ++i)
+        if ((i < g_plcN ? g_plcW[i].mod : g_plcLost[i - g_plcN].mod) == mod) return 1;
+    return 0;
+}
+static int EdyStartNew(const EdsChange *c, int n, const char *own, const NthList *things, int stage, int room)
 {
     const NthList *const pack = NtList();  // (EdyWhyNot: no trial runs, so it is the pack's)
+    const int mod = own && own[0] ? PlcModOf(own) : -1;
     const char *no;
     EdsChange *m;
-    int k, nt, w = -1, lost = 0, ok = 0;
+    int k, nt, w = -1, ok = 0, was = 0;
     g_edyWhy = NULL;
     if (EdyWhyNot(&no)) return g_edyWhy = no, 0;
     if (stage != EDY_I(0xFD5A90) || room != EDY_I(0xFD5A94)) return g_edyWhy = kEdyWhy[EDW_MOMENT], 0;
     if (!c || n < 0) return g_edyWhy = kEdyWhy[EDW_EMPTY], 0;
     if ((m = (EdsChange *)malloc((n + 1) * sizeof *m)) == NULL) return g_edyWhy = kEdyWhy[EDW_MEM], 0;
     k = EdyCut(c, n, m);
+    was = mod >= 0 && EdyHasWords(mod);
     nt = things && (things->n || pack->n);
     if (k < n && !(things && things->n)) {
         EDY_LOG("places: the editor's changes were not tried: %d word(s) of new things came without their list", n - k);
         w = EDW_REFUSED;
-    } else if (nt && !EdyThings(pack, things, whole, stage, room, &g_edyNew, &lost)) {
+    } else if (nt && !EdyThings(things)) {
         EDY_LOG("places: the editor's changes were not tried: one of the new things is not good, or two have the same slot");
         w = EDW_REFUSED;
-    } else if (!k && !(whole && g_plcN) && !(nt && (things->n || whole))) w = EDW_EMPTY;
+    } else if (!k && !was && !(nt && (own || !EdyThingsSame(things, pack)))) w = EDW_EMPTY;
     else if (nt && NtOff()) {
-        if (!k && !(whole && g_plcN)) w = EDW_NEWOFF;
+        if (!k && !was) w = EDW_NEWOFF;
         else EDY_LOG("places: new things are off for this session: the trial has none");  // (the other changes can be tried all the same)
         nt = 0;
     }
+    if (nt && w < 0) g_edyNew = *things, g_edyNew.id = things->id ? things->id : pack->id;
     if (w >= 0) g_edyWhy = kEdyWhy[w];
-    else ok = EdyGo(m, k, whole, nt, stage, room);
+    else ok = EdyGo(m, k, mod, nt, stage, room);
     free(m);
-    if (ok && nt) EDY_LOG("places: the trial's list has %d new thing(s)%s", g_edyNew.n, lost ? "; of the pack's in this room some give way: the editor's have the same slot" : "");
+    if (ok && nt) EDY_LOG("places: the trial's list has %d new thing(s)%s", g_edyNew.n, pack->n && !EdyThingsSame(things, pack) ? " (those of the mods that are on are not there)" : "");
     return ok;
 }
-static int EdyStart(const EdsChange *c, int n, int whole, int stage, int room) { return EdyStartNew(c, n, whole, NULL, stage, room); }
+static int EdyStart(const EdsChange *c, int n, const char *own, int stage, int room) { return EdyStartNew(c, n, own, NULL, stage, room); }
 static void EdyTickC(void)
 {
     const unsigned long now = GetTickCount();

@@ -407,6 +407,111 @@ static void TestTopUp(void)
           "the difference, never below 0");
 }
 
+// ---- v3.117.0 REGEN: Eileen's Regen: the values, who heals, and the health it gives against her own rule (HersFrame) in the same course
+static RhVal Rh(const char *a, const char *b, const char *c, const char *x, const char *y, const char *z, int bad)
+{
+    const char *own[3], *hers[3];
+    RhVal v;
+    int r;
+    own[0] = a, own[1] = b, own[2] = c, hers[0] = x, hers[1] = y, hers[2] = z;
+    r = RhResolve(own, hers, &v);
+    CHECK(r == bad, "%s %s %s: not understood %d, not %d", a ? a : "-", b ? b : "-", c ? c : "-", r, bad);
+    return v;
+}
+#define RHV(v, o, r, d, w) CHECK((v).on == (o) && (v).rate == (r) && (v).delay == (d) && (v).own == (w), "on %d rate %g delay %g own %d", (v).on, (v).rate, (v).delay, (v).own)
+static void TestSlowValues(void)
+{
+    RhVal v;
+    v = Rh("Auto", "Auto", "Auto", NULL, NULL, NULL, 0); RHV(v, 1, 5, 60, 0);        // nothing anywhere: 1 / 5 / 60
+    v = Rh(NULL, NULL, NULL, NULL, NULL, NULL, 0); RHV(v, 1, 5, 60, 0);
+    v = Rh("auto", "AUTO", "Auto", "1", "7.5", "45", 0); RHV(v, 1, 7.5f, 45, 0);     // hers
+    v = Rh("Auto", "Auto", "Auto", "0", "7,5", "45", 0); RHV(v, 0, 7.5f, 45, 0);     // (a decimal comma, as she reads it)
+    v = Rh("Auto", "Auto", "Auto", "1", "50", "10", 0); RHV(v, 1, 15, 30, 0);        // her limits
+    v = Rh("Auto", "Auto", "Auto", "1", "-3", "900", 0); RHV(v, 1, 0, 120, 0); CHECK(!RhShows(&v) && RhPerSec(&v, 100) == 0, "a rate of 0 is Off");
+    v = Rh("Auto", "Auto", "Auto", "", "x", "", 0); RHV(v, 0, 0, 30, 0);             // (atof of no number, as hers)
+    v = Rh("Off", "10", "90", "1", "5", "60", 0); RHV(v, 0, 10, 90, 7);              // ours
+    v = Rh("On", "Auto", "Auto", "0", "8", "70", 0); RHV(v, 1, 8, 70, RHK_ON);       // each for itself
+    v = Rh("Auto", "2,5", "Auto", "0", "8", "70", 0); RHV(v, 0, 2.5f, 70, RHK_RATE);
+    v = Rh("0", "99", "5", "1", "8", "70", 0); RHV(v, 0, 15, 30, 7);
+    v = Rh("1", "0", "500", "0", "8", "70", 0); RHV(v, 1, 0, 120, 7);
+    v = Rh("maybe", "fast", "", "0", "8", "70", 7); RHV(v, 0, 8, 70, 0);             // not understood: hers, and it is said
+    v = Rh("On", "5 x", "nan", "0", "8", "70", RHK_RATE | RHK_DELAY); RHV(v, 1, 8, 70, RHK_ON);
+    // the row
+    v = Rh("Auto", "Auto", "Auto", "1", "7", "45", 0); RhTurn(&v, 0); RHV(v, 0, 7, 45, 7); CHECK(!RhShows(&v), "Off"); RhTurn(&v, 1); RHV(v, 1, 7, 45, 7); CHECK(RhShows(&v), "On");
+    v = Rh("Auto", "Auto", "Auto", "1", "0", "45", 0); CHECK(!RhShows(&v), "shows Off"); RhTurn(&v, 1); RHV(v, 1, 5, 45, 7);
+    CHECK(fabs(RhPerSec(&v, 200) - 200 * 0.05f / 60) < 1e-6f && RhPerSec(&v, 0) == 0 && RhPerSec(&v, -1) == 0, "HP a second");
+}
+static void TestSlowWho(void)
+{
+    RhVal on = { 1, 5, 60, 0 }, off = { 0, 5, 60, 0 }, none = { 1, 0, 60, 0 };
+    int m;
+    CHECK(RhWho(1, 0, 1, 1, 0, 1, 1, 1, &on) == 1, "all of it: ours");
+    // each condition alone turns it off
+    CHECK(!RhWho(0, 0, 1, 1, 0, 1, 1, 1, &on), "not installed");
+    for (m = 1; m < RG_LEVELS; ++m) CHECK(!RhWho(1, m, 1, 1, 0, 1, 1, 1, &on), "Regeneration %s", kRgLevelName[m]);
+    CHECK(!RhWho(1, 0, 0, 1, 0, 1, 1, 1, &on), "no Playable Eileen");
+    CHECK(!RhWho(1, 0, 1, 0, 0, 1, 1, 1, &on), "no SH4PE_RegenActive");
+    CHECK(!RhWho(1, 0, 1, 1, 1, 1, 1, 1, &on), "her own healing is in charge");
+    CHECK(!RhWho(1, 0, 1, 1, 0, 0, 1, 1, &on), "no SH4PE_Enabled");
+    CHECK(!RhWho(1, 0, 1, 1, 0, 1, 0, 1, &on), "Henry is played");
+    CHECK(!RhWho(1, 0, 1, 1, 0, 1, 1, 0, &on), "her table has a row 502, or is not read");
+    CHECK(!RhWho(1, 0, 1, 1, 0, 1, 1, 1, &off) && !RhWho(1, 0, 1, 1, 0, 1, 1, 1, &none), "Off, a rate of 0");
+}
+static void TestSlowRun(void)  // ours alone and hers alone (the model above) through one course: hits, an item, an aura, Room 302, a pause, full, the end
+{
+    static const int kFps[] = { 30, 60, 120, 180 };
+    static const float kRate[] = { 5, 0.5f, 15 }, kDelay[] = { 60, 30, 120 };
+    int f, r, d, k;
+    for (f = 0; f < 4; ++f) for (r = 0; r < 3; ++r) for (d = 0; d < 3; ++d) for (k = 0; k < 2; ++k) {
+        const int fps = kFps[f];
+        const float mx = k ? 250.0f : 100.0f, dt = RgDt(fps);
+        const RhVal v = { 1, kRate[r], kDelay[d], 0 };
+        HersCfg c = { 0 };
+        RgState s;
+        Hers h;
+        RgIn in = In(mx * 0.5f, mx, 0, fps);
+        float a = mx * 0.5f, b = a, lost, worst = 0, healed = 0;
+        int i, st = 0, seen = 0;
+        c.rate = v.rate, c.delay = v.delay;
+        memset(&h, 0, sizeof h), h.hurtAt = -1e9, h.last = b;
+        RgReset(&s), RgStep(&s, &in, &st, &lost);
+        in.perSec = RhPerSec(&v, mx), in.delay = v.delay;
+        for (i = 0; i < 600 * fps; ++i) {
+            const int t = i / fps, edge = i % fps == 0;
+            float add;
+            if (edge && (t == 20 || t == 50 || t == 330)) a -= 0.1f * mx, b -= 0.1f * mx;  // hits
+            if (edge && t == 35) a += 0.02f * mx, b += 0.02f * mx;                         // a drink inside the wait: hers waits on too
+            in.r302 = t >= 200 && t < 215 ? 2 : 0, c.r302 = in.r302 != 0;                  // Room 302: neither
+            in.paused = t >= 250 && t < 260;                                               // the pause: neither, and no clock runs
+            in.hp = a;
+            add = RgStep(&s, &in, &st, &lost);
+            a = a + add > mx ? mx : a + add, healed += add, RgNoteHp(&s, a);
+            seen |= 1 << st;
+            CHECK(!in.r302 || (st != RGS_HEAL && add == 0), "healed in Room 302");
+            if (!in.paused) HersFrame(&h, &c, &b, mx, dt);
+            if (fabs(a - b) > worst) worst = (float)fabs(a - b);
+        }
+        CHECK(worst < 0.002f * mx && healed > 0, "%d fps, %g %%, %g s, max %g: %.4f apart at the worst (healed %.3f)", fps, v.rate, v.delay, mx, worst, healed);
+        CHECK(seen & 1 << RGS_HEAL && seen & 1 << RGS_WAIT && seen & 1 << RGS_PAUSED && (v.delay > 60 || seen & 1 << RGS_NO302), "the course: %x", seen);
+    }
+    {   // the number itself: 5 % of max in the minute after the wait, nothing within it
+        const RhVal v = { 1, 5, 60, 0 };
+        RgIn in = In(150, 200, 0, 60);
+        RgState s;
+        int i, st;
+        float hp = 150, lost, at60 = 0;
+        RgReset(&s), RgStep(&s, &in, &st, &lost);
+        in.perSec = RhPerSec(&v, 200), in.delay = v.delay, hp -= 50;
+        for (i = 0; i < 120 * 60; ++i) { in.hp = hp; hp += RgStep(&s, &in, &st, &lost); RgNoteHp(&s, hp); if (i == 59 * 60) at60 = hp; }
+        CHECK(at60 == 100 && Near(hp, 110, 0.05f), "after a hit: %.3f at 59 s, %.3f at 120 s", at60, hp);
+        in.aura = 1; in.hp = hp; CHECK(RgStep(&s, &in, &st, &lost) == 0 && st == RGS_AURA, "in a ghost's aura"); in.aura = 0;
+        in.busy = 1; in.hp = hp; CHECK(RgStep(&s, &in, &st, &lost) == 0 && st == RGS_BUSY, "busy"); in.busy = 0;
+        in.r302 = 2; in.hp = hp; CHECK(RgStep(&s, &in, &st, &lost) == 0 && st == RGS_NO302, "Room 302"); in.r302 = 0;
+        in.room = 0x00030002u; in.hp = hp; CHECK(RgStep(&s, &in, &st, &lost) == 0 && st == RGS_RESET, "a door");
+        in.hp = hp; CHECK(RgStep(&s, &in, &st, &lost) > 0 && st == RGS_HEAL, "and on");
+    }
+}
+
 int main(void)
 {
     TestParse();
@@ -416,6 +521,9 @@ int main(void)
     TestGates();
     TestWho();
     TestTopUp();  // v3.102.0 PEC
+    TestSlowValues();  // v3.117.0 REGEN
+    TestSlowWho();
+    TestSlowRun();
     TestRun();
     printf("regen_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

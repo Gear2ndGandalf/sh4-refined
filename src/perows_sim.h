@@ -109,6 +109,9 @@ static int PrsBeside(int one, DWORD id) { return !one && PrsAnchor(id) != PRA_NO
 // SH4 Refined draws no health: whose gauge is there? From v1.58.0 on she has no health plus of her own (the row Style, 301, went with it): the game's.
 // table: 1 = her rows are read, 0 = none (yet), -1 = refused. SH4PE_HudYield.knows cannot tell: with [HUD] HandOver=1 v1.57.0 names the plus as well
 static int PrsOwnPlus(int table, int styleRow) { return table > 0 ? styleRow : 1; }
+// v3.117.0 REGEN: 1 = her slow healing has gone over to us (her v1.60.0 on): her table is read (table > 0) and has no row Regen (502). No table, not yet, or
+// refused: 0, as with a version that heals her itself
+static int PrsRegenGone(int table, int row502) { return table > 0 && !row502; }
 static const char *PrsLabel(DWORD id)           // her word would not say whose it is there; NULL = her own word
 {
     return id == 502 ? "Eileen's Regen" : id == 503 ? "Her Regen Rate" : id == 504 ? "Her Regen Delay" : NULL;

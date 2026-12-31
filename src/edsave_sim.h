@@ -286,10 +286,28 @@ static int EdsThings(EdsText *t, const EdsChange *c, int n, unsigned id)
     free(out);
     return t->bad ? EDS_MEMORY : len ? EDS_OK : EDS_BADNEW;
 }
+// v3.117.0 PACKS: the oldest SH4 Refined that can take a pack of these changes whole (pack.ini "requires"; the Content Manager reads it).
+// Another kind of change later: its version goes in here
+static const char *EdsRequires(const EdsChange *c, int n)
+{
+    static const char *const ver[4] = { "3.105.0", "3.110.0", "3.113.0", "3.115.0" };  // places and turns; other changes; new things; a kind of v3.115.0 X3
+    int i, need = 0;
+    for (i = 0; i < n; ++i) {
+        NthThing key;
+        int num, k = c[i].kind == EDS_PLACE || c[i].kind == EDS_TURN ? 0 : c[i].kind == EDS_NEW ? 2 : 1;
+        if (k == 2 && EdnParts(c[i].va, &key, &num) && key.sort == NTH_ENEMY && num == EDN_WHAT) {
+            const int look = c[i].now[0], type = c[i].now[1];
+            if (type == 5 || type == 6 || (type == 7 && look == 1) || type == 9) k = 3;  // Wall Man, Wheelchair, Thief Gum Head, Tremer (kNthKinds)
+        }
+        if (k > need) need = k;
+    }
+    return ver[need];
+}
 // Everything a save writes, in memory. 0 = built (EdsFree it), else EDS_* (nothing is kept). name: the folder's (safe)
 // id: the pack's number for its new things (EdnId); with none of them it is not used
-static int EdsBuildNew(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
-                       const char *text, unsigned id)
+// v3.117.0 PACKS: ver = this SH4 Refined ("3.117.0"), made = the day ("2026-12-30"): pack.ini says so, with EdsRequires; NULL = without these three lines
+static int EdsBuildPack(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
+                        const char *text, unsigned id, const char *ver, const char *made)
 {
     int *idx, i, why;
     unsigned lines;
@@ -307,6 +325,13 @@ static int EdsBuildNew(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, 
     EdsIniLine(&p->f[EDS_F_PACKINI], "name", name, 64);
     EdsIniLine(&p->f[EDS_F_PACKINI], "author", author, 64);
     EdsIniLine(&p->f[EDS_F_PACKINI], "description", text, 128);
+    if (ver) {
+        char by[48];
+        snprintf(by, sizeof by, "SH4 Refined %s", ver);
+        EdsIniLine(&p->f[EDS_F_PACKINI], "generator", by, sizeof by);
+        EdsIniLine(&p->f[EDS_F_PACKINI], "made", made, 16);
+        EdsIniLine(&p->f[EDS_F_PACKINI], "requires", EdsRequires(c, n), 16);
+    }
     EdsStr(list, "sh4edit 1\n");
     EdsExeLine(list, exeSize, exeMark);
     lines = 2;
@@ -332,6 +357,11 @@ static int EdsBuildNew(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, 
     return EDS_OK;
 }
 
+static int EdsBuildNew(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
+                       const char *text, unsigned id)
+{
+    return EdsBuildPack(p, c, n, exeSize, exeMark, name, author, text, id, NULL, NULL);
+}
 // no new things (else EDS_BADNEW): the trial and the saver before v3.113.0's wiring
 static int EdsBuild(EdsPack *p, const EdsChange *c, int n, unsigned exeSize, PlcU64 exeMark, const char *name, const char *author,
                     const char *text)

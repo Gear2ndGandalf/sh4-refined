@@ -111,6 +111,7 @@ static void TestKeyRules(void)
               Chk("Window", "MonitorName", "x") == PK_SKIP_DENIED, "[Window] Monitor* denied");
     CHECK(Chk("Sound", "Device", "x") == PK_SKIP_DENIED && Chk("Sound", "DeviceName", "x") == PK_SKIP_DENIED, "[Sound] Device* denied");
     CHECK(Chk("Interface", "TitleMenu", "Stock") == PK_SKIP_DENIED && Chk("interface", "titlemenu", "Full") == PK_SKIP_DENIED && Chk("Interface", "TitleWord", "1") != PK_SKIP_DENIED, "[Interface] TitleMenu denied (v3.112.0)");
+    CHECK(Chk("Gameplay", "EileenRegen", "1") == PK_SKIP_DENIED && Find("Gameplay", "EileenRegen") < 0, "[Gameplay] EileenRegen denied, not in the table (v3.117.0)");
     CHECK(Chk("NoSuchSection", "Key", "1") == PK_SKIP_SECTION, "unknown section");
     CHECK(Chk("Gameplay", "NoSuchKey", "1") == PK_SKIP_KEY || Chk("Camera", "NoSuchKey", "1") == PK_SKIP_KEY, "unknown key");
     CHECK(Chk("Preset", "Name", "x") == PK_RESERVED, "[Preset] reserved");

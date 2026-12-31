@@ -1,5 +1,5 @@
 // v3.111.0 EDITOR E5: "Play it": the pure rules (src\edplay.inc; test\edplay_test.c). No Windows calls, no globals of the mod.
-// 1. EdyMerge: the active pack's numbers and the trial's as one list; the trial's hold.
+// 1. EdyMerge: the numbers of the mods that are on and the trial's as one list, as they will stand after a save (v3.117.0 PACKS).
 // 2. The enemy manager's block that a save holds (0xFCF010, 0x1B90 bytes: EnemyManagerSave 0x465410): what leaves it for a
 //    trial (EdyOut) and how it goes back (EdyBack), at the room's end or for a save that is made meanwhile.
 // Rules of the block (en_persist.c, matched; read, not measured):
@@ -11,7 +11,7 @@
 //   trial goes home. A ghost (or an awaited enemy) that went down or got up in the trial stays so: its Sword is where the player
 //   left it (the pin table is no part of this block).
 // - An item a Gum Head stole in the trial goes to the game's own list of lost items (0x463300), never away.
-// 3. v3.113.0 new things (newthings_sim.h): EdyCut takes their invented words out of the editor's list, EdyThings makes the trial's list of
+// 3. v3.113.0 new things (newthings_sim.h): EdyCut takes their invented words out of the editor's list, EdyThings judges the trial's list of
 //    them, EdyTook* keep, clear and put back their 16 bits of the trial's room in the game's block of "taken" bits.
 // - The other 48 bits of the room's 8 bytes are the game's, the mark and the other rooms' bits the pack's: never written.
 // - From the start of the trial's room until the next room is loaded the bits in the block are the trial's or, once it was ended, whatever
@@ -28,30 +28,34 @@ static int EdyKindOf(unsigned plk)  // PLK_* -> EDS_*
 {
     return plk == PLK_PLACE ? EDS_PLACE : plk == PLK_TURN ? EDS_TURN : plk == PLK_THERE ? EDS_GONE : plk == PLK_ITEM ? EDS_ITEM : plk == PLK_LOCK ? EDS_LOCK : EDS_STAT;
 }
-// 1 = the trial has a word about the same: the same place, turn or lock row as a whole (it names only what differs from the
-// game's own number, so a pack's number beside it would make a third place), of the enemy table the same number
-static int EdyOver(const PlcMap *m, const EdsChange *c, int n, unsigned va)
+// v3.117.0 PACKS: the trial is what a save will give: the editor's list is the first mod, the others follow in their order, and the first one that says
+// something about a THING (places_sim.h PlcHolder: an enemy or another object, a pickup in both halves, one kind's numbers, a doorway) has all of it.
+// w, lost: the words in force and those that a mod above keeps out (any order). own = the number of the mod the list is of, -1 = none is on: its old words
+// are out, and what only it kept out comes in. m: a copy of the map, no word of it held; it is marked here.
+// out (room for nw + nl + n): the others' words, then the list's own; a change that is none is left out but has its thing all the same
+static int EdyMerge(PlcMap *m, const PlcWord *w, int nw, const PlcWord *lost, int nl, int own, const EdsChange *c, int n, EdsChange *out)
 {
-    const unsigned f = PlcField(m, va);
-    int i;
-    for (i = 0; i < n; ++i) {
-        const unsigned at = c[i].va & ~3u, g = PlcField(m, at);
-        if (at == va) return 1;
-        if (PLK_OF(f) != PLK_STAT && PLC_THING(f) == PLC_THING(g) && PLK_OF(f) == PLK_OF(g)) return 1;
+    int i, j, mod, first, last = -1, k = 0;
+    for (i = 0; i < n; ++i)
+        if (PlcField(m, c[i].va & ~3u)) PlcMark(m, c[i].va & ~3u, PLC_NOMOD);
+    for (i = 0; i < nw + nl; ++i) {
+        const int of = i < nw ? w[i].mod : lost[i - nw].mod;
+        if (of > last) last = of;
     }
-    return 0;
-}
-// out (room for nw + n): the pack's words the trial says nothing about, then the trial's own; a change that is none is left out
-static int EdyMerge(const PlcMap *m, const PlcWord *w, int nw, const EdsChange *c, int n, EdsChange *out)
-{
-    int i, k = 0;
-    for (i = 0; i < nw; ++i) {
-        EdsChange *o = &out[k];
-        if (EdyOver(m, c, n, w[i].va)) continue;
-        memset(o, 0, sizeof *o);
-        o->va = w[i].va, o->len = 4, o->kind = (unsigned char)EdyKindOf(PLK_OF(PlcField(m, w[i].va)));
-        memcpy(o->now, &w[i].now, 4), memcpy(o->old, &w[i].was, 4);
-        ++k;
+    for (mod = 0; mod <= last; ++mod) {
+        if (mod == own) continue;
+        for (first = k, i = 0; i < nw + nl; ++i) {
+            const PlcWord *const x = i < nw ? &w[i] : &lost[i - nw];
+            EdsChange *const o = &out[k];
+            if (x->mod != mod || PlcHolder(m, x->va)) continue;
+            for (j = nw; j < i && !(lost[j - nw].mod == mod && lost[j - nw].va == x->va); ++j) {}
+            if (j < i) continue;  // (two files of one mod may both name a number while neither is in force)
+            memset(o, 0, sizeof *o);
+            o->va = x->va, o->len = 4, o->kind = (unsigned char)EdyKindOf(PLK_OF(PlcField(m, x->va)));
+            memcpy(o->now, &x->now, 4), memcpy(o->old, &x->was, 4);
+            ++k;
+        }
+        for (i = first; i < k; ++i) PlcMark(m, out[i].va, mod);  // (as a file: judged whole, then in force)
     }
     for (i = 0; i < n; ++i)
         if (c[i].len < 1 || c[i].len > 4 || memcmp(c[i].now, c[i].old, c[i].len)) out[k++] = c[i];  // (a bad length: EdsBuild refuses it)
@@ -68,36 +72,20 @@ static int EdyCut(const EdsChange *c, int n, EdsChange *out)
         if (!EDN_IN(c[i].va)) out[k++] = c[i];
     return k;
 }
-static int EdyHere(const NthThing *t, int stage, int room) { return t->world == stage && t->room == room; }
-// the trial's new things: the editor's (mine), whole 0: and the pack's in the slots it leaves free. The room's own stand first: 8 + 8 at most, so
-// they are never the ones that find no place among 256; the other rooms' only say what the bone pool must hold. *lost = the pack's of this room
-// whose slot the editor's hold. 1 = good; 0 = one of the editor's is bad or twice there: out is not to be used
-static int EdyThings(const NthList *pack, const NthList *mine, int whole, int stage, int room, NthList *out, int *lost)
+// 1 = the trial's new things can be made; 0 = one of them is bad or twice there. v3.117.0 PACKS: they are one mod's (the editor's page chooses whose): nothing is laid over them
+static int EdyThings(const NthList *l)
 {
-    int pass, i, k, v[10];
-    out->id = mine->id ? mine->id : pack->id, out->n = 0, *lost = 0;
-    if (mine->n < 0 || mine->n > NTH_MAX) return 0;
-    for (i = 0; i < mine->n; ++i) {
-        NthValues(&mine->t[i], v);
-        if (NthJudge(mine->t[i].sort, v)) return 0;
+    int i, k, v[10];
+    if (l->n < 0 || l->n > NTH_MAX) return 0;
+    for (i = 0; i < l->n; ++i) {
+        NthValues(&l->t[i], v);
+        if (NthJudge(l->t[i].sort, v)) return 0;
         for (k = 0; k < i; ++k)
-            if (!NthCompare(&mine->t[k], &mine->t[i])) return 0;
-    }
-    for (pass = 0; pass < 4; ++pass) {  // the room's: mine, the pack's; the other rooms': mine, the pack's
-        const NthList *const l = pass & 1 ? pack : mine;
-        if ((pass & 1) && whole) continue;
-        for (i = 0; i < l->n; ++i) {
-            if (EdyHere(&l->t[i], stage, room) != (pass < 2)) continue;
-            for (k = 0; (pass & 1) && k < mine->n && NthCompare(&mine->t[k], &l->t[i]); ++k) {}
-            if ((pass & 1) && k < mine->n) {
-                *lost += pass == 1;
-                continue;
-            }
-            if (out->n < NTH_MAX) out->t[out->n++] = l->t[i];
-        }
+            if (!NthCompare(&l->t[k], &l->t[i])) return 0;
     }
     return 1;
 }
+static int EdyThingsSame(const NthList *a, const NthList *b) { return a->n == b->n && !memcmp(a->t, b->t, (size_t)a->n * sizeof a->t[0]); }
 typedef struct {
     int on, out;                       // on: was is this room's; out: a save is being made, was stands in the block
     unsigned at;                       // the room's 8 bytes in the block

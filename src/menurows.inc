@@ -17,7 +17,7 @@ enum { MO_NC = MO(MOG_ONE, 0), MO_GT, MO_UB, MO_STACKS, MO_BELT, MO_SHINE, MO_PU
        MO_WORLD, MO_PLACE, MO_AMOUNT,
        // v3.91 ROWS: the Options rows that are now in this menu too (each through its owner's setter)
        MO_OBSCURE, MO_OBREVEAL, MO_RZINCL, MO_SPAWNSITE, MO_ONEWPN, MO_LIMITS, MO_RZOUT, MO_REROLL, MO_NTYPE, MO_NCOLOUR, MO_GAUGE,
-       MO_ICONS, MO_BARPLACE, MO_MUSIC, MO_SFX, MO_WIDTH, MO_REVERB, MO_SUBS, MO_SPEED, MO_ANALOG, MO_VISDUR, MO_VISCOOL, MO_MENUSIZE, MO_CUTFX /* v3.102.0 SC302 */, MO_ONE_END };
+       MO_ICONS, MO_BARPLACE, MO_MUSIC, MO_SFX, MO_WIDTH, MO_REVERB, MO_SUBS, MO_SPEED, MO_ANALOG, MO_VISDUR, MO_VISCOOL, MO_MENUSIZE, MO_CUTFX /* v3.102.0 SC302 */, MO_HERREGEN /* v3.117.0 REGEN */, MO_ONE_END };
 static int MfSizeGet(void);                    // v3.91 ROWS: menu.inc: [Menu] Size in force, 0 = Auto, else 100 / 125 / 150
 static void MfSizeApply(int size, int save);   // v3.91 ROWS: menu.inc: the window at that size at once, staying under the pointer
 static const int kMrSize[4] = { 0, 100, 125, 150 };  // v3.91 ROWS: Menu Size's values; the ini holds the number
@@ -225,6 +225,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MO_SOUND: return kSndModeName[v];
     case MO_VISION: return kSkSetIni[v];
     case MO_LOCKWALK: return kLwName[v];
+    case MO_HERREGEN: return v ? "On" : "Off";  // v3.117.0 REGEN
     case MO_MAP: return kMpName[v];
     case MO_DISCARD: return kDcName[v];
     case MO_RZMON: return kRmMonName[kRmRowMode[v]];
@@ -275,6 +276,7 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     case MO_BAROP: *key = "HealthBarOpacity"; return 1;
     case MO_VISION: *key = kSkIniKey[0]; return 1;
     case MO_LOCKWALK: *key = "LockOnWalk"; return 1;
+    case MO_HERREGEN: *key = kRhKey[0]; return 1;  // v3.117.0 REGEN
     case MO_DISCARD: *key = "DiscardBroken"; return 1;
     case MO_SHINE: *sect = "Items"; *key = "Shine"; return 1;
     case MO_FILTER: *sect = "ScreenEffects"; *key = kFxIniKey[FX_FILTER]; return 1;
@@ -380,6 +382,7 @@ static float MrDefault(int o)  // the normal value: the one Refined writes into 
     int k;
     if (o == MO_DOF) return 0;     // not in kIniKeys (DofRowsMigrate): a new install starts with Off
     if (o == MO_AMOUNT) return 1;
+    if (o == MO_HERREGEN) return 1;  // v3.117.0 REGEN: (the ini's "Auto" is Playable Eileen's own value: On without one)
     // v3.91 ROWS: the game's own bytes: its default options block (0x5C5AF4: 9 = 1, 0x0A = 1, 0x0D = 10, 0x0E = 10, 0x12 = 1, 0x18 = 0)
     if (o == MO_GAUGE || o == MO_ICONS || o == MO_SUBS) return 1;
     if (o == MO_SPEED) return 0;
@@ -459,6 +462,7 @@ static float MrGet(int o)
     case MO_SOUND: return (float)SndModeNow();
     case MO_VISION: return (float)g_skVal[0];
     case MO_LOCKWALK: return (float)g_lwMode;
+    case MO_HERREGEN: return (float)RhShows(&g_rh);  // v3.117.0 REGEN
     case MO_MAP: return (float)g_mpOn;
     case MO_DISCARD: return (float)g_dcOn;
     case MO_RZMON: return (float)RmRowOfMode((int)g_rzMon);
@@ -597,6 +601,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MO_SOUND: SndSetMode(v, from); return;
     case MO_VISION: GpLock(); SkSetLocked(0, v, from); GpUnlock(); return;
     case MO_LOCKWALK: GpLock(); LwSetLocked(v, from); GpUnlock(); return;
+    case MO_HERREGEN: GpLock(); RhSetLocked(v, from); GpUnlock(); return;  // v3.117.0 REGEN
     case MO_MAP: GpLock(); MpSetLocked(v, from); GpUnlock(); return;
     case MO_DISCARD: GpLock(); DcSetLocked(v, from); GpUnlock(); return;
     case MO_RZMON: GpLock(); RzSetLocked(RZS_MON, kRmRowMode[v], from); GpUnlock(); return;
@@ -738,6 +743,7 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     case MO_REVEAL: ok = g_fiReady && !g_fiFail; break;
     case MO_VISION: ok = SkAvail(); break;
     case MO_LOCKWALK: ok = g_lwReady; break;
+    case MO_HERREGEN: return MrShort(RhWhy());  // v3.117.0 REGEN
     case MO_MAP: ok = g_mpReady; break;
     case MO_DISCARD: ok = DcAvail(); break;
     case MO_RZMON: ok = RmAvail(); break;
@@ -1103,6 +1109,11 @@ static MfRow g_mrDef[] = {
     MOA("Copy My Save", "Keeps a copy of your save file next to it.", MFP_SETTINGS, MF_NOW, 0, MRA_CHB, MCBQ_COPY),
 };
 #define MR_DEFS ((int)(sizeof g_mrDef / sizeof g_mrDef[0]))
+// v3.117.0 REGEN: the row under Regeneration (tab Player), only beside a Playable Eileen without the row Regen (PrwRegenGone): so it is no part of g_mrDef,
+// MrHerList puts it in. Beside an older version her own three rows stand there instead
+static MfRow g_mrHerRegen[1] = {
+    MOS("Eileen's Regen", "Eileen heals slowly when unhurt. Needs Regeneration Off.", MFP_HENRY, MF_NOW, MO_HERREGEN),
+};
 static int g_mrFirst[MFP_N], g_mrCount[MFP_N];  // each page's part of g_mrDef
 
 // ---------------------------------------------------------------- the two long lists
@@ -1274,7 +1285,10 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
             MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
             if (MrCurseOurs(r)) n = MrHerBeside(PRA_CURSE, use, fill, out, n);  // v3.113.0 BUNDLE
             out[n++] = r;
-            if (r->get == MrGet && r->arg == GPO(GP_REGEN)) n = MrHerBeside(PRA_REGEN, use, fill, out, n);
+            if (r->get == MrGet && r->arg == GPO(GP_REGEN)) {
+                if (PrwRegenGone()) out[n++] = &g_mrHerRegen[0];  // v3.117.0 REGEN: ours, only when hers (502) is gone
+                n = MrHerBeside(PRA_REGEN, use, fill, out, n);
+            }
         }
     for (g = 0; g < PRG_N; ++g) {
         if (!PrsHere(one, ix, g)) continue;
@@ -1379,6 +1393,7 @@ static void MfRowsInit(void)
     static int used;
     int i, v, n;
     if (used) return;
+    g_mrHerRegen[0].def = MrDefault(MO_HERREGEN);  // v3.117.0 REGEN
     MrPresetList();  // v3.107.0 MENU: the row Preset has its names before its page is first built
     for (i = 0; i < MR_DEFS; ++i) {
         MfRow *const r = &g_mrDef[i];
@@ -1489,7 +1504,7 @@ static const MfRow *MfRowAt(int page, int i)
     if (page == MFP_TRAVEL && r->arg == MO_PLACE && r->get == MrGet) MrPlaceTexts();
     if (r->help == g_mrLoadHelp) _snprintf_s(g_mrLoadHelp, sizeof g_mrLoadHelp, _TRUNCATE, OLW_MFM_LOADS, CnPickName(CnPick()));  // v3.107.0 MENU
     if (r->help == g_mrRegenHelp)  // v3.102.0 PEC: Off with Playable Eileen's own healing: the line says that hers goes on
-        MrHelp(g_mrRegenHelp, RgRowModeNow() == RGR_PE && !RgRowGet() ? RG_TXT_PE_OFF : NULL, OLW_PLAYER_REGENERATION_D);
+        MrHelp(g_mrRegenHelp, RgOffStillHeals() ? RG_TXT_PE_OFF : NULL, OLW_PLAYER_REGENERATION_D);
     return r;
 }
 static int MfRowAct(const MfRow *r)

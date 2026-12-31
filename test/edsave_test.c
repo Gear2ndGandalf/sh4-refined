@@ -60,7 +60,12 @@ static BOOL T_RmDir(LPCWSTR p) { return Trip(0) ? FALSE : RemoveDirectoryW(p); }
 #define EDW_MkDir T_MkDir
 #define EDW_Delete T_Delete
 #define EDW_RmDir T_RmDir
+static WORD g_day = 30;  // v3.117.0 PACKS
+static void T_Today(SYSTEMTIME *t) { memset(t, 0, sizeof *t), t->wYear = 2026, t->wMonth = 2, t->wDay = g_day; }
+#define EDW_Today T_Today
+#define SH4WM_VERSION "3.117.0"
 #include "../src/edsave.inc"
+#include "../src/packs_sim.h"  // (the reader of a pack.ini)
 #include "edsave_golden.h"
 
 static int g_bad, g_checks;
@@ -908,6 +913,92 @@ static void TestThingsDisk(void)
     Fresh();
 }
 
+// ================================================================ v3.117.0 PACKS: pack.ini says by what, when, and from which SH4 Refined on
+static const char *IniOf(const char *name)
+{
+    static char t[4096];
+    char p[MAX_PATH];
+    unsigned len = 0;
+    unsigned char *b;
+    snprintf(p, sizeof p, "%s\\%s\\pack.ini", g_custom, name);
+    b = EdwRead(p, sizeof t - 1, &len), t[0] = 0;
+    if (b) memcpy(t, b, len), t[len] = 0;
+    free(b);
+    return t;
+}
+static int RecFits(const char *name)  // the list's record of pack.ini is the file that stands there
+{
+    static EdsChange back[64];
+    EdsList l;
+    const char *const t = IniOf(name);
+    return !EdwLoad(g_custom, name, 100, 200, back, 64, &l) && l.rec[2].has && l.rec[2].size == strlen(t) && l.rec[2].sum == PlcFnv(PLC_FNV0, (const unsigned char *)t, l.rec[2].size);
+}
+static void TestPackIni(void)
+{
+    static EdsChange c[64];
+    static const struct { int sort, what; const char *v; } kNew[] = {
+        { NTH_ITEM, 9, "3.113.0" }, { NTH_ENEMY, EDN_WHAT_OF(10, 0), "3.113.0" }, { NTH_ENEMY, EDN_WHAT_OF(7, 0), "3.113.0" }, { NTH_ENEMY, EDN_WHAT_OF(8, 1), "3.113.0" },
+        { NTH_ENEMY, EDN_WHAT_OF(5, 0), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(6, 0), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(7, 1), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(9, 0), "3.115.0" } };
+    static const unsigned char kOther[4] = { EDS_GONE, EDS_ITEM, EDS_STAT, EDS_LOCK };
+    EdwResult r;
+    CuPackInfo info;
+    CuPackExtra x;
+    int i, n, k;
+    char want[400];
+    // the version: places and turns; any other change; new things; one of the four kinds of v3.115.0, wherever it stands in the list
+    c[0] = Ch(PLC_LO, 4, EDS_PLACE, 1, 2), c[1] = Ch(PLC_LO + 8, 4, EDS_TURN, 5, 6);
+    CHECK(!strcmp(EdsRequires(c, 0), "3.105.0") && !strcmp(EdsRequires(c, 1), "3.105.0") && !strcmp(EdsRequires(c + 1, 1), "3.105.0") && !strcmp(EdsRequires(c, 2), "3.105.0"), "places and turns: %s", EdsRequires(c, 2));
+    for (i = 0; i < 4; ++i) {
+        c[2] = Ch(PLC_LO + 16, 4, kOther[i], 1, 2);
+        CHECK(!strcmp(EdsRequires(c, 3), "3.110.0") && !strcmp(EdsRequires(c + 2, 1), "3.110.0"), "kind %d: %s", kOther[i], EdsRequires(c, 3));
+    }
+    for (i = 0; i < 8; ++i) {
+        n = 2 + NewWords(c + 2, kNew[i].sort, 2, 6, 1, kNew[i].what, 0, 0x0905, 0x0600, 0x0701, 5);  // (places whose bytes look like a kind)
+        CHECK(!strcmp(EdsRequires(c, n), kNew[i].v), "new %d/%X: %s", kNew[i].sort, kNew[i].what, EdsRequires(c, n));
+        c[n++] = Ch(0x5B8D80, 4, EDS_STAT, 3, 4);
+        CHECK(!strcmp(EdsRequires(c, n), kNew[i].v), "and another change behind it");
+    }
+    for (i = k = 0; i < NTH_KINDS; ++i) n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(kNthKinds[i].type, kNthKinds[i].look), 0, 0, 0, 0, 0), k += !strcmp(EdsRequires(c, n), "3.115.0");
+    CHECK(k == 4 && NTH_KINDS == 11, "a kind was added (%d, %d of v3.115.0): EdsRequires must know its version", NTH_KINDS, k);
+    // written, and read by our own reader
+    Fresh(), g_day = 5;
+    c[0] = Ch(PLC_LO, 4, EDS_PLACE, 1, 2), c[1] = Ch(0x5B8D80, 4, EDS_STAT, 3, 4);
+    CHECK(Save("P", 0, c, 1, &r), "saved: %s", r.why);
+    CHECK(strstr(IniOf("P"), "\ngenerator=SH4 Refined 3.117.0\nmade=2026-02-05\nrequires=3.105.0\n") && !strncmp(IniOf("P"), "[Pack]\nname=P\n", 14) && RecFits("P"), "the three lines: %s", IniOf("P"));
+    CHECK(CuPackIniParse(IniOf("P"), &info, &x) && !strcmp(info.name, "P") && !strcmp(x.requires, "3.105.0") && !x.code && !x.id[0] && !info.version[0] && !info.url[0], "our reader: %s / %s", info.name, x.requires);
+    // saved again: anew
+    g_day = 17;
+    CHECK(Save("P", 1, c, 2, &r) && strstr(IniOf("P"), "\nmade=2026-02-17\nrequires=3.110.0\n") && !strstr(IniOf("P"), "2026-02-05") && RecFits("P"), "again: %s", IniOf("P"));
+    // by hand: it stays to the byte, also at the save after the next
+    snprintf(want, sizeof want, "%surl=http://x\n", IniOf("P")), Put("P\\pack.ini", want), g_day = 18;
+    for (i = 0; i < 2; ++i) CHECK(Save("P", 1, c, 1 + i, &r) && !strcmp(IniOf("P"), want) && !RecFits("P"), "changed by hand, save %d: %s", i, IniOf("P"));
+    CHECK(EdwNameState(g_custom, "P") == EDW_NAME_OURS, "and the pack is still the editor's");
+    // one of an older SH4 Refined (without the three lines), not touched since: it gets them
+    {
+        EdsPack p;
+        char q[MAX_PATH];
+        static char list[1 << 16];
+        Fresh();
+        CHECK(!EdsBuildNew(&p, c, 1, 100, 200, "Old", "", "", 0) && !strstr((char *)p.f[EDS_F_PACKINI].b, "generator") && !strstr((char *)p.f[EDS_F_PACKINI].b, "requires"), "without a version: as before");
+        Dir("Old"), Dir("Old\\places"), Dir("Old\\editor");
+        for (i = 0; i < EDS_FILES; ++i) if (p.f[i].len) snprintf(q, sizeof q, "Old\\%s", kEdwFile[i]), memcpy(list, p.f[i].b, p.f[i].len), list[p.f[i].len] = 0, Put(q, list);
+        EdsFree(&p);
+        CHECK(RecFits("Old") && Save("Old", 1, c, 2, &r) && strstr(IniOf("Old"), "\nrequires=3.110.0\n") && RecFits("Old"), "an older pack: %s", IniOf("Old"));
+    }
+    // EdwAsWritten: what the editor counts on when the game has fewer numbers than the pack
+    {
+        static EdsChange back[64];
+        EdsList l;
+        CHECK(!EdwLoad(g_custom, "Old", 100, 200, back, 64, &l) && EdwAsWritten(g_custom, "Old", &l), "as written");
+        Put("Old\\places\\2 more.patch.txt", "x\n");
+        CHECK(!EdwAsWritten(g_custom, "Old", &l), "a list changed by hand");
+        CHECK(Save("One", 0, c, 1, &r) && !EdwLoad(g_custom, "One", 100, 200, back, 64, &l) && EdwAsWritten(g_custom, "One", &l), "one file");
+        Put("One\\places\\2 more.patch.txt", "x\n");
+        CHECK(!EdwAsWritten(g_custom, "One", &l), "a list that is not the editor's");
+    }
+    Fresh();
+}
+
 int main(int argc, char **argv)
 {
     if (!LoadExe(argc > 1 ? argv[1] : "sh4.exe")) {
@@ -927,6 +1018,7 @@ int main(int argc, char **argv)
     TestThings();
 #endif
     TestThingsDisk();
+    TestPackIni();
     Wipe(g_root);
     RemoveDirectoryA(g_root);
     printf("edsave_test: %d checks, %d failed\n", g_checks, g_bad);

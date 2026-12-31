@@ -169,6 +169,7 @@ static int PsDenied(const char *sect, const char *key)  // the machine and folde
     if (!PsICmp(sect, "Window") && (!PsICmp(key, "Monitor") || !PsICmp(key, "MonitorName") || !PsICmp(key, "MonitorPath"))) return 1;
     if (!PsICmp(sect, "Sound") && (!PsICmp(key, "Device") || !PsICmp(key, "DeviceName"))) return 1;
     if (!PsICmp(sect, "Options") && !PsICmp(key, "MenuWords")) return 1;  // v3.95.0 LOAD: the player's language
+    if (!PsICmp(sect, "Gameplay") && !PsICmp(key, "EileenRegen")) return 1;  // v3.117.0 REGEN: Auto = as Playable Eileen's own ini has it
     if (!PsICmp(sect, "Interface") && !PsICmp(key, "TitleMenu")) return 1;  // v3.112.0: Title Menu, no part of a look or a difficulty
     return 0;
 }

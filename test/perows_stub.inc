@@ -26,6 +26,8 @@ static float g_psV[PS_N] = { 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0 }, g_psIni[PS
 static int g_psWhy, g_psNote;  // for Play As: 1 = the last fight / it waits
 static int PsIx(int id) { int i; for (i = 0; i < PS_N; ++i) if ((int)kPsRow[i].id == id) return i; return -1; }
 static int PrwOn(void) { return g_psOn; }
+static int g_psGone;  // v3.117.0 REGEN: her table is read and has no row 502
+static int PrwRegenGone(void) { return g_psGone; }
 static int PrwGen(void) { return g_psGen; }
 static const PeRow *PrwFind(int id) { const int i = PsIx(id); return g_psOn && i >= 0 ? &kPsRow[i] : NULL; }
 static int PrwShown(int id) { const int i = PsIx(id); return g_psOn && i >= 0 && (g_psShown >> i & 1); }
