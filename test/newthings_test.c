@@ -415,7 +415,7 @@ static void TestRooms(void)
     CHECK(!NthRoomOk(1, 1, 0) && !NthRoomOk(9, 1, 0) && !NthRoomOk(2, -1, 0) && !NthRoomOk(2, 64, 0) && !NthRoomOk(2, 6, 3) && !NthRoomOk(2, 6, -1));
     CHECK(!NthEnemyRoomOk(1, 1, 0) && !NthEnemyRoomOk(9, 1, 0));
     for (m = 0; m < 16; ++m) CHECK(NthItemOk(m) == (NthItemText(m) != NULL) && NthItemOk(m) == PlcItemOk((unsigned)m));
-    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 17 && !NthItemOk(-1));
+    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 20 && !NthItemOk(-1));
     for (m = 0; m < NTH_KINDS; ++m) CHECK(NthKindFind(kNthKinds[m].type, kNthKinds[m].look) == m);
 }
 
@@ -431,7 +431,7 @@ static void TestKindRooms(void)
             }
     CHECK(n5 == 1 && !NthKindRoomOk(5, 8, 10) && NthKindRoomOk(5, 8, 17) && NthKindRoomOk(5, 4, 40));
     CHECK(n6 == 2 && n9 == 1 && NthKindRoomOk(6, 5, 17) && NthKindRoomOk(6, 7, 32) && !NthKindRoomOk(9, 2, 3) && NthKindRoomOk(9, 2, 4));
-    CHECK(n12 == 1 && !NthKindRoomOk(12, 2, 3) && NthKindRoomOk(12, 2, 4) && NthKindRoomOk(12, 3, 3) && NthKindRoomOk(11, 2, 3) && NthKindRoomOk(13, 2, 3));  // v3.120.0 GHOST
+    CHECK(n12 == 2 && !NthKindRoomOk(12, 2, 3) && NthKindRoomOk(12, 2, 4) && NthKindRoomOk(12, 3, 3) && NthKindRoomOk(11, 2, 3) && NthKindRoomOk(13, 2, 3));  // v3.120.0 GHOST
     CHECK(NthEnemyRoomOk(5, 17, 0) && NthEnemyRoomOk(7, 32, 0));
 }
 static float g_box[8][6];  // solid: from x y z, to x y z
@@ -602,14 +602,27 @@ static void TestGhosts(void)
     int i, room, slot;
     for (i = 0; i < 6; ++i) CHECK(NthKindFind(kind[i][0], kind[i][1]) == 11 + i && NthGhostKind(kind[i][0]) && !strncmp(kNthKinds[11 + i].name, "Victim ", 7));
     for (i = 0; i < 11; ++i) CHECK(!NthGhostKind(kNthKinds[i].type));
-    CHECK(NthKindFind(12, 0) < 0 && NthKindFind(13, 0) < 0 && NthKindFind(11, 4) < 0 && NthKindFind(14, 0) < 0 && NthKindFind(15, 0) < 0);  // Cynthia, Jasper, Andrew, Richard: the story's
+    CHECK(NthKindFind(12, 0) == 17 && NthKindFind(13, 0) == 18 && NthKindFind(15, 0) == 19 && NthKindFind(11, 4) < 0 && NthKindFind(14, 0) < 0 && NthKindFind(15, 1) < 0);  // v3.121.0 NAMED: Cynthia, Jasper, Richard; no Andrew
+    for (i = 0; i < NTH_KINDS; ++i) CHECK(NthNamedKind(kNthKinds[i].type, kNthKinds[i].look) == (i >= 17));
     // the file: two ghosts of two worlds with one room number and slot are refused; every other mixture is as before
     CHECK(Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 2 6 2 0 13 1 0 0 0 0\nenemy 3 6 3 0 12 1 0 0 0 0\n") && g_back.n == 3);
     CHECK(Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 3 6 1 0 10 0 0 0 0 0\n") && Good(HEAD "enemy 2 6 1 0 10 0 0 0 0 0\nenemy 3 6 1 0 11 0 0 0 0 0\n"));
     CHECK(Good(HEAD "enemy 2 6 1 0 10 0 0 0 0 0\nenemy 3 6 1 0 10 0 0 0 0 0\n") && Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nitem 3 6 1 0 9 0 0 0 0\n"));
     BAD(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 3 6 1 0 13 1 0 0 0 0\n", NTH_TWIN, 4);
     BAD(HEAD "enemy 2 3 1 0 12 1 0 0 0 0\n", NTH_KINDROOM, 3);
-    BAD(HEAD "enemy 2 6 1 0 12 0 0 0 0 0\n", NTH_KIND, 3);
+    // v3.121.0 NAMED: one of each in a room, whatever the visits; each beside the others, the victims, and once more in another room
+    CHECK(Good(HEAD "enemy 2 6 1 0 12 0 0 0 0 0\nenemy 2 6 2 0 13 0 0 0 0 0\nenemy 2 6 3 0 15 0 0 0 0 0\nenemy 2 6 4 0 12 1 0 0 0 0\nenemy 2 6 5 0 13 1 0 0 0 0\nenemy 2 6 6 0 12 1 0 0 0 0\nenemy 2 7 1 0 12 0 0 0 0 0\nenemy 3 6 7 0 12 0 0 0 0 0\n") && g_back.n == 8);
+    BAD(HEAD "enemy 2 6 1 0 12 0 0 0 0 0\nenemy 2 6 2 0 10 0 0 0 0 0\nenemy 2 6 3 0 12 0 0 0 0 0\n", NTH_NAMED, 5);
+    BAD(HEAD "enemy 2 6 1 0 13 0 0 0 0 0\nenemy 2 6 2 0 13 0 0 0 0 0\n", NTH_NAMED, 4);
+    BAD(HEAD "enemy 2 6 1 1 15 0 0 0 0 0\nenemy 2 6 2 2 15 0 0 0 0 0\n", NTH_NAMED, 4);
+    BAD(HEAD "enemy 2 6 1 0 15 0 0 0 0 0\nenemy 3 6 1 0 12 0 0 0 0 0\n", NTH_TWIN, 4);
+    BAD(HEAD "enemy 2 3 1 0 12 0 0 0 0 0\n", NTH_KINDROOM, 3);
+    BAD(HEAD "enemy 2 6 1 0 14 0 0 0 0 0\n", NTH_KIND, 3);
+    BAD(HEAD "enemy 2 6 1 0 15 1 0 0 0 0\n", NTH_KIND, 3);
+    memset(&g_list, 0, sizeof g_list), g_list.id = 7, g_list.n = 2;
+    t.sort = NTH_ENEMY, t.world = 2, t.room = 6, t.slot = 4, t.type = 15, g_list.t[0] = t, t.slot = 2, g_list.t[1] = t;
+    CHECK(!NthWrite(&g_list, g_text, sizeof g_text, &r) && r.why == NTH_NAMED && r.line == 2 && NthNamedTwin(g_list.t, 2, &t) == 0);
+    g_list.t[1].type = 13; CHECK(NthWrite(&g_list, g_text, sizeof g_text, &r)); g_list.t[1].type = 15, g_list.t[1].room = 7; CHECK(NthWrite(&g_list, g_text, sizeof g_text, &r)); memset(&t, 0, sizeof t);
     memset(&g_list, 0, sizeof g_list), g_list.id = 7, g_list.n = 2;
     t.sort = NTH_ENEMY, t.world = 2, t.room = 6, t.slot = 1, t.type = 11, g_list.t[0] = t, t.world = 3, t.type = 12, t.look = 1, g_list.t[1] = t;
     CHECK(!NthWrite(&g_list, g_text, sizeof g_text, &r) && r.why == NTH_TWIN && r.line == 2);
@@ -620,6 +633,8 @@ static void TestGhosts(void)
     NthLie(rec, &t, id, p, 1.0f), memcpy(f, rec, sizeof f);
     CHECK(NthRecGood(rec) && f[0] == 700.0f && f[1] == 0.0f && f[2] == -300.0f && f[4] == 0.0f && f[6] == 0.0f && fabsf(f[5] * f[5] + f[7] * f[7] - 1.0f) < 1e-6f);
     CHECK(NthRecId(rec) == id && NthRecShort(rec, 0x24) == 13 && NthRecShort(rec, 0x26) == NTH_PINNED && rec[0x33] == 1 && rec[0x34] == 5 && rec[0x35] == 0x17 && rec[0x36] == 2 && rec[0x37] == 6);
+    t.type = 15, t.look = 0, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && bad[0x33] == 0 && bad[0x34] == 4 && bad[0x35] == 0x1C);  // v3.121.0 NAMED: Richard, Cynthia, Jasper
+    t.type = 12, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && bad[0x34] == 2 && bad[0x35] == 0x20); t.type = 13, NthLie(bad, &t, id, p, 1.0f); CHECK(NthRecGood(bad) && bad[0x34] == 5 && bad[0x35] == 0x17); t.look = 1;
     memcpy(bad, rec, sizeof bad), bad[0x26] = 0x0A; CHECK(!NthRecGood(bad));
     memcpy(bad, rec, sizeof bad), bad[0x37] = 7; CHECK(!NthRecGood(bad));
     memcpy(bad, rec, sizeof bad), bad[0x36] = 9; CHECK(!NthRecGood(bad));

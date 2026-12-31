@@ -35,6 +35,7 @@ static int EdcJoin(EdcList *l, const EdcList *mine, EdnBit bit, void *ctx)
     for (i = 0; i < b.n; ++i) {
         if (later[i]) continue;
         if (a.n >= NTH_MAX) return EDC_OF_EDN(EDN_FULL);
+        if (NthNamedTwin(a.t, a.n, &b.t[i]) >= 0) return EDC_OF_EDN(EDN_NAMED);  // v3.121.0 NAMED: both have her or him in this room
         a.t[a.n++] = b.t[i];
     }
     for (i = 0; i < b.n; ++i) {
@@ -44,6 +45,7 @@ static int EdcJoin(EdcList *l, const EdcList *mine, EdnBit bit, void *ctx)
         if (why) return EDC_OF_EDN(why);
         b.t[i].slot = (unsigned char)slot;
         if (NthIsGhost(&b.t[i]) && NthGhostTwin(a.t, a.n, b.t[i].world, b.t[i].room, slot) >= 0) return EDC_OF_EDN(EDN_TWIN);  // v3.120.0 GHOST: no slot is left for it
+        if (NthNamedTwin(a.t, a.n, &b.t[i]) >= 0) return EDC_OF_EDN(EDN_NAMED);  // v3.121.0 NAMED
         a.t[a.n++] = b.t[i];
     }
     return !EdnTakeIn(l, &a) ? EDC_FULL : EdcJudge(l) ? EDC_OK : EDC_READER;

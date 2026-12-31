@@ -2689,6 +2689,7 @@ static int EnmCopyArrive(const EnmFollower *f, int room, const float *spot, cons
 #define ENM_SAID_DOWN (1 << 17)
 #define ENM_SAID_NEVER (1 << 18)
 #define ENM_SAID_TIMER (1 << 19)
+#define ENM_SAID_NAMED (1 << 20)  // v3.121.0 NAMED
 static int EnmWaitSay(EnmFollower *f, int bit)
 {
     if (f->said & bit) return 0;
@@ -2736,6 +2737,11 @@ static void EnmFollowArrivals(const float *pp)
         if (!step) continue;
         if (ENM_FIND(f->id)) {
             f->done = 1;
+            continue;
+        }
+        if (NtNamedHere(f->type, f->variant)) {  // v3.121.0 NAMED: never two of one of them in a room: it waits
+            if (EnmWaitSay(f, ENM_SAID_NAMED))
+                LogV("enemies: copy %08X (type %02X v%d) waits outside room %d: a pack's new one of its kind stands there", f->id, f->type, f->variant, room);
             continue;
         }
         rec = f->copy ? NULL : ENM_RECFIND(f->id);  // v3.34 EN334: a copy has its own record (f->rec)
@@ -3015,6 +3021,11 @@ static void EnmReplayCopyWanderers(int room)
         int kb = 0, files, how, gcm = ENM_GCM_RECORD, story = 0;  // v3.41 EN341: + gcm, story
         if (!e->used || e->room != room || (int)(e->key >> 17 & 0x1F) != stage || (int)(e->key >> 16 & 1) != half) continue;
         if (ENM_FIND(e->cid)) continue;
+        if (NtNamedHere(e->type, e->variant)) {  // v3.121.0 NAMED: never two of one of them in a room (as G-S7 for the originals): it stays in the ledger
+            if (LogQuota(&g_enmQuotaCopyF, 200))
+                LogV("enemies: copy %08X (type %02X v%d) is not made in room %d now: a pack's new one of its kind stands there", e->cid, e->type, e->variant, room);
+            continue;
+        }
         if (EnmRingHas(&g_enmDead, e->key)) {  // killed (its record was not seen): dead until you leave the world
             e->used = 0;
             continue;

@@ -39,6 +39,12 @@ out.append(fn(en, 'static void __cdecl EnmSaveRecord(BYTE *task, int type)\n').r
 rm = src('rzmon.inc'); f = fn(rm, 'static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM)\n')
 a = f.index('    for (i = 0; i < RM_TARGET_N; ++i)\n        if (EnmLoadedHere('); b = f.index('    in->freeBones', a)
 out.append('static unsigned SlResident(void)\n{\n    struct { unsigned resident; } x = { 0 }, *in = &x;\n    int i;\n' + f[a:b] + '    return x.resident;\n}\n')
+# v3.121.0 NAMED: the guards of Cynthia, Jasper and Richard, the real ones
+out += [fn(rm, 'static unsigned RmGuardFlags(int stage, int room)\n'), fn(rm, 'static unsigned RmLiveTargets(void)\n'), fn(rm, 'static void RmRoomFacts(int room, unsigned *types, unsigned *placed, int *boss)'),
+        fn(rm, 'static int RmStoryGuard(int type, int look, int stage, int room, int after)\n')]
+assert 'RmRoomFacts(room, &types, &placed, &boss);' in fn(rm, 'static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM)\n')
+f = fn(en, 'static void EnmReplayCopyWanderers(int room)\n{'); assert 0 < f.index('if (NtNamedHere(e->type, e->variant))') < f.index('EnmCopyReplay(')
+f = fn(en, 'static void EnmFollowArrivals(const float *pp)\n{'); assert 0 < f.index('if (NtNamedHere(f->type, f->variant))') < f.index('EnmCopyArrive(')
 q, cu, main = src('quicksave.inc'), src('custom.inc'), src('sh4windowmod.c')
 assert 0 < q.index('NtTick()') < q.index('DropTick()')
 assert cu.index('    PlcReload(g_cuStartSync') < cu.index('    NtReload(g_cuStartSync')

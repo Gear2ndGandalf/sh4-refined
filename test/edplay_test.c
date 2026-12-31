@@ -807,6 +807,7 @@ static void PutT(NthList *l, NthThing t)
     int i;
     for (i = 0; i < l->n; ++i)
         if (!NthCompare(&l->t[i], &t) || (NthIsGhost(&t) && NthIsGhost(&l->t[i]) && l->t[i].room == t.room && l->t[i].slot == t.slot)) return;
+    if (NthNamedTwin(l->t, l->n, &t) >= 0) return;  // v3.121.0 NAMED
     if (l->n < NTH_MAX && GoodThing(&t)) l->t[l->n++] = t;
 }
 static void RandThings(NthList *l, int stage, int room, int here, int away)
@@ -1071,6 +1072,12 @@ static void TestGhosts(void)
     static NthList l, l2;
     static const unsigned kGame = 0x02060003u;  // a ghost of the game's own
     int n, k, step, bad = 0, seen = 0;
+    // v3.121.0 NAMED: a trial with two of one of the three in a room is refused, with one of each it runs; a Sword in one of them is the trial's too
+    memset(&l, 0, sizeof l), PutT(&l, Thing(NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(12, 0))), PutT(&l, Thing(NTH_ENEMY, 2, 6, 2, EDN_WHAT_OF(13, 0))), PutT(&l, Thing(NTH_ENEMY, 2, 6, 3, EDN_WHAT_OF(15, 0))), PutT(&l, Thing(NTH_ENEMY, 2, 7, 4, EDN_WHAT_OF(15, 0)));
+    CHECK(EdyThings(&l), "one of each");
+    n = Words(g_nc, 0, &l), NClean(2, 6), memset(&g_ntPack, 0, sizeof g_ntPack), memset(g_eps, 0, sizeof g_eps), g_belt = 9, g_given = g_pinsOut = 0;
+    CHECK(NPlay(g_nc, n, 0, &l), "a trial with the three: %s", EdyWhy()), EPin(5, 2, 6, NthEnemyId(6, 3)), EdyTick(), NMove(2, 9), CHECK(!EPins() && g_pinsOut == 1 && g_given == 1, "Richard's Sword comes back: %d, %d", EPins(), g_given);
+    l.t[3].room = 6, CHECK(!EdyThings(&l), "two Richards"), l.t[3].type = 11, CHECK(EdyThings(&l), "a victim instead");
     memset(&l, 0, sizeof l), memset(&g_ntPack, 0, sizeof g_ntPack);
     PutT(&l, Thing(NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(11, 0))), PutT(&l, Thing(NTH_ENEMY, 2, 6, 2, EDN_WHAT_OF(12, 1))), n = Words(g_nc, 0, &l), g_edyLogQ = 0;
     for (k = 0; k < 4; ++k) {                  // 0: another room, 1: the same room, 2: F5 again, 3: another world, the game has moved the Sword

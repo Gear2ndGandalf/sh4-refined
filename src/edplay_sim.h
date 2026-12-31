@@ -83,6 +83,7 @@ static int EdyThings(const NthList *l)
         for (k = 0; k < i; ++k)
             if (!NthCompare(&l->t[k], &l->t[i])) return 0;
         if (NthIsGhost(&l->t[i]) && NthGhostTwin(l->t, i, l->t[i].world, l->t[i].room, l->t[i].slot) >= 0) return 0;  // v3.120.0 GHOST
+        if (NthNamedTwin(l->t, i, &l->t[i]) >= 0) return 0;  // v3.121.0 NAMED
     }
     return 1;
 }

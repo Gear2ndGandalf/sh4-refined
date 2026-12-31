@@ -113,9 +113,31 @@ static const char *NtName(const NthThing *t)
 // ---------------------------------------------------------------- v3.120.0 GHOST: under a Sword
 // The one place that says which ghost waits for the story. The creates of these two set a story flag (0x4AFA90: in world 4 0x2D3, which the prison's
 // events read; 0x47FB50 with look 1: 0x23B): one of ours before the game's own would tell the story that it has happened
-static const char *NtStoryWhy(const NthThing *t)  // NULL = the story has nothing against it
+// v3.121.0 NAMED: Cynthia, Jasper and Richard: the Randomizer's own guards decide (rzmon.inc RmStoryGuard), here are only the words
+static const char *NtNamedWhy(const NthThing *t, int after)
+{
+    static char s[120];
+    const char *f;
+    switch (RmStoryGuard(t->type, t->look, t->world, t->room, after)) {
+    case RMG_OK: return NULL;
+    case RMG_CY_FLAG: case RMG_JA_FLAG: case RMG_RI_DEAD: f = "the story of your game has not come to the ghost of %s yet"; break;
+    case RMG_RI_3BF: f = "the ghost of %s has not left the room of the story in your game yet"; break;
+    case RMG_STOCK: f = "the game has a place of its own for %s in this room"; break;
+    case RMG_EVENT: f = "the story shows the real %s in this room"; break;
+    case RMG_LIVE: f = "%s is in the room already"; break;
+    case RMG_BOSS: f = "this is the room of a boss: no %s here"; break;
+    case RMG_PRISON: f = "on Easy the game keeps ghosts out of this room: no %s"; break;
+    case RMG_CY_ROOM: case RMG_RI_ROOM: f = "the story needs this room without another %s"; break;
+    default: f = "the game's list of this world cannot be read: no %s"; break;
+    }
+    _snprintf_s(s, sizeof s, _TRUNCATE, f, NtName(t));
+    return s;
+}
+// after: 0 = before the game's script (are its files wanted?), 1 = right after it: who is in the room counts too
+static const char *NtStoryWhy(const NthThing *t, int after)  // NULL = the story has nothing against it
 {
     if (t->sort != NTH_ENEMY) return NULL;
+    if (NthNamedKind(t->type, t->look)) return NtNamedWhy(t, after);  // v3.121.0 NAMED
     if (t->type == 11 && t->world == 4 && !NT_FLAG(0x2D3)) return "the ghosts of the Water Prison have not appeared in your game yet";
     if (t->type == 13 && t->look == 1 && !NT_FLAG(0x23B)) return "Victim 04 has not appeared in your game yet";
     return NULL;
@@ -247,7 +269,7 @@ static void NtBeforeC(int room)
         int kb = 0, n0, v[10];
         if (o->t.sort != NTH_ENEMY || NtBit(&o->t)) continue;
         NthValues(&o->t, v);
-        if (NthJudge(NTH_ENEMY, v) || (o->t.type == 7 && !RmGumGuard()) || NtStoryWhy(&o->t)) continue;  // (NtJudge says it)
+        if (NthJudge(NTH_ENEMY, v) || (o->t.type == 7 && !RmGumGuard()) || NtStoryWhy(&o->t, 0)) continue;  // (NtJudge says it)
         for (k = 0; k < i; ++k)
             if (g_ntRoom[k].t.sort == NTH_ENEMY && g_ntRoom[k].made < 0 && g_ntRoom[k].t.type == o->t.type && g_ntRoom[k].t.look == o->t.look) break;
         o->made = -1;  // (its files were asked for; NtAfterC takes it back)
@@ -356,7 +378,7 @@ static const char *NtJudge(const NtOne *o, int mgr, int boss)  // NULL = make it
     if (boss) return "a boss is in the room";
     if (t->type == 7 && !RmGumGuard()) return "Gum Heads need the crash guard, which is not in";
     {
-        const char *const s = NtStoryWhy(t);  // v3.120.0 GHOST
+        const char *const s = NtStoryWhy(t, 1);  // v3.120.0 GHOST
         if (s) return s;
     }
     if (o->why[0]) return o->why;  // (its files: NtBeforeC)
@@ -549,6 +571,16 @@ static const unsigned char *NtOwn(int sort, int world, int room, int slot)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return NULL;
     }
+}
+static int NtNamedHere(int type, int look)  // v3.121.0 NAMED
+{
+    int i;
+    if (!g_ntRoomN || g_ntOff || !NthNamedKind(type, look) || ENM_STAGE != g_ntRoomStage || ENM_ROOM != g_ntRoomNo) return 0;
+    for (i = 0; i < g_ntRoomN; ++i) {
+        const NtOne *const o = &g_ntRoom[i];
+        if (o->t.sort == NTH_ENEMY && o->t.type == type && o->t.look == look && o->made == 1 && ENM_FIND(o->id)) return 1;
+    }
+    return 0;
 }
 static const char *NtWhy(int sort, int world, int room, int slot)
 {

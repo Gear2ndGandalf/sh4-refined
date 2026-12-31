@@ -1112,6 +1112,36 @@ static unsigned RmLiveTargets(void)
     }
     return m;
 }
+// what the stage's scripts place in this room, over both halves (RmGuardAllowed's roomTypes, roomPlaced, roomBoss)
+static void RmRoomFacts(int room, unsigned *types, unsigned *placed, int *boss)  // v3.121.0 NAMED: (was in RmFillIn)
+{
+    const int r = room > 0 && room < RZ_ROOMS ? room : 0;
+    *types = g_rmScan[0].roomTypes[r] | (g_rmScanHas1 ? g_rmScan[1].roomTypes[r] : 0u);
+    *placed = g_rmScan[0].roomPlaced[r] | (g_rmScanHas1 ? g_rmScan[1].roomPlaced[r] : 0u);
+    *boss = g_rmScan[0].roomBoss[r] || (g_rmScanHas1 && g_rmScan[1].roomBoss[r]);
+}
+// v3.121.0 NAMED: may a pack's new Cynthia (0C v0), Jasper (0D v0) or Richard (0F) be made in this room now (newthings.inc)? The guards above in Story
+// mode, whatever Ghosts Appear says, also with Enemies off. after 0: before the room's script: who is in the room is not asked yet (the last room's may
+// still be there). RMG_OK, or the rule that keeps it out; RMG_N = the stage's scripts cannot be read (fail closed)
+static int RmStoryGuard(int type, int look, int stage, int room, int after)
+{
+    unsigned char why[RM_TARGET_N];
+    const int t = RmStoryTargetOf(type, look);
+    unsigned types, placed;
+    int boss;
+    if (t < 0) return RMG_N;
+    __try {
+        if (stage < 2 || stage > 8) return RMG_STAGE;
+        if (stage != g_rmScanStage) RmScanStage(stage);  // (as RmBeforeScriptC does a moment later: no word of ours is in the scripts)
+        if (g_rmScan[0].bad || (g_rmScanHas1 && g_rmScan[1].bad)) return RMG_N;
+        RmRoomFacts(room, &types, &placed, &boss);
+        RmGuardAllowed(stage, room, RmGuardFlags(stage, room) & ~(unsigned)RMF_LIFTS, ENM_DIFFICULTY(), types, placed, boss, after ? RmLiveTargets() : 0u, why);
+        return why[t];
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_rmScanStage = -1;  // (a scan that broke off is no scan)
+        return RMG_N;
+    }
+}
 // v3.65 RZ365C (W-D's G-S6, enemies.inc G-S4, enemies_sim.h G-S3): RmProv shows this record id retyped by Refined: its
 // provenance holds another type than its stock one, and the live record of that id (if any) still holds exactly what
 // Refined made it as (another writer's change: 0)
@@ -1161,12 +1191,11 @@ static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsi
     in->allowed = RM_ALL_TARGETS & (RmGumGuard() ? RM_ALL_TARGETS : ~RM_GUM_TARGETS);
     {  // v3.65 RZ365C: the guards (rzmon_sim.h RmGuardAllowed; v3.56's story rule for 0B / 0D v1 is its first two rows)
         const unsigned flags = RmGuardFlags(stage, room);
-        const int r = room > 0 && room < RZ_ROOMS ? room : 0;
-        const unsigned types = g_rmScan[0].roomTypes[r] | (g_rmScanHas1 ? g_rmScan[1].roomTypes[r] : 0u);
-        const unsigned placed = g_rmScan[0].roomPlaced[r] | (g_rmScanHas1 ? g_rmScan[1].roomPlaced[r] : 0u);
-        const int boss = g_rmScan[0].roomBoss[r] || (g_rmScanHas1 && g_rmScan[1].roomBoss[r]);
         const unsigned live = RmLiveTargets();  // v3.70 P4: once (RmAnyTimeLifted reads it too)
-        const unsigned allowed = RmGuardAllowed(stage, room, flags, ENM_DIFFICULTY(), types, placed, boss, live, in->why);
+        unsigned types, placed, allowed;
+        int boss;
+        RmRoomFacts(room, &types, &placed, &boss);  // v3.121.0 NAMED
+        allowed = RmGuardAllowed(stage, room, flags, ENM_DIFFICULTY(), types, placed, boss, live, in->why);
         const int f2D3 = (flags & RMF_2D3) != 0, f23B = (flags & RMF_23B) != 0;
         if ((~allowed & ~RM_NEW_TARGETS & RM_ALL_TARGETS) && !(g_rmStorySaid[stage] >> (f2D3 | f23B << 1) & 1u)) {  // v3.56 RE356's line
             g_rmStorySaid[stage] |= 1u << (f2D3 | f23B << 1);

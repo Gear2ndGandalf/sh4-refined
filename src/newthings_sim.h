@@ -54,6 +54,9 @@ static const NthKind kNthKinds[] = {
     { 11, 3, "Victim 14" },
     { 12, 1, "Victim 13" },
     { 13, 1, "Victim 04" },
+    { 12, 0, "Cynthia" },        // v3.121.0 NAMED: one person each: NthNamedKind. Where and when: rzmon.inc RmStoryGuard
+    { 13, 0, "Jasper" },
+    { 15, 0, "Richard" },
 };
 #define NTH_KINDS ((int)(sizeof kNthKinds / sizeof *kNthKinds))
 typedef struct { unsigned char item; const char *name; } NthItemName_;
@@ -77,6 +80,8 @@ static int NthKindFind(int type, int look)  // the index in kNthKinds, -1 = no s
     return -1;
 }
 static int NthGhostKind(int type) { return type >= 11 && type <= 15; }  // v3.120.0 GHOST: the game's own list (0x5430E0): whom a Sword of Obedience can hold
+// v3.121.0 NAMED: Cynthia, Jasper, Richard: a room holds one of each at most, whatever the visits (two would share one hair, one set of flames)
+static int NthNamedKind(int type, int look) { return ((type == 12 || type == 13) && !look) || type == 15; }
 static int NthItemOk(int item) { return item >= 0 && PlcItemOk((unsigned)item); }
 static const char *NthItemText(int item)  // NULL = no such item
 {
@@ -176,7 +181,7 @@ static int NthWallNear(NthRay ray, void *ctx, const float *foot, float reach, fl
 // ---------------------------------------------------------------- refusals
 enum { NTH_OK, NTH_BIG, NTH_ZERO, NTH_LINES, NTH_CUT, NTH_CR, NTH_HEAD, NTH_ID, NTH_BLANK, NTH_WORD, NTH_FORM, NTH_NUMBER, NTH_WORLD,
        NTH_VISIT, NTH_SLOT, NTH_ROOM, NTH_KIND, NTH_ITEMNO, NTH_PLACE, NTH_TURN, NTH_CLOSED, NTH_TWICE, NTH_ORDER, NTH_MANY,
-       NTH_ENDLINE, NTH_COUNT, NTH_SUM, NTH_BEHIND, NTH_SORT, NTH_SPACE, NTH_NEWER, NTH_KINDROOM, NTH_TWIN, NTH_N };
+       NTH_ENDLINE, NTH_COUNT, NTH_SUM, NTH_BEHIND, NTH_SORT, NTH_SPACE, NTH_NEWER, NTH_KINDROOM, NTH_TWIN, NTH_NAMED, NTH_N };
 static const char *const kNthWhy[NTH_N] = {
     "", "the file is over 64 KB", "there is a zero byte in it", "it has over 512 lines", "the file is cut short",
     "the line ends must be line feeds only", "it does not begin with \"sh4things 1\"", "the second line must be \"id\" and 8 hex digits, not 0",
@@ -189,7 +194,8 @@ static const char *const kNthWhy[NTH_N] = {
     "the end line's sum does not fit: the file was changed or is damaged", "there is something behind the end line",
     "this is neither an enemy nor an item", "the text does not fit",
     "it was made by a newer version of SH4 Refined", "this kind of enemy cannot be in this room",
-    "a ghost of another world has the same room number and slot" };  // v3.120.0 GHOST
+    "a ghost of another world has the same room number and slot",  // v3.120.0 GHOST
+    "Cynthia, Jasper and Richard can each be in a room only once" };  // v3.121.0 NAMED
 typedef struct { int why, line; } NthResult;  // why NTH_*; line: of the file (0 = the whole file), NthWrite: the thing's number
 static int NthNo(NthResult *r, int why, int line) { r->why = why, r->line = line; return 0; }
 
@@ -238,6 +244,15 @@ static int NthGhostTwin(const NthThing *t, int n, int world, int room, int slot)
     return -1;
 }
 static int NthIsGhost(const NthThing *t) { return t->sort == NTH_ENEMY && NthGhostKind(t->type); }
+// v3.121.0 NAMED: the place in t[0 .. n) of the same named ghost in another slot of q's room, -1 = none (or q is none of the three)
+static int NthNamedTwin(const NthThing *t, int n, const NthThing *q)
+{
+    int i;
+    if (q->sort != NTH_ENEMY || !NthNamedKind(q->type, q->look)) return -1;
+    for (i = 0; i < n; ++i)
+        if (t[i].sort == NTH_ENEMY && t[i].type == q->type && t[i].look == q->look && t[i].world == q->world && t[i].room == q->room && t[i].slot != q->slot) return i;
+    return -1;
+}
 
 // ---------------------------------------------------------------- the reader
 static int NthHex(const unsigned char *p, int n, unsigned long long *v)  // exactly n hex digits
@@ -344,6 +359,7 @@ static int NthReadInto(const unsigned char *b, unsigned len, NthList *out, NthRe
                 if (c > 0) return NthNo(r, NTH_ORDER, line);
             }
             if (NthIsGhost(&t) && NthGhostTwin(out->t, out->n, t.world, t.room, t.slot) >= 0) return NthNo(r, NTH_TWIN, line);  // v3.120.0 GHOST
+            if (NthNamedTwin(out->t, out->n, &t) >= 0) return NthNo(r, NTH_NAMED, line);  // v3.121.0 NAMED
             if (out->n >= NTH_MAX) return NthNo(r, NTH_MANY, line);
             out->t[out->n++] = t;
         }
@@ -387,6 +403,7 @@ static unsigned NthWrite(const NthList *l, unsigned char *out, unsigned cap, Nth
         why = NthJudge(l->t[i].sort, v);
         if (why) return (unsigned)NthNo(r, why, i + 1);
         if (NthIsGhost(&l->t[i]) && NthGhostTwin(l->t, i, v[0], v[1], v[2]) >= 0) return (unsigned)NthNo(r, NTH_TWIN, i + 1);  // v3.120.0 GHOST
+        if (NthNamedTwin(l->t, i, &l->t[i]) >= 0) return (unsigned)NthNo(r, NTH_NAMED, i + 1);  // v3.121.0 NAMED
         for (k = i; k > 0; --k) {  // insert in order
             c = NthCompare(&l->t[order[k - 1]], &l->t[i]);
             if (c <= 0) break;
@@ -498,14 +515,15 @@ static int NthKeptPut(NthKept *k, const unsigned char *pins, const unsigned char
 }
 // no record was kept (another world's after a load, another kind in this slot now): one as the game writes it, lying on its back at p (in the world, on the
 // floor), turned as the thing is. Way and animation as in the user's own records of pinned ghosts (save\SH4Refined_pins.dat: types 11 and 13; 12 of Cynthia,
-// whose Sword routine 0x4B4450 is Victim 13's too)
+// whose Sword routine 0x4B4450 is Victim 13's too). v3.121.0 NAMED: Jasper has Victim 04's (0x481DB0); Richard's 0x4BA980 lies in 0x1C and keeps the way
+// he had when he fell, 4 (read, no record of his was at hand)
 static void NthLie(unsigned char *r, const NthThing *t, unsigned id, const float *p, float turn)
 {
     const float f[8] = { p[0], p[1], p[2], 0.0f, 0.0f, sinf(turn * 0.5f), 0.0f, cosf(turn * 0.5f) };
     const short type = t->type, state = NTH_PINNED;
     memset(r, 0, NTH_REC);
     memcpy(r, f, sizeof f), memcpy(r + 0x20, &id, 4), memcpy(r + 0x24, &type, 2), memcpy(r + 0x26, &state, 2);
-    r[0x33] = t->look, r[0x34] = type == 13 ? 5 : 2, r[0x35] = type == 13 ? 0x17 : type == 12 ? 0x20 : 0x19;
+    r[0x33] = t->look, r[0x34] = type == 15 ? 4 : type == 13 ? 5 : 2, r[0x35] = type == 15 ? 0x1C : type == 13 ? 0x17 : type == 12 ? 0x20 : 0x19;
     r[0x36] = t->world, r[0x37] = t->room;
 }
 

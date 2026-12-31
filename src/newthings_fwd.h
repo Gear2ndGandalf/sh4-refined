@@ -36,5 +36,6 @@ static void NtKeptClear(void);                      // enemies.inc EnmLoadWatch:
 static int NtKeptRec(unsigned id, int world, unsigned char *r);  // pincopy.inc PcpCapture: how it lies in another room; 0 = not known
 static void NtKeptBack(const unsigned char *r);     // pincopy.inc PcpRestoreAtLoad: from the save's side file
 static int NtSwordAt(int room, int slot);           // editor.inc: a Sword stands in a ghost of this number somewhere: no new thing begins in this slot
+static int NtNamedHere(int type, int look);         // v3.121.0 NAMED: enemies.inc: 1 = a pack's Cynthia, Jasper or Richard of this kind is in the room: no copy of the story's comes in
 static int NtBrought(int type, int look);       // rzmon.inc: this kind is in the room's files only because of a new enemy
 #endif

@@ -4,6 +4,14 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.121.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **Three more ghosts for your own packs.** The editor in the game (New enemy) now also offers the ghosts of **Cynthia, Jasper and Richard**. Like the six of v3.120.0 they never die: only a **Sword of Obedience** holds them, on both visits and after saving and loading, until you pull it out.
+- **They follow the story of your save game.** Each one comes only after the game itself has come to that ghost. Until then the editor's panel says why nobody is there. The Randomizer's setting "Any Time" changes nothing here.
+- **Rooms they stay out of:** where the story shows the real person, where the game has its own ghost of that person, and a boss's room. On Easy also the three rooms of the Water Prison that the game keeps free of ghosts. Cynthia is not in Subway World 2:3 and in no room 20; Richard is not in 5:3, and in the rest of Building World only once his ghost has left his room.
+- **One of each in a room.** If the Randomizer has put the same ghost there already, or it followed you in, yours waits for the next time.
+- **A pack with one of the three needs v3.121.0.** An older version leaves out all the new things of such a pack.
+
 ## v3.120.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **Six ghosts for your own packs.** The editor in the game (New enemy) now also offers the ghosts of six victims: Victim 01, 04, 10, 12, 13 and 14. As in the game, a ghost never dies: beaten down it gets up again, and only a **Sword of Obedience** holds it. It then lies there every time you come back, on both visits and after saving and loading, until you pull the Sword out.

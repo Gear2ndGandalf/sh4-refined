@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.120.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.121.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,10 +53,9 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.120.0** brings ghosts to the editor in the game, and darker shadows. New, not yet tested in game.
-- New enemy: the ghosts of six victims. Only a Sword of Obedience holds them, also after saving and loading.
-- Shadows: Darkness up to 150 %.
-- The submachine gun casts a shadow when Eileen carries it.
+**v3.121.0** brings three more ghosts to the editor in the game. New, not yet tested in game.
+- New enemy: the ghosts of Cynthia, Jasper and Richard, each once the story has come to that ghost.
+- A room takes one of each at most. Only a Sword of Obedience holds them.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

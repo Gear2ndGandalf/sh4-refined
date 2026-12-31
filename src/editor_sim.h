@@ -614,7 +614,7 @@ static float EdeKindSize(const EdThing *t)
     case 7: return 66.0f;                         // Gum Head, Thief Gum Head
     case 8: return t->variant ? 60.0f : 84.0f;    // Bottom, Twin Victim
     case 9: return 50.0f;                         // Tremer
-    case 11: case 12: case 13: return 50.0f;      // v3.120.0 GHOST: the victims
+    case 11: case 12: case 13: case 15: return 50.0f;  // v3.120.0 GHOST: the victims; v3.121.0 NAMED: and Richard (his body is as wide: 60)
     default: return 78.0f;                        // the dogs
     }
 }

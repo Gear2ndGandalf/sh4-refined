@@ -1216,13 +1216,14 @@ static void EdeRowDo(const EdeOut *o, unsigned now, EdeOut *more)
     case EDE_R_LEAVE: EdeAskLeave(&g_edeSt, more); return;
     }
     if (g_edeSt.sel < 0) return;
-    g_edpWall = EdeWallNear, g_edpNoWall = g_edpNoGhost = 0;  // v3.115.0 X3
+    g_edpWall = EdeWallNear, g_edpNoWall = g_edpNoGhost = g_edpNoNamed = 0;  // v3.115.0 X3
     e = EdpStep(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], g_edeSt.page, r.id, o->dir, o->big);  // (Enter = 0: a number goes back to 100 %)
     if (e == EDC_OK) MhSound(r.kind == EDP_DO ? 0x9C48 : 0x9C40, now, 1), EdeDone();
     else MfSay(EdcWhyOf(e)), MhSound(0x9C44, now, 1);
     if (g_edpNoWall) MfSay(kEdeText[EDE_T_NOWALL]);  // (that kind was passed over)
     else if (g_edpNoGhost) MfSay(EdcWhyOf(EDC_OF_EDN(EDN_TWIN)));  // v3.120.0 GHOST
-    g_edpNoWall = g_edpNoGhost = 0;
+    else if (g_edpNoNamed) MfSay(EdcWhyOf(EDC_OF_EDN(EDN_NAMED)));  // v3.121.0 NAMED
+    g_edpNoWall = g_edpNoGhost = g_edpNoNamed = 0;
 }
 static int EdeFrame(int front)
 {
