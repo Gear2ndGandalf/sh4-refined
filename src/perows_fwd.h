@@ -7,7 +7,8 @@ typedef struct PeRow {
     float lo, hi, step, def; const char *const *words; int nwords; const char *unit, *keys;
 } PeRow;                                        // 0x34 (she may append: step by her rowSize)
 enum { PRF_OPTIONS = 1, PRF_HENRY = 2, PRF_CHEAT = 4 };   // PeRow.flags
-enum { PRW_PLAYAS = 1, PRW_COMPANION = 709 };   // PeRow.id of Play As (0 Henry, 1 Eileen); of Companion (0 Eileen, 1 Henry; her v1.55.0)
+enum { PRW_PLAYAS = 1, PRW_COMPANION = 709, PRW_HISOUTFIT = 710 };  // v3.123.0: 710 = Henry's Outfit (planned for her v1.63.0)
+    // PeRow.id of Play As (0 Henry, 1 Eileen); of Companion (0 Eileen, 1 Henry; her v1.55.0)
 static int PrwOn(void);                         // 1 = we show her rows (our export SH4R_Rows.takes is 1)
 static int PrwGen(void);                        // another number = a value, a reason or PrwOn may be another
 static const PeRow *PrwFind(int id);            // NULL = she has no such row, or PrwOn() is 0

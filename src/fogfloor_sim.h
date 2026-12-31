@@ -363,7 +363,7 @@ typedef struct {
     int banks;                   // v3.109.0 MIST: 1: the steeper surfaces are in it too ...
     unsigned char bank[FFV_ENT]; // ... marked 1: FfvAt does not see them
 } FfvGrid;
-typedef struct { float y, lo, hi; int ground, ends, at, unseen; float bx[4]; } FfdLayer;  // v3.93.1 MIST: unseen: nothing of it is drawn (the tower's storeys); bx: where it has mist or a floor, x0 z0 x1 z1  // y: its height; ground: gy has it, from lo (the highest) to hi; ends: past FFD_END nothing; at: its map in m
+typedef struct { float y, lo, hi; int ground, ends, at, unseen; float bx[4], bb[4]; } FfdLayer;  // v3.123.0 MIST: bb: the box of FflField.bed (FfdOff). v3.93.1 MIST: unseen: nothing of it is drawn (the tower's storeys); bx: where it has mist or a floor, x0 z0 x1 z1  // y: its height; ground: gy has it, from lo (the highest) to hi; ends: past FFD_END nothing; at: its map in m
 typedef struct {
     int out;  // v3.91.2 JOIN: set by the caller BEFORE FfdBuild: 0 a room, 1 one under the open sky, 2 the second map of a room in a void, for the void (fog_sim.h kFogSky)
     const FfvGrid *vis;  // v3.93.1 MIST: set by the caller too: what is drawn there (NULL: not known)
@@ -373,6 +373,7 @@ typedef struct {
     float gy[FFD_SIDE * FFD_SIDE];
     unsigned char m[FFD_POOL], solid[FFD_POOL / 8];  // solid: a bit a cell: the floor itself is there (a ray ends on it, mist or not)
     unsigned char bed[FFD_POOL / 8];  // v3.95.1 MIST: ... or anything drawn that the layer lies over (the rails beside a platform): where the room ends (FogFieldLeave)
+    unsigned char off[FFD_POOL];  // v3.123.0 MIST: how far a cell's middle is from the nearest one of those, 1/16 cell (255: that or more): the soft end over the void (FogFieldBeside)
 } FflField;
 typedef struct { int n, soil, over, big; float lo, hi, sum; double y; int bins; } FfdRun;
 
@@ -422,6 +423,32 @@ static void FfdFill(int nx, int nz, unsigned char *st, float *d, float *y)
                         }
                     }
                 }
+}
+// v3.123.0 MIST: FflField.off of one layer, from its bed: there and back once
+static void FfdOff(FflField *f, FfdLayer *l)
+{
+    unsigned char *const o = f->off + l->at;
+    const int nx = f->nx, n = f->nx * f->nz;
+    int i, k, pass, x0 = nx, x1 = -1, z0 = f->nz, z1 = -1;
+    for (i = 0; i < n; ++i) {
+        const int x = i % nx, z = i / nx;
+        o[i] = f->bed[(l->at + i) >> 3] >> ((l->at + i) & 7) & 1 ? 0 : 255;
+        if (!o[i]) x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1, z0 = z < z0 ? z : z0, z1 = z;
+    }
+    l->bb[0] = f->x0 + (float)x0 * f->cell, l->bb[1] = f->z0 + (float)z0 * f->cell, l->bb[2] = f->x0 + (float)(x1 + 1) * f->cell, l->bb[3] = f->z0 + (float)(z1 + 1) * f->cell;
+    for (pass = 0; pass < 2; ++pass)
+        for (k = 0; k < n; ++k) {
+            const int c = pass ? n - 1 - k : k, s = pass ? 1 : -1, x = c % nx, e = pass ? x < nx - 1 : x > 0, w = pass ? x > 0 : x < nx - 1, r = c + s * nx;
+            int d = o[c];
+            if (!d) continue;
+            if (e && o[c + s] + 16 < d) d = o[c + s] + 16;
+            if (r >= 0 && r < n) {
+                if (o[r] + 16 < d) d = o[r] + 16;
+                if (e && o[r + s] + 23 < d) d = o[r + s] + 23;
+                if (w && o[r - s] + 23 < d) d = o[r - s] + 23;
+            }
+            o[c] = (unsigned char)d;
+        }
 }
 static void FfdBlur(int nx, int nz, float *a, float *t, int rad)  // a box, both ways, twice
 {
@@ -939,8 +966,10 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
             for (--f->n, i = n--; i < f->n; ++i) f->L[i] = f->L[i + 1];
         }
     }
+    for (n = 0; n < f->n; ++n) FfdOff(f, &f->L[n]);  // v3.123.0 MIST
     return f->ok = 1;
 }
+#define FFD_BEDK 0.42f
 // v3.95.1 MIST: + half a cell round it (a cell counts by its middle). v3.109.0 MIST: the line half way between the cells' middles, not the cells' own corners:
 // beside the round walls of the Water Prison the mist stood out over the void in steps
 static __forceinline int FfdBed(const FflField *f, const FfdLayer *l, float x, float z)
@@ -952,7 +981,18 @@ static __forceinline int FfdBed(const FflField *f, const FfdLayer *l, float x, f
         const int i = (int)floorf(u) + (k & 1), j = (int)floorf(v) + (k >> 1), c = l->at + j * f->nx + i;
         if (i >= 0 && j >= 0 && i < f->nx && j < f->nz && (f->bed[c >> 3] >> (c & 7) & 1)) sum += (k & 1 ? fu : 1.0f - fu) * (k >> 1 ? fv : 1.0f - fv);
     }
-    return sum >= 0.42f;
+    return sum >= FFD_BEDK;
+}
+// v3.123.0 MIST: how far (x, z) is from that line, units; 0: inside it. (No new limit: FfdBed still says where the mist stands before the void as before a wall)
+static __forceinline float FfdBeside(const FflField *f, const FfdLayer *l, float x, float z)
+{
+    float u = (x - f->x0) / f->cell - 0.5f, v = (z - f->z0) / f->cell - 0.5f, a = u, b = v, d;
+    const unsigned char *m;
+    int i, j;
+    u = !(u > 0.0f) ? 0.0f : u < (float)f->nx - 1.001f ? u : (float)f->nx - 1.001f, v = !(v > 0.0f) ? 0.0f : v < (float)f->nz - 1.001f ? v : (float)f->nz - 1.001f;
+    a = fabsf(a - u), b = fabsf(b - v), i = (int)u, j = (int)v, u -= (float)i, v -= (float)j, m = f->off + l->at + j * f->nx + i;
+    d = (((float)m[0] + (float)(m[1] - m[0]) * u) * (1.0f - v) + ((float)m[f->nx] + (float)(m[f->nx + 1] - m[f->nx]) * u) * v) * (1.0f / 16.0f) - (1.0f - FFD_BEDK);
+    return ((d > 0.0f ? d : 0.0f) + (a > b ? a : b)) * f->cell;  // (past the map: at least so much farther)
 }
 static __forceinline int FfdSolid(const FflField *f, const FfdLayer *l, float x, float z)
 {

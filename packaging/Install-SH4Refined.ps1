@@ -170,7 +170,16 @@ param(
     # TEST ONLY (hidden): the folder that stands for the desktop (the desktop shortcut question is only asked then, under -TestExeMd5).
     [Parameter(DontShow = $true)][string]$TestDesktop,
     # TEST ONLY (hidden, needs -TestStart): the answers to the end questions in order, e.g. "y,n,n" (missing = n).
-    [Parameter(DontShow = $true)][string]$TestAnswers
+    [Parameter(DontShow = $true)][string]$TestAnswers,
+    # v3.123 (hidden): "Install SH4 Refined.cmd -Text": text mode by hand. It changes nothing here: this script IS the text mode.
+    [Parameter(DontShow = $true)][switch]$Text,
+    # v3.123 (hidden): read only: writes what the setup window must know (game folders, versions, parts, sizes) into this file
+    # as JSON and ends. Nothing is changed, nothing is fetched.
+    [Parameter(DontShow = $true)][string]$Describe,
+    # v3.123 (hidden): the folder in which the setup window (SH4Refined-Setup.ps1) reads this run's events and answers its questions.
+    [Parameter(DontShow = $true)][string]$WindowDir,
+    # v3.123 (hidden, with -Uninstall): take out only Playable Eileen, with her own uninstaller.
+    [Parameter(DontShow = $true)][switch]$OnlyEileen
 )
 
 Set-StrictMode -Version 2.0
@@ -199,6 +208,7 @@ function Write-Host {
     $t = ''
     if ($null -ne $Object) { $t = (@($Object | ForEach-Object { [string]$_ }) -join [string]$Separator) }
     [void]$script:Report.Add($t)
+    if ($WindowDir) { Send-Window @($(if ($PSBoundParameters.ContainsKey('ForegroundColor') -and $ForegroundColor -eq 'Red') { 'error' } else { 'info' }), $t) }
     Microsoft.PowerShell.Utility\Write-Host @PSBoundParameters
 }
 $script:Bound = @{}
@@ -312,12 +322,93 @@ $script:Game     = ''
 # Small helpers
 # ---------------------------------------------------------------------------------------------------------------
 
+# ---- v4.0: the setup window (SH4Refined-Setup.ps1). It makes -WindowDir with an empty events.txt and keeps the file window.open
+# there while it lives (Windows removes that file with the window, also when it crashes). This run writes one line per event into
+# events.txt: fields between tabs, \\ \t \n for a backslash, a tab and a new line in them:
+#   info <text> | error <text> | warn <text> | bar <what> <done> <total> (total 0 = not known) | ask <id> <key> <question> |
+#   fact <name> <value> | endwarn <text> | end <exit code> <error> <closing lines>
+# A question is answered by the file answer-<id>.txt ("y" or "n"). No window any more = "no", as with nobody at a console.
+$script:WinAsk = 0
+$script:WinClock = [System.Diagnostics.Stopwatch]::StartNew()
+$script:WinBarMs = -1000
+$script:WinBarWhat = ''
+$script:EndFrom = -1
+
+function Test-WindowOpen { return [System.IO.File]::Exists([System.IO.Path]::Combine($WindowDir, 'window.open')) }
+
+# Writes one event. It never makes a file and never throws: a window that is gone must not stop an installation.
+function Send-Window([string[]]$Fields) {
+    if (-not $WindowDir) { return }
+    try {
+        $l = (@($Fields | ForEach-Object { ([string]$_).Replace('\', '\\').Replace("`t", '\t').Replace("`r", '').Replace("`n", '\n') }) -join "`t") + "`n"
+        $b = [System.Text.Encoding]::UTF8.GetBytes($l)
+        $fs = [System.IO.File]::Open([System.IO.Path]::Combine($WindowDir, 'events.txt'), 'Open', 'Write', 'ReadWrite')
+        try { [void]$fs.Seek(0, 'End'); $fs.Write($b, 0, $b.Length) } finally { $fs.Dispose() }
+    } catch { }
+}
+
+# The progress bar's numbers, at most ten times a second.
+function Send-WindowBar([string]$What, [long]$Done, [long]$Total) {
+    $ms = $script:WinClock.ElapsedMilliseconds
+    if ($What -eq $script:WinBarWhat -and ($ms - $script:WinBarMs) -lt 100) { return }
+    $script:WinBarMs = $ms; $script:WinBarWhat = $What
+    Send-Window @('bar', $What, [string]$Done, [string]$Total)
+}
+
+# Asks the window: $true only for a clear "y". Waits as long as the window is there; without it the answer is "no".
+function Read-WindowAnswer([string]$Question, [string]$Key = '') {
+    $script:WinAsk++
+    $id = "$PID-$script:WinAsk"
+    $a = 'n'; $who = 'the window is closed'
+    if (Test-WindowOpen) {
+        Send-Window @('ask', $id, $Key, $Question)
+        $f = [System.IO.Path]::Combine($WindowDir, "answer-$id.txt")
+        while ($true) {
+            $open = Test-WindowOpen                                  # looked at first: an answer given just before the end counts
+            if ([System.IO.File]::Exists($f)) {
+                try { $a = [System.IO.File]::ReadAllText($f).Trim(); $who = 'setup window'; [System.IO.File]::Delete($f); break } catch { }
+            } elseif (-not $open) { break }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+    $yes = ($a -match '^(y|yes)$')
+    Write-Info ("$Question [y/N] -> " + $(if ($yes) { 'Y' } else { 'N' }) + " ($who)")
+    return $yes
+}
+
+# The last event of a run: the warnings that still stand, the exit code, the error, the closing lines.
+function Send-WindowEnd([int]$Code, [string]$Problem) {
+    if (-not $WindowDir) { return }
+    foreach ($w in $script:Warnings) { Send-Window @('endwarn', $w) }
+    $last = ''
+    if ($script:EndFrom -ge 0) { $last = (@($script:Report.ToArray()) | Select-Object -Skip $script:EndFrom) -join "`n" }
+    Send-Window @('end', [string]$Code, $Problem, $last)
+    if (-not (Test-WindowOpen)) {                                    # nobody left to read it: our two small files go
+        try {
+            [System.IO.File]::Delete([System.IO.Path]::Combine($WindowDir, 'events.txt'))
+            [System.IO.Directory]::Delete($WindowDir, $false)
+        } catch { }
+    }
+}
+
+# Only a plain folder that holds the window's own events.txt is used (no junction or link).
+function Assert-WindowDir {
+    $ok = $false
+    try {
+        $script:WindowDir = [System.IO.Path]::GetFullPath($WindowDir)
+        $ev = [System.IO.Path]::Combine($WindowDir, 'events.txt')
+        $ok = ([System.IO.File]::Exists($ev) -and -not (([System.IO.File]::GetAttributes($WindowDir) -bor [System.IO.File]::GetAttributes($ev)) -band [System.IO.FileAttributes]::ReparsePoint))
+    } catch { }
+    if (-not $ok) { $script:WindowDir = ''; throw '-WindowDir is not a folder of the setup window. Nothing changed.' }
+}
+
 # Prints one line of progress.
 function Write-Info([string]$Text) { Write-Host $Text }
 
 # Prints and remembers a warning (repeated in the summary).
 function Write-Warn([string]$Text) {
     [void]$script:Warnings.Add($Text)
+    if ($WindowDir) { Send-Window @('warn', $Text) }
     Write-Host ('WARNING: ' + $Text) -ForegroundColor Yellow
 }
 
@@ -466,6 +557,7 @@ function Test-Protected([string]$Rel) {
 
 # True when no one can be asked (redirected input, no user session, -NonInteractive).
 function Test-NoConsole {
+    if ($WindowDir) { return (-not (Test-WindowOpen)) }              # v3.123: the setup window is asked instead
     return ([Console]::IsInputRedirected -or -not [Environment]::UserInteractive -or
             ([Environment]::GetCommandLineArgs() -contains '-NonInteractive'))
 }
@@ -544,6 +636,7 @@ function Get-BarFrame([string]$Phase, [long]$Done, [long]$Total, [int]$Width, [b
 
 # Draws (or redraws in place) the bar. Draws nothing without a console; at most about ten frames a second.
 function Show-Bar([string]$Phase, [long]$Done, [long]$Total) {
+    if ($WindowDir) { Send-WindowBar $Phase $Done $Total; return }
     if (-not (Test-BarOn)) { return }
     try {
         $ms = $script:BarClock.ElapsedMilliseconds
@@ -575,7 +668,8 @@ function Hide-Bar {
 function Assert-PackageBeside {
     if ([System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))) { return }
     Write-Host 'Right-click the zip, choose Extract All, then run Install-SH4Refined.cmd from the extracted folder.' -ForegroundColor Red
-    if (-not $env:SH4R_FROM_CMD -and -not (Test-NoConsole)) {      # the .cmd pauses itself
+    Send-WindowEnd 3 'The files of SH4 Refined are not beside the installer. Unpack the whole zip first (right-click it, choose Extract All).'
+    if (-not $WindowDir -and -not $env:SH4R_FROM_CMD -and -not (Test-NoConsole)) {      # the .cmd pauses itself
         Write-Host 'Press any key to close.'
         try { [void][Console]::ReadKey($true) } catch { }
     }
@@ -605,11 +699,13 @@ function Unblock-PackageFiles {
 }
 
 # Asks a yes / no question; "no" when there is no console to ask (redirected input, -NonInteractive).
-function Read-YesNo([string]$Question) {
+# $Key (v4.0) names the question for the setup window, which may have asked it on its own page before.
+function Read-YesNo([string]$Question, [string]$Key = '') {
     if ($TestYes) {
         Write-Info "$Question [y/N] -> Y (test mode)"
         return $true
     }
+    if ($WindowDir) { return (Read-WindowAnswer $Question $Key) }
     if (Test-NoConsole) {                       # v3.76: also -NonInteractive (Read-Host would only fail there)
         Write-Info "$Question [y/N] -> N (no console input)"
         return $false
@@ -845,7 +941,7 @@ function Select-GameDir([string[]]$Dirs) {
         Write-Info ('  {0}) {1}   [{2}]' -f ($i + 1), $Dirs[$i], $tag)
     }
     if ($TestPick) { $a = [string]$TestPick }
-    elseif (Test-NoConsole) {
+    elseif ($WindowDir -or (Test-NoConsole)) {                       # the window always names the folder itself
         Write-Info 'No console to ask: none taken.'
         throw 'Several copies of Silent Hill 4 were found and none was chosen: give the folder with -GameDir "<folder>" (or drop it on Install-SH4Refined.cmd). Nothing changed.'
     } else {
@@ -881,7 +977,7 @@ function Find-GameDir {
     $hits = @(Find-GameDirsOnDisk)
     if ($hits.Count -eq 1) { Write-Info "Found the game in $($hits[0])"; return $hits[0] }
     if ($hits.Count -gt 1) { return (Select-GameDir $hits) }
-    if (Test-NoConsole) { throw 'Silent Hill 4 was not found: give its folder with -GameDir "<folder>" (or drop the folder on Install-SH4Refined.cmd).' }
+    if ($WindowDir -or (Test-NoConsole)) { throw 'Silent Hill 4 was not found: give its folder with -GameDir "<folder>" (or drop the folder on Install-SH4Refined.cmd).' }
     Write-Info 'Silent Hill 4 was not found automatically: choose its folder (the one with SILENT HILL 4.exe).'
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -967,6 +1063,7 @@ function Get-ElevatedArgs {
     if ($Update.IsPresent) { $a += '-Update' }
     if ($Uninstall.IsPresent) { $a += '-Uninstall' }
     $a += '-ElevatedChild'
+    if ($WindowDir) { $a = @('-NonInteractive') + $a }                # v3.123: it speaks through the setup window too
     return $a
 }
 
@@ -976,7 +1073,7 @@ function Get-ElevatedArgs {
 function Invoke-ElevatedRestart {
     if (Test-Elevated) { return }
     if ((Test-NoConsole) -and -not $TestElevate) { return }
-    if (-not (Read-YesNo 'The game folder needs administrator rights. Restart the installer as administrator?')) { return }
+    if (-not (Read-YesNo 'The game folder needs administrator rights. Restart the installer as administrator?' 'admin')) { return }
     $argv = Get-ElevatedArgs
     $line = 'powershell.exe ' + ($argv -join ' ')
     if ($TestElevate) {
@@ -985,7 +1082,8 @@ function Invoke-ElevatedRestart {
         exit 0
     }
     try {
-        $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argv -Verb RunAs -Wait -PassThru
+        $style = @{}; if ($WindowDir) { $style = @{ WindowStyle = 'Hidden' } }        # v3.123: the setup window shows what it does
+        $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argv -Verb RunAs -Wait -PassThru @style
     } catch {
         throw "The administrator window was not started ($($_.Exception.Message)). Nothing changed."
     }
@@ -1063,16 +1161,21 @@ function Assert-FreeSpace([long]$ToolBytes = 0) {
     if ($free -lt $need) { throw ("Only {0:N0} MB are free on {1}; the installer needs {2} MB. Nothing changed." -f $free, $root, $need) }
 }
 
-# Finds Playable Eileen and warns when its plugin is older than v1.26.1 (it then reads only the root ini).
-# Its files are only read.
-function Test-PlayableEileen {
-    # v3.122: half removed (her dsound.dll gone, her henry01.bin still there: not the size of the game's own, which her installer keeps,
-    # and another file of hers beside it: after her own uninstaller a player's body mod may be there):
-    # the game then crashes between world 3 and world 4. Installing her again repairs it (and takes this warning back).
+# Half removed (v3.122): her dsound.dll gone, her henry01.bin still there (not the size of the game's own, which her installer keeps),
+# and another file of hers beside it: after her own uninstaller a player's body mod may be there.
+function Test-EileenHalf {
     $size = { param($rel) $f = New-Object System.IO.FileInfo (Get-GamePath $rel); if ($f.Exists) { $f.Length } else { 0 } }
     $own = & $size 'PlayableEileen_Uninstall\vanilla\data\henry01.bin'; $now = & $size 'data\henry01.bin'
     $more = (& $size 'data\henry01_healthy_dress_clean.bin') + (& $size 'data\eileen_hd.manifest')
-    if ($own -and $now -and $own -ne $now -and $more -and -not (& $size 'dsound.dll')) {
+    return [bool]($own -and $now -and $own -ne $now -and $more -and -not (& $size 'dsound.dll'))
+}
+
+# Finds Playable Eileen and warns when its plugin is older than v1.26.1 (it then reads only the root ini).
+# Its files are only read.
+function Test-PlayableEileen {
+    # v3.122: half removed: the game then crashes between world 3 and world 4. Installing her again repairs it (and takes this
+    # warning back).
+    if (Test-EileenHalf) {
         Write-Warn ('Playable Eileen found, but only half of it: its dsound.dll is missing and its data\henry01.bin is still there. ' +
                     'The game crashes later in the story like this. Install Playable Eileen again, or take it out with ' +
                     'PlayableEileen_Uninstall\Uninstall_PlayableEileen.bat in the game folder.')
@@ -2182,11 +2285,11 @@ function Invoke-ToolsUninstall($Record) {
             $p = [System.IO.Path]::Combine($dir, $ud)
             if ([System.IO.Directory]::Exists($p)) {
                 $n = @(Get-FilesNoLinks $p).Count
-                if (Read-YesNo ("Remove {0}'s data ({1}\{2}\, {3} file(s)) to the Recycle Bin?" -f $def.Name, $def.Dir, $ud, $n)) {
+                if (Read-YesNo ("Remove {0}'s data ({1}\{2}\, {3} file(s)) to the Recycle Bin?" -f $def.Name, $def.Dir, $ud, $n) "data:$k\$ud") {
                     try { Remove-DirToRecycleBin $p } catch { Write-Warn "could not remove $p : $($_.Exception.Message)" }
                 } else { Write-Info "  kept $($def.Dir)\$ud" }
             } elseif ([System.IO.File]::Exists($p)) {
-                if (Read-YesNo ("Remove {0}'s {1} to the Recycle Bin?" -f $def.Name, $ud)) {
+                if (Read-YesNo ("Remove {0}'s {1} to the Recycle Bin?" -f $def.Name, $ud) "data:$k\$ud") {
                     try { Remove-ToRecycleBin $p } catch { Write-Warn "could not remove $p : $($_.Exception.Message)" }
                 } else { Write-Info "  kept $($def.Dir)\$ud" }
             }
@@ -2594,6 +2697,7 @@ function Show-InstallEnd {
     $report = Save-InstallReport
     $ini = Get-GamePath "$OwnDirName\SH4Refined.ini"
     Write-Host ''
+    $script:EndFrom = $script:Report.Count
     Write-Host "SH4 Refined v$script:PkgVersion is installed."
     if ($script:EileenState -eq 'done') { Write-Host 'Playable Eileen is installed too. In the game: pause, then choose "Playable Eileen".' }
     if ($script:EileenState -eq 'failed') { Write-Host 'Playable Eileen was NOT put in (see the warning above).' }
@@ -2601,10 +2705,14 @@ function Show-InstallEnd {
     Write-Host 'In the game: open Options from the menu; SH4 Refined''s settings are on its six pages (Display, Controls, Interface, Sound, Effects, Gameplay).'
     Write-Host 'To undo: run the installer again and choose Uninstall.'
     if ($report) { Write-Host "Copy the report: $report" } else { Write-Host 'The full report could not be saved (see the warning above).' }
-    if (Read-EndAnswer 'Start the game now?') { Invoke-Start 'game' (Get-GamePath $ExeName) $script:Game }
+    Send-Window @('fact', 'version', $script:PkgVersion)
+    Send-Window @('fact', 'eileen', $script:EileenState)
+    Send-Window @('fact', 'report', $report)
+    # v3.123: the setup window has its own buttons for the game and the Content Manager (they then start without this run's rights)
+    if (-not $WindowDir -and (Read-EndAnswer 'Start the game now?')) { Invoke-Start 'game' (Get-GamePath $ExeName) $script:Game }
     $cm = Get-GamePath (Get-CmLauncherRel)
     if ($script:CmInstalled -and [System.IO.File]::Exists($cm)) {
-        if (Read-EndAnswer 'Open the Content Manager?') { Invoke-Start 'cm' $cm ([System.IO.Path]::GetDirectoryName($cm)) }
+        if (-not $WindowDir -and (Read-EndAnswer 'Open the Content Manager?')) { Invoke-Start 'cm' $cm ([System.IO.Path]::GetDirectoryName($cm)) }
         if (-not ($TestExeMd5 -and -not $TestDesktop) -and (Read-EndAnswer 'Put a shortcut to the Content Manager on your desktop?')) { New-DesktopShortcut $cm }
     }
 }
@@ -2908,6 +3016,7 @@ function Request-EileenSkins {
     $q = "Show Playable Eileen's sharper skins? This switches texture replacement on (Pack=1). [Y/n]"
     if ($TestSkins) { $a = $TestSkins -replace '^enter$', ''; Write-Info "$q -> $TestSkins (test mode)" }
     elseif ($TestYes) { $a = 'y'; Write-Info "$q -> Y (test mode)" }
+    elseif ($WindowDir) { $a = 'n'; if (Read-WindowAnswer ($q -replace ' \[Y/n\]$', '') 'skins') { $a = 'y' } }
     elseif (Test-NoConsole) { return }
     else { try { $a = Read-Host $q } catch { return } }
     $script:EileenSkins = ($a -match '^\s*(y|yes)?\s*$')
@@ -2996,6 +3105,7 @@ function Invoke-EileenScript([string]$Script, [string[]]$Arguments, [string]$Hid
     $ps = Join-Path $PSHOME 'powershell.exe'
     if (-not [System.IO.File]::Exists($ps)) { $ps = 'powershell.exe' }
     $lines = New-Object System.Collections.ArrayList
+    if ($WindowDir) { Send-WindowBar $(if ($Script -like '*Uninstall*.ps1') { 'removing Playable Eileen' } else { 'installing Playable Eileen' }) 0 0 }
     $ErrorActionPreference = 'Continue'                              # its error lines are text here, not errors of this run
     & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Script @Arguments 2>&1 | ForEach-Object {
         $t = ([string]$_).TrimEnd()
@@ -3127,6 +3237,15 @@ function Invoke-EileenUninstall {
     } catch {
         Write-Warn "Playable Eileen could not be removed ($($_.Exception.Message)). Try PlayableEileen_Uninstall\Uninstall_PlayableEileen.bat in the game folder."
     }
+}
+
+# v3.123: -Uninstall -OnlyEileen: her own uninstaller and nothing else.
+function Invoke-UninstallEileenOnly {
+    if ($null -eq (Get-GameEileen)) { throw 'Playable Eileen is not in this game folder. Nothing changed.' }
+    if (-not [System.IO.File]::Exists((Get-GamePath $EileenUninstRel))) { throw "Playable Eileen's own uninstaller is missing ($EileenUninstRel). Nothing changed." }
+    if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall Playable Eileen')) { Write-Info 'WhatIf: nothing changed.'; return }
+    $ConfirmPreference = 'None'
+    Invoke-EileenUninstall
 }
 
 # ---- the download (switched off while $EileenRepo is empty: then nothing below asks, says or fetches anything)
@@ -3449,7 +3568,7 @@ function Invoke-Uninstall {
     }
     foreach ($k in $user.Keys) {
         if ($user[$k].Count -eq 0) { continue }
-        if (Read-YesNo ("Remove {0} ({1} file(s)) to the Recycle Bin?" -f $k, $user[$k].Count)) {
+        if (Read-YesNo ("Remove {0} ({1} file(s)) to the Recycle Bin?" -f $k, $user[$k].Count) "own:$k") {
             foreach ($e in $user[$k]) {
                 try { Remove-ToRecycleBin $e[0] $e[1] } catch { Write-Warn "could not remove $($e[0]): $($_.Exception.Message)" }
             }
@@ -3494,7 +3613,7 @@ function Get-InstalledVersion($Rows) {
 # (-NonInteractive, redirected input): today's behaviour.
 function Invoke-RunAgainMenu {
     if ($Update.IsPresent -or $Uninstall.IsPresent -or $ToolsOnly.IsPresent -or $WhatIfPreference) { return 'go' }
-    if (-not $TestMenu -and (Test-NoConsole)) { return 'go' }
+    if ($WindowDir -or (-not $TestMenu -and (Test-NoConsole))) { return 'go' }     # v3.123: the setup window has its own page for it
     $rows = @()
     try { $rows = @(Read-InstallManifest) } catch { return 'go' }                 # a bad manifest: the normal code reports it
     if ($rows.Count -eq 0) { return 'go' }
@@ -3525,9 +3644,141 @@ function Invoke-RunAgainMenu {
     return 'go'
 }
 
+# ---------------------------------------------------------------------------------------------------------------
+# v3.123: -Describe (reads only; no file is made in the game folder, nothing is fetched)
+# ---------------------------------------------------------------------------------------------------------------
+
+# May this run write into the folder, by the folder's own access list? No test file is made here; Assert-Writable makes the
+# real test before an installation. An access list that cannot be read counts as "yes": the real test then decides.
+function Test-WritableByRights([string]$Dir) {
+    if ($TestNotWritable) { return $false }
+    try {
+        $me = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $sids = @{ $me.User.Value = $true }
+        foreach ($g in $me.Groups) { $sids[$g.Value] = $true }
+        $need = 6                                                    # make files (2) and make folders (4)
+        $yes = 0; $no = 0
+        $acl = (New-Object System.IO.DirectoryInfo($Dir)).GetAccessControl([System.Security.AccessControl.AccessControlSections]::Access)
+        foreach ($r in $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
+            if (($r.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -or -not $sids.ContainsKey($r.IdentityReference.Value)) { continue }
+            $m = [long]$r.FileSystemRights
+            if ($m -band 0x50000000L) { $m = $m -bor $need }         # "generic all" / "generic write"
+            if ($r.AccessControlType -eq 'Deny') { $no = $no -bor ($m -band $need) } else { $yes = $yes -bor ($m -band $need) }
+        }
+        return (($yes -band (-bnot $no)) -band $need) -eq $need
+    } catch { return $true }
+}
+
+# What a package offers: sizes from its lists (the files themselves are checked when it is installed).
+function Get-PackageDescription {
+    $d = [ordered]@{ version = '?'; problem = ''; refinedBytes = 0L; rendererBytes = 0L; toolsBytes = 0L; tools = @(); rows = @{} }
+    if (-not [System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))) { $d.problem = 'The files of SH4 Refined are not beside the installer. Unpack the whole zip first (right-click it, choose Extract All).'; return $d }
+    $csv = Read-CommentedCsv ([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))
+    if ($csv.Meta.ContainsKey('version')) { $d.version = [string]$csv.Meta['version'] }
+    foreach ($r in $csv.Rows) {
+        if ($r.role -eq 'renderer') { $d.rendererBytes += [long]$r.size } else { $d.refinedBytes += [long]$r.size }
+        $d.rows[([string]$r.path).ToLowerInvariant()] = ([string]$r.md5).ToUpperInvariant()
+    }
+    $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
+    if ([System.IO.File]::Exists($mf)) {
+        $csv = Read-CommentedCsv $mf
+        $seen = @{}
+        foreach ($r in $csv.Rows) { $d.toolsBytes += [long]$r.size; $seen[([string]$r.tool).ToLowerInvariant()] = $true }
+        foreach ($k in $ToolDefs.Keys) {
+            if ($seen.ContainsKey($k)) { $d.tools += [ordered]@{ key = $k; name = $ToolDefs[$k].Name; version = [string]$csv.Meta["${k}_version"] } }
+        }
+    }
+    return $d
+}
+
+# One game folder.
+function Get-GameDescription([string]$Dir, $Pkg) {
+    $g = [ordered]@{ path = $Dir; ok = $false; why = ''; running = ''; writable = $true; needsAdmin = $false; freeMB = -1; needMB = $MinFreeMB
+                     installed = $false; version = ''; compare = 1; manifestProblem = ''; renderer = $false; foreign = @(); tools = @(); toolsRecorded = $false
+                     eileen = ''; eileenHalf = $false; eileenCut = $false; eileenOut = $false; own = @() }
+    try { $script:Game = [System.IO.Path]::GetFullPath($Dir); $g.path = $script:Game; Assert-GameFolder; $g.ok = $true } catch { $g.why = $_.Exception.Message; return $g }
+    try { Assert-GameClosed } catch { $g.running = $_.Exception.Message }
+    $own = Get-GamePath $OwnDirName
+    $g.writable = ((Test-WritableByRights $script:Game) -and (-not [System.IO.Directory]::Exists($own) -or (Test-WritableByRights $own)))
+    $g.needsAdmin = (-not $g.writable -and -not (Test-Elevated))
+    $root = [System.IO.Path]::GetPathRoot($script:Game)
+    if ($root -match '^[A-Za-z]:\\$') { $g.freeMB = [long][math]::Floor((New-Object System.IO.DriveInfo($root)).AvailableFreeSpace / 1MB) }
+    $g.needMB = $MinFreeMB + [long][Math]::Ceiling(2 * $Pkg.toolsBytes / 1MB)
+    $rows = @()
+    try { $rows = @(Read-InstallManifest) } catch { $g.manifestProblem = $_.Exception.Message }
+    if ($rows.Count) {
+        $g.installed = $true
+        $g.version = Get-InstalledVersion $rows
+        $pv = $null; $iv = $null
+        if ([version]::TryParse($Pkg.version, [ref]$pv) -and [version]::TryParse($g.version, [ref]$iv)) { $g.compare = [math]::Sign($pv.CompareTo($iv)) }
+    }
+    foreach ($f in 'winmm.dll', 'd3d9.dll') {
+        $md5 = Get-Md5 (Get-GamePath $f)
+        if (-not $md5) { continue }
+        $ours = ((Test-KnownMd5 $f $md5) -or $Pkg.rows[$f] -eq $md5 -or @($rows | Where-Object { $_.path -eq $f -and $_.status -eq 'ours' -and $_.md5 -eq $md5 }).Count -gt 0)
+        if (-not $ours) { $g.foreign += $f }
+    }
+    $g.renderer = ($g.foreign -notcontains 'd3d9.dll' -and @($rows | Where-Object { $_.path -eq 'd3d9.dll' -and $_.status -eq 'ours' }).Count -gt 0)      # chosen once; also when the file is gone
+    foreach ($k in $ToolDefs.Keys) {
+        $i = Get-InstalledToolVersion $ToolDefs[$k]
+        if ($i.State -ne 'none') { $g.tools += [ordered]@{ key = $k; name = $ToolDefs[$k].Name; version = $(if ($i.Ver) { $i.Ver -join '.' } else { '' }) } }
+    }
+    $rec = @()
+    try { $rec = @(Read-ToolsRecord -ForUninstall); $g.toolsRecorded = ($rec.Count -gt 0) } catch { }
+    $e = Get-GameEileen
+    if ($null -ne $e) { $g.eileen = $(if ($e -eq [version]'0.0.0') { 'an older version' } else { [string]$e }) }
+    $g.eileenHalf = Test-EileenHalf
+    $g.eileenCut = [System.IO.File]::Exists((Get-GamePath $EileenJournalRel))
+    $g.eileenOut = [System.IO.File]::Exists((Get-GamePath $EileenUninstRel))
+    if ($g.installed) {                                              # the player's own files an uninstall asks about, with the questions' keys
+        $u = Get-UserFiles
+        foreach ($k in $u.Keys) { if ($u[$k].Count) { $g.own += [ordered]@{ key = "own:$k"; name = [string]$k; count = $u[$k].Count } } }
+        foreach ($k in @($rec | ForEach-Object { ([string]$_.tool).ToLowerInvariant() } | Sort-Object -Unique)) {
+            foreach ($ud in $ToolDefs[$k].UserPaths) {
+                $p = [System.IO.Path]::Combine((Get-ToolDir $ToolDefs[$k]), $ud)
+                if ([System.IO.Directory]::Exists($p)) { $g.own += [ordered]@{ key = "data:$k\$ud"; name = "$($ToolDefs[$k].Name): your data"; count = @(Get-FilesNoLinks $p).Count } }
+                elseif ([System.IO.File]::Exists($p)) { $g.own += [ordered]@{ key = "data:$k\$ud"; name = "$($ToolDefs[$k].Name): $ud"; count = 1 } }
+            }
+        }
+    }
+    return $g
+}
+
+# -Describe <file>. -GameDir given: that folder only; else every folder found, the one text mode would take first.
+function Write-Description {
+    $d = [ordered]@{ format = 1; error = ''; elevated = (Test-Elevated); package = $null; eileen = $null; games = @() }
+    try {
+        $pkg = Get-PackageDescription
+        $script:PkgVersion = $pkg.version
+        Read-KnownMd5
+        $dirs = @()
+        if ($GameDir) { $dirs = @(Find-GameDir) }
+        else {
+            if (-not $TestSearchRoots) { $dirs += @(Get-RegistryGameDirs) + @($GogDefaultDir) }
+            $dirs = @(@($dirs | Where-Object { [System.IO.File]::Exists([System.IO.Path]::Combine($_, $ExeName)) }) + @(Find-GameDirsOnDisk))
+        }
+        $seen = @{}
+        foreach ($x in $dirs) {
+            $k = $x.TrimEnd('\').ToLowerInvariant()
+            if ($seen.ContainsKey($k)) { continue }
+            $seen[$k] = $true
+            $d.games += (Get-GameDescription $x $pkg)
+        }
+        $pkg.Remove('rows')
+        $d.package = $pkg
+        $e = Find-EileenPackage
+        if ($null -ne $e) {
+            try { Read-EileenPackage $e } catch { } finally { Close-EileenPackage $e }
+            $d.eileen = [ordered]@{ from = 'beside'; version = [string]$e.Version; bytes = [long]$e.Size; path = $e.Path }
+        } elseif ($EileenRepo) { $d.eileen = [ordered]@{ from = 'download'; version = ''; bytes = 0; path = '' } }
+        else { $d.eileen = [ordered]@{ from = 'none'; version = ''; bytes = 0; path = '' } }
+    } catch { $d.error = $_.Exception.Message }
+    [System.IO.File]::WriteAllText($Describe, ($d | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+}
+
 # v3.76 (I5): the restarted-as-administrator copy waits for a key at the end, so its window can be read.
 function Wait-ChildKey {
-    if (-not $ElevatedChild -or (Test-NoConsole)) { return }
+    if ($WindowDir -or -not $ElevatedChild -or (Test-NoConsole)) { return }
     Write-Host 'Press any key to close.'
     try { [void][Console]::ReadKey($true) } catch { }
 }
@@ -3536,6 +3787,9 @@ function Wait-ChildKey {
 # Main
 # ---------------------------------------------------------------------------------------------------------------
 try {
+    if ($WindowDir) { Assert-WindowDir }
+    if ($Describe) { Write-Description; exit 0 }
+    if ($OnlyEileen -and -not $Uninstall) { throw '-OnlyEileen goes with -Uninstall. Nothing changed.' }
     if ($TestYes -and -not $TestExeMd5) { throw '-TestYes is for the tests only (with -TestExeMd5). Nothing changed.' }
     if ($NoTools -and $ToolsOnly) { throw '-NoTools and -ToolsOnly together do nothing. Nothing changed.' }
     if ($WithEileen -and $NoEileen) { throw '-WithEileen and -NoEileen contradict each other: give one of them. Nothing changed.' }
@@ -3565,7 +3819,9 @@ try {
     if ((Invoke-RunAgainMenu) -eq 'cancel') { Wait-ChildKey; exit 0 }    # v3.76 (I7)
     if (-not $Uninstall) { Test-VcRuntime }      # v3.72: warning only
     Assert-Writable                              # a delete-on-close test file; skipped under -WhatIf (nothing created)
-    if ($Uninstall) {
+    if ($Uninstall -and $OnlyEileen) {
+        Invoke-UninstallEileenOnly
+    } elseif ($Uninstall) {
         Invoke-Uninstall
     } else {
         Assert-FreeSpace
@@ -3577,10 +3833,12 @@ try {
         foreach ($w in $script:Warnings) { Write-Host "  $w" -ForegroundColor Yellow }
     }
     if ($script:Installed) { Show-InstallEnd }   # v3.76 (I8)
+    Send-WindowEnd 0 ''
     Wait-ChildKey
     exit 0
 } catch {
     Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
+    Send-WindowEnd 1 $_.Exception.Message
     Wait-ChildKey
     exit 1
 }

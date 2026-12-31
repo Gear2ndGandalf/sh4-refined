@@ -17,6 +17,12 @@ N	top / Companion	Eileen comes with you from the next door on.
 N	top / Companion	Henry leaves you at the next door.
 N	top / Companion	Henry's file cannot be used. Eileen stays.
 N	top / Companion	Henry's file is missing
+L	top / Henry's Outfit	Henry's Outfit
+D	top / Henry's Outfit	What Henry wears when he walks with you.
+V	top / Henry's Outfit	Default
+V	top / Henry's Outfit	Coat
+N	top / Henry's Outfit	Henry's coat file is missing
+N	why a row is grey, or what it waits for	Needs Henry as companion
 L	Her Look / Outfit	Outfit
 D	Her Look / Outfit	What she wears.
 V	Her Look / Outfit	Casual

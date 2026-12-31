@@ -1,19 +1,22 @@
-SH4 Refined v3.122.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.123.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
 1. Close the game.
 2. Unpack this whole zip anywhere (for example your Downloads folder). Keep "files" beside the installer.
-3. Double-click Install SH4 Refined.cmd. It finds the game, checks every file, backs up anything it replaces
-   (to SH4Refined\data\install\original\ in the game folder) and copies SH4 Refined in. Two options, typed in a
-   command prompt:
+3. Double-click Install SH4 Refined.cmd. Its window finds the game, shows the parts to choose from and, after you press
+   Install, checks every file, backs up anything it replaces (to SH4Refined\data\install\original\ in the game folder)
+   and copies SH4 Refined in. If the game folder is write-protected, the button says so and Windows asks you.
+   A small black window waits in the task bar meanwhile: it belongs to the installer.
+4. Read the last page (any warning stands there), then press Start the game, or Close.
+5. Start the game. The Options are on six pages (Display, Controls, Interface, Sound, Effects, Gameplay).
+
+TEXT MODE. Without the window: type an option behind the installer's name in a command prompt.
+   - Install SH4 Refined.cmd -Text         installs in the text window and asks its questions there.
    - Install SH4 Refined.cmd -WhatIf       shows what it would do and changes nothing.
    - Install SH4 Refined.cmd -NoRenderer   installs without the optional dgVoodoo2 renderer.
-   While it works, the installer shows one progress bar line (a bar, a percentage and what it is doing, for example
-   "checking the package"). It shows nothing extra when the window is narrow, when the output is saved to a file, or
-   when the environment variable SH4R_NOBAR is set; the final report is the same either way.
-4. Read what it prints at the end (any warning, and where your settings and log are), then press a key.
-5. Start the game. The Options are on six pages (Display, Controls, Interface, Sound, Effects, Gameplay).
+   If the window cannot be shown on a PC, the installer goes on in text mode by itself. There it shows one progress bar
+   line, unless the window is narrow, the output is saved to a file, or the environment variable SH4R_NOBAR is set.
 
 To update later: run SH4Refined\Tools\Update SH4 Refined.cmd in the game folder (it asks GitHub for the newest
 release, checks the download and runs its installer), or unpack the new zip and run its Install SH4 Refined.cmd.
@@ -26,25 +29,26 @@ add -ReplaceTools to force this package's version (your data is never touched ei
 
 PLAYABLE EILEEN (optional, a separate mod that is not in this package)
 It lets you play the game as Eileen Galvin. Its page: https://github.com/Gear2ndGandalf/sh4-playable-eileen
-Install SH4 Refined.cmd looks up its newest version there and asks "Download and install it too?" (about 81 MB);
-answer y and it goes in right after SH4 Refined, Enter or n leaves it out. The download is checked before it is used.
+Tick "Playable Eileen" in the window of Install SH4 Refined.cmd and it goes in right after SH4 Refined. It is downloaded
+from there (about 81 MB) and checked before it is used; without the tick nothing is looked up or downloaded.
 To do it without the download: put its zip (Playable-Eileen-v....zip) beside the unpacked SH4 Refined folder, unopened,
-and run the installer; it then asks about that zip. If something is wrong with the zip, or its part of the
+and run the installer; it then uses that zip. If something is wrong with the zip, or its part of the
 installation fails, SH4 Refined is installed all the same and the window says what happened. To update it, run the
-installer again.
+installer again and choose Update or Repair: when there is a newer one, it asks.
 Her sharper skins need texture replacement (Pack=1 under [Textures] in SH4Refined\SH4Refined.ini). A new install has it
 on by itself; if your settings have it off, the installer asks. Removing her leaves it on: without pictures it does
 nothing, and you can set Pack=0 again with the game closed.
-To remove it: the uninstaller of SH4 Refined asks "Remove Playable Eileen too?". Answer n and it stays in the game.
-Without questions: Install SH4 Refined.cmd -WithEileen, or -NoEileen to leave it out.
+To remove it: run Install SH4 Refined.cmd again, choose "Add or remove parts" and untick it. SH4 Refined stays.
+Without questions, in text mode: Install SH4 Refined.cmd -WithEileen, or -NoEileen to leave it out.
 
 By hand instead: copy everything inside files\"Game folder files" into the Silent Hill 4 folder (the one with
 SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from files\"Optional - Renderer (dgVoodoo2)". Copy its
 dgVoodoo.conf only if the game folder has none: if there is one already, keep yours (do not overwrite it; it holds
 your renderer choice). The renderer works with either.
 
-To remove SH4 Refined: run SH4Refined\Tools\Uninstall SH4 Refined.cmd in the game folder (your saves are never
-touched; it puts back any file it replaced, such as another mod's winmm.dll or d3d9.dll). Removing it by hand
+To remove SH4 Refined: run Install SH4 Refined.cmd again and choose "Remove everything", or run
+SH4Refined\Tools\Uninstall SH4 Refined.cmd in the game folder, which asks in a text window (your saves are
+never touched; it puts back any file it replaced, such as another mod's winmm.dll or d3d9.dll). Removing it by hand
 instead: delete winmm.dll, copy back what SH4Refined\data\install\original\ holds (the files the installer
 replaced), and only then delete the SH4Refined folder.
 
@@ -79,7 +83,7 @@ The same hash means your copy is identical to the published one. It cannot prove
 prove where a file came from without a signature. The source and the other versions are on the releases page:
 https://github.com/Gear2ndGandalf/sh4-refined/releases
 
-winmm.dll md5: 68385767DF7B80EC00044692D2CD9A60
+winmm.dll md5: D98BEF7EE733F449C2BE535E2557C302
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

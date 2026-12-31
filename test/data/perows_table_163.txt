@@ -1,0 +1,59 @@
+head|1|Play As
+head|2|Her Look
+head|3|When You Play Her
+head|4|At Your Side
+head|5|In Scenes
+head|6|Cutscenes
+row|1|Play As|Who you are. The change waits for a safe moment.|16|1|3|1|1|255|0|1|1|1||General/Enable|1|||Henry,Eileen
+row|101|Outfit|What she wears.|3|1|1|1|2|0|0|2|1|1||Variant/Outfit|1|||Casual,Dress,Nurse
+row|102|Blood|Blood stains on her body and clothes.|3|1|1|1|2|0|0|1|1|1||Variant/Skin|1|||Bloody,Clean
+row|103|Condition|Her healthy or injured body and moves.|3|1|1|1|2|0|0|1|1|0||Variant/State|0|||Healthy,Injured
+row|201|Breast Motion|How far it moves. 0 stops it.|1|1|0|1|2|1|0|5|0.5|4||Jiggle/Amount|4|||
+row|202|Breast Firmness|Higher bounces faster. Lower is looser.|1|1|0|1|2|1|0|5|0.5|2||Jiggle/Bounce|2|||
+row|203|Hair Motion|How far her hair swings. 0 stops it.|1|1|0|1|2|1|0|5|0.5|4||Hair/Amount|4|||
+row|307|Curse Meter|The curse ring. With Curse hides it at 0.|3|1|0|2|0|2|0|2|1|0||Curse/Meter|0|||Always,With Curse,Off
+row|308|Meter Place|Which corner the curse ring sits in.|3|1|0|2|0|2|0|3|1|0||Curse/MeterX+Curse/MeterY|0|||Top Right,Top Middle,Bottom Right,Bottom Left
+row|309|Meter Size|Curse ring size in percent.|1|1|0|2|0|2|50|200|10|100|%|Curse/MeterSize|100|||
+row|310|Room 302 Icon|The examine icon in Room 302.|3|1|0|2|0|2|0|1|1|0||HUD/PoiHand|0|||Hand,Eye
+row|401|Gun Lock Range|Gun lock on reach. 1 is stock. 4 is far.|1|1|0|1|3|3|1|4|0.25|2||Guns/LockRange|2|||
+row|402|SMG Interval|Time between shots when she raises the gun.|1|1|0|3|0|3|1|10|1|3||SMG/ShotInterval|3|||
+row|501|Grace Period|Brief safety after a hit and during dodges.|3|1|1|1|3|4|0|3|1|0||Combat/HitGraceEnable+Combat/DodgeIframes|0|||Both,After Hits,In Dodges,Off
+row|601|Idle Breath|How often she breathes while standing still.|3|1|0|1|3|5|0|3|1|2||Voice/IdleBreath|2|||Off,Rare,Normal,Often
+row|602|Dodge Breath|A soft breath on some of her dodges.|2|1|0|1|3|5|0|1|1|1||Voice/Enable|1|||Off,On
+row|603|Swing Sounds|One whoosh for every swing.|2|1|0|3|0|5|0|1|1|1||Combat/SwingSound|1|||Off,On
+row|709|Companion|Who walks with you when you play Eileen.|3|2|1|1|1|6|0|1|1|0||Companion/Body|0|||Eileen,Henry
+row|710|Henry's Outfit|What Henry wears when he walks with you.|3|2|1|1|1|6|0|1|1|0||Companion/HenryOutfit|0|||Default,Coat
+row|701|Eileen|Hidden keeps her story going unseen.|3|1|1|1|4|6|0|1|1|0||Ghost/Enable+Ghost/Hide|0|||Hidden,At Your Side
+row|702|Her Weapon|What she carries at your side.|3|1|0|2|0|6|0|5|1|0||Ghost/CompanionWeapon|0|Needs Eileen At Your Side||None,Bag,SMG,Stick,Crop,Chain
+row|703|Collision|Eileen and Cynthia block you and make way.|3|1|0|1|4|6|0|1|1|0||Ghost/CompanionBumps|0|||Solid,Pass Through
+row|704|Invulnerable|Nothing can hurt her.|2|1|4|2|0|6|0|1|1|1||Ghost/Invulnerable|1|||Off,On
+row|705|Untargetable|Enemies and lock on ignore her.|2|1|4|1|4|6|0|1|1|1||Ghost/Untargetable|1|||Off,On
+row|706|Never Cursed|Her curse stays at zero.|2|1|4|2|0|6|0|1|1|1||Ghost/LockCurse|1|||Off,On
+row|707|Silent|Mutes her sounds.|2|1|0|1|4|6|0|1|1|1||Ghost/Silent|1|||Off,On
+row|708|Skip Talk|Skips her spoken lines.|2|1|0|1|4|6|0|1|1|1||Ghost/SkipTalk|1|||Off,On
+row|801|Eileen In Scenes|She replaces Henry in story scenes.|2|1|1|1|5|7|0|1|1|1||Cutscene/Enable|1|||Off,On
+row|802|Eileen In Endings|She is in the endings in place of Henry.|2|1|1|1|5|7|0|1|1|1||Cutscene/EndingScenes|1|||Off,On
+row|803|Skip Scenes|Skips every scene the game lets you skip.|2|1|3|1|6|7|0|1|1|0||Cutscene/AutoSkip|0|||Off,On
+row|804|Skip Movies|Skip Scenes also skips movies and endings.|2|1|3|1|6|7|0|1|1|1||Cutscene/SkipMovies|1|Needs Skip Scenes On||Off,On
+row|805|Skip Peepholes|Skip Scenes also skips the peephole views.|2|1|3|1|6|7|0|1|1|1||Cutscene/SkipPeephole|1|Needs Skip Scenes On||Off,On
+row|806|Mute Henry|Lowers scene sound while Henry speaks.|2|1|0|1|5|7|0|1|1|0||Cutscene/MuteHenryVoice|0|||Off,On
+row|807|Henry Line Volume|Scene sound while he speaks. 0 is silent.|1|1|0|3|0|7|0|100|10|0|%|Cutscene/HenryLineVolume|0|Needs Mute Henry On||
+row|901|Show Body|Her body in first person.|2|2|0|2|0|8|0|1|1|1||Room302/FirstPersonBody|1|||Off,On
+row|902|Hide Head|Keeps her head and hair out of view.|2|1|0|2|0|8|0|1|1|1||Room302/HideHead|1|||Off,On
+row|903|Eye Height|Camera height. Her eyes are at 322.|1|1|0|2|0|8|282|360|4|322||Room302/EyeHeight|322|||
+row|904|Camera Ahead|Moves the view ahead. A wall stops it.|1|1|0|2|0|8|0|40|2|0||Room302/BodyBack|0|||
+row|905|Arm Reach|Her hand reaches for what you use.|2|1|0|5|0|8|0|1|1|1||Room302/ArmReach|1|||Off,On
+row|906|Look Down|How far down you can look in degrees.|1|1|0|2|0|8|50|85|5|85|deg|Room302/LookDownLimit|85|||
+row|907|Look Up|How far up you can look in degrees.|1|1|0|2|0|8|25|85|5|85|deg|Room302/LookUpLimit|85|||
+row|908|Camera Feel|Weight from her steps and turns. 0 is stock.|1|1|0|2|0|8|0|2|0.25|1||Room302/Feel|1|||
+row|909|Walk Speed|Her walk in Room 302. 1 is stock speed.|1|1|0|2|0|8|0.5|1.2|0.05|0.65||Room302/WalkSpeed|0.65|||
+row|1001|Fits|Possession fits from 25 on the ring.|2|1|1|1|3|9|0|1|1|1||Curse/Fits|1|||Off,On
+grey|Needs Companion Eileen
+grey|Needs Eileen At Your Side
+grey|Needs Companion Eileen
+grey|Needs Companion Eileen
+grey|Needs Companion Eileen
+grey|Needs Companion Eileen
+grey|Needs Skip Scenes On
+grey|Needs Skip Scenes On
+grey|Needs Mute Henry On

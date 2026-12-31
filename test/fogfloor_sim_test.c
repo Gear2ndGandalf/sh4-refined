@@ -229,6 +229,53 @@ static void TestKerbs(void)
     CHECK(hi - lo < 14, "a slanting edge has no steps (%.0f units)", hi - lo);
     CHECK(FfdBed(&F, &l, 405, 300) && !FfdBed(&F, &l, 395, 300), "a straight one lies where the floor ends, half a cell past the last middle");
 }
+// v3.123.0 MIST: the mist's end over the void, seen from beyond the floor's edge (the camera behind a wall that is not drawn from there): it thins out, over more than a column
+// of the sheet; what a camera over the floor sees past its far edge stays as it was
+static FogGroundT s_vg;
+static FogCurveT s_vc;
+static void VoidCam(float ex, float ey, float ez)
+{
+    const float feet[3] = { 0, 0, ez + 400 }, V[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -ex, -ey, -ez, 1 }, P[16] = { 1, 0, 0, 0, 0, -1.8f, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0 };
+    const FogFloorT fl = kFogFloor[FOG_GR_LOW];
+    const FogWeightT wt = FogWeightPick(1);
+    CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 400, 0, 0, &s_vg) == 1, "the camera is taken");
+    FogGroundPlace(&s_vg, 0, 1, 0), FogGroundField(&s_vg, &F, 0), FogGroundFloor(&s_vg, &fl), s_vg.voidW = 1;  // (1: no haze, the mist alone)
+    CHECK(s_vg.fld == &F, "the room's map is asked");
+    FogCurveMakeW(&wt, 400, 1, 1, 1, &s_vc);
+}
+static float VoidHid(float X, float Y, float *plain)  // what hides a pixel with nothing behind it, on the ray (X right, Y down, 1); plain: by the last floor passed over alone
+{
+    const float xf = 0.5f + 0.5f * X, yf = 0.5f + 0.9f * Y;
+    FogRayT r;
+    float w, a, top;
+    FogRayMake(&s_vg, xf, yf, &r), w = FogFieldLeave(&s_vg, X, Y, &r);
+    top = FogCurveCap(&s_vc), a = FogCurveAt(&s_vc, s_vg.voidW), a = a < top ? a : top;
+    if (plain) *plain = top - (top - a) * (1.0f - (w > 0.0f ? FogRayHide(&s_vg, &r, w) : 0.0f));
+    return 1.0f - FogRayVoid(&s_vc, &s_vg, &r, xf, yf);
+}
+static void TestVoidEnd(void)
+{
+    float X, Y, a, b, was, step = 0, col = 0, out = 0, in = 0, off = 0, most = 0, none;
+    int n = 0;
+    F.out = 0;
+    Room(), M.n = 0, CmQuad(&C, -400, 0, 400, 2000, 0, 0), MmQuad(&M, -400, 0, 400, 2000, 0, 0), CmQuad(&C, 3000, 0, 3400, 400, -900, -900), MmQuad(&M, 3000, 0, 3400, 400, -900, -900);
+    CHECK(Seen() && K(0, 0, 1000) > 0.9f, "a floor with nothing round it");
+    VoidCam(900, -300, 0), none = VoidHid(0.9f, 0.3f, NULL);  // 500 beside its edge, looking along it
+    for (Y = 0.2f; Y < 0.45f; Y += 0.01f)
+        for (was = -1, X = -0.95f; X < 0.95f; X += 0.005f) {
+            a = VoidHid(X, Y, NULL), most = fmaxf(most, a), step = was < 0 ? step : fmaxf(step, fabsf(a - was)), was = a;
+            col = fmaxf(col, fabsf(a - VoidHid(X + 0.066f, Y, NULL)));                       // (a column of the sheet near the picture's middle)
+            if (900 + X * 300 / Y < 400 - 60) in = fmaxf(in, 1.0f - a), ++n;                  // (on the floor: all of it, as before)
+            if (900 + X * 300 / Y > 400 + 450) out = fmaxf(out, fabsf(a - none));             // (far beside it: none)
+        }
+    CHECK(n > 100 && most - none > 0.4f, "the mist is in the picture (%d, %.2f over %.2f)", n, most, none);
+    CHECK(step < 0.15f * (most - none), "its end has no line (%.2f in a two-hundredth of the picture, of %.2f)", step, most - none);
+    CHECK(col < 0.75f * (most - none), "nor is it over within one column of the sheet (%.2f of %.2f)", col, most - none);
+    CHECK(out < 0.02f, "and far beside the floor there is none (%.2f)", out);
+    VoidCam(0, -300, 200);  // over the floor: past its far edge and its sides
+    for (n = 0, Y = -0.2f; Y < 0.9f; Y += 0.02f) for (X = -0.95f; X < 0.95f; X += 0.05f) a = VoidHid(X, Y, &b), off = fmaxf(off, fabsf(a - b)), n += b > none + 0.1f;
+    CHECK(n > 100 && off < 1e-5f, "from over the floor nothing has changed (%.4f)", off);
+}
 int main(void)
 {
     const float dt = 1.0f / 60.0f;
@@ -237,7 +284,7 @@ int main(void)
     TestSeen();  // v3.93.1 MIST
     TestUpper();  // v3.95.1 MIST
     TestHill();  // v3.109.0 MIST
-    TestKerbs();
+    TestKerbs(), TestVoidEnd();
     if (getenv("SEEN")) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
     // one level floor: her feet to the bit, whatever they are near it
     Room(), CmQuad(&C, -500, -500, 500, 500, 0.0095f, 0.0095f);

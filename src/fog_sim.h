@@ -1885,7 +1885,8 @@ static void FogVoidShare(int n, float *al)
 static float FogRayVoid(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, float xf, float yf)
 {
     const float w = FogFieldLeave(g, (2.0f * xf - 1.0f) / g->p0, (1.0f - 2.0f * yf) / g->p5, r), top = FogCurveCap(c), a = FogCurveAt(c, g->voidW);
-    return 1.0f - top + (top - (a < top ? a : top)) * (1.0f - (w > 0.0f ? FogRayHide(g, r, w) : 0.0f));
+    const float hide = FogFieldBeside(g, (2.0f * xf - 1.0f) / g->p0, (1.0f - 2.0f * yf) / g->p5, r, w, w > 0.0f ? FogRayHide(g, r, w) : 0.0f);  // v3.123.0 MIST: + beside it
+    return 1.0f - top + (top - (a < top ? a : top)) * (1.0f - hide);
 }
 static void FogSheetVoid(FogSheetT *s, int n, int own)  // FogVoidShare for a sheet that is made (no second grid); own: + s->vd, else all of the ray (the open sky)
 {

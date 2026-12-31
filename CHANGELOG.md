@@ -4,6 +4,14 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.123.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **The installer has a window.** Double-click `Install SH4 Refined.cmd` as before: it finds the game, shows the parts (SH4 Refined, Playable Eileen, Direct3D 11 and 12, the tools) and installs what you tick. Started again it updates, repairs, adds or removes parts, or takes everything out. Your saves and settings are not touched.
+- **The text installer is still there:** type anything after the name, for example `Install SH4 Refined.cmd -Text`. It also comes by itself when Windows cannot show the window.
+- **The outfit row follows your companion** (needs Playable Eileen v1.63.0): with Henry at your side it shows what he wears, with Eileen at your side her outfit.
+- **Low Mist** thins out softly where a room ends over the dark, instead of ending in steps (a few rooms of the Water Prison, Apartment and Hospital Worlds and of the apartments later on; one view in the Apartment World still shows a step).
+- **New tools in the package:** SH4 Content Manager 0.10.0 saves your whole setup as one small file you can share (it names the mods, it does not hold them). SH4 Texture Studio 1.20.0 has a tidier window and an up-to-date picture guide; its AI coach is gone (a key saved for it is deleted at the next start).
+
 ## v3.122.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **The ghosts of your own packs no longer wait for the story.** Cynthia, Jasper and Richard now stand where you put them from the start of the game, in every world. The Randomizer keeps its own setting for this ("Any Time").

@@ -3971,6 +3971,16 @@ TEXT_VICTIM_04 =
 TEXT_ONLY_ONE_OF_THIS_GHOST_CAN_BE_IN_A_ROOM = 
 # Options (notice, best up to 52): Part of Playable Eileen is missing. Reinstall her.
 TEXT_PART_OF_PLAYABLE_EILEEN_IS_MISSING_REINSTALL_HER = 
+# Playable Eileen, top / Henry's Outfit (label, best up to 18): Henry's Outfit
+TEXT_HENRY_S_OUTFIT = 
+# Playable Eileen, top / Henry's Outfit (line, best up to 52): What Henry wears when he walks with you.
+TEXT_WHAT_HENRY_WEARS_WHEN_HE_WALKS_WITH_YOU = 
+# Playable Eileen, top / Henry's Outfit (value, best up to 13): Coat
+TEXT_COAT = 
+# Playable Eileen, top / Henry's Outfit (notice, best up to 52): Henry's coat file is missing
+TEXT_HENRY_S_COAT_FILE_IS_MISSING = 
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Henry as companion
+TEXT_NEEDS_HENRY_AS_COMPANION = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

@@ -571,13 +571,33 @@ static void Regen(const char *how)
     T->ready = 1; Frame(0, 0); CK(Ours("Eileen's Regen") == Ours("Regeneration") + 1, "back");
     CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies);
 }
+static int Sames(const char *l, int id)         // how many rows of the page have this label or are her row id
+{
+    int i, n = 0;
+    for (i = 0; i < g_mhPage.n; ++i) n += !strcmp(g_mhPage.rows[i]->label, l) || (g_mhPage.rows[i]->set == MrHerSet && g_mhPage.rows[i]->arg == id);
+    return n;
+}
+static void Coat(void)                          // v3.123.0: her row 710 (Henry's Outfit) stands in the place of our Companion Outfit while Henry walks with her, and nowhere else
+{
+    int ours, w;
+    V(1) = INI(1) = 1, V(709) = INI(709) = 0, eo_outfit = 1, ++T->changed; Page(MFP_EILEEN);
+    ours = Ours("Companion Outfit"); CK(ours >= 0 && ours == Ours("She Follows") + 1 && Row(710) < 0 && Sames("Companion Outfit", 710) == 1, "Eileen at her side: ours at %d, hers at %d", ours, Row(710));
+    V(709) = INI(709) = 1, ++T->changed; Page(MFP_EILEEN);
+    CK(Row(710) >= 0 && Row(710) == Ours("He Follows") + 1 && Ours("Companion Outfit") < 0 && Sames("Companion Outfit", 710) == 1, "Henry: hers at %d, ours was at %d", Row(710), ours);
+    CK(!strcmp(Text(Row(710)), "Default") && !MfRowWhy(g_mhPage.rows[Row(710)]), "her row: %s", Text(Row(710)));
+    w = K->writes; On(Row(710)); Key(MFI_KR); Wait(900); CK(INI(710) == 1 && K->writes == w + 1 && !strcmp(Text(Row(710)), "Coat"), "the coat: %g", INI(710));
+    CK(eo_outfit == 1, "Eileen's own outfit: %d", eo_outfit);
+    V(709) = INI(709) = 0, ++T->changed; Page(MFP_EILEEN); CK(Ours("Companion Outfit") == ours && Row(710) < 0 && INI(710) == 1, "Eileen again: hers stays as chosen");
+    V(1) = INI(1) = 0, V(709) = INI(709) = 1, ++T->changed; Page(MFP_EILEEN); CK(Ours("Companion Outfit") >= 0 && Row(710) < 0, "Henry is played: ours");
+    CK(g_logAnomalies == 0, "%ld anomalies", g_logAnomalies);
+}
 int main(int argc, char **argv)
 {
-    static const char *const kRun[] = { "absent", "old", "bad", "all", "fault1", "fault2", "fault3", "fault4", "fault5", "hers", "hers157", "hersbad", "hersold", "hersnone", "regen160", "regen159", "regennone", "hers160" };
+    static const char *const kRun[] = { "absent", "old", "bad", "all", "fault1", "fault2", "fault3", "fault4", "fault5", "hers", "hers157", "hersbad", "hersold", "hersnone", "regen160", "regen159", "regennone", "hers160", "coat" };
     const char *how; int k;
     if (argc < 2 || strcmp(argv[1], "child")) {
         int run, sum = 0;
-        for (run = 0; run < 18; ++run) {
+        for (run = 0; run < 19; ++run) {
             int tries; DWORD rc = 1;
             for (tries = 0; tries < 20; ++tries) {
                 char exe[MAX_PATH], cmd[MAX_PATH + 32]; STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi; void *m;
@@ -590,7 +610,7 @@ int main(int argc, char **argv)
             }
             if (rc) printf("%s: FAILED (%lu)\n", kRun[run], rc), sum = 1;
         }
-        printf("perows_test: %s\n", sum ? "FAILED" : "18 runs ok");
+        printf("perows_test: %s\n", sum ? "FAILED" : "19 runs ok");
         return sum;
     }
     how = argv[2];
@@ -605,7 +625,7 @@ int main(int argc, char **argv)
     if (strncmp(how, "hers", 4)) MfUiInit(U, 1, 0.5f), MfRowsInit(), g_mhVk = VK_F8, g_mhPadHold = 0;  // v3.115.0 X2
     if (strcmp(how, "absent") && strcmp(how, "hersnone") && strcmp(how, "regennone")) {
         char p[MAX_PATH]; HMODULE m;
-        GetModuleFileNameA(NULL, p, sizeof p); *strrchr(p, '\\') = 0; strcat_s(p, sizeof p, !strcmp(how, "old") || !strcmp(how, "hersold") ? "\\perows\\old\\dsound.dll" : (!strcmp(how, "regen160") || !strcmp(how, "hers160")) ? "\\perows\\v160\\dsound.dll" : !strcmp(how, "hers") || !strcmp(how, "regen159") ? "\\perows\\new\\dsound.dll" : "\\perows\\dsound.dll");
+        GetModuleFileNameA(NULL, p, sizeof p); *strrchr(p, '\\') = 0; strcat_s(p, sizeof p, !strcmp(how, "old") || !strcmp(how, "hersold") ? "\\perows\\old\\dsound.dll" : !strcmp(how, "coat") ? "\\perows\\v163\\dsound.dll" : (!strcmp(how, "regen160") || !strcmp(how, "hers160")) ? "\\perows\\v160\\dsound.dll" : !strcmp(how, "hers") || !strcmp(how, "regen159") ? "\\perows\\new\\dsound.dll" : "\\perows\\dsound.dll");
         m = LoadLibraryA(p); CK(m && GetModuleHandleA("dsound.dll") == m, "no stand-in at %s", p); if (!m) return 1;
         CK(GetProcAddress(m, "SH4PE_Patches") != NULL, "exports");
         if (strcmp(how, "old") && strcmp(how, "hersold")) K = (Knobs *)GetProcAddress(m, "K"), T = (PeTable *)GetProcAddress(m, "SH4PE_Rows"), Fresh = (void (*)(void))GetProcAddress(m, "Fresh"), RowOf = (PeRow *(*)(int))GetProcAddress(m, "RowOf"), IndexOf = (int (*)(int))GetProcAddress(m, "IndexOf"), Fresh();
@@ -615,6 +635,7 @@ int main(int argc, char **argv)
     if (!strcmp(how, "all")) Takes();
     g_mhOn = 1, g_mhDrawn = 1; PrwTick(); MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G);
     if (!strncmp(how, "regen", 5)) Regen(how);  // v3.117.0 REGEN
+    else if (!strcmp(how, "coat")) Coat();      // v3.123.0
     else if (!K) {
         if (tmpfile_s(&g_log)) g_log = NULL;  // v3.115.0 X2: with the menu on nobody misses the row Eileen's Settings
         Without(how); g_clkD += 5000; Without(how); g_clkD += 60000; Without(how); CK(Logged("has no row") == 0, "a line about the other row");

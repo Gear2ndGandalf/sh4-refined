@@ -21,7 +21,8 @@ Inside `files\`:
 
 | File or folder | What it is |
 |---|---|
-| `Install-SH4Refined.ps1` | the script that does the work (the `.cmd` starts it) |
+| `SH4Refined-Setup.ps1` | the setup window (the `.cmd` opens it); it only asks and shows |
+| `Install-SH4Refined.ps1` | the script that does the work, for the window and for the text mode |
 | `payload.manifest.csv`, `known_md5.csv` | the md5 of every file of the package, and of every file SH4 Refined shipped before (the installer checks both) |
 | `Game folder files\` | everything that goes into the Silent Hill 4 folder (table below) |
 | `Optional - Renderer (dgVoodoo2)\` | `d3d9.dll` and `dgVoodoo.conf`, the optional renderer (table below) |
@@ -54,15 +55,21 @@ Refined and dgVoodoo2 work on top of them.
 ## Install with the installer
 
 1. Close the game.
-2. Double-click `Install SH4 Refined.cmd` in the unpacked zip. It finds the game (GOG's entry in Windows, else the
-   default GOG folder, else it asks), checks `SILENT HILL 4.exe` and every file of the package, backs up every file it
-   replaces to `SH4Refined\data\install\original\<date-time>\` in the game folder, copies SH4 Refined in, reads every
-   file back and writes its records to `SH4Refined\data\install\` (what it installed, replaced or kept). If anything fails it undoes its
-   copies. It never touches `save\`, `textures\` or your settings.
-3. Read what it prints at the end (any warning, and where your settings and log are), then press a key.
+2. Double-click `Install SH4 Refined.cmd` in the unpacked zip. The setup window opens. It finds the game (GOG's entry in
+   Windows, else the default GOG folder; "Change ..." picks another one) and shows the parts: SH4 Refined, Playable Eileen
+   (a separate mod, downloaded only when you tick her), Direct3D 11 and 12 (dgVoodoo2) and the tools.
+3. Choose **Install**. It checks `SILENT HILL 4.exe` and every file of the package, backs up every file it replaces to
+   `SH4Refined\data\install\original\<date-time>\` in the game folder, copies SH4 Refined in, reads every file back and writes
+   its records to `SH4Refined\data\install\` (what it installed, replaced or kept). If anything fails it undoes its copies. It
+   never touches `save\`, `textures\` or your settings. The last page shows any warning; "Details" shows every line.
 4. Start the game. The rows are on six Options pages: Display, Controls, Interface, Sound, Effects and Gameplay (the
    strip under the title names them; click one to go there). Blue rows with an arrow open a folder (for example
    Effects > Shadows).
+
+Start the same file again later to update, repair, add or remove parts, or remove everything.
+
+**Without the window:** with anything typed after its name the installer works in a text window, as before v3.123.0. `-Text` does
+only that. It also does so by itself when Windows cannot show the window.
 
 Options, typed after the name in a command prompt (`Install SH4 Refined.cmd -WhatIf`):
 
@@ -82,8 +89,8 @@ Good to know:
   `dgVoodoo.conf` is never replaced once it exists (it holds your Renderer choice).
 - **Another mod's `winmm.dll` or `d3d9.dll`** (ReShade, DXVK and the like) is backed up and replaced on a fresh
   install, with a warning; `-Uninstall` puts it back. `-NoRenderer` keeps another `d3d9.dll`.
-- **"needs administrator rights":** the game folder is write-protected (for example under Program Files). Run the
-  `.cmd` from an administrator command prompt, or copy the files by hand. The installer never elevates itself.
+- **"needs administrator rights":** the game folder is write-protected (for example under Program Files). The
+  button then says "Install as administrator", and Windows asks you once. You can also copy the files by hand.
 - **"SILENT HILL 4.exe has md5 ...":** SH4 Refined works only with the GOG version (v7) of the game.
 
 ## Install by hand

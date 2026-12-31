@@ -270,6 +270,53 @@ static __forceinline float FogFieldHide(const FogGroundT *g, const FogRayT *r, f
     }
     return r->fa[a] + (r->fa[b] - r->fa[a]) * (w - r->fw[a]) / (r->fw[b] - r->fw[a]);
 }
+// v3.123.0 MIST: the mist's soft end over the void: what hides a pixel with nothing behind it whose ray only passes BESIDE a floor (or beyond `from`, where it left the
+// last one: beside the next). FogFieldLeave alone says yes or no, and a line between the two is drawn on FogSheetT's coarse grid as steps. Nearest to the floor's edge the
+// mist there counts, less with the distance, none at FOG_FLD_BESIDE. For an eye over a floor only a ray that comes NEARER to another one has it: past the floor's far
+// edge nothing changes (the mist before a gap in a wall stays that before the wall beside it). An eye beside the floor (the camera behind a wall that is not drawn from
+// there) sees it along the edge too, and less where the ray goes away from it (FOG_FLD_AWAY times as fast)
+#define FOG_FLD_BESIDE 200.0f     // units ...
+#define FOG_FLD_AWAY 2.0f
+#define FOG_FLD_BESIDE1 0.2f      // ... and so much more a unit of the way: far off the sheet's columns are wider than a floor's edge
+static __forceinline float FogRayHide(const FogGroundT *g, const FogRayT *r, float w);
+static float FogFieldBeside(const FogGroundT *g, float xr, float yr, const FogRayT *r, float from, float had)  // had: what hides it already
+{
+    const FflField *const f = g->fld;
+    const float mx = xr * g->dx[0][0] + yr * g->dx[0][1] + g->dx[0][2], mz = xr * g->dx[1][0] + yr * g->dx[1][1] + g->dx[1][2], m = r->m, per = sqrtf(mx * mx + mz * mz);
+    int i, c;
+    if (!(per > 1e-6f) || (r->fn && r->fa[r->fn - 1] <= had + 0.002f)) return had;  // (no more mist farther on)
+    for (i = 0; i < f->n; ++i) {
+        const FfdLayer *const l = &f->L[i];
+        const float h0 = FogFieldY(g, l) - g->c, hT = l->ground ? l->lo - g->c : h0, H = g->fl.H;
+        float a = from, S = FfdBeside(f, l, g->ex[0], g->ex[1]) * (1.0f / 80.0f), low = 1e9f, b = m > 1e-6f ? h0 / m : h0 > 0.0f && hT < H ? FOG_FLD_FAR * g->s : 0.0f, w, d, was, top;
+        for (c = 0; c < 2; ++c) {  // (no farther than it reaches past the floor)
+            const float e = g->ex[c], v = c ? mz : mx, q = v > 0.0f ? l->bb[2 + c] + 2.0f * FOG_FLD_BESIDE : l->bb[c] - 2.0f * FOG_FLD_BESIDE;
+            if (fabsf(v) > 1e-6f) b = b < (q - e) / v ? b : (q - e) / v;
+        }
+        if (m > 1e-6f && hT > H && (hT - H) / m > a) a = (hT - H) / m;  // (over it there is nothing to see)
+        if (!(a < b)) continue;
+        for (was = top = 0.0f, c = 0; a > from && c < 6; ++c) {  // (the way to there: does it come nearer, and from how far?)
+            w = from + (a - from) * (float)c / 6.0f, d = FfdBeside(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz);
+            top -= c && d > was ? 4.0f * (d - was) : 0.0f, was = d, top = top > d ? top : d, low = low < d ? low : d;
+        }
+        S = from > 0.0f ? low = 0.0f, S : S, S = S < 1.0f ? S : 1.0f;  // (0: the eye is over the floor)
+        d = FfdBeside(f, l, g->ex[0] + a * mx, g->ex[1] + a * mz), was = a > from ? was : d;
+        for (w = a, c = 0; c < 48; ++c) {
+            const float D = FOG_FLD_BESIDE + FOG_FLD_BESIDE1 * w / g->s;
+            float y, k;
+            if (l->ground && (FfdAt(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz, &y), y - g->c - m * w < -1.0f)) break;
+            if (d > was) top -= 4.0f * (d - was);  // (it goes away from the floor again: what it came from no longer counts; 4: a step of the map's cells is not that yet)
+            was = d, top = top > d ? top : d, k = top < D ? top : D;
+            low = low < d ? low : d, k = d < k ? FogEaseT(1.0f - d / k) : 0.0f;
+            if (S > 0.0f) y = S * FogEaseT(1.0f - (low + FOG_FLD_AWAY * (d - low)) / D), k = y > k ? y : k;
+            if (k > had) k *= FogRayHide(g, r, w), had = k > had ? k : had;
+            if (w >= b) break;
+            d = d > 1.5f * D ? d - D : 0.5f * (d > f->cell ? d : f->cell), w = w + d * 1.25f / per < b ? w + d / per : b;
+            d = FfdBeside(f, l, g->ex[0] + w * mx, g->ex[1] + w * mz);
+        }
+    }
+    return had;
+}
 // ... and of a thing at world place p, view depth w, her feet at `feet` (FogItemFactor)
 static float FogFieldItem(const FogGroundT *g, const float p[3], const float feet[3], float w)
 {

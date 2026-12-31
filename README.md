@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.122.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.123.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -39,8 +39,9 @@ Every option is described in the [full README](docs/FULL_README.md).
 
 1. Close the game. Download the zip from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
    and unpack all of it.
-2. Open the `SH4Refined-v<version>` folder and double-click `Install SH4 Refined.cmd`. It finds the game and backs up anything it replaces.
-   It also asks whether to download Playable Eileen, a separate mod; Enter leaves it out.
+2. Open the `SH4Refined-v<version>` folder and double-click `Install SH4 Refined.cmd`. Its window finds the game and shows
+   the parts: tick what you want and choose **Install**. Anything it replaces is backed up. Playable Eileen, a separate
+   mod, is downloaded only when you tick her.
 3. Start the game and open Options.
 
 To update, do the same with the new zip, or run `SH4Refined\Tools\Update SH4 Refined.cmd` in the game folder. Your
@@ -53,10 +54,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.122.0** lets the ghosts of your own packs come at any time. New, not yet tested in game.
-- New enemy: Cynthia, Jasper and Richard no longer wait for the story, and Andrew is new. Only a Sword of Obedience holds them.
-- Shadows start as dark as in the original game for new players. Your own setting stays.
-- The game and the installer say so when only half of Playable Eileen is left.
+**v3.123.0** gives the installer a window. New, not yet tested in game.
+- Tick what you want and choose Install. Started again it updates, repairs, adds or removes parts, or takes everything out.
+- The text installer is still there (`Install SH4 Refined.cmd -Text`).
+- The outfit row follows your companion (needs Playable Eileen v1.63.0).
+- Low Mist ends softly over the dark in a few rooms.
+- SH4 Content Manager 0.10.0 and SH4 Texture Studio 1.20.0 are in the package.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

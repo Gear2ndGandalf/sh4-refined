@@ -1289,13 +1289,16 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
 {
     static const char *const kHead[PRG_N] = { "Play As", "Her Look", "When You Play Her", "At Your Side", "In Scenes", "Eileen's HUD", "Colours", "Room 302", "Cutscenes" };
     const int page = kMrHerPage[ix], own = g_mrCount[page], rows = PwRows(), on = g_mrOursOn | MrOursOn();
-    int see[PRP_N], n = 0, g, i, k, h;
+    int see[PRP_N], n = 0, g, i, k, h, coat = -1;
     const int his = MrHis();                    // v3.119.0
     const int one = MfHersOnly();               // v3.115.0 X2: all of hers on this one page, nothing of ours (MfRowsInit did not run: own is 0), so no doubles
     BYTE use[PRS_ROWS];
     if (!rows) return 0;
     for (i = 0; i < rows; ++i) use[i] = (BYTE)PrwShown((int)PwRowNo(i)->id);  // (asks her now)
     if (!PrwOn()) return 0;                     // (a call faulted)
+    // v3.123.0: one outfit row follows the companion: her row 710 (Henry's Outfit) stands in the place of ours while he is there, and nowhere else
+    for (i = 0; i < rows && !one; ++i)
+        if (use[i] && PwRowNo(i)->id == PRW_HISOUTFIT) coat = his ? i : -1, use[i] = 0;
     for (k = 0; k < PRP_N; ++k) {
         see[k] = PRP_SEE_OURS;
         for (i = 0; i < rows && !one; ++i)
@@ -1324,7 +1327,7 @@ static int MrHerList(int ix, int fill, MfRow **out)  // the page's list as it sh
         if (g == PRG_SIDE)
             for (i = 0; i < own; ++i) {
                 MfRow *r = &g_mrDef[g_mrFirst[page] + i];
-                if (his && r->get == MrGet && r->arg == MO_OUTFIT) r = &g_mrHisOutfit[0];  // v3.119.0
+                if (his && r->get == MrGet && r->arg == MO_OUTFIT) r = coat < 0 ? &g_mrHisOutfit[0] : fill ? MrHerRow(coat) : &g_mrHer[coat];  // v3.119.0; v3.123.0: her 710
                 k = MrPairOurs(r);
                 if (k < 0 || (see[k] & PRP_SEE_OURS)) out[n++] = r;
             }
