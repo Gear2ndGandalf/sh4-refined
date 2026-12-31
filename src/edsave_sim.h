@@ -290,7 +290,7 @@ static int EdsThings(EdsText *t, const EdsChange *c, int n, unsigned id)
 // Another kind of change later: its version goes in here
 static const char *EdsRequires(const EdsChange *c, int n)
 {
-    static const char *const ver[4] = { "3.105.0", "3.110.0", "3.113.0", "3.115.0" };  // places and turns; other changes; new things; a kind of v3.115.0 X3
+    static const char *const ver[5] = { "3.105.0", "3.110.0", "3.113.0", "3.115.0", "3.120.0" };  // places and turns; other changes; new things; a kind of v3.115.0 X3; a ghost
     int i, need = 0;
     for (i = 0; i < n; ++i) {
         NthThing key;
@@ -298,6 +298,7 @@ static const char *EdsRequires(const EdsChange *c, int n)
         if (k == 2 && EdnParts(c[i].va, &key, &num) && key.sort == NTH_ENEMY && num == EDN_WHAT) {
             const int look = c[i].now[0], type = c[i].now[1];
             if (type == 5 || type == 6 || (type == 7 && look == 1) || type == 9) k = 3;  // Wall Man, Wheelchair, Thief Gum Head, Tremer (kNthKinds)
+            if (NthGhostKind(type)) k = 4;  // v3.120.0 GHOST
         }
         if (k > need) need = k;
     }

@@ -2096,7 +2096,7 @@ static int PvSdDraw(void *dev, UINT pw, UINT ph, DWORD tf)
 {
     void *rt = NULL, *ds = NULL;
     FxSaved sv;
-    const int edge = g_shOn ? ShEdgeGet() : SH_STOCK, pct = g_shOn ? (int)g_shDark : 100;
+    const int edge = g_shOn ? ShEdgeGet() : SH_STOCK, pct = g_shOn ? ShDarkPct() : 100;
     const int w = (int)FxW(), h = (int)FxH();
     const float a = (float)w / (float)h, b = (float)pw / (float)ph;
     float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
@@ -2139,7 +2139,9 @@ static int PvSdDraw(void *dev, UINT pw, UINT ph, DWORD tf)
                     if (ok && due) ShC1Note(0, tf, pct, got);
                 } else ok = 0;
             } else {  // Stock (or Soft off for the session): the game's two copies at the Darkness byte
-                ShComposeStock(dev, mask, (float)w, (float)h, -1e9f, 1e9f, ShStockDarkByte(ShTfAlpha(tf), ShDarkD(pct)));
+                int by;
+                const unsigned s8 = ShStockByte(ShTfAlpha(tf), pct, &by);
+                ShComposeStock(dev, mask, (float)w, (float)h, -1e9f, 1e9f, s8, by);
             }
         }
     } else if (rt) {

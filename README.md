@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.119.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v3.120.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -53,12 +53,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.119.0** is about sound, the Chances pages and the pause menu. New, not yet tested in game.
-- Room Reverb has a new choice: Strong.
-- Night Mode really evens out loud and quiet now, and every sound setting is heard at once.
-- Chances pages: change one number at a time, then Apply.
-- Pause menu: Quick Save and Quick Load are one step away; the Extra Menu is now the Submenu.
-- Floating menu: Med Kits per Find.
+**v3.120.0** brings ghosts to the editor in the game, and darker shadows. New, not yet tested in game.
+- New enemy: the ghosts of six victims. Only a Sword of Obedience holds them, also after saving and loading.
+- Shadows: Darkness up to 150 %.
+- The submachine gun casts a shadow when Eileen carries it.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

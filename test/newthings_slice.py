@@ -44,5 +44,12 @@ assert 0 < q.index('NtTick()') < q.index('DropTick()')
 assert cu.index('    PlcReload(g_cuStartSync') < cu.index('    NtReload(g_cuStartSync')
 at = [main.index('#include "%s"' % n) for n in ('newthings_fwd.h', 'texpack.inc', 'places.inc', 'enemies.inc', 'spawnsite.inc', 'hitpool.inc', 'rzmon.inc', 'drops.inc', 'newthings.inc', 'edplay.inc')]
 assert at == sorted(at), 'the order of the modules'
+# v3.120.0 GHOST: how one of ours lies under its Sword, into a save's side file and out of it (pincopy.inc)
+pc = src('pincopy.inc')
+out[:0] = [fn(pc, 'static void PcpRestoreAtLoad(int room)\n'), fn(pc, 'static void PcpCapture(PcpSave *s, int *miss)\n')]
+w = fn(en, 'static void EnmLoadWatch(const char *when)\n') if 'static void EnmLoadWatch(const char *when)\n' in en else en[en.index('static void EnmLoadWatch('):]
+assert w.index('NtKeptClear()') < w.index('g_enmLoadSeen = '), 'a load: what was kept goes once'
+f = fn(en, 'static void __cdecl EnmWrap(int room)\n')
+assert f.index('EdyRoomLoad(room)') < f.index('EnmLoadWatch(') < f.index('EnmPurgeCopyRecords()') < f.index('PcpRestoreAtLoad(room)') < f.index('NtAfterScript(room)')
 os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
 open(os.path.join(HERE, 'out', 'newthings_slice.inc'), 'w', encoding='utf-8', newline='\n').write('// made by newthings_slice.py\n' + ''.join(out))

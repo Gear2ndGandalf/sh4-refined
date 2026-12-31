@@ -2225,3 +2225,12 @@ TEXT_SUBMENU	src:extramenu.inc	Submenu
 TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_SUBM	src:sh4windowmod.c	Game: each room's own cameras. Settings: pause > Submenu > Camera Settings.
 TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING_2	src:sh4windowmod.c	Shoulder: over your shoulder; you steer it. Settings: pause > Submenu > Camera Settings.
 SOUND_ROOM_REVERB_VD_STRONG	OLW_SOUND_ROOM_REVERB_VD_STRONG	Strong: the same echo, louder and longer.
+TEXT_THIS_ONE_CANNOT_BE_A_GHOST_ADD_A_NEW_ENEMY_FOR_I	src:ednew_sim.h	This one cannot be a ghost: add a new enemy for it
+TEXT_THIS_GHOST_NEVER_DIES	src:edpanel_sim.h	This ghost never dies:
+TEXT_A_SWORD_OF_OBEDIENCE_HOLDS_IT_DOWN	src:edpanel_sim.h	a Sword of Obedience holds it down
+TEXT_VICTIM_01	src:newthings_sim.h	Victim 01
+TEXT_VICTIM_12	src:newthings_sim.h	Victim 12
+TEXT_VICTIM_10	src:newthings_sim.h	Victim 10
+TEXT_VICTIM_14	src:newthings_sim.h	Victim 14
+TEXT_VICTIM_13	src:newthings_sim.h	Victim 13
+TEXT_VICTIM_04	src:newthings_sim.h	Victim 04

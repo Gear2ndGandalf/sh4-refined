@@ -22,7 +22,7 @@ static const unsigned char kRepRows[] = {
     OLS_WIDTH,  // sound > Stereo Width (4: 100 % ... 0 %)
     OLS_SPDUR,  // setup > Vision Duration (5: Off ... 60 s)
     OLS_SPCOOL,  // setup > Vision Cooldown (5: Off ... 60 s)
-    OLS_SHDARK,  // shadows > Darkness (6: 25 % ... 100 %)
+    OLS_SHDARK,  // shadows > Darkness (8: 25 % ... 150 %)
     OLS_HBOPAC,  // healthbars > Opacity (4: 100 % ... 10 %)
     OLS_HUDSIZE,  // hud > Size (7: 50 % ... 200 %)
     OLS_HUDOPAC,  // hud > Opacity (10: 100 % ... 10 %)

@@ -29,7 +29,8 @@ static int EdcJoin(EdcList *l, const EdcList *mine, EdnBit bit, void *ctx)
     for (i = 0; i < b.n; ++i) {
         const NthThing *const t = &b.t[i];
         for (k = 0; k < a.n && NthCompare(&a.t[k], t); ++k) {}
-        later[i] = k < a.n ? (memcmp(&a.t[k], t, sizeof *t) ? 1 : 2) : bit && bit(ctx, t->sort, t->world, t->room, t->slot);
+        later[i] = (unsigned char)(NthIsGhost(t) && NthGhostTwin(a.t, a.n, t->world, t->room, t->slot) >= 0);  // v3.120.0 GHOST: its number is a ghost's of another world there: another slot
+        if (!later[i]) later[i] = k < a.n ? (memcmp(&a.t[k], t, sizeof *t) ? 1 : 2) : bit && bit(ctx, t->sort, t->world, t->room, t->slot);
     }
     for (i = 0; i < b.n; ++i) {
         if (later[i]) continue;
@@ -41,7 +42,9 @@ static int EdcJoin(EdcList *l, const EdcList *mine, EdnBit bit, void *ctx)
         if (later[i] != 1) continue;
         why = EdnCanAdd(b.t[i].world, b.t[i].room, b.t[i].sort, a.t, a.n, bit, ctx, &slot);
         if (why) return EDC_OF_EDN(why);
-        b.t[i].slot = (unsigned char)slot, a.t[a.n++] = b.t[i];
+        b.t[i].slot = (unsigned char)slot;
+        if (NthIsGhost(&b.t[i]) && NthGhostTwin(a.t, a.n, b.t[i].world, b.t[i].room, slot) >= 0) return EDC_OF_EDN(EDN_TWIN);  // v3.120.0 GHOST: no slot is left for it
+        a.t[a.n++] = b.t[i];
     }
     return !EdnTakeIn(l, &a) ? EDC_FULL : EdcJudge(l) ? EDC_OK : EDC_READER;
 }

@@ -113,9 +113,10 @@ static const char *EdnKindName(int sort, unsigned what)  // "Sniffer Dog", "Nutr
 #define EDN_S_VISIT  "This room is not there on that visit"
 #define EDN_S_GONE   "It is not there any more"
 #define EDN_S_KINDROOM "This kind of enemy cannot be in this room"  // v3.115.0 X3
-enum { EDN_OK, EDN_302, EDN_WORLD, EDN_ROOM, EDN_CLOSED, EDN_FULL8E, EDN_FULL8I, EDN_FULL, EDN_SPENT, EDN_KIND, EDN_BADVISIT, EDN_GONE, EDN_KINDROOM, EDN_W_N };
+#define EDN_S_TWIN   "This one cannot be a ghost: add a new enemy for it"  // v3.120.0 GHOST: NthGhostTwin; a new enemy gets a slot of its own
+enum { EDN_OK, EDN_302, EDN_WORLD, EDN_ROOM, EDN_CLOSED, EDN_FULL8E, EDN_FULL8I, EDN_FULL, EDN_SPENT, EDN_KIND, EDN_BADVISIT, EDN_GONE, EDN_KINDROOM, EDN_TWIN, EDN_W_N };
 static const char *const kEdnWhy[EDN_W_N] = { "", EDN_S_302, EDN_S_WORLD, EDN_S_ROOM, EDN_S_CLOSED, EDN_S_FULL8E, EDN_S_FULL8I,
-                                              EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT, EDN_S_GONE, EDN_S_KINDROOM };
+                                              EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT, EDN_S_GONE, EDN_S_KINDROOM, EDN_S_TWIN };
 
 // ---------------------------------------------------------------- where one may be added
 // the caller's answer to "is the game's bit of this slot set in the running save" (1 = killed or taken already)
@@ -129,11 +130,11 @@ static int EdnRoomWhy(int stage, int room, int sort)  // EDN_OK = this room take
     return sort == NTH_ENEMY && !NthEnemyRoomOk(stage, room, 0) ? EDN_CLOSED : EDN_OK;
 }
 // may one be added? have[0 .. n): all new things of the list. *slot (may be NULL): the lowest that is free in the list and
-// whose bit is clear (bit NULL: none is set)
+// whose bit is clear (bit NULL: none is set). v3.120.0 GHOST: for an enemy first one whose number no ghost of another world has (NthGhostTwin): then it can be a ghost
 static int EdnCanAdd(int stage, int room, int sort, const NthThing *have, int n, EdnBit bit, void *ctx, int *slot)
 {
     unsigned used = 0;
-    int i, here = 0, s;
+    int i, here = 0, s, twin = 0;
     const int why = EdnRoomWhy(stage, room, sort);
     if (slot) *slot = 0;
     if (why) return why;
@@ -143,10 +144,15 @@ static int EdnCanAdd(int stage, int room, int sort, const NthThing *have, int n,
     if (n >= NTH_MAX) return EDN_FULL;
     for (s = 1; s <= NTH_SLOTS; ++s)
         if (!(used >> s & 1u) && !(bit && bit(ctx, sort, stage, room, s))) {
+            if (sort == NTH_ENEMY && NthGhostTwin(have, n, stage, room, s) >= 0) {
+                if (!twin) twin = s;
+                continue;
+            }
             if (slot) *slot = s;
             return EDN_OK;
         }
-    return EDN_SPENT;
+    if (slot) *slot = twin;
+    return twin ? EDN_OK : EDN_SPENT;
 }
 
 // ---------------------------------------------------------------- the pack's id

@@ -14,6 +14,7 @@
 #include "../src/worldvisit_sim.h"
 #include "../src/pools_sim.h"
 #include "../src/rzmon_sim.h"
+#include "../src/pincopy_sim.h"
 static int g_fail, g_checks;
 static void Chk(int ok, int line, const char *f, ...)  // (a function: CHECK stands in lists of steps)
 {
@@ -97,6 +98,27 @@ static void GObjs(void)  // the list of event objects
 #define ENM_RECDEL(r) memset(r, 0, 0x50)
 #define ENM_CREATE(d, r, id) GCreate(d, r, id)
 static BYTE g_recs[64 * 0x50];
+// ---- v3.120.0 GHOST: the game's Swords, story flags, the room's origin
+static BYTE g_pins[18 * 0x40];
+static BYTE g_flag[128];
+static float g_enmClock;
+#define NT_PINS g_pins
+#define ENM_PINS ((const BYTE *)g_pins)
+#define NT_FLAG(n) (g_flag[(n) >> 3] >> ((n) & 7) & 1)
+#define ENM_MAXHP(t, v) (100.0f)
+#define ENM_DIFFICULTY() (1)
+#define ORIGIN 7000.0f
+#define ENM_TO_REC(o, i) ((void)memcpy(o, i, 16), (o)[0] += ORIGIN)
+#define ENM_FROM_REC(o, i) ((void)memcpy(o, i, 16), (o)[0] -= ORIGIN)
+static int g_heldMade;                 // makes that found a record
+#define REC(t) (EnmWork(t) + 0x80)     // how a ghost lies (the record it came from, or as Stab laid it)
+static BYTE *GRecOf(unsigned id)
+{
+    int i;
+    for (i = 0; i < 64; ++i)
+        if (*(short *)(g_recs + 0x50 * i + 0x26) && *(unsigned *)(g_recs + 0x50 * i + 0x20) == id) return g_recs + 0x50 * i;
+    return NULL;
+}
 // ---- commands and makes
 typedef struct { int tag, n; DWORD a[4]; } GCmd;
 static GCmd g_cmd[64];
@@ -121,10 +143,11 @@ static BYTE *GCreate(BYTE *d, int room, unsigned id)
 {
     GTask *t;
     int i, type = 0, item = 0, bit = 0;
+    BYTE *const rec = GRecOf(id);
     CHECK(!memcmp(g_desc, g_descWas, 0x94), "make: the game's descriptor is not back");
     CHECK(!g_ttype, "make: command 26's word is not 0");
     CHECK(d != g_desc && !((ULONG_PTR)d & 15) && room == g_room, "make: the copy, the room");
-    for (i = 0; i < g_cmdN; ++i) CHECK(((DWORD *)d)[g_cmd[i].tag] == (g_cmd[i].a[0] ^ 0x80000000u), "make: the copy is not what the commands made");
+    for (i = 0; i < g_cmdN; ++i) CHECK((rec && i > 0 && i < 3) || ((DWORD *)d)[g_cmd[i].tag] == (g_cmd[i].a[0] ^ 0x80000000u), "make: the copy is not what the commands made");
     memcpy(g_mk[g_makes & 31], g_cmd, sizeof g_mk[0]), g_mkN[g_makes & 31] = g_cmdN, g_mkId[g_makes & 31] = id;
     ++g_makes;
     for (i = 0; i < g_cmdN; ++i) {
@@ -141,6 +164,11 @@ static BYTE *GCreate(BYTE *d, int room, unsigned id)
     if (item) t->item = item, *(short *)(t->obj + 0x24) = (short)bit;
     if (g_refuse == 2) t->used = 0;
     if (g_refuse == 3) CLS(t->raw) = 0x0B;
+    if (rec) {                         // the gate's 4: the create takes it from its record
+        CHECK(type >= 11 && type <= 13 && *(short *)(rec + 0x24) == type && *(short *)(rec + 0x26) == 0x0B && rec[0x36] == g_stage && rec[0x37] == room, "the record of a held one");
+        CHECK(((float *)rec)[0] - ORIGIN == *(float *)(d + 0x14) && ((float *)rec)[2] == *(float *)(d + 0x1C), "its record and its description name one place");
+        memcpy(REC(t->raw), rec, 0x50), memset(rec, 0, 0x50), CLS(t->raw) = 0x0B, ++g_heldMade;
+    }
     GObjs();
     if (g_objLost) g_objs = NULL;
     return t->raw;
@@ -280,7 +308,12 @@ static int WvOnRoomLoad(int r) { (void)r; return WV_ROOM; }
 static void EnmLoadWatch(const char *w) { (void)w; }
 static int PcpWorldChangeKeep(void) { return 0; }
 static void EnmPursueDrop(const char *w) { (void)w; }
-static void PcpRestoreAtLoad(int r) { (void)r; }
+static int g_pcpOn = 1, g_pcpPendOn, g_pcpPendTries, g_pcpLoadRecs, g_snaps, g_noWriter;
+static PcpSave g_pcpPend;
+static PcpTried g_pcpTried;
+static LONG g_pcpQuota;
+static EnmSnapStore g_enmSnap;
+static int PcpLiveRecord(const BYTE *t, unsigned cid, int type, BYTE *out) { CHECK(*(const int *)(REC(t) + 0x20) == (int)cid && *(short *)(REC(t) + 0x24) == type, "whose"); return g_noWriter ? 0 : (memcpy(out, REC(t), 0x50), 1); }
 static void EnmMonstersHomeAtLoad(void) {}
 static void EnmWheelchairHome(void) {}
 static void EnmProbeTable(void) {}
@@ -403,7 +436,7 @@ static void TestOrder(void)
     {
         int s = 0;
         for (i = 0; i < NTH_KINDS; ++i)        // (the four of v3.115.0: TestKinds)
-            if (kNthKinds[i].type != 5 && kNthKinds[i].type != 6 && kNthKinds[i].type != 9 && !(kNthKinds[i].type == 7 && kNthKinds[i].look)) L1(En(2, 6, s + 1, 0, kNthKinds[i].type, kNthKinds[i].look, s * 200, 0)), ++s;
+            if (!NthGhostKind(kNthKinds[i].type) && kNthKinds[i].type != 5 && kNthKinds[i].type != 6 && kNthKinds[i].type != 9 && !(kNthKinds[i].type == 7 && kNthKinds[i].look)) L1(En(2, 6, s + 1, 0, kNthKinds[i].type, kNthKinds[i].look, s * 200, 0)), ++s;
     }
     L1(En(2, 6, 8, 0, 10, 1, 1700, 0));
     Pack(0), Reload(), Enter(2, 6);
@@ -762,9 +795,162 @@ static void TestKinds(void)
     Four(), g_wallAt = -9000.0f, g_l.t[0].slot = 1, g_arrive[0] = 5000.0f, g_arrive[2] = 5000.0f;
 }
 
+// v3.120.0 GHOST: the victims' ghosts and their Swords
+static void Ghosts(void)  // 2:6 Victim 01 (1), Victim 13 (2), a dog (3); 4:8 Victim 10; 5:8 Victim 04 (4); 3:9 Victim 12 (5)
+{
+    Fresh(), g_mon = g_wall = 0, g_arrive[0] = 5000.0f, g_arrive[2] = 5000.0f, memset(g_pins, 0, sizeof g_pins), memset(g_flag, 0xFF, sizeof g_flag);
+    NtKeptClear(), g_enmClock = 0.0f, g_heldMade = 0, g_pcpOn = 1, g_pcpPendOn = g_pcpPendTries = 0, g_noWriter = 0, memset(&g_enmSnap, 0, sizeof g_enmSnap);
+    L0(21), L1(En(2, 6, 1, 0, 11, 0, 500, 0)), L1(En(2, 6, 2, 0, 12, 1, 1000, 0)), L1(En(2, 6, 3, 0, 10, 0, 1500, 0)), L1(En(3, 9, 5, 0, 11, 1, 100, 0));
+    L1(En(4, 8, 6, 0, 11, 2, 500, 0)), L1(En(5, 8, 4, 0, 13, 1, 500, 0));
+    Pack(0), Reload();
+}
+static BYTE *PinOf(unsigned id) { int i; for (i = 0; i < 18; ++i) if (*(int *)(g_pins + 0x40 * i + 4) && *(unsigned *)(g_pins + 0x40 * i + 0x30) == id) return g_pins + 0x40 * i; return NULL; }
+static int Stab(int slot)  // the player: PlayerPinAdd 0x543430; 0 = all 18 are used (it lies there all the same)
+{
+    BYTE *const t = (BYTE *)E_(slot), *r = REC(t);
+    const NthThing *e = &g_l.t[0];
+    int i;
+    for (i = 0; i < g_l.n && !(e = &g_l.t[i], e->sort == NTH_ENEMY && e->world == g_stage && e->room == g_room && e->slot == slot); ++i) {}
+    memset(r, 0, 0x50), CLS(t) = 0x0B;
+    ((float *)r)[0] = e->x + 33.0f + ORIGIN, ((float *)r)[2] = e->z + 7.0f, ((float *)r)[5] = 0.6f, ((float *)r)[7] = 0.8f;
+    *(unsigned *)(r + 0x20) = GId(t), *(short *)(r + 0x24) = e->type, *(short *)(r + 0x26) = 0x0B, *(float *)(r + 0x3C) = 20.0f;
+    r[0x33] = e->look, r[0x34] = 2, r[0x35] = 0x1A, r[0x36] = (BYTE)g_stage, r[0x37] = (BYTE)g_room, r[0x40] = 1;
+    for (i = 0; i < 18; ++i)
+        if (!*(int *)(g_pins + 0x40 * i + 4)) {
+            BYTE *const p = g_pins + 0x40 * i;
+            *(int *)p = g_stage, *(int *)(p + 4) = g_room, *(unsigned *)(p + 0x30) = GId(t);
+            ((float *)p)[4] = e->x + 40.0f, ((float *)p)[5] = -3.0f, ((float *)p)[6] = e->z + 11.0f;
+            return 1;
+        }
+    return 0;
+}
+static void Pull(int slot) { BYTE *p = PinOf(NthEnemyId(g_room, slot)); if (p) memset(p, 0, 0x40); CLS((BYTE *)E_(slot)) = 1; }
+static void Walk(int w, int r)  // through a door: those that lie write their records
+{
+    int i, k = 0;
+    for (i = 0; i < 96; ++i)
+        if (g_task[i].used && !g_task[i].item && CLS(g_task[i].raw) == 0x0B && TYPE(g_task[i].raw) >= 11 && TYPE(g_task[i].raw) <= 13) {
+            for (; k < 63 && *(short *)(g_recs + 0x50 * k + 0x26); ++k) {}
+            memcpy(g_recs + 0x50 * k, REC(g_task[i].raw), 0x50);
+        }
+    g_heldMade = 0, Again(w, r);
+}
+static int Lies(int slot, int x, int anim)  // 1 = it lies there, as it was laid
+{
+    const BYTE *t = E_(slot);
+    return t && CLS(t) == 0x0B && ((float *)REC(t))[0] == x + ORIGIN && ((float *)REC(t))[1] == 0.0f && REC(t)[0x35] == anim && !GRecOf(NthEnemyId(g_room, slot));
+}
+static int Kept(void) { int i, n = 0; for (i = 0; i < NTH_PINS; ++i) n += g_ntKept[i].used; return n; }
+static void SaveLoad(int copies)  // a save here, a load: the store is the file's
+{
+    PcpSave s;
+    int miss, w = g_stage, r = g_room;
+    g_enmCopies = copies, PcpCapture(&s, &miss), CHECK(!miss, "a save: one could not be kept");
+    Leave(), NtKeptClear(), memset(g_recs, 0, sizeof g_recs), g_pcpPend = s, g_pcpPendOn = 1, g_heldMade = 0;
+    g_pcpPend.key.stage = w, Again(w, r);
+    CHECK(!g_pcpPendOn, "the file's are taken once");
+}
+static void TestGhosts(void)
+{
+    int k, i, n;
+    // each kind is made, stands, and never counts as killed
+    Ghosts(), Enter(2, 6);
+    CHECK(E_(1) && E_(2) && E_(3) && !g_heldMade && g_mk[0][1].a[0] == 11 && g_mk[1][1].a[0] == 12 && g_mk[1][4].a[0] == 0x100, "they stand there");
+    CHECK(Stab(1) && Stab(2), "two Swords"), NtTick(), CHECK(!Set(NTH_ENEMY, 2, 6, 1) && !Set(NTH_ENEMY, 2, 6, 2), "a ghost is never killed");
+    // the door, twice over; another room and another world in between
+    for (k = 0; k < 2; ++k) {
+        Walk(2, 7), CHECK(Kept() == 2 && !GRecOf(NthEnemyId(6, 1)), "kept: %d", Kept());
+        Walk(3, 9), CHECK(E_(5) && CLS(E_(5)) != 0x0B && Kept() == 2, "another world: one of its own stands, ours are kept");
+        g_enmClock += 5.0f, Walk(2, 6);
+        CHECK(g_heldMade == 2 && Lies(1, 533, 0x1A) && Lies(2, 1033, 0x1A) && REC(E_(1))[0x40] == 1 && ((float *)REC(E_(1)))[5] == 0.6f, "they lie as they lay");
+        CHECK(E_(3) && CLS(E_(3)) != 0x0B && !*NtWhy(NTH_ENEMY, 2, 6, 1) && !Kept(), "the dog; nothing is kept while they are here");
+    }
+    g_arrive[0] = 520.0f, g_arrive[2] = 0.0f, Walk(2, 6), CHECK(Lies(1, 533, 0x1A), "you arrive on top of it: it lies there");
+    // the second visit
+    g_half = 1, Walk(2, 6), CHECK(Lies(1, 533, 0x1A), "the second visit"), g_half = 0;
+    // pulled out
+    g_arrive[0] = 5000.0f, Pull(1), Walk(2, 7), CHECK(Kept() == 1, "its record goes with the Sword"), Walk(2, 6);
+    CHECK(E_(1) && CLS(E_(1)) != 0x0B && Lies(2, 1033, 0x1A), "pulled out: it stands; the other lies");
+    // the Sword went while you were away
+    CHECK(Stab(1), "again"), Walk(2, 7), memset(PinOf(NthEnemyId(6, 1)), 0, 0x40), Walk(2, 6), CHECK(E_(1) && CLS(E_(1)) != 0x0B, "no Sword: it stands");
+    // full table: the game takes the Sword and gives it no place (its own flaw)
+    Ghosts(), Enter(2, 6);
+    for (i = 0; i < 18; ++i) *(int *)(g_pins + 0x40 * i) = 7, *(int *)(g_pins + 0x40 * i + 4) = 3, *(unsigned *)(g_pins + 0x40 * i + 0x30) = 0x07030000u + i;
+    g_log[0] = 0, CHECK(!Stab(1), "no place"), Walk(2, 7), CHECK(!Kept() && strstr(g_log, "never got a place"), "not kept: %s", g_log);
+    Walk(2, 6), CHECK(E_(1) && CLS(E_(1)) != 0x0B, "it stands again");
+    // two worlds, both held; 18 of ours at once
+    Ghosts(), Enter(2, 6), Stab(1), Walk(3, 9), Stab(5), Walk(5, 8), Stab(4), Walk(2, 6);
+    CHECK(Lies(1, 533, 0x1A) && Kept() == 2, "world 2"), Walk(3, 9), CHECK(Lies(5, 133, 0x1A), "world 3"), Walk(5, 8), CHECK(Lies(4, 533, 0x1A) && Kept() == 2, "world 5");
+    Fresh(), memset(g_pins, 0, sizeof g_pins), NtKeptClear(), L0(3);
+    for (i = 0; i < 18; ++i) L1(En(2, 6 + i / 8, 1 + i % 8, 0, 11, i % 4, 500 * (i % 8), 0));
+    g_arrive[0] = -5000.0f, Pack(0), Reload();
+    for (k = 0; k < 3; ++k) for (Walk(2, 6 + k), i = 1; i <= 8; ++i) if (E_(i)) n = Stab(i), CHECK(n, "18 places"), Walk(2, 6 + k);
+    Walk(2, 30), CHECK(Kept() == 18, "18 kept: %d", Kept());
+    for (k = n = 0; k < 3; ++k) for (Walk(2, 6 + k), i = 1; i <= 8; ++i) n += E_(i) && Lies(i, 500 * (i - 1) + 33, 0x1A);
+    CHECK(n == 18, "18 lie: %d", n);
+    // no free record: not made, nothing lost, and the next time it is
+    Ghosts(), Enter(2, 6), Stab(1), Walk(2, 7);
+    for (i = 0; i < 64; ++i) *(short *)(g_recs + 0x50 * i + 0x26) = 1, *(unsigned *)(g_recs + 0x50 * i + 0x20) = 0x02050000u + i;
+    Again(2, 6), CHECK(Why(NTH_ENEMY, 1, "records are full") && Kept() == 1 && PinOf(NthEnemyId(6, 1)) && E_(3), "no record is free: %s", NtWhy(NTH_ENEMY, 2, 6, 1));
+    for (i = 0; i < 64; ++i) CHECK(*(unsigned *)(g_recs + 0x50 * i + 0x20) == 0x02050000u + i, "the game's records are as they were");
+    memset(g_recs, 0, sizeof g_recs), Walk(2, 6), CHECK(Lies(1, 533, 0x1A), "then it lies again");
+    // no record was kept: at the Sword, on the floor
+    Ghosts(), Enter(2, 6), Stab(1), Stab(2), Walk(2, 7), NtKeptClear(), Walk(2, 6);
+    CHECK(Lies(1, 540, 0x19) && Lies(2, 1040, 0x20) && ((float *)REC(E_(1)))[2] == 11.0f && fabsf(((float *)REC(E_(1)))[5] - 0.70710678f) < 1e-5f && REC(E_(2))[0x34] == 2, "at the Sword, turned as in the list");
+    Ghosts(), Enter(5, 8), Stab(4), Walk(5, 9), NtKeptClear(), Walk(5, 8), CHECK(Lies(4, 540, 0x17) && REC(E_(4))[0x34] == 5, "Victim 04 at its Sword");
+    Ghosts(), Enter(2, 6), Stab(1), Walk(2, 7), ((float *)PinOf(NthEnemyId(6, 1)))[4] = 60000.0f, NtKeptClear(), Walk(2, 6);
+    CHECK(Why(NTH_ENEMY, 1, "no floor under its Sword"), "no floor: %s", NtWhy(NTH_ENEMY, 2, 6, 1));
+    // another kind in its slot since
+    Ghosts(), Enter(2, 6), Stab(1), Walk(2, 7), g_l.t[0].look = 3, Pack(0), Reload(), Walk(2, 6);
+    CHECK(Lies(1, 540, 0x19) && REC(E_(1))[0x33] == 3, "another ghost: at the Sword too");
+    g_l.t[0].type = 10, g_l.t[0].look = 0, Pack(0), Reload(), Walk(2, 6), CHECK(E_(1) && CLS(E_(1)) != 0x0B, "a dog does not lie under a Sword");
+    // a save and a load, Enemy Copies on and off, in this room and with one in another room of this world
+    for (k = 0; k < 2; ++k) {
+        Ghosts(), Enter(2, 6), Stab(1), SaveLoad(k), CHECK(Lies(1, 533, 0x1A), "a load, Enemy Copies %d", k);
+        Walk(2, 7), SaveLoad(k), CHECK(Kept() == 1, "a load in another room"), Walk(2, 6), CHECK(Lies(1, 533, 0x1A), "and it lies there");
+        CHECK(!g_enmSnapAny, "Enemy Copies' store has none of ours");
+    }
+    {   // a copy's own beside it goes the old way
+        PcpSave s;
+        int miss;
+        Ghosts(), Enter(2, 6), Stab(1), PcpCapture(&s, &miss), CHECK(s.n == 1 && !miss, "one");
+        s.r[1] = s.r[0], *(unsigned *)(s.r[1].rec + 0x20) = 0x1E000011u, s.r[1].key = EnmCopyKey(2, 0, 0x1E000011u), s.n = 2, s.key.stage = 2;
+        CHECK(!NthIsOurId(0x1E000011u) && PcpRecOk(&s.r[1]), "a copy's id");
+        Leave(), NtKeptClear(), g_pcpPend = s, g_pcpPendOn = 1, Again(2, 6);
+        CHECK(Lies(1, 533, 0x1A) && g_enmSnapAny && g_pcpLoadRecs == 1 && EnmSnapFind(&g_enmSnap, s.r[1].key), "each its own way"), g_enmSnapAny = 0;
+        Ghosts(), g_enmCopies = 0, Leave(), g_pcpPend = s, g_pcpPendOn = 1, Again(2, 6), CHECK(!g_enmSnapAny && strstr(g_log, "Enemy Copies is off"), "copies off: the copy's stays out, as before");
+        Ghosts(), Enter(2, 6), Stab(1), g_noWriter = 1, PcpCapture(&s, &miss), CHECK(!s.n && miss == 1, "the game's writer finds no place");
+    }
+    // the story
+    Ghosts(), memset(g_flag, 0, sizeof g_flag), Enter(4, 8), CHECK(Why(NTH_ENEMY, 6, "Water Prison") && !g_ensures, "world 4 before its own ghosts: no files either: %d", g_ensures);
+    g_flag[0x2D3 >> 3] = 1 << (0x2D3 & 7), Again(4, 8), CHECK(E_(6) != NULL, "and after");
+    Again(5, 8), CHECK(Why(NTH_ENEMY, 4, "Victim 04 has not appeared"), "Victim 04 before his own");
+    g_flag[0x23B >> 3] = 1 << (0x23B & 7), Again(5, 8), CHECK(E_(4) != NULL, "and after"), Again(2, 6), CHECK(E_(1) && E_(2), "the others never wait");
+    CHECK(NtSwordAt(6, 1) == 0, "no Sword"), Stab(1), CHECK(NtSwordAt(6, 1) && !NtSwordAt(6, 2) && !NtSwordAt(7, 1), "a Sword's slot");
+    // the game does not make it: its records are left as they were
+    Ghosts(), Enter(2, 6), Stab(1), Walk(2, 7), g_refuse = 1, Walk(2, 6), CHECK(Why(NTH_ENEMY, 1, "did not make it") && !GRecOf(NthEnemyId(6, 1)) && Kept() == 1, "refused"), g_refuse = 0;
+    Walk(2, 6), CHECK(Lies(1, 533, 0x1A), "the next time it does");
+    // faults at every step: none of our records stays in the game's table
+    for (k = 1, n = 0; k < 400; ++k) {
+        Ghosts(), Enter(2, 6), Stab(1), Stab(2), Walk(2, 7);
+        memcpy(g_recs, &g_ntKept[0].rec, 0), g_stage = 2, Leave();
+        g_faultStep = 0, g_step = 0;
+        {
+            const int w = 2, r = 6;
+            g_room = -1, Leave(), g_res = 1u << 2, g_stage = w, g_room = r, g_cmdN = 0, g_trace[0] = 0, g_makes = 0, memset(g_desc, 5, sizeof g_desc), g_ttype = 1234, g_ttWas = 1234, memcpy(g_descWas, g_desc, 0x94);
+            g_faultStep = k, g_step = 0, EnmWrap(r), g_faultStep = 0;
+            if (g_step < k) break;
+        }
+        n += g_ntOff, CHECK(!GRecOf(NthEnemyId(6, 1)) && !GRecOf(NthEnemyId(6, 2)) && g_ttype == 1234, "step %d: what is ours is out of the game's table", k);
+    }
+    CHECK(n > 20 && k < 400, "faults: %d of %d", n, k);
+    Ghosts(), memset(g_pins, 0, sizeof g_pins);
+}
+
 int main(void)
 {
-    TestOrder(), TestKinds(), TestBits(), TestFile(), TestReasons(), TestRooms(), TestTrial(), TestOthers(), TestFaults();
+    setvbuf(stdout, NULL, _IONBF, 0);
+    TestOrder(), TestKinds(), TestBits(), TestFile(), TestReasons(), TestRooms(), TestTrial(), TestOthers(), TestFaults(), TestGhosts();
     printf("newthings_host_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;
 }

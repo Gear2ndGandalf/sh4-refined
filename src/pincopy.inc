@@ -78,7 +78,7 @@ static int PcpWorldChangeKeep(void)
 static void PcpRestoreAtLoad(int room)
 {
     const int stage = ENM_STAGE;
-    int i, put = 0, bad = 0;
+    int i, k, put = 0, bad = 0, ours = 0;
     PcpTriedReset(&g_pcpTried);
     if (!g_pcpPendOn) return;
     if (g_pcpPend.key.stage != stage) {
@@ -90,6 +90,16 @@ static void PcpRestoreAtLoad(int room)
         return;
     }
     g_pcpPendOn = 0;
+    for (i = k = 0; i < g_pcpPend.n; ++i) {  // v3.120.0 GHOST: a pack's new ghosts are newthings.inc's, also with Enemy Copies off; the store never sees them
+        const PcpRec *const r = &g_pcpPend.r[i];
+        if (NthIsOurId(PcpRecId(r->rec))) NtKeptBack(r->rec), ++ours;
+        else if (k++ != i) g_pcpPend.r[k - 1] = *r;
+    }
+    if (ours) {
+        g_pcpPend.n = k;
+        Log("enemies: pinned copies: room %d:%d after a load: %d of this save's pinned ghosts are a pack's new ones (newthings.inc makes them)", stage, room, ours);
+        if (!k) return;
+    }
     if (!g_pcpOn || !EnmCopiesLive()) {
         Log("enemies: pinned copies: %s: this save's %d pinned cop%s %s not put back", !g_pcpOn ? "PinnedCopiesStay=0" :
             "Enemy Copies is off", g_pcpPend.n, g_pcpPend.n == 1 ? "y" : "ies", g_pcpPend.n == 1 ? "is" : "are");
@@ -348,10 +358,11 @@ static void PcpCapture(PcpSave *s, int *miss)
 {
     const int stage = ENM_STAGE, room = ENM_ROOM, half = ENM_HALF() ? 1 : 0;
     const BYTE *p = ENM_PINS;
+    const int copies = EnmCopiesLive();
     int i;
     memset(s, 0, sizeof *s);
     *miss = 0;
-    if (!g_pcpOn || !EnmCopiesLive() || stage < 2 || stage > 8) return;
+    if (!g_pcpOn || stage < 2 || stage > 8) return;
     for (i = 0; i < PCP_PINS_N; ++i, p += PCP_PIN_SIZE) {
         const unsigned cid = *(const unsigned *)(p + 0x30);
         const int pst = *(const int *)p, proom = *(const int *)(p + 4);
@@ -360,12 +371,17 @@ static void PcpCapture(PcpSave *s, int *miss)
         PcpRec *o = &s->r[s->n];
         const EnmSnap *e;
         if (pst != stage || proom <= 0 || proom >= ENM_COPY_ROOMS || !EnmIsCopyId(cid) || s->n >= PCP_MAX) continue;
+        if (!copies && !NthIsOurId(cid)) continue;  // v3.120.0 GHOST: a pack's new ghosts have nothing to do with Enemy Copies
         o->key = key, o->room = proom;
         t = proom == room ? ENM_FIND(cid) : NULL;
         w = t ? EnmWork(t) : NULL;
         if (w && *(const int *)(w + 0x3C) == 0x0B && EnmGhostType(*(const int *)(w + 0x20))) {
             if (PcpLiveRecord(t, cid, *(const int *)(w + 0x20), o->rec) && PcpRecOk(o)) ++s->n;
             else ++*miss;
+            continue;
+        }
+        if (NthIsOurId(cid)) {  // v3.120.0 GHOST: in another room, or it was not made here now
+            if (!t && NtKeptRec(cid, stage, o->rec) && PcpRecOk(o)) ++s->n;
             continue;
         }
         if (t) continue;  // (in this room and not pinned now: its Sword was pulled, the pin goes with the game's own rule)

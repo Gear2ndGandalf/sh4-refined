@@ -139,7 +139,7 @@ static int MrCount(int o)
     case MO_NOISE: return kFxCount[FX_NOISE];
     case MO_DOF: return DOF_ROW_N;
     case MO_SHEDGE: return SH_EDGE_N;
-    case MO_SHDARK: return SH_DARK_N;
+    case MO_SHDARK: return ShDarkCount();  // v3.120.0 DEEP: 125 and 150 % only when nobody else scales the shadows
     case MO_FOV: return FOV_N;
     case MO_FOVFP: return FOVFP_N;
     case MO_FPS: return FPS_SHOWN;
@@ -446,7 +446,7 @@ static float MrGet(int o)
     case MO_NOISE: return (float)g_fx[FX_NOISE];
     case MO_DOF: return (float)g_dofPlay;
     case MO_SHEDGE: return (float)g_shEdge;
-    case MO_SHDARK: return (float)ShDarkIndex((int)g_shDark);
+    case MO_SHDARK: return (float)ShDarkGet();
     case MO_FOV: return (float)FovGet();
     case MO_FOVFP: return (float)FovFpGet();
     case MO_MOUSE: return g_cmOn ? 1.0f : 0.0f;

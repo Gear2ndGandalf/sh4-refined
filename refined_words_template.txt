@@ -3949,6 +3949,24 @@ TEXT_GAME_EACH_ROOM_S_OWN_CAMERAS_SETTINGS_PAUSE_SUBM =
 TEXT_SHOULDER_OVER_YOUR_SHOULDER_YOU_STEER_IT_SETTING_2 = 
 # Sound / Room Reverb / Strong (line, best up to 52): Strong: the same echo, louder and longer.
 SOUND_ROOM_REVERB_VD_STRONG = 
+# Editor in the game (notice, best up to 52): This one cannot be a ghost: add a new enemy for it
+TEXT_THIS_ONE_CANNOT_BE_A_GHOST_ADD_A_NEW_ENEMY_FOR_I = 
+# Editor in the game (value, best up to 22): This ghost never dies:
+TEXT_THIS_GHOST_NEVER_DIES = 
+# Editor in the game (notice, best up to 52): a Sword of Obedience holds it down
+TEXT_A_SWORD_OF_OBEDIENCE_HOLDS_IT_DOWN = 
+# Editor in the game (value, best up to 13): Victim 01
+TEXT_VICTIM_01 = 
+# Editor in the game (value, best up to 13): Victim 12
+TEXT_VICTIM_12 = 
+# Editor in the game (value, best up to 13): Victim 10
+TEXT_VICTIM_10 = 
+# Editor in the game (value, best up to 13): Victim 14
+TEXT_VICTIM_14 = 
+# Editor in the game (value, best up to 13): Victim 13
+TEXT_VICTIM_13 = 
+# Editor in the game (value, best up to 13): Victim 04
+TEXT_VICTIM_04 = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

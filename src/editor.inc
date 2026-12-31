@@ -369,7 +369,7 @@ static EdpRow *EdeRowAdd(int id, int text, int on)
 static int EdeBit(void *ctx, int sort, int world, int room, int slot)  // a slot no new thing may take: killed or taken in this save already (v3.117.0 PACKS: another mod's are never there together with the list's: they take no slot)
 {
     (void)ctx;
-    return NtBitNow(g_edeId, sort, world, room, slot);
+    return NtBitNow(g_edeId, sort, world, room, slot) || (sort == NTH_ENEMY && NtSwordAt(room, slot));  // v3.120.0 GHOST: nor one whose number a Sword in the floor has: the new one would lie there
 }
 static void EdeMarkNew(int i, int pack)
 {
@@ -1216,11 +1216,13 @@ static void EdeRowDo(const EdeOut *o, unsigned now, EdeOut *more)
     case EDE_R_LEAVE: EdeAskLeave(&g_edeSt, more); return;
     }
     if (g_edeSt.sel < 0) return;
-    g_edpWall = EdeWallNear, g_edpNoWall = 0;  // v3.115.0 X3
+    g_edpWall = EdeWallNear, g_edpNoWall = g_edpNoGhost = 0;  // v3.115.0 X3
     e = EdpStep(&g_edeChanges, EdeRd, NULL, EDE_WHERE, &g_edeThing[g_edeSt.sel], g_edeSt.page, r.id, o->dir, o->big);  // (Enter = 0: a number goes back to 100 %)
     if (e == EDC_OK) MhSound(r.kind == EDP_DO ? 0x9C48 : 0x9C40, now, 1), EdeDone();
     else MfSay(EdcWhyOf(e)), MhSound(0x9C44, now, 1);
-    if (g_edpNoWall) g_edpNoWall = 0, MfSay(kEdeText[EDE_T_NOWALL]);  // (that kind was passed over)
+    if (g_edpNoWall) MfSay(kEdeText[EDE_T_NOWALL]);  // (that kind was passed over)
+    else if (g_edpNoGhost) MfSay(EdcWhyOf(EDC_OF_EDN(EDN_TWIN)));  // v3.120.0 GHOST
+    g_edpNoWall = g_edpNoGhost = 0;
 }
 static int EdeFrame(int front)
 {

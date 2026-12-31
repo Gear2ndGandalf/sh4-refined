@@ -997,6 +997,8 @@
 #define OLW_SHADOWS_DARKNESS_V_70                    "70 %"  /* Effects > Shadows / Darkness */
 #define OLW_SHADOWS_DARKNESS_V_85                    "85 %"  /* Effects > Shadows / Darkness */
 #define OLW_SHADOWS_DARKNESS_V_100                   "100 %"  /* Effects > Shadows / Darkness */
+#define OLW_SHADOWS_DARKNESS_V_125                   "125 %"  /* Effects > Shadows / Darkness */
+#define OLW_SHADOWS_DARKNESS_V_150                   "150 %"  /* Effects > Shadows / Darkness */
 #define OLW_GAMEPLAY_PLAYER_L                        "Player"  /* Gameplay / Player */
 #define OLW_GAMEPLAY_PLAYER_D                        "Speed, healing, escapes and No Clip."  /* Gameplay / Player */
 #define OLW_GAMEPLAY_COMBAT_L                        "Combat"  /* Gameplay / Combat */
@@ -2876,6 +2878,8 @@
     X('V', OLW_SHADOWS_DARKNESS_V_70, "OLW_SHADOWS_DARKNESS_V_70") \
     X('V', OLW_SHADOWS_DARKNESS_V_85, "OLW_SHADOWS_DARKNESS_V_85") \
     X('V', OLW_SHADOWS_DARKNESS_V_100, "OLW_SHADOWS_DARKNESS_V_100") \
+    X('V', OLW_SHADOWS_DARKNESS_V_125, "OLW_SHADOWS_DARKNESS_V_125") \
+    X('V', OLW_SHADOWS_DARKNESS_V_150, "OLW_SHADOWS_DARKNESS_V_150") \
     X('L', OLW_GAMEPLAY_PLAYER_L, "OLW_GAMEPLAY_PLAYER_L") \
     X('D', OLW_GAMEPLAY_PLAYER_D, "OLW_GAMEPLAY_PLAYER_D") \
     X('L', OLW_GAMEPLAY_COMBAT_L, "OLW_GAMEPLAY_COMBAT_L") \

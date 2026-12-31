@@ -48,6 +48,12 @@ static const NthKind kNthKinds[] = {
     { 9, 0, "Tremer" },
     { 10, 0, "Sniffer Dog" },
     { 10, 1, "Tough Sniffer Dog" },
+    { 11, 0, "Victim 01" },      // v3.120.0 GHOST: the victims' ghosts: they never die, a Sword of Obedience holds them
+    { 11, 1, "Victim 12" },
+    { 11, 2, "Victim 10" },
+    { 11, 3, "Victim 14" },
+    { 12, 1, "Victim 13" },
+    { 13, 1, "Victim 04" },
 };
 #define NTH_KINDS ((int)(sizeof kNthKinds / sizeof *kNthKinds))
 typedef struct { unsigned char item; const char *name; } NthItemName_;
@@ -70,6 +76,7 @@ static int NthKindFind(int type, int look)  // the index in kNthKinds, -1 = no s
         if (kNthKinds[i].type == type && kNthKinds[i].look == look) return i;
     return -1;
 }
+static int NthGhostKind(int type) { return type >= 11 && type <= 15; }  // v3.120.0 GHOST: the game's own list (0x5430E0): whom a Sword of Obedience can hold
 static int NthItemOk(int item) { return item >= 0 && PlcItemOk((unsigned)item); }
 static const char *NthItemText(int item)  // NULL = no such item
 {
@@ -98,10 +105,11 @@ static int NthEnemyRoomOk(int world, int room, int visit)
 // v3.115.0 X3: some kinds not in every room. A Wheelchair rolls along a way that the game has for a few rooms only and crashes without one
 // (0x4C99C0; the Subway's rooms 0 and 1 have one too, and take no new enemies); the game makes no Tremer in 2:3 while you stand in its one half;
 // a Wall Man's stain in 8:10 is no stain but a piece of skin: the game asks for that picture and never draws it, its own there have none (seen live)
+// v3.120.0 GHOST: nor a ghost of type 12 in 2:3 while you stand in that half (PickgirlCreate 0x4B58C0, before it looks which of the two she is)
 static int NthKindRoomOk(int type, int world, int room)
 {
     if (type == 6) return (world == 5 && room == 17) || (world == 7 && room == 32);
-    return !(type == 9 && world == 2 && room == 3) && !(type == 5 && world == 8 && room == 10);
+    return !((type == 9 || type == 12) && world == 2 && room == 3) && !(type == 5 && world == 8 && room == 10);
 }
 
 // ---------------------------------------------------------------- v3.115.0 X3: a Wall Man's place
@@ -168,7 +176,7 @@ static int NthWallNear(NthRay ray, void *ctx, const float *foot, float reach, fl
 // ---------------------------------------------------------------- refusals
 enum { NTH_OK, NTH_BIG, NTH_ZERO, NTH_LINES, NTH_CUT, NTH_CR, NTH_HEAD, NTH_ID, NTH_BLANK, NTH_WORD, NTH_FORM, NTH_NUMBER, NTH_WORLD,
        NTH_VISIT, NTH_SLOT, NTH_ROOM, NTH_KIND, NTH_ITEMNO, NTH_PLACE, NTH_TURN, NTH_CLOSED, NTH_TWICE, NTH_ORDER, NTH_MANY,
-       NTH_ENDLINE, NTH_COUNT, NTH_SUM, NTH_BEHIND, NTH_SORT, NTH_SPACE, NTH_NEWER, NTH_KINDROOM, NTH_N };
+       NTH_ENDLINE, NTH_COUNT, NTH_SUM, NTH_BEHIND, NTH_SORT, NTH_SPACE, NTH_NEWER, NTH_KINDROOM, NTH_TWIN, NTH_N };
 static const char *const kNthWhy[NTH_N] = {
     "", "the file is over 64 KB", "there is a zero byte in it", "it has over 512 lines", "the file is cut short",
     "the line ends must be line feeds only", "it does not begin with \"sh4things 1\"", "the second line must be \"id\" and 8 hex digits, not 0",
@@ -180,7 +188,8 @@ static const char *const kNthWhy[NTH_N] = {
     "the end line cannot be read", "the end line names another number of lines",
     "the end line's sum does not fit: the file was changed or is damaged", "there is something behind the end line",
     "this is neither an enemy nor an item", "the text does not fit",
-    "it was made by a newer version of SH4 Refined", "this kind of enemy cannot be in this room" };
+    "it was made by a newer version of SH4 Refined", "this kind of enemy cannot be in this room",
+    "a ghost of another world has the same room number and slot" };  // v3.120.0 GHOST
 typedef struct { int why, line; } NthResult;  // why NTH_*; line: of the file (0 = the whole file), NthWrite: the thing's number
 static int NthNo(NthResult *r, int why, int line) { r->why = why, r->line = line; return 0; }
 
@@ -217,6 +226,18 @@ static int NthCompare(const NthThing *a, const NthThing *b)  // the order of the
     if (a->slot != b->slot) return a->slot < b->slot ? -1 : 1;
     return 0;
 }
+
+// v3.120.0 GHOST: a new enemy's id holds room and slot, not the world, and the game takes the FIRST Sword with an id out of its table, whatever world it is of
+// (PlayerPinRemove 0x543200): two ghosts with one id, and the wrong one would get up. So no two of a list have the same room number and slot in two worlds.
+// The place in t[0 .. n) of a ghost of another world with this room number and slot, -1 = none
+static int NthGhostTwin(const NthThing *t, int n, int world, int room, int slot)
+{
+    int i;
+    for (i = 0; i < n; ++i)
+        if (t[i].sort == NTH_ENEMY && NthGhostKind(t[i].type) && t[i].world != world && t[i].room == room && t[i].slot == slot) return i;
+    return -1;
+}
+static int NthIsGhost(const NthThing *t) { return t->sort == NTH_ENEMY && NthGhostKind(t->type); }
 
 // ---------------------------------------------------------------- the reader
 static int NthHex(const unsigned char *p, int n, unsigned long long *v)  // exactly n hex digits
@@ -322,6 +343,7 @@ static int NthReadInto(const unsigned char *b, unsigned len, NthList *out, NthRe
                 if (!c) return NthNo(r, NTH_TWICE, line);
                 if (c > 0) return NthNo(r, NTH_ORDER, line);
             }
+            if (NthIsGhost(&t) && NthGhostTwin(out->t, out->n, t.world, t.room, t.slot) >= 0) return NthNo(r, NTH_TWIN, line);  // v3.120.0 GHOST
             if (out->n >= NTH_MAX) return NthNo(r, NTH_MANY, line);
             out->t[out->n++] = t;
         }
@@ -364,6 +386,7 @@ static unsigned NthWrite(const NthList *l, unsigned char *out, unsigned cap, Nth
         NthValues(&l->t[i], v);
         why = NthJudge(l->t[i].sort, v);
         if (why) return (unsigned)NthNo(r, why, i + 1);
+        if (NthIsGhost(&l->t[i]) && NthGhostTwin(l->t, i, v[0], v[1], v[2]) >= 0) return (unsigned)NthNo(r, NTH_TWIN, i + 1);  // v3.120.0 GHOST
         for (k = i; k > 0; --k) {  // insert in order
             c = NthCompare(&l->t[order[k - 1]], &l->t[i]);
             if (c <= 0) break;
@@ -420,6 +443,70 @@ static int NthIsOurId(unsigned id)
 {
     int room, slot;
     return NthIdParts(id, &room, &slot);
+}
+
+// ---------------------------------------------------------------- v3.120.0 GHOST: a ghost that a Sword holds
+// The game's table of Swords 0x10A4A60 (gPlayerPins, in every save): 18 x 0x40: +0 world, +4 room (0 = free), +0x10 place in the room (floats), +0x30 the
+// ghost's id. As long as ours stands there, our ghost lies there. How it lay is in the record that the game writes of it when the room is left (0x50 bytes:
+// +0 place in the world, +0x10 turn as a quaternion, +0x20 id, +0x24 type, +0x26 state, +0x28 health, +0x33 look, +0x34 its body's way, +0x35 the animation,
+// +0x36 world, +0x37 room, +0x3C seconds until it gets up): Refined keeps that one, for the game's own table of records never holds one of ours.
+#define NTH_PINS 18
+#define NTH_PIN_SIZE 0x40u
+#define NTH_REC 0x50
+#define NTH_PINNED 0x0B  // a ghost's state under its Sword
+static int NthPinAt(const unsigned char *pins, unsigned id, int world, int room)  // the Sword that holds it there, -1 = none
+{
+    int i, p[2];
+    unsigned who;
+    for (i = 0; i < NTH_PINS; ++i) {
+        memcpy(p, pins + NTH_PIN_SIZE * (unsigned)i, 8), memcpy(&who, pins + NTH_PIN_SIZE * (unsigned)i + 0x30, 4);
+        if (p[1] && who == id && p[0] == world && p[1] == room) return i;
+    }
+    return -1;
+}
+typedef struct { int used; float clock; unsigned char rec[NTH_REC]; } NthKept;  // clock: when it was kept
+static unsigned NthRecId(const unsigned char *r) { unsigned v; memcpy(&v, r + 0x20, 4); return v; }
+static int NthRecShort(const unsigned char *r, int at) { short v; memcpy(&v, r + at, 2); return v; }
+static int NthRecGood(const unsigned char *r)  // the record of one of ours under its Sword, in the room its id names
+{
+    float f[8];
+    int room, slot, i;
+    memcpy(f, r, sizeof f);
+    for (i = 0; i < 8; ++i)
+        if (!(fabsf(f[i]) < 1.0e7f)) return 0;
+    return NthIdParts(NthRecId(r), &room, &slot) && NthGhostKind(NthRecShort(r, 0x24)) && NthRecShort(r, 0x26) == NTH_PINNED &&
+           r[0x36] >= 2 && r[0x36] <= 8 && r[0x37] == room;
+}
+static int NthKeptFind(const NthKept *k, unsigned id, int world)
+{
+    int i;
+    for (i = 0; i < NTH_PINS; ++i)
+        if (k[i].used && NthRecId(k[i].rec) == id && k[i].rec[0x36] == world) return i;
+    return -1;
+}
+// a record of one of ours that the game has just written: what was kept of it goes; under a Sword (pins) it is kept anew. 1 = kept.
+// There is always a place: no more than 18 Swords stand, and one whose Sword is gone gives its place up
+static int NthKeptPut(NthKept *k, const unsigned char *pins, const unsigned char *r, float clock)
+{
+    int i = NthKeptFind(k, NthRecId(r), r[0x36]);
+    if (i >= 0) k[i].used = 0;
+    if (!NthRecGood(r) || NthPinAt(pins, NthRecId(r), r[0x36], r[0x37]) < 0) return 0;
+    for (i = 0; i < NTH_PINS && k[i].used && NthPinAt(pins, NthRecId(k[i].rec), k[i].rec[0x36], k[i].rec[0x37]) >= 0; ++i) {}
+    if (i == NTH_PINS) return 0;
+    k[i].used = 1, k[i].clock = clock, memcpy(k[i].rec, r, NTH_REC);
+    return 1;
+}
+// no record was kept (another world's after a load, another kind in this slot now): one as the game writes it, lying on its back at p (in the world, on the
+// floor), turned as the thing is. Way and animation as in the user's own records of pinned ghosts (save\SH4Refined_pins.dat: types 11 and 13; 12 of Cynthia,
+// whose Sword routine 0x4B4450 is Victim 13's too)
+static void NthLie(unsigned char *r, const NthThing *t, unsigned id, const float *p, float turn)
+{
+    const float f[8] = { p[0], p[1], p[2], 0.0f, 0.0f, sinf(turn * 0.5f), 0.0f, cosf(turn * 0.5f) };
+    const short type = t->type, state = NTH_PINNED;
+    memset(r, 0, NTH_REC);
+    memcpy(r, f, sizeof f), memcpy(r + 0x20, &id, 4), memcpy(r + 0x24, &type, 2), memcpy(r + 0x26, &state, 2);
+    r[0x33] = t->look, r[0x34] = type == 13 ? 5 : 2, r[0x35] = type == 13 ? 0x17 : type == 12 ? 0x20 : 0x19;
+    r[0x36] = t->world, r[0x37] = t->room;
 }
 
 // ---------------------------------------------------------------- the save bits

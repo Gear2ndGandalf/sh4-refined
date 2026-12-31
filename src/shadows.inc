@@ -158,21 +158,34 @@ static void ShTexts(void)
     }
 }
 // v3.42 SM342: Darkness (percent; the row shows the nearest of its four values)
-static float ShDarkNow(void) { return ShDarkD((int)g_shDark); }
+// v3.120.0 DEEP: does nobody else scale the frame's darkness? Playable Eileen up to v1.61.0 has her ShadowDarkness at 0x55FC56 (its place stays hers while
+// she is Off too). Asked each time: she may patch after this dll has started.
+static int ShDarkFree(void)
+{
+    static const BYTE kGame[5] = { 0xA1, 0x94, 0x7D, 0x6E, 0x00 };  // mov eax, [6E7D94]
+    return !memcmp((const void *)(ULONG_PTR)0x55FC56, kGame, sizeof kGame);
+}
+static int ShDarkPct(void)  // the Darkness in use
+{
+    const int p = (int)g_shDark;
+    return p > 100 ? ShDarkEff(p, ShDarkFree()) : p;
+}
+static int ShDarkCount(void) { return ShDarkRows(ShDarkFree()); }  // the row's values
+static float ShDarkNow(void) { return ShDarkD(ShDarkPct()); }
 static void ShDarkSet(int pct, int save)
 {
     char t[16];
-    pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+    pct = pct < 0 ? 0 : pct > SH_DARK_MAX ? SH_DARK_MAX : pct;
     InterlockedExchange(&g_shDark, pct);
     sprintf_s(t, sizeof t, "%d", pct);
     if (save && !g_iniFallback) WritePrivateProfileStringA("Shadows", "Darkness", t, g_iniPath);
     LogV("shadows: Darkness %d %% (of the game's inside darkness, after Playable Eileen's ShadowDarkness; Stock and Soft)", pct);
 }
-static int __cdecl ShDarkGet(void) { return ShDarkIndex((int)g_shDark); }
+static int __cdecl ShDarkGet(void) { return ShDarkIndex(ShDarkPct()); }
 static int __cdecl ShDarkIn(BYTE *cfg, int count)
 {
-    const int v = StepValue(ShDarkGet(), count);
-    (void)cfg;
+    const int v = StepValue(ShDarkGet(), ShDarkCount());  // v3.120.0 DEEP: (count: as the page was built; she may have patched since)
+    (void)cfg, (void)count;
     if (v >= 0 && v < SH_DARK_N) ShDarkSet(kShDarkPct[v], 1);
     return 0;
 }
@@ -249,7 +262,7 @@ static void ShBuildPage(const DWORD *stockRows)
     if (!g_shOn) return;
     ShTexts();
     FillRow(g_rowsShd, ShEdgeIn, ShEdgeGet, g_shIds, SH_EDGE_N, MSG_SHD0 + SHM_EDGE_L, ShEdgeDesc);
-    FillRow(g_rowsShd + 7, ShDarkIn, ShDarkGet, g_shDarkIds, SH_DARK_N, MSG_SHD0 + SHM_DARK_L, ShDarkDesc);  // v3.42 SM342
+    FillRow(g_rowsShd + 7, ShDarkIn, ShDarkGet, g_shDarkIds, ShDarkCount(), MSG_SHD0 + SHM_DARK_L, ShDarkDesc);  // v3.42 SM342
     memcpy(g_rowsShd + 14, stockRows + 6 * 7, 7 * 4);  // v3.42 SM342: Back is row 2 (was row 1)
     g_rowsShd[14 + 0] = (DWORD)(ULONG_PTR)ShBackIn;
     g_rowsShd[14 + 5] = MSG_SHD0 + SHM_BACK_L;
@@ -724,8 +737,14 @@ static int ShCompose(void *dev, const ShPlan *pl, void *low, DWORD tf, float w, 
     }
     return s->kind == SHS_COMP && SUCCEEDED(ShQuad4(dev, SH_COMP_X0, SH_COMP_X0, w, h, cx0, cx1, s->du, s->dv));
 }
+// v3.120.0 DEEP: the byte and the alpha operation (4: x 1, 5: x 2) that give the game's two copies the inside of this Darkness
+static unsigned ShStockByte(int tfAlpha, int pct, int *op)
+{
+    *op = 4;
+    return pct > 100 && tfAlpha > 0 ? LanCopies(tfAlpha, ShInside(tfAlpha, pct), op) : ShStockDarkByte(tfAlpha, ShDarkD(pct));
+}
 // the stock look (the game's two quads, its states) of a mask texture over [cx0, cx1) of the current target
-static void ShComposeStock(void *dev, void *mask, float w, float h, float cx0, float cx1, unsigned s8)  // v3.42 SM342: + s8 (the copies' alpha x s8 / 255)
+static void ShComposeStock(void *dev, void *mask, float w, float h, float cx0, float cx1, unsigned s8, int op)  // v3.120.0 DEEP: + op (ShStockByte)  // v3.42 SM342: + s8 (the copies' alpha x s8 / 255)
 {
     const DWORD c = (DWORD)(s8 > 255u ? 255u : s8) << 24 | 0xFFFFFFu;  // v3.42 SM342: DIFFUSE's alpha (the game's quads: 0xFFFFFFFF)
     FxBase(dev);
@@ -737,7 +756,7 @@ static void ShComposeStock(void *dev, void *mask, float w, float h, float cx0, f
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 4 /*MODULATE*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 3 /*COLORARG2*/, 2 /*TEXTURE*/);
-    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 4 /*MODULATE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, (DWORD)op);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 6 /*ALPHAARG2*/, 2 /*TEXTURE*/);
     ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, mask);
@@ -891,16 +910,19 @@ static void ShCapture(void *dev, void *mask, int w, int h, DWORD tf)
 }
 // v3.42 SM342: what the Darkness did to a composite, once per (edge, the frame's darkness alpha, Darkness): the proof
 // that the inside is the chosen share of the game's (and PE's) darkness
-static void ShDarkNote(int edge, DWORD tf, unsigned s8)
+static void ShDarkNote(int edge, DWORD tf, unsigned s8, int op)
 {
     static DWORD s_last = 0xFFFFFFFFu;
     static volatile LONG s_q;
-    const int a8 = ShTfAlpha(tf), pct = (int)g_shDark;
+    const int a8 = ShTfAlpha(tf), pct = ShDarkPct();
     const DWORD key = (DWORD)edge << 24 | (DWORD)a8 << 16 | (DWORD)pct;
     const float a = (float)a8 / 255.0f, full = ShStockAlpha(a);
     if (key == s_last || !LogQuota(&s_q, 60)) return;
     s_last = key;
-    if (edge == SH_SOFT)
+    if (pct > 100)  // v3.120.0 DEEP
+        LogV("shadows: Darkness %d %% on %s, stronger than the game's: darkness %08lX as if %02X: inside %.3f (the game's own %.3f)%s", pct, kShEdgeName[edge], tf,
+             ShDeepAlpha(a8, pct), ShInside(a8, pct), full, edge == SH_SOFT ? "" : op == 5 ? "; the two copies' alpha doubled" : "; the two copies' alpha");
+    else if (edge == SH_SOFT)
         LogV("shadows: Darkness %d %% on Soft: darkness %08lX, the composite's K %.3f x %.2f: inside %.3f of the game's %.3f", pct,
              tf, ShCompK(a), ShDarkD(pct), ShCompKDark(a, ShDarkD(pct)), full);
     else
@@ -1036,11 +1058,12 @@ static int ShStockDark(void *dev, DWORD type, UINT start, UINT count, HRESULT *h
 {
     DWORD tf = 0, op = 0, arg1 = 0;
     unsigned s8;
+    int by = 4;
     if (!ShCallOk(type, start, count)) return 0;
     if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 60 /*TEXTUREFACTOR*/, &tf)) || !ShTfAlpha(tf)) return 0;
     if (g_shLan.on) return ShStockLan(dev, type, start, count, tf, hr);  // v3.91 LANT
-    s8 = ShStockDarkByte(ShTfAlpha(tf), ShDarkNow());
-    if (s8 >= 255u) return 0;
+    s8 = ShStockByte(ShTfAlpha(tf), ShDarkPct(), &by);
+    if (s8 >= 255u && by == 4) return 0;
     if (FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, 4 /*ALPHAOP*/, &op)) ||
         FAILED(((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, 0, 5 /*ALPHAARG1*/, &arg1)) || op != 4 /*MODULATE*/ || arg1 != 0 /*DIFFUSE*/) {
         static volatile LONG s_q;
@@ -1051,10 +1074,12 @@ static int ShStockDark(void *dev, DWORD type, UINT start, UINT count, HRESULT *h
     }
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60 /*TEXTUREFACTOR*/, (DWORD)s8 << 24 | (tf & 0xFFFFFFu));
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 3 /*TFACTOR*/);
+    if (by != 4) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, (DWORD)by);  // v3.120.0 DEEP
     *hr = ((ShDP_t)VT(dev, SHV_DP))(dev, type, start, count);
+    if (by != 4) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, op);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, arg1);
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 60 /*TEXTUREFACTOR*/, tf);
-    ShDarkNote(SH_STOCK, tf, s8);
+    ShDarkNote(SH_STOCK, tf, s8, by);
     return 1;
 }
 static struct { int saved; FxSaved sv; void *rt, *ds; } g_shCtx;
@@ -1144,12 +1169,12 @@ static int ShDrawBody(void *dev, DWORD type, UINT start, UINT count, int edge, i
     g_shFigIn = 0;
     if (g_shCtx.rt && !ShTargetBack(dev, g_shCtx.rt, g_shCtx.ds, &g_shCtx.sv.vp)) ok = 0, fail = SHF_TARGET;
     {   // v3.42 SM342: at the Darkness (v3.43 SH343: one read of it; c1 read back at a new value and every SH_C1_EVERY-th)
-        const int pct = (int)g_shDark, due = !g_shLan.on && ShC1Due(ShC1Key(ShTfAlpha(tf), pct), g_shC1Key[1], ++g_shC1N);  // v3.91 LANT: not the row's own value then
+        const int pct = ShDarkPct(), due = !g_shLan.on && ShC1Due(ShC1Key(ShTfAlpha(tf), pct), g_shC1Key[1], ++g_shC1N);  // v3.91 LANT: not the row's own value then
         float got = -1.0f;
         if (ok && low && !g_shLan.on && ShC1Key(ShTfAlpha(tf), pct) != g_shC1Key[1]) ShPxCheck(dev, 1, tf, pct);  // v3.44 CS344: a new value
         if (ok && low && !ShCompose(dev, pl, low, tf, (float)w, (float)h, -1e9f, 1e9f, cwe, pct, due ? &got : NULL)) fail = SHF_DRAW;
         if (ok && low && !fail) {
-            if (!g_shLan.on) ShDarkNote(SH_SOFT, tf, 0);
+            if (!g_shLan.on) ShDarkNote(SH_SOFT, tf, 0, 4);
             if (due) ShC1Note(1, tf, pct, got);  // v3.43 SH343
         }
     }
@@ -1186,7 +1211,7 @@ static void ShLanAsk(void *dev)  // v3.91 LANT: before a composite
     g_shLan.on = g_shLan.spare = 0;
     __try {
         if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, 60 /*TEXTUREFACTOR*/, &tf)) || !ShTfAlpha(tf)) return;
-        LanShade(tf, ShStockAlpha((float)ShTfAlpha(tf) / 255.0f) * ShDarkNow(), ShDarkNow(), &g_shLan);
+        LanShade(tf, ShInside(ShTfAlpha(tf), ShDarkPct()), ShDarkNow(), &g_shLan);  // v3.120.0 DEEP: ShInside
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_shLan.on = 0;
     }
@@ -1214,7 +1239,7 @@ static HRESULT ShDrawHookB(void *dev, DWORD type, UINT start, UINT count)
     cap = g_shPrevOn && g_fxPrevHook && g_shMenu && *(volatile int *)0x12E3E2C == 1 && g_shCapFrame != g_fxFrame;
     if ((edge == SH_STOCK || g_shFailed) && !cap) {  // Stock: no work (v3.42 SM342: but the Darkness below 100 %)
         ShStockTick(dev, edge);  // v3.52 SH352: counted in the room line with its reason (was not counted)
-        if (g_shDark >= 100 && !g_shLan.on) return dp(dev, type, start, count);  // v3.91 LANT
+        if (ShDarkPct() == 100 && !g_shLan.on) return dp(dev, type, start, count);  // v3.91 LANT
         __try {
             if (ShStockDark(dev, type, start, count, &hr)) return hr;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1255,7 +1280,7 @@ static HRESULT ShDrawHookB(void *dev, DWORD type, UINT start, UINT count)
     BgPop();
     if (!drawn) {  // v3.42 SM342: the stock draw at the Darkness (Stock with the preview's capture, a soft fallback)
         int sd = 0;
-        if (g_shDark < 100 || g_shLan.on) {  // v3.91 LANT
+        if (ShDarkPct() != 100 || g_shLan.on) {  // v3.91 LANT
             __try {
                 sd = ShStockDark(dev, type, start, count, &hr);
             } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1304,7 +1329,7 @@ static void ShRibbonRoomLog(void)
 {
     if (g_shRibRoomKey != 0xFFFFFFFFu && g_shRibRoomN)
         LogV("shadows: room %lX:%02lX: %u Tremer wall shadow draw(s), %u at the Darkness (%d %%; alpha %02lX..%02lX asked)",
-             g_shRibRoomKey >> 16, g_shRibRoomKey & 0xFFFF, g_shRibRoomN, g_shRibRoomDark, (int)g_shDark, g_shRibA8Min, g_shRibA8Max);
+             g_shRibRoomKey >> 16, g_shRibRoomKey & 0xFFFF, g_shRibRoomN, g_shRibRoomDark, ShDarkPct(), g_shRibA8Min, g_shRibA8Max);
     g_shRibRoomKey = 0xFFFFFFFFu;
     g_shRibRoomN = g_shRibRoomDark = 0;
     g_shRibA8Min = 255u, g_shRibA8Max = 0u;
@@ -1312,7 +1337,7 @@ static void ShRibbonRoomLog(void)
 static DWORD __cdecl ShRibbonC(DWORD c)
 {
     __try {
-        const int pct = (int)g_shDark;
+        const int pct = ShDarkPct();
         const unsigned a8 = c >> 24;
         const DWORD key = ShRoomKeyNow();
         const int slot = a8 == 0x30;  // the once-per-Darkness line: the stock 0x30 (slot 1), and a fading one (slot 0, any alpha)
@@ -1322,7 +1347,7 @@ static DWORD __cdecl ShRibbonC(DWORD c)
         ++g_shRibRoomN;
         if (a8 < g_shRibA8Min) g_shRibA8Min = a8;
         if (a8 > g_shRibA8Max) g_shRibA8Max = a8;
-        if (pct < 100) {
+        if (pct != 100) {
             out = (DWORD)ShRibbonColour(c, pct);
             ++g_shRibRoomDark;
         }
@@ -1513,20 +1538,22 @@ static void ShPreviewDraw(void)
             if (FAILED(((GetSurf_t)VT(dev, SHV_GETDS))(dev, &ds))) ds = NULL;
             if (rt && (mode == SHP_SCENE ? g_shMaskRt.tex != NULL : ShCardMask(dev, w, h, tf, rt, ds, &sv.vp))) {
                 mask = g_shMaskRt.tex;
-                ShComposeStock(dev, mask, (float)w, (float)h, -1e9f, split, 255u);  // Stock: left of the line (v3.42 SM342: the game's own, 100 %)
+                ShComposeStock(dev, mask, (float)w, (float)h, -1e9f, split, 255u, 4);  // Stock: left of the line (v3.42 SM342: the game's own, 100 %)
                 if (edge != SH_STOCK && !g_shFailed && (pl = ShPlanFor(edge, w, h)) != NULL && ShShaders(dev) && ShChainReady(dev, pl)) {
                     int fail = SHF_NONE;
                     void *low = ShRunChain(dev, mask, pl, (float)ShTfAlpha(tf) / 255.0f, ds, &fail);
                     if (!ShTargetBack(dev, rt, ds, &sv.vp)) ok = 0;
                     else if (low) {  // v3.42 SM342: at the Darkness (v3.43 SH343: c1 read back at a new value, logged)
-                        const int pct = (int)g_shDark, due = ShC1Key(ShTfAlpha(tf), pct) != g_shC1Key[0];
+                        const int pct = ShDarkPct(), due = ShC1Key(ShTfAlpha(tf), pct) != g_shC1Key[0];
                         float got = -1.0f;
                         if (due) ShPxCheck(dev, 0, tf, pct);  // v3.44 CS344: a new value (puts the back buffer back)
                         ok = ShCompose(dev, pl, low, tf, (float)w, (float)h, split, 1e9f, 7, pct, due ? &got : NULL);
                         if (ok && due) ShC1Note(0, tf, pct, got);
                     } else ok = 0;
                 } else {
-                    ShComposeStock(dev, mask, (float)w, (float)h, split, 1e9f, ShStockDarkByte(ShTfAlpha(tf), ShDarkNow()));  // Stock chosen (or soft shadows off): both halves stock (v3.42 SM342: the right one at the Darkness)
+                    int by;
+                    const unsigned s8 = ShStockByte(ShTfAlpha(tf), ShDarkPct(), &by);
+                    ShComposeStock(dev, mask, (float)w, (float)h, split, 1e9f, s8, by);  // Stock chosen (or soft shadows off): both halves stock (v3.42 SM342: the right one at the Darkness)
                 }
                 ShSplitLine(dev, split, (float)h);
             }
@@ -1684,10 +1711,11 @@ static void ShadowsInstall(void)
     {   // v3.42 SM342: [Shadows] Darkness (percent; a value of the ini kept as it is, the row shows the nearest)
         int pct;
         IniStr("Shadows", "Darkness", buf, sizeof buf);
-        if (!ShParseDark(buf, &pct)) Log("shadows: [Shadows] Darkness=%s is not a percentage 0..100: %d", buf, SH_DARK_DEF);
+        if (!ShParseDark(buf, &pct)) Log("shadows: [Shadows] Darkness=%s is not a percentage 0..%d: %d", buf, SH_DARK_MAX, SH_DARK_DEF);
         g_shDark = pct;
         Log("shadows: Darkness %d %% (of the game's inside darkness, after Playable Eileen's ShadowDarkness; Stock and Soft%s)", pct,
             pct != kShDarkPct[ShDarkIndex(pct)] ? "; not one of the row's values: the row shows the nearest" : "");
+        if (pct > 100) Log("shadows: Darkness above 100 %%: the frame's darkness counts that much more; as 100 %% while Playable Eileen (up to v1.61.0) has a ShadowDarkness of her own");
     }
     GetPrivateProfileStringA("Shadows", "SoftPx", "", buf, sizeof buf, g_iniPath);
     if (buf[0]) g_shSoftPx = ShClampPx((float)atof(buf), SH_SOFT_PX720);
@@ -1727,4 +1755,38 @@ static void ShadowsInstall(void)
         "items, Room 302) are not drawn as shadows (left as painted); where the game's darkness is 0 (stage 4 room 0x1F, "
         "cut-scene 0x43) no real-time shadow shows, with any edge: nothing to soften there",  // v3.52 SH352
         g_shRibOn ? "the Darkness (hook 0045F4CA; their edge is their texture's)" : "the game's own (no hook)");  // v3.49 SH349
+}
+
+// ================================================================ v3.120.0 GUNSH: the submachine gun's shadow
+// The game's table of the companion's weapon shadows (0x613D1C, seven files) names the gun's TEXTURE in its last place (0x613D34: eil_arms.bin #2) where its
+// shadow model #12 belongs: the shadow code finds no model there and the gun casts none. The right number goes in once, on the first game tick, when
+// the place is the game's and Playable Eileen does not see to it (up to v1.61.0 she does, together with 0x55FC56). The table is read when a weapon is made.
+#define SH_GUN_VA 0x613D34
+static int g_shGun;  // 0 not asked yet, 1 ours is in, -1 not
+static int ShGunFileOk(void)  // eil_arms.bin: #12 is a shadow model with as many parts as the gun #7
+{
+    char path[MAX_PATH];
+    DWORD n = 0, off[13], magic = 0, parts = 0, gun = 0, len = GetModuleFileNameA(NULL, path, sizeof path);
+    FILE *f = NULL;
+    int ok = 0;
+    while (len && len < sizeof path && path[len - 1] != '\\') --len;
+    if (!len || len >= sizeof path || strcpy_s(path + len, sizeof path - len, "data\\eil_arms.bin")) return 0;
+    if (fopen_s(&f, path, "rb") || !f) return 0;
+    if (fread(&n, 4, 1, f) == 1 && n >= 13 && fread(off, 4, 13, f) == 13 && !fseek(f, (long)off[12], SEEK_SET) && fread(&magic, 4, 1, f) == 1 &&
+        !fseek(f, (long)off[12] + 0x14, SEEK_SET) && fread(&parts, 4, 1, f) == 1 && !fseek(f, (long)off[7] + 0x0C, SEEK_SET) && fread(&gun, 4, 1, f) == 1)
+        ok = ShGunModel(magic, parts, gun);
+    fclose(f);
+    return ok;
+}
+static void ShGunTick(void)  // room302.inc R3Tick, until it is decided
+{
+    const DWORD now = *(const DWORD *)(ULONG_PTR)SH_GUN_VA, want = SH_GUN_GOOD;
+    const int rule = ShGunRule(now, ShDarkFree());
+    g_shGun = -1;
+    if (rule == SHG_HERS) LogV("shadows: the submachine gun's shadow is Playable Eileen's to mend (%08lX)", now);
+    else if (rule == SHG_DONE) Log("shadows: the submachine gun's shadow is mended already (another mod or the cheat table)");
+    else if (rule == SHG_OTHER) Log("shadows: 00613D34 holds %08lX, not the game's (another mod?): the submachine gun's shadow is left as it is", now);
+    else if (!ShGunFileOk()) Log("shadows: data\\eil_arms.bin has no shadow model of the submachine gun (a changed file?): it casts none, as in the stock game");
+    else if (!Poke(SH_GUN_VA, &want, 4)) LogAnomaly("install", "shadows: 00613D34 could not be written: the submachine gun casts no shadow, as in the stock game");
+    else g_shGun = 1, Log("shadows: the submachine gun casts a shadow like the other weapons (00613D34: the game's table named its texture)");
 }

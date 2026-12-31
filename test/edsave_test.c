@@ -938,7 +938,8 @@ static void TestPackIni(void)
     static EdsChange c[64];
     static const struct { int sort, what; const char *v; } kNew[] = {
         { NTH_ITEM, 9, "3.113.0" }, { NTH_ENEMY, EDN_WHAT_OF(10, 0), "3.113.0" }, { NTH_ENEMY, EDN_WHAT_OF(7, 0), "3.113.0" }, { NTH_ENEMY, EDN_WHAT_OF(8, 1), "3.113.0" },
-        { NTH_ENEMY, EDN_WHAT_OF(5, 0), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(6, 0), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(7, 1), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(9, 0), "3.115.0" } };
+        { NTH_ENEMY, EDN_WHAT_OF(5, 0), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(6, 0), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(7, 1), "3.115.0" }, { NTH_ENEMY, EDN_WHAT_OF(9, 0), "3.115.0" },
+        { NTH_ENEMY, EDN_WHAT_OF(11, 0), "3.120.0" }, { NTH_ENEMY, EDN_WHAT_OF(12, 1), "3.120.0" }, { NTH_ENEMY, EDN_WHAT_OF(13, 1), "3.120.0" } };  // GHOST
     static const unsigned char kOther[4] = { EDS_GONE, EDS_ITEM, EDS_STAT, EDS_LOCK };
     EdwResult r;
     CuPackInfo info;
@@ -952,14 +953,14 @@ static void TestPackIni(void)
         c[2] = Ch(PLC_LO + 16, 4, kOther[i], 1, 2);
         CHECK(!strcmp(EdsRequires(c, 3), "3.110.0") && !strcmp(EdsRequires(c + 2, 1), "3.110.0"), "kind %d: %s", kOther[i], EdsRequires(c, 3));
     }
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 11; ++i) {
         n = 2 + NewWords(c + 2, kNew[i].sort, 2, 6, 1, kNew[i].what, 0, 0x0905, 0x0600, 0x0701, 5);  // (places whose bytes look like a kind)
         CHECK(!strcmp(EdsRequires(c, n), kNew[i].v), "new %d/%X: %s", kNew[i].sort, kNew[i].what, EdsRequires(c, n));
         c[n++] = Ch(0x5B8D80, 4, EDS_STAT, 3, 4);
         CHECK(!strcmp(EdsRequires(c, n), kNew[i].v), "and another change behind it");
     }
-    for (i = k = 0; i < NTH_KINDS; ++i) n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(kNthKinds[i].type, kNthKinds[i].look), 0, 0, 0, 0, 0), k += !strcmp(EdsRequires(c, n), "3.115.0");
-    CHECK(k == 4 && NTH_KINDS == 11, "a kind was added (%d, %d of v3.115.0): EdsRequires must know its version", NTH_KINDS, k);
+    for (i = k = 0; i < NTH_KINDS; ++i) n = NewWords(c, NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(kNthKinds[i].type, kNthKinds[i].look), 0, 0, 0, 0, 0), k += !strcmp(EdsRequires(c, n), "3.115.0") ? 1 : !strcmp(EdsRequires(c, n), "3.120.0") ? 100 : 0;
+    CHECK(k == 604 && NTH_KINDS == 17, "a kind was added (%d, %d of v3.115.0 and v3.120.0): EdsRequires must know its version", NTH_KINDS, k);
     // written, and read by our own reader
     Fresh(), g_day = 5;
     c[0] = Ch(PLC_LO, 4, EDS_PLACE, 1, 2), c[1] = Ch(0x5B8D80, 4, EDS_STAT, 3, 4);

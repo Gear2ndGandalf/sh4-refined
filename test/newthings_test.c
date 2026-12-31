@@ -415,22 +415,23 @@ static void TestRooms(void)
     CHECK(!NthRoomOk(1, 1, 0) && !NthRoomOk(9, 1, 0) && !NthRoomOk(2, -1, 0) && !NthRoomOk(2, 64, 0) && !NthRoomOk(2, 6, 3) && !NthRoomOk(2, 6, -1));
     CHECK(!NthEnemyRoomOk(1, 1, 0) && !NthEnemyRoomOk(9, 1, 0));
     for (m = 0; m < 16; ++m) CHECK(NthItemOk(m) == (NthItemText(m) != NULL) && NthItemOk(m) == PlcItemOk((unsigned)m));
-    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 11 && !NthItemOk(-1));
+    CHECK(NTH_ITEMS == 9 && NTH_KINDS == 17 && !NthItemOk(-1));
     for (m = 0; m < NTH_KINDS; ++m) CHECK(NthKindFind(kNthKinds[m].type, kNthKinds[m].look) == m);
 }
 
 // ---------------------------------------------------------------- v3.115.0 X3: which kind where, and a Wall Man's wall
 static void TestKindRooms(void)
 {
-    int w, r, k, n5 = 0, n6 = 0, n9 = 0;
+    int w, r, k, n5 = 0, n6 = 0, n9 = 0, n12 = 0;
     for (w = 2; w <= 8; ++w)
         for (r = 0; r < 64; ++r)
             for (k = 0; k < NTH_KINDS; ++k) {
                 const int t = kNthKinds[k].type, ok = NthKindRoomOk(t, w, r);
-                if (t == 6) n6 += ok; else if (t == 5) n5 += !ok; else if (t == 9) n9 += !ok; else CHECK(ok);
+                if (t == 6) n6 += ok; else if (t == 5) n5 += !ok; else if (t == 9) n9 += !ok; else if (t == 12) n12 += !ok; else CHECK(ok);
             }
     CHECK(n5 == 1 && !NthKindRoomOk(5, 8, 10) && NthKindRoomOk(5, 8, 17) && NthKindRoomOk(5, 4, 40));
     CHECK(n6 == 2 && n9 == 1 && NthKindRoomOk(6, 5, 17) && NthKindRoomOk(6, 7, 32) && !NthKindRoomOk(9, 2, 3) && NthKindRoomOk(9, 2, 4));
+    CHECK(n12 == 1 && !NthKindRoomOk(12, 2, 3) && NthKindRoomOk(12, 2, 4) && NthKindRoomOk(12, 3, 3) && NthKindRoomOk(11, 2, 3) && NthKindRoomOk(13, 2, 3));  // v3.120.0 GHOST
     CHECK(NthEnemyRoomOk(5, 17, 0) && NthEnemyRoomOk(7, 32, 0));
 }
 static float g_box[8][6];  // solid: from x y z, to x y z
@@ -586,8 +587,62 @@ static void TestIds(void)
     CHECK(!NthIsOurId(0) && !NthIsOurId(0xFFFF0001u) && !NthIsOurId(0x02060000u | 241u << 2));
 }
 
+// ---------------------------------------------------------------- v3.120.0 GHOST: the victims' ghosts and their Swords
+static unsigned char g_pins[NTH_PINS * NTH_PIN_SIZE];
+static void Pin(int i, int world, int room, unsigned id) { int v[2]; v[0] = world, v[1] = room; memcpy(g_pins + NTH_PIN_SIZE * i, v, 8), memcpy(g_pins + NTH_PIN_SIZE * i + 0x30, &id, 4); }
+static void TestGhosts(void)
+{
+    static const int kind[6][2] = { { 11, 0 }, { 11, 1 }, { 11, 2 }, { 11, 3 }, { 12, 1 }, { 13, 1 } };
+    static NthKept k[NTH_PINS], was[NTH_PINS];
+    NthThing t = { 0 };
+    NthResult r;
+    unsigned char rec[NTH_REC], bad[NTH_REC];
+    float p[3] = { 700.0f, 0.0f, -300.0f }, f[8], nan;
+    unsigned n, id;
+    int i, room, slot;
+    for (i = 0; i < 6; ++i) CHECK(NthKindFind(kind[i][0], kind[i][1]) == 11 + i && NthGhostKind(kind[i][0]) && !strncmp(kNthKinds[11 + i].name, "Victim ", 7));
+    for (i = 0; i < 11; ++i) CHECK(!NthGhostKind(kNthKinds[i].type));
+    CHECK(NthKindFind(12, 0) < 0 && NthKindFind(13, 0) < 0 && NthKindFind(11, 4) < 0 && NthKindFind(14, 0) < 0 && NthKindFind(15, 0) < 0);  // Cynthia, Jasper, Andrew, Richard: the story's
+    // the file: two ghosts of two worlds with one room number and slot are refused; every other mixture is as before
+    CHECK(Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 2 6 2 0 13 1 0 0 0 0\nenemy 3 6 3 0 12 1 0 0 0 0\n") && g_back.n == 3);
+    CHECK(Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 3 6 1 0 10 0 0 0 0 0\n") && Good(HEAD "enemy 2 6 1 0 10 0 0 0 0 0\nenemy 3 6 1 0 11 0 0 0 0 0\n"));
+    CHECK(Good(HEAD "enemy 2 6 1 0 10 0 0 0 0 0\nenemy 3 6 1 0 10 0 0 0 0 0\n") && Good(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nitem 3 6 1 0 9 0 0 0 0\n"));
+    BAD(HEAD "enemy 2 6 1 0 11 0 0 0 0 0\nenemy 3 6 1 0 13 1 0 0 0 0\n", NTH_TWIN, 4);
+    BAD(HEAD "enemy 2 3 1 0 12 1 0 0 0 0\n", NTH_KINDROOM, 3);
+    BAD(HEAD "enemy 2 6 1 0 12 0 0 0 0 0\n", NTH_KIND, 3);
+    memset(&g_list, 0, sizeof g_list), g_list.id = 7, g_list.n = 2;
+    t.sort = NTH_ENEMY, t.world = 2, t.room = 6, t.slot = 1, t.type = 11, g_list.t[0] = t, t.world = 3, t.type = 12, t.look = 1, g_list.t[1] = t;
+    CHECK(!NthWrite(&g_list, g_text, sizeof g_text, &r) && r.why == NTH_TWIN && r.line == 2);
+    g_list.t[1].slot = 2, n = NthWrite(&g_list, g_text, sizeof g_text, &r); CHECK(n && NthRead((const unsigned char *)g_text, n, &g_back, &r) && g_back.n == 2);
+    CHECK(NthGhostTwin(g_list.t, 2, 5, 6, 2) == 1 && NthGhostTwin(g_list.t, 2, 3, 6, 2) < 0 && NthGhostTwin(g_list.t, 2, 5, 6, 3) < 0 && NthGhostTwin(g_list.t, 2, 5, 7, 2) < 0);
+    // the record of one that lies at its Sword
+    t.world = 2, t.room = 6, t.slot = 1, t.type = 13, t.look = 1, id = NthEnemyId(6, 1);
+    NthLie(rec, &t, id, p, 1.0f), memcpy(f, rec, sizeof f);
+    CHECK(NthRecGood(rec) && f[0] == 700.0f && f[1] == 0.0f && f[2] == -300.0f && f[4] == 0.0f && f[6] == 0.0f && fabsf(f[5] * f[5] + f[7] * f[7] - 1.0f) < 1e-6f);
+    CHECK(NthRecId(rec) == id && NthRecShort(rec, 0x24) == 13 && NthRecShort(rec, 0x26) == NTH_PINNED && rec[0x33] == 1 && rec[0x34] == 5 && rec[0x35] == 0x17 && rec[0x36] == 2 && rec[0x37] == 6);
+    memcpy(bad, rec, sizeof bad), bad[0x26] = 0x0A; CHECK(!NthRecGood(bad));
+    memcpy(bad, rec, sizeof bad), bad[0x37] = 7; CHECK(!NthRecGood(bad));
+    memcpy(bad, rec, sizeof bad), bad[0x36] = 9; CHECK(!NthRecGood(bad));
+    memcpy(bad, rec, sizeof bad), bad[0x24] = 10; CHECK(!NthRecGood(bad));
+    n = 0x7FC00000u, memcpy(&nan, &n, 4), memcpy(bad, rec, sizeof bad), memcpy(bad + 8, &nan, 4); CHECK(!NthRecGood(bad));
+    // the store: by id and world, only under a Sword; a new record takes the old one's place, one without its Sword gives its place up
+    memset(k, 0, sizeof k); CHECK(!NthKeptPut(k, g_pins, rec, 1.0f) && NthKeptFind(k, id, 2) < 0);
+    Pin(17, 2, 6, id); CHECK(NthPinAt(g_pins, id, 2, 6) == 17 && NthPinAt(g_pins, id, 3, 6) < 0 && NthPinAt(g_pins, id, 2, 7) < 0);
+    CHECK(NthKeptPut(k, g_pins, rec, 1.0f) && NthKeptPut(k, g_pins, rec, 2.0f) && NthKeptFind(k, id, 2) == 0 && k[0].clock == 2.0f && !k[1].used && NthKeptFind(k, id, 3) < 0);
+    memcpy(bad, rec, sizeof bad), bad[0x26] = 0x0A; CHECK(!NthKeptPut(k, g_pins, bad, 3.0f) && NthKeptFind(k, id, 2) < 0);  // it lies there beaten: the Sword's record is over
+    for (i = 0; i < NTH_PINS; ++i) {
+        room = 6 + i / 8, slot = 1 + i % 8, t.room = (unsigned char)room, id = NthEnemyId(room, slot);
+        Pin(i, 2, room, id), NthLie(rec, &t, id, p, 0.0f);
+        CHECK(NthKeptPut(k, g_pins, rec, (float)i));
+    }
+    for (i = 0; i < NTH_PINS; ++i) CHECK(NthKeptFind(k, NthEnemyId(6 + i / 8, 1 + i % 8), 2) == i);
+    memcpy(was, k, sizeof k), Pin(4, 0, 0, 0), Pin(4, 5, 20, NthEnemyId(20, 1)), t.world = 5, t.room = 20, NthLie(rec, &t, NthEnemyId(20, 1), p, 0.0f);
+    CHECK(NthKeptPut(k, g_pins, rec, 9.0f) && NthKeptFind(k, NthEnemyId(20, 1), 5) == 4); was[4] = k[4]; CHECK(!memcmp(was, k, sizeof k));
+}
+
 int main(void)
 {
+    TestGhosts();
     TestRefusals();
     TestKindRooms(), TestWall();
     TestRoundTrip();

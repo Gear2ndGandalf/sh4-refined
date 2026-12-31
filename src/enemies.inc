@@ -822,7 +822,10 @@ static void EvAtPurgeEnd(int purged);            // v3.36 HE336 (recevict.inc)
 static void EvAfterPurge(int slot);              // v3.113.0 (recevict.inc): the real record it had taken comes back
 static void EnmCopyRecordGone(const BYTE *r)
 {
-    if (NthIsOurId(*(const unsigned *)(r + 0x20))) return;  // v3.113.0: a pack's new enemy is no copy: nothing of it is kept
+    if (NthIsOurId(*(const unsigned *)(r + 0x20))) {  // v3.113.0: a pack's new enemy is no copy: nothing of it is kept here
+        NtRecordGone(r);                               // v3.120.0 GHOST: but how a ghost of ours lies under its Sword is, by newthings.inc
+        return;
+    }
     // v3.31 EN331: a ghost copy's record is kept in Refined's store for its next visit (never in the game's table)
     const int st = *(const signed char *)(r + 0x36);
     if (EnmCopiesLive() && EnmGhostType(*(const short *)(r + 0x24)) && st >= 2 && st <= 8) {
@@ -3945,6 +3948,7 @@ static void EnmLoadWatch(const char *where)
         EnmSnapClear(&g_enmSnap), g_enmSnapAny = 0;
         if (!g_enmLogged[11]++) Log("enemies: a save load (%s): the ghost copies' kept states are dropped (that timeline is gone)", where);
     }
+    if (loading && !g_enmLoadSeen) NtKeptClear();  // v3.120.0 GHOST: and how ours lay (the save's come with PcpRestoreAtLoad)
     if (loading && !g_enmLoadSeen) {  // v3.34 EN334: the copies that followed you go home too, and the dogs' away marks
         const int n = EnmCwCount(&g_enmCw);
         EnmCwClear(&g_enmCw), g_enmAwakeAwayN = 0;

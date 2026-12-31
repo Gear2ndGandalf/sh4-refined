@@ -62,6 +62,8 @@ static NthList g_nt; static int g_ntIsOff; static BYTE *g_ntTask[2][NTH_SLOTS + 
 static const NthList *NtList(void) { return &g_nt; }
 static int NtOff(void) { return g_ntIsOff; }
 static int NtBitNow(unsigned id, int sort, int world, int room, int slot) { return NthMarkIs(g_ntBits, NTH_BLOCK_BYTES, id) && NthBitTest(g_ntBits, NTH_BLOCK_BYTES, sort, world, room, slot); }
+static int g_swordSlot;  // v3.120.0 GHOST: a Sword stands in a ghost with this slot
+static int NtSwordAt(int room, int slot) { (void)room; return slot == g_swordSlot; }
 static const unsigned char *NtOwn(int sort, int world, int room, int slot) { return world == 2 && room == 4 ? g_ntTask[sort][slot] : NULL; }
 static const char *NtWhy(int sort, int world, int room, int slot) { return world == 2 && room == 4 ? g_ntWhy[sort][slot] : NULL; }
 static BYTE *EnmWork(const BYTE *t) { return *(BYTE *const *)(t + 0x408); }

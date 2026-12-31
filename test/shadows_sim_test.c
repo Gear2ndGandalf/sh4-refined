@@ -13,6 +13,7 @@
 #include <math.h>
 #include <time.h>
 #include "../src/shadows_sim.h"
+#include "../src/lantern_sim.h"  // v3.120.0 DEEP: LanCopies
 #include "px_model.h"  // v3.47 PX347
 #include "../src/stockhash_sim.h"  // v3.64 HS364: TestStockOff358's code checks by length + MD5
 
@@ -509,7 +510,7 @@ static void TestDark342(void)
         CHECK(ShParseDark("70%", &pct) && pct == 70, "parse 70%%");
         CHECK(ShParseDark(" 55 % ", &pct) && pct == 55, "parse ' 55 %% '");
         CHECK(ShParseDark("100", &pct) && pct == 100 && ShParseDark("0", &pct) && pct == 0, "parse 100 / 0");
-        CHECK(ShParseDark("150", &pct) && pct == 100, "parse 150 -> 100");
+        CHECK(ShParseDark("150", &pct) && pct == 150 && ShParseDark("400", &pct) && pct == 150, "parse 150, 400 -> 150");  // v3.120.0 DEEP
         CHECK(!ShParseDark("", &pct) && pct == SH_DARK_DEF && !ShParseDark("abc", &pct) && pct == SH_DARK_DEF &&
               !ShParseDark("-5", &pct) && pct == SH_DARK_DEF && !ShParseDark("85x", &pct) && pct == SH_DARK_DEF &&
               !ShParseDark(NULL, &pct) && pct == SH_DARK_DEF, "not a number: the default 85");
@@ -518,7 +519,7 @@ static void TestDark342(void)
         CHECK(ShDarkIndex(48) == 2 && ShDarkIndex(47) == 1 && ShDarkIndex(77) == 3 && ShDarkIndex(78) == 4 && ShDarkIndex(93) == 5 &&
               ShDarkIndex(92) == 4, "nearest row value (48 -> 55, 47 -> 40, 77 -> 70, 78 -> 85, 93 -> 100)");  // v3.52 SH352: the new indices
         // v3.43 SH343: the row 100 / 85 / 70 / 55 / 40 / 25, default 85; the ini's 0..100 keeps its meaning
-        CHECK(SH_DARK_N == 6 && kShDarkPct[0] == 25 && kShDarkPct[1] == 40 && kShDarkPct[2] == 55 && kShDarkPct[3] == 70 &&
+        CHECK(SH_DARK_N100 == 6 && kShDarkPct[0] == 25 && kShDarkPct[1] == 40 && kShDarkPct[2] == 55 && kShDarkPct[3] == 70 &&
               kShDarkPct[4] == 85 && kShDarkPct[5] == 100, "v3.52: the row's six values, 25 .. 100 (was 100 .. 25)");
         CHECK(ShDarkIndex(40) == 1 && ShDarkIndex(25) == 0 && ShDarkIndex(33) == 1 && ShDarkIndex(32) == 0 && ShDarkIndex(0) == 0 &&
               ShDarkIndex(10) == 0, "v3.43: nearest (40, 25, 33 -> 40, 32 -> 25, 0 / 10 -> 25)");  // v3.52 SH352: the new indices
@@ -582,7 +583,7 @@ static void TestDark342(void)
                 char line[256];
                 int o = 0;
                 o += sprintf(line + o, "  stage %2d PE %3.0f %%: %08X game %.3f |", st, 100.0f * kPe2[k], tf, ShStockAlpha((float)a8 / 255.0f));
-                for (q = 0; q < SH_DARK_N; ++q) {
+                for (q = 0; q < SH_DARK_N100; ++q) {
                     const float d = ShDarkD(kShDarkPct[q]);
                     const unsigned s8 = ShStockDarkByte(a8, d);
                     o += sprintf(line + o, " %3d %%: %.3f (x%3u) / %.3f |", kShDarkPct[q], ShStockDarkInside(a8, s8), s8,
@@ -619,7 +620,7 @@ static void TestC1343(void)
         }
     for (a8 = 1; a8 <= 255; ++a8) {  // the six row values: each darker than the one before (v3.52 SH352: was lighter), Soft and Stock
         int k;
-        for (k = 1; k < SH_DARK_N; ++k) {
+        for (k = 1; k < SH_DARK_N100; ++k) {
             const float dk = ShDarkD(kShDarkPct[k]), dp = ShDarkD(kShDarkPct[k - 1]);
             CHECK(ShCompC1(a8, kShDarkPct[k - 1]) < ShCompC1(a8, kShDarkPct[k]) + 1e-7f, "soft row order a8 %d at %d %%", a8, kShDarkPct[k]);
             CHECK(ShStockDarkByte(a8, dp) <= ShStockDarkByte(a8, dk), "stock byte order a8 %d at %d %%", a8, kShDarkPct[k]);
@@ -770,13 +771,13 @@ static void TestRibbon349(void)
     // 100 % (and above): the game's colour untouched, every alpha
     for (a8 = 0; a8 <= 255; ++a8) {
         c = (unsigned)a8 << 24 | 0x808080u;
-        CHECK(ShRibbonColour(c, 100) == c && ShRibbonColour(c, 150) == c, "100 %%: untouched %08X", c);
+        CHECK(ShRibbonColour(c, 100) == c && ShRibbonAlpha((unsigned)a8, 150) == (unsigned)(a8 * 3 + 1) / 2 - (a8 * 3 / 2 > 255 ? (unsigned)(a8 * 3 + 1) / 2 - 255u : 0u), "100 %%: untouched %08X", c);
         CHECK(ShRibbonColour(c, 0) == 0x808080u && ShRibbonColour(c, -5) == 0x808080u, "0 %%: no darkening %08X", c);
     }
     // the stock 0x30 at the row's values: the share kept within half a byte, rgb never touched
-    for (k = 0; k < SH_DARK_N; ++k) {
+    for (k = 0; k < SH_DARK_N; ++k) {  // v3.120.0 DEEP: 125 and 150 % too
         const unsigned out = ShRibbonColour(0x30808080u, kShDarkPct[k]);
-        const float share = ShRibbonDark(out >> 24) / ShRibbonDark(0x30u), want = ShDarkD(kShDarkPct[k]);
+        const float share = ShRibbonDark(out >> 24) / ShRibbonDark(0x30u), want = (float)kShDarkPct[k] / 100.0f;
         CHECK((out & 0xFFFFFFu) == 0x808080u, "rgb kept at %d %%", kShDarkPct[k]);
         CHECK(fabsf(share - want) <= 0.5f / 48.0f + 1e-6f, "0x30 at %d %%: share %.3f (want %.3f)", kShDarkPct[k], share, want);
     }
@@ -804,29 +805,66 @@ static void TestRibbon349(void)
 static int StepModel(int v, int count, int left) { return left ? (v + count - 1) % count : (v + 1) % count; }  // sh4windowmod.c StepValue
 static void TestDarkOrder352(void)
 {
-    static const int kOld[SH_DARK_N] = { 100, 85, 70, 55, 40, 25 };  // v3.43 .. v3.51
+    static const int kOld[SH_DARK_N100] = { 100, 85, 70, 55, 40, 25 };  // v3.43 .. v3.51
     int pct, k;
     for (pct = 0; pct <= 100; ++pct) {  // the ini holds a percentage: the same nearest row value as before, only its slot moved
         int best = 0, got;
-        for (k = 1; k < SH_DARK_N; ++k)
+        for (k = 1; k < SH_DARK_N100; ++k)
             if (abs(kOld[k] - pct) < abs(kOld[best] - pct)) best = k;
         got = kShDarkPct[ShDarkIndex(pct)];
         CHECK(got == kOld[best], "v3.52: ini %d %% shows %d %% as before (shows %d)", pct, kOld[best], got);
         CHECK(pct < 25 || abs(got - pct) <= 7, "v3.52: ini %d %%: the nearest row value %d", pct, got);
     }
-    for (k = 0; k < SH_DARK_N; ++k) {  // Right: more %, Left: less % (a wrap at the ends, as every Options row)
-        const int r = StepModel(k, SH_DARK_N, 0), l = StepModel(k, SH_DARK_N, 1);
-        if (k < SH_DARK_N - 1) CHECK(kShDarkPct[r] == kShDarkPct[k] + 15, "v3.52: Right from %d %% -> %d %%", kShDarkPct[k], kShDarkPct[r]);
+    for (k = 0; k < SH_DARK_N100; ++k) {  // Right: more %, Left: less % (a wrap at the ends, as every Options row)
+        const int r = StepModel(k, SH_DARK_N100, 0), l = StepModel(k, SH_DARK_N100, 1);
+        if (k < SH_DARK_N100 - 1) CHECK(kShDarkPct[r] == kShDarkPct[k] + 15, "v3.52: Right from %d %% -> %d %%", kShDarkPct[k], kShDarkPct[r]);
         else CHECK(kShDarkPct[r] == 25, "v3.52: Right from 100 %% wraps to 25 %%");
         if (k > 0) CHECK(kShDarkPct[l] == kShDarkPct[k] - 15, "v3.52: Left from %d %% -> %d %%", kShDarkPct[k], kShDarkPct[l]);
         else CHECK(kShDarkPct[l] == 100, "v3.52: Left from 25 %% wraps to 100 %%");
         CHECK(ShCompC1(0x4B, kShDarkPct[k]) <= ShCompC1(0x4B, kShDarkPct[r]) || r == 0, "v3.52: Right never lightens (but the wrap)");
     }
-    CHECK(kShDarkPct[StepModel(ShDarkIndex(85), SH_DARK_N, 0)] == 100 && kShDarkPct[StepModel(ShDarkIndex(85), SH_DARK_N, 1)] == 70,
+    CHECK(kShDarkPct[StepModel(ShDarkIndex(85), SH_DARK_N100, 0)] == 100 && kShDarkPct[StepModel(ShDarkIndex(85), SH_DARK_N100, 1)] == 70,
           "v3.52: the default 85 %%: Right 100 %%, Left 70 %%");
-    CHECK(kShDarkPct[StepModel(ShDarkIndex(90), SH_DARK_N, 0)] == 100 && kShDarkPct[StepModel(ShDarkIndex(60), SH_DARK_N, 1)] == 40,
+    CHECK(kShDarkPct[StepModel(ShDarkIndex(90), SH_DARK_N100, 0)] == 100 && kShDarkPct[StepModel(ShDarkIndex(60), SH_DARK_N100, 1)] == 40,
           "v3.52: an ini value off the row steps from its nearest (90 -> 85 -> Right 100; 60 -> 55 -> Left 40)");
     printf("darkness row (v3.52): 25 / 40 / 55 / 70 / 85 / 100 %%, Left lighter, Right darker; 101 ini values read as before\n");
+}
+
+// v3.120.0 DEEP: Darkness above 100 %, for Henry and Eileen alike; the row's upper values only when nobody else scales the frame's darkness
+static void TestDeep(void)
+{
+    int a8, pct, k, cases = 0;
+    float worst = 0.0f;
+    for (a8 = 0; a8 <= 255; ++a8) {
+        const unsigned her = ShPeScale((unsigned)a8 << 24, 1.5f) >> 24;  // the alpha Playable Eileen's ShadowDarkness 150 leaves
+        const float asHers = ShCompC1((int)her, 100), ours = ShCompC1(a8, 150);
+        CHECK(memcmp(&asHers, &ours, sizeof ours) == 0, "150 %% = her 150 at our 100 (a8 %d: %.5f, %.5f)", a8, ours, asHers);
+        for (pct = 0; pct <= 100; ++pct)
+            CHECK(ShDeepAlpha(a8, pct) == a8 && (a8 < 8 || fabsf(ShInside(a8, pct) - ShCompC1(a8, pct)) < 1e-6f), "up to 100 %% as it was (a8 %d, %d %%)", a8, pct);
+        for (pct = 101; pct <= SH_DARK_MAX; ++pct) {  // Stock: the game's two copies with LanCopies' byte and operation reach the same inside
+            int op = 0;
+            const unsigned s8 = LanCopies(a8, ShInside(a8, pct), &op);
+            const float want = ShInside(a8, pct), a = (float)a8 / 255.0f * (float)s8 / 255.0f * (op == 4 ? 1.0f : op == 5 ? 2.0f : 4.0f);
+            const float got = ShStockAlpha(a > 1.0f ? 1.0f : a), err = fabsf(got - want);
+            if (!a8) continue;
+            CHECK(op == 4 || op == 5, "at most doubled (a8 %d, %d %%: op %d)", a8, pct, op);
+            CHECK(err < 0.009f, "stock inside a8 %d at %d %%: %.4f, asked %.4f", a8, pct, got, want);
+            CHECK(want >= ShInside(a8, pct - 1) - 1e-6f && want <= 1.0f && want >= ShStockAlpha((float)a8 / 255.0f), "never lighter than the step before (a8 %d, %d %%)", a8, pct);
+            if (err > worst) worst = err;
+            ++cases;
+        }
+    }
+    CHECK(ShDarkRows(1) == 8 && ShDarkRows(0) == 6 && kShDarkPct[ShDarkRows(0) - 1] == 100 && kShDarkPct[ShDarkRows(1) - 1] == SH_DARK_MAX, "the row's values with and without her hook");
+    for (pct = 0; pct <= SH_DARK_MAX; ++pct) {
+        CHECK(ShDarkEff(pct, 1) == pct && ShDarkEff(pct, 0) == (pct > 100 ? 100 : pct), "in use at %d %%", pct);
+        CHECK(ShDarkIndex(ShDarkEff(pct, 0)) < ShDarkRows(0), "the shown value is one of the row's (%d %%)", pct);
+    }
+    CHECK(ShDarkIndex(150) == 7 && ShDarkIndex(125) == 6 && ShDarkIndex(112) == 5 && ShDarkIndex(113) == 6, "nearest above 100");
+    for (k = 0; k < 2; ++k)
+        CHECK(ShGunRule(SH_GUN_STOCK, k) == (k ? SHG_MEND : SHG_HERS) && ShGunRule(SH_GUN_GOOD, k) == (k ? SHG_DONE : SHG_HERS) &&
+              ShGunRule(0x12345678u, k) == (k ? SHG_OTHER : SHG_HERS), "who mends the gun's shadow (free %d)", k);
+    CHECK(ShGunModel(0x0FC07000u, 1, 1) && !ShGunModel(0x00010001u, 1, 1) && !ShGunModel(0x0FC07000u, 1, 2) && !ShGunModel(0x0FC07000u, 0, 0), "the shadow model's check");
+    printf("deep (v3.120.0): %d cases above 100 %%, Stock within %.4f of the inside asked for\n", cases, worst);
 }
 
 // v3.52 SH352 (USER_FEEDBACK_v351 D8): why a composite is not soft; the game's darkness table (ShStockTf, the decomp's
@@ -1012,7 +1050,8 @@ static void TestStockOff358(void)
 int main(void)
 {
     TestStockOff358();  // v3.58 GX358
-    TestDarkOrder352();  // v3.52 SH352
+    TestDarkOrder352();
+    TestDeep();  // v3.52 SH352
     TestNs352();  // v3.52 SH352
     TestRibbon349();  // v3.49 SH349
     TestPx347();  // v3.47 PX347

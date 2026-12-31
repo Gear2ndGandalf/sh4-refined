@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/edpanel_sim.h"
+#include "../src/editor_e4.h"  // v3.120.0 GHOST: EdcJoin
 
 static int g_fail, g_checks;
 #define CHECK(c, ...) do { ++g_checks; if (!(c)) { ++g_fail; if (g_fail <= 30) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
@@ -749,6 +750,60 @@ static int Add(int stage, int room, int sort, int what, int *slot)
     const float at[3] = { 100, -1250, 3480 };
     return EdnAdd(&L, stage, room, sort, what, at, 0, NULL, NULL, slot);
 }
+// v3.120.0 GHOST: the victims: their names, their line in the panel, and no two of two worlds with one room number and slot
+static int NoSlot1(void *ctx, int sort, int world, int room, int slot) { (void)ctx, (void)sort, (void)world, (void)room; return slot == 1; }
+static void TestGhosts(void)
+{
+    static EdThing w[8];
+    static NthList one;
+    static EdcList mine;
+    EdpRow r[16];
+    NthThing a;
+    const float at[3] = { 100, 0, 200 };
+    const int ghost = EDN_WHAT_OF(11, 0), dog = EDN_WHAT_OF(10, 0);
+    int n, k, slot, s2, e, seen = 0;
+    EdcReset(&L), EdcMap(&L, Rd, NULL);
+    // through all kinds and back to the first: each of the six once
+    Add(2, 6, NTH_ENEMY, dog, &slot), EdListNew(one.t, EdnRoom(&L, 2, 6, one.t, NTH_MAX), 2, 6, 0, ED_OK, w, 8), g_edpWall = NULL;
+    for (k = 0; k < NTH_KINDS; ++k) {
+        CHECK(!EdpStep(&L, Rd, NULL, 2, 6, 0, &w[0], 0, EDP_ID_KIND, 1, 0) && !g_edpNoGhost, "a kind"); a = Got(2, 6, NTH_ENEMY, 1);
+        n = EdpRows(&L, Rd, NULL, 2, 6, 0, &w[0], 0, r, 16);
+        if (NthIsGhost(&a)) {
+            ++seen;
+            CHECK(r[1].id == EDP_ID_KIND && !strncmp(r[1].value, "Victim ", 7) && r[2].kind == EDP_TEXT && !strcmp(r[2].name, "This ghost never dies:") && !strcmp(r[3].name, "a Sword of Obedience holds it down"), "its line: %s %s", r[1].value, r[2].name);
+        } else for (e = 0; e < n; ++e) CHECK(!strstr(r[e].name, "never dies"), "no ghost, no line");
+        if (a.type == 10 && !a.look) break;
+    }
+    CHECK(seen == 6 && a.type == 10, "six ghosts: %d", seen);
+    // the slot: a new enemy keeps out of the number of another world's ghost, as long as there is another; without ghosts as ever
+    EdcReset(&L), Add(2, 6, NTH_ENEMY, dog, &slot), Add(3, 6, NTH_ENEMY, dog, &s2); CHECK(slot == 1 && s2 == 1, "no ghosts: the lowest: %d %d", slot, s2);
+    EdcReset(&L), Add(2, 6, NTH_ENEMY, ghost, &slot), Add(3, 6, NTH_ENEMY, dog, &s2); CHECK(slot == 1 && s2 == 2, "beside a ghost's number: %d", s2);
+    CHECK(!Add(3, 6, NTH_ITEM, 9, &s2) && s2 == 1 && !Add(3, 7, NTH_ENEMY, ghost, &s2) && s2 == 1 && !Add(2, 6, NTH_ENEMY, ghost, &s2) && s2 == 2, "a pickup, another room, its own world: the lowest");
+    CHECK(!EdnAdd(&L, 5, 6, NTH_ENEMY, ghost, at, 0, NoSlot1, NULL, &s2) && s2 == 3, "past the spent and the taken: %d", s2);
+    // a dog in the ghost's number cannot be one: passed over, with a word
+    EdcReset(&L), Add(3, 6, NTH_ENEMY, dog, &slot), Add(2, 6, NTH_ENEMY, dog, &slot); CHECK(!EdnKind(&L, 2, 6, NTH_ENEMY, 1, ghost), "world 2's becomes one");
+    CHECK(EdnKind(&L, 3, 6, NTH_ENEMY, 1, EDN_WHAT_OF(13, 1)) == EDC_OF_EDN(EDN_TWIN) && Got(3, 6, NTH_ENEMY, 1).type == 10, "world 3's not: %s", kEdcWhy[EDC_OF_EDN(EDN_TWIN)]);
+    EdListNew(one.t, EdnRoom(&L, 3, 6, one.t, NTH_MAX), 3, 6, 0, ED_OK, w, 8);
+    for (k = 0, e = 0; k < NTH_KINDS; ++k) {
+        CHECK(!EdpStep(&L, Rd, NULL, 3, 6, 0, &w[0], 0, EDP_ID_KIND, k & 8 ? -1 : 1, 0), "a kind");
+        e |= g_edpNoGhost;
+        CHECK(!NthGhostKind(Got(3, 6, NTH_ENEMY, 1).type), "passed over");
+    }
+    CHECK(e, "and said");
+    CHECK(EdnNthList(&L, 0, &one) && one.n == 2 && !EdnAway(&L, 2, 6, NTH_ENEMY, 1) && !EdnKind(&L, 3, 6, NTH_ENEMY, 1, ghost), "with the other gone it can be one");
+    // all eight numbers are another world's ghosts': a dog still can be put there, a ghost not
+    EdcReset(&L);
+    for (k = 0; k < 8; ++k) CHECK(!Add(2, 6, NTH_ENEMY, ghost, &slot), "eight");
+    CHECK(Add(3, 6, NTH_ENEMY, ghost, &s2) == EDC_OF_EDN(EDN_TWIN) && !Add(3, 6, NTH_ENEMY, dog, &s2) && s2 == 1, "a dog: %d", s2);
+    // "Add to it": mine gets another number when the other pack has a ghost of another world there
+    EdcReset(&L), Add(3, 6, NTH_ENEMY, ghost, &slot), mine = L, EdcReset(&L), Add(2, 6, NTH_ENEMY, ghost, &slot);
+    e = EdcJoin(&L, &mine, NULL, NULL); CHECK(!e && EdnNthList(&L, 0, &one) && one.n == 2 && Got(2, 6, NTH_ENEMY, 1).type == 11 && Got(3, 6, NTH_ENEMY, 2).type == 11, "joined: %s", kEdcWhy[e]);
+    EdcReset(&L), Add(3, 6, NTH_ENEMY, dog, &slot), mine = L, EdcReset(&L), Add(2, 6, NTH_ENEMY, ghost, &slot);
+    e = EdcJoin(&L, &mine, NULL, NULL); CHECK(!e && Got(3, 6, NTH_ENEMY, 1).type == 10, "a dog keeps its number");
+    EdcReset(&L), Add(3, 6, NTH_ENEMY, ghost, &slot), mine = L, EdcReset(&L);
+    for (k = 0; k < 8; ++k) Add(2, 6, NTH_ENEMY, ghost, &slot);
+    CHECK(EdcJoin(&L, &mine, NULL, NULL) == EDC_OF_EDN(EDN_TWIN), "no number is left");
+}
 // v3.115.0 X3: the kinds that ask for more: a wall, a room
 static int g_noWall, g_wallAsks;
 static float g_wallFoot[3];
@@ -1040,17 +1095,18 @@ static void New(void)
     STEP(0, EDP_ID_KIND, 1, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).look == 1, "tough");
     STEP(0, EDP_ID_KIND, 1, 0);
-    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "round to the first");
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 11 && !Got(2, 6, NTH_ENEMY, 1).look, "a ghost after the dogs");  // v3.120.0 GHOST: six kinds more
     STEP(0, EDP_ID_KIND, -1, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).type == 10 && Got(2, 6, NTH_ENEMY, 1).look == 1, "and back");
     STEP(0, EDP_ID_KIND, 0, 0);
-    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "Enter goes on");
-    for (i = 0; i < 9; ++i) STEP(0, EDP_ID_KIND, 1, 0);
-    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 2, "nine kinds: no Wheelchair in this room, no wall for a Wall Man");
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 11, "Enter goes on");
+    for (i = 0; i < 15; ++i) STEP(0, EDP_ID_KIND, 1, 0);
+    CHECK(Got(2, 6, NTH_ENEMY, 1).type == 11 && !Got(2, 6, NTH_ENEMY, 1).look, "fifteen kinds: no Wheelchair in this room, no wall for a Wall Man");
     TestWallKind();
+    TestGhosts();
     EdcReset(&L);
     Add(2, 6, NTH_ENEMY, EDN_DEF_ENEMY, &slot), Add(2, 6, NTH_ITEM, 9, &slot);
-    STEP(0, EDP_ID_KIND, 1, 0); STEP(0, EDP_ID_KIND, 1, 0);
+    for (i = 0; i < 8; ++i) STEP(0, EDP_ID_KIND, 1, 0);  // round to the first
     STEP(0, EDP_ID_VISIT, 1, 0);
     CHECK(Got(2, 6, NTH_ENEMY, 1).visit == 1, "first");
     STEP(0, EDP_ID_VISIT, 0, 0);
@@ -1167,6 +1223,7 @@ static void NewRandom(void)
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IONBF, 0);
     const char *path = argc > 1 ? argv[1] : "sh4.exe";
     unsigned start[PLC_STARTS];
     FILE *f;

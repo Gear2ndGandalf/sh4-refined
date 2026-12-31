@@ -64,7 +64,7 @@ const char *const kEdcWhy[EDC_N] = {
     "The game cannot take this change",                     // EDC_READER
     "This game file cannot be edited",                      // EDC_BROKEN
     EDN_S_302, EDN_S_WORLD, EDN_S_ROOM, EDN_S_CLOSED, EDN_S_FULL8E, EDN_S_FULL8I, EDN_S_FULL, EDN_S_SPENT, EDN_S_KIND, EDN_S_VISIT,
-    EDN_S_GONE, EDN_S_KINDROOM,                             // EDC_NEW on: as kEdnWhy
+    EDN_S_GONE, EDN_S_KINDROOM, EDN_S_TWIN,                 // EDC_NEW on: as kEdnWhy
 };
 
 typedef struct {
@@ -407,6 +407,11 @@ static int EdnKeep(EdcList *l, const NthThing *t, unsigned long long key, int ho
     case NTH_CLOSED: return EDC_OF_EDN(EDN_CLOSED);
     case NTH_KINDROOM: return EDC_OF_EDN(EDN_KINDROOM);
     default: return EDC_NUMBER;
+    }
+    if (NthIsGhost(t)) {  // v3.120.0 GHOST
+        NthList all;
+        if (!EdnNthList(l, 0, &all)) return EDC_READER;
+        if (NthGhostTwin(all.t, all.n, t->world, t->room, t->slot) >= 0) return EDC_OF_EDN(EDN_TWIN);
     }
     return EdnPut(l, t, t->sort, t->world, t->room, t->slot, key, hold);
 }

@@ -453,9 +453,14 @@ static unsigned ShPeScale(unsigned tf, float k)  // Playable Eileen's [Lighting]
 // v3.52 SH352 (USER_FEEDBACK_v351 D5: "Darkness scrolls the wrong way"): the row runs 25 -> 100 %, so Left is lighter and
 // Right darker (StepValue: Right = the next index). The ini keeps the percentage, so every old value reads unchanged; the
 // value texts are made from this table at start (ShTexts), so the text ids keep their slots.
-#define SH_DARK_N   6  // v3.43 SH343: + 40 and 25 % (the host / the user: 55 % still dark in play); ids appended
+// v3.120.0 DEEP: + 125 and 150 %. Up to 100 % the row is a share of the game's own inside; above it the frame's darkness itself counts that much
+// more, exactly as Playable Eileen's ShadowDarkness did it (ShPeScale: 150 = what her players see at 100 today), for Henry and Eileen alike. As long as
+// her own hook stands at 0x55FC56 (up to her v1.61.0) both would count: the row then ends at 100 and a higher number of the ini is used as 100.
+#define SH_DARK_N   8  // v3.43 SH343: + 40 and 25 % (the host / the user: 55 % still dark in play); ids appended  // v3.120.0: + 125, 150
+#define SH_DARK_N100 6 // ... of them up to 100 %
+#define SH_DARK_MAX 150
 #define SH_DARK_DEF 85
-static const int kShDarkPct[SH_DARK_N] = { 25, 40, 55, 70, 85, 100 };  // v3.52 SH352: lightest first (was 100 .. 25)
+static const int kShDarkPct[SH_DARK_N] = { 25, 40, 55, 70, 85, 100, 125, 150 };  // v3.52 SH352: lightest first (was 100 .. 25)
 static int ShDarkIndex(int pct)  // the row's value nearest pct (a tie: the lighter one, the first in the row)
 {
     int k, best = 0;
@@ -463,7 +468,7 @@ static int ShDarkIndex(int pct)  // the row's value nearest pct (a tie: the ligh
         if (abs(kShDarkPct[k] - pct) < abs(kShDarkPct[best] - pct)) best = k;
     return best;
 }
-static int ShParseDark(const char *s, int *pct)  // 1 = a number (*pct clamped to 0..100), 0 = not one (*pct = SH_DARK_DEF)
+static int ShParseDark(const char *s, int *pct)  // 1 = a number (*pct clamped to 0..SH_DARK_MAX), 0 = not one (*pct = SH_DARK_DEF)
 {
     int v = 0, n = 0;
     *pct = SH_DARK_DEF;
@@ -474,8 +479,15 @@ static int ShParseDark(const char *s, int *pct)  // 1 = a number (*pct clamped t
     if (*s == '%') ++s;
     while (*s == ' ' || *s == '\t') ++s;
     if (!n || *s) return 0;
-    *pct = v > 100 ? 100 : v;
+    *pct = v > SH_DARK_MAX ? SH_DARK_MAX : v;
     return 1;
+}
+static int ShDarkEff(int pct, int free) { return pct > 100 && !free ? 100 : pct; }  // v3.120.0 DEEP: free = nobody else scales the frame's darkness
+static int ShDarkRows(int free) { return free ? SH_DARK_N : SH_DARK_N100; }
+static int ShDeepAlpha(int tfAlpha, int pct)  // ... the frame's darkness alpha the shadow is drawn with (the same below 100 %)
+{
+    const int a8 = tfAlpha < 0 ? 0 : tfAlpha > 255 ? 255 : tfAlpha;
+    return pct > 100 ? (int)(ShPeScale((unsigned)a8 << 24, (float)pct / 100.0f) >> 24) : a8;
 }
 static float ShDarkD(int pct) { return pct <= 0 ? 0.0f : pct >= 100 ? 1.0f : (float)pct / 100.0f; }
 // Soft: the composite's c1.a = stock's K x d
@@ -505,9 +517,9 @@ static float ShStockDarkInside(int tfAlpha, unsigned s8)
 // c1 back from the device before its draw and logs what the draw used (ShC1Same: the upload arrived).
 static float ShCompC1(int tfAlpha, int pct)
 {
-    const int a8 = tfAlpha < 0 ? 0 : tfAlpha > 255 ? 255 : tfAlpha;
-    return ShCompKDark((float)a8 / 255.0f, ShDarkD(pct));
+    return ShCompKDark((float)ShDeepAlpha(tfAlpha, pct) / 255.0f, ShDarkD(pct));  // v3.120.0 DEEP: + ShDeepAlpha
 }
+static float ShInside(int tfAlpha, int pct) { return ShStockAlpha((float)ShDeepAlpha(tfAlpha, pct) / 255.0f) * ShDarkD(pct); }  // v3.120.0 DEEP: the inside asked for
 static int ShC1Same(float asked, float got) { return fabsf(asked - got) <= 0.5f / 255.0f + 1e-6f; }  // half an 8-bit step
 // the share of the floor's light a shadow's inside lets through (1 - its alpha), for the log; c1 = the composite's c1.a
 static float ShLightThrough(float c1) { return c1 < 0.0f ? 1.0f : c1 > 1.0f ? 0.0f : 1.0f - c1; }
@@ -526,9 +538,9 @@ static int ShC1Due(unsigned key, unsigned lastKey, unsigned n) { return key != l
 static unsigned ShRibbonAlpha(unsigned a8, int pct)
 {
     if (a8 > 255u) a8 = 255u;
-    if (pct >= 100) return a8;
     if (pct <= 0) return 0u;
-    return (a8 * (unsigned)pct + 50u) / 100u;
+    a8 = (a8 * (unsigned)pct + 50u) / 100u;  // v3.120.0 DEEP: above 100 % too
+    return a8 > 255u ? 255u : a8;
 }
 static unsigned ShRibbonColour(unsigned c, int pct) { return ShRibbonAlpha(c >> 24, pct) << 24 | (c & 0xFFFFFFu); }
 // the darkening the ribbon's inside gives at the colour's alpha byte (rgb 0x80 = 1.0 on the PS2 scale, x the texture):
@@ -809,4 +821,15 @@ static int ShStockDraws(int on, int first, int stage, int room, int cutscene)
 {
     return on || first || ShStockOffKeeps(stage, room, cutscene);
 }
+// ---------------------------------------------------------------- v3.120.0 GUNSH: the submachine gun's shadow (shadows.inc ShGunTick)
+#define SH_GUN_STOCK 0xF002F05Au  // the game's: eil_arms.bin #2, the gun's texture
+#define SH_GUN_GOOD  0xF00CF05Au  // #12, its shadow model
+enum { SHG_MEND, SHG_HERS, SHG_DONE, SHG_OTHER };
+static int ShGunRule(unsigned now, int free)  // free: Playable Eileen has no hand in the shadows (ShDarkFree)
+{
+    if (!free) return SHG_HERS;
+    return now == SH_GUN_STOCK ? SHG_MEND : now == SH_GUN_GOOD ? SHG_DONE : SHG_OTHER;
+}
+static int ShGunModel(unsigned magic, unsigned parts, unsigned gunParts) { return magic == 0x0FC07000u && parts > 0 && parts == gunParts; }
+
 #endif

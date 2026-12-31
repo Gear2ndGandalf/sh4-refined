@@ -30,5 +30,11 @@ static void NtAfterScript(int room);            // enemies.inc EnmWrap: right af
 static void NtTick(void);                       // quicksave.inc QsTick: a killed one is noted in the save bits
 static int NtReturn(int room);                  // enemies.inc, Enemies Return: the killed ones of this room (0 = of every room of this world) stand again at their next room entry
 static int NtWantsPool(void);                   // enemies.inc: the list in use has an enemy: the bone pool grows as for Copies
+// v3.120.0 GHOST: ours under a Sword of Obedience (r: a record of 0x50 bytes, newthings_sim.h NthRecGood)
+static void NtRecordGone(const unsigned char *r);   // enemies.inc EnmCopyRecordGone: the game's record of one of ours is about to be deleted
+static void NtKeptClear(void);                      // enemies.inc EnmLoadWatch: a save is loaded
+static int NtKeptRec(unsigned id, int world, unsigned char *r);  // pincopy.inc PcpCapture: how it lies in another room; 0 = not known
+static void NtKeptBack(const unsigned char *r);     // pincopy.inc PcpRestoreAtLoad: from the save's side file
+static int NtSwordAt(int room, int slot);           // editor.inc: a Sword stands in a ghost of this number somewhere: no new thing begins in this slot
 static int NtBrought(int type, int look);       // rzmon.inc: this kind is in the room's files only because of a new enemy
 #endif

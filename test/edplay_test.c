@@ -40,6 +40,14 @@ static int MfOpen(void) { return g_menu; }
 static void MfSay(const char *s) { strcpy_s(g_said, sizeof g_said, s); }
 static int McSaveCopyOnce(void) { ++g_copies; return g_copyOk; }
 static int McHerePlace(McPlace *p) { GF(); *p = g_hereAt; return g_hereOk; }
+// ---- v3.120.0 GHOST: the game's Swords, the belt
+static BYTE g_eps[18 * 0x40];
+static int g_belt = 9, g_given, g_pinsOut, g_shown, g_endless;
+#define EDY_PINS g_eps
+static int EdySwordFree(void) { return g_endless; }
+static void EdyBeltShow(void) { GF(), ++g_shown; }
+static int EdySwordGive(void) { GF(); return g_belt > 0 ? --g_belt, ++g_given, 1 : 0; }
+static void EdyPinOut(const unsigned char *pin, unsigned id) { GF(), g_pinsOut += *(const unsigned *)(pin + 0x30) == id, memset((void *)pin, 0, 0x40); }
 #include "../src/edplay.inc"
 
 // ================================================================ the small game
@@ -253,7 +261,7 @@ static void RandBlock(int stage, int room)
 }
 static void Fresh(void)  // nothing of a trial, play runs
 {
-    g_edyTab = g_edyRec = g_edyLate = g_edy = 0, g_monN = 0, g_rzStack.depth = 0;
+    g_edyTab = g_edyRec = g_edyLate = g_edy = 0, g_edyPinOn = g_edyShow = g_shown = 0, g_monN = 0, g_rzStack.depth = 0;
     *(int *)At(0x1236D4C) = 6, *(int *)At(0xFD5C20) = *(int *)At(0xFD5AA0) = *(int *)At(0xFD5AA4) = *(int *)At(0xFD5BB0) = 0, *(int *)At(0x10A1C34) = 0;
     *(float *)At(0x10A0F28) = 80.0f;
     g_hooks = g_now = g_hereOk = g_copyOk = 1, g_hard = g_menu = g_playas = g_asked = g_puts = 0, g_said[0] = 0, g_logLen = 0, g_logBuf[0] = 0;
@@ -798,7 +806,7 @@ static void PutT(NthList *l, NthThing t)
 {
     int i;
     for (i = 0; i < l->n; ++i)
-        if (!NthCompare(&l->t[i], &t)) return;
+        if (!NthCompare(&l->t[i], &t) || (NthIsGhost(&t) && NthIsGhost(&l->t[i]) && l->t[i].room == t.room && l->t[i].slot == t.slot)) return;
     if (l->n < NTH_MAX && GoodThing(&t)) l->t[l->n++] = t;
 }
 static void RandThings(NthList *l, int stage, int room, int here, int away)
@@ -1055,6 +1063,62 @@ static void TestNewRandom(void)
            faultsAt[A_START], faultsAt[A_TICK], faultsAt[A_SAVE], faultsAt[A_ROOM] + faultsAt[A_SAME] + faultsAt[A_BACK], faultsAt[A_LOAD] + faultsAt[A_DEATH], faultsAt[A_STOP]);
     memset(&g_ntPack, 0, sizeof g_ntPack);
 }
+// v3.120.0 GHOST: the Swords that the trial put into ghosts of ours go when its room is left, and come back to the belt
+static void EPin(int i, int stage, int room, unsigned id) { BYTE *p = g_eps + 0x40 * i; memset(p, 0, 0x40), *(int *)p = stage, *(int *)(p + 4) = room, *(unsigned *)(p + 0x30) = id; }
+static int EPins(void) { int i, n = 0; for (i = 0; i < 18; ++i) n += *(int *)(g_eps + 0x40 * i + 4) != 0; return n; }
+static void TestGhosts(void)
+{
+    static NthList l, l2;
+    static const unsigned kGame = 0x02060003u;  // a ghost of the game's own
+    int n, k, step, bad = 0, seen = 0;
+    memset(&l, 0, sizeof l), memset(&g_ntPack, 0, sizeof g_ntPack);
+    PutT(&l, Thing(NTH_ENEMY, 2, 6, 1, EDN_WHAT_OF(11, 0))), PutT(&l, Thing(NTH_ENEMY, 2, 6, 2, EDN_WHAT_OF(12, 1))), n = Words(g_nc, 0, &l), g_edyLogQ = 0;
+    for (k = 0; k < 4; ++k) {                  // 0: another room, 1: the same room, 2: F5 again, 3: another world, the game has moved the Sword
+        NClean(2, 6), memset(g_eps, 0, sizeof g_eps), g_belt = 9, g_given = g_pinsOut = 0;
+        EPin(0, 2, 6, kGame), EPin(1, 2, 7, NthEnemyId(7, 1)), EPin(2, 2, 6, NthEnemyId(6, 2));  // the game's own; ours of before, elsewhere and here
+        CHECK(NPlay(g_nc, n, 0, &l) && EPins() == 3 && g_edyPinOn, "a trial with ghosts: %s", EdyWhy());
+        EPin(7, 2, 6, NthEnemyId(6, 1)), EPin(8, 2, 6, kGame + 1), EdyTick(), CHECK(EPins() == 5 && !g_given, "the trial's Sword stands");
+        if (k == 0) NMove(2, 9);
+        if (k == 1) NMove(2, 6);
+        if (k == 2) EdyStop("the editor"), l2 = l, PutT(&l2, Thing(NTH_ITEM, 2, 6, 1, 9)), CHECK(NPlay(g_nc, Words(g_nc, 0, &l2), 0, &l2), "once more: %s", EdyWhy()), n = Words(g_nc, 0, &l);
+        if (k == 3) *(int *)(g_eps + 0x40 * 7 + 4) = 0x63, NMove(3, 9);
+        CHECK(EPins() == 4 && g_pinsOut == 1 && !*(int *)(g_eps + 0x40 * 7 + 4), "%d: it alone goes: %d stand", k, EPins());
+        CHECK(g_given == 1, "%d: back in the belt with the room load (the game's own save at the entry has it): %d", k, g_given);
+        if (k != 2) g_now = 0, EdyTick(), CHECK(!g_shown && g_edy, "the belt is shown later"), g_now = 1, EdyTick();
+        EdyTick(), CHECK(g_shown == 1 && !g_edyShow && g_given == 1, "%d: once", k);
+        NMove(2, 9), CHECK(EPins() == 4 && !g_edy, "%d: nothing is left of it", k);
+    }
+    // the belt is full, or takes one of two
+    for (k = 0; k < 2; ++k) {
+        NClean(2, 6), memset(g_eps, 0, sizeof g_eps), g_belt = k, g_given = 0, CHECK(NPlay(g_nc, n, 0, &l), "a trial");
+        EPin(3, 2, 6, NthEnemyId(6, 1)), EPin(4, 2, 6, NthEnemyId(6, 2)), NMove(2, 9), EdyTick(), EdyTick();
+        CHECK(EPins() == 2 - k && g_given == k && !g_edy && Has("the belt is full"), "full: %d stay, %d come back", EPins(), g_given);
+    }
+    // Endless Swords: none was used up, so the Swords go and the belt gets none, full or not
+    for (k = 0; k < 2; ++k) {
+        NClean(2, 6), memset(g_eps, 0, sizeof g_eps), g_belt = k * 9, g_given = g_shown = 0, g_endless = 1, CHECK(NPlay(g_nc, n, 0, &l), "a trial");
+        EPin(3, 2, 6, NthEnemyId(6, 1)), EPin(4, 2, 6, NthEnemyId(6, 2)), NMove(2, 9), EdyTick(), EdyTick(), g_endless = 0;
+        CHECK(!EPins() && !g_given && !g_shown && !g_edy && Has("none was used up"), "endless: %d stay, %d come back", EPins(), g_given);
+    }
+    // a load: the save has its own Swords; a trial without a word of new things leaves them alone
+    NClean(2, 6), memset(g_eps, 0, sizeof g_eps), g_belt = 9, g_given = 0, CHECK(NPlay(g_nc, n, 0, &l), "a trial"), EPin(3, 2, 6, NthEnemyId(6, 1)), NMove(2, 9), CHECK(g_given == 1, "back");
+    EdyLoad(), CHECK(!g_edyShow && !g_edyPinOn && !g_edy, "a load"), EPin(3, 2, 6, NthEnemyId(6, 1)), NMove(2, 6), EdyTick(), CHECK(EPins() == 1 && g_given == 1, "the save's stand");
+    NClean(2, 4), g_nc[0] = Ch(DOG, Fl(1234.0f)), CHECK(NPlay(g_nc, 1, 0, NULL) && !g_edyPinOn, "no new things"), EPin(4, 2, 4, NthEnemyId(4, 1)), NMove(2, 9), CHECK(EPins() == 2, "nothing of it");
+    // two ghosts of two worlds with one number: no trial
+    n = Words(g_nc, 0, &l), l.t[l.n] = Thing(NTH_ENEMY, 3, 6, 1, EDN_WHAT_OF(13, 1)), ++l.n, NClean(2, 6), CHECK(!EdyStartNew(g_nc, n, 0, &l, 2, 6) && !g_edy, "twins"), --l.n;
+    // a fault at every step: a Sword is never lost
+    for (step = 1; step < 200; ++step) {
+        NClean(2, 6), memset(g_eps, 0, sizeof g_eps), g_belt = 9, g_given = 0;
+        if (!NPlay(g_nc, n, 0, &l)) { CHECK(0, "a trial"); break; }
+        EPin(3, 2, 6, NthEnemyId(6, 1)), g_faultAt = step, NMove(2, 9);
+        if (g_faultAt > 0) k = 0; else k = 1;
+        g_faultAt = 0, EdyTick(), NMove(2, 6), EdyTick(), seen += k;
+        if (g_given + EPins() < 1 || g_given > 1) ++bad;
+        if (!k) break;
+    }
+    CHECK(!bad && seen > 1, "faults: %d of %d bad", bad, seen);
+    memset(g_eps, 0, sizeof g_eps);
+}
 int main(int argc, char **argv)
 {
     char full[MAX_PATH];
@@ -1090,7 +1154,7 @@ int main(int argc, char **argv)
         Text(s), Save(A1);
     }
     Pack(""), TestRandomTrials(0, 0), TestRandomTrials(1, 0), TestRandomTrials(0, 1), TestRandomTrials(1, 1);
-    TestNewRules(), TestNewSaves(), TestNewRandom();
+    TestNewRules(), TestNewSaves(), TestNewRandom(), TestGhosts();
     Wipe(full);
     printf("edplay_test: %d checks (and %d of places_test), %d failed\n", g_checks - k, k, g_fails);
     return g_fails ? 1 : 0;

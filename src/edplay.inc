@@ -20,6 +20,9 @@
 //   more at the next room load, for what was made for the trial stands here until then. The game loads its "taken" bits BEFORE the enemies'
 //   block (save_record.c SaveSnapshotApply): in EdyLoad they are the loaded game's already and are not touched. A save copies them after the
 //   enemies' block: out in EdySaveBegin, back in EdySaveTaken (pickpool.inc PpSave) or at the next tick.
+// - v3.120.0 GHOST: a Sword of Obedience that the trial put into a ghost of ours goes with it: at the next room load the game's table of Swords and its
+//   pickups lose it and the belt gets it, in one go (EdyPinsBack): the game makes its own save at a room's entry. Is the belt full, it stays in the floor and can be pulled out by
+//   hand. One that stood there before the trial stays, as with the game's own ghosts. A save during the trial has the Sword in the floor: nothing is lost.
 //   No new things in the editor's list and in the pack's: nothing of this runs.
 #include "edplay_sim.h"
 #define EDY_MGR ((unsigned char *)0xFCF010)              // gEnemyManager.kill_bits
@@ -54,6 +57,30 @@ static void EdyStay(const McPlace *p)  // v3.114.0 B1: Room 302: the new room pu
     pos[0] = p->x, pos[1] = p->y, pos[2] = p->z, pos[3] = 1.0f;
     ((void(__cdecl *)(float *, float))0x52CEE0)(pos, p->yaw);  // after 0x4F7220
 }
+#define EDY_PINS ENM_PINS                                // v3.120.0 GHOST: the game's Swords
+static int EdySwordGive(void)  // one Sword into the belt, as data only, for a room is being built: 1 = it is there, 0 = no place
+{
+    int i;
+    for (i = 0; g_invStOn && i < 10; ++i) {  // (Stackable Items: on a stack that has room)
+        InvEnt *const e = &INV_BLOCK->e[i];
+        if (e->id == 5 && e->count > 0 && e->count < INV_ST_MAX) return ++e->count, 1;
+    }
+    return !((int(__cdecl *)(int))0x4F5900)(5);
+}
+static int EdySwordFree(void) { return McSetState(MP_SWORD) != MCP_STOCK; }  // Endless Swords (ours or another's): none is used up, so none is owed
+static void EdyBeltShow(void) { ((void(__cdecl *)(void))0x514A90)(); }  // (as McGive)
+static void EdyPinOut(const unsigned char *pin, unsigned id)  // the Sword's pickup goes (the room has not made it yet: 0x4F40B0 runs after the script), then the Sword
+{
+    BYTE *r = (BYTE *)(ULONG_PTR)DROP_REC_VA;
+    int i;
+    for (i = 0; i < DROP_REC_N; ++i, r += PP_REC_SIZE)
+        if (r[0] == 1 && r[1] && r[2] && *(const short *)(r + 6) == *(const int *)pin && *(const short *)(r + 8) == *(const int *)(pin + 4) &&
+            *(const short *)(r + 0x38) == 5 && *(const unsigned *)(r + 0x70) == id) {
+            r[0] = r[2] = 0;  // PickupRecordClear 0x4F3D10
+            break;
+        }
+    ((int(__cdecl *)(int))0x543200)((int)id);  // PlayerPinRemove: its body in this room too
+}
 static int EdyAsleep(void) { return McAsleep(1, McFlag); }  // v3.114.0 B1: the opening nightmare and the waking up
 static int EdyView302(void) { return HyViewTaken(); }
 static void EdyPut(const McPlace *p)
@@ -76,6 +103,8 @@ static unsigned char g_edyWas[EDY_PART], g_edyLive[EDY_PART];
 static NthList g_edyNew;                                 // the trial's new things, before NtTrialSet takes them
 static int g_edyNt;                                      // 1 = this trial has a word about new things: their bits come and go with its room
 static EdyTook g_edyTook;
+static EdyPins g_edyPins;                                // v3.120.0 GHOST: the Swords in ghosts of ours before the trial
+static int g_edyPinOn, g_edyShow;                        // 1 = g_edyPins counts until the next room load; the belt has got a Sword and shall show itself
 static volatile LONG g_edyLogQ;
 #define EDY_LOG(...) do { if (LogQuota(&g_edyLogQ, 200)) Log(__VA_ARGS__); } while (0)
 
@@ -111,7 +140,7 @@ static void EdyAgain(void)
     g_rzWas = g_plcN ? PlcWas : NULL;
     RmPlacesAgain(), DropStatsAgain();
 }
-static void EdyFlag(void) { g_edy = g_edyTab || g_edyRec || g_edyLate; }
+static void EdyFlag(void) { g_edy = g_edyTab || g_edyRec || g_edyLate || g_edyPinOn || g_edyShow; }
 static int EdyPutCopy(unsigned char *at, unsigned va, unsigned v) { (void)va; memcpy(at, &v, 4); return 1; }
 typedef struct { PlcMap *map; PlcWord *w; int n, things; } EdyNew;
 static int EdyJudge(const EdsChange *c, int n, int own, EdyNew *o)  // -1 = good (o is the caller's), else EDW_*
@@ -202,7 +231,7 @@ static void EdyTabEnd(const char *why)
 static void EdyStopC(const char *why)
 {
     EdyTabEnd(why);
-    if (EDY_MGR_STAGE < 0) g_edyRec = g_edyTook.on = 0;              // another game's blocks: nothing of ours is in them
+    if (EDY_MGR_STAGE < 0) g_edyRec = g_edyTook.on = g_edyPinOn = g_edyShow = 0;  // another game's blocks: nothing of ours is in them
     if (g_edyTook.on) EdyTookBack(EDY_TOOK, &g_edyTook);
     if (g_edyRec) EdyBitsBack(EDY_MGR, g_edyWas, &g_edyObj);         // (the records: at the next room load)
 }
@@ -244,16 +273,35 @@ static int EdyTrialPack(const char *why, int same)  // places.inc PlcReloadC (g_
     EdyStop(why);
     return 0;
 }
+static void EdyPinsBack(void)  // v3.120.0 GHOST: the trial's room is left: its Swords go
+{
+    int i, gone = 0, stay = 0;
+    const int none = EdySwordFree();
+    g_edyPinOn = 0;
+    for (i = 0; i < NTH_PINS; ++i) {
+        const unsigned id = EdyPinNew(&g_edyPins, EDY_PINS, i);
+        if (!id) continue;
+        if (!none && !EdySwordGive()) {
+            ++stay;
+            continue;
+        }
+        g_edyShow = !none, ++gone;  // (the belt first: a fault in between may leave one too many, never one too few)
+        EdyPinOut(EDY_PINS + NTH_PIN_SIZE * (unsigned)i, id);
+    }
+    if (gone && none) EDY_LOG("places: %d Sword(s) of Obedience of the trial's ghosts are gone from the floor (Endless Swords: none was used up)", gone);
+    else if (gone || stay) EDY_LOG("places: %d Sword(s) of Obedience of the trial's ghosts are back in the belt, %d stay(s) in the floor (the belt is full)", gone, stay);
+}
 static void EdyRoomLoadC(int room)
 {
     const int stage = EDY_I(0xFD5A90);
     int raised = 0, n, lost;
     if (EDY_MGR_STAGE < 0) {  // a new game or a load since: the block is not the one we took from
-        g_edyRec = g_edyTook.on = 0;
+        g_edyRec = g_edyTook.on = g_edyPinOn = g_edyShow = 0;
         EdyTabEnd("another game");
         return;
     }
     if (g_edyTook.on) EdyTookBack(EDY_TOOK, &g_edyTook), g_edyTook.on = 0;  // (first: before newthings.inc and the room's script ask them)
+    if (g_edyPinOn) EdyPinsBack();
     if (g_edyRec) {
         g_edyRec = 0;
         lost = EdyBack(EDY_MGR, g_edyWas, &g_edyObj, 0);
@@ -270,7 +318,7 @@ static void EdyRoomLoadC(int room)
     memcpy(g_edyWas, EDY_MGR, EDY_PART);
     g_edyRec = 1, g_edyTab = EDY_IN, g_edyPut = 0;
     n = EdyOut(EDY_MGR, &g_edyObj, &raised);
-    if (g_edyNt) EdyTookIn(EDY_TOOK, &g_edyTook, stage, room);
+    if (g_edyNt) EdyTookIn(EDY_TOOK, &g_edyTook, stage, room), EdyPinsIn(&g_edyPins, EDY_PINS), g_edyPinOn = 1;
     EDY_LOG("places: room %d:%d is built for the trial: %d enemy record(s) set aside, %d killed enemy(ies) stand up for it", stage, room, n, raised);
 }
 static void EdyRoomLoad(int room)
@@ -285,7 +333,7 @@ static void EdyRoomLoad(int room)
 }
 static void EdyLoad(void)  // a save is about to replace the whole block; the "taken" bits are the save's already
 {
-    g_edyRec = g_edyTook.on = 0;
+    g_edyRec = g_edyTook.on = g_edyPinOn = g_edyShow = 0;
     EdyStop("a game is loaded");
     EdyFlag();
 }
@@ -404,6 +452,7 @@ static void EdyTickC(void)
     const int mode = EDY_I(0x1236D4C);
     if (g_edyTook.on) EdySaveTaken();  // (a save without PpSave: the game's own pool)
     if (g_edyLate && !(g_rzStack.depth > 0)) EdyTablesOut();
+    if (g_edyShow && mode == 6 && EdyNow()) g_edyShow = 0, EdyBeltShow();  // v3.120.0 GHOST
     if (!g_edyTab) return;
     if (mode >= 1 && mode <= 3) { EdyStopC("the title"); return; }
     if (!(*(volatile float *)0x10A0F28 > 0.0f) || EDY_I(0xFD5BB0) || EDY_I(0x10A1C34) == 0x0A) { EdyStopC("death"); return; }

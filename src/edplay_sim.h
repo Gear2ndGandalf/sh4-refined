@@ -82,8 +82,33 @@ static int EdyThings(const NthList *l)
         if (NthJudge(l->t[i].sort, v)) return 0;
         for (k = 0; k < i; ++k)
             if (!NthCompare(&l->t[k], &l->t[i])) return 0;
+        if (NthIsGhost(&l->t[i]) && NthGhostTwin(l->t, i, l->t[i].world, l->t[i].room, l->t[i].slot) >= 0) return 0;  // v3.120.0 GHOST
     }
     return 1;
+}
+// v3.120.0 GHOST: the Swords that stood in ghosts of ours before the trial (the game's table: newthings_sim.h NthPinAt). A new one is the trial's, wherever
+// the game has put it since: of ours only the trial's room had any, and nobody can stand under two
+typedef struct { int n; unsigned id[NTH_PINS]; } EdyPins;
+static unsigned EdyPinId(const unsigned char *pins, int i)  // whose Sword entry i is, 0 = none of ours
+{
+    int room;
+    unsigned id;
+    memcpy(&room, pins + NTH_PIN_SIZE * (unsigned)i + 4, 4), memcpy(&id, pins + NTH_PIN_SIZE * (unsigned)i + 0x30, 4);
+    return room && NthIsOurId(id) ? id : 0;
+}
+static void EdyPinsIn(EdyPins *k, const unsigned char *pins)
+{
+    int i;
+    for (k->n = i = 0; i < NTH_PINS; ++i)
+        if (EdyPinId(pins, i)) k->id[k->n++] = EdyPinId(pins, i);
+}
+static unsigned EdyPinNew(const EdyPins *k, const unsigned char *pins, int i)  // its ghost's id, 0 = not the trial's
+{
+    const unsigned id = EdyPinId(pins, i);
+    int j;
+    for (j = 0; id && j < k->n; ++j)
+        if (k->id[j] == id) return 0;
+    return id;
 }
 static int EdyThingsSame(const NthList *a, const NthList *b) { return a->n == b->n && !memcmp(a->t, b->t, (size_t)a->n * sizeof a->t[0]); }
 typedef struct {

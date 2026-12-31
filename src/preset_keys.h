@@ -267,7 +267,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "ScreenEffects", "NoiseStrength", PKV_ENUM, PK_NEXT_START, "|Low|Normal|High|Very High|", 0, 0 },
     { "ScreenEffects", "NoiseType", PKV_ENUM, PK_NEXT_START, "|Stock|Fine|Coarse|Film|VHS|Scan Roll|Rain|", 0, 0 },
     { "ScreenEffects", "Preview", PKV_ENUM, PK_NEXT_START, "|Off|Stock|Live|", 0, 0 },
-    { "Shadows", "Darkness", PKV_ENUM, PK_NEXT_START, "|25 %|40 %|55 %|70 %|85 %|100 %|", 0, 0 },
+    { "Shadows", "Darkness", PKV_ENUM, PK_NEXT_START, "|25 %|40 %|55 %|70 %|85 %|100 %|125 %|150 %|", 0, 0 },
     { "Shadows", "Edge", PKV_ENUM, PK_NEXT_START, "|Stock|Soft|", 0, 0 },
     { "Sound", "Background", PKV_ENUM, PK_NEXT_START, "|Mute|Play|", 0, 0 },
     { "Sound", "Mode", PKV_ENUM, PK_NEXT_START, "|Mono|Stereo|Headphones|Surround|", 0, 0 },

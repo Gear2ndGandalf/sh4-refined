@@ -4,6 +4,15 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.120.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **Six ghosts for your own packs.** The editor in the game (New enemy) now also offers the ghosts of six victims: Victim 01, 04, 10, 12, 13 and 14. As in the game, a ghost never dies: beaten down it gets up again, and only a **Sword of Obedience** holds it. It then lies there every time you come back, on both visits and after saving and loading, until you pull the Sword out.
+- **When they wait for the story:** the ghosts in the Water Prison come once the game's own have appeared there, and Victim 04 comes once you have met that ghost. Until then the editor's panel says why one is not there. Victim 13 is not offered in one room of the Subway World (2:3), because the game does not always let that ghost in there.
+- **"Play it" and the Swords:** Swords you use on your new ghosts while trying out a room come back to your belt when you leave it. If the belt is full, the Sword stays in the floor and you can pull it out.
+- **A pack with a ghost needs v3.120.0.** An older version leaves out all the new things of such a pack.
+- **Shadows can be darker than in the game.** Effects > Shadows > Darkness has two new steps, **125 %** and **150 %**, for Henry and Eileen alike. While Playable Eileen v1.61.0 or older is installed the row still ends at 100 %, because that mod already makes the shadows darker by itself. Nothing changes there, and your setting stays as it is.
+- **The submachine gun casts a shadow** when Eileen carries it. In the original game it has none. With Playable Eileen installed, that mod already does this.
+
 ## v3.119.0 (new, not yet tested in game; the last tested version is v3.107.0)
 - **Night Mode works now, and at once.** Before, it only looked at the volume the game had set and changed almost nothing (4 of 996 sounds in one evening). It now knows how loud each sound really is: with High, shots are about 13 dB quieter and footsteps about 3 dB louder (measured in the running game); Low does about half of that. A change is heard immediately, also in the Options, and Off gives back exactly the game's own volumes. If you use High already, expect shots to be clearly quieter than before.
 - **Voice Volume, Stereo Width, Sound Mode and Headphones** also take hold at once, on sounds that are already playing.

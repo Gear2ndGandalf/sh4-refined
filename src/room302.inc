@@ -147,6 +147,8 @@ static const char *R3PeText(char *b, size_t n)
     return b;
 }
 
+static int g_shGun;           // v3.120.0 GUNSH: shadows.inc
+static void ShGunTick(void);
 #include "stickfix.inc"  // v3.116.0 STICK: a quick flick of a stick (after the probe and R3PeLists)
 #include "hbody.inc"  // v3.62 HY362: Henry's first-person body (after the probe's state; R3Install / R3Tick / the rows call it)
 #include "ebody_env.h"  // v3.94.0 CORE: Eileen's first-person body, through Playable Eileen's sites (the parts: ebody_env.h)
@@ -521,6 +523,7 @@ static void R3Tick(void)
         float w;
         if (!g_r3Decided) R3Decide(1, "first game tick");
         if (g_sfState == SF_WAIT) SfDecide(1);  // v3.116.0 STICK: Playable Eileen has had her turn
+        if (!g_shGun) ShGunTick();  // v3.120.0 GUNSH: the same (shadows.inc)
         HyTick();  // v3.62 HY362
         EaHisLook("his row is On");  // v3.100.0 HENRY: his reaching hand
         w = 10.5f * g_moveK * R3WalkK();

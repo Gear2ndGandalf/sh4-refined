@@ -6,6 +6,9 @@
 // - A new enemy has an id that EnmIsCopyId knows (its last digit 0 is no copy's): in no save, no record, no kill count. Follow, Copies' dead
 //   ring and the copies' ledger leave it out (NthIsOurId). It stands at its place with full health whenever the room is entered.
 // - Killed: NtTick sets its bit in the save's "taken" bits. A pickup is one of the room's fixed ones: the game asks and sets its bit itself.
+// - v3.120.0 GHOST: a victim's ghost never dies (NtKilled). Under a Sword of Obedience it lies there at every return, as long as the game's table of Swords
+//   (in every save) has its Sword here: NtMakeHeld lets the game's own create take it from its record. The record is kept in g_ntKept, over a save in
+//   save\SH4Refined_pins.dat (pincopy.inc), whatever Enemy Copies says; without one it lies at its Sword. Only NtAfterC makes one of ours, never pincopy.inc.
 // - Its own fault guard: a fault switches new things off for the session and touches neither Copies nor Follow.
 // - No list: an int test at a room load, at a tick and at a re-read an empty folder listing.
 #ifndef NT_TEST  // (test\newthings_host_test.c has its own game)
@@ -16,6 +19,8 @@
 #define NT_OBJS (*(const BYTE *const volatile *)0x13D8200)        // the event objects: +4 task, +0x0C next, +0x22 item, +0x24 its bit
 #define NT_LOADING() (*(volatile int *)0xFD5A74 != 0 || g_qsLoading)
 #define NT_CHAIRSGONE() ((*(volatile const BYTE *)0x13D8143 & 0x40) != 0)  // v3.115.0 X3: story flag 0x51E: from then on world 7 has no Wheelchairs (0x4CC430)
+#define NT_PINS ENM_PINS                                          // v3.120.0 GHOST: the game's Swords (newthings_sim.h NthPinAt)
+#define NT_FLAG(n) ENM_FLAG(n)                                    // a story flag
 #define NT_GAME() (g_exe == (HMODULE)0x400000)
 // v3.115.0 X3: the stain a Wall Man draws on his wall is in this room (as EnmJfHere: the game's own getter, reads only). His draw reads it without
 // a look, and a room without it is a crash (0x4C5570). Other bytes there than the game's own, or a fault: no Wall Man
@@ -42,7 +47,7 @@ typedef struct {
     NthThing t;
     unsigned id;               // of an enemy
     const unsigned char *task;
-    int made, dead;
+    int made, dead, pin;       // pin: v3.120.0 GHOST: its Sword stands here
     char why[120];             // "" = it was made
 } NtOne;
 static NthList g_ntPack, g_ntTrial, g_ntNone;
@@ -54,6 +59,7 @@ static unsigned g_ntKeys[ENM_EXTRA_MAX];                          // the whole f
 static int g_ntKeysN;
 static PlcU64 g_ntKey;                                            // the files of the last reading (0 = none, or read again next time)
 static volatile LONG g_ntLogQ, g_ntLogV;
+static NthKept g_ntKept[NTH_PINS];                                // v3.120.0 GHOST: how ours lay under their Swords
 static DWORD g_ntFaultCode;
 static void *g_ntFaultAt;
 
@@ -102,6 +108,38 @@ static const char *NtName(const NthThing *t)
     const int k = t->sort == NTH_ENEMY ? NthKindFind(t->type, t->look) : -1;
     const char *const s = t->sort == NTH_ENEMY ? (k < 0 ? NULL : kNthKinds[k].name) : NthItemText(t->item);
     return s ? s : "?";
+}
+
+// ---------------------------------------------------------------- v3.120.0 GHOST: under a Sword
+// The one place that says which ghost waits for the story. The creates of these two set a story flag (0x4AFA90: in world 4 0x2D3, which the prison's
+// events read; 0x47FB50 with look 1: 0x23B): one of ours before the game's own would tell the story that it has happened
+static const char *NtStoryWhy(const NthThing *t)  // NULL = the story has nothing against it
+{
+    if (t->sort != NTH_ENEMY) return NULL;
+    if (t->type == 11 && t->world == 4 && !NT_FLAG(0x2D3)) return "the ghosts of the Water Prison have not appeared in your game yet";
+    if (t->type == 13 && t->look == 1 && !NT_FLAG(0x23B)) return "Victim 04 has not appeared in your game yet";
+    return NULL;
+}
+static void NtRecordGone(const unsigned char *r)  // the game's record of one of ours is about to be deleted
+{
+    if (!NthGhostKind(NthRecShort(r, 0x24)) || NthKeptPut(g_ntKept, NT_PINS, r, g_enmClock) || NthRecShort(r, 0x26) != NTH_PINNED) return;
+    if (LogQuota(&g_ntLogQ, 400)) Log("new things: room %d:%d: ghost %08X lay under a Sword that is not there any more, or never got a place (the game has 18): it stands when you come back", r[0x36], r[0x37], NthRecId(r));
+}
+static void NtKeptClear(void) { memset(g_ntKept, 0, sizeof g_ntKept); }
+static void NtKeptBack(const unsigned char *r) { NthKeptPut(g_ntKept, NT_PINS, r, g_enmClock); }
+static int NtKeptRec(unsigned id, int world, unsigned char *r)
+{
+    const int k = NthKeptFind(g_ntKept, id, world);
+    return k < 0 ? 0 : (memcpy(r, g_ntKept[k].rec, NTH_REC), 1);
+}
+static int NtSwordAt(int room, int slot)
+{
+    const unsigned id = NthEnemyId(room, slot);
+    int w, r;
+    for (w = 2; id && w <= 8; ++w)
+        for (r = 1; r < NTH_ROOMS; ++r)  // (also one that the story has put into another room)
+            if (NthPinAt(NT_PINS, id, w, r) >= 0) return 1;
+    return 0;
 }
 
 // ---------------------------------------------------------------- the file
@@ -209,7 +247,7 @@ static void NtBeforeC(int room)
         int kb = 0, n0, v[10];
         if (o->t.sort != NTH_ENEMY || NtBit(&o->t)) continue;
         NthValues(&o->t, v);
-        if (NthJudge(NTH_ENEMY, v) || (o->t.type == 7 && !RmGumGuard())) continue;  // (NtJudge says it)
+        if (NthJudge(NTH_ENEMY, v) || (o->t.type == 7 && !RmGumGuard()) || NtStoryWhy(&o->t)) continue;  // (NtJudge says it)
         for (k = 0; k < i; ++k)
             if (g_ntRoom[k].t.sort == NTH_ENEMY && g_ntRoom[k].made < 0 && g_ntRoom[k].t.type == o->t.type && g_ntRoom[k].t.look == o->t.look) break;
         o->made = -1;  // (its files were asked for; NtAfterC takes it back)
@@ -293,6 +331,14 @@ static const char *NtSpaceWhy(int type)
     _snprintf_s(s_why, sizeof s_why, _TRUNCATE, "there is no space: %s", kEnmSpaceWhy[r]);
     return s_why;
 }
+static BYTE *NtFreeRecord(void)
+{
+    BYTE *r = ENM_RECORDS;
+    int i;
+    for (i = 0; i < 64; ++i, r += NTH_REC)
+        if (!*(const short *)(r + 0x26)) return r;
+    return NULL;
+}
 static const char *NtJudge(const NtOne *o, int mgr, int boss)  // NULL = make it
 {
     const NthThing *const t = &o->t;
@@ -309,6 +355,10 @@ static const char *NtJudge(const NtOne *o, int mgr, int boss)  // NULL = make it
     if (!mgr) return "the game keeps enemies out of this room now";
     if (boss) return "a boss is in the room";
     if (t->type == 7 && !RmGumGuard()) return "Gum Heads need the crash guard, which is not in";
+    {
+        const char *const s = NtStoryWhy(t);  // v3.120.0 GHOST
+        if (s) return s;
+    }
     if (o->why[0]) return o->why;  // (its files: NtBeforeC)
     if (!EnmLoadedHere(t->type, t->look)) return "its files are not in this room";
     if (t->type == 5 && !NtWallPic()) return "the picture for its wall is not in this room";  // v3.115.0 X3
@@ -316,8 +366,10 @@ static const char *NtJudge(const NtOne *o, int mgr, int boss)  // NULL = make it
     if (ENM_FIND(o->id)) return "it stands there already";
     {
         const char *const s = NtSpaceWhy(t->type);
-        return s ? s : NtPlaceWhy(t);
+        if (s) return s;
     }
+    if (o->pin) return NtFreeRecord() ? NULL : "there is no space: the enemy records are full";  // v3.120.0 GHOST: it lies where its Sword is, also when you arrive on top of it
+    return NtPlaceWhy(t);
 }
 static void NtCmd1(int tag, DWORD a) { EnmCmd(tag, &a); }
 static void NtDescribe(const NthThing *t, BYTE *d)  // the commands a room script would have for it; the game's descriptor is as before then, also after a fault
@@ -364,11 +416,65 @@ static const BYTE *NtObject(const unsigned char *task, const NthThing *t)  // th
         if (*(const unsigned char *const *)(o + 4) == task) return *(const short *)(o + 0x22) == t->item && *(const short *)(o + 0x24) == 30 + t->slot ? o : NULL;
     return NULL;
 }
+// v3.120.0 GHOST: its Sword stands here: its record stands in the game's table while the game makes it, so the create lays it down by itself (gate 4: 0x464F20;
+// EnmGatePin lets it in where the game's rule for ghosts and rooms says no). As enemies.inc EnmCopyFromStore does it for copies
+static int NtMakeHeld(NtOne *o, int room)
+{
+    __declspec(align(16)) BYTE d[NT_DESC_N];
+    __declspec(align(16)) float in[4], at[4];
+    const int k = NthKeptFind(g_ntKept, o->id, o->t.world), p = NthPinAt(NT_PINS, o->id, o->t.world, room);
+    const int kept = k >= 0 && NthRecShort(g_ntKept[k].rec, 0x24) == o->t.type && g_ntKept[k].rec[0x33] == o->t.look;
+    const short type = *NT_TTYPE;
+    BYTE rec[NTH_REC], *const slot = NtFreeRecord(), *r, *task;
+    int i, state;
+    if (!slot || p < 0) return 0;
+    if (kept) {
+        float cd, hp, mx = ENM_MAXHP(o->t.type, o->t.look);
+        memcpy(rec, g_ntKept[k].rec, sizeof rec);
+        memcpy(&hp, rec + 0x28, 4), memcpy(&cd, rec + 0x3C, 4);
+        if (_finite(hp) && _finite(cd) && _finite(mx)) EnmGhostDecay(&cd, &hp, mx, ENM_DIFFICULTY(), g_enmClock - g_ntKept[k].clock);  // (as the game's own lie in its table)
+        else hp = cd = 0.0f;
+        memcpy(rec + 0x28, &hp, 4), memcpy(rec + 0x3C, &cd, 4), memset(rec + 0x38, 0, 4);
+        memcpy(in, rec, 16);
+        ENM_FROM_REC(at, in);
+    } else {
+        float y;
+        memcpy(at, NT_PINS + NTH_PIN_SIZE * (unsigned)p + 0x10, 12), at[3] = 0.0f;
+        if (!g_gtWorldOk || !NwHasTree2() || !_finite(at[0]) || !_finite(at[1]) || !_finite(at[2]) || !NtFloorNear(at, &y)) {
+            NtWhyPut(o, "there is no floor under its Sword");
+            return 0;
+        }
+        at[1] = y;
+        ENM_TO_REC(in, at);
+        NthLie(rec, &o->t, o->id, in, NtTurn(o->t.turn));
+    }
+    if (!_finite(at[0]) || !_finite(at[1]) || !_finite(at[2])) return 0;
+    NtDescribe(&o->t, d);
+    memcpy(d + 0x14, at, 12);
+    __try {
+        *NT_TTYPE = 0;
+        memcpy(slot, rec, sizeof rec);
+        ENM_CREATE(d, room, o->id);
+    } __finally {
+        *NT_TTYPE = type;
+        for (i = 0, r = ENM_RECORDS; i < 64; ++i, r += NTH_REC)
+            if (*(const short *)(r + 0x26) && NthRecId(r) == o->id) memset(r, 0, NTH_REC);  // (the create has deleted it already)
+    }
+    task = ENM_FIND(o->id);
+    if (!task || !EnmWork(task) || (state = *(const int *)(EnmWork(task) + 0x3C)) == 0x10) return 0;
+    if (k >= 0) g_ntKept[k].used = 0;  // (the game writes a new one when you leave)
+    ++g_ntAlive, o->task = task;
+    if (LogQuota(&g_ntLogQ, 400))
+        Log("new things: room %d:%d: enemy %d, %s, is under its Sword of Obedience: made %s%s", o->t.world, room, o->t.slot, NtName(&o->t),
+            kept ? "as it lay" : "at the Sword (how it lay is not known)", state == NTH_PINNED ? "" : ", but it does not lie there");
+    return 1;
+}
 static int NtMake(NtOne *o, int room)
 {
     __declspec(align(16)) BYTE d[NT_DESC_N];
     const short type = *NT_TTYPE;
     BYTE *task;
+    if (o->pin) return NtMakeHeld(o, room);
     NtDescribe(&o->t, d);
     __try {
         *NT_TTYPE = 0;  // (0x52C900 gives it to a pickup's task; the stock ones have 0)
@@ -400,8 +506,9 @@ static void NtAfterC(int room)
         NtOne *const o = &g_ntRoom[i];
         const char *why;
         o->made = 0;
+        o->pin = NthIsGhost(&o->t) && NthPinAt(NT_PINS, o->id, o->t.world, room) >= 0;  // v3.120.0 GHOST
         why = NtJudge(o, mgr, boss);
-        if (!why && !NtMake(o, room)) why = "the game did not make it";
+        if (!why && !NtMake(o, room)) why = o->why[0] ? o->why : "the game did not make it";
         if (why != o->why && why) NtWhyPut(o, why);
         if (!why) o->made = 1, o->why[0] = 0, ++made;
         if (LogQuota(&g_ntLogQ, 400))
