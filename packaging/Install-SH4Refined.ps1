@@ -23,8 +23,8 @@
     "..", no protected file, a known status, an md5); one bad row and nothing is changed.
     Never touched: SH4Refined.ini (in the game folder and in SH4Refined\; the one exception is PLAYABLE EILEEN below),
     your preview pictures (*mine*), logs\,
-    save\, textures\, your own content in SH4Refined\custom\ (the install makes that folder, empty, when it is
-    missing, and says what is in it), the picture dumps in SH4Refined\custom_dump\ and SH4Refined\widescreen_dump\,
+    save\, textures\, your own content in SH4Refined\custom\ (the install makes that folder when it is missing,
+    puts the seven MENU LANGUAGES below into it, and says what else is in it), the picture dumps in SH4Refined\custom_dump\ and SH4Refined\widescreen_dump\,
     and the diagnostic files in SH4Refined\diag\.
     SH4 Refined itself moves your settings, logs and F7 pictures into SH4Refined\ at the next game start (the old
     SH4Refined.ini in the game folder is copied there once and kept). The how-to for your own content is
@@ -73,11 +73,20 @@
     v3.112: when no package of it lies there, the installer looks up its newest release on GitHub (one request to
     api.github.com) and asks (default No) whether to download it. The download is checked against that release's own
     SHA256SUMS.txt. Nothing is looked up with -NoEileen, -WhatIf or -Update, or when nobody can answer.
+    v4.3.0 MENU LANGUAGES: SH4 Refined's menus in Dutch, French, German, Italian, Portuguese, Russian and Spanish, seven
+    folders SH4Refined\custom\<language> Menus\ with two files each (pack.ini, text\refined.txt). You choose one in the
+    game: Options, Interface, Menu Words; no setting is changed here. What was put there is recorded with its md5 in
+    SH4Refined\data\install\languages.install.csv. An update replaces a text only while it is still the one that was put
+    there: one you changed, a folder of the same name that was there before, and a folder you took out stay as they are.
+    -Uninstall sends the unchanged ones to the Recycle Bin; a changed one counts as your own content (asked).
 
 .PARAMETER WithEileen
     Install Playable Eileen too when its package lies beside this installer, without asking (with -Uninstall: remove it too).
 .PARAMETER NoEileen
     Do not look for Playable Eileen and do not ask (with -Uninstall: leave it in the game).
+
+.PARAMETER NoLanguages
+    Do not put the menu languages in and do not update them (see MENU LANGUAGES above).
 
 .PARAMETER ReplaceTools
     Install the package's tools even when the installed one is newer than the package's, or when its version cannot
@@ -121,6 +130,8 @@ param(
     # -Uninstall: remove it too / leave it in.
     [switch]$WithEileen,
     [switch]$NoEileen,
+    # v4.3.0: leave the menu languages alone: none is put into SH4Refined\custom\, none there is updated.
+    [switch]$NoLanguages,
     # v3.102: one more folder where Playable Eileen's package may lie (the updater passes the folder it was started from).
     # Only an existing folder on a local drive is looked at.
     [string]$AlsoLookIn,
@@ -242,10 +253,17 @@ $OldLayoutStock = 'SH4Refined_preview_stock.*'                           # root 
 # (a dgVoodoo.conf the player already had; -Uninstall leaves it).
 $ManifestStatuses = @('ours', 'replaced', 'kept')
 # v3.68: the player's own content (the dll only reads it; the installer makes the empty folder and never touches what
-# is in it), the kind folders inside it (any other sub-folder is a pack; one starting with "_" is off), and the dll's
+# the player put in it), the kind folders inside it (any other sub-folder is a pack; one starting with "_" is off), and the dll's
 # picture dumps (written for the player to paint; never touched either). All are protected (Test-Protected).
 $CustomRel      = 'SH4Refined\custom'
 $CustomKinds    = @('widescreen', 'textures', 'fonts', 'presets', 'preview')
+# v4.3.0: the one thing the installer does put there: the menu languages (see "the menu languages" below).
+$LangManifestName = 'languages.manifest.csv'
+$LangSrcTop       = 'Menu languages'
+$LangRecordRel    = 'SH4Refined\data\install\languages.install.csv'
+$LangNames        = @('Dutch Menus', 'French Menus', 'German Menus', 'Italian Menus', 'Portuguese Menus', 'Russian Menus', 'Spanish Menus')
+$LangText         = 'text\refined.txt'
+$LangFiles        = @('pack.ini', $LangText)                           # the text last: it decides whether a folder is still ours
 $DumpRels       = @('SH4Refined\custom_dump', 'SH4Refined\widescreen_dump', 'SH4Refined\logs\custom_dump', 'SH4Refined\logs\widescreen_dump')   # old + new places (layout 2)
 # v3.68 MERGE: the dll's diagnostic files (InterpDiag: SH4Refined_pacing.csv and the frame dumps; written only when the
 # hidden [Window] InterpDiag asks), protected and asked at -Uninstall like the dumps.
@@ -1613,8 +1631,8 @@ function Show-Locations {
 
 # SH4Refined\custom\ (v3.68): the player's own content, which the dll only reads. With $Create the empty folder is made
 # when it is missing (a folder only: no manifest row, so -Uninstall never lists it as ours); without it (-WhatIf) the
-# run only says it would. Then one line counts what is in it (pack folders = sub-folders not starting with "_" and not
-# named like a kind folder; files counted without entering a junction or link). Nothing inside is ever written, moved
+# run only says it would. Then one line counts what is in it, without the menu languages that are as they were put there (pack folders = sub-folders not starting with "_" and not
+# named like a kind folder; files counted without entering a junction or link). Nothing of it is ever written, moved
 # or removed. A file, junction or link of that name (or a link on the way) is left as it is, with a warning.
 function Show-CustomFolder([bool]$Create) {
     $full = Get-GamePath $CustomRel
@@ -1634,12 +1652,13 @@ function Show-CustomFolder([bool]$Create) {
         catch { Write-Warn "could not make $CustomRel\ ($($_.Exception.Message)): make it by hand for your own content."; return }
         Write-Info "Made $CustomRel\ (empty): your own content goes there (how-to: SH4Refined\custom_example\README.txt)."
     }
+    $langs = @(Get-LangUntouched)                    # v4.3.0
     $packs = @([System.IO.Directory]::GetDirectories($full) | Where-Object {
         $n = [System.IO.Path]::GetFileName($_)
         (([System.IO.File]::GetAttributes($_) -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) -and
-            -not $n.StartsWith('_') -and ($CustomKinds -notcontains $n.ToLowerInvariant())
+            -not $n.StartsWith('_') -and ($CustomKinds -notcontains $n.ToLowerInvariant()) -and ($langs -notcontains $n)
     })
-    $files = @(Get-FilesNoLinks $full)
+    $files = @(Get-FilesNoLinks $full | Where-Object { -not (Test-LangFile $_ $langs) })
     Write-Info ("your content: $CustomRel\ ({0} pack folder(s), {1} file(s)): never touched" -f $packs.Count, $files.Count)
 }
 
@@ -2371,6 +2390,7 @@ function Invoke-Install {
     $items += @(Get-HelperItems)                     # v3.76: the kept installer copy + the two launchers (manifest rows)
     $tools = @(Read-ToolsPackage)                    # v3.70: checked (size, md5) before anything is changed
     $tools = @(Select-ToolsToInstall $tools)         # v3.70.1: no downgrade (a newer installed tool is kept whole)
+    $langs = @(Read-LangPackage)                     # v4.3.0: the menu languages, checked too
     Read-KnownMd5
     Test-PlayableEileen
     $old = @(Read-InstallManifest)
@@ -2394,6 +2414,7 @@ function Invoke-Install {
     $work = @($plan | Where-Object { $_.Action -in 'copy', 'replace', 'replace-foreign' })
     if (-not $PSCmdlet.ShouldProcess($script:Game, ("install SH4 Refined v{0}: {1} file(s) to write, {2} tool(s)" -f $script:PkgVersion, $work.Count, $tools.Count))) {
         Show-CustomFolder $false
+        Install-Languages $langs $false
         Show-EileenPlan                              # v3.102: says nothing when no package of it lies beside the installer
         Write-Info 'WhatIf: nothing changed.'
         return
@@ -2446,6 +2467,7 @@ function Invoke-Install {
     Show-Locations
     Invoke-Layout2Moves                    # v3.76 F3b: an existing install moves into layout 2 (never under -WhatIf: returned above)
     Set-ToolsFolderCase
+    Install-Languages $langs $true         # v4.3.0: SH4 Refined is finished; a problem here ends in a warning
     $script:Installed = $true
     $script:CmInstalled = (@($tools | Where-Object { $_.Key -eq 'cm' }).Count -gt 0)
     if ($null -ne $eileen) {                             # v3.102: SH4 Refined is finished; a problem here ends in a warning
@@ -2454,6 +2476,293 @@ function Invoke-Install {
         Install-Eileen $eileen
         Write-FirstStart $new
     }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# v4.3.0: the menu languages (SH4 Refined's menus in seven languages; each is a folder SH4Refined\custom\<name>\ with two files)
+#
+# They lie in the player's own folder, because that is where the game looks for translations, and SH4Refined\custom\ is
+# otherwise never written (Test-Protected, which stays as it is: no row of payload.manifest.csv can name it). This part is
+# the one narrow way in: exactly the seven folders and two files named below, checked against the package's list, and a
+# record of what was put there (SH4Refined\data\install\languages.install.csv).
+#   - not there, never put there before -> put in          - not there, but put there once -> the player took it out: stays away
+#   - there, exactly as it was put there -> brought up to date          - there, but changed or not ours -> left alone
+# It runs when SH4 Refined itself is finished; a problem here ends in one warning. No setting is changed: the player
+# chooses a language in the game (Options, Interface, Menu Words).
+# ---------------------------------------------------------------------------------------------------------------
+
+function Get-BytesMd5([byte[]]$Bytes) {
+    $alg = [System.Security.Cryptography.MD5]::Create()
+    try { return ([System.BitConverter]::ToString($alg.ComputeHash($Bytes))).Replace('-', '') } finally { $alg.Dispose() }
+}
+
+# The languages of this package, checked (exactly the files named above, size, md5) before anything is changed, and kept in
+# memory: what was checked is what gets written. An empty list when the package has none or with -NoLanguages.
+function Read-LangPackage {
+    $mf = [System.IO.Path]::Combine($script:PkgDir, $LangManifestName)
+    if (-not [System.IO.File]::Exists($mf)) { return @() }
+    if ($NoLanguages) { Write-Info 'Menu languages: skipped (-NoLanguages).'; return @() }
+    $bad = 'the package is damaged: download the zip again. Nothing changed.'
+    $rows = @{}
+    foreach ($r in @((Read-CommentedCsv $mf).Rows)) {
+        $cols = @($r.PSObject.Properties | ForEach-Object { $_.Name })
+        if (@('language', 'file', 'size', 'md5' | Where-Object { $cols -notcontains $_ }).Count) { throw "$bad ($LangManifestName has no language,file,size,md5 columns)" }
+        $id = "$($r.language)\$($r.file)"
+        if ($LangNames -cnotcontains [string]$r.language -or $LangFiles -cnotcontains [string]$r.file) { throw "$bad (${LangManifestName}: '$id' is not a file of the menu languages)" }
+        if (([string]$r.md5) -notmatch '^[0-9A-Fa-f]{32}$' -or ([string]$r.size) -notmatch '^\d{1,7}$') { throw "$bad (${LangManifestName}: bad size or md5 for '$id')" }
+        if ($rows.ContainsKey($id)) { throw "$bad ($LangManifestName lists '$id' twice)" }
+        $rows[$id] = $r
+    }
+    $out = New-Object System.Collections.ArrayList
+    foreach ($n in $LangNames) {
+        $files = @{}
+        foreach ($f in $LangFiles) {
+            $r = $rows["$n\$f"]
+            if (-not $r) { throw "$bad ($LangManifestName does not list '$n\$f')" }
+            $src = [System.IO.Path]::Combine($script:PkgDir, "$LangSrcTop\$n\$f")
+            if (-not [System.IO.File]::Exists($src)) { throw "the package is incomplete: $LangSrcTop\$n\$f is missing. Unpack the whole zip again. Nothing changed." }
+            $b = [System.IO.File]::ReadAllBytes($src)
+            $md5 = Get-BytesMd5 $b
+            if ($b.Length -ne [long]$r.size -or $md5 -ne ([string]$r.md5).ToUpperInvariant()) { throw "$bad ($LangSrcTop\$n\${f}: md5 $md5, size $($b.Length); expected $($r.md5), $($r.size))" }
+            $files[$f] = [pscustomobject]@{ Bytes = $b; Md5 = $md5 }
+        }
+        [void]$out.Add([pscustomobject]@{ Name = $n; Files = $files })
+    }
+    Write-Info "Menu languages: $($out.Count) checked (size, md5)."
+    return $out.ToArray()
+}
+
+# What this installer put there: folder name -> @{ file -> md5 }. Throws when the record cannot be trusted (then nothing of
+# the languages is touched).
+function Read-LangRecord {
+    $p = Get-GamePath $LangRecordRel
+    $rec = @{}
+    if (Get-LinkOnPath $p) { throw "$LangRecordRel goes through a junction or link" }
+    if (-not [System.IO.File]::Exists($p)) { return $rec }
+    foreach ($r in @((Read-CommentedCsv $p).Rows)) {
+        $cols = @($r.PSObject.Properties | ForEach-Object { $_.Name })
+        if (@('language', 'file', 'md5' | Where-Object { $cols -notcontains $_ }).Count) { throw "$LangRecordRel has no language,file,md5 columns" }
+        $n = [string]$r.language; $f = [string]$r.file
+        if ($LangNames -cnotcontains $n -or $LangFiles -cnotcontains $f -or ([string]$r.md5) -notmatch '^[0-9A-F]{32}$') { throw "$LangRecordRel has a row that is not ours ('$n\$f')" }
+        if (-not $rec.ContainsKey($n)) { $rec[$n] = @{} }
+        if ($rec[$n].ContainsKey($f)) { throw "$LangRecordRel lists '$n\$f' twice" }
+        $rec[$n][$f] = [string]$r.md5
+    }
+    foreach ($n in $rec.Keys) { if ($rec[$n].Count -ne $LangFiles.Count) { throw "$LangRecordRel does not list every file of '$n'" } }
+    return $rec
+}
+
+function Write-LangRecord($Rec) {
+    $time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    $rows = @(foreach ($n in $LangNames) { if ($Rec.ContainsKey($n)) { foreach ($f in $LangFiles) { [pscustomobject]@{ language = $n; file = $f; md5 = $Rec[$n][$f]; version = $script:PkgVersion; time = $time } } } })
+    $text = "# SH4 Refined menu languages (written by Install-SH4Refined.ps1): what it put into SH4Refined\custom\. A folder that was changed since is the player's.`r`n" +
+            (($rows | ConvertTo-Csv -NoTypeInformation) -join "`r`n") + "`r`n"
+    $p = Get-GamePath $LangRecordRel
+    $lk = Get-LinkOnPath $p
+    if ($lk) { throw "$lk is a junction or link" }
+    New-ParentDir $p
+    $tmp = "$p.tmp$PID"
+    try {
+        [System.IO.File]::WriteAllText($tmp, $text, [System.Text.Encoding]::ASCII)
+        if ([System.IO.File]::Exists($p)) { [System.IO.File]::Replace($tmp, $p, [NullString]::Value) } else { [System.IO.File]::Move($tmp, $p) }
+        if ([System.IO.File]::ReadAllText($p, [System.Text.Encoding]::ASCII) -cne $text) { throw "$LangRecordRel reads back wrong" }
+    } finally { if ([System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } } }
+}
+
+# One language folder as it is now. There = something of that name exists; Link = a junction or link on the way or inside;
+# Md5 = its two files ('' = missing); Only = it holds these two files and nothing else.
+function Get-LangNow([string]$Name) {
+    $dir = Get-GamePath "$CustomRel\$Name"
+    $now = [pscustomobject]@{ There = $false; Link = $false; Only = $false; Md5 = @{} }
+    foreach ($f in $LangFiles) { $now.Md5[$f] = '' }
+    if (Get-LinkOnPath $dir) { $now.There = $true; $now.Link = $true; return $now }
+    if ([System.IO.File]::Exists($dir)) { $now.There = $true; return $now }
+    if (-not [System.IO.Directory]::Exists($dir)) { return $now }
+    $now.There = $true
+    if (Find-LinkInTree $dir) { $now.Link = $true; return $now }
+    foreach ($f in $LangFiles) { $now.Md5[$f] = Get-Md5 ([System.IO.Path]::Combine($dir, $f)) }
+    $in = @([System.IO.Directory]::GetFileSystemEntries($dir, '*', [System.IO.SearchOption]::AllDirectories) | ForEach-Object { $_.Substring($dir.Length + 1) } | Sort-Object)
+    $now.Only = (($in -join '|') -ieq ((@($LangFiles) + 'text' | Sort-Object) -join '|'))
+    return $now
+}
+
+# The folders that are still exactly as this installer put them (nothing changed, nothing added): these are not the player's
+# own content. None when the record cannot be trusted.
+function Get-LangUntouched {
+    $out = @()
+    try { $rec = Read-LangRecord } catch { return $out }
+    foreach ($n in $LangNames) {
+        if (-not $rec.ContainsKey($n)) { continue }
+        try {
+            $now = Get-LangNow $n
+            if ($now.Only -and @($LangFiles | Where-Object { $now.Md5[$_] -ne $rec[$n][$_] }).Count -eq 0) { $out += $n }
+        } catch { }                                              # cannot be read now: not ours to touch
+    }
+    return $out
+}
+
+# True for a file that lies in one of these language folders.
+function Test-LangFile([string]$Full, [string[]]$Names) {
+    foreach ($n in @($Names)) { if ($n -and $Full.StartsWith((Get-GamePath "$CustomRel\$n") + '\', [System.StringComparison]::OrdinalIgnoreCase)) { return $true } }
+    return $false
+}
+
+# Writes one file of a language by way of the work folder (the same drive), and reads it back. $OldMd5 = the file that is replaced:
+# when another one came out (saved by an editor since the look at it), that one goes back and nothing is written.
+function Set-LangFile([string]$Work, [string]$Dst, [byte[]]$Bytes, [string]$Md5, [string]$OldMd5) {
+    $lk = Get-LinkOnPath $Dst
+    if ($lk) { throw "$lk is a junction or link" }
+    $tmp = [System.IO.Path]::Combine($Work, 'one.tmp')
+    [System.IO.File]::WriteAllBytes($tmp, $Bytes)
+    $was = [System.IO.Path]::Combine($Work, 'one.old')
+    if ([System.IO.File]::Exists($was)) { [System.IO.File]::Delete($was) }
+    [System.IO.File]::Replace($tmp, $Dst, $was)
+    if ((Get-Md5 $was) -ne $OldMd5) {
+        [System.IO.File]::Replace($was, $Dst, [NullString]::Value)
+        throw "$Dst was changed a moment ago"
+    }
+    if ((Get-Md5 $Dst) -ne $Md5) { throw "$Dst reads back wrong" }
+}
+
+# $Do = $false (-WhatIf): only says what it would do.
+function Install-Languages($Langs, [bool]$Do) {
+    $Langs = @($Langs)
+    if ($Langs.Count -eq 0) { return }
+    $root = Get-GamePath $CustomRel
+    if ((Get-LinkOnPath $root) -or [System.IO.File]::Exists($root)) {
+        Write-Info "Menu languages: not put in, because $CustomRel is not an ordinary folder. Nothing else is missing."
+        return
+    }
+    try { $rec = Read-LangRecord }
+    catch {
+        Write-Warn ("the menu languages were left as they are: $($_.Exception.Message). Delete $LangRecordRel and run the installer again to have them looked after. " +
+                    'SH4 Refined itself is installed.')
+        return
+    }
+    $names = @{ new = @(); update = @(); same = @(); away = @(); yours = @() }
+    $failed = @(); $why = ''
+    $undo = New-Object System.Collections.ArrayList
+    $changed = $false
+    $workRel = [System.IO.Path]::GetDirectoryName($LangRecordRel) + "\languages.work$PID"
+    $work = Get-GamePath $workRel
+    try {
+        if ($Do) {
+            # a work folder that an interrupted run left behind is ours: gone first
+            $home1 = [System.IO.Path]::GetDirectoryName($work)
+            if (Get-LinkOnPath $home1) { throw "$home1 goes through a junction or link" }
+            if ([System.IO.Directory]::Exists($home1)) {
+                foreach ($d in @([System.IO.Directory]::GetDirectories($home1, 'languages.work*'))) {
+                    if ([System.IO.Path]::GetFileName($d) -match '^languages\.work\d+$' -and -not (Find-LinkInTree $d)) { Remove-TreeForce $d }
+                }
+            }
+            [void][System.IO.Directory]::CreateDirectory($work)
+        }
+        foreach ($l in $Langs) {
+            $n = $l.Name
+            $from = $undo.Count
+            try {
+                $now = Get-LangNow $n
+                $r = $rec[$n]
+                $dir = Get-GamePath "$CustomRel\$n"
+                $same = @($LangFiles | Where-Object { $now.Md5[$_] -ne $l.Files[$_].Md5 }).Count -eq 0
+                if (-not $now.There) {
+                    # a folder that is gone was taken out by the player (the Content Manager switches one off with a "_" before its name)
+                    if ($r -or [System.IO.Directory]::Exists((Get-GamePath "$CustomRel\_$n"))) { $names.away += $n; continue }
+                    if ($Do) {
+                        $mk = [System.IO.Path]::Combine($work, $n)
+                        foreach ($f in $LangFiles) {
+                            $p = [System.IO.Path]::Combine($mk, $f)
+                            New-ParentDir $p
+                            [System.IO.File]::WriteAllBytes($p, $l.Files[$f].Bytes)
+                            if ((Get-Md5 $p) -ne $l.Files[$f].Md5) { throw "$n\$f reads back wrong" }
+                        }
+                        if (-not [System.IO.Directory]::Exists($root) -or (Get-LinkOnPath $root)) { throw "$CustomRel is not an ordinary folder" }
+                        [System.IO.Directory]::Move($mk, $dir)       # whole or not at all
+                        [void]$undo.Add(@{ Dir = $dir; Back = $mk })
+                        $rec[$n] = @{}
+                        foreach ($f in $LangFiles) { $rec[$n][$f] = $l.Files[$f].Md5 }
+                        $changed = $true
+                    }
+                    $names.new += $n
+                } elseif ($now.Link) { $names.yours += $n }
+                elseif ($same) {
+                    if ($Do -and (-not $r -or @($LangFiles | Where-Object { $r[$_] -ne $l.Files[$_].Md5 }).Count)) {
+                        $rec[$n] = @{}
+                        foreach ($f in $LangFiles) { $rec[$n][$f] = $l.Files[$f].Md5 }
+                        $changed = $true
+                    }
+                    $names.same += $n
+                } elseif ($r -and $now.Md5[$LangText] -and ($now.Md5[$LangText] -eq $r[$LangText] -or $now.Md5[$LangText] -eq $l.Files[$LangText].Md5)) {
+                    # the text is still the one that was put there; the other file is replaced only when it is, too
+                    $wrote = $false
+                    $newRow = @{}
+                    foreach ($f in $LangFiles) {
+                        $want = $l.Files[$f].Md5
+                        $newRow[$f] = $r[$f]
+                        if ($now.Md5[$f] -eq $want) { $newRow[$f] = $want }
+                        elseif ($now.Md5[$f] -eq $r[$f]) {
+                            if ($Do) {
+                                $p = [System.IO.Path]::Combine($dir, $f)
+                                $old = [System.IO.File]::ReadAllBytes($p)
+                                if ((Get-BytesMd5 $old) -ne $r[$f]) { throw "$n\$f was changed a moment ago" }
+                                [void]$undo.Add(@{ File = $p; Old = $old; OldMd5 = $r[$f]; NewMd5 = $want })
+                                Set-LangFile $work $p $l.Files[$f].Bytes $want $r[$f]
+                            }
+                            $newRow[$f] = $want
+                            $wrote = $true
+                        }
+                    }
+                    if ($Do -and @($LangFiles | Where-Object { $newRow[$_] -ne $r[$_] }).Count) { $rec[$n] = $newRow; $changed = $true }
+                    if ($wrote) { $names.update += $n } else { $names.same += $n }
+                } else { $names.yours += $n }
+            } catch {
+                $failed += $n
+                if (-not $why) { $why = $_.Exception.Message }
+                Undo-Languages $undo $from $work
+            }
+        }
+        if ($Do -and $changed) {
+            try { Write-LangRecord $rec }
+            catch { Undo-Languages $undo 0 $work; throw }
+        }
+    } catch {
+        Write-Warn "the menu languages were not put in or updated: $($_.Exception.Message). SH4 Refined itself is installed."
+        return
+    } finally {
+        if ($Do) { try { if ([System.IO.Directory]::Exists($work) -and -not (Find-LinkInTree $work)) { Remove-TreeForce $work } } catch { } }
+    }
+    if ($Do -and ($names.new + $names.update + $names.same).Count) { Send-Window @('fact', 'languages', [string]($names.new + $names.update + $names.same).Count) }
+    $w = $(if ($Do) { '' } else { 'WhatIf: would be ' })
+    if ($names.new.Count) { Write-Info "Menu languages: ${w}put in: $($names.new -join ', '). In the game: Options, Interface, Menu Words." }
+    if ($names.update.Count) { Write-Info "Menu languages: ${w}brought up to date: $($names.update -join ', ')." }
+    if ($names.same.Count) { Write-Info "Menu languages: up to date: $($names.same -join ', ')." }
+    if ($names.away.Count) { Write-Info "Menu languages: not put back, because you took them out: $($names.away -join ', ')." }
+    if ($names.yours.Count) { Write-Info "Menu languages: left alone, because the folder in $CustomRel is yours or was changed: $($names.yours -join ', ')." }
+    if ($failed.Count) { Write-Warn "these menu languages could not be put in or updated: $($failed -join ', ') ($why). SH4 Refined itself is installed; run the installer again to try once more." }
+}
+
+# Takes back what this run did to the language folders, newest first, down to entry $From.
+function Undo-Languages($Undo, [int]$From, [string]$Work) {
+    for ($i = $Undo.Count - 1; $i -ge $From; $i--) {
+        $u = $Undo[$i]
+        try {
+            if ($u.ContainsKey('Dir')) {
+                if ([System.IO.Directory]::Exists($u.Dir) -and -not (Get-LinkOnPath $u.Dir)) { [System.IO.Directory]::Move($u.Dir, $u.Back) }
+            } elseif ((Get-Md5 $u.File) -eq $u.NewMd5) { Set-LangFile $Work $u.File $u.Old $u.OldMd5 $u.NewMd5 }   # only what this run wrote: an edit made since stays
+        } catch { Write-Warn "a menu language could not be put back as it was: $($_.Exception.Message)" }
+        $Undo.RemoveAt($i)
+    }
+}
+
+# -Uninstall: the folders that are still exactly as they were put there go to the Recycle Bin; a changed one is the player's.
+function Invoke-LangUninstall([string[]]$Names) {
+    foreach ($n in @($Names)) {
+        try {
+            if (@(Get-LangUntouched) -notcontains $n) { throw 'it was changed a moment ago' }
+            Remove-DirToRecycleBin (Get-GamePath "$CustomRel\$n")
+        } catch { Write-Warn "could not remove $CustomRel\${n}: $($_.Exception.Message)" }
+    }
+    try { if (Test-OwnFile $LangRecordRel) { Remove-ToRecycleBin (Get-GamePath $LangRecordRel) } } catch { Write-Warn "could not remove ${LangRecordRel}: $($_.Exception.Message)" }
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -3462,7 +3771,8 @@ function Get-UserFiles {
     # answer is No without a console.
     $c = Get-GamePath $CustomRel
     if ([System.IO.Directory]::Exists($c)) {
-        foreach ($f in @(Get-FilesNoLinks $c)) { $found[$ownContent] += , @($f, $c) }
+        $langs = @(Get-LangUntouched)                # v4.3.0: these go with SH4 Refined, without a question
+        foreach ($f in @(Get-FilesNoLinks $c)) { if (-not (Test-LangFile $f $langs)) { $found[$ownContent] += , @($f, $c) } }
     }
     foreach ($rel in $DumpRels) {
         $d = Get-GamePath $rel
@@ -3571,6 +3881,8 @@ function Invoke-Uninstall {
     foreach ($r in $restore) { Write-Info "  restore  $($r.path) (from SH4Refined\$($r.backup))" }
     foreach ($r in $found) { Write-Info "  keep     $($r.path) (it was there before SH4 Refined was installed: yours, left as it is)" }
     foreach ($r in $keep) { Write-Info "  KEEP     $($r.path) (changed since the install or not SH4 Refined's: left as it is)" }
+    $langs = @(Get-LangUntouched)                    # v4.3.0: the menu languages nobody changed
+    if ($langs.Count) { Write-Info "  recycle  the menu languages in $CustomRel\: $($langs -join ', ')" }
     $user = Get-UserFiles
     foreach ($k in $user.Keys) { if ($user[$k].Count) { Write-Info ("  ask      {0}: {1} file(s)" -f $k, $user[$k].Count) } }
     # v3.70: the tools this installer put in place (SH4Refined\tools.install.csv); their user data is asked below
@@ -3632,6 +3944,7 @@ function Invoke-Uninstall {
             }
         } else { Write-Info "  kept $k" }
     }
+    Invoke-LangUninstall $langs
     Remove-EmptyDirs @($dirs.Keys | Where-Object { $_ })
     if ($trKeys.Count) { Invoke-ToolsUninstall $trec }
     $left = @($keep)

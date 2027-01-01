@@ -302,6 +302,17 @@ static void TestSeveral(void)
     PkPacksFront("C", "", "editor"); CHECK(Has("could not write [Content] Packs and Pack"), "said:\n%s", g_logBuf);
     Reread(); ROW("My Mods (3)", "C|B b|A", "B b|A / B b");
     SetFileAttributesA(g_iniPath, FILE_ATTRIBUTE_NORMAL), g_cuActiveRow = 0;
+    // v4.3.0 LANG: a translation alone is no mod of the row; one with something else in it is, and one that the player's list names stays
+    Mk("mods\\German Menus\\text"), Mk("mods\\Dutch Menus\\text"), Mk("mods\\Dutch Menus\\off"), Mk("mods\\Dutch Menus\\_old"), Mk("mods\\Art And Words\\text"), Mk("mods\\Art And Words\\widescreen"), Mk("mods\\Empty Text\\text"), Mk("mods\\_Off Menus\\text");
+    Put("mods\\German Menus\\text\\refined.txt", "A = b", 0), Put("mods\\German Menus\\pack.ini", "[Pack]\nname=German Menus\n", 0), Put("mods\\Dutch Menus\\text\\refined.txt", "A = b", 0);
+    Put("mods\\Art And Words\\text\\refined.txt", "A = b", 0), Put("mods\\_Off Menus\\text\\refined.txt", "A = b", 0);
+    CHECK(CuWordsOnly("German Menus") && CuWordsOnly("Dutch Menus") && !CuWordsOnly("Art And Words") && !CuWordsOnly("Empty Text") && !CuWordsOnly("_Off Menus") && !CuWordsOnly("A") && !CuWordsOnly("widescreen") && !CuWordsOnly("Nobody"), "which folders are a translation alone");
+    Ini(""); CHECK(!strcmp(On(), "C|A|Art And Words|B b|Empty Text|New") && !PkFind("German Menus") && !PkFind("Dutch Menus") && PkFind("_Off Menus") && PkFind("D"), "without a key: not on, not in the table: %s", On());
+    g_pkMineN = 0, Ini("[Content]\nPacks=A\nPack=A\n"); ROW("A", "A", "A / A");
+    { int i; const char *const w[] = { "Art And Words", "B b", "Empty Text", "New", "Off", "C", "A" }; for (i = 0; i < 7; ++i) { Step(1); CHECK(!strcmp(g_rowValue, w[i]), "the row's round, %d: %s", i, g_rowValue); } }
+    Ini("[Content]\nPacks=A|german menus\nPack=A\n"); CHECK(!strcmp(On(), "A|German Menus") && PkFind("German Menus") && !PkFind("Dutch Menus") && !Has("is passed over"), "the player's list has it: %s\n%s", On(), g_logBuf);
+    g_logLen = 0, g_logBuf[0] = 0, CuScan(tl, 0), CuListFree(&tl[0]), CuListFree(&tl[1]); CHECK(Has("custom: 1 folder(s) hold only a menu translation"), "the start's line:\n%s", g_logBuf);
+    Mk("mods\\German Menus\\textures"), Ini("[Content]\nPacks=A\nPack=A\n"); CHECK(PkFind("German Menus") && PkFind("German Menus")->offer >= 0, "a picture folder comes into it: a mod again");
     // more than 31 fall off the end
     { char l[900] = "[Content]\nPack=m00\nPacks="; int i; for (i = 0; i < 31; ++i) sprintf_s(l + strlen(l), sizeof l - strlen(l), "%sm%02d", i ? "|" : "", i), sprintf_s(t, sizeof t, "mods\\m%02d", i), Mk(t);
       Ini(l); CHECK(g_cuOnN == 31 && g_cuLayerN == 32 && !strcmp(g_rowValue, "My Mods (31)"), "31 mods: %d", g_cuOnN); }

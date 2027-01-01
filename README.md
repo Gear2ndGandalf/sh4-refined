@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.2.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v4.3.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -26,6 +26,8 @@ It is one `winmm.dll` and one `SH4Refined\` folder in the game folder. The game'
   and many more.
 - **Randomizer.** Items, weapons and enemies, with weights you set and a seed you can replay.
 - **Quality of life.** Quick Save and Quick Load, up to 99 save banks, a pause menu with the item box.
+- **Menus in eight languages.** English, Dutch, French, German, Italian, Portuguese, Russian and Spanish (the seven
+  translations are first drafts; corrections are welcome).
 - **Your own content.** Put your own pictures, textures and fonts in `SH4Refined\custom\`.
 
 <p align="center"><img src="docs/images/screen_effects.png" alt="One scene with no filter, Night Vision, Thermal and Spirit Vision" width="100%"></p>
@@ -54,10 +56,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.2.0** can show Cyrillic letters in its menus. New, not yet tested in game.
-- A translation of SH4 Refined's menus can now use Cyrillic letters, in all four menu fonts.
-- A Russian translation is being made and will come as a mod of its own; anybody can write one with SH4 Content Manager. Choose it under Options > Interface > Menu Words.
-- The game's own texts stay in the game's own languages.
+**v4.3.0** brings the menus in seven languages. New, not yet tested in game.
+- SH4 Refined's own menus now come in Dutch, French, German, Italian, Portuguese, Russian and Spanish. Choose one under Options > Interface > Menu Words.
+- They are first drafts, written and checked by AI programs and not yet read by native speakers. Corrections are welcome.
+- The floating menu (F8) stays English, and eight rows keep the game's own language.
+- An update never replaces a text you changed.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

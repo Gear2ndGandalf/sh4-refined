@@ -1,4 +1,4 @@
-SH4 Refined v4.2.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v4.3.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -44,7 +44,18 @@ Without questions, in text mode: Install SH4 Refined.cmd -WithEileen, or -NoEile
 By hand instead (SH4 Refined only: Playable Eileen needs the installer): copy everything inside
 files\"Game folder files" into the Silent Hill 4 folder (the one with SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from files\"Optional - Renderer (dgVoodoo2)". Copy its
 dgVoodoo.conf only if the game folder has none: if there is one already, keep yours (do not overwrite it; it holds
-your renderer choice). The renderer works with either.
+your renderer choice). The renderer works with either. For the menu languages, copy the folders inside
+files\"Menu languages" into SH4Refined\custom\ (leave out one that is there already: it may hold texts you changed).
+
+MENU LANGUAGES (in this package since v4.3.0)
+SH4 Refined's menus also come in Dutch, French, German, Italian, Portuguese, Russian and Spanish. The installer puts them
+in; the game stays in English until you choose one: Options, Interface, Menu Words.
+They are first drafts, written and checked by AI programs and not yet read by native speakers. Corrections are welcome:
+you can change any text in the SH4 Content Manager, and tell us about it on the GitHub page named below.
+The floating menu (F8) stays English, and the rows Resolution, Brightness, Gamma, Vibration, Language, Blood Colour,
+Subtitles and Exit keep the game's own language.
+An update never replaces a text you changed, and a language you took out stays out. Removing SH4 Refined takes the
+unchanged ones along. To go without them, in text mode: Install SH4 Refined.cmd -NoLanguages.
 
 To remove SH4 Refined (and Playable Eileen, ticked there):
 run Install SH4 Refined.cmd again and choose "Remove everything", or run
@@ -63,8 +74,9 @@ WHERE YOUR FILES ARE NOW
 
 YOUR OWN CONTENT
 Put your own pictures, textures, fonts and packs in SH4Refined\custom\ (the installer makes that folder). They
-always win over SH4 Refined's own files. Updates never touch that folder, and -Uninstall sends what is in it to
-the Recycle Bin only if you answer yes. The step-by-step how-to is in SH4Refined\data\custom_example\README.txt.
+always win over SH4 Refined's own files. Updates never touch what you put there, and -Uninstall sends it to the
+Recycle Bin only if you answer yes. The one thing of ours in that folder is the seven menu languages (see above).
+The step-by-step how-to is in SH4Refined\data\custom_example\README.txt.
 
 TROUBLESHOOTING
 - "needs administrator rights": the game folder is write-protected (for example under Program Files). The
@@ -84,7 +96,7 @@ The same hash means your copy is identical to the published one. It cannot prove
 prove where a file came from without a signature. The source and the other versions are on the releases page:
 https://github.com/Gear2ndGandalf/sh4-refined/releases
 
-winmm.dll md5: DBB16452A6A96A53730D2084CB56CA86
+winmm.dll md5: 06AC852306049F7FFCD87B8681CFAAB4
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

@@ -180,7 +180,13 @@ menu (F8) stays in English, and a few texts may still show in English.
 
 WHERE THE FILE GOES
     SH4Refined\custom\<your pack>\text\refined.txt
-Put it inside a pack folder, not straight into custom\. A pack may hold only this file.
+Put it inside a pack folder, not straight into custom\. A pack may hold only this file (and a pack.txt or pack.ini):
+then it is not in the row Packs (since v4.3.0). You choose it under Interface > Menu Words, beside any other mod.
+
+SEVEN LANGUAGES ARE THERE ALREADY (since v4.3.0)
+Dutch, French, German, Italian, Portuguese, Russian and Spanish come with SH4 Refined: the folders "Dutch Menus" to
+"Spanish Menus" in custom\. They are first drafts: corrections are welcome. You can change the texts right there: an
+update leaves a file alone once you changed it. A folder you delete stays away.
 
 HOW TO WRITE IT
 Start from refined_words_template.txt (next to this file): it lists every text with its key, its English, where it

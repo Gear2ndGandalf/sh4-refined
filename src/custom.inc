@@ -511,6 +511,29 @@ static void CuOldCheats(void)
     }
 }
 
+// v4.3.0 LANG: 1 = this folder of custom\ is a translation of our menus and nothing else: text\refined.txt is there, and no folder beside text\
+// but off\ (Content Manager's put-away parts) and "_..." ones. It is chosen under Menu Words (words.inc), which needs no pack to be on. Since
+// 4.3.0 the download brings seven of them: as mods they would stand in the Packs row's cycle (picking one there switches the player's own mod
+// off and changes no language), and without [Content] Pack a new player would read "My Mods (7)".
+static int CuWordsOnly(const char *name)
+{
+    char dir[MAX_PATH], sub[MAX_PATH], file[MAX_PATH];
+    CuDirEnt *v = NULL;
+    int n, i, text = 0, other = 0;
+    DWORD a;
+    if (name[0] == '_' || !U8NameOk(name) || CuKindOf(name) != CU_KIND_NONE) return 0;
+    if (!CuJoin(dir, sizeof dir, g_cuDir, name) || !CuJoin(sub, sizeof sub, dir, "text") || !CuJoin(file, sizeof file, sub, "refined.txt")) return 0;
+    a = U8GetAttr(file);
+    if (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    n = CuDirList(dir, "*", 1, &v);
+    for (i = 0; i < n; ++i) {
+        if (!CuStrICmp(v[i].name, "text")) text = 1;
+        else if (v[i].name[0] != '_' && CuStrICmp(v[i].name, "off")) other = 1;
+    }
+    free(v);
+    return text && !other;
+}
+
 // The layers (the folder, load_order.txt, the packs) and the file lists into out[2]. quiet: no per-file lines (a
 // re-read logs only what changed). Returns the packs found.
 static int CuScan(CuList out[2], int quiet)
@@ -537,6 +560,10 @@ static int CuScan(CuList out[2], int quiet)
     ord = (CuOrder *)calloc(1, sizeof *ord);
     text = (char *)malloc(65536);
     n = CuDirList(g_cuDir, "*", 1, &v);
+    for (i = k = 0; i < n; ++i)  // v4.3.0 LANG: the translations go out here, before the order and the 31 places; one that the player's own list names stays
+        if (PkListAt(g_cuAsk, g_cuAskN, v[i].name) >= 0 || !CuWordsOnly(v[i].name)) v[k++] = v[i];
+    if (k < n && !quiet) Log("custom: %d folder(s) hold only a menu translation: see Options > Interface > Menu Words (they are not in the Packs row)", n - k);
+    n = k;
     names = (char(*)[CU_NAME_MAX])calloc(n ? n : 1, CU_NAME_MAX);
     order = (int *)calloc(n ? n : 1, sizeof *order);
     why = (int *)calloc(n ? n : 1, sizeof *why);

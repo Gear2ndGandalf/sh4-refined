@@ -4,6 +4,16 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.3.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **The menus in seven languages.** SH4 Refined's own menus now come in Dutch, French, German, Italian, Portuguese, Russian and Spanish. The installer puts them in. The menus stay English until you choose a language under **Interface > Menu Words**; it acts at once.
+- **They are first drafts,** written and checked by AI programs and not yet read by native speakers. Corrections are welcome.
+- **What stays as it is:** the floating menu (F8) is in English, and the rows Resolution, Brightness, Gamma, Vibration, Language, Blood Colour, Subtitles and Exit keep the game's own language.
+- **Your texts are safe.** An update replaces a translation only while it is still the one the installer put there. A text you changed stays, a folder of the same name that was yours before stays, and a language you took out stays out. Uninstalling takes the unchanged ones along.
+- **Custom Content > Packs** no longer lists folders that hold only a menu translation. Those are chosen under Menu Words.
+- **SH4 Content Manager 0.16.1** is in the package: it can write Russian and Bulgarian translations, and it knows mods with painted spots.
+- **Installer:** the last page says where to find the languages. In text mode, `-NoLanguages` leaves them out.
+
 ## v4.2.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **Cyrillic letters in the menus.** A translation of SH4 Refined's own words can now be in Russian or Bulgarian. Choose the translation under **Interface > Menu Words**, as before; it acts at once.

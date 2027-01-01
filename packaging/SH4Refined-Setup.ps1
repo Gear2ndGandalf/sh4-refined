@@ -613,6 +613,7 @@ try {
         if ($e -eq 'left') { Add-Body (New-Text 'Playable Eileen is part of SH4 Refined now. To play as her, start this installer again and choose "Add or remove parts".' 18 $Col.text '0,0,0,16') }
         if ($e -eq 'done' -and $St.Facts.ContainsKey('start')) { Add-Body (New-Text 'You start as Henry. To play as Eileen, go to "Henry" in the title menu and press left or right.' 18 $Col.text '0,0,0,16') }
         Add-Body (New-Text 'In the game, pause and open Options. The six pages hold everything SH4 Refined adds. Who you play is under Gameplay > Player.' 18 $Col.text '0,0,0,16')
+        if ($St.Facts.ContainsKey('languages')) { Add-Body (New-Text 'The menus also come in Dutch, French, German, Italian, Portuguese, Russian and Spanish: Options > Interface > Menu Words.' 18 $Col.text '0,0,0,16') }
         Add-Body (New-Text 'To update, repair or remove it later, start this installer again.' 18 $Col.text '0,0,0,16')
         if (-not $St.Warn.Count) { Add-Warnings }
     }
@@ -693,7 +694,7 @@ try {
         foreach ($l in 'Package v4.0.0: 75 file(s) checked (md5).', 'Tools: 5090 file(s) of 2 tool(s) checked (size, md5).', "Game folder: $($game.path)", 'Mode: fresh install', '  copy             75 file(s)', '  copy     winmm.dll') { Add-Detail $l }
         Show-Details $true; & $snap '2c_details'
         Request-Close; & $snap '2d_close'; Hide-Over
-        $St.Kind = 'install'; $St.Warn = @(); $St.Facts = @{ version = '4.0.0'; eileen = 'done' }; Show-Ready; & $snap '3_ready'
+        $St.Kind = 'install'; $St.Warn = @(); $St.Facts = @{ version = '4.0.0'; eileen = 'done'; start = '1'; languages = '7' }; Show-Ready; & $snap '3_ready'
         $St.Facts['eileen'] = 'failed'
         $St.Warn = @('The Microsoft Visual C++ 2015-2022 Redistributable (x86) looks missing (msvcp140.dll not found in C:\Windows\SysWOW64). GOG''s d3d8.dll needs it (the 32-bit one, even on 64-bit Windows); without it the game may not start. Get it from https://aka.ms/vs/17/release/vc_redist.x86.exe . The install goes on.',
                     'Playable Eileen could not be downloaded (The remote name could not be resolved: ''api.github.com''). SH4 Refined is installed as usual.')

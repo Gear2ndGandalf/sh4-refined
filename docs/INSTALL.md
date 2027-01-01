@@ -26,6 +26,7 @@ Inside `files\`:
 | `payload.manifest.csv`, `known_md5.csv` | the md5 of every file of the package, and of every file SH4 Refined shipped before (the installer checks both) |
 | `Game folder files\` | everything that goes into the Silent Hill 4 folder (table below) |
 | `Optional - Renderer (dgVoodoo2)\` | `d3d9.dll` and `dgVoodoo.conf`, the optional renderer (table below) |
+| `Menu languages\`, `languages.manifest.csv` | SH4 Refined's menus in seven languages, which the installer puts in `SH4Refined\custom\`, and the list it checks them with |
 | `Docs\` | this file, `CHANGELOG.md`, `CREDITS.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` |
 | `Tools\` | the tools the installer puts in `SH4Refined\Tools\` |
 
@@ -101,7 +102,9 @@ Good to know:
 3. For the renderer, also copy `d3d9.dll` from `files\Optional - Renderer (dgVoodoo2)\`. Copy its `dgVoodoo.conf` only if
    the game folder has none: if there is one already, keep yours (it holds your renderer choice). Without the renderer
    (Steam Deck / Linux, an older graphics card, or your own dgVoodoo2 setup) leave both out.
-4. Start the game.
+4. For the menu languages, copy the folders inside `files\Menu languages\` into `SH4Refined\custom\` (leave out one that
+   is there already: it may hold texts you changed).
+5. Start the game.
 
 Notes:
 - If you used **SH4Windowed.asi** (with Ultimate ASI Loader), remove `scripts\SH4Windowed.asi` first; SH4 Refined
@@ -116,7 +119,7 @@ Notes:
 ## Files SH4 Refined writes
 
 From v3.76.0 `SH4Refined\` in the game folder holds six items: `SH4Refined.ini`, the `SH4 Content Manager.lnk`
-shortcut, `custom\` (your own content), `Tools\`, `data\` (SH4 Refined's own files) and `logs\`.
+shortcut, `custom\` (your own content, and the seven menu languages), `Tools\`, `data\` (SH4 Refined's own files) and `logs\`.
 
 - `SH4Refined\SH4Refined.ini` (all settings); `SH4Refined\logs\` holds `SH4Refined.log`, `SH4Refined.prev.log`,
   `winmm_start.txt`, older session logs and the diagnostic dump folders (only when asked for).
@@ -144,12 +147,25 @@ versions but is no longer read: edit the one in `SH4Refined\`. If `SH4Refined\` 
 folder), everything stays in the game folder as before and the log says why. Going back to v3.65.0 or older: they
 read the game folder's old `SH4Refined.ini` (from before the update; newer changes are not in it).
 
+## Menu languages
+
+From v4.3.0 the installer puts SH4 Refined's menus in Dutch, French, German, Italian, Portuguese, Russian and Spanish into
+`SH4Refined\custom\`, one folder each (`German Menus` and so on). The menus stay English until you choose one in the game:
+Options > Interface > Menu Words. They are first drafts, written and checked by AI programs and not yet read by native
+speakers; corrections are welcome. The floating menu (F8) stays English, and the rows Resolution, Brightness, Gamma,
+Vibration, Language, Blood Colour, Subtitles and Exit keep the game's own language.
+
+An update replaces a translation only while it is still the one the installer put there. A text you changed, a folder of
+that name that was yours before, and a language you took out stay as they are. `Install SH4 Refined.cmd -NoLanguages` leaves
+them all alone.
+
 ## Uninstall
 
 With the installer: close the game and run `SH4Refined\Tools\Uninstall SH4 Refined.cmd` in the game folder, or
 `Install SH4 Refined.cmd -Uninstall` from the unpacked zip (`-Uninstall -WhatIf` first shows what it would do). It sends the files it installed to the Recycle Bin (only those
 whose md5 still matches), puts back what it replaced (from `SH4Refined\data\install\original\`), leaves a `dgVoodoo.conf` that was
-there before, asks before removing your settings, logs, preview pictures and sound markers, and never touches `save\`.
+there before, asks before removing your settings, logs, preview pictures, sound markers and your own content, and never touches `save\`. The
+menu languages go along while nobody changed them; a changed one counts as your own content.
 
 By hand, in this order:
 1. Close the game.
