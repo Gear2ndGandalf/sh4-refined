@@ -14,7 +14,7 @@ if "%SRCDIR%"=="" set SRCDIR=..\src
 py -3 -I perows_table.py data\perows_table.txt out\perows_table.h || exit /b 1
 py -3 -I perows_table.py data\perows_table_158.txt out\perows_table_158.h 46 || exit /b 1
 py -3 -I perows_table.py data\perows_table_158.txt out\perows_table_160.h 46 502,503,504 || exit /b 1
-py -3 -I perows_table.py data\perows_table_163.txt out\perows_table_163.h 44 || exit /b 1
+py -3 -I perows_table.py data\perows_table_163.txt out\perows_table_163.h 34 || exit /b 1
 cl /nologo /LD /O2 /MT /W3 perows_dsound.c /Fo"out\perows\\" /Fe"out\perows\dsound.dll" /link /NOLOGO || exit /b 1
 cl /nologo /LD /O2 /MT /W3 /DOLD perows_dsound.c /Fo"out\perows\old\\" /Fe"out\perows\old\dsound.dll" /link /NOLOGO || exit /b 1
 cl /nologo /LD /O2 /MT /W3 /DNEW158 perows_dsound.c /Fo"out\perows\new\\" /Fe"out\perows\new\dsound.dll" /link /NOLOGO || exit /b 1

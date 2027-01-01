@@ -653,7 +653,7 @@ static int __cdecl SubGlyphC(float x0, float y0, float x1, float y1, float u0, f
         if (an.hide) {
             r = 0;
         } else if (an.glitch && SubSpare(i) >= 6 * 3 * SUB_SLICES) {  // v3.21.0: the glyph in blocks (v3.23.0: SubSpare)
-            r = SubSlices(q, i, &an, gx0, gy0, gx1, gy1, u0, v0, u1, v1, SubAlpha(c0, an.a), SubAlpha(c1, an.a), 0);
+            r = SubSlices(q, i, &an, x0, y0, x1, y1, u0, v0, u1, v1, SubAlpha(c0, an.a), SubAlpha(c1, an.a), 0);  // v4.0.0: the raw corners (it scales them itself; gx0 .. were scaled twice)
         } else {
             SubAnimQuad(&an, &gx0, &gy0, &gx1, &gy1);
             if (an.tint) c0 = SubTint(c0, an.tint, an.tintK), c1 = SubTint(c1, an.tint, an.tintKB > 0.0f ? an.tintKB : an.tintK);

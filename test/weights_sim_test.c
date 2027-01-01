@@ -30,6 +30,13 @@ static unsigned Sum(const unsigned *v, int n)
     for (i = 0; i < n; ++i) s += v[i];
     return s;
 }
+static int Eq(const unsigned *a, const unsigned *b, int n);
+static int EqShown(const unsigned *a, const unsigned *b, int n)  // v4.0.0 HUNDRED: the same numbers on the page (a full list of the enemies is kept as written)
+{
+    unsigned x[64], y[64];
+    WtEffective(a, n, WT_ALL(n), x), WtEffective(b, n, WT_ALL(n), y);
+    return Eq(x, y, n);
+}
 static int Eq(const unsigned *a, const unsigned *b, int n) { return !memcmp(a, b, sizeof(unsigned) * (size_t)n); }
 static void Dump(const char *what, const unsigned *v, int n)
 {
@@ -986,7 +993,7 @@ static void TestParse(void)
     len = Sect(sect, sizeof sect, R2 "Whitestool=6.67|SnifferDog=6.67|SnifferDog2=6.67|TwinVictim=6.67|TwinVictim2=6.67|GumHead=6.67|"
                                      "GumHead2=6.67|Victim01=6.67|Victim04=6.67|Victim10=6.67|Victim12=6.67|Victim13=6.67|Victim14=6.67");
     WtParse(WT_ENEMIES, sect, len, s2, &inf);
-    CHECK(Eq(s, s2, 21) && !inf.splits, "Mush = Whitestool exactly");
+    CHECK(EqShown(s, s2, 21) && !inf.splits, "Mush = Whitestool exactly");
     // Victims -> six (x 6), exact: Victims=36 = six of 6
     len = Sect(sect, sizeof sect, R2 "Whitestool=6.67|SnifferDog=6.67|SnifferDog2=6.67|TwinVictim=6.67|TwinVictim2=6.67|GumHead=6.67|"
                                      "GumHead2=6.67|Victims=36");
@@ -1015,15 +1022,15 @@ static void TestParse(void)
     len = Sect(sect, sizeof sect, R2 "Whitestool=6.67|SnifferDog=6.67|SnifferDog2=6.67|TwinVictim=6.67|TwinVictim2=6.67|GumHead=6.67|"
                                      "GumHead2=6.67|Victim01=6.67|Victim04=6.67|Victim10=6.67|Victim12=6.67|Victim13=6.67|Victim14=6.67");
     WtParse(WT_ENEMIES, sect, len, s2, NULL);
-    CHECK(inf.splits == WTS_SNIFFER && Eq(s, s2, 21), "SnifferDog=13.34 = two of 6.67");
+    CHECK(inf.splits == WTS_SNIFFER && EqShown(s, s2, 21), "SnifferDog=13.34 = two of 6.67");
     len = Sect(sect, sizeof sect, R2 "Whitestool=6.67|SnifferDog=6.67|SnifferDog2=6.67|TwinVictim=13.34|GumHead=6.67|GumHead2=6.67|"
                                      "Victim01=6.67|Victim04=6.67|Victim10=6.67|Victim12=6.67|Victim13=6.67|Victim14=6.67");
     WtParse(WT_ENEMIES, sect, len, s, &inf);
-    CHECK(inf.splits == WTS_TWIN && Eq(s, s2, 21), "TwinVictim=13.34 = two of 6.67");
+    CHECK(inf.splits == WTS_TWIN && EqShown(s, s2, 21), "TwinVictim=13.34 = two of 6.67");
     len = Sect(sect, sizeof sect, R2 "Whitestool=6.67|SnifferDog=6.67|SnifferDog2=6.67|TwinVictim=6.67|TwinVictim2=6.67|GumHead=13.34|"
                                      "Victim01=6.67|Victim04=6.67|Victim10=6.67|Victim12=6.67|Victim13=6.67|Victim14=6.67");
     WtParse(WT_ENEMIES, sect, len, s, &inf);
-    CHECK(inf.splits == WTS_GUM && Eq(s, s2, 21) && s[5] == s[6], "r3: GumHead=13.34 without GumHead2 = two of 6.67");
+    CHECK(inf.splits == WTS_GUM && EqShown(s, s2, 21) && s[5] == s[6], "r3: GumHead=13.34 without GumHead2 = two of 6.67");
     // GumHead with GumHead2 present: no split
     len = Sect(sect, sizeof sect, "GumHead=13.34|GumHead2=1|Hummer=10");
     WtParse(WT_ENEMIES, sect, len, s, &inf);

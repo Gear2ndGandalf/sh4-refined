@@ -1831,17 +1831,15 @@
 #define OLW_CHP_OVER                                 "Over 100 % in total: lower another item first."  /* R1 */
 #define OLW_CHP_OVER_ENEMY                           "%s would pass 100 %%: lower another item."  /* R1 */
 #define OLW_CHP_SAME                                 "Nothing to apply: no number was changed."  /* R1 */
-#define OLW_CHP_ZERO                                 "All of them are at 0: raise one first."  /* R1 */
-#define OLW_CHP_APPLY_SHARE                          "Total %s. The missing %s is shared out."  /* R1 */
+#define OLW_CHP_NEED                                 "Total %s: Apply needs 100 %%."  /* R1 */
 #define OLW_CHP_APPLY_FULL                           "Uses these numbers. Back throws them away."  /* R1 */
 #define OLW_CHP_APPLIED                              "Applied."  /* R1 */
-#define OLW_CHP_APPLIED_REST                         "Applied. %s was shared out among the others."  /* R1 */
-#define OLW_CHP_BACK_NEW                             "Not applied: leaving keeps the old numbers."  /* R1 */
+#define OLW_CHP_BACK_UNDO                            "Not applied: leaving undoes your changes."  /* R1 */
+#define OLW_CHP_LEAVE                                "Not applied: leave again to undo your changes."  /* R1 */
+#define OLW_CHP_UNDONE                               "Chances: your changes were undone, not applied."  /* R1 */
 #define OLW_CHP_HAND                                 "* = set by hand. Reset This Item undoes it."  /* R1 */
 #define OLW_CHP_TOP_RATE                             "%s is the most at Drop Rate %s."  /* R1 */
 #define OLW_CHP_TOP                                  "It cannot go higher."  /* R1 */
-#define OLW_CHP_HERS                                 "It comes on top: the other items stay."  /* R1 */
-#define OLW_CHP_HERS_NEW                             "It comes on top. Not applied yet."  /* R1 */
 #define OLW_CHP_KEEP_1                               "1 enemy keeps the chance you set."  /* R1 */
 #define OLW_CHP_KEEP_N                               "%d enemies keep the chance you set."  /* R1 */
 #define OLW_CHP_CLASS_OVER                           "No room: an enemy would pass 100 %."  /* R1 */
@@ -1870,7 +1868,8 @@
 #define OLW_CHPW_MYTHIC                              "MYTHIC"  /* R1 */
 #define OLW_CHPW_ANY_KILL                            "ANY KILL"  /* R1 */
 #define OLW_CHPW_NOTHING                             "NOTHING"  /* R1 */
-#define OLW_CHPW_EILEENS                             "EILEEN'S, ON TOP"  /* R1 */
+#define OLW_CHPW_HERS                                "EILEEN'S"  /* R1 */
+#define OLW_CHPW_TOTAL                               "TOTAL"  /* R1 */
 #define OLW_CHPW_ALL_WEAPONS                         "ALL WEAPONS"  /* R1 */
 #define OLW_CHPW_MONSTERS                            "MONSTERS"  /* R1 */
 #define OLW_CHPW_VICTIMS                             "VICTIMS"  /* R1 */
@@ -3712,17 +3711,15 @@
     X('D', OLW_CHP_OVER, "OLW_CHP_OVER") \
     X('D', OLW_CHP_OVER_ENEMY, "OLW_CHP_OVER_ENEMY") \
     X('D', OLW_CHP_SAME, "OLW_CHP_SAME") \
-    X('D', OLW_CHP_ZERO, "OLW_CHP_ZERO") \
-    X('D', OLW_CHP_APPLY_SHARE, "OLW_CHP_APPLY_SHARE") \
+    X('D', OLW_CHP_NEED, "OLW_CHP_NEED") \
     X('D', OLW_CHP_APPLY_FULL, "OLW_CHP_APPLY_FULL") \
     X('D', OLW_CHP_APPLIED, "OLW_CHP_APPLIED") \
-    X('D', OLW_CHP_APPLIED_REST, "OLW_CHP_APPLIED_REST") \
-    X('D', OLW_CHP_BACK_NEW, "OLW_CHP_BACK_NEW") \
+    X('D', OLW_CHP_BACK_UNDO, "OLW_CHP_BACK_UNDO") \
+    X('D', OLW_CHP_LEAVE, "OLW_CHP_LEAVE") \
+    X('D', OLW_CHP_UNDONE, "OLW_CHP_UNDONE") \
     X('D', OLW_CHP_HAND, "OLW_CHP_HAND") \
     X('D', OLW_CHP_TOP_RATE, "OLW_CHP_TOP_RATE") \
     X('D', OLW_CHP_TOP, "OLW_CHP_TOP") \
-    X('D', OLW_CHP_HERS, "OLW_CHP_HERS") \
-    X('D', OLW_CHP_HERS_NEW, "OLW_CHP_HERS_NEW") \
     X('D', OLW_CHP_KEEP_1, "OLW_CHP_KEEP_1") \
     X('D', OLW_CHP_KEEP_N, "OLW_CHP_KEEP_N") \
     X('D', OLW_CHP_CLASS_OVER, "OLW_CHP_CLASS_OVER") \
@@ -3751,7 +3748,8 @@
     X('T', OLW_CHPW_MYTHIC, "OLW_CHPW_MYTHIC") \
     X('T', OLW_CHPW_ANY_KILL, "OLW_CHPW_ANY_KILL") \
     X('T', OLW_CHPW_NOTHING, "OLW_CHPW_NOTHING") \
-    X('T', OLW_CHPW_EILEENS, "OLW_CHPW_EILEENS") \
+    X('T', OLW_CHPW_HERS, "OLW_CHPW_HERS") \
+    X('T', OLW_CHPW_TOTAL, "OLW_CHPW_TOTAL") \
     X('T', OLW_CHPW_ALL_WEAPONS, "OLW_CHPW_ALL_WEAPONS") \
     X('T', OLW_CHPW_MONSTERS, "OLW_CHPW_MONSTERS") \
     X('T', OLW_CHPW_VICTIMS, "OLW_CHPW_VICTIMS") \

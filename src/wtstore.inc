@@ -428,6 +428,12 @@ static void WtCopy(int list, unsigned *s)  // the stored list
 static int WtRowChanged(int list, int i)
 {
     if (!g_snapOn || !WtListOk(list) || i < 0 || i >= WtListN(list)) return 0;
+    if (list != WT_SUPPLY) {  // v4.0.0 HUNDRED: the numbers the page shows: a list may be stored on another scale after Apply
+        unsigned a[WT_N_MAX], b[WT_N_MAX];
+        const WtMask E = WtCacheGet(list)->E;
+        WtEffective(g_wtS[list], WtListN(list), E, a), WtEffective(g_wtSnap[list], WtListN(list), E, b);
+        return a[i] != b[i];
+    }
     return g_wtS[list][i] != g_wtSnap[list][i];
 }
 

@@ -4,6 +4,21 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.0.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **Playable Eileen is part of SH4 Refined.** One download, one installer. A new installation puts both in, and you start as Henry: to play as Eileen, change `Henry` to `Eileen` in the title menu, or in Options > Gameplay > Player. Take the tick away in the installer to go without her.
+- **You have both already?** The update takes her along and keeps your settings, and you go on with whom you play now.
+- **You have SH4 Refined without her?** The update leaves it that way. To add her, start `Install SH4 Refined.cmd`, choose "Add or remove parts" and tick her.
+- **Remove everything** takes both out and puts the game's own files back. Your saves stay.
+- **Playable Eileen 1.66.0** is the version in the package: Henry's coat for your companion Henry (the outfit row has Default and Coat), a new companion comes at once, without a door in between, Eileen has her own poses in four more scenes of the story, and the light of a submachine gun shot is softer on her own body.
+- **SH4 Content Manager 0.15.0** is in the package: a newer version of a mod takes the place of the old one, what you change while the game runs is done once you close it, a large window shows the old and the new picture side by side, and "Write a language" puts the menus into your own words and saves them as a mod. All your mods can be saved in one file and brought back from it.
+- **SH4 Texture Studio 1.26.0** is in the package: "Colour only" takes the painted light and shadow out of a texture, windows and leaves are see-through, light maps are in the program, and "Paint one spot" paints a single place. "Other states..." carries your paint into the other states of the same room, and "Edit in another program..." opens a texture in the paint program you like. Rooms look the way the game shows them: what the game keeps twice, such as a cell of the Water Prison dark and lit, is shown once, with a small switch to the other. Loose pieces such as the lift and its doors, the big clock's hands, newspapers and writing on the walls show their own textures, and the views out of Room 302's windows can be painted. The game cannot show such single spots yet; a coming version will.
+- **Chances: always 100 %.** On World Items, Eileen's weapons are a part of the 100 % now, like every other item; before, they came on top and the numbers did not add up. The window shows the total (red until it is 100 %) and what her weapons make up. World Items and Enemy Spawns take your numbers only at exactly 100 %: nothing is evened out behind your back any more. The last step up stops where 100 % is full. Another rarity no longer changes a number of World Items.
+- **Chances: a warning on leaving.** With changes you did not apply, the first Back (or Esc) stays on the page and says so; the second one leaves and undoes them.
+- **Lantern light on every wall:** some walls and floors stayed black in the lantern's light with Lantern Shadows on, such as the left wall of Room 302's hallway. They are lit now.
+- Mended: with the Glitch effect of the subtitles, the letters and their black outline came apart for a moment when Subtitle Size was not the normal one. They stay together at every size now.
+- There is one zip from now on; the small zip without tools (`-core`) is gone.
+
 ## v3.123.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **The installer has a window.** Double-click `Install SH4 Refined.cmd` as before: it finds the game, shows the parts (SH4 Refined, Playable Eileen, Direct3D 11 and 12, the tools) and installs what you tick. Started again it updates, repairs, adds or removes parts, or takes everything out. Your saves and settings are not touched.

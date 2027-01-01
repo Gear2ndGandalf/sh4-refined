@@ -1598,7 +1598,6 @@ CHP_RATE_OFF	OLW_CHP_RATE_OFF	Drop Rate is Off.
 CHP_HAND	OLW_CHP_HAND	* = set by hand. Reset This Item undoes it.
 CHP_TOP_RATE	OLW_CHP_TOP_RATE	%s is the most at Drop Rate %s.
 CHP_TOP	OLW_CHP_TOP	It cannot go higher.
-CHP_HERS	OLW_CHP_HERS	It comes on top: the other items stay.
 CHP_KEEP_1	OLW_CHP_KEEP_1	1 enemy keeps the chance you set.
 CHP_KEEP_N	OLW_CHP_KEEP_N	%d enemies keep the chance you set.
 CHP_CLASS_OVER	OLW_CHP_CLASS_OVER	No room: an enemy would pass 100 %.
@@ -1623,7 +1622,6 @@ CHPW_LEGENDARY	OLW_CHPW_LEGENDARY	LEGENDARY
 CHPW_MYTHIC	OLW_CHPW_MYTHIC	MYTHIC
 CHPW_ANY_KILL	OLW_CHPW_ANY_KILL	ANY KILL
 CHPW_NOTHING	OLW_CHPW_NOTHING	NOTHING
-CHPW_EILEENS	OLW_CHPW_EILEENS	EILEEN'S, ON TOP
 CHPW_ALL_WEAPONS	OLW_CHPW_ALL_WEAPONS	ALL WEAPONS
 CHPW_MONSTERS	OLW_CHPW_MONSTERS	MONSTERS
 CHPW_VICTIMS	OLW_CHPW_VICTIMS	VICTIMS
@@ -2210,13 +2208,8 @@ CHP_FULL	OLW_CHP_FULL	100 % is the most. Lower another one first.
 CHP_OVER	OLW_CHP_OVER	Over 100 % in total: lower another item first.
 CHP_OVER_ENEMY	OLW_CHP_OVER_ENEMY	%s would pass 100 %%: lower another item.
 CHP_SAME	OLW_CHP_SAME	Nothing to apply: no number was changed.
-CHP_ZERO	OLW_CHP_ZERO	All of them are at 0: raise one first.
-CHP_APPLY_SHARE	OLW_CHP_APPLY_SHARE	Total %s. The missing %s is shared out.
 CHP_APPLY_FULL	OLW_CHP_APPLY_FULL	Uses these numbers. Back throws them away.
 CHP_APPLIED	OLW_CHP_APPLIED	Applied.
-CHP_APPLIED_REST	OLW_CHP_APPLIED_REST	Applied. %s was shared out among the others.
-CHP_BACK_NEW	OLW_CHP_BACK_NEW	Not applied: leaving keeps the old numbers.
-CHP_HERS_NEW	OLW_CHP_HERS_NEW	It comes on top. Not applied yet.
 WORD_HIDDEN_NOT_IN_THE_PAUSE_MENU	OLW_PAUSE_QUICK_SAVE_VD_HIDDEN,OLW_PAUSE_QUICK_LOAD_VD_HIDDEN	Hidden: not in the pause menu.
 WORD_SHOWN_IN_THE_PAUSE_MENU	OLW_PAUSE_QUICK_SAVE_VD_SHOWN,OLW_PAUSE_QUICK_LOAD_VD_SHOWN	Shown: in the pause menu.
 TEXT_CAMERA_SETTINGS	src:camera.inc	Camera Settings
@@ -2237,7 +2230,16 @@ TEXT_VICTIM_04	src:newthings_sim.h	Victim 04
 TEXT_ONLY_ONE_OF_THIS_GHOST_CAN_BE_IN_A_ROOM	src:ednew_sim.h	Only one of this ghost can be in a room
 TEXT_PART_OF_PLAYABLE_EILEEN_IS_MISSING_REINSTALL_HER	src:halfpe.inc	Part of Playable Eileen is missing. Reinstall her.
 TEXT_HENRY_S_OUTFIT	src:words_eileen.txt	Henry's Outfit
-TEXT_WHAT_HENRY_WEARS_WHEN_HE_WALKS_WITH_YOU	src:words_eileen.txt	What Henry wears when he walks with you.
+TEXT_WHAT_HENRY_WEARS_WHEN_HE_WALKS_WITH_YOU	src:words_eileen.txt	What Henry wears at your side.
 TEXT_COAT	src:words_eileen.txt	Coat
-TEXT_HENRY_S_COAT_FILE_IS_MISSING	src:words_eileen.txt	Henry's coat file is missing
-TEXT_NEEDS_HENRY_AS_COMPANION	src:words_eileen.txt	Needs Henry as companion
+TEXT_HENRY_S_COAT_FILE_IS_MISSING	src:words_eileen.txt	The coat's file is missing
+TEXT_NEEDS_HENRY_AS_COMPANION	src:words_eileen.txt	Needs Companion Henry
+TEXT_THE_COAT_S_FILE_CANNOT_BE_USED_HE_KEEPS_HIS_SHIR	src:words_eileen.txt	The coat's file cannot be used. He keeps his shirt.
+TEXT_HENRY_WEARS_HIS_COAT_FROM_THE_NEXT_DOOR_ON	src:words_eileen.txt	Henry wears his coat from the next door on.
+TEXT_HENRY_WEARS_HIS_SHIRT_FROM_THE_NEXT_DOOR_ON	src:words_eileen.txt	Henry wears his shirt from the next door on.
+CHP_NEED	OLW_CHP_NEED	Total %s: Apply needs 100 %%.
+CHP_BACK_UNDO	OLW_CHP_BACK_UNDO	Not applied: leaving undoes your changes.
+CHP_LEAVE	OLW_CHP_LEAVE	Not applied: leave again to undo your changes.
+CHP_UNDONE	OLW_CHP_UNDONE	Chances: your changes were undone, not applied.
+CHPW_HERS	OLW_CHPW_HERS	EILEEN'S
+CHPW_TOTAL	OLW_CHPW_TOTAL	TOTAL

@@ -143,38 +143,45 @@ static void ChpFillDrops(ChpWinIn *o, const DtTable *t, const unsigned *s, float
     n = ChpClassRows(r, t, p, t0, p0, DT_CELLS);
     r[n].name = OLW_CHPW_NOTHING, r[n].rgb = GR_REST, r[n].now = sum < 1.0 ? 1.0 - sum : 0.0, r[n].was = sum0 < 1.0 ? 1.0 - sum0 : 0.0, ++n;
     ChpLines(o, r, n, n);
-    strcpy_s(o->footName, sizeof o->footName, OLW_CHPW_ALL_WEAPONS);
+    _snprintf_s(o->footName, sizeof o->footName, _TRUNCATE, "%s", OLW_CHPW_ALL_WEAPONS);
     CnFmtPct((int)(ChpWeapons(p, DT_CELLS) * 100000.0 + 0.5), 0, o->footText, sizeof o->footText);
 }
-// the shown shares of World Items (hundredths of a percent): Henry's add up to 10000, Eileen's five lie on top with their own number
-static void ChpWorldOf(const unsigned *s, WtMask E, unsigned *e)
+// v4.0.0 HUNDRED: the rows under the gap, over the foot: what the page's numbers add up to (red while Apply cannot take it)
+static void ChpTotalRow(ChpWinIn *o, const unsigned *e, int n)
 {
-    int i;
-    WtEffective(s, WT_N_ITEMS, E & ~WT_HERS_MASK, e);
-    for (i = WT_N_HENRY; i < WT_N_ITEMS; ++i) e[i] = E >> i & 1u ? s[i] : 0u;
+    const int sum = ChpShareSum(e, n);
+    ChpWinMore *m = &o->more[o->nMore++];
+    _snprintf_s(m->name, sizeof m->name, _TRUNCATE, "%s", OLW_CHPW_TOTAL);
+    CnFmtPct(10 * sum, 0, m->text, sizeof m->text);
+    m->rgb = sum == (int)WT_TOTAL ? 0 : 0xFF6A5Au;
 }
-// v3.119.0 APPLY: e = the numbers as they stand on the page (ChpWorldOf's, e0 those of its opening). While they add up to less than 100 % the pie keeps
-// a gap: nothing here is shared out before Apply.
+// v3.119.0 APPLY: e = the numbers as they stand on the page (chances.inc CnShown's, e0 those of its opening). While they add up to less than 100 % the pie
+// keeps a gap. v4.0.0 HUNDRED: Eileen's weapons are a part of the 100 %, in the classes too; their own row stands beside All Weapons
 static void ChpFillItems(ChpWinIn *o, const DtTable *t, const unsigned *e, const DtTable *t0, const unsigned *e0, WtMask E, int item)
 {
-    double p[WT_N_ITEMS], p0[WT_N_ITEMS], hers = 0.0, hers0 = 0.0;
+    double p[WT_N_ITEMS], p0[WT_N_ITEMS], hers = 0.0;
     ChpRow r[CHPW_LINES];
-    int i, n, nSum;
+    int i, n;
     memset(o, 0, sizeof *o);
     for (i = 0; i < WT_N_ITEMS; ++i) {
         p[i] = e[i] / (double)WT_TOTAL, p0[i] = e0[i] / (double)WT_TOTAL;
-        if (i >= WT_N_HENRY) hers += p[i], hers0 += p0[i];
+        if (i >= WT_N_HENRY) hers += p[i];
     }
     o->kind = 0, o->pic = item, o->nameRgb = ChpRarRgb(CnRarGroup(t, item));
     _snprintf_s(o->name, sizeof o->name, _TRUNCATE, "%s", kCnItemName[item]);
     ChpOddsText(o->odds, sizeof o->odds, p[item], OLW_CHPW_PICKUPS, OLW_CHPW_EVERY_PICKUP);
-    strcpy_s(o->head, sizeof o->head, OLW_CHPW_HEAD_PICKUP);
-    ChpItemSlices(o, t, p, item, 1.0 + hers);
-    nSum = n = ChpClassRows(r, t, p, t0, p0, WT_N_HENRY);
-    if (E & WT_HERS_MASK) r[n].name = OLW_CHPW_EILEENS, r[n].rgb = kGrGroup[2], r[n].now = hers, r[n].was = hers0, ++n;
-    ChpLines(o, r, n, nSum);
-    strcpy_s(o->footName, sizeof o->footName, OLW_CHPW_ALL_WEAPONS);
-    CnFmtPct((int)(ChpWeapons(p, WT_N_HENRY) * 100000.0 + 0.5), 0, o->footText, sizeof o->footText);
+    _snprintf_s(o->head, sizeof o->head, _TRUNCATE, "%s", OLW_CHPW_HEAD_PICKUP);
+    ChpItemSlices(o, t, p, item, 1.0);
+    n = ChpClassRows(r, t, p, t0, p0, WT_N_ITEMS);
+    ChpLines(o, r, n, n);
+    ChpTotalRow(o, e, WT_N_ITEMS);
+    if (E & WT_HERS_MASK) {
+        ChpWinMore *m = &o->more[o->nMore++];
+        _snprintf_s(m->name, sizeof m->name, _TRUNCATE, "%s", OLW_CHPW_HERS);
+        CnFmtPct((int)(hers * 100000.0 + 0.5), 0, m->text, sizeof m->text);
+    }
+    _snprintf_s(o->footName, sizeof o->footName, _TRUNCATE, "%s", OLW_CHPW_ALL_WEAPONS);
+    CnFmtPct((int)(ChpWeapons(p, WT_N_ITEMS) * 100000.0 + 0.5), 0, o->footText, sizeof o->footText);
 }
 static void ChpRatio(char *b, size_t n, double a, double c)  // "1.5 : 1", "1 : 1.5"
 {
@@ -198,7 +205,7 @@ static void ChpFillEnemies(ChpWinIn *o, const unsigned *e, const unsigned *e0, i
     o->kind = 1, o->pic = enemy, o->nameRgb = 0xFFFFFFu;  // white (mock 5): the group shows in the pie
     _snprintf_s(o->name, sizeof o->name, _TRUNCATE, "%s", kCnEnemyName[enemy]);
     ChpOddsText(o->odds, sizeof o->odds, e[enemy] / (double)WT_TOTAL, OLW_CHPW_ENEMIES, OLW_CHPW_EVERY_ENEMY);
-    strcpy_s(o->head, sizeof o->head, OLW_CHPW_HEAD_SPAWN);
+    _snprintf_s(o->head, sizeof o->head, _TRUNCATE, "%s", OLW_CHPW_HEAD_SPAWN);
     for (g = 0; g < WTEG_N; ++g) {
         r[g].name = kName[g], r[g].rgb = kGrGroup[g], r[g].now = r[g].was = 0.0;
         for (i = 0; i < WT_N_ENEMIES; ++i) {
@@ -210,7 +217,8 @@ static void ChpFillEnemies(ChpWinIn *o, const unsigned *e, const unsigned *e0, i
         }
     }
     ChpLines(o, r, WTEG_N, WTEG_N);
-    strcpy_s(o->footName, sizeof o->footName, OLW_CHPW_RATIO);
+    ChpTotalRow(o, e, WT_N_ENEMIES);
+    _snprintf_s(o->footName, sizeof o->footName, _TRUNCATE, "%s", OLW_CHPW_RATIO);
     ChpRatio(o->footText, sizeof o->footText, r[0].now, r[1].now + r[2].now);
 }
 #endif

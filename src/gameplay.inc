@@ -678,6 +678,7 @@ static int __cdecl GpBackIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!FcClickOk()) return 0;  // v3.56 MN356: Enter, or a click on the row (was Enter only)
+    if (CnLeaveHold()) return 0;  // v4.0.0 HUNDRED: a Chances page with numbers that are not applied stays once and warns
     InterlockedExchange(&g_subReq, REQ_BACK);
     ((Fn1)0x56CC40)(0x9C42);  // the stock confirm sound (0x5261CB)
     return SubPageExit();

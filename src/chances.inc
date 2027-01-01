@@ -31,8 +31,8 @@ static CnRarPend g_cnPendD, g_cnPendW;   // Item Drops / World Items: the place 
 // v3.106.0 CHP: the visit (CnVisit / CnVisitEnd)
 static struct { int lp; float mult; DtTable t; unsigned s[WT_LISTS][WT_N_MAX]; } g_cnOpen = { -1 };  // everything as the page was opened
 // v3.119.0 APPLY: the page's copy. t = classes and drop chances (Item Drops, World Items), w = the shown shares in hundredths of a percent (World Items,
-// Enemy Spawns); t0 / w0 = as the copy began; touch = the shares the player set; E, dt, wt = what it was made from (another one: a new copy)
-static struct { DtTable t, t0; unsigned w[WT_N_MAX], w0[WT_N_MAX]; WtMask touch, one, E; LONG dt, wt; unsigned rev; } g_cnD;  // (one = the items stepped on a single enemy)
+// Enemy Spawns); t0 / w0 = as the copy began; E, dt, wt = what it was made from (another one: a new copy)
+static struct { DtTable t, t0; unsigned w[WT_N_MAX], w0[WT_N_MAX]; WtMask one, E; LONG dt, wt; unsigned rev; } g_cnD;  // (one = the items stepped on a single enemy)
 static int g_cnOver = -1;                // the enemy (the drop table's row) a refused step would take past 100 % (-1 none)
 static char g_cnDoneMsg[64];             // what Apply did
 static DWORD g_cnNoVal[2] = { V365_BLANK_ID, V365_BLANK_ID };  // the value table of a row without a value: a blank text, not the game's "Press" (it stood on the window)
@@ -145,8 +145,7 @@ static int CnListN(int lp) { return lp == LP_ITEMSP ? WT_N_ITEMS : lp == LP_ENEM
 static void CnShown(int list, const unsigned *s, WtMask E, unsigned *e)  // a stored list as the pages show it: hundredths of a percent, 0 = it cannot come now
 {
     memset(e, 0, sizeof(unsigned) * WT_N_MAX);
-    if (list == WT_ITEMS) ChpWorldOf(s, E, e);
-    else WtEffective(s, WtListN(list), E, e);
+    WtEffective(s, WtListN(list), E, e);  // v4.0.0 HUNDRED: Eileen's weapons are a part of the 100 %
 }
 static int CnListNow(int list, int i)  // the share the row shows: the page's copy while its page is open
 {
@@ -302,13 +301,31 @@ static int CnDirty(void)  // the page shows a number or a class that is not appl
     if (g_cnOpen.lp != LP_ENEMYSP && !DtSameData(&g_cnD.t, &g_cnD.t0)) return 1;
     return n && memcmp(g_cnD.w, g_cnD.w0, sizeof(unsigned) * (size_t)n) != 0;
 }
+// v4.0.0 HUNDRED: leaving a page whose numbers are not applied (the user: "leaving the page undoes changes with a warning"): the first try (Back, Esc, a page
+// key, a name of the strip) stays, and the line of the row under the cursor warns; the second one leaves, and the numbers are gone. Another row, a step or
+// Enter on a row: asked anew. Where nobody could be asked (the settings changed from outside, Options closed): the next Chances row drawn says it, 6 s.
+static struct { int on, row; unsigned rev; } g_cnLv;  // on: 1 = warned, 2 = the player said yes
+static int g_cnUndone;                                // 1 = to be said, 2 = shown until g_cnUndoneEnd
+static DWORD g_cnUndoneEnd;
+static int CnLeaveAsked(void)  // (asked by the line every frame, so a cursor that went to another row and came back counts as elsewhere)
+{
+    if (g_cnLv.on == 1 && (g_cnLv.rev != g_cnD.rev || g_cnLv.row != ActiveCursor() || !CnDirty())) g_cnLv.on = 0;
+    return g_cnLv.on == 1;
+}
+static int CnUndoneNow(void)
+{
+    if (g_cnUndone == 1) g_cnUndone = 2, g_cnUndoneEnd = GetTickCount() + 6000;
+    if (g_cnUndone == 2 && (int)(g_cnUndoneEnd - GetTickCount()) <= 0) g_cnUndone = 0;
+    return g_cnUndone;
+}
+static const char *CnLeaveLine(void) { return CnLeaveAsked() ? OLW_CHP_LEAVE : CnUndoneNow() ? OLW_CHP_UNDONE : NULL; }
 static LONG CnDraftWt(int lp) { return g_wtSerial[lp == LP_DROPS ? WT_SUPPLY : CnPageList(lp)]; }
 static WtMask CnDraftE(int lp) { return lp == LP_DROPS ? 0 : WtCacheGet(CnPageList(lp))->E; }  // (what can drop now does not change the drop table's numbers)
 static void CnDraftNew(int lp)  // a new copy of the stored numbers
 {
     unsigned s[WT_N_MAX];
     const int list = CnPageList(lp);
-    g_cnD.dt = g_dtSerial, g_cnD.wt = CnDraftWt(lp), g_cnD.E = CnDraftE(lp), g_cnD.touch = g_cnD.one = 0;
+    g_cnD.dt = g_dtSerial, g_cnD.wt = CnDraftWt(lp), g_cnD.E = CnDraftE(lp), g_cnD.one = 0;
     DtMenuTable(&g_cnD.t);
     g_cnD.t0 = g_cnD.t;
     memset(g_cnD.w, 0, sizeof g_cnD.w);
@@ -318,9 +335,12 @@ static void CnDraftNew(int lp)  // a new copy of the stored numbers
 }
 static void CnVisitEnd(void)
 {
-    if (CnDirty() && LogQuota(&g_cnQ, 40)) LogV("chances: page %d left without Apply: the old numbers stay", g_cnOpen.lp);
-    g_cnOpen.lp = -1;
-    g_cnD.touch = 0, ++g_cnD.rev;
+    if (CnDirty()) {
+        if (g_cnLv.on != 2) g_cnUndone = 1;
+        if (LogQuota(&g_cnQ, 40)) LogV("chances: page %d left without Apply: the old numbers stay%s", g_cnOpen.lp, g_cnLv.on == 2 ? "" : " (not asked)");
+    }
+    g_cnOpen.lp = -1, g_cnLv.on = 0;
+    ++g_cnD.rev;
     g_cnArm = g_cnSayArg = -1;
 }
 static void CnVisit(int lp)  // called by the draw and by the input of a window page: the first of them opens the visit
@@ -333,7 +353,10 @@ static void CnVisit(int lp)  // called by the draw and by the input of a window 
         for (l = 0; l < WT_LISTS; ++l) WtCopy(l, g_cnOpen.s[l]);
         CnDraftNew(lp);
     } else if ((lp != LP_ENEMYSP && g_cnD.dt != g_dtSerial) || g_cnD.wt != CnDraftWt(lp) || g_cnD.E != CnDraftE(lp)) {
-        if (CnDirty() && LogQuota(&g_cnQ, 40)) LogV("chances: page %d: the settings changed from outside: the numbers not applied are gone", lp);
+        if (CnDirty()) {
+            g_cnUndone = 1;
+            if (LogQuota(&g_cnQ, 40)) LogV("chances: page %d: the settings changed from outside: the numbers not applied are gone", lp);
+        }
         CnDraftNew(lp);  // (a preset from the floating menu, an edit of the file, an item that can come now)
     }
 }
@@ -342,7 +365,7 @@ static void CnVisit(int lp)  // called by the draw and by the input of a window 
 #define CN_WHY_NEVER_DIES (-1)
 #define CN_WHY_RATE_OFF (-2)   // v3.106.0 CHP: "Drop Rate is Off."
 #define CN_WHY_SAME (-4)       // v3.119.0 APPLY: Apply: nothing was changed
-#define CN_WHY_ZERO (-5)       // Apply: every number of the page is 0
+#define CN_WHY_TOTAL (-5)      // v4.0.0 HUNDRED: Apply: the page does not add up to 100 %
 #define CN_WHY_DEFAULT (-3)    // v3.106.0 CHP: Reset This Item: "Already at its default."
 static int CnWorldDefault(int item)  // the item's share in the default list as the page would show it
 {
@@ -362,7 +385,7 @@ static int CnApplyWhy(int lp)  // v3.119.0 APPLY: why Apply can do nothing (0 = 
 {
     const int n = CnListN(lp);
     if (g_cnOpen.lp != lp || !CnDirty()) return CN_WHY_SAME;
-    return n && ChpShareSum(g_cnD.w0, n) > 0 && !ChpShareSum(g_cnD.w, n) ? CN_WHY_ZERO : 0;
+    return n && memcmp(g_cnD.w, g_cnD.w0, sizeof(unsigned) * (size_t)n) && ChpShareSum(g_cnD.w, n) != (int)WT_TOTAL ? CN_WHY_TOTAL : 0;  // (a class alone: always)
 }
 static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (the item's / the enemy's own reason), < 0 = CN_WHY_*
 {
@@ -445,31 +468,22 @@ static void CnDropLine(char *b, size_t n)  // Item Drops > Chance: why it cannot
     CnFmtPct((int)(ChpRowTotal(&t, g_cnEnemy - 1, s, now, mult) * 100000.0 + 0.5), 0, a, sizeof a);
     _snprintf_s(b, n, _TRUNCATE, CnDirty() ? OLW_CHP_TOTAL_NEW : g_cnEnemy ? OLW_CHP_TOTAL_KILL : OLW_CHP_TOTAL_AVG, a);
 }
+static void CnTotalLine(int lp, char *b, size_t n)  // v4.0.0 HUNDRED: "Total 97.00 %: Apply needs 100 %."
+{
+    const int sum = ChpShareSum(g_cnD.w, CnListN(lp));
+    char a[24];
+    CnFmtPct(10 * sum, 0, a, sizeof a);
+    _snprintf_s(b, n, _TRUNCATE, !CnDirty() ? OLW_CHP_TOTAL_ALL : sum == (int)WT_TOTAL ? OLW_CHP_TOTAL_NEW : OLW_CHP_NEED, a);
+}
 static void CnListLine(int arg, char *b, size_t n)  // World Items / Enemy Spawns > Chance
 {
-    const int hers = arg == CNR_WCHANCE && g_cnWItem >= WT_N_HENRY;
-    char a[24];
-    if (CnSays(arg)) {
-        _snprintf_s(b, n, _TRUNCATE, "%s", hers ? OLW_CHP_TOP : OLW_CHP_FULL);
-        return;
-    }
-    if (hers) {
-        _snprintf_s(b, n, _TRUNCATE, "%s", CnDirty() ? OLW_CHP_HERS_NEW : OLW_CHP_HERS);
-        return;
-    }
-    CnFmtPct(10 * ChpShareSum(g_cnD.w, CnListN(CnArgPage(arg))), 0, a, sizeof a);
-    _snprintf_s(b, n, _TRUNCATE, CnDirty() ? OLW_CHP_TOTAL_NEW : OLW_CHP_TOTAL_ALL, a);
+    if (CnSays(arg)) _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_FULL);
+    else CnTotalLine(CnArgPage(arg), b, n);
 }
 static void CnApplyLine(int lp, char *b, size_t n)  // Apply while it can be used
 {
-    const int k = CnListN(lp), sum = k ? ChpShareSum(g_cnD.w, k) : (int)WT_TOTAL;
-    char a[24], c[24];
-    if (sum <= 0 || sum >= (int)WT_TOTAL) {
-        _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_APPLY_FULL);
-        return;
-    }
-    CnFmtPct(10 * sum, 0, a, sizeof a), CnFmtPct(10 * ((int)WT_TOTAL - sum), 0, c, sizeof c);
-    _snprintf_s(b, n, _TRUNCATE, OLW_CHP_APPLY_SHARE, a, c);
+    (void)lp;
+    _snprintf_s(b, n, _TRUNCATE, "%s", OLW_CHP_APPLY_FULL);
 }
 static int CnRarityLineNow(int item, char *b, size_t n)  // "Set Torch to Rare class.", or how many enemies keep a chance set by hand
 {
@@ -519,6 +533,10 @@ static int CnRowDesc(int arg)
     char b[96];
     int made = 0;
     if (rst) return rst;
+    if (CnLeaveLine()) {  // v4.0.0 HUNDRED
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, CnLeaveLine());
+        return MSG_V73 + CN_LINE0;
+    }
     if (arg == CNR_PRESET && g_cnTxtPreset[0] == 0x00 && (int)(g_cnPresetTick - GetTickCount()) > 0) return MSG_V73 + CN_LINE1;  // armed / a result
     if (arg == CNR_PRESET && CnPickBad(CnPick())) {  // v3.103.0 CH
         Encode(g_cnTxtLine, sizeof g_cnTxtLine, "This file can't be read. See the log.");
@@ -545,7 +563,11 @@ static int CnRowDesc(int arg)
     if (why == CN_WHY_NEVER_DIES) return LkGrey65(OLW_CHP_NEVER_DIES, line, MSG_V73 + CN_WHY0);
     if (why == CN_WHY_RATE_OFF) return LkGrey65(OLW_CHP_RATE_OFF, line, V365_BLANK_ID);
     if (why == CN_WHY_SAME) return LkGrey65(OLW_CHP_SAME, line, V365_BLANK_ID);
-    if (why == CN_WHY_ZERO) return LkGrey65(OLW_CHP_ZERO, line, V365_BLANK_ID);
+    if (why == CN_WHY_TOTAL) {  // v4.0.0 HUNDRED
+        CnTotalLine(CnArgPage(arg), b, sizeof b);
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, b);
+        return MSG_V73 + CN_LINE0;
+    }
     if (why == CN_WHY_DEFAULT) return LkGrey65(OLW_CHP_NO_RESET, line, V365_BLANK_ID);
     if (why == WTW_OWNED && CnArgPage(arg) == LP_ITEMSP) return LkGrey65(OLW_CHP_OWNED_W, line, V365_BLANK_ID);  // (World Items: nothing "drops" there)
     if (why > 0) return LkGrey65(CnWhyHow(why), line, MSG_V65 + WtWhyTextOffset(why));  // v3.105.0 EILEEN WPN
@@ -591,6 +613,17 @@ static int CnRowYellow(int arg)  // RowChangedDraw: the number against the Optio
 #endif
 static void CnBuzz(void) { CN_BUZZ(); }
 static void CnClick(void) { CN_CLICK(); }
+static int CnLeaveHold(void)  // v4.0.0 HUNDRED: every way out of a page asks here (HiddenBack, PageKeyFade, GpBackIn): 1 = stay, 0 = go
+{
+    if (g_cnOpen.lp < 0 || g_cnOpen.lp != g_lpage || !CnDirty()) return 0;
+    if (CnLeaveAsked()) {
+        g_cnLv.on = 2;
+        return 0;
+    }
+    g_cnLv.on = 1, g_cnLv.row = ActiveCursor(), g_cnLv.rev = g_cnD.rev;
+    CnBuzz();
+    return 1;
+}
 static void CnResetList(int list) { WtEditList(list, WtDefaults(list)); }  // Reset This Page: the list back to its defaults
 // the Preset row: Enter once arms it, Enter again within 6 s loads the built-in preset (presets.inc PsLoadPreset)
 static void CnPresetSay(const char *t, DWORD ms)
@@ -905,39 +938,27 @@ static int CnDropStep(int dir)  // one step of Item Drops > Chance. A target the
     }
     return 0;
 }
-static int CnListStep(int i, int dir)  // one step of World Items / Enemy Spawns > Chance: this number alone; a step past 100 % is refused
+static int CnListStep(int i, int dir)  // one step of World Items / Enemy Spawns > Chance: this number alone; a step up ends at 100 % in total
 {
-    const int next = ChpStep(10 * (int)g_cnD.w[i], dir, 10 * (int)g_cnD.w0[i]) / 10;
-    if (next == (int)g_cnD.w[i] || next > ChpShareRoom(g_cnD.w, CnListN(g_cnOpen.lp), i)) return 0;
-    g_cnD.w[i] = (unsigned)next, g_cnD.touch |= WT_BIT(i), ++g_cnD.rev;
+    const int next = ChpShareStep(g_cnD.w, CnListN(g_cnOpen.lp), i, dir, g_cnD.w0[i]);
+    if (next == (int)g_cnD.w[i]) return 0;
+    g_cnD.w[i] = (unsigned)next, ++g_cnD.rev;
     return 1;
 }
-// v3.119.0 APPLY: the copy goes into the stores. World Items / Enemy Spawns: what is missing to 100 % is shared out (ChpApplyShare). Item Drops: nothing
-// is missing (a kill may leave nothing). An item whose class changed takes the world share of its new class, unless its own number was set here.
+// v3.119.0 APPLY: the copy goes into the stores. v4.0.0 HUNDRED: World Items / Enemy Spawns only at 100 % (CnApplyWhy): nothing is shared out, and a class
+// that changed moves no number of World Items: only the player does. Item Drops: nothing is missing below 100 % (a kill may leave nothing).
 static int CnApply(int lp)
 {
-    const int list = CnPageList(lp), n = CnListN(lp), sum = n ? ChpShareSum(g_cnD.w, n) : 0;
+    const int list = CnPageList(lp), n = CnListN(lp);
     unsigned s[WT_N_MAX];
-    WtMask tm = 0;
-    char a[24];
-    int i;
     if (CnApplyWhy(lp)) return 0;
-    WtCopy(list < 0 ? WT_ITEMS : list, s);
-    if (n && !ChpApplyShare(s, g_cnD.w, g_cnD.w0, n, g_cnD.E, g_cnD.touch)) return 0;
-    if (lp != LP_ENEMYSP) {
-        const WtMask E = WtCacheGet(WT_ITEMS)->E;
-        if (n) tm = g_cnD.touch;
-        for (i = 0; i < DT_CELLS; ++i)
-            if (DtGetRar(&g_cnD.t, i) != DtGetRar(&g_cnD.t0, i) && !(n && (g_cnD.touch >> i & 1u))) ChpClassWorld(s, g_cnD.t0.rar, g_cnD.t.rar, i, E, &tm);
-        DtEditTable(&g_cnD.t);
+    if (n && memcmp(g_cnD.w, g_cnD.w0, sizeof(unsigned) * (size_t)n)) {
+        WtCopy(list, s);
+        if (!ChpApplyShare(s, g_cnD.w, n, g_cnD.E, WtDefaults(list))) return 0;
+        WtEditList(list, s);
     }
-    WtEditList(list < 0 ? WT_ITEMS : list, s);
-    if (sum > 0 && sum < (int)WT_TOTAL) {
-        CnFmtPct(10 * ((int)WT_TOTAL - sum), 0, a, sizeof a);
-        _snprintf_s(g_cnDoneMsg, sizeof g_cnDoneMsg, _TRUNCATE, OLW_CHP_APPLIED_REST, a);
-    } else {
-        _snprintf_s(g_cnDoneMsg, sizeof g_cnDoneMsg, _TRUNCATE, "%s", OLW_CHP_APPLIED);
-    }
+    if (lp != LP_ENEMYSP) DtEditTable(&g_cnD.t);
+    _snprintf_s(g_cnDoneMsg, sizeof g_cnDoneMsg, _TRUNCATE, "%s", OLW_CHP_APPLIED);
     CnDraftNew(lp);  // (the page shows what is used now)
     return 1;
 }
@@ -947,6 +968,7 @@ static int CnStep(int arg, int dir, int pts)
     DtTable t;
     int n = pts < 0 ? -pts : pts, moved = 0;
     if (CnArgPage(arg) >= 0) CnVisit(CnArgPage(arg));
+    g_cnLv.on = 0;  // v4.0.0 HUNDRED: the player goes on here
     switch (arg) {
     case CNR_DENEMY: g_cnEnemy = CnWrap(g_cnEnemy, dir, 1 + WT_N_ENEMIES), g_cnSayArg = -1; return 1;
     case CNR_EENEMY: g_cnEs = CnWrap(g_cnEs, dir, WT_N_ENEMIES); return 1;
@@ -988,7 +1010,7 @@ static int CnResetItemRow(int item, int world)  // Reset This Item: in the page'
         const int d = CnWorldDefault(item), in = (g_cnD.E >> item & 1u) != 0;
         if (in && d > ChpShareRoom(g_cnD.w, WT_N_ITEMS, item)) return 0;
         DtRarMove(&t, item, DtDefRar(item));
-        if (in) g_cnD.w[item] = (unsigned)d, g_cnD.touch |= WT_BIT(item);
+        if (in) g_cnD.w[item] = (unsigned)d;
     } else {  // Item Drops: its default rarity and its default chance on every enemy
         unsigned s[WT_N_MAX];
         const int tilt = CnShares(s);
@@ -1000,24 +1022,14 @@ static int CnResetItemRow(int item, int world)  // Reset This Item: in the page'
 }
 static void CnResetPage(int arg)  // Reset This Page: the stores at once
 {
-    DtTable t, d;
-    int i;
     if (arg == CNR_ERESETP) {
         CnResetList(WT_ENEMIES);
     } else if (arg == CNR_WRESETP) {
         DtEditResetRar();
         CnResetList(WT_ITEMS);
     } else {
-        unsigned s[WT_N_MAX];
-        WtMask tm = 0;
-        DtMenuTable(&t);
         DtEditResetPage();
         CnResetList(WT_SUPPLY);
-        DtMenuTable(&d);
-        WtCopy(WT_ITEMS, s);
-        for (i = 0; i < DT_CELLS; ++i)
-            if (DtGetRar(&t, i) != DtGetRar(&d, i)) ChpClassWorld(s, t.rar, d.rar, i, WtCacheGet(WT_ITEMS)->E, &tm);
-        WtEditList(WT_ITEMS, s);
     }
     CnDraftNew(CnArgPage(arg));
     g_cnPendD.on = g_cnPendW.on = 0;
@@ -1078,6 +1090,7 @@ static int CnActionInput(int arg)  // the resets and Apply: Enter or a click
     const int lp = CnArgPage(arg), k = lp == LP_DROPS ? 0 : lp == LP_ITEMSP ? 1 : 2;
     if (!FcClickOk()) return 0;
     CnVisit(lp);
+    g_cnLv.on = 0;  // v4.0.0 HUNDRED
     if (CnRowGrey(arg)) {  // (Apply: nothing changed, or everything at 0)
         CnBuzz();
         return 0;
@@ -1308,8 +1321,9 @@ static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
 static int g_cnBackLine;
 static int __cdecl CnBackDesc(void)
 {
-    if (!CnDirty()) return g_cnBackLine;
-    Encode(g_cnTxtLine, sizeof g_cnTxtLine, OLW_CHP_BACK_NEW);
+    const char *t = CnLeaveLine();  // v4.0.0 HUNDRED
+    if (!t && !CnDirty()) return g_cnBackLine;
+    Encode(g_cnTxtLine, sizeof g_cnTxtLine, t ? t : OLW_CHP_BACK_UNDO);
     return MSG_V73 + CN_LINE0;
 }
 static void CnBackRow(int lp, DWORD *r, int line)  // layout.inc OlBuildPage, OLK_BACK

@@ -79,6 +79,8 @@ static int g_shN = 1, g_dips, g_ups, g_clears, g_failDraw, g_faultDraw, g_failMa
 static unsigned g_hash;
 static float g_col[W * H][3], g_z[W * H], g_wp[W * H][3], g_al[W * H][3];
 static BYTE g_st[W * H], g_soft[W * H];     // soft: something without a depth of its own was drawn there
+static int g_thirdBase;                     // v4.0.0 THIRD: ... of the third list
+static BYTE g_thirdAt[W * H];               // ... 1: it has drawn this pixel, 2: a hair behind what is there (a seam: the pass draws that hair nearer, both walls light it)
 static int g_base;                          // the game's own draws run: note place and picture of each pixel
 static BYTE g_thunk[100][12];
 static void Hash(DWORD a, DWORD b, DWORD c) { if (g_hashOn) g_hash = (((g_hash ^ a) * 16777619u ^ b) * 16777619u ^ c) * 16777619u; }
@@ -267,12 +269,14 @@ static void Pixel(int x, int y, float z, const Vx *v, const float b[3])
 depth:
     zok = !S.rs[7] || Cmp(S.rs[23], z, g_z[at]);
     if (S.rs[52]) Sten(&g_st[at], zok ? S.rs[55] : S.rs[54]);
+    if (g_base == 2 && !zok && z > g_z[at] - 5e-6f) g_thirdAt[at] = 2;
     if (!zok) return;
     if (S.rs[7] && S.rs[14]) g_z[at] = z;
     if (!(S.rs[168] & 15)) return;
     if (S.rs[28]) for (k = 0; k < 3; ++k) { const float f = a[10] < 0 ? 0 : a[10] > 1 ? 1 : a[10], c = (float)(S.rs[34] >> (16 - 8 * k) & 255) / 255.0f; src[k] = f * src[k] + (1 - f) * c; }
+    if (g_base == 2) g_thirdAt[at] = 1;
     if (g_base) {
-        if (S.rs[14] && !S.rs[27]) g_soft[at] = 0, memcpy(g_wp[at], a + 11, 12), memcpy(g_al[at], tex, 12);
+        if (S.rs[14] && (!S.rs[27] || g_base == 2)) g_soft[at] = 0, memcpy(g_wp[at], a + 11, 12), memcpy(g_al[at], tex, 12);
         else g_soft[at] = 1;
     }
     if (S.rs[171] != 1 && S.rs[27]) Trap(700 + S.rs[171]);
@@ -571,6 +575,17 @@ static void Room(void)
     }
     S.rs[14] = 1, g_base = 0;
 }
+static int g_third;  // v4.0.0 THIRD: the room's third list is drawn too, by the game's own tail jump at 0x422D5B, one step behind 0x4EF760
+static void Third(void)
+{
+    const int o = DsI(g_room + 0x10);
+    if (!g_third || !o || DsI(g_room + o) <= 0) return;
+    D(0xED8400) = 0, D(0xED882C) = (DWORD)(ULONG_PTR)(g_room + DsI(g_room + 0x14)), D(0xED8408) = 0;
+    ((void(__cdecl *)(void))0x424820)();
+    S.rs[7] = 1, S.rs[14] = 1, S.rs[23] = 7, g_base = g_thirdBase ? 2 : 0;
+    ((void(__cdecl *)(void *))0x422D5B)(g_room + o + DsI(g_room + o + 4));
+    g_base = 0;
+}
 static int (*g_edge)(void);  // called between the figures and 0x4EF760
 static void World(int call)  // the world in one picture. call 0: a cutscene's steps draw it: 0x4EF760 is not among them
 {
@@ -580,6 +595,7 @@ static void World(int call)  // the world in one picture. call 0: a cutscene's s
     if (g_edge) g_edge();
     memcpy(g_dark, g_col, sizeof g_dark), g_before = S;
     if (call) ((void(__cdecl *)(void))0x4EF760)();
+    if (g_third) Third();
 }
 static void Ends(void) { g_fxEndPhase = *(volatile int *)0xFD5C20, ++g_fxFrame; }  // as screenfx.inc FxAfterPost
 static void Picture(void) { World(1), Ends(); }
@@ -644,27 +660,31 @@ static int Child(const char *more, HANDLE out, PROCESS_INFORMATION *pi)  // this
     return printf("the block at 0x400000 is not free\n"), 0;
 }
 #ifndef L6_BASE
+// v4.0.0 THIRD: rooms with a third part list, each in a process of its own behind the parts: room, place, turn (places in front of such walls and floors)
+static const char *const kThird[] = { "rl00g -373,0,267 -1.916", "rl00g -373,0,267 -0.955 2", "hs20 488,-1538,306 -2.433 2", "bd04 3,0,429 4.91", "bd17 596,72,-583 -2.120", "sb14 5010,-7,-755 -1.181 2" };
+#define THIRDS ((int)(sizeof kThird / sizeof kThird[0]))
+#define ALLPARTS (PARTS + THIRDS)
 static int Parts(void)  // v3.95.1 BD04: every part in a process of its own, all at once; what they say one after the other, then the sum. One that ends early counts as failed
 {
     static const char kLast[] = "lantern_pass_host_test: ";
     static char text[1 << 20];
-    PROCESS_INFORMATION pi[PARTS];
-    int i, up[PARTS] = { 0 }, n = 0, bad = 0;
-    for (i = PART_START; i < PARTS; ++i) {
+    PROCESS_INFORMATION pi[ALLPARTS];
+    int i, up[ALLPARTS] = { 0 }, n = 0, bad = 0;
+    for (i = PART_START; i < ALLPARTS; ++i) {
         SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
-        char name[40], more[40];
+        char name[40], more[80];
         HANDLE f;
-        sprintf_s(name, sizeof name, "out\\lph\\part%d.txt", i), sprintf_s(more, sizeof more, " part %d", i);
+        sprintf_s(name, sizeof name, "out\\lph\\part%d.txt", i), i < PARTS ? sprintf_s(more, sizeof more, " part %d", i) : sprintf_s(more, sizeof more, " third %s", kThird[i - PARTS]);
         f = CreateFileA(name, GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, NULL);
         if (f == INVALID_HANDLE_VALUE) { printf("cannot write %s\n", name); continue; }
         up[i] = Child(more, f, &pi[i]), CloseHandle(f);
     }
-    for (i = PART_START; i < PARTS; ++i) {
+    for (i = PART_START; i < ALLPARTS; ++i) {
         char name[40], *t = text, *q, *last = NULL;
         int a = 0, b = 0;
         DWORD rc = 99;
         FILE *h;
-        printf("part %d\n", i), text[0] = 0;
+        printf("part %d%s%s\n", i, i < PARTS ? "" : ": third list, ", i < PARTS ? "" : kThird[i - PARTS]), text[0] = 0;
         if (up[i]) {
             if (WaitForSingleObject(pi[i].hProcess, 600000)) TerminateProcess(pi[i].hProcess, 98), WaitForSingleObject(pi[i].hProcess, 5000);
             GetExitCodeProcess(pi[i].hProcess, &rc), CloseHandle(pi[i].hThread), CloseHandle(pi[i].hProcess);
@@ -756,6 +776,46 @@ int main(int argc, char **argv)
         for (k = 0; k < 3; ++k) { g_figs = k, Picture(), fwrite(g_col, 1, sizeof g_col, h); if (W < 200) g_say = !k, Truth(); }
         fclose(h), printf("pass %d, light at %.0f %.0f %.0f from her\n", g_drkCarryOut, g_drkCarry.p[0] - x, g_drkCarry.p[1] - y, g_drkCarry.p[2] - z);
         return 0;
+    }
+    if (argc > 5 && !strcmp(argv[2], "third")) {  // v4.0.0 THIRD: third <room> <x,y,z> <yaw>
+        static float u[W * H][3], wp[W * H][3], al[W * H][3], full[W * H][3];
+        float x, y, z, l[3];
+        int lit = 0, litOk = 0, dark = 0, darkOk = 0, far_ = 0, farOk = 0, other = 0, seam = 0, amount = 0, t, dips;
+        if (sscanf(argv[4], "%f,%f,%f", &x, &y, &z) != 3 || !(g_room = RoomFile(argv[3]))) return 1;
+        D(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, Stand(x, y, z, (float)atof(argv[5]));
+        Rows(DS_PITCH, LAN_LONG), Setup(DS_PITCH), g_lan.on = 1, g_lan.reach = kLanReach[LAN_LONG], SetKey("LanternLift", "0"), LanReadIni(0);
+        g_figs = argc > 6 ? atoi(argv[6]) : 0;
+        for (i = 0; i < 80; ++i) Picture();
+        SetKey("LanternPass", "1"), LanReadIni(0), Wait();
+        CK(g_lpaIn && g_lpaThirdIn && LpaThirdOurs() && g_drkCarryOut, "the pass and its third list stand (%d %d %d)", g_lpaIn, g_lpaThirdIn, g_drkCarryOut);
+        Picture(), memset(g_thirdAt, 0, sizeof g_thirdAt);
+        g_third = 1, LpaThirdSite(0), CK(SiteOk(&kLpaThird), "out: the game's bytes"), g_thirdBase = 1, Picture(), g_thirdBase = 0;  // as v4.0.0: the third list without the lantern
+        memcpy(u, g_col, sizeof u), memcpy(wp, g_wp, sizeof wp), memcpy(al, g_al, sizeof al);
+        LpaThirdSite(1), dips = g_dips, Picture(), dips = g_dips - dips, memcpy(full, g_col, sizeof full);
+        CK(!g_lpaNo.call && !g_lpaBad && !g_lpaOff, "nothing refused (%d)", g_lpaBad), CK(StencilEmpty(), "the stencil is empty"), CK(!g_lpa.n && !g_lpa.figs && !g_lpa.third, "the list is given back");
+        Blockers(), LanFlame(l); if (LanFree(NULL, g_drkCarry.p, l) < 1) memcpy(l, g_drkCarry.p, 12);
+        for (i = 0; i < W * H; ++i) {
+            const int mine = g_thirdAt[i] == 1;  // (not by the place: where such a wall meets one of the first list that is the same)
+            float d[3], q, got = 0, want = 0, hit = 9, near_ = 9;
+            for (k = 0; k < 3; ++k) got += full[i][k] - u[i][k];
+            if (!mine) { if (got != 0 && g_thirdAt[i] == 2) ++seam; else if (got != 0) ++other, printf("   pixel %d,%d changed by %.4f at %.1f %.1f %.1f\n", i % W, i / W, got, wp[i][0], wp[i][1], wp[i][2]); continue; }
+            LpSub(wp[i], l, d), q = 1 - LpDot(d, d) / (g_drkCarry.r * g_drkCarry.r);
+            if (q <= .01f) { ++far_, farOk += got < .004f; continue; }
+            for (k = 0; k < 3; ++k) want += al[i][k] * q * q * g_drkCarry.rgb[k];
+            if (want < .03f) continue;
+            for (t = 0; t < g_triN; ++t) { const float s = Way(l, d, g_tri + 9 * t); if (s > .0005f && s < .985f) hit = s; else if (s >= .985f && s < .9998f) near_ = s; }
+            if (hit < 9) ++dark, darkOk += got <= .3f * want; else if (near_ == 9) ++lit, litOk += got >= .3f * want, amount += fabsf(got - want) < .05f * want + .02f;
+        }
+        printf("   %s: third list: %d pixels with a free way from the flame (%d lit, %d by the right amount), %d in shadow (%d dark), %d beyond the reach (%d dark); on a seam: %d; other pixels changed: %d; draws %d\n", argv[3], lit, litOk, amount, dark, darkOk, far_, farOk, seam, other, dips);
+        CK(lit > 50 && litOk >= lit * 24 / 25 && darkOk >= dark * 23 / 25 && farOk == far_ && !other && seam <= 4, "the third list is lit where a ray gets through, nothing else changes");
+        g_figs = 2, Picture(), CK(!g_lpaNo.call && !g_lpaBad && StencilEmpty(), "with two figures");
+        Picture(), memcpy(full, g_col, sizeof full), Picture(), CK(!memcmp(full, g_col, sizeof full), "two pictures the same");
+        dips = g_dips + g_ups + g_vols, Picture(), g_failDraw = g_dips + g_ups + g_vols - dips, Picture(), t = g_failDraw, g_failDraw = 0;  // the picture's last draw is the light on the third list
+        CK(!t && g_lpaThirdBad == 1 && !g_lpaBad && !g_lpaOff && g_drkCarryOut && StencilEmpty() && !g_lpa.n && !g_lpa.third, "a refused draw there: counted there, the pass stands (%d %d %d)", t, g_lpaThirdBad, g_lpaBad);
+        g_figs = argc > 6 ? atoi(argv[6]) : 0, Picture(), CK(g_lpaThirdBad == 1 && !g_lpaNo.call, "the next picture is whole again");
+        SetKey("LanternPass", "0"), LanReadIni(0), CK(SiteOk(&kLpaThird) && SiteOk(&kLpaSite) && !g_lpaIn && !g_lpaThirdIn, "off: both places are the game's again");
+        printf("lantern_pass_host_test: %d checks, %d failed\n", g_n, g_bad);
+        return g_bad != 0;
     }
     g_joinOnly = argc > 2 && !strcmp(argv[2], "join");
     Cases(argc > 3 && !strcmp(argv[2], "part") ? atoi(argv[3]) : PART_ALL);

@@ -42,7 +42,7 @@ static const char *__cdecl Why(DWORD id)
     if (K.ours[i]) return Say("SH4 Refined has this setting");
     if (V(1) == 0.0f && !(kRows[i].flags & PRF_HENRY)) return Say("Only while you play Eileen");
     if (V(709) == 1.0f && (id == 701 || id == 702 || id == 704 || id == 705 || id == 707 || id == 708)) return Say("Needs Companion Eileen");  // v3.108.0 (her v1.55.0)
-    if (id == 710 && V(709) != 1.0f) return Say("Needs Henry as companion");  // v3.123.0
+    if (id == 710 && V(709) != 1.0f) return Say("Needs Companion Henry");  // v3.123.0
     if (id == 702 && V(701) != 1.0f) return Say("Needs Eileen At Your Side");
     if ((id == 804 || id == 805) && V(803) != 1.0f) return Say("Needs Skip Scenes On");
     if (id == 807 && V(806) != 1.0f) return Say("Needs Mute Henry On");

@@ -3236,8 +3236,6 @@ CHP_HAND =
 CHP_TOP_RATE = 
 # Options, several pages (line, best up to 52): It cannot go higher.
 CHP_TOP = 
-# Options, several pages (line, best up to 52): It comes on top: the other items stay.
-CHP_HERS = 
 # Options, several pages (line, best up to 52): 1 enemy keeps the chance you set.
 CHP_KEEP_1 = 
 # Options, several pages (line, best up to 52): %d enemies keep the chance you set.
@@ -3287,8 +3285,6 @@ CHPW_MYTHIC =
 CHPW_ANY_KILL = 
 # Options, several pages (title, best up to 28): NOTHING
 CHPW_NOTHING = 
-# Options, several pages (title, best up to 28): EILEEN'S, ON TOP
-CHPW_EILEENS = 
 # Options, several pages (title, best up to 28): ALL WEAPONS
 CHPW_ALL_WEAPONS = 
 # Options, several pages (title, best up to 28): MONSTERS
@@ -3917,22 +3913,10 @@ CHP_OVER =
 CHP_OVER_ENEMY = 
 # Options, several pages (line, best up to 52): Nothing to apply: no number was changed.
 CHP_SAME = 
-# Options, several pages (line, best up to 52): All of them are at 0: raise one first.
-CHP_ZERO = 
-# Options, several pages (line, best up to 52): Total %s. The missing %s is shared out.
-#   the marks: what all of them add up to, "94.00 %"; what is missing, "6.00 %"
-CHP_APPLY_SHARE = 
 # Options, several pages (line, best up to 52): Uses these numbers. Back throws them away.
 CHP_APPLY_FULL = 
 # Options, several pages (line, best up to 52): Applied.
 CHP_APPLIED = 
-# Options, several pages (line, best up to 52): Applied. %s was shared out among the others.
-#   the marks: what was missing, "6.00 %"
-CHP_APPLIED_REST = 
-# Options, several pages (line, best up to 52): Not applied: leaving keeps the old numbers.
-CHP_BACK_NEW = 
-# Options, several pages (line, best up to 52): It comes on top. Not applied yet.
-CHP_HERS_NEW = 
 # 2 places, first Interface > Pause Menu / Quick Save / Hidden (line, best up to 52): Hidden: not in the pause menu.
 WORD_HIDDEN_NOT_IN_THE_PAUSE_MENU = 
 # 2 places, first Interface > Pause Menu / Quick Save / Shown (line, best up to 52): Shown: in the pause menu.
@@ -3973,14 +3957,33 @@ TEXT_ONLY_ONE_OF_THIS_GHOST_CAN_BE_IN_A_ROOM =
 TEXT_PART_OF_PLAYABLE_EILEEN_IS_MISSING_REINSTALL_HER = 
 # Playable Eileen, top / Henry's Outfit (label, best up to 18): Henry's Outfit
 TEXT_HENRY_S_OUTFIT = 
-# Playable Eileen, top / Henry's Outfit (line, best up to 52): What Henry wears when he walks with you.
+# Playable Eileen, top / Henry's Outfit (line, best up to 52): What Henry wears at your side.
 TEXT_WHAT_HENRY_WEARS_WHEN_HE_WALKS_WITH_YOU = 
 # Playable Eileen, top / Henry's Outfit (value, best up to 13): Coat
 TEXT_COAT = 
-# Playable Eileen, top / Henry's Outfit (notice, best up to 52): Henry's coat file is missing
+# Playable Eileen, top / Henry's Outfit (notice, best up to 52): The coat's file is missing
 TEXT_HENRY_S_COAT_FILE_IS_MISSING = 
-# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Henry as companion
+# Playable Eileen, why a row is grey, or what it waits for (notice, best up to 52): Needs Companion Henry
 TEXT_NEEDS_HENRY_AS_COMPANION = 
+# Playable Eileen, top / Henry's Outfit (notice, best up to 52): The coat's file cannot be used. He keeps his shirt.
+TEXT_THE_COAT_S_FILE_CANNOT_BE_USED_HE_KEEPS_HIS_SHIR = 
+# Playable Eileen, top / Henry's Outfit (notice, best up to 52): Henry wears his coat from the next door on.
+TEXT_HENRY_WEARS_HIS_COAT_FROM_THE_NEXT_DOOR_ON = 
+# Playable Eileen, top / Henry's Outfit (notice, best up to 52): Henry wears his shirt from the next door on.
+TEXT_HENRY_WEARS_HIS_SHIRT_FROM_THE_NEXT_DOOR_ON = 
+# Options, several pages (line, best up to 52): Total %s: Apply needs 100 %%.
+#   the marks: what all of them add up to, "97.00 %"
+CHP_NEED = 
+# Options, several pages (line, best up to 52): Not applied: leaving undoes your changes.
+CHP_BACK_UNDO = 
+# Options, several pages (line, best up to 52): Not applied: leave again to undo your changes.
+CHP_LEAVE = 
+# Options, several pages (line, best up to 52): Chances: your changes were undone, not applied.
+CHP_UNDONE = 
+# Options, several pages (title, best up to 28): EILEEN'S
+CHPW_HERS = 
+# Options, several pages (title, best up to 28): TOTAL
+CHPW_TOTAL = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

@@ -139,172 +139,112 @@ static void TestReset(void)  // Reset This Item: the default class and chances (
     for (r = 0; r < DT_ROWS; ++r) for (j = 0; j < DT_CELLS; ++j) CHECK(w.cell[r][j] == (j == i ? d : t).cell[r][j]);
 }
 static void Eff(const unsigned *s, int n, WtMask E, unsigned *e) { WtEffective(s, n, n == WT_N_ITEMS ? E & ~WT_HERS_MASK : E, e); }
-static void TestShare(void)
+// v4.0.0 HUNDRED: the store, its file and the page: what the page showed at Apply, it shows again, to the last digit; nobody else's page changes
+static int g_apFile, g_apFine, g_apDef, g_apHers;
+static unsigned g_apMax;
+static void Refile(int list, unsigned *s)  // written to the file and read again
 {
-    unsigned s[64], b[64], e[64], o[64], F, sum;
-    const int n = Rnd(2) ? WT_N_ITEMS : WT_N_ENEMIES, h = n == WT_N_ITEMS ? WT_N_HENRY : n;
-    const int full = Rnd(3) != 0;
-    WtMask E = WT_ALL(n), touched = 0;
-    int k, j, i, bp, got, want, nOn, sumT, nU, untouchedLive, movedT;
-    RandShares(s, n, Rnd(2));
-    if (!full)
-        for (k = (int)Rnd(8); k >= 0; --k) E &= ~WT_BIT(Rnd(h));
-    for (k = 0; k < 12; ++k) {
-        WtMask was = touched;
-        i = (int)Rnd(n);
-        if (!(E >> i & 1u)) continue;
-        bp = (int)Rnd(Rnd(2) ? 10001 : 700);
-        if (!Rnd(12)) bp = 10000;
-        memcpy(b, s, sizeof s);
-        Eff(b, n, E, o);
-        got = ChpSetShare(s, n, E, i, bp, &touched);
-        CHECK(touched == (was | WT_BIT(i)));
-        if (i >= h) {
-            CHECK(got == bp && s[i] == (unsigned)bp);
-            for (j = 0; j < n; ++j)
-                if (j != i) CHECK(s[j] == b[j]);
-            continue;
-        }
-        Eff(s, n, E, e);
-        for (j = 0, F = 0, sum = 0; j < h; ++j) {
-            sum += s[j];
-            if (E >> j & 1u) F += b[j];
-            else CHECK(s[j] == b[j] || !F);
-        }
-        CHECK(sum == WT_TOTAL || !full);
-        for (j = h; j < n; ++j) CHECK(s[j] == b[j]);
-        for (j = 0, sum = 0; j < h; ++j) sum += (E >> j & 1u) ? e[j] : 0;
-        CHECK(sum == WT_TOTAL && got == (int)e[i]);
-        if (!full) {
-            if (F >= 100) {
-                for (j = 0, nOn = 0; j < h; ++j) nOn += j != i && (E >> j & 1u) && o[j];
-                if (nOn && bp < 10000 - nOn) CHECK(abs(got - bp) <= (int)(10000 / F + 1) * (nOn + 1));
-            }
-            continue;
-        }
-        for (j = 0, nOn = 0, sumT = 0, nU = 0; j < h; ++j) {
-            if (j == i || !(E >> j & 1u) || !o[j]) continue;
-            ++nOn;
-            if (was >> j & 1u) sumT += o[j];
-            else ++nU;
-        }
-        want = !nOn ? 10000 : bp < 10000 && bp > 10000 - nOn ? 10000 - nOn : bp;
-        CHECK(got == want);
-        if (want == (int)o[i]) continue;
-        untouchedLive = 0, movedT = 0;
-        for (j = 0; j < h; ++j) {
-            if (j == i || !(E >> j & 1u)) continue;
-            if (!o[j]) CHECK(!e[j]);
-            else if (was >> j & 1u) movedT |= e[j] != o[j];
-            else untouchedLive |= e[j] != 0;
-            if (o[j] && 10000 - want - sumT >= nU && nU) CHECK(e[j] >= 1);
-            if (o[j] && !nU && 10000 - want >= nOn) CHECK(e[j] >= 1);
-        }
-        CHECK(!(untouchedLive && movedT));
-        if (nU && 10000 - want >= sumT) CHECK(!movedT);
-    }
-    {  // ini round trip
-        char buf[4096];
-        unsigned len, back[64];
-        const int list = n == WT_N_ITEMS ? WT_ITEMS : WT_ENEMIES;
-        if (full) {
-            len = WtFormat(list, s, buf, sizeof buf);
-            CHECK(len > 0);
-            WtParse(list, buf, len, back, NULL);
-            CHECK(!memcmp(back, s, sizeof(unsigned) * (size_t)n));
-        }
-    }
+    static char buf[4096];
+    unsigned r[64];
+    WtParseInfo wi;
+    const int n = WtListN(list);
+    const unsigned len = WtFormat(list, s, buf, sizeof buf);
+    CHECK(len > 0);
+    memset(r, 0, sizeof r);
+    WtParse(list, buf, len + 1, r, &wi);
+    CHECK(!memcmp(r, s, sizeof(unsigned) * (size_t)n));
+    memcpy(s, r, sizeof(unsigned) * (size_t)n), ++g_apFile;
 }
-// v3.119.0 APPLY: steps on a page's copy (never past 100 %), then Apply, against the rule written out: what is missing goes to the entries nobody touched
-// that are above 0, in proportion; without one, to all above 0
-static int g_apShared, g_apAll, g_apZero;
 static void TestApply(void)
 {
-    unsigned s[64], b[64], w[64], w0[64], e[64], F = 0, G = 0;
-    const int n = Rnd(2) ? WT_N_ITEMS : WT_N_ENEMIES, h = n == WT_N_ITEMS ? WT_N_HENRY : n, full = Rnd(3) != 0, few = Rnd(4) == 0;
-    WtMask E = WT_ALL(n), touched = 0;
-    int k, j, i, sum = 0, miss, U = 0, all, rc, moved = 0;
-    memset(s, 0, sizeof s), memset(w, 0, sizeof w);
-    RandShares(s, n, Rnd(2));
-    if (few) for (memset(s, 0, sizeof(unsigned) * (size_t)h), s[1] = 6000, s[4] = 3000, s[7] = 1000; 0;) {}
-    if (!full) for (k = (int)Rnd(8); k >= 0; --k) E &= ~WT_BIT(Rnd(h));
-    Eff(s, n, E, w);
-    for (j = h; j < n; ++j) w[j] = E >> j & 1u ? s[j] : 0;
-    memcpy(w0, w, sizeof w), memcpy(b, s, sizeof s);
-    CHECK(ChpShareSum(w, n) == (int)WT_TOTAL || (!full && !ChpShareSum(w, n)));
-    if (full) for (j = 0; j < h; ++j) CHECK(ChpShareRoom(w, n, j) == (int)w[j]);  // a page starts at 100 %: no number can go up
-    for (k = (int)Rnd(few ? 30 : 12); k > 0; --k) {
-        const int v = Rnd(5) ? (int)Rnd(1200) : 0;
-        i = few && Rnd(3) ? 1 + 3 * (int)Rnd(3) : (int)Rnd(n);
-        if (!(E >> i & 1u) || v > ChpShareRoom(w, n, i)) continue;  // (the page buzzes)
-        w[i] = (unsigned)v, touched |= WT_BIT(i);
-        CHECK(ChpShareSum(w, n) <= (int)WT_TOTAL);
-    }
-    if (few && !Rnd(8)) for (j = 0; j < h; ++j) if (E >> j & 1u) w[j] = 0, touched |= WT_BIT(j);
-    for (j = 0; j < h; ++j) sum += (int)w[j], moved |= w[j] != w0[j], U += touched >> j & 1u ? 0 : (int)w[j];
-    miss = (int)WT_TOTAL - sum, all = !U;
-    rc = ChpApplyShare(s, w, w0, n, E, touched);
-    if (moved && !sum) {
-        CHECK(!rc && !memcmp(s, b, sizeof s));
-        ++g_apZero;
-        return;
-    }
-    CHECK(rc == 1);
-    for (j = h; j < n; ++j) CHECK(s[j] == (E >> j & 1u ? w[j] : b[j]));
-    if (!moved) {
-        CHECK(!memcmp(s, b, sizeof(unsigned) * (size_t)h));
-        return;
-    }
-    Eff(s, n, E, e);
-    for (j = 0; j < h; ++j) {
-        if (E >> j & 1u) F += b[j], G += s[j];
-        else CHECK(s[j] == b[j]);
-    }
-    CHECK(F ? F == G : 1);
-    for (j = 0, k = 0; j < h; ++j) k += (int)e[j];
-    CHECK(k == (int)WT_TOTAL);
-    if (miss) all ? ++g_apAll : ++g_apShared;
-    if (F != WT_TOTAL) return;  // (the entries that are out hold a part: the shown numbers have gaps)
-    for (j = 0; j < h; ++j) {
-        const double want = !(all || !(touched >> j & 1u)) ? w[j] : w[j] + (double)miss * w[j] / (all ? sum : U);
-        if (!w[j]) CHECK(!e[j]);
-        else if (!all && (touched >> j & 1u)) CHECK(e[j] == w[j]);
-        else CHECK(fabs(e[j] - want) < 1.0);
+    const int list = Rnd(2) ? WT_ITEMS : WT_ENEMIES, n = WtListN(list);
+    const unsigned *def = WtDefaults(list);
+    unsigned s[64], b[64], w[64], e[64], o0[64], o1[64];
+    unsigned long long F, O, F1, O1;
+    int round, k, j, i;
+    memset(s, 0, sizeof s);
+    if (Rnd(3)) memcpy(s, def, sizeof(unsigned) * (size_t)n);
+    else RandShares(s, n, Rnd(2));
+    for (round = 0; round < 6; ++round) {  // (a player who edits in several worlds, one after the other)
+        WtMask E = WT_ALL(n);
+        int only = Rnd(12) == 0;
+        if (Rnd(3)) for (k = (int)Rnd(n - 1); k >= 0; --k) E &= ~WT_BIT(Rnd(n));
+        if (list == WT_ITEMS && !Rnd(3)) E &= ~WT_HERS_MASK;
+        if (!E || !WtEffective(s, n, E, w)) continue;
+        memcpy(b, s, sizeof s);
+        CHECK(ChpShareSum(w, n) == (int)WT_TOTAL);
+        for (j = 0; j < n; ++j)
+            if (E >> j & 1u) CHECK(ChpShareStep(w, n, j, 1, w[j]) == (int)w[j]);  // full: no number can go up, Eileen's neither
+        if (!Rnd(6)) {
+            WtEffective(def, n, E, w), ++g_apDef;  // (Reset This Item on all of them)
+            if (ChpShareSum(w, n) != (int)WT_TOTAL) continue;
+        }
+        for (k = (int)Rnd(60) + (only ? 4000 : 0); k > 0; --k) {  // steps as the page makes them
+            const int was = ChpShareSum(w, n), dir = only ? -1 : Rnd(2) ? 1 : -1;
+            int next;
+            i = (int)Rnd(n);
+            if (!(E >> i & 1u) || (only && !(E & (WT_BIT(i) - 1)))) continue;
+            next = ChpShareStep(w, n, i, dir, Rnd(2) ? w[i] : 300);
+            if (dir < 0) CHECK(next < (int)w[i] || !w[i]);
+            else CHECK(next > (int)w[i] || was == (int)WT_TOTAL);
+            w[i] = (unsigned)next;
+            CHECK(ChpShareSum(w, n) <= (int)WT_TOTAL && (dir > 0 ? ChpShareSum(w, n) >= was : ChpShareSum(w, n) <= was));
+        }
+        if (ChpShareSum(w, n) != (int)WT_TOTAL) {  // not 100 %: Apply does nothing. Then 100 % must be in reach: any item that is stepped up long enough gets there
+            CHECK(!ChpApplyShare(s, w, n, E, def) && !memcmp(s, b, sizeof s));
+            do i = (int)Rnd(n); while (!(E >> i & 1u));
+            for (k = 0; k < 400 && ChpShareSum(w, n) < (int)WT_TOTAL; ++k) w[i] = (unsigned)ChpShareStep(w, n, i, 1, w[i]);
+            CHECK(ChpShareSum(w, n) == (int)WT_TOTAL);
+        }
+        CHECK(ChpApplyShare(s, w, n, E, def) == 1);
+        if (Rnd(2)) Refile(list, s);
+        WtEffective(s, n, E, e);
+        CHECK(!memcmp(e, w, sizeof(unsigned) * (size_t)n));  // THE rule: nothing was corrected
+        for (F = O = F1 = O1 = 0, j = 0; j < n; ++j) E >> j & 1u ? (F += b[j], F1 += s[j]) : (O += b[j], O1 += s[j]);
+        CHECK(F1 + O1 >= WT_TOTAL && F1 + O1 <= WT_WRITTEN_MAX);
+        if (F1 + O1 > g_apMax) g_apMax = (unsigned)(F1 + O1);
+        if (O) {
+            const double was = (double)F / (double)(F + O), is = (double)F1 / (double)(F1 + O1);
+            if (F) CHECK(fabs(is - was) < 1e-9 || (was < 5e-4 && fabs(is - was) < 2.5e-4));  // the two parts stand to each other as before
+            WtEffective(b, n, WT_ALL(n) & ~E, o0), WtEffective(s, n, WT_ALL(n) & ~E, o1);
+            CHECK(!memcmp(o0, o1, sizeof(unsigned) * (size_t)n));  // and a page that shows only the others shows the same numbers
+            g_apFine += F1 > F;
+        }
+        if (list == WT_ITEMS && (E & WT_HERS_MASK)) {  // the draw (Henry's 10000 and hers behind them) has the page's odds
+            unsigned all[64];
+            double x = 0.0, h = 0.0;
+            memset(all, 0, sizeof all), WtHersScale(w, all);
+            for (j = WT_N_HENRY; j < n; ++j) x += all[j];
+            for (j = 0; j < WT_N_HENRY; ++j) h += w[j];
+            for (j = WT_N_HENRY; h > 0.0 && j < n; ++j) CHECK(fabs(all[j] / (WT_TOTAL + x) - w[j] / (double)WT_TOTAL) < 1e-4);
+            ++g_apHers;
+        }
     }
 }
-static int g_drift;
-static void TestClass(void)
+static void TestDefaults(void)  // the lists as they ship: every entry, every scale: nobody's odds change, and the defaults come back as the defaults
 {
-    unsigned s[WT_N_ITEMS], b[WT_N_ITEMS];
-    unsigned char ra[DT_CELLS], rb[DT_CELLS];
-    WtMask touched = 0;
-    const WtMask E = WT_ALL(WT_N_ITEMS);
-    int i, j, g, k, n, def = Rnd(2);
-    double mean;
-    if (def) memcpy(s, kWtDefItems, sizeof s);
-    else RandShares(s, WT_N_ITEMS, 0);
-    for (j = 0; j < DT_CELLS; ++j) ra[j] = rb[j] = (unsigned char)DtDefRar(j);
-    i = (int)Rnd(DT_CELLS);
-    do g = (int)Rnd(WTD_N); while (!DtRarAllowed(i, g) || g == ra[i]);
-    rb[i] = (unsigned char)g;
-    memcpy(b, s, sizeof s);
-    ChpClassWorld(s, ra, rb, i, E, &touched);
-    for (j = 0, mean = 0, n = 0; j < WT_N_HENRY; ++j)
-        if (DtDefRar(j) == g) mean += kWtDefItems[j], ++n;
-    mean = n ? mean / n : kWtDefItems[i];
-    if (def && b[i]) CHECK(fabs((double)s[i] - mean) <= 0.51);
-    if (b[i] && !def) {
-        double tiltd = (double)b[i] / kWtDefItems[i], x = mean * tiltd;
-        if (x < 9000 && x >= 1 && fabs((double)b[i] - kWtDefItems[i]) > 0.5) CHECK(fabs((double)s[i] - x) <= 0.51);
-    }
-    if (!b[i]) CHECK(!memcmp(s, b, sizeof s));
-    touched = 0;
-    ChpClassWorld(s, rb, ra, i, E, &touched);
-    if (def) {
-        CHECK(s[i] == b[i]);
-        for (k = 0; k < WT_N_ITEMS; ++k) {
-            if (abs((int)s[k] - (int)b[k]) > g_drift) g_drift = abs((int)s[k] - (int)b[k]);
-            CHECK(abs((int)s[k] - (int)b[k]) <= 1);
+    int list, k;
+    for (list = WT_ITEMS; list <= WT_ENEMIES; ++list) {
+        const int n = WtListN(list);
+        const unsigned *def = WtDefaults(list);
+        unsigned s[64], w[64], e[64];
+        int j;
+        for (k = 0; k < 2; ++k) {
+            const WtMask E = k && list == WT_ITEMS ? WT_ALL(WT_N_HENRY) : WT_ALL(n);
+            double S = 0.0;
+            WtEffective(def, n, E, w);
+            for (j = 0; j < n; ++j) S += E >> j & 1u ? def[j] : 0;
+            for (j = 0; j < n; ++j) CHECK(fabs(w[j] / (double)WT_TOTAL - (E >> j & 1u ? def[j] / S : 0.0)) < 1e-4);
+            for (j = 0; j < n; ++j) s[j] = 7 * def[j];
+            CHECK(ChpApplyShare(s, w, n, E, def) == 1 && WtEffective(s, n, E, e) && !memcmp(e, w, sizeof(unsigned) * (size_t)n) && !memcmp(s, def, sizeof(unsigned) * (size_t)n));
+            for (j = 0; j < n; ++j) {  // only this one at 100 %, Eileen's, too
+                unsigned one[64];
+                if (!(E >> j & 1u)) continue;
+                memset(one, 0, sizeof one), one[j] = WT_TOTAL, memcpy(s, def, sizeof(unsigned) * (size_t)n);
+                CHECK(ChpApplyShare(s, one, n, E, def) == 1);
+                Refile(list, s);
+                CHECK(WtEffective(s, n, E, e) == 1 && e[j] == WT_TOTAL);
+            }
         }
     }
 }
@@ -352,10 +292,11 @@ int main(void)
     TestFixed();
     for (g_seed = 0; g_seed < SEEDS; ++g_seed) {
         g_r = g_seed * 2654435761u + 7;
-        TestDrop(), TestAll(), TestReset(), TestShare(), TestApply(), TestClass(), TestStep(), TestIni();
+        TestDrop(), TestAll(), TestReset(), TestApply(), TestStep(), TestIni();
     }
-    CHECK(g_apShared > 200 && g_apAll > 20 && g_apZero > 5 && g_refused > 200);
-    printf("  Apply: shared among the untouched %d, among all %d, everything 0 %d; steps past 100 %%: %d\n", g_apShared, g_apAll, g_apZero, g_refused);
-    printf("chpages: %d checks, %d failed (class there-and-back drift %d bp)\n", g_n, g_fail, g_drift);
+    CHECK(g_apFile > 200 && g_apFine > 200 && g_apDef > 50 && g_apHers > 200 && g_refused > 200);
+    TestDefaults();
+    printf("  Apply: %d files read again, %d finer scales, %d times the defaults, %d with Eileen's; the largest sum %u\n", g_apFile, g_apFine, g_apDef, g_apHers, g_apMax);
+    printf("chpages: %d checks, %d failed\n", g_n, g_fail);
     return g_fail != 0;
 }

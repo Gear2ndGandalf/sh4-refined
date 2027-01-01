@@ -8,6 +8,9 @@
 //   0x4EF760 `call 560070` (play's composite, after the last figure): the composite, then the pass                      LpaAfter
 //       stencil emptied; the figures' volumes from the flame, by the game's own builder 0x424E80; the room's volume; the parts once more, added;
 //       stencil emptied; every state as it was.
+//   0x422D5B `jmp 424830` (the room's third part list, drawn one step later: RoomDrawThirdList 0x4F09E0)                LpaThirdList
+//       v4.0.0 THIRD: 40 room meshes have such a list (Room 302 at the start: the left wall of the hallway, 31 m2 of wall in all). It is drawn when the pass
+//       is over, with the lantern left out of its shader: these parts are written down and lit by themselves, right behind their draw.
 // What throws the room's shadow: the triangles of its solid list, copied once a room and made ready by a thread of their own (LpaWorker). Until that is
 // done, in cutscenes, and whenever something is refused, the lantern is lit the old way.
 // Doors and props are lit but throw no shadow. What See Through Walls has faded (walls.inc) is not lit; it still stands in the light's way.
@@ -34,6 +37,7 @@ static const Site kLpaSite = { 0x4EF760, { 0xE8, 0x0B, 0x09, 0x07, 0x00, 0xC7, 0
 static const Site kLpaUse[] = {
     { 0x560070, { 0xE9, 0xEB, 0xF5, 0xFF, 0xFF }, 5 },                                                                        // the composite
     { 0x4232B0, { 0x83, 0xEC, 0x08, 0x53, 0x55, 0x8B, 0x6C, 0x24, 0x14, 0x66, 0x8B, 0x45, 0x0C, 0x56, 0x57, 0x33, 0xFF, 0x66, 0x3B, 0xC7 }, 20 } };  // a part's picture
+static const Site kLpaThird = { 0x422D5B, { 0xE9, 0xD0, 0x1A, 0x00, 0x00, 0x5E, 0xC3 }, 7 };  // v4.0.0 THIRD: the third list's draw (a tail jump, its one argument on the stack)
 static const Site kLpaVol = { 0x424E86, { 0x56, 0x8B, 0x30, 0x81, 0x3E, 0x00, 0x70, 0xC0, 0x0F, 0x75, 0x26, 0x8B, 0x0D, 0x50, 0xA8, 0xF2, 0x00 }, 17 };  // the volume's builder (behind its head)
 
 static const DWORD kLpaPartRs[] = { 22 /*CULLMODE*/, 27 /*ALPHABLENDENABLE*/, 19 /*SRCBLEND*/, 15 /*ALPHATESTENABLE*/, 24 /*ALPHAREF*/, 25 /*ALPHAFUNC*/, 28 /*FOGENABLE*/ };
@@ -61,6 +65,7 @@ typedef struct {                          // a room's triangles on their way to 
     LpWork k;
     double ms;
 } LpaJob;
+static int g_lpaThirdIn, g_lpaThirdBad;   // v4.0.0 THIRD: 0x422D5B is ours; refusals and faults there so far
 static int g_lpaOn, g_lpaIn, g_lpaOff, g_lpaBad;   // the key; our call stands; off for this session; faults and refusals so far
 static volatile LONG g_lpaQ, g_lpaRoomQ;
 static struct {
@@ -73,6 +78,8 @@ static struct {
     int n, figs, camera, left;            // left: parts that could not be written down
     float cam[4][4];
     Viewport8 vp;
+    int third, figsWere;                  // v4.0.0 THIRD: the third list is being drawn, its parts are written down; the pass's figures
+    LONG lit;                             // ... the last picture that the pass has lit
 } g_lpa = { NULL, { NULL, NULL }, 0, 0, 0, 0, 0, -1, -9, -1 };
 static LpaPart g_lpaPart[LPA_PARTS];
 static __declspec(align(16)) LpaFig g_lpaFig[LPA_FIGS];
@@ -397,6 +404,7 @@ static int LpaFrame(void *dev)
 {
     const int phase = *(volatile int *)0xFD5C20;
     LpaListDrop();
+    g_lpa.third = 0;  // v4.0.0 THIRD (a fault in the game's own draw)
     g_lpa.frame = g_fxFrame, g_lpaNo.call = NULL;
     if (g_lpa.due != -1) {  // v3.102.0 FLICK (never seen)
         g_lpa.due = -1, g_lpa.miss = 1;
@@ -435,7 +443,7 @@ static void LpaPartSeen(void *dev, const BYTE *part, int lit, const BYTE *frame,
     LpaPart *q;
     HRESULT hr;
     int i, k, bad = 0;
-    if (g_lpaOff || !g_lpaIn || g_dofHfGameHeld || g_lpa.frame != g_fxFrame || g_lpa.passed == g_fxFrame) return;  // (after the pass: other units draw the rooms again)
+    if (g_lpaOff || !g_lpaIn || g_dofHfGameHeld || g_lpa.frame != g_fxFrame || (g_lpa.passed == g_fxFrame && !g_lpa.third)) return;  // (after the pass: other units draw the rooms again; v4.0.0 THIRD: but for the third list)
     for (k = 0; k < 2 && g_lpa.wait >= 0; ++k)
         if (g_drkRoom.model[k] && !(g_lpa.got & 1 << k) && mtx == g_drkRoom.model[k] + DsI(g_drkRoom.model[k] + 0x14) && DrkRoomStands()) {
             if (!g_lpa.got) LpaRoomDrop(), g_lpa.model[0] = g_drkRoom.model[0], g_lpa.model[1] = g_drkRoom.model[1], g_lpa.room = g_drkRoom.room, g_lpa.sig = g_drkRoom.sig;
@@ -465,9 +473,9 @@ static void LpaPartSeen(void *dev, const BYTE *part, int lit, const BYTE *frame,
 static int LpaFaded(const BYTE *part, int room)  // walls.inc: this part, or groups of it, are on their way. Its number + 1, 0: no light on it
 {
     LpaPart *const q = g_lpa.n ? &g_lpaPart[g_lpa.n - 1] : NULL;
-    if (!q || q->part != part || g_lpa.passed == g_fxFrame) return 0;
+    if (!q || q->part != part || (g_lpa.passed == g_fxFrame && !g_lpa.third)) return 0;
     q->faded = room ? 1 : 2;
-    return g_lpa.n;
+    return g_lpa.third ? 0 : g_lpa.n;  // v4.0.0 THIRD: (the faint layer has had its light already)
 }
 static int LpaOwed(void) { return g_drkCarryOut && !g_lpaOff && g_lpa.frame == g_fxFrame && g_lpa.passed != g_fxFrame; }
 static int LpaFigure(const BYTE *model, int hers, const float *at)  // lantern.inc LanTake: 1 = written down; the caller goes on with the game's own light
@@ -499,6 +507,7 @@ static struct {
     FxSaved sv;
     DofHfDev hf;
     DWORD rs[LPA_NSAVE];
+    DWORD rs0[LPA_NSAVE]; FxSaved sv0;    // v4.0.0 THIRD: the states in which the first pass of this picture found the device (no references)
     BYTE *shadow;
     void *mtx;
     const void *defl, *light;
@@ -720,17 +729,17 @@ static int LpaLayer(void *dev, const float p[3])
     }
     return 1;
 }
-static void LpaAsFound(void *dev)  // the states in which the pass found the device (its target and viewport stay): the game's volumes are drawn with some of them
+static void LpaAsFound(void *dev, int third)  // the states in which the pass found the device (its target and viewport stay): the game's volumes are drawn with some of them
 {
-    const FxSaved *const s = &g_lpaKeep.sv;
+    const FxSaved *const s = third ? &g_lpaKeep.sv0 : &g_lpaKeep.sv;  // v4.0.0 THIRD: behind the third list: as the first pass found them
     int i;
-    for (i = 0; i < LPA_NSAVE; ++i) LpaRs(dev, kLpaRs[i], g_lpaKeep.rs[i]);
-    for (i = 0; i < 4; ++i) LpaTex(dev, (DWORD)i, s->tex[i]);
+    for (i = 0; i < LPA_NSAVE; ++i) LpaRs(dev, kLpaRs[i], (third ? g_lpaKeep.rs0 : g_lpaKeep.rs)[i]);
+    for (i = 0; i < 4; ++i) LpaTex(dev, (DWORD)i, third ? NULL : s->tex[i]);
     for (i = 0; i < FX_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kFxTss[i][0], kFxTss[i][1], s->tss[i]);
     for (i = 0; i < FX_NRS; ++i) LpaRs(dev, kFxRs[i], s->rs[i]);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, s->vs), ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, s->ps);
 }
-static int LpaDraw(void *dev, int layer)  // 0 = the device refused something. layer (v3.109.0 WALLS): the target is the faint layer's picture, and that is lit
+static int LpaDraw(void *dev, int layer)  // 0 = the device refused something. layer 1 (v3.109.0 WALLS): the target is the faint layer's picture, and that is lit; 2 (v4.0.0 THIRD): the third list's parts
 {
     static const float white[4] = { 1, 1, 1, 1 };
     const float lift = LpaLiftNow();  // v3.102.0 NITE
@@ -771,7 +780,7 @@ static int LpaDraw(void *dev, int layer)  // 0 = the device refused something. l
     FxBase(dev);
     LpaRs(dev, 7, 1), LpaRs(dev, 23, 7), LpaRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/), LpaRs(dev, 34, 0);
     LpaRs(dev, 52, 1), LpaRs(dev, 53, 1), LpaRs(dev, 54, 1), LpaRs(dev, 55, 1), LpaRs(dev, 56, 3 /*EQUAL*/), LpaRs(dev, 59, 0xFF);
-    if (soft || layer) LpaRs(dev, 168, 7);  // (the alpha there says where the shadows lie; the layer's: how much of it stays)
+    if (soft || layer == 1) LpaRs(dev, 168, 7);  // (the alpha there says where the shadows lie; the layer's: how much of it stays)
     LpaTex(dev, 1, lift > 0.0f ? g_lpaRes.left : g_lpaRes.map), LpaTex(dev, 2, g_lpaRes.map);
     for (i = 0; i < 3; ++i) pc[0][i] = g_drkCarry.rgb[i] < 1.0f ? g_drkCarry.rgb[i] : 1.0f;
     pc[0][3] = 1.0f, memcpy(pc[1], white, 16);
@@ -780,7 +789,7 @@ static int LpaDraw(void *dev, int layer)  // 0 = the device refused something. l
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, g_lpaRes.vs))) return LpaNo(hr, "SetVertexShader", "the light's, %lX", g_lpaRes.vs);
     if (FAILED(hr = ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, lift > 0.0f ? g_lpaRes.psLift : g_lpaRes.ps))) return LpaNo(hr, "SetPixelShader", "the light's, %lX", lift > 0.0f ? g_lpaRes.psLift : g_lpaRes.ps);
     // the last part first, and an opaque one marks its pixels: where two lie in the same place only the one that is seen gets the light, once
-    if (layer) return LpaLayer(dev, p) && !g_lpaNo.call;
+    if (layer == 1) return LpaLayer(dev, p) && !g_lpaNo.call;
     for (i = g_lpa.n - 1; i >= 0; --i) if (!LpaLight(dev, &g_lpaPart[i], p, 0)) return 0;
     if (soft && !LsAdd(dev)) return 0;
     return !g_lpaNo.call;  // (a state or a picture that was refused on the way)
@@ -790,7 +799,7 @@ static void LpaOnLayer(void *dev)  // v3.109.0 WALLS: a refusal here costs the f
     int ok = 0;
     if (!StlLitBegin(dev)) return;
     __try {
-        LpaAsFound(dev);
+        LpaAsFound(dev, 0);
         ok = LpaDraw(dev, 1);
     } __finally {
         LpaLoose(dev);
@@ -804,7 +813,8 @@ static void LpaPass(void)
     const int owed = LpaOwed();
     LARGE_INTEGER a, z, f;
     int r = -1;
-    g_lpa.passed = g_fxFrame;
+    g_lpa.passed = g_fxFrame, g_lpa.figsWere = g_lpa.figs;
+    g_lpaKeep.own = g_lpaKeep.pieces = 0;  // v4.0.0 THIRD: (no volume of an older picture)
     if (g_lpa.due == g_fxFrame) g_lpa.due = -1, g_lpa.miss = 0;  // v3.102.0 FLICK
     if (!owed || !dev || g_drkFault || !g_drkF.act) return;
     QueryPerformanceCounter(&a);
@@ -814,6 +824,7 @@ static void LpaPass(void)
             else if (g_lpa.camera && g_lpa.n) {
                 if (!LpaSave(dev)) r = 0;
                 else {
+                    memcpy(g_lpaKeep.rs0, g_lpaKeep.rs, sizeof g_lpaKeep.rs0), g_lpaKeep.sv0 = g_lpaKeep.sv;  // v4.0.0 THIRD
                     r = LpaDraw(dev, 0);
                     if (r) LpaOnLayer(dev);
                     ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_lpaKeep.vpWhole);
@@ -829,6 +840,7 @@ static void LpaPass(void)
         return;
     }
     if (!r) { LpaFail("the device refused a call"); return; }
+    if (r > 0) g_lpa.lit = g_fxFrame;  // v4.0.0 THIRD
     QueryPerformanceCounter(&z), QueryPerformanceFrequency(&f);
     {
         const double ms = f.QuadPart ? 1000.0 * (double)(z.QuadPart - a.QuadPart) / (double)f.QuadPart : 0.0;
@@ -847,12 +859,66 @@ static void __cdecl LpaAfter(void)  // 4EF760: was `call 560070`
     ((void(__cdecl *)(void))0x560070)();
     LpaPass();
 }
+// v4.0.0 THIRD: the parts of the room's third list, right behind their own draw (they write depth and blend over what the pass has lit): the same volumes
+// counted once more, against the depth there is now, and the light on these parts alone. Hard edges, as on the faint layer. No such part in reach: no call
+static void LpaThirdPass(void)
+{
+    void *const dev = DEV;
+    int r = 0;
+    g_lpa.figs = g_lpa.figsWere;
+    __try {
+        __try {
+            if (!g_lpaNo.call && g_lpa.camera && LpaSave(dev)) {
+                LpaAsFound(dev, 1);
+                r = LpaDraw(dev, 2);
+                ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_lpaKeep.vpWhole);
+                if (!LpaClear(dev)) r = 0;
+            }
+        } __finally {
+            LpaBack(dev);
+            LpaListDrop();
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r = 0;
+    }
+    if (r || DrkLost(dev)) { g_lpaNo.call = NULL; return; }  // (lost: it comes back)
+    ++g_lpaThirdBad;  // these walls stay without the lantern in this picture, the third time for the session; the pass itself goes on
+    if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: the room's third list could not be lit (%d of %d): %s %08lX (%s)", g_lpaThirdBad, LPA_BADMAX, g_lpaNo.call ? g_lpaNo.call : "a fault", g_lpaNo.hr, g_lpaNo.about);
+    g_lpaNo.call = NULL;
+}
+static void __cdecl LpaThirdList(void *first)  // 422D5B: was `jmp 424830`: the room's third list, then the extra model's
+{
+    const int on = g_lpaThirdBad < LPA_BADMAX && g_lpaIn && !g_lpaOff && g_drkCarryOut && g_lpa.lit == g_fxFrame && !g_dofHfGameHeld && g_drkF.act && !g_drkFault && DEV;
+    if (on) LpaListDrop();
+    g_lpa.third = on;
+    ((void(__cdecl *)(void *))0x424830)(first);
+    g_lpa.third = 0;
+    if (on && g_lpa.n) LpaThirdPass();
+    else if (on) LpaListDrop();
+}
 
 // ---------------------------------------------------------------- the site, in and out
 static int LpaOurs(void)
 {
     const BYTE *const p = (const BYTE *)0x4EF760;
     return p[0] == 0xE8 && *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)LpaAfter - 0x4EF765u;
+}
+static int LpaThirdOurs(void)
+{
+    const BYTE *const p = (const BYTE *)0x422D5B;
+    return p[0] == 0xE9 && *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)LpaThirdList - 0x422D60u;
+}
+static void LpaThirdSite(int in)  // v4.0.0 THIRD: refused: the third list stays without the lantern, as before; the pass does not depend on it
+{
+    if (!in) {
+        if (g_lpaThirdIn && LpaThirdOurs()) Poke(0x422D5B, kLpaThird.stock, 5);
+        g_lpaThirdIn = LpaThirdOurs();  // (else it only passes the list on, and is tried again)
+        return;
+    }
+    if (g_lpaThirdIn) return;
+    if (SiteOk(&kLpaThird) && PokeBranch(0x422D5B, 0xE9, (const void *)LpaThirdList, 5) && LpaThirdOurs()) { g_lpaThirdIn = 1; return; }
+    if (LpaThirdOurs()) Poke(0x422D5B, kLpaThird.stock, 5);
+    if (LogQuota(&g_lpaQ, 20)) Log("lantern: light pass: 00422D5B is not the game's code or could not be written: walls of a room's third list stay without the lantern");
 }
 static void LpaReadLift(void)  // v3.102.0 NITE: lantern.inc LanReadIni
 {
@@ -868,6 +934,7 @@ static void LpaApply(void)  // lantern.inc LanRowSet: Lantern Shadows (the key),
     if (!want) {
         g_drkLpFrame = NULL, g_drkLpPart = NULL, g_drkLpDrop = NULL, g_stwFaded = NULL;
         LpaReset(1);
+        LpaThirdSite(0);  // v4.0.0 THIRD
         if (!LpaOurs()) g_lpaIn = 0, LogAnomaly("lantern", "004EF760 was changed by someone else since: left as it is");
         else if (Poke(0x4EF760, kLpaSite.stock, 5)) g_lpaIn = 0;  // (else it only passes the composite on, and is tried again)
         return;
@@ -883,7 +950,8 @@ static void LpaApply(void)  // lantern.inc LanRowSet: Lantern Shadows (the key),
         LpaDie("004EF760 could not be written");
         return;
     }
-    g_lpaIn = 1, g_lpa.passed = -9, g_lpa.skip = 0;
+    g_lpaIn = 1, g_lpa.passed = g_lpa.lit = -9, g_lpa.skip = 0;
+    LpaThirdSite(1);  // v4.0.0 THIRD
     g_drkLpFrame = LpaFrame, g_drkLpPart = LpaPartSeen, g_drkLpDrop = LpaReset, g_stwFaded = LpaFaded;
     if (LogQuota(&g_lpaQ, 20)) Log("lantern: its own light pass is on ([ScreenEffects] LanternPass=1): light per pixel, shadows of walls and figures; dark pictures lifted by %.2f (LanternLift; twice in the nightmare at the start)", g_lpaLift);
 }

@@ -1,4 +1,4 @@
-SH4 Refined v3.123.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v4.0.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -27,26 +27,27 @@ SH4Refined\data\install\layout.txt.
 If you have a newer SH4 Texture Studio or Content Manager installed than this package carries, the installer keeps yours;
 add -ReplaceTools to force this package's version (your data is never touched either way).
 
-PLAYABLE EILEEN (optional, a separate mod that is not in this package)
-It lets you play the game as Eileen Galvin. Its page: https://github.com/Gear2ndGandalf/sh4-playable-eileen
-Tick "Playable Eileen" in the window of Install SH4 Refined.cmd and it goes in right after SH4 Refined. It is downloaded
-from there (about 81 MB) and checked before it is used; without the tick nothing is looked up or downloaded.
-To do it without the download: put its zip (Playable-Eileen-v....zip) beside the unpacked SH4 Refined folder, unopened,
-and run the installer; it then uses that zip. If something is wrong with the zip, or its part of the
-installation fails, SH4 Refined is installed all the same and the window says what happened. To update it, run the
-installer again and choose Update or Repair: when there is a newer one, it asks.
+PLAYABLE EILEEN (in this package since v4.0.0)
+Play the whole game as Eileen Galvin. The window has her ticked; untick "Playable Eileen" to go without her. She goes in
+right after SH4 Refined, with her own installer. If her part fails, SH4 Refined is installed all the same and the
+window says what happened. A new installation starts as Henry: go to "Henry" in the title menu and press left or right to
+play as Eileen. In the game: Options, Gameplay, Player: who you play. You can change it at any time.
+Update and Repair take her along when she is in the game. A game without her stays without her: to add her later, run
+Install SH4 Refined.cmd again, choose "Add or remove parts" and tick her. Untick her there to take her out again.
+A newer zip of her own (Playable-Eileen-v....zip) beside the unpacked SH4 Refined folder is used instead of the one inside
+(a damaged one is left out, and the installer says so).
 Her sharper skins need texture replacement (Pack=1 under [Textures] in SH4Refined\SH4Refined.ini). A new install has it
 on by itself; if your settings have it off, the installer asks. Removing her leaves it on: without pictures it does
 nothing, and you can set Pack=0 again with the game closed.
-To remove it: run Install SH4 Refined.cmd again, choose "Add or remove parts" and untick it. SH4 Refined stays.
-Without questions, in text mode: Install SH4 Refined.cmd -WithEileen, or -NoEileen to leave it out.
+Without questions, in text mode: Install SH4 Refined.cmd -WithEileen, or -NoEileen to leave her out.
 
-By hand instead: copy everything inside files\"Game folder files" into the Silent Hill 4 folder (the one with
-SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from files\"Optional - Renderer (dgVoodoo2)". Copy its
+By hand instead (SH4 Refined only: Playable Eileen needs the installer): copy everything inside
+files\"Game folder files" into the Silent Hill 4 folder (the one with SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from files\"Optional - Renderer (dgVoodoo2)". Copy its
 dgVoodoo.conf only if the game folder has none: if there is one already, keep yours (do not overwrite it; it holds
 your renderer choice). The renderer works with either.
 
-To remove SH4 Refined: run Install SH4 Refined.cmd again and choose "Remove everything", or run
+To remove SH4 Refined (and Playable Eileen, ticked there):
+run Install SH4 Refined.cmd again and choose "Remove everything", or run
 SH4Refined\Tools\Uninstall SH4 Refined.cmd in the game folder, which asks in a text window (your saves are
 never touched; it puts back any file it replaced, such as another mod's winmm.dll or d3d9.dll). Removing it by hand
 instead: delete winmm.dll, copy back what SH4Refined\data\install\original\ holds (the files the installer
@@ -83,7 +84,7 @@ The same hash means your copy is identical to the published one. It cannot prove
 prove where a file came from without a signature. The source and the other versions are on the releases page:
 https://github.com/Gear2ndGandalf/sh4-refined/releases
 
-winmm.dll md5: D98BEF7EE733F449C2BE535E2557C302
+winmm.dll md5: A068747AE7C7FA75F7CF0178C115936C
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

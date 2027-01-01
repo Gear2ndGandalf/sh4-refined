@@ -401,10 +401,10 @@ try {
         if ($whole) {
             Add-Part 'eileen' 'Playable Eileen' $(if ($g.eileenOut) { 'In the game now. Untick to take her out' } else { 'In the game now. Her own uninstaller is missing, so she stays' }) $(if ($g.eileen -match '^\d') { "v$($g.eileen)" } else { '' }) $true ([bool]$g.eileenOut -and -not $new)
         } else {
-            $size = $(if ($e.from -eq 'beside') { Get-MB $e.bytes } elseif ($e.from -eq 'download') { 'download, about 80 MB' } else { '' })
+            $size = $(if ($e.from -in 'beside', 'package') { Get-MB $e.bytes } elseif ($e.from -eq 'download') { 'download, about 80 MB' } else { '' })
             $what = 'Play the whole game as Eileen Galvin. Can be added or taken out later'
             if ($e.from -eq 'none') { $what = 'Not in this package. Put her zip beside this installer to add her' }
-            Add-Part 'eileen' 'Playable Eileen' $what $size $false ($e.from -ne 'none')
+            Add-Part 'eileen' 'Playable Eileen' $what $size ($new -and $e.from -eq 'package') ($e.from -ne 'none')      # part of the package: ticked, as the other parts
         }
         if ($p.rendererBytes -gt 0) {
             if ($g.renderer) { Add-Part 'renderer' 'Direct3D 11 and 12' 'In the game now. Switch it there: Options > Display > Renderer' (Get-MB $p.rendererBytes) $true $false }
@@ -500,6 +500,7 @@ try {
     function Start-Update([string]$Kind) {
         # -Update never looks for a newer Playable Eileen on the net; with her in the game the installer may look and then asks
         $a = @(); if (-not $St.Game.eileen -or $St.Desc.eileen.from -ne 'download') { $a = @('-Update') }
+        if ($St.Game.eileen -and $St.Desc.eileen.from -eq 'package') { $a += '-WithEileen' }
         if (-not $St.Game.renderer) { $a += '-NoRenderer' }
         if (-not (Test-HasTools)) { $a += '-NoTools' }
         Start-Work $Kind @(@{ What = ''; Args = $a })
@@ -513,7 +514,7 @@ try {
         if ($g.eileen -and -not $g.eileenOut) { Add-Body (New-Text 'Playable Eileen stays: her own uninstaller is missing.' 16 $Col.note '0,0,0,10') }
         $any = ([bool]$g.eileen -and [bool]$g.eileenOut) -or @($g.own).Count
         if ($any) { Add-Body (New-Text 'These stay too. Tick what should go as well:' 18 $Col.text '0,0,0,10') }
-        if ($g.eileen -and $g.eileenOut) { Add-Own 'eileen' 'Playable Eileen (a separate mod)' }
+        if ($g.eileen -and $g.eileenOut) { Add-Own 'eileen' 'Playable Eileen'; $St.Own['eileen'].IsChecked = ($St.Desc.eileen.from -eq 'package') }
         foreach ($o in @($g.own)) { Add-Own $o.key ("$($o.name.Substring(0, 1).ToUpperInvariant())$($o.name.Substring(1)), $($o.count) " + $(if ([int]$o.count -eq 1) { 'file' } else { 'files' })) }
     }
     function Add-Own([string]$Key, [string]$Text) {
@@ -595,7 +596,8 @@ try {
     function Show-Ready {
         $close = @{ T = 'Close'; Main = $true; Do = { Close-Window } }
         if ($St.Kind -eq 'remove') {
-            Set-Page 'end' 'Removed' 'SH4 Refined is out of the game.' @($close) { Close-Window } $false $true
+            if ($St.Facts.ContainsKey('eileen') -and $St.Facts['eileen'] -eq 'stays') { Set-Page 'end' 'Not everything is removed' 'SH4 Refined is out of the game, but Playable Eileen is still in it.' @($close) { Close-Window } $false $true }
+            else { Set-Page 'end' 'Removed' 'SH4 Refined is out of the game.' @($close) { Close-Window } $false $true }
             Add-Body (New-Text 'Your saves are where they were, and everything you wanted to keep is still in the game folder. To put SH4 Refined back, start this installer again.' 18 $Col.text '0,0,0,16')
             Add-Warnings; return
         }
@@ -608,6 +610,8 @@ try {
         if (@($St.Warn | Where-Object { $_ -match 'SH4 Refined is NOT active' }).Count) { $h = 'Not ready yet'; $t = 'The files are in, but SH4 Refined does not start like this.' }
         Set-Page 'end' $h $t @(@{ T = 'Open the guide'; Do = { Open-Guide } }, @{ T = 'Start the game'; Do = { Open-Game } }, $close) { Close-Window } $false $true
         if ($St.Warn.Count) { Add-Warnings; Add-Body (New-Text '' 6) }
+        if ($e -eq 'left') { Add-Body (New-Text 'Playable Eileen is part of SH4 Refined now. To play as her, start this installer again and choose "Add or remove parts".' 18 $Col.text '0,0,0,16') }
+        if ($e -eq 'done' -and $St.Facts.ContainsKey('start')) { Add-Body (New-Text 'You start as Henry. To play as Eileen, go to "Henry" in the title menu and press left or right.' 18 $Col.text '0,0,0,16') }
         Add-Body (New-Text 'In the game, pause and open Options. The six pages hold everything SH4 Refined adds. Who you play is under Gameplay > Player.' 18 $Col.text '0,0,0,16')
         Add-Body (New-Text 'To update, repair or remove it later, start this installer again.' 18 $Col.text '0,0,0,16')
         if (-not $St.Warn.Count) { Add-Warnings }

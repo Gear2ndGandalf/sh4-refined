@@ -17,9 +17,10 @@
 #define CHPWIN_SIM_H
 #include "graph_sim.h"
 
-enum { CHPW_SLICES = 48, CHPW_LINES = 8 };
+enum { CHPW_SLICES = 48, CHPW_LINES = 8, CHPW_MORE = 2 };
 typedef struct { float frac; unsigned long rgb; int sel; } ChpWinSlice;  // clockwise from the top; frac 0..1 (sum <= 1); sel = pulled out, with the pointer
-typedef struct { unsigned long rgb; char name[24]; float pct; int arrow; int hot; } ChpWinLine;  // arrow +1 / -1 / 0: rose / fell since the page was opened; hot = bright
+typedef struct { unsigned long rgb; char name[32]; float pct; int arrow; int hot; } ChpWinLine;  // arrow +1 / -1 / 0: rose / fell since the page was opened; hot = bright
+typedef struct { char name[32], text[24]; unsigned long rgb; } ChpWinMore;  // rgb 0: the foot's colour
 typedef struct {
     int kind, pic;             // kind 0 item (pic = entry 0..38), 1 enemy (pic = index in kWtEnemies); pic -1 = none ("All Enemies" and the like)
     unsigned long nameRgb;     // the name, for items the frame round the picture too (the rarity's colour; enemies: white)
@@ -28,7 +29,9 @@ typedef struct {
     int nSlice, nLine;
     ChpWinSlice slice[CHPW_SLICES];
     ChpWinLine line[CHPW_LINES];
-    char footName[24], footText[24];   // under a gap: "ALL WEAPONS" "1.35 %", or "MONSTERS : VICTIMS" "1.5 : 1"; empty = none
+    int nMore;
+    ChpWinMore more[CHPW_MORE];        // v4.0.0 HUNDRED: rows under the gap, before the foot: "TOTAL" "97.00 %"
+    char footName[32], footText[24];   // under a gap: "ALL WEAPONS" "1.35 %", or "MONSTERS : VICTIMS" "1.5 : 1"; empty = none
 } ChpWinIn;
 
 // ---- the places (page units)
@@ -59,7 +62,7 @@ typedef struct {
 #define CHPW_SMALL_ADV 5.4f                        // the closest small letters (6 = normal, 5 = they touch)
 #define CHPW_SMALL_MIN 0.6f                        // the smallest small letters
 #define CHPW_HEAD_ONE 0.8f                         // a head line that had to be smaller than this in one row takes two rows
-#define CHPW_LABELS (2 + 2 * CHPW_LINES + 2)
+#define CHPW_LABELS (2 + 2 * CHPW_LINES + 2 * CHPW_MORE + 2)
 #define CHPW_MAX_VTX 24576
 #define CHPW_ARROW_C 0xFFFFF0A0u
 #define CHPW_ROWS_X0 30.0f                        // the darkening behind the page's rows (their values stand on the background's bright door): from here ..
@@ -142,6 +145,7 @@ static void ChpwLayOut(const ChpWinIn *in, float asp, ChpwLayout *l)
     const int nl = in->nLine < 0 ? 0 : in->nLine > CHPW_LINES ? CHPW_LINES : in->nLine;
     const float nameX = CHPW_LINE_X + 7.0f, footW = (float)GrTextW(in->footText, 1);
     float pitch = 9.0f, gap = 4.0f, s, y, w;
+    const int nm = in->nMore < 0 ? 0 : in->nMore > CHPW_MORE ? CHPW_MORE : in->nMore;
     int i, foot, rows, allHot = 1;
     memset(l, 0, sizeof *l);
     if (!(asp > 0.3f && asp < 3.0f)) asp = 6.0f / 7.0f;
@@ -174,8 +178,8 @@ static void ChpwLayOut(const ChpWinIn *in, float asp, ChpwLayout *l)
     }
     // the lines and the foot: 9 units a row, closer when there are many
     foot = !in->footName[0] && !in->footText[0] ? 0 : in->footName[0] && in->footText[0] && GrTextW(in->footName, 1) > CHPW_NUM_X1 - footW - 3.0f - nameX ? 2 : 1;
-    rows = nl + foot;
-    if (!foot || !nl) gap = 0.0f;
+    rows = nl + nm + foot;
+    if ((!foot && !nm) || !nl) gap = 0.0f;
     if (rows > 1 && (float)(rows - 1) * pitch + gap + 7.0f > CHPW_LINE_B - CHPW_LINE_Y) {
         gap *= 0.5f;
         pitch = (CHPW_LINE_B - CHPW_LINE_Y - gap - 7.0f) / (float)(rows - 1);
@@ -194,6 +198,12 @@ static void ChpwLayOut(const ChpWinIn *in, float asp, ChpwLayout *l)
     }
     l->nLine = nl;
     y += gap;
+    for (i = 0; i < nm; ++i, y += pitch) {  // v4.0.0 HUNDRED
+        const ChpWinMore *m = &in->more[i];
+        const unsigned c = m->rgb ? 0xFF000000u | (unsigned)m->rgb : allHot ? GR_TEXT : GR_TEXT2;
+        ChpwPut(l, m->name, nameX, y, CHPW_ARROW_X - 0.5f - nameX, s, 0, c);
+        ChpwPut(l, m->text, CHPW_NUM_X1, y, 60.0f, s, 2, c);
+    }
     if (foot == 2) {
         ChpwPut(l, in->footName, nameX, y, CHPW_NUM_X1 - nameX, s, 0, allHot ? GR_TEXT : GR_TEXT2);
         ChpwPut(l, in->footText, CHPW_NUM_X1, y + pitch, CHPW_NUM_X1 - nameX, s, 2, allHot ? GR_TEXT : GR_TEXT2);
@@ -380,7 +390,8 @@ static int ChpwBuild(const ChpWinIn *in, const GrMap *m, ChpwLayout *l, GrVtx *v
 // ---------------------------------------------------------------- the examples of chpwin_test and its pictures
 // 1 .. 4: the pictures the window was approved by (Item Drops, the same with a raised chance, World Items, Enemy Spawns; the default tables' numbers)
 // 5: the longest name, long odds and a slice too small to see; 6: words of double length in every place
-#define CHPW_EXAMPLES 6
+// 7: World Items at 97 %, with TOTAL (red) and EILEEN'S under the gap; 8: the same at 100 % in German; 9: Enemy Spawns at 99.35 %  (v4.0.0 HUNDRED)
+#define CHPW_EXAMPLES 9
 static void ChpwExample(int i, ChpWinIn *o)
 {
     typedef struct { unsigned c; float p; int n; } Run;  // n neighbours of one colour with p percent each
@@ -393,10 +404,25 @@ static void ChpwExample(int i, ChpWinIn *o)
     static const char *const kLong[6] = { "AUSSERORDENTLICH", "UNGEWOEHNLICH SELTEN", "BEMERKENSWERT", "LEGENDAERE STUECKE", "AUS DEN MYTHEN", "UEBERHAUPT NICHTS" };
     static const unsigned kRgb[6] = { 0xF4F4F4, 0x3CBE50, 0x2F6AEE, 0xFFD52A, 0xC98CFF, 0x4A4A58 };
     static const float kBefore[6] = { 17.58f, 6.0f, 1.2f, 0.15f, 0.07f, 75.0f }, kAfter[6] = { 17.58f, 13.35f, 1.2f, 0.15f, 0.07f, 67.65f }, kShare[6] = { 40.19f, 36.04f, 8.73f, 6.76f, 8.28f, 0.0f };
-    const Run *r = i == 3 ? kWorld : i == 4 ? kFoes : kDrops;
+    const int more = i > 6;
+    int k, q;
+    const Run *r;
+    if (more) {  // v4.0.0 HUNDRED
+        static const char *const kGer[5] = { "GEWOEHNLICH", "UNGEWOEHNLICH", "SELTEN", "LEGENDAER", "MYTHISCH" };
+        ChpwExample(i == 9 ? 4 : 3, o);
+        o->nMore = i == 9 ? 1 : 2;
+        strcpy_s(o->more[0].name, sizeof o->more[0].name, i == 8 ? "GESAMT" : "TOTAL");
+        strcpy_s(o->more[0].text, sizeof o->more[0].text, i == 7 ? "97.00 %" : i == 8 ? "100.00 %" : "99.35 %");
+        o->more[0].rgb = i == 8 ? 0 : 0xFF6A5A;
+        if (i != 9) strcpy_s(o->more[1].name, sizeof o->more[1].name, i == 8 ? "VON EILEEN" : "EILEEN'S"), strcpy_s(o->more[1].text, sizeof o->more[1].text, "16.67 %");
+        if (i != 8) o->slice[1].frac -= i == 7 ? 0.03f : 0.0065f, o->line[0].pct -= i == 7 ? 3.0f : 0.65f, o->line[0].arrow = -1;
+        for (k = 0; i == 8 && k < 5; ++k) strcpy_s(o->line[k].name, sizeof o->line[k].name, kGer[k]);
+        if (i == 8) strcpy_s(o->footName, sizeof o->footName, "ALLE WAFFEN"), strcpy_s(o->head, sizeof o->head, "WAS EIN FUND WIRD");
+        return;
+    }
+    r = i == 3 ? kWorld : i == 4 ? kFoes : kDrops;
     const float *v = i == 3 ? kShare : i == 2 ? kAfter : kBefore;
     const int nr = (int)(i == 3 ? sizeof kWorld : i == 4 ? sizeof kFoes : sizeof kDrops) / (int)sizeof(Run), sel = i == 3 ? 16 : i == 5 ? 23 : 5;
-    int k, q;
     memset(o, 0, sizeof *o);
     for (k = 0; k < nr; ++k)
         for (q = 0; q < r[k].n; ++q) {

@@ -318,7 +318,7 @@ static void DsScan(const unsigned char *model, DsHist *h)
 {
     int li, i, k;
     if ((unsigned)DsI(model) != DS_MAGIC) return;
-    for (li = 0; li < 2; ++li) {  // (the third list is never drawn on the PC)
+    for (li = 0; li < 2; ++li) {  // (v4.0.0: a third list IS drawn in 40 rooms, 0x422D10; a room's darkness is measured without it, as before)
         const int o = DsI(model + 8 + 4 * li);
         const unsigned char *p;
         int left;

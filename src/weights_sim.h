@@ -38,6 +38,7 @@ static int WtListN(int list) { return list == WT_ENEMIES ? WT_N_ENEMIES : list =
 #define WT_HERS_MASK (WT_ALL(WT_N_ITEMS) & ~WT_ALL(WT_N_HENRY))  // v3.105.0 EILEEN WPN
 // v3.105.0 EILEEN WPN: a weapon's bit in the "owned" / "used" / "answered" words: Henry's 0x10..0x35 = bits 0..37 as ever, hers = 40..44; -1 = none
 #define WT_HERS_BIT0 40
+#define WT_WRITTEN_MAX WT_RATIO_MAX  // v4.0.0 HUNDRED: a stored list's sum: 10000 up to this (ChpApplyShare keeps small parts exact by a larger sum)
 static int WtWpnBit(int item)
 {
     return item >= 0x10 && item <= 0x35 ? item - 0x10 : item >= 0x80 && item < 0x80 + WT_N_HERS ? WT_HERS_BIT0 + item - 0x80 : -1;
@@ -1123,7 +1124,7 @@ static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtPars
         unsigned long long h = 0;
         const int hers = (info->present & WT_HERS_MASK) != 0;
         for (i = 0; i < WT_N_HENRY; ++i) h += r[i];
-        if (hers && sum >= WT_TOTAL && sum <= 10ull * WT_TOTAL) {  // a file of this version: every number as written
+        if (hers && sum >= WT_TOTAL && sum <= WT_WRITTEN_MAX) {  // a file of this version: every number as written (v4.0.0 HUNDRED: + the larger lists of ChpApplyShare)
             for (i = 0; i < n; ++i) s[i] = (unsigned)r[i];
         } else if (hers ? sum : anyKey && h) {
             if (!WtApportion64(WT_TOTAL, r, WT_N_HENRY, s)) memset(s, 0, sizeof(unsigned) * WT_N_HENRY);
@@ -1140,7 +1141,11 @@ static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtPars
         memcpy(s, def, sizeof(unsigned) * (size_t)n);
         return 0;
     }
-    if (list == WT_ENEMIES) WtApportion64(WT_TOTAL, r, n, s);
+    if (list == WT_ENEMIES) {  // v4.0.0 HUNDRED: with every key there as written, as the items
+        if ((info->present & WT_ALL(n)) == WT_ALL(n) && !info->splits && !info->bad && sum >= WT_TOTAL && sum <= WT_WRITTEN_MAX)
+            for (i = 0; i < n; ++i) s[i] = (unsigned)r[i];
+        else WtApportion64(WT_TOTAL, r, n, s);
+    }
     if (list == WT_SUPPLY && WtSupplyIsOldDefault(s)) {  // v3.84 RC: the read rule (an old shipped default reads as the new one; nothing written)
         info->oldDefault = 1;
         memcpy(s, def, sizeof(unsigned) * (size_t)n);

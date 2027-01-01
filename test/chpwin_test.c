@@ -204,6 +204,17 @@ static void Texts(void)
                 for (i = 0; i < g_l.nText; ++i)
                     if (g_l.text[i].t[0] == 'M' && g_l.text[i].t[1] == 'M' && a > 1 && k) CHECK(g_l.text[i].x + g_l.text[i].w <= CHPW_ARROW_X, "%s: a name under the arrow", what);
             }
+    for (k = 0; k <= CHPW_LINES; ++k)  // v4.0.0 HUNDRED: the rows under the gap with names of every length, over each kind of foot
+        for (f = 0; f < 2 * CHPW_MORE + 2; ++f)
+            for (a = 1; a <= 31; ++a) {
+                ChpwExample(f & 1 ? 9 : 7, &in);
+                in.nLine = k, in.nMore = f / 2;
+                for (i = 0; i < CHPW_MORE; ++i) memset(in.more[i].name, 'M', (size_t)a), in.more[i].name[a] = 0, strcpy_s(in.more[i].text, 24, "100.00 %"), in.more[i].rgb = i ? 0 : 0xFF6A5A;
+                sprintf_s(what, sizeof what, "%d lines, %d more, names of %d", k, in.nMore, a);
+                Build(&in, &m, what);
+            }
+    ChpwExample(7, &in), ChpwLayOut(&in, 6.0f / 7.0f, &g_l);
+    CHECK(g_l.nText == 1 + 10 + 4 + 2 && !strcmp(g_l.text[11].t, "TOTAL") && g_l.text[11].c == 0xFFFF6A5Au && g_l.text[12].c == 0xFFFF6A5Au && g_l.text[13].c != 0xFFFF6A5Au, "TOTAL stands red under the gap (%d texts)", g_l.nText);
     ChpwExample(4, &in), ChpwLayOut(&in, 6.0f / 7.0f, &g_l);
     CHECK(g_l.nText == 1 + 6 + 2 && g_l.text[8].y > g_l.text[7].y + 8.0f && !strcmp(g_l.text[7].t, "MONSTERS : VICTIMS") && g_l.text[7].s == 1.0f, "the ratio stands whole in the row under its name");
     ChpwExample(2, &in), ChpwLayOut(&in, 6.0f / 7.0f, &g_l);

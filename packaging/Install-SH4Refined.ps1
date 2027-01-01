@@ -284,6 +284,7 @@ $CmBakRel   = 'SH4Refined\SH4Refined.ini.cmbak'
 $ToolsDirRel      = 'SH4Refined\Tools'
 $ToolsDirOldRel   = 'SH4Refined\tools'
 $KeptInstallerRel = 'SH4Refined\data\install\Install-SH4Refined.ps1'
+$FirstStartRel    = 'SH4Refined\data\first_start.ini'                 # v4.0: Write-FirstStart; read by Playable Eileen's dll
 $KeptInstallerOldRel = 'SH4Refined\Install-SH4Refined.ps1'
 $CmLauncherName   = 'Start SH4 Content Manager.cmd'
 $VcRedistUrl      = 'https://aka.ms/vs/17/release/vc_redist.x86.exe'
@@ -296,7 +297,8 @@ $EileenUninstRel  = 'PlayableEileen_Uninstall\Uninstall_PlayableEileen.ps1'
 $EileenJournalRel = 'PlayableEileen_install_not_finished.txt'            # there = its last installation was cut off
 $EileenWorkMark   = 'sh4refined_work_folder.txt'                         # marks our own folder for its unpacked package
 $script:EileenWork  = ''
-$script:EileenState = ''                                                 # '' = no part of this run, 'done', 'failed'
+$script:EileenState = ''                                                 # '' = no part of this run, 'done', 'failed', 'left' (an update without her), 'stays' (could not be removed)
+$script:EileenPassedOver = $false                                       # v4.0: a faulty newer package beside the installer was passed over
 $script:EileenSkins = $false                                             # the player said yes to Pack=0 becoming Pack=1
 $script:AnswerQueue = New-Object System.Collections.ArrayList
 if ($TestAnswers) { foreach ($a in $TestAnswers.Split(',')) { [void]$script:AnswerQueue.Add($a.Trim()) } }
@@ -1184,8 +1186,10 @@ function Test-PlayableEileen {
     $ini = Get-GamePath 'SH4PlayableEileen.ini'
     $logs = @((Get-GamePath 'SH4EileenWeapons.log'), (Get-GamePath 'SH4EileenWeapons.prev.log'))
     if (-not ([System.IO.File]::Exists($ini) -or [System.IO.File]::Exists($logs[0]))) { return }
-    $ver = $null
+    $ver = Get-GameEileen                             # v4.0: what is in the folder; the log only tells the last start
+    if ($ver -eq [version]'0.0.0') { $ver = $null }
     foreach ($l in $logs) {
+        if ($ver) { break }
         if (-not [System.IO.File]::Exists($l)) { continue }
         $head = Get-Content -LiteralPath $l -TotalCount 5 -ErrorAction SilentlyContinue
         foreach ($line in $head) { if ($line -match 'SH4EileenWeapons v(\d+\.\d+\.\d+)') { $ver = [version]$Matches[1]; break } }
@@ -1197,7 +1201,7 @@ function Test-PlayableEileen {
         Write-Warn ("Playable Eileen v$ver found: v$PeMinVersion or later is needed (older versions read only the " +
                     "SH4Refined.ini in the game folder, which SH4 Refined no longer updates). Update Playable Eileen.")
     } else {
-        Write-Info "Playable Eileen v$ver found: it reads SH4Refined\SH4Refined.ini (ok). Its files are not changed."
+        Write-Info "Playable Eileen v$ver found: it reads SH4Refined\SH4Refined.ini (ok)."
     }
 }
 
@@ -2444,7 +2448,12 @@ function Invoke-Install {
     Set-ToolsFolderCase
     $script:Installed = $true
     $script:CmInstalled = (@($tools | Where-Object { $_.Key -eq 'cm' }).Count -gt 0)
-    if ($null -ne $eileen) { Install-Eileen $eileen }   # v3.102: SH4 Refined is finished; a problem here ends in a warning
+    if ($null -ne $eileen) {                             # v3.102: SH4 Refined is finished; a problem here ends in a warning
+        $new = ($eileen.Bundled -and -not $updateRule -and $null -eq (Get-GameEileen) -and
+                -not [System.IO.File]::Exists((Get-GamePath 'SH4PlayableEileen.ini')) -and -not [System.IO.File]::Exists((Get-GamePath 'SH4EileenWeapons.ini')))
+        Install-Eileen $eileen
+        Write-FirstStart $new
+    }
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2638,6 +2647,22 @@ function Update-ToolShortcuts {
     }
 }
 
+# v4.0 (the user, 2026-12-31: "Both in, start as Henry"): somebody who installs both for the first time starts as Henry and picks Eileen in the
+# title menu. Her settings file is made by her dll at the first start, so the wish waits in data\first_start.ini: her dll reads it when
+# there is no settings file of hers at all. Not for a game that had SH4 Refined, her, or settings of hers before.
+function Write-FirstStart([bool]$New) {
+    if (-not $New -or $script:EileenState -ne 'done') { return }
+    try {
+        $p = Get-GamePath $FirstStartRel
+        $lk = Get-LinkOnPath $p
+        if ($lk) { throw "a junction or link on the way: $lk" }
+        New-ParentDir $p
+        [System.IO.File]::WriteAllText($p, "[PlayableEileen]`r`nEnable=0`r`n", [System.Text.Encoding]::ASCII)
+        Write-Info 'You start as Henry. To play as Eileen, change Henry to Eileen in the title menu.'
+        Send-Window @('fact', 'start', 'henry')
+    } catch { Write-Info "The first start is with Eileen (data\first_start.ini not written: $($_.Exception.Message)); the title menu changes it." }
+}
+
 # data\install\layout.txt: layout=2, the date, one line per item; rewritten whole at each run; no program decides anything from it.
 function Write-LayoutFile {
     $p = Get-GamePath "$OwnDirName\data\install\layout.txt"
@@ -2699,7 +2724,8 @@ function Show-InstallEnd {
     Write-Host ''
     $script:EndFrom = $script:Report.Count
     Write-Host "SH4 Refined v$script:PkgVersion is installed."
-    if ($script:EileenState -eq 'done') { Write-Host 'Playable Eileen is installed too. In the game: pause, then choose "Playable Eileen".' }
+    if ($script:EileenState -eq 'done') { Write-Host 'Playable Eileen is installed too. In the game: Options, Gameplay, Player: who you play.' }
+    if ($script:EileenState -eq 'left') { Write-Host 'Playable Eileen is part of SH4 Refined now. To add her, start "Install SH4 Refined.cmd" and choose her there.' }
     if ($script:EileenState -eq 'failed') { Write-Host 'Playable Eileen was NOT put in (see the warning above).' }
     Write-Host "Settings file: $ini (made at the first game start)."
     Write-Host 'In the game: open Options from the menu; SH4 Refined''s settings are on its six pages (Display, Controls, Interface, Sound, Effects, Gameplay).'
@@ -2796,6 +2822,7 @@ function Find-EileenPackage {
     if ($up1) { $up2 = Split-Path -Parent $up1 }
     foreach ($d in @($script:PkgDir, $script:PkgRoot, $up1, $up2, (Get-AlsoLookIn))) { if ($d -and $dirs -notcontains $d) { [void]$dirs.Add($d) } }
     $best = $null
+    $own = $null                                                     # v4.0: the one that is part of this package
     foreach ($d in $dirs) {
         $here = @()
         try {
@@ -2817,10 +2844,24 @@ function Find-EileenPackage {
         foreach ($h in $here) {
             if ($null -eq $best -or $h.Version -gt $best.Version -or
                 ($h.Version -eq $best.Version -and $h.IsZip -and -not $best.IsZip)) { $best = $h }
+            if ((Test-EileenBundled $h.Path $h.IsZip) -and ($null -eq $own -or $h.Version -gt $own.Version)) { $own = $h }
         }
     }
     if ($null -eq $best) { return $null }
+    if ($null -ne $own -and $best.Path -ne $own.Path) {              # a newer one lies beside the installer: only when nothing is wrong with it
+        $bad = Get-EileenProblem (New-EileenItem $best.Path $best.IsZip $best.Version)
+        if ($bad) {
+            if (-not $Describe -and -not $script:EileenPassedOver) { Write-Warn "Playable Eileen v$($best.Version) beside this installer is left out, and the v$($own.Version) of this package is used: $bad" }
+            $script:EileenPassedOver = $true
+            $best = $own
+        }
+    }
     return (New-EileenItem $best.Path $best.IsZip $best.Version)
+}
+
+# v4.0: is this her zip that is part of SH4 Refined's own package (files\)? Only under its exact name.
+function Test-EileenBundled([string]$Path, [bool]$IsZip) {
+    return ($IsZip -and (Split-Path -Parent $Path) -ieq $script:PkgDir -and (Split-Path -Leaf $Path) -match '^Playable-Eileen-v\d+\.\d+\.\d+\.zip$')
 }
 
 # What is known of a package: from its name first; Read-EileenPackage puts in what its files say.
@@ -2832,8 +2873,15 @@ function New-EileenItem([string]$Path, [bool]$IsZip, [version]$Version) {
     } catch { }
     return [pscustomobject]@{
         Path = $Path; IsZip = $IsZip; Name = 'Playable Eileen'; Version = $Version; Size = $size; MustSum = $false
+        Bundled = (Test-EileenBundled $Path $IsZip)
         MinRefined = $EileenMinRefined; HasSkins = $false; Zip = $null; Items = $null; Bytes = 0L; Count = 0
     }
+}
+
+# Where the package is, as the start of a sentence.
+function Get-EileenPlace($E) {
+    if ($E.Bundled) { return "$($E.Name) v$($E.Version) is part of this package ($(Get-SizeText $E.Size))" }
+    return "$($E.Name) v$($E.Version) lies beside this installer ($(Get-SizeText $E.Size))"
 }
 
 # A file of the package (path below the folder that holds files\) as an open stream, $null = not there.
@@ -2963,7 +3011,8 @@ function Get-EileenProblem($E) {
         if (-not [version]::TryParse($script:PkgVersion, [ref]$pv) -or $pv -lt $E.MinRefined) {
             return "it needs SH4 Refined v$($E.MinRefined) or newer, and this one is v$script:PkgVersion."
         }
-        $root = [System.IO.Path]::GetPathRoot($script:Game)
+        $root = ''
+        if ($script:Game) { $root = [System.IO.Path]::GetPathRoot($script:Game) }      # (-Describe knows no game folder yet)
         if ($root -match '^[A-Za-z]:\\$') {
             $need = 2 * $E.Bytes + 100MB + $MinFreeMB * 1MB          # its unpacked copy, its files in the game, what both installers keep free
             if ((New-Object System.IO.DriveInfo($root)).AvailableFreeSpace -lt $need) { return "$(Get-SizeText $need) of free space are needed on $root for it." }
@@ -2988,14 +3037,18 @@ function Request-Eileen {
     $have = Get-GameEileen
     $cut = [System.IO.File]::Exists((Get-GamePath $EileenJournalRel))
     $what = "$($e.Name) v$($e.Version)"
-    $lies = "$what lies beside this installer ($(Get-SizeText $e.Size))"
-    if ($cut) { $q = "$lies. Its last installation was cut off in the middle. Finish it now?" }
-    elseif ($null -eq $have) { $q = "$lies. Install it too?" }
-    elseif ($e.Version -gt $have) { $q = "$lies; the game has $(Get-EileenVersionText $have). Update it too?" }
+    $lies = Get-EileenPlace $e
+    $go = [bool]$WithEileen
+    if ($cut) { $q = "$lies. Its last installation was cut off in the middle. Finish it now?"; if ($e.Bundled -and $Update) { $go = $true } }      # an update asks nobody: it finishes what was begun
+    elseif ($null -eq $have) {
+        if ($e.Bundled -and $Update -and -not $go) { $script:EileenState = 'left'; Write-Info "$lies. The game is without it, and an update does not add it."; return $null }
+        $q = "$lies. Install it too?"
+    }
+    elseif ($e.Version -gt $have) { $q = "$lies; the game has $(Get-EileenVersionText $have). Update it too?"; if ($e.Bundled -and $Update) { $go = $true } }      # one mod, one update
     elseif ($e.Version -lt $have) { Write-Info "$lies, but the game has a newer one (v$have): that one stays."; return $null }
-    elseif ($Update) { Write-Info "$what is in the game already."; return $null }
+    elseif ($Update -and -not ($e.Bundled -and $go)) { Write-Info "$what is in the game already."; return $null }      # (-Update -WithEileen: the window's Repair puts her files back too)
     else { $q = "$lies and is in the game already. Install it once more?" }
-    if ($WithEileen) { Write-Info "$lies and is installed too." }
+    if ($go) { Write-Info "$lies and is installed too." }
     elseif (-not (Read-YesNo $q)) { return $null }
     return (Confirm-Eileen $e)
 }
@@ -3028,12 +3081,14 @@ function Show-EileenPlan {
     $e = Find-EileenPackage
     if ($null -eq $e) { return }
     $bad = Get-EileenProblem $e
-    $what = "$($e.Name) v$($e.Version) lies beside this installer ($(Get-SizeText $e.Size))"
+    $what = Get-EileenPlace $e
     if ($bad) { Write-Info "WhatIf: $what, but it would not be installed: $bad"; return }
     $have = Get-GameEileen
-    if (-not [System.IO.File]::Exists((Get-GamePath $EileenJournalRel)) -and $null -ne $have -and
+    $cut = [System.IO.File]::Exists((Get-GamePath $EileenJournalRel))
+    if (-not $cut -and $null -ne $have -and
         ($e.Version -lt $have -or ($Update -and $e.Version -eq $have))) { Write-Info "WhatIf: $what; the game has v$have already, so it stays as it is."; return }
-    if ($WithEileen) { Write-Info "WhatIf: $what and would be installed after SH4 Refined ($($e.Count) files)." }
+    if ($WithEileen -or ($e.Bundled -and $Update -and ($cut -or $null -ne $have))) { Write-Info "WhatIf: $what and would be installed after SH4 Refined ($($e.Count) files)." }
+    elseif ($e.Bundled -and $Update) { Write-Info "WhatIf: $what. The game is without it, and an update does not add it." }
     else { Write-Info "WhatIf: $what. You would be asked whether to install it too ($($e.Count) files, after SH4 Refined)." }
 }
 
@@ -3234,8 +3289,11 @@ function Invoke-EileenUninstall {
         if ($r.Code -ne 0 -or $null -ne (Get-GameEileen)) { throw 'its uninstaller stopped; see its lines above' }
         if (@($r.Lines | Where-Object { $_ -like 'MISSING*' }).Count) { Write-Warn 'Playable Eileen is removed, but not every file of the game could be put back (see its lines above): let GOG Galaxy repair the game.' }
         else { Write-Info 'Playable Eileen is removed.' }
+        try { if (Test-OwnFile $FirstStartRel) { Remove-ToRecycleBin (Get-GamePath $FirstStartRel) } } catch { }   # v4.0: the wish of the first installation goes with her: it must not decide when she is added again
     } catch {
         Write-Warn "Playable Eileen could not be removed ($($_.Exception.Message)). Try PlayableEileen_Uninstall\Uninstall_PlayableEileen.bat in the game folder."
+        $script:EileenState = 'stays'
+        Send-Window @('fact', 'eileen', 'stays')
     }
 }
 
@@ -3533,9 +3591,9 @@ function Invoke-Uninstall {
     $peIn = Get-GameEileen
     $peOut = ($null -ne $peIn -and [System.IO.File]::Exists((Get-GamePath $EileenUninstRel)))
     if ($null -ne $peIn) {
-        if ($peOut -and $WithEileen) { Write-Info '  remove   Playable Eileen (a separate mod), with its own uninstaller' }
-        elseif ($peOut -and -not $NoEileen) { Write-Info '  ask      Playable Eileen (a separate mod: it stays unless you answer yes)' }
-        else { $peOut = $false; Write-Info '  keep     Playable Eileen (a separate mod)' }
+        if ($peOut -and $WithEileen) { Write-Info '  remove   Playable Eileen, with its own uninstaller' }
+        elseif ($peOut -and -not $NoEileen) { Write-Info '  ask      Playable Eileen (it stays unless you answer yes)' }
+        else { $peOut = $false; Write-Info '  keep     Playable Eileen' }
     }
     if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall SH4 Refined')) { Write-Info 'WhatIf: nothing changed.'; return }
     $ConfirmPreference = 'None'
@@ -3584,9 +3642,11 @@ function Invoke-Uninstall {
         [System.IO.File]::WriteAllText($mf, $text, [System.Text.Encoding]::ASCII)
     }
     try { if (Test-OwnFile 'SH4Refined\data\install\layout.txt') { Remove-ToRecycleBin (Get-GamePath "$OwnDirName\data\install\layout.txt") } } catch { }   # F3b: the report of the moves goes with the install
+    try { if (Test-OwnFile $FirstStartRel) { Remove-ToRecycleBin (Get-GamePath $FirstStartRel) } } catch { }                                    # v4.0
     Remove-EmptyDirs @('SH4Refined\data\install', 'SH4Refined\data', $ToolsHomeNewRel)     # layout 2: nothing of the install is left behind
     Show-SaveWarning
     Write-Info ('SH4 Refined is uninstalled. Backups stay in ' + (Get-OwnRel 'original') + '\ (yours to keep or delete).')
+    if ($script:EileenState -eq 'stays') { Write-Info 'Playable Eileen is STILL in the game (see the warning above).' }
 }
 
 # v3.76 (I7): the package's version (payload.manifest.csv "# version=").
@@ -3769,7 +3829,7 @@ function Write-Description {
         $e = Find-EileenPackage
         if ($null -ne $e) {
             try { Read-EileenPackage $e } catch { } finally { Close-EileenPackage $e }
-            $d.eileen = [ordered]@{ from = 'beside'; version = [string]$e.Version; bytes = [long]$e.Size; path = $e.Path }
+            $d.eileen = [ordered]@{ from = $(if ($e.Bundled) { 'package' } else { 'beside' }); version = [string]$e.Version; bytes = [long]$e.Size; path = $e.Path }
         } elseif ($EileenRepo) { $d.eileen = [ordered]@{ from = 'download'; version = ''; bytes = 0; path = '' } }
         else { $d.eileen = [ordered]@{ from = 'none'; version = ''; bytes = 0; path = '' } }
     } catch { $d.error = $_.Exception.Message }

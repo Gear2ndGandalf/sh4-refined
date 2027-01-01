@@ -1,6 +1,6 @@
 // v3.106.0 CHP: the rules of the new Chances pages (Item Drops, World Items, Enemy Spawns). Pure C: no Windows, no globals.
 // Drop chances are "milli" (thousandths of a percent, 100000 = 100 %) AT THE DROP RATE IN USE (mult); the cells stay on Normal.
-// Shares are hundredths of a percent (10000 = 100 %). Eileen's five (WT_HERS_MASK) lie on top of Henry's part.
+// Shares are hundredths of a percent: 10000 = 100 % over everything that can come now (v4.0.0 HUNDRED: Eileen's five among them).
 #ifndef CHPAGES_SIM_H
 #define CHPAGES_SIM_H
 #include "droptable_sim.h"
@@ -136,136 +136,61 @@ static void ChpResetItem(DtTable *t, int item)  // v3.119.0 PRE: its default rar
     for (r = 0; r < DT_ROWS; ++r)
         if (t->cell[r][item] != DtDefCell(r, item)) t->cell[r][item] = DtDefCell(r, item), t->dirty = 1;
 }
-// v3.119.0 APPLY: World Items / Enemy Spawns. The page edits w, a copy of the shown shares (w0 = as it began: 100 %): a step changes one number, and
-// none may take the sum past 100 %. Eileen's five have no part in it (each stands on top by itself).
-static int ChpInSum(int n, int i) { return n != WT_N_ITEMS || i < WT_N_HENRY; }
+// v4.0.0 HUNDRED: World Items / Enemy Spawns. The page edits w, a copy of the shown shares of everything that can come now, Eileen's weapons among them:
+// together 100 %. A step changes one number, none may take the sum past 100 %, and Apply wants exactly 100 %: nothing is ever shared out.
 static int ChpShareSum(const unsigned *w, int n)
 {
     int j, sum = 0;
-    for (j = 0; j < n; ++j)
-        if (ChpInSum(n, j)) sum += (int)w[j];
+    for (j = 0; j < n; ++j) sum += (int)w[j];
     return sum;
 }
-static int ChpShareRoom(const unsigned *w, int n, int i)  // the most entry i may have now
+static int ChpShareRoom(const unsigned *w, int n, int i) { return (int)WT_TOTAL - ChpShareSum(w, n) + (int)w[i]; }  // the most entry i may have now
+static int ChpShareStep(const unsigned *w, int n, int i, int dir, unsigned start)  // entry i one step on; up it ends where the sum is 100 %. w[i] = refused
 {
-    return ChpInSum(n, i) ? (int)WT_TOTAL - ChpShareSum(w, n) + (int)w[i] : (int)WT_TOTAL;
+    const int now = (int)w[i], room = ChpShareRoom(w, n, i);
+    int next = ChpStep(10 * now, dir, 10 * (int)start) / 10;
+    if (dir > 0 && next > room) next = room;
+    return dir > 0 && next < now ? now : next;
 }
-// Apply: w over the eligible entries E into the stored list s. What is missing to 100 % goes, in proportion, to the entries the player did not touch and
-// that are above 0; without one, to all above 0. 0 = every number is 0, nothing is changed.
-static int ChpApplyShare(unsigned *s, const unsigned *w, const unsigned *w0, int n, WtMask E, WtMask touched)
+// Apply: w (100 %) over the entries E that can come now into the stored list s. The page shows the same numbers again afterwards, to the last digit; the
+// entries that cannot come keep their part against the others. Everything is in E: s = w. Else the whole list is taken times a whole number first when E's
+// part is too coarse: over 2 stored units to 0.01 % the largest remainders give every number back. The numbers of `def` are stored as `def` has them.
+#define CHP_FINE 20000u
+static int ChpApplyShare(unsigned *s, const unsigned *w, int n, WtMask E, const unsigned *def)
 {
-    unsigned long long u[64];
-    unsigned add[64], out[64], part[64], F = 0;
-    const int sum = ChpShareSum(w, n);
-    int j, moved = 0, any = 0;
-    if (n <= 0 || n > 64) return 0;
-    for (j = 0; j < n; ++j) moved |= ChpInSum(n, j) && w[j] != w0[j];
-    if (moved && sum <= 0) return 0;
-    for (j = 0; j < n; ++j)
-        if (!ChpInSum(n, j) && (E >> j & 1u) && w[j] != w0[j]) s[j] = w[j];
-    if (!moved) return 1;  // (hers alone: his stored numbers stay to the last digit)
-    for (j = 0; j < n; ++j) u[j] = ChpInSum(n, j) && !(touched >> j & 1u) ? w[j] : 0, any |= u[j] != 0;
-    for (j = 0; j < n && !any; ++j) u[j] = ChpInSum(n, j) ? w[j] : 0;
-    WtApportion64(sum < (int)WT_TOTAL ? WT_TOTAL - (unsigned)sum : 0u, u, n, add);
+    unsigned long long u[64], F = 0, O = 0, T = 0, q = 1;
+    unsigned e[64], part[64];
+    int j, same = def != NULL;
+    if (n <= 0 || n > 64 || ChpShareSum(w, n) != (int)WT_TOTAL) return 0;
     for (j = 0; j < n; ++j) {
-        out[j] = ChpInSum(n, j) ? w[j] + add[j] : 0;
-        if (ChpInSum(n, j) && (E >> j & 1u)) F += s[j];
-        u[j] = out[j];
+        const int in = (int)(E >> j & 1u);
+        if (!in && w[j]) return 0;
+        u[j] = w[j];
+        if (in) F += s[j], T += def ? def[j] : 0;
+        else O += s[j];
     }
-    if (F && F != WT_TOTAL) WtApportionMin1(F, u, n, part);  // (entries that cannot come now keep the part they hold in the list)
-    else memcpy(part, out, sizeof part);
-    for (j = 0; j < n; ++j)
-        if (ChpInSum(n, j) && ((E >> j & 1u) || !F)) s[j] = part[j];
-    return 1;
-}
-// v3.106.0 CHP: one share set at once, the effective shares over E (Henry's part) stay 10000, untouched entries pay first. v3.119.0: only for an item's
-// share in the world when its class changed (ChpClassWorld)
-static int ChpSetShare(unsigned *s, int n, WtMask E, int i, int bp, WtMask *touched)
-{
-    unsigned e[64], out[64], F = 0, rest = 0, sumT = 0, nU = 0, nT = 0, R, part[64];
-    unsigned long long wu[64], wt[64];
-    int j;
-    if (n <= 0 || n > 64 || i < 0 || i >= n || !(E >> i & 1u)) return -1;
-    if (bp < 0) bp = 0;
-    if (bp > (int)WT_TOTAL) bp = WT_TOTAL;
-    if (n == WT_N_ITEMS) {
-        if (i >= WT_N_HENRY) {  // hers: on top, nothing of Henry's moves
-            s[i] = (unsigned)bp, *touched |= WT_BIT(i);
-            return bp;
-        }
-        E &= ~WT_HERS_MASK;
+    if (!O && T < WT_TOTAL) same = 0;  // (a file's numbers count as written from 100 % up)
+    if (same) {
+        WtEffective(def, n, E, e);
+        for (j = 0; j < n && same; ++j) same = E >> j & 1u ? e[j] == w[j] : !O || (F && s[j] * T == def[j] * F);
     }
-    WtEffective(s, n, E, e);
-    for (j = 0; j < n; ++j) {
-        out[j] = 0, wu[j] = wt[j] = 0;
-        if (!(E >> j & 1u)) {
-            if (n != WT_N_ITEMS || j < WT_N_HENRY) rest += s[j];
-            continue;
-        }
-        F += s[j];
-        if (j == i || !e[j]) continue;
-        if (*touched >> j & 1u) wt[j] = e[j], sumT += e[j], ++nT;
-        else wu[j] = e[j], ++nU;
+    if (same) {
+        for (j = 0; j < n; ++j)
+            if (O || (E >> j & 1u)) s[j] = def[j];
+        return 1;
     }
-    *touched |= WT_BIT(i);
-    if (!nU && !nT) bp = WT_TOTAL;  // nothing else to take the rest
-    else if (bp < (int)WT_TOTAL && bp > (int)(WT_TOTAL - nU - nT)) bp = (int)(WT_TOTAL - nU - nT);
-    R = WT_TOTAL - (unsigned)bp;
-    if (bp != (int)e[i] || !e[i]) {
-        if (nU && R >= sumT) {  // the touched ones stand, the untouched share what is left
-            if (R - sumT >= nU) WtApportionMin1(R - sumT, wu, n, out);
-            else WtApportion64(R - sumT, wu, n, out);
-            for (j = 0; j < n; ++j) out[j] += wt[j] ? (unsigned)wt[j] : 0;
-        } else if (nT) {  // untouched at 0: the touched ones shrink too
-            if (R >= nT) WtApportionMin1(R, wt, n, out);
-            else WtApportion64(R, wt, n, out);
-        }
-        out[i] = (unsigned)bp;
-        if (F == WT_TOTAL || !F) {
-            for (j = 0; j < n; ++j) {
-                if (E >> j & 1u) s[j] = out[j];
-                else if (!F && rest && (n != WT_N_ITEMS || j < WT_N_HENRY)) s[j] = 0;
-            }
-        } else {  // entries outside E hold a share: the eligible ones keep their sum F
-            unsigned long long w[64];
-            for (j = 0; j < n; ++j) w[j] = out[j];
-            WtApportionMin1(F, w, n, part);
-            for (j = 0; j < n; ++j)
-                if (E >> j & 1u) s[j] = part[j];
-        }
-    }
-    WtEffective(s, n, E, e);
-    return (int)e[i];
-}
-// v3.106.0 CHP: the world level of class g for an item: the mean default world share of g's default members
-static double ChpLevel(int item, int g)
-{
-    unsigned sum = 0, cnt = 0;
-    int j;
-    if (g != DtDefRar(item))
-        for (j = 0; j < WT_N_HENRY; ++j)
-            if (DtDefRar(j) == g) sum += kWtDefItems[j], ++cnt;
-    return cnt ? (double)sum / cnt : (double)kWtDefItems[item];
-}
-static void ChpClassWorld(unsigned *s, const unsigned char *rarOld, const unsigned char *rarNew, int item, WtMask E, WtMask *touched)
-{
-    double was, now, x;
-    unsigned F = 0;
-    int j;
-    if (item < 0 || item >= WT_N_ITEMS) return;
-    was = ChpLevel(item, DtRar(rarOld, item)), now = ChpLevel(item, DtRar(rarNew, item));
-    if (DtRar(rarOld, item) == DtRar(rarNew, item) || !s[item] || !(was > 0.0)) return;
-    x = was - s[item] <= 0.5 && s[item] - was <= 0.5 ? now : now * s[item] / was;  // (a rounded level counts as tilt 1)
-    if (item < WT_N_HENRY) {
-        if (!(E >> item & 1u)) E = WT_ALL(WT_N_HENRY);  // an entry that is out just now: its stored share among all of his
-        for (j = 0; j < WT_N_HENRY; ++j)
-            if (E >> j & 1u) F += s[j];
-        if (F) x = x * WT_TOTAL / F;  // stored units -> what the page shows
+    if (O && F && F <= CHP_FINE) q = CHP_FINE / F + 1;
+    if (!O || !F || F == WT_TOTAL) {
+        memcpy(part, w, sizeof(unsigned) * (size_t)n), q = 1;
+    } else if ((F + O) * q > WT_WRITTEN_MAX) {  // E's part is under 0.04 % of the whole list: w itself, the others times what fits
+        memcpy(part, w, sizeof(unsigned) * (size_t)n);
+        q = (WT_TOTAL + F / 2) / F, q = q < 1 ? 1 : q;
+        if (O * q > WT_WRITTEN_MAX - WT_TOTAL) q = (WT_WRITTEN_MAX - WT_TOTAL) / O, q = q < 1 ? 1 : q;
     } else {
-        E |= WT_BIT(item);
+        WtApportionMin1((unsigned)(F * q), u, n, part);
     }
-    j = (int)(x + 0.5);
-    ChpSetShare(s, WT_N_ITEMS, E, item, j < 1 ? 1 : j, touched);
+    for (j = 0; j < n; ++j) s[j] = E >> j & 1u ? part[j] : (unsigned)(s[j] * q);
+    return 1;
 }
 static double ChpOdds(double p) { return p > 0.0 ? 1.0 / p : 0.0; }
 #endif

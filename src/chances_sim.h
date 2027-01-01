@@ -51,6 +51,15 @@ static WtMask CnGroupMask(int g)
     }
     return m;
 }
+// v4.0.0 HUNDRED: how many entries have another share of their list. Not the stored numbers: the same list may be stored on another scale (ChpApplyShare).
+static int CnShareDiff(const unsigned *a, const unsigned *b, int n)
+{
+    unsigned x[WT_N_MAX], y[WT_N_MAX];
+    const int ok = (WtEffective(a, n, WT_ALL(n), x) != 0) + (WtEffective(b, n, WT_ALL(n), y) != 0);
+    int i, cnt = 0;
+    for (i = 0; i < n; ++i) cnt += ok == 2 ? x[i] != y[i] : a[i] != b[i];
+    return cnt;
+}
 // the group's effective share in bp (of the eligible entries E; 0 when nothing is on)
 static unsigned CnGroupSum(const unsigned *s, int n, WtMask E, WtMask G)
 {
@@ -410,8 +419,14 @@ static void CnWeightList(int list, const char *sect, const PsFile *pf, const uns
 {
     static char buf[4096];
     unsigned len = 0;
+    unsigned own[WT_N_MAX];
+    unsigned long long h = 0;
     int e, i, any = 0;
     WtParseInfo wi;
+    memcpy(own, cur, sizeof(unsigned) * (size_t)WtListN(list));
+    for (i = 0; list != WT_ENEMIES && i < WT_N_HENRY; ++i) h += cur[i];
+    for (i = WT_N_HENRY; h && h != WT_TOTAL && i < WtListN(list); ++i)  // v4.0.0 HUNDRED: a file without her keys brings Henry's 10000: hers on that scale
+        own[i] = !cur[i] ? 0u : (unsigned)((cur[i] * (unsigned long long)WT_TOTAL + h / 2) / h), own[i] += cur[i] && !own[i];
     for (i = 0; i < WtListN(list); ++i) {
         char v[40];
         const char *val = NULL;
@@ -419,7 +434,7 @@ static void CnWeightList(int list, const char *sect, const PsFile *pf, const uns
         for (e = 0; e < pf->n; ++e)
             if (!PsICmp(kPkKeys[pf->e[e].pk].sect, sect) && !PsICmp(kPkKeys[pf->e[e].pk].key, WtKey(list, i))) val = pf->e[e].value;
         if (val) any = 1;
-        else WtFormatValue(cur[i], v, sizeof v), val = v;
+        else WtFormatValue(own[i], v, sizeof v), val = v;
         n = sprintf_s(buf + len, sizeof buf - len - 1, "%s=%s", WtKey(list, i), val);
         if (n <= 0) return;
         len += (unsigned)n + 1u;
@@ -572,7 +587,7 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
         const unsigned va = CnGroupSum(a->sE, WT_N_ENEMIES, WT_ALL(WT_N_ENEMIES), gm), vb = CnGroupSum(b->sE, WT_N_ENEMIES, WT_ALL(WT_N_ENEMIES), gm);
         const unsigned pa = (va + 50) / 100, pb = (vb + 50) / 100;
         L = &d->line[CNP_ESPAWN];
-        for (i = 0, cnt = 0; i < WT_N_ENEMIES; ++i) cnt += a->sE[i] != b->sE[i];
+        cnt = CnShareDiff(a->sE, b->sE, WT_N_ENEMIES);
         L->changed = cnt > 0;
         _snprintf_s(L->a, sizeof L->a, _TRUNCATE, "%u M %u V", 100 - pa, pa), _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%u M %u V", 100 - pb, pb);
         if (cnt && pa == pb) strcpy_s(L->a, sizeof L->a, "-"), _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d CHANGE", cnt);  // (enemies, not items; 9 characters)
@@ -585,7 +600,7 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
         unsigned best = 0, ba = 0, bb = 0;
         int bi = -1, j;
         L = &d->line[CNP_ISPAWN];
-        for (i = 0, cnt = 0; i < n; ++i) cnt += sa[i] != sb[i];
+        cnt = CnShareDiff(sa, sb, n);
         L->changed = cnt > 0;
         if (!L->changed) {  // v3.81 G1: the real value in both columns: the weapons' share of the items
             // v3.105.0 EILEEN WPN: Henry's list alone (a preset does not carry hers): the same numbers whoever is played

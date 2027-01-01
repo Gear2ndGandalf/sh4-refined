@@ -52,7 +52,8 @@ static int LkGrey65(const char *why, DWORD own, int fallback) { (void)own, (void
 static int Ol4Add(const char *s) { (void)s; return 0x6600; }
 static void FillRow(DWORD *r, const void *in, const void *get, const DWORD *ids, int n, int label, const void *ds) { (void)r, (void)in, (void)get, (void)ids, (void)n, (void)label, (void)ds; }
 static void VbxForget(int lp) { (void)lp; }
-static int ActiveCursor(void) { return 0; }
+static int g_hostRow;
+static int ActiveCursor(void) { return g_hostRow; }
 static int OlRowAt(int lp, int row, int *op, int *orow, int *arg) { *op = lp, *orow = row, *arg = g_cursorArg; return OLK_CHANCE; }
 static unsigned WtNowMs(void) { return GetTickCount(); }
 static int WtPressDir(int *byMouse) { *byMouse = 0; return g_press; }
