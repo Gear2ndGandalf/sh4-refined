@@ -130,6 +130,12 @@ static float DescSpacing0(void) { return g_spP; }
 static float LabelW(const BYTE *s) { return WfWidth(s, g_fontP[0], g_spP, 64); }
 static int CyrReady(void) { return 0; }  // v4.2.0 CYR: font.inc
 static void CyrSet(int on) { (void)on; }
+static const BYTE *g_bloodTxt;  // v4.5.0: the label of Blood Colour, and the game's own look-up
+static BYTE g_gameTxt[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+#define MSG_V53 MSG_BASE
+enum { OLT_BLOOD_L = 1 };
+static const BYTE *OlText(int id) { (void)id; return g_bloodTxt; }
+static const BYTE *__cdecl PeMsgText(int bank, int id) { (void)bank, (void)id; return g_gameTxt; }
 #include "../src/words.inc"
 #define CHECK(c, ...) do { ++g_checks; if (!(c)) { ++g_fails; if (g_fails < 40) printf("FAIL line %d: ", __LINE__), printf(__VA_ARGS__), printf("\n"); } } while (0)
 
@@ -657,6 +663,11 @@ int main(int argc, char **argv)
             const int id = g_pg[lp].r[r].label, back = g_pg[LP_CAMERA].n - 1;  // Back stands alone; its label is another
             VbxForget(LP_CAMERA), VbxOf(LP_CAMERA), DrawRow(lp, r, 0, &d);
             CHECK(WdMsg(id) != WdBytes(MsgText(id)), "the row's own label");
+            g_bloodTxt = MsgText(id), g_wfId = 0x2C;  // v4.5.0: the same for a row with a label of the game
+            CHECK(WdGameMsg(0, 0x2C) != WdBytes(MsgText(id)) && WdGameMsg(0, 0x2C) != g_gameTxt, "Blood Colour: cut to its row");
+            g_wfId = 0;
+            CHECK(WdGameMsg(0, 0x2C) == WdBytes(MsgText(id)) && WdGameMsg(0, 0x2B) == g_gameTxt, "Blood Colour: whole elsewhere");
+            g_wfId = id;
             g_vbxCuts[LP_CAMERA] = 0, DrawRow(LP_CAMERA, back, 0, &d);
             CHECK(WdMsg(id) == WdBytes(MsgText(id)), "a label stays cut after its row was drawn");
             VbxForget(LP_CAMERA);

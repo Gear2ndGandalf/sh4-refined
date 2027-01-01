@@ -4,6 +4,13 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.5.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **Paint on the building in the Forest.** The big building in two rooms of the Forest World, and its ruin on the second visit, could not show the spots you painted on them with SH4 Texture Studio. Now they do. The paint is there under Thermal Vision, Spirit Vision, Night Vision, Night Mono and in fog, like the wall it lies on.
+- **Curse ring after a switch to Eileen.** With Hide Gauge on, the ring stayed hidden after a live switch from Henry to Eileen until her curse reached the next stage. Now it shows itself for a few seconds right after the switch.
+- **"Blood Colour" in your language.** With a menu language on, this one name on the Gameplay page stayed in the game's own language. Now it is translated like the others.
+- **SH4 Content Manager 0.16.2.** With several mods and nothing chosen yet, it shows all of them as on, as the game loads them. Before, the first click could switch the others off.
+
 ## v4.4.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **Painted spots on loose things.** What you paint with SH4 Texture Studio on a fridge, a cupboard, a lamp or another thing that stands in a room by itself now shows in the game. Until now only paint on the room's own walls and floors did.

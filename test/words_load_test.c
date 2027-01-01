@@ -95,6 +95,12 @@ static int CyrReady(void)
     return g_cyrCan;
 }
 static void CyrSet(int on);
+static int g_bloodTxt = 1;  // v4.5.0: the label of the row Blood Colour (here one of the test's texts), and what the game's own look-up gives
+static BYTE g_gameTxt[4];
+#define MSG_V53 0x6000
+enum { OLT_BLOOD_L = 9 };
+static const BYTE *OlText(int id) { return id == MSG_V53 + OLT_BLOOD_L ? g_txt[g_bloodTxt] : NULL; }
+static const BYTE *__cdecl PeMsgText(int bank, int id) { (void)bank, (void)id; return g_gameTxt; }
 #define WD_READ_FILE TestRead
 #define WD_GAME_LANG() g_lang
 #include "../src/words.inc"
@@ -152,6 +158,7 @@ int main(void)
     WdFrameEnd();
     WdSnapshot();
     CHECK(!g_wdLive && g_wdPickN == 0 && ENG(0) && ENG(1) && ENG(2) && Is(WdMsg(MSG_V65 + 90), "English"));
+    CHECK(WdGameMsg(0, 0x2C) == g_gameTxt);  // v4.5.0: English: the game's label in the game's language
     { const char *s = "Off"; CHECK(WdWord(s) == s && WdBytes(g_txt[1]) == g_txt[1]); }
     CHECK(!strcmp(g_ol4s[WdRowDesc()], OLW_WORDS_NONE_D) && !strcmp(Ini(), "(none)") && !g_forgets);
     WdRowIn(NULL, 0);  // only English: a step changes and writes nothing
@@ -180,6 +187,10 @@ int main(void)
     g_forgets = g_strips = 0;
     WdFrameEnd();
     CHECK(Is(WdMsg(MSG_A), "Proporcje") && Is(WdMsg(MSG_A + 1), "Wyl.") && ENG(2) && !strcmp(WdWord("Off"), "Wyl."));
+    CHECK(Is(WdGameMsg(0, 0x2C), "Wyl.") && WdGameMsg(0, 0x2B) == g_gameTxt && WdGameMsg(1, 0x2C) == g_gameTxt && WdGameMsg(-1, 0x2C) == g_gameTxt);  // v4.5.0: this one message, of bank 0
+    g_bloodTxt = 2;  // (no word for it)
+    CHECK(WdGameMsg(0, 0x2C) == g_gameTxt);
+    g_bloodTxt = 1;
     CHECK(Is(MsgText(MSG_A), "Aspect Ratio") && WdBytes(WdMsg(MSG_A)) == WdMsg(MSG_A));  // MsgText keeps the English; no text twice
     CHECK(g_forgets == LP_MAX && g_strips == 1 && Lines("2 of ") == 1 && Lines("1 unknown") == 1);
     CHECK(!strcmp(g_ol4s[WdRowDesc()], OLW_INTERFACE_MENU_WORDS_D));

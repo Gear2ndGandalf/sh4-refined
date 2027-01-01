@@ -42,6 +42,7 @@ static volatile LONG g_hudHeld, g_hudKept;  // the word is 0 because of us, and 
 static HplState g_hudSt;
 static HbMeter g_hudM;                      // the player's curse ring (PE On): as hudbars.inc's rings
 static HbHide g_hudHide;
+static int g_hudRingHenry;                  // v4.5.0 RING: HudRingWho's
 static int g_hudRingPlay;                   // v3.98.0 HUD: play had the HUD on in the last frame without our menu
 static float g_hudRingT;                    // v3.98.0 HUD: the ring's heartbeat where the plus is not drawn
 static HstVtx g_hudV[HST_VTX_HUD];
@@ -138,7 +139,7 @@ static void HudCurse(HplIn *in, float fade, int stand, int live)
     const int gap = !stand && real > 0.25f, hideOn = CFG[9] != 0;  // gap: the HUD was away for a while (a pause, an event, a load)
     HudCurseNow c;
     float v, k;
-    int stage, present;
+    int stage, present, begin;
     if (!HudCurseGet(&c) || !c.mode) {
         memset(&g_hudM, 0, sizeof g_hudM), memset(&g_hudHide, 0, sizeof g_hudHide);
         return;
@@ -146,9 +147,11 @@ static void HudCurse(HplIn *in, float fade, int stand, int live)
     v = c.v;
     stage = HbCurseStage(v, c.th);
     present = HudCurseShows(&c);
+    begin = HudRingBegin(&g_hudRingHenry, gap, hideOn);
+    if (begin == HUDG_ANEW) memset(&g_hudM, 0, sizeof g_hudM), memset(&g_hudHide, 0, sizeof g_hudHide);  // v4.5.0 RING
     HbMeterStep(&g_hudM, v, stage, present, dt);
     if (live) g_hudM.alpha = present ? 1.0f : 0.0f;  // v3.87 M2B: no time passes: Curse Meter shows at once (as hudbars.inc)
-    if (gap && hideOn) HbHideSleep(&g_hudHide);
+    if (begin == HUDG_SLEEP) HbHideSleep(&g_hudHide);
     k = HbHideStep(&g_hudHide, hideOn, g_hudM.woke, present && stage == 3, fade, dt);
     g_hudRingT = fmodf(g_hudRingT + (dt < 0.1f ? dt : 0.1f), 1000.0f);
     if (!(g_hudM.alpha > 0.004f) || !(k > 0.002f)) return;
@@ -229,6 +232,7 @@ static void HudFrameC(void)
     // the frame the menu's photo is taken in: the byte is closed already and the living picture begins two frames later: no blink
     if (!on && phase == 0 && MfOpen() && MfLiveWhyNot() == 0) on = willLive = 1;
     f.own = HudOwnNow(pe);
+    HudRingWho(&g_hudRingHenry, pe);
     f.open = HudGateOpen(on, HUD_STORY, HUD_VISIBLE != 0) || sample;
     f.target = f.cells = f.hpOk = 0;
     if (!MfOpen()) g_hudRingPlay = phase == 0 && HUD_ON;  // v3.98.0 HUD: the ring's own gates; under our menu: when it stood before

@@ -138,6 +138,33 @@ static void Room(const char *bank, int stage, int room, int entry, int lit)
     M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, M(0xFD5A90) = (DWORD)stage, M(0xFD5A94) = (DWORD)room, M(0xFD6C78) = 1, M(0x12F6D70) = 0;
     g_lit = lit, M(0xF28EF0) = 0, M(0xED8610) = lit != 0;
 }
+static BYTE *Second(const char *bank, int entry)  // v4.5.0 SECOND: a second file beside it, its model drawn with the room ([FD6C70]; the place g_door of the test's picture)
+{
+    char p[MAX_PATH], name[40];
+    SpotCached *const c = (SpotCached *)(ULONG_PTR)0x13D1BF0;
+    unsigned len;
+    BYTE *f;
+    int i;
+    sprintf_s(p, sizeof p, DATA_ "\\%s.bin", bank), sprintf_s(name, sizeof name, "%s.bin", bank);
+    f = Load(p, &len);
+    T(f != NULL, "%s", p);
+    for (i = 0; i < 729 && _stricmp(SPOT_NAMES[i].name, name); ++i) {}
+    T(i < 729 && SPOT_NAMES[i].size == len, "%s in the game's list of files", name);
+    c[9].id = 0xF000F000u | (DWORD)i, c[9].addr = f, c[9].size = len, g_door = f + ((DWORD *)f)[1 + entry], M(0xFD6C70) = (DWORD)(ULONG_PTR)g_door;
+    T(DsI(g_door) == (int)DS_MAGIC, "%s part %d is a model", bank, entry);
+    return f;
+}
+static int PicturesFor(const char *pack, const char *spot)  // every record of this file gets a picture (always the same one); how many records
+{
+    char p[MAX_PATH], as[40];
+    unsigned len, i, k;
+    BYTE *f;
+    sprintf_s(p, sizeof p, "%s\\%s\\spots\\%s", g_work, pack, spot), f = Load(p, &len);
+    T(f != NULL, "%s", p);
+    for (i = 0, k = SptRecs(f); i < k; ++i) { SptRec r; SptRecAt(f, i, &r), sprintf_s(as, sizeof as, "%016llx.dds", r.key), Copy(pack, "5b079000000019f1.dds", as); }
+    free(f);
+    return (int)k;
+}
 static int Stock(void) { return !memcmp((void *)0x42490E, kSpotSite[0].b, 5) && !memcmp((void *)0x424915, kSpotSite[1].b, 5) && !g_stwOuter[0] && !g_stwOuter[1]; }
 static void Frame(void) { g_ats = 0, Picture(), SpotFrameEnd(); }
 static int Ours(const At *a) { int i; for (i = 0; i < g_spot.n; ++i) if (g_spot.part[i].vb == a->vb) return i + 1; return 0; }
@@ -166,7 +193,7 @@ static int Behind(const char *what, int lit)  // the picture against the one wit
         T(a->vs == w->vs && a->cull == w->cull, "%s: the wall's shader (%lu, %lu) and turning", what, a->vs, w->vs);
         T(a->test && a->func == 5, "%s: the empty border is cut out", what);
         T(k && *(DWORD *)(g_spot.part[o - 1].wall + DsI(g_spot.part[o - 1].wall + 8) + 0x1C) == (DWORD)(ULONG_PTR)w->ib, "%s: right behind its wall", what);
-        T(!lit || a->nb == g_spot.part[o - 1].nb, "%s: its own normals", what);
+        T(!lit || !g_spot.part[o - 1].nb || a->nb == g_spot.part[o - 1].nb, "%s: its own normals", what);
         T(o > last, "%s: in their order", what), last = o;
     }
     T(k == g_wasN, "%s: %d of the game's %d draws", what, k, g_wasN);
@@ -233,7 +260,7 @@ int main(void)
     // 4. two packs: the one that wins is drawn last
     Copy("b", "rl00a.spot", "rl00a.spot"), Copy("b", "5b079000000019f1.dds", "5b079000000019f1.dds");
     Layers(2, "a", "b"), SpotFrameEnd(), Frame();
-    T(g_spot.files == 2 && g_spot.n == 8 && g_spot.f[0].layer == 2 && g_spot.f[1].layer == 1, "both packs, the winner last: %d files, %d parts", g_spot.files, g_spot.n);
+    T(g_spot.files == 2 && g_spot.n == 8 && g_spot.b[0].f[0].layer == 2 && g_spot.b[0].f[1].layer == 1, "both packs, the winner last: %d files, %d parts", g_spot.files, g_spot.n);
     T(strstr(g_last, "cannot open"), "a missing picture is said: %s", g_last);
     for (i = 0; (int)i + 1 < g_ats; ++i) if (Ours(&g_at[i]) && Ours(&g_at[i + 1])) T(Ours(&g_at[i]) < Ours(&g_at[i + 1]), "their order");
     // 5. a picture painted anew, then the room read again; a budget that is used up
@@ -275,8 +302,8 @@ int main(void)
     T(g_calls == g_refN && !memcmp(g_call, g_ref, sizeof(Call) * (size_t)g_refN), "the game's own calls, one by one");
     g_iniOn = 1, SpotReadIni(0), SpotFrameEnd(), T(g_spot.n == 4 && !Stock(), "on again");
     Layers(0, NULL, NULL), SpotFrameEnd(), Gone("no pack", bufs);
-    g_cuLooseOff = 0, Copy(".", "rl00a.spot", "rl00a.spot"), SpotRescan(), SpotFrameEnd(), T(g_spot.n == 4 && g_spot.f[0].layer == 0, "one's own files where they count");
-    g_cuLooseOff = 1, Layers(1, "a", NULL), SpotFrameEnd(), T(g_spot.f[0].layer == 1 && strstr(g_lastV, "1 file(s)"), "and where they do not");
+    g_cuLooseOff = 0, Copy(".", "rl00a.spot", "rl00a.spot"), SpotRescan(), SpotFrameEnd(), T(g_spot.n == 4 && g_spot.b[0].f[0].layer == 0, "one's own files where they count");
+    g_cuLooseOff = 1, Layers(1, "a", NULL), SpotFrameEnd(), T(g_spot.b[0].f[0].layer == 1 && strstr(g_lastV, "1 file(s)"), "and where they do not");
     Clean(".");
     // 7. a room that goes, another device, a refusal, a fault
     old = g_file, Room("fr09", 3, 9, 0, 3), SpotFrameEnd(), Frame(), Frame(), T(!g_spot.files && Stock() && !g_texAlive, "another room without a file: all given back"), free(old);
@@ -361,16 +388,52 @@ int main(void)
     T(Stock() && !g_spot.have, "... the game's bytes, too"), g_spotOff = 0, g_spotIn = 0, memset(&g_spot, 0, sizeof g_spot), g_budget = 0, g_texAlive = 0;
     // 8. a cell whose light goes out in play: another part of the same file, followed in the very picture
     Room("mz24", 4, 24, 0, 0), Copy("a", "mz24.spot", "mz24.spot"), SpotFrameEnd(), Frame();
-    T(g_spot.own == 1 && g_spot.n == 2 && g_spot.entry == 0, "the cell, part 0 (part 1 is kept beside it): %d, %d", g_spot.own, g_spot.n);
+    T(g_spot.own == 1 && g_spot.n == 2 && g_spot.b[0].entry == 0, "the cell, part 0 (part 1 is kept beside it): %d, %d", g_spot.own, g_spot.n);
     {
         BYTE c0[24];
         const int t = g_texs_;
         memcpy(c0, ((Buf *)g_spot.part[0].vb)->p, 24);
         g_room = g_file + ((DWORD *)g_file)[2], M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, g_ats = 0, Picture();
         for (i = 0, k = 0; (int)i < g_ats; ++i) k += Ours(&g_at[i]) != 0;
-        T(k == 1 && g_spot.entry == 1 && g_spot.own == 1 && g_spot.n == 2 && g_texs_ == t, "the light goes out: the spot of part 1 in the same picture, its picture kept");
+        T(k == 1 && g_spot.b[0].entry == 1 && g_spot.own == 1 && g_spot.n == 2 && g_texs_ == t, "the light goes out: the spot of part 1 in the same picture, its picture kept");
         T(!memcmp(c0, ((Buf *)g_spot.part[0].vb)->p, 12) && memcmp(c0 + 12, ((Buf *)g_spot.part[0].vb)->p + 12, 4), "the same place, the other light");
         SpotFrameEnd(), T(g_spot.own == 1 && g_spot.n == 2 && g_texs_ == t, "and it stays");
+    }
+    // 8b. v4.5.0 SECOND: Forest 3:10 draws a second model with the room, from a file of its own
+    {
+        BYTE *const f0 = g_file, *f1, *coll;
+        DWORD s0, s1;
+        int n0, n1, half, x;
+        g_from = LOOSE, Copy("a", "fr10.spot", "fr10.spot"), Copy("a", "fr50.spot", "fr50.spot"), g_from = STUDIO, n0 = PicturesFor("a", "fr10.spot"), n1 = PicturesFor("a", "fr50.spot");
+        Layers(0, NULL, NULL), Room("fr10", 3, 10, 0, 3), f1 = Second("fr50", 1), SpotFrameEnd(), Frame(), Refer(), T(!g_spot.files && g_wasN > 100, "3:10 without spots: %d draws", g_wasN);
+        s0 = Sum(2166136261u, g_file, g_len), s1 = Sum(2166136261u, f1, 0x40000);
+        g_logs = 0, Layers(1, "a", NULL), SpotFrameEnd();
+        T(n0 > 0 && n1 > 0 && g_spot.files == 2 && g_spot.b[0].files == 1 && g_spot.b[1].files == 1 && g_spot.b[0].entry == 0 && g_spot.b[1].entry == 1, "both files: %d, %d records", n0, n1);
+        T(g_spot.b[0].own >= n0 && g_spot.b[1].own >= n1 && !g_spot.b[0].loose && !g_spot.b[1].loose && g_spot.own == g_spot.b[0].own + g_spot.b[1].own && g_spot.own == g_spot.n, "all on the two models: %d, %d", g_spot.b[0].own, g_spot.b[1].own);
+        printf("  %s\n", g_lastV);
+        for (i = 0; i < 20 && g_spot.left; ++i) Frame();
+        half = g_spot.b[1].own, x = g_spot.n, Frame(), T(Behind("3:10 with its second model", 1) == x, "all %d are drawn", x);
+        T(Sum(2166136261u, g_file, g_len) == s0 && Sum(2166136261u, f1, 0x40000) == s1, "nothing of the game's memory changed");
+        // the Darkness cuts the paint of both as it cuts both models
+        (void)RoomFile("fr10.bin", &coll), T(coll != NULL, "its floors"), Coll(coll), Set("Medium"), g_lan.on = 1, g_lan.r = 900, memcpy(g_lan.p, g_spot.part[g_spot.n - 1].part + SPT_DATA, 12);
+        for (i = 0; i < 2000 && !(g_drm.state == DRM_READY && g_drm.use); ++i) Frame();
+        Frame(), T(g_drm.use && g_drm.spots == x, "the finer floors with the paint of both: %d of %d, state %d", g_drm.spots, x, g_drm.state);
+        for (i = 1, k = 0; (int)i < g_ats; ++i) if (g_at[i].t != &g_wallTex) ++k, T(g_at[i].vs == g_at[i - 1].vs, "the wall's shader");
+        T(k == x, "in the dark, too: %d", k), Set("Off"); for (i = 0; i < 40; ++i) Frame();
+        M(0x12F6D70) = 0, g_lan.on = 0, Frame(), T(Behind("the light again", 1) == x, "as before");
+        // the second model goes, and comes back
+        M(0xFD6C70) = 0, g_door = NULL, SpotFrameEnd(), T(g_spot.n == x - half && g_spot.b[1].files == 0 && !g_spot.b[1].file, "without it: the room's own: %d", g_spot.n), Frame();
+        g_door = f1 + ((DWORD *)f1)[2], M(0xFD6C70) = (DWORD)(ULONG_PTR)g_door, SpotFrameEnd(), T(g_spot.n == x && g_spot.files == 2, "there again: %d", g_spot.n);
+        // paint on the second file alone
+        { char p[MAX_PATH]; sprintf_s(p, sizeof p, "%s\\a\\spots\\fr10.spot", g_work), DeleteFileA(p); }
+        M(0xFD6C78) = 0, SpotFrameEnd(), M(0xFD6C78) = 1, SpotFrameEnd(), T(g_spot.files == 1 && !g_spot.b[0].files && g_spot.own == half && g_spot.n == half, "fr50.spot alone: %d", g_spot.n);
+        for (i = 0; i < 20 && g_spot.left; ++i) Frame();
+        Frame(), T(Behind("the second file alone", 1) == half && !Stock(), "drawn");
+        // a second model that lies in no file of the game: no paint on it, the room's own stays
+        g_from = LOOSE, Copy("a", "fr10.spot", "fr10.spot"), g_from = STUDIO;
+        ((SpotCached *)(ULONG_PTR)0x13D1BF0)[9].id = 0, M(0xFD6C78) = 0, SpotFrameEnd(), M(0xFD6C78) = 1, M(0xFD5A94) = 11, SpotFrameEnd(), T(g_spot.files == 1 && g_spot.n == x - half && g_spot.b[1].model == g_door && !g_spot.b[1].file, "a model from nowhere: %d", g_spot.n);
+        M(0xFD6C70) = 0, g_door = NULL, Room("mz24", 4, 24, 0, 0), SpotFrameEnd(), T(g_spot.files == 1 && g_spot.own == 1 && g_spot.n == 2 && !g_spot.b[1].model, "the cell again: %d", g_spot.n), (void)f0;
+        g_room = g_file + ((DWORD *)g_file)[2], M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, Frame();
     }
     // 9. broken files, another mod at our place, a device that is another one
     { char p[MAX_PATH]; HANDLE h; DWORD w; sprintf_s(p, sizeof p, "%s\\a\\spots\\mz24.spot", g_work), h = CreateFileA(p, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), SetFilePointer(h, 48, NULL, FILE_BEGIN), WriteFile(h, "\x01\x02\x03\x04", 4, &w, NULL), CloseHandle(h); }

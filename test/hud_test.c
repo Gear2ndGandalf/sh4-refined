@@ -292,6 +292,14 @@ static void TestHers(void)
     g_curse.ringX = 452, g_curse.ringY = 42, g_curse.ringR = 17, g_curse.line = 0, g_curse.floatReady = 1;
     // Hide Gauge: a gap in the drawing brings it back asleep, as hers; the floating menu's living picture does not
     CFG[9] = 1, *(float *)0x653B8C = 0.0f, Frame(), Sleep(300), Frame(); CHECK(!g_in.curseOn,  "after a gap: asleep");
+    // v4.5.0 RING: Henry was played in between: the ring begins anew and shows itself, as hers does; the next gap puts it to sleep again
+    Pe(HUDP_OFF); for (i = 0; i < 3; ++i) Sleep(5), Frame();
+    CHECK(!g_in.curseOn && g_hudRingHenry, "Henry: no ring");
+    Sleep(300), Pe(HUDP_NEW); for (i = 0; i < 20; ++i) Sleep(5), Frame();
+    CHECK(g_in.curseOn && g_ourRing && !g_hudRingHenry && g_in.curseA > 0.2f, "the switch to her with Hide Gauge on: shown at once (%.2f)", g_in.curseA);
+    Sleep(300), Frame(); CHECK(!g_in.curseOn, "a gap after that: asleep");
+    { int h = 1; CHECK(HudRingBegin(&h, 1, 1) == HUDG_ANEW && !h && HudRingBegin(&h, 1, 1) == HUDG_SLEEP && HudRingBegin(&h, 1, 0) == HUDG_ON && HudRingBegin(&h, 0, 1) == HUDG_ON, "how the ring begins"); h = 1; CHECK(HudRingBegin(&h, 1, 0) == HUDG_ON && !h, "Hide Gauge off: as before, and the mark is used up"); }
+    { int h = 0; HudRingWho(&h, HUDP_OLD), HudRingWho(&h, HUDP_NEW); CHECK(!h, "hers"); HudRingWho(&h, HUDP_NONE); CHECK(h, "nobody's"); h = 0, HudRingWho(&h, HUDP_OFF); CHECK(h, "Henry's"); }
     Fresh(1), Pe(HUDP_NONE);
 }
 static void TestWord(void)

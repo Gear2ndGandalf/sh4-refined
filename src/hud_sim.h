@@ -78,6 +78,16 @@ static int HudCurseShows(const HudCurseNow *c) { return c->mode == 1 || (c->mode
 // Her ring's own gates: play, the HUD switched on, not in the picture a menu freezes. It does not ask the story bit nor the gauge's visible word,
 // so it can stand where the plus does not. menu = our floating menu shows, or is about to show, its living picture
 static int HudRingOpen(int phase, int hudOn, int photo, int menu) { return phase == 0 && (menu || (hudOn && !photo)); }
+// v4.5.0 RING: how the ring begins after a time without it. *henry = another body than hers was played since the ring's last frame (HudRingWho, every
+// frame): with Hide Gauge on it begins anew and shows itself for its five seconds as hers does; with it off it stands there anyway. After a pause, an event or a load (gap) it sleeps as the gauge
+enum { HUDG_ON, HUDG_ANEW, HUDG_SLEEP };
+static void HudRingWho(int *henry, int pe) { if (pe == HUDP_NONE || pe == HUDP_OFF) *henry = 1; }
+static int HudRingBegin(int *henry, int gap, int hideOn)
+{
+    const int was = *henry;
+    *henry = 0;
+    return !hideOn ? HUDG_ON : was ? HUDG_ANEW : gap ? HUDG_SLEEP : HUDG_ON;
+}
 
 // ---------------------------------------------------------------- one frame
 typedef struct {

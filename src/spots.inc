@@ -18,6 +18,8 @@
 // v4.4.0 LOOSE: the file's other parts are the room's loose things (a fridge, a cabinet's door), which the props' own code draws through the same drawer (SgEmDraw
 //   0x422BA0), with their own matrix, which still stands when our spot is drawn. Their spots are made with the room's own, behind them (g_spot.own). Darkness measures
 //   the thing itself for its spot (g_drkLike), its finer floors know the room's own only (SpotPartAt); a thing that See Through Walls takes away takes its paint along.
+// v4.5.0 SECOND: two rooms of the Forest (3:10, 3:14) draw a second model with the room, [FD6C70], from a file of its own (fr50, fr51: a building; fr52: its ruin; drawn without lights).
+//   Both files are held side by side (g_spot.b), each with its own .spot files; the lists of both models go through the same two calls. No second model: b[1] is empty.
 // Live preview: SH4 Texture Studio's poke of a spot's picture (poke.inc, SpotPoke): made anew from the poked bytes, from the file again after a revert.
 // Buffers and pictures are MANAGED: they outlive a device reset. Another device, another room, the switch, Your Content: everything goes back.
 #include "spots_sim.h"
@@ -42,17 +44,22 @@ typedef struct {
     void *vb, *nb, *ib;
     int tex, next;             // next: the spot drawn behind this one on the same wall, + 1
 } SpotPart;
+typedef struct {               // v4.5.0 SECOND: a room file a model of which is drawn as the room
+    const BYTE *model, *file;
+    DWORD size, id, sig;
+    int entry;                 // the model's place in the file
+    char bank[40];
+    SpotFile f[SPOT_FILES];
+    int files, own, loose;     // .spot files that are right; meshes on the model, on the file's other parts
+} SpotBank;
+static const DWORD kSpotModel[2] = { 0xFD6C5C, 0xFD6C70 };  // the room's own model, the second one beside it
 static struct {
     int have, away, first;     // this room was looked at; it was gone since; its first pictures are to be read
-    DWORD room, id, sig, stamp;
-    const BYTE *model, *file;
-    DWORD size;
-    int entry;
-    char bank[40];
+    DWORD room, stamp;
     void *dev;
-    SpotFile f[SPOT_FILES];
+    SpotBank b[2];
     int files, n, texN, left;  // files that are right; parts; pictures; pictures not read yet
-    int own;                   // v4.4.0 LOOSE: the first of the parts lie on the room's own model, the others on its loose things
+    int own;                   // v4.4.0 LOOSE: the first of the parts lie on the room's own models, the others on its loose things
     SpotPart *part;            // SPOT_PARTS of them, while a room has spots
     short hash[SPOT_HASH];     // the first spot of a wall + 1
     SpotTex tex[SPOT_TEX];
@@ -172,7 +179,10 @@ static void SpotDrop(void)  // the room is over: everything goes back, the game'
     SpotHook(0);
     SpotPartsDrop();
     for (i = 0; i < g_spot.texN; ++i) SpotTexFree(&g_spot.tex[i]);
-    for (i = 0; i < g_spot.files; ++i) VirtualFree(g_spot.f[i].b, 0, MEM_RELEASE);
+    for (i = 0; i < 2 * SPOT_FILES; ++i) {
+        const SpotBank *const b = &g_spot.b[i / SPOT_FILES];
+        if (i % SPOT_FILES < b->files) VirtualFree(b->f[i % SPOT_FILES].b, 0, MEM_RELEASE);
+    }
     if (g_spot.part) HeapFree(GetProcessHeap(), 0, g_spot.part);
     memset(&g_spot, 0, sizeof g_spot);
 }
@@ -224,8 +234,9 @@ static DWORD SpotStamp(void)  // all files of this room, as they lie there now
 {
     char path[MAX_PATH];
     DWORD h = 2166136261u;
-    int i;
-    for (i = SpotLayerLow(); i < g_cuLayerN; ++i) if (SpotPath(path, sizeof path, i, g_spot.bank, ".spot")) h = SpotStampOf(h, path);
+    int i, j;
+    for (j = 0; j < 2; ++j)
+        for (i = SpotLayerLow(); i < g_cuLayerN && g_spot.b[j].bank[0]; ++i) if (SpotPath(path, sizeof path, i, g_spot.b[j].bank, ".spot")) h = SpotStampOf(h, path);
     for (i = 0; i < g_spot.texN; ++i) if (g_spot.tex[i].layer < g_cuLayerN && SpotTexPath(path, sizeof path, &g_spot.tex[i])) h = SpotStampOf(h, path);
     return h;
 }
@@ -335,60 +346,66 @@ static int SpotPartMake(const SptRec *r, const BYTE *f, int layer, const BYTE *b
     g_spot.hash[h] = (short)g_spot.n;
     return 1;
 }
-static void SpotParts(const BYTE *model)  // the spots on the part of the room file that is the room now, then those on its loose things
+static void SpotParts(void)  // the spots on the models that are the room now (SpotBank model), then those on the files' loose things
 {
     SptFind *const w = (SptFind *)HeapAlloc(GetProcessHeap(), 0, sizeof *w);
     unsigned i, at = 0, len = 0;
-    int k, loose, full = !w;
+    int j, k, loose, full = !w;
     SpotPartsDrop();
-    g_spot.model = model, g_spot.entry = -1;
-    for (i = 0; i < *(const DWORD *)g_spot.file; ++i) if (SptEntry(g_spot.file, g_spot.size, i, &at, &len) && g_spot.file + at == model) { g_spot.entry = (int)i; break; }
+    for (j = 0; j < 2; ++j) {
+        SpotBank *const b = &g_spot.b[j];
+        b->entry = -1, b->own = b->loose = 0;
+        for (i = 0; b->file && i < *(const DWORD *)b->file; ++i) if (SptEntry(b->file, b->size, i, &at, &len) && b->file + at == b->model) { b->entry = (int)i; break; }
+    }
     for (loose = 0; loose < 2; ++loose) {  // (the room's own first: they are what must not be missing)
-        for (k = 0; k < g_spot.files && g_spot.entry >= 0 && !full; ++k)
-            for (i = 0; i < SptRecs(g_spot.f[k].b) && !full; ++i) {
-                SptRec r;
-                SptRecAt(g_spot.f[k].b, i, &r);
-                if (((int)r.entry != g_spot.entry) == loose && SptEntry(g_spot.file, g_spot.size, r.entry, &at, &len))
-                    full = !SpotPartMake(&r, g_spot.f[k].b, g_spot.f[k].layer, g_spot.file + at, len, w);
-            }
+        for (j = 0; j < 2; ++j) {
+            SpotBank *const b = &g_spot.b[j];
+            const int was = g_spot.n;
+            for (k = 0; k < b->files && b->entry >= 0 && !full; ++k)
+                for (i = 0; i < SptRecs(b->f[k].b) && !full; ++i) {
+                    SptRec r;
+                    SptRecAt(b->f[k].b, i, &r);
+                    if (((int)r.entry != b->entry) == loose && SptEntry(b->file, b->size, r.entry, &at, &len))
+                        full = !SpotPartMake(&r, b->f[k].b, b->f[k].layer, b->file + at, len, w);
+                }
+            *(loose ? &b->loose : &b->own) = g_spot.n - was;
+        }
         if (!loose) g_spot.own = g_spot.n;
     }
     if (w) HeapFree(GetProcessHeap(), 0, w);
-    if (full && LogQuota(&g_spotQ, 20)) Log("painted spots: %s: no memory, or more spots than fit: some are not shown", g_spot.bank);
+    if (full && LogQuota(&g_spotQ, 20)) Log("painted spots: %s: no memory, or more spots than fit: some are not shown", g_spot.b[0].bank);
     if (g_spot.n) DrmSpotsNew();
 }
-static void SpotLoad(void)  // the .spot files of this room, the lowest pack first
+static void SpotLoadBank(SpotBank *o)  // the .spot files of one of the room's files, the lowest pack first
 {
     char path[MAX_PATH];
     BYTE *tmp = NULL, *disk = NULL;
     SptFind *w = NULL;
     unsigned i, at, len, most = 0;
     int k, no = 0;
-    LARGE_INTEGER t0;
-    QueryPerformanceCounter(&t0);
-    if (g_cuLooseOff && g_cuLayerN > 0 && SpotPath(path, sizeof path, 0, g_spot.bank, ".spot") && U8GetAttr(path) != INVALID_FILE_ATTRIBUTES && LogQuota(&g_spotQ, 20))
+    if (g_cuLooseOff && g_cuLayerN > 0 && SpotPath(path, sizeof path, 0, o->bank, ".spot") && U8GetAttr(path) != INVALID_FILE_ATTRIBUTES && LogQuota(&g_spotQ, 20))
         Log("painted spots: %s is not used: files that lie directly in custom\\ do not count, only those of a pack that is on", CuRel(path));
     for (k = g_cuLayerN - 1; k >= SpotLayerLow(); --k) {
         const char *why = "it could not be read";
         DWORD n;
         BYTE *b;
         int r = SPT_BAD;
-        if (g_spot.files >= SPOT_FILES || !SpotPath(path, sizeof path, k, g_spot.bank, ".spot")) continue;
+        if (o->files >= SPOT_FILES || !SpotPath(path, sizeof path, k, o->bank, ".spot")) continue;
         if (!(b = SpotRead(path, SPT_FILE_MAX, &n)) && !n) continue;
         if (b && !tmp) {
-            for (i = 0; i < *(const DWORD *)g_spot.file && i < 5000; ++i) if (SptEntry(g_spot.file, g_spot.size, i, &at, &len) && len > most) most = len;
+            for (i = 0; i < *(const DWORD *)o->file && i < 5000; ++i) if (SptEntry(o->file, o->size, i, &at, &len) && len > most) most = len;
             w = (SptFind *)HeapAlloc(GetProcessHeap(), 0, sizeof *w);
             tmp = (BYTE *)VirtualAlloc(NULL, most ? most : 1, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         }
         if (b && (!tmp || !w)) why = "no memory";
         else if (b) {
-            r = SptCheck(b, n, g_spot.file, g_spot.size, NULL, tmp, w, &why);
+            r = SptCheck(b, n, o->file, o->size, NULL, tmp, w, &why);
             if (r == SPT_BADCRC) {  // (something was moved in memory? then the file on the disk decides)
                 char p2[MAX_PATH];
                 DWORD dn = 0;
-                sprintf_s(p2, sizeof p2, "%sdata\\%s.bin", g_dir, g_spot.bank);
-                if (!disk && !no) no = !(disk = SpotRead(p2, 256u << 20, &dn)) || dn != g_spot.size;
-                if (disk && !no) r = SptCheck(b, n, g_spot.file, g_spot.size, disk, tmp, w, &why);
+                sprintf_s(p2, sizeof p2, "%sdata\\%s.bin", g_dir, o->bank);
+                if (!disk && !no) no = !(disk = SpotRead(p2, 256u << 20, &dn)) || dn != o->size;
+                if (disk && !no) r = SptCheck(b, n, o->file, o->size, disk, tmp, w, &why);
             }
         }
         if (r != SPT_OK) {
@@ -396,21 +413,34 @@ static void SpotLoad(void)  // the .spot files of this room, the lowest pack fir
             if (b) VirtualFree(b, 0, MEM_RELEASE);
             continue;
         }
-        g_spot.f[g_spot.files].b = b, g_spot.f[g_spot.files].n = n, g_spot.f[g_spot.files++].layer = k;
+        o->f[o->files].b = b, o->f[o->files].n = n, o->f[o->files++].layer = k;
     }
     if (tmp) VirtualFree(tmp, 0, MEM_RELEASE);
     if (disk) VirtualFree(disk, 0, MEM_RELEASE);
     if (w) HeapFree(GetProcessHeap(), 0, w);
+}
+static void SpotLoad(void)  // the room's spots, of its one file or of both
+{
+    LARGE_INTEGER t0;
+    int j, k;
+    QueryPerformanceCounter(&t0);
+    for (j = 0; j < 2; ++j) if (g_spot.b[j].file) SpotLoadBank(&g_spot.b[j]), g_spot.files += g_spot.b[j].files;
     if (g_spot.files && !(g_spot.part = (SpotPart *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, SPOT_PARTS * sizeof *g_spot.part))) {
-        for (k = 0; k < g_spot.files; ++k) VirtualFree(g_spot.f[k].b, 0, MEM_RELEASE);
+        for (j = 0; j < 2; ++j) {
+            for (k = 0; k < g_spot.b[j].files; ++k) VirtualFree(g_spot.b[j].f[k].b, 0, MEM_RELEASE);
+            g_spot.b[j].files = 0;
+        }
         g_spot.files = 0;
     }
     if (g_spot.files) {
-        SpotParts(g_spot.model), g_spot.first = 1;
+        SpotParts(), g_spot.first = 1;
         SpotTexWork();
-        if (LogQuota(&g_spotRoomQ, 60))
-            LogV("painted spots: %s: %d file(s), %d spot mesh(es) on part %d, %d on its other parts, %d picture(s)%s; %.1f ms", g_spot.bank, g_spot.files, g_spot.own, g_spot.entry, g_spot.n - g_spot.own, g_spot.texN,
-                 g_spot.left ? " (some still to be read)" : "", SpotMs(t0.QuadPart));
+        for (j = 0; j < 2; ++j) {
+            const SpotBank *const b = &g_spot.b[j];
+            if (b->files && LogQuota(&g_spotRoomQ, 60))
+                LogV("painted spots: %s: %d file(s), %d spot mesh(es) on part %d, %d on its other parts; %d picture(s) in the room%s; %.1f ms", b->bank, b->files, b->own, b->entry, b->loose, g_spot.texN,
+                     g_spot.left ? " (some still to be read)" : "", SpotMs(t0.QuadPart));
+        }
     }
     g_spot.stamp = SpotStamp();
 }
@@ -437,41 +467,46 @@ static DWORD SpotSig(const BYTE *m)
     for (i = 0; i < 8; ++i) s = s * 31u + ((const DWORD *)m)[i];
     return s;
 }
-static const BYTE *SpotModel(void)
+static const BYTE *SpotModel(int j)
 {
-    const BYTE *const m = *(const BYTE *const volatile *)(ULONG_PTR)0xFD6C5C;
+    const BYTE *const m = *(const BYTE *const volatile *)(ULONG_PTR)kSpotModel[j];
     return m && *(const DWORD *)m == SPT_MAGIC ? m : NULL;
 }
 static void SpotRoom(void)  // a frame's end: is what we hold this room's
 {
     const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
     const int want = g_spotOn && !g_spotOff && g_cuEnabled && g_cuInitDone && g_cuLayerN > SpotLayerLow() && DEV != NULL;
-    const BYTE *m;
+    const BYTE *m[2];
+    int j, same;
     if (g_spot.have && (!want || g_spot.room != room || g_spot.dev != DEV)) SpotDrop();
     if (!want) return;
-    if (!DrkRoomStands() || !(m = SpotModel())) {  // the next room is being read, or a view without the room
+    if (!DrkRoomStands() || !(m[0] = SpotModel(0))) {  // the next room is being read, or a view without the room
         g_spot.away = 1;
         return;
     }
+    m[1] = SpotModel(1);
     if (g_spot.have && (g_spot.away || g_spotAgain) && SpotStamp() != g_spot.stamp) SpotDrop();  // read anew: other files than before
-    if (g_spot.have && g_spot.model == m && g_spot.sig == SpotSig(m)) {
+    for (same = g_spot.have, j = 0; j < 2; ++j) same = same && g_spot.b[j].model == m[j] && (!m[j] || g_spot.b[j].sig == SpotSig(m[j]));
+    if (same) {
         g_spot.away = g_spotAgain = 0;
         SpotTexWork();
         return;
     }
     {
-        const BYTE *file = NULL;
-        DWORD size = 0, id = 0;
-        char bank[sizeof g_spot.bank] = "";
-        const int is = SpotFileOf(m, &file, &size, &id, bank, sizeof bank);
-        if (g_spot.have && is && g_spot.file == file && g_spot.id == id && !g_spot.away) {  // another part of the same file
-            if (g_spot.files) SpotParts(m);
-        } else {
+        struct { const BYTE *file; DWORD size, id; char bank[sizeof g_spot.b[0].bank]; } f[2];
+        memset(f, 0, sizeof f);
+        for (j = 0; j < 2; ++j)
+            if (m[j] && !SpotFileOf(m[j], &f[j].file, &f[j].size, &f[j].id, f[j].bank, sizeof f[j].bank)) memset(&f[j], 0, sizeof f[j]);  // (no file of the game: no spots on it)
+        for (same = g_spot.have && f[0].file && !g_spot.away, j = 0; j < 2; ++j) same = same && g_spot.b[j].file == f[j].file && g_spot.b[j].id == f[j].id;
+        if (!same) {
             SpotDrop();
-            g_spot.dev = DEV, g_spot.file = file, g_spot.size = size, g_spot.id = id, g_spot.model = m, strcpy_s(g_spot.bank, sizeof g_spot.bank, bank);
-            if (is) SpotLoad();
+            g_spot.dev = DEV;
+            for (j = 0; j < 2; ++j) g_spot.b[j].file = f[j].file, g_spot.b[j].size = f[j].size, g_spot.b[j].id = f[j].id, strcpy_s(g_spot.b[j].bank, sizeof g_spot.b[j].bank, f[j].bank);
         }
-        g_spot.have = 1, g_spot.room = room, g_spot.model = m, g_spot.sig = SpotSig(m), g_spot.away = g_spotAgain = 0;
+        for (j = 0; j < 2; ++j) g_spot.b[j].model = m[j], g_spot.b[j].sig = m[j] ? SpotSig(m[j]) : 0;
+        if (same && g_spot.files) SpotParts();  // another part of the same file
+        if (!same && f[0].file) SpotLoad();
+        g_spot.have = 1, g_spot.room = room, g_spot.away = g_spotAgain = 0;
     }
     SpotHook(g_spot.files > 0);
 }
@@ -485,7 +520,7 @@ static void SpotFrameEnd(void)  // FrameEndC
         __try {
             SpotDrop();
         } __except (EXCEPTION_EXECUTE_HANDLER) {
-            g_spot.n = g_spot.own = g_spot.files = 0, g_spot.have = 0;
+            g_spot.n = g_spot.own = g_spot.files = g_spot.b[0].files = g_spot.b[1].files = 0, g_spot.have = 0;
         }
     }
 }
@@ -565,9 +600,14 @@ static void SpotOn(const BYTE *wall, int lit)
     if (dev != g_spot.dev || g_dofHfGameHeld || !*(volatile int *)0xFD6C78) return;  // (the walls' depth of dof.inc: the wall has laid it down already)
     if ((*(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF)) != g_spot.room) return;  // (another room already: the frame's end sees to it)
     if (s_frame != g_fxFrame) {  // once a picture: the room's part was changed since the last one (a cell's light)
-        const BYTE *const m = SpotModel();
+        int j, other = 0;
         s_frame = g_fxFrame;
-        if (m && m != g_spot.model && m > g_spot.file && m < g_spot.file + g_spot.size && DrkRoomStands()) SpotParts(m), g_spot.sig = SpotSig(m);
+        for (j = 0; j < 2; ++j) {
+            SpotBank *const b = &g_spot.b[j];
+            const BYTE *const m = SpotModel(j);
+            if (b->file && m && m != b->model && m > b->file && m < b->file + b->size && DrkRoomStands()) b->model = m, b->sig = SpotSig(m), other = 1;
+        }
+        if (other) SpotParts();
     }
     if (!g_spot.n) return;
     for (h = (unsigned)(ULONG_PTR)wall * 2654435761u >> 21; (i = g_spot.hash[h]) != 0 && g_spot.part[i - 1].wall != wall; h = (h + 1) & (SPOT_HASH - 1)) {}

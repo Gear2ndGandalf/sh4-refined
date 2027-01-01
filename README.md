@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.4.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v4.5.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -56,9 +56,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.4.0** shows painted spots on loose things too. New, not yet tested in game.
-- What you paint with SH4 Texture Studio on a fridge, a cupboard, a lamp or another thing that stands in a room by itself now shows in the game.
-- The paint is as bright as the thing it lies on, moves with it, and is gone while the thing is not there.
+**v4.5.0** shows paint on the building in the Forest. New, not yet tested in game.
+- The big building in two rooms of the Forest World, and its ruin on the second visit, now show the spots you paint on them with SH4 Texture Studio.
+- With Hide Gauge on, the curse ring shows itself after a live switch from Henry to Eileen.
+- With a menu language on, the name "Blood Colour" on the Gameplay page is translated too.
+- SH4 Content Manager 0.16.2: with nothing chosen yet, all your mods are shown as on, as the game loads them.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

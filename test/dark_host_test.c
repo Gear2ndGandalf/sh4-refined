@@ -201,7 +201,7 @@ static void Model(BYTE *m, int bone)  // as SgEmDraw 0x422BA0 leaves the rendere
     for (i = 0; i < 4; ++i) for (j = 0; j < 4; ++j) { float v = 0; for (l = 0; l < 4; ++l) v += w[4 * i + l] * kCam[4 * l + j]; draw[4 * i + j] = v; }
     M(0xED8400) = bone;
     if (bone) memcpy(MF(0xED8490), g_bone, 64);  // (no bone: what the last object left stays there, as in the game)
-    M(0xED882C) = (DWORD)(ULONG_PTR)(m + DsI(m + 0x14)), M(0xED8408) = (DWORD)g_lit;
+    M(0xED882C) = (DWORD)(ULONG_PTR)(m + DsI(m + 0x14)), M(0xED8408) = DsI(m + 0x1C) & 1 ? (DWORD)g_lit : 0;  // v4.5.0 SECOND: (as 0x422940)
     ((void(__cdecl *)(void))0x424820)();
     for (k = 0; k < 2; ++k) {
         const int o = DsI(m + 8 + 4 * k);

@@ -79,6 +79,16 @@ static const BYTE *__cdecl WdMsg(int id)
     if (!g_wdLive) return m;
     return WfMsg(id, id != WD_VAL_ID ? WdBytes(m) : m);  // (the row's value is a pack's name, never a menu word)  // v3.95.0 FIT: + WfMsg
 }
+// v4.5.0: the row Blood Colour keeps the game's own label (bank 0, message 0x2C), so a translation never reached it: with one on, its word
+// stands there; English, or no word for it: the game's text in the game's language. Every other message of the game: Playable Eileen's, if she has one
+static const BYTE *__cdecl WdGameMsg(int bank, int id)
+{
+    if (!bank && id == 0x2C && g_wdLive) {
+        const BYTE *const own = OlText(MSG_V53 + OLT_BLOOD_L), *const w = WdBytes(own);
+        if (w != own) return WfMsg(id, w);  // (cut to its row like the others)
+    }
+    return PeMsgText(bank, id);
+}
 static int WdOn(void) { return g_wdLive != NULL; }  // v3.95.0 FIT
 static int WdPooled(const BYTE *msg) { const WdTable *t = g_wdLive; return t && (const char *)msg >= t->pool && (const char *)msg < t->pool + WD_FULL; }  // v3.95.0 MERGE: not the made texts behind WD_FULL: their places are used again (WfPmFit keeps a cut by pointer)
 static const BYTE *WdValText(void) { return g_wdVal; }  // MsgText
