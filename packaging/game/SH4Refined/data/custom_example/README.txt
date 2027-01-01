@@ -3,9 +3,9 @@ SH4 Refined - adding your own content (v3.68.0 and later)
 
 Your own pictures and fonts go in the folder SH4Refined\custom\ in the game folder (the folder with
 SILENT HILL 4.exe). The installer makes it, empty. SH4 Refined only READS it: it never writes, moves or deletes
-anything there (the dump, step 2, goes to SH4Refined\custom_dump\). Updates never touch it, and an uninstall asks
-first (the default answer is No). In the game, Options > Gameplay > Your Content (Off / On) switches all of it off and
-on at once.
+anything there (the dump, step 2, goes to SH4Refined\logs\custom_dump\). Updates never touch it, and an uninstall asks
+first (the default answer is No). In the game, Options > Gameplay > Custom Content > Packs chooses the mod in use; Off = none.
+Several mods at once: make the list in SH4 Content Manager (the first one wins).
 
 What you put there always wins over SH4 Refined's own files, and those win over the game's. If one of your files
 cannot be used, SH4 Refined says why in its log and uses the next one down (a pack below, then its own file, then
@@ -22,20 +22,23 @@ SH4Refined\custom\
     widescreen\        your own full-screen pictures (memos, letters, the title, Options and save screens, Game Over,
                        the map...): <key>.dds files, see below
     textures\          any game texture, replaced at the game's own (4:3) shape: <key>.dds files
+    spots\             paint on single places of the rooms, made with SH4 Texture Studio (section 10)
     fonts\             menu font sheets: <name>.sh4font (choose them with [Textures] MenuFont=<name>)
     load_order.txt     optional: which pack wins (see load_order_example.txt next to this file)
-    My Memo Pack\      a PACK: any other folder, with the same widescreen\ / textures\ / fonts\ folders inside
+    My Memo Pack\      a PACK: any other folder, with the same folders inside
         pack.txt       optional: name=, author=, version=, url=, description= (shown in the log)
         widescreen\5b12cc95feadefc9.dds
         text\refined.txt   optional: SH4 Refined's menu words in your language (section 8)
         places\my rooms.patch.txt   optional: enemies and things of the rooms at other places (section 9)
+        spots\rl00a.spot            optional: paint on single places of a room (section 10)
     _Old Tests\        a folder whose name starts with "_" is OFF (rename it to switch a pack on or off)
 
-Order, for each picture on its own (never a whole pack at once):
+Order, for each picture on its own (never a whole pack at once), as long as no mod was ever chosen in the row Packs or in
+SH4 Content Manager (after that only the chosen mods load, in their order; loose files then do not):
     1. your loose files (custom\widescreen\, custom\textures\, custom\fonts\)
     2. the packs named in load_order.txt, top line first ("-Name" turns a pack off)
     3. the other packs, A..Z
-    4. SH4 Refined's own files (SH4Refined\widescreen\, the [Textures] Folder, SH4Refined\fonts\)
+    4. SH4 Refined's own files (SH4Refined\data\widescreen\, the [Textures] Folder, SH4Refined\data\fonts\)
     5. the game
 Two packs with the same picture: the higher one is used and the log names both.
 
@@ -52,7 +55,7 @@ A file that is not .dds, or whose name is neither a key nor a stock name, is lis
 How to find a picture's key:
     - the table of the stock names and keys in SH4 Refined's README (on the project's GitHub page, section "Adding
       your own content"; the README is not in the game folder);
-    - the log (SH4Refined\SH4Refined.log) when the picture is shown in a wide shape:
+    - the log (SH4Refined\logs\SH4Refined.log) when the picture is shown in a wide shape:
           wide art: 5b12cc95feadefc9 (shiromemo) ready ...
           menus wide: ... no Wide Art (1695c4b0e19b55e9 is not in the pack ...)
     - the dump (step 4 below) writes the key and the name into every file name;
@@ -93,7 +96,7 @@ A picture in textures\ (any size, DXT1 / DXT3 / DXT5 or 32-bit, mipmaps allowed)
 own 4:3 shape. For a picture that has SH4 Refined Wide Art, the stock wide sides are drawn under your replaced
 picture in wide shapes ([Custom] StockSidesUnder=0 gives black sides instead). On the title, Options and Load Game
 backdrops a replaced picture gets black sides in this version.
-If custom\ held no texture and no Wide Art file when the game started (or Your Content was Off then), a file in
+If custom\ held no texture and no Wide Art file when the game started (or [Custom] Enabled was 0 then), a file in
 custom\textures\ shows after one restart (the log says so).
 
 
@@ -102,11 +105,11 @@ custom\textures\ shows after one restart (the log says so).
 (1) Find the key. The white memo is "shiromemo", key 5b12cc95feadefc9 (README table).
 
 (2) Get a picture to paint on. Either
-    - copy SH4Refined\widescreen\5b12cc95feadefc9.dds (SH4 Refined's own wide picture, 1366 x 512), or
+    - copy SH4Refined\data\widescreen\5b12cc95feadefc9.dds (SH4 Refined's own wide picture, 1366 x 512), or
     - use the dump: close the game, open SH4Refined\SH4Refined.ini in Notepad and add
           [Custom]
           Dump=1
-      start the game and open the memo. SH4Refined\custom_dump\ now holds:
+      start the game and open the memo. SH4Refined\logs\custom_dump\ now holds:
           5b12cc95feadefc9 shiromemo original.dds   the 4:3 picture (512 x 512)
           5b12cc95feadefc9 shiromemo template.dds   1366 x 512: transparent sides, the picture in the middle
           5b12cc95feadefc9 shiromemo wide.dds       a copy of SH4 Refined's own wide picture
@@ -115,7 +118,7 @@ custom\textures\ shows after one restart (the log says so).
       Every full-screen picture you open is dumped once per start, at most 256 a start (the title, Options and Load Game
       backdrops only in a wide shape with Menu Sides = Wide Art). A file that is already there is never overwritten:
       delete the old dump files before you dump again. Set Dump=0 again when you are done. Nothing is ever written in
-      custom\. (The dump needs Your Content On.)
+      custom\. (The dump needs [Custom] Enabled=1.)
 
 (3) Paint. Keep the size (1366 x 512).
     - sides only: paint left and right, keep the middle as it is (LOCKED), or clear the middle to full transparency
@@ -130,7 +133,7 @@ custom\textures\ shows after one restart (the log says so).
     The name may also be "shiromemo.dds" or "5b12cc95feadefc9 my memo.dds".
 
 (5) Start the game and open the memo. (If the game is already running: open Options and leave them, which reads
-    SH4Refined\custom\ again, then close the memo and open it again.) Then check SH4Refined\SH4Refined.log for the
+    SH4Refined\custom\ again, then close the memo and open it again.) Then check SH4Refined\logs\SH4Refined.log for the
     lines starting with "custom:":
         custom: SH4Refined\custom\: 1 pack(s) (...) + your own files: 1 Wide Art key(s) ...
             (at every start and after every re-read)
@@ -138,7 +141,7 @@ custom\textures\ shows after one restart (the log says so).
         custom: Wide Art SH4Refined\custom\widescreen\... (5b12cc95feadefc9) not used: <why>: the next layer is used
         custom: Wide Art shiromemo (5b12cc95feadefc9): "your own files" used; also in "HD Memos" (...)
     An own centre shows at 4:3 the next time the picture is loaded (open the memo again). If custom\ held no Wide Art
-    or texture file when the game started, or Your Content was Off then, SH4 Refined cannot yet replace the game's own
+    or texture file when the game started, or [Custom] Enabled was 0 then, SH4 Refined cannot yet replace the game's own
     picture: a memo at 4:3, and everything in custom\textures\, show after one restart (the log says so). Your sides
     at wide shapes show at once. If you saved the file before starting the game, no restart is needed.
 
@@ -148,14 +151,14 @@ custom\textures\ shows after one restart (the log says so).
 Put <name>.sh4font in custom\fonts\ (or a pack's fonts\) and set [Textures] MenuFont=<name> in
 SH4Refined\SH4Refined.ini; the Menu Font row (Options > Interface) then shows "Custom". A sheet is made from any OFL
 font with the tool tools\font\sh4font_make.py in the SH4 Refined download. A sheet in custom\ wins over
-SH4Refined\fonts\ and fonts\ of the same name; a bad one is skipped (logged) and the next one is used. Keep the font's OFL licence text next to the sheet when you share it.
+SH4Refined\data\fonts\ of the same name; a bad one is skipped (logged) and the next one is used.
+Keep the font's OFL licence text next to the sheet when you share it.
 
 
-6. SWITCHES (SH4Refined\SH4Refined.ini, section [Custom]; only Enabled has an Options row)
--------------------------------------------------------------------------------------------
-    Enabled=1           0 = no file of custom\ is read (for troubleshooting). Also the row Gameplay > Your Content
-                        (Off / On): it switches at once. With 0 the dump does not run either.
-    Dump=0              1 = write each full-screen picture you open into SH4Refined\custom_dump\ (step 2; needs Enabled=1).
+6. SWITCHES (SH4Refined\SH4Refined.ini, section [Custom])
+---------------------------------------------------------
+    Enabled=1           0 = no file of custom\ is read (for troubleshooting). With 0 the dump does not run either.
+    Dump=0              1 = write each full-screen picture you open into SH4Refined\logs\custom_dump\ (step 2; needs Enabled=1).
     MaxMB=256           the custom textures alive at once, in MB (16 .. 1024); past it the stock picture is used.
     StockSidesUnder=1   0 = black sides beside a picture you replaced through textures\.
     Folder=             another folder instead of SH4Refined\custom (a path from the game folder, or a full path).
@@ -232,25 +235,45 @@ length. If a number is not what you expect, check those lines of your file. A ch
 line too. A file over 512 KB is not read.
 
 
-9. PLACE LISTS: MOVING THINGS IN THE ROOMS (v3.105.0 and later)
----------------------------------------------------------------
-A pack can move the enemies, items and other things of the rooms, and turn them. The lists are made by SH4 Unreal's
-room editor (its file patch.txt); do not write or change them by hand.
+9. PLACE LISTS: CHANGING WHAT IS IN THE ROOMS (v3.105.0 and later)
+------------------------------------------------------------------
+A pack can move and turn the enemies, items and other things of the rooms. Since v3.110.0 it can also take an enemy out,
+change what a pickup holds, change the health, speed and damage of a kind of enemy, and lock or open doors. The lists are
+made by the editor in the game (floating menu, page Travel, Editor, then "Save as a pack") or by SH4 Unreal's room
+editor; do not write or change them by hand.
 
 WHERE THE FILE GOES
     SH4Refined\custom\<your pack>\places\<any name>.patch.txt
-Up to 8 files a pack. Loose files (without a pack) are not read.
+Loose files (without a pack) are not read. New enemies and pickups stand in a file of their own, places\new.things.txt.
 
 HOW TO USE IT
 Choose the pack in Options > Gameplay > Custom Content > Packs, leave the Options, and enter the room again. With the
 pack off, or another one chosen, the game's own places are back the next time you enter the room. The game's own
 file is never changed.
 
-WHAT IT MAY DO
-Only places and turns. A list that would change anything else, that was made for another SILENT HILL 4.exe, or that is
-cut or edited is refused as a whole; the log says why (lines that start with "places:").
-
 GOOD TO KNOW
+    - A list that would change anything else, that was made for another SILENT HILL 4.exe, or that is cut or edited is
+      refused as a whole; the log says why (lines that start with "places:").
     - An enemy you killed stays dead. One you met and left alive may stand where you left it.
     - The Randomizer may still put another enemy at the new place.
     - Key items can be moved too. Try your list from the start of the room: an item out of reach can stop a game.
+
+
+10. PAINTED SPOTS: PAINT ON ONE PLACE OF A WALL (v4.1.0 and later)
+------------------------------------------------------------------
+The game uses one picture on many walls, so a repainted one (textures\) shows at all of them. A painted spot shows at
+one place only: a stain, a poster, a mark. SH4 Texture Studio makes the files; do not write or change them by hand.
+
+WHERE THE FILES GO
+    SH4Refined\custom\<your pack>\spots\rl00a.spot               one file for a room (here the room file rl00a.bin)
+    SH4Refined\custom\<your pack>\spots\<key>.dds                one picture for each spot, in the same folder
+To share a pack with spots, keep the whole folder spots\ together. The .spot file holds nothing of the game's own data;
+a picture holds the piece of wall that was painted on, as every repainted texture does.
+
+GOOD TO KNOW
+    - Enter the room again to see a new spot. With Live preview in SH4 Texture Studio a repainted one shows at once.
+    - The spots of all mods that are on are shown; where two lie on the same place, the upper mod's is on top.
+    - At most 64 spots a room, pictures up to 2048 x 2048. They count in [Custom] MaxMB.
+    - A file made for another version of the room, or a damaged one, is left out as a whole; the log says why (lines that
+      start with "painted spots:").
+    - [Textures] PaintedSpots=0 in SH4Refined\SH4Refined.ini takes all painted spots away, for finding faults.

@@ -4,6 +4,17 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.1.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **Painted spots.** A content pack can now hold single painted spots: a bloodstain, a poster or a mark on one place of a wall or floor, instead of on every place that uses the same picture. SH4 Texture Studio puts them into the game from its version 1.27.0 on (the 1.26.0 in this package cannot do it yet). Switch the pack on in **Your Content** or in SH4 Content Manager and enter the room again.
+- **They look like a part of the wall:** lit like it, under Darkness, fog and mist, seen right through Thermal Vision, Spirit Vision, Night Vision and Night Mono, and gone with the wall under See Through Walls.
+- **Live preview:** a spot that you paint over in SH4 Texture Studio (from 1.27.0 on) changes in the running game at once.
+- **Several packs:** the spots of all packs that are on are shown; where two lie on the same place, the upper pack's is on top.
+- **Limits:** 64 spots a room, pictures up to 2048 x 2048. Two rooms of the Forest World have a second room model; spots on that one are not shown.
+- **To switch all of them off:** `PaintedSpots=0` under `[Textures]` in `SH4Refined.ini`; it works while the game runs, too.
+- **For makers of packs:** the guide in `SH4Refined\data\custom_example` explains painted spots, and its chapter about place lists is up to date again. `spots` is a folder of its own now, so no pack can have that name.
+- Mended: the frames-per-second readout no longer keeps clear of a health sign of Eileen's that is not there any more.
+
 ## v4.0.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **Playable Eileen is part of SH4 Refined.** One download, one installer. A new installation puts both in, and you start as Henry: to play as Eileen, change `Henry` to `Eileen` in the title menu, or in Options > Gameplay > Player. Take the tick away in the installer to go without her.

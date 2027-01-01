@@ -852,6 +852,7 @@ static void Own(void)  // the game's own picture of this camera (as dof.inc's re
 static float (*g_new)[3];
 static int Eq(const float *a, const float *b) { return a[0] == b[0] && a[1] == b[1] && a[2] == b[2]; }
 #ifndef STW_BASE
+static int spotFaces, spotGone, spotOff, spotLow;  // v4.1.0 SPOTS
 static int LevelOf(int i, int k)  // how far face k of part i is gone, from the groups alone
 {
     float lo[3], hi[3];
@@ -1309,12 +1310,23 @@ int main(int argc, char **argv)
             for (i = 0; i < 40; ++i) {
                 if (i == 14) { const float in[3] = { 30, -330, k == 4 || k == 2 ? -100.0f : -150.0f }; Look2(in, kA[k]); }  // back: they come again
                 g_clock += 6000, Frame(), memcpy(g_new, g_col, PIX * 12), most = max(most, Groups());
+                {   // v4.1.0 SPOTS: a spot on this face is left out exactly while its group is not whole (LevelOf: what the picture shows)
+                    int q, f;
+                    --g_fxFrame;  // (asked while the picture is being drawn)
+                    for (q = 0; q < g_partCount; ++q) if (StwPartOf(PartAt(q))) for (f = 0; 2 * f + 1 < StwPartOf(PartAt(q))->nt; ++f) {
+                        const int two[2] = { 2 * f, 2 * f + 1 }, gone = StwTrisGone(PartAt(q), two, 2), lv = LevelOf(q, f);
+                        ++spotFaces, spotGone += gone, spotOff += lv && !gone, spotLow += !lv && gone;  // (LevelOf gives its run's level, up to a step of 16 lower)
+                    }
+                    ++g_fxFrame;
+                }
                 { const int h = RefPaint(); int j; T(!look || !h, "Spirit Vision: there or gone, no dots (%d)", h); if (!look) half += h; for (j = 0; j < W * H; ++j) off += !Eq(g_col[j], g_new[j]); }
             }
         }
         g_look = 0;
         T(most > 0 && half > 5 && !off, "(g) scene %d: %d pixels in 80 pictures are not the groups' (%d faces half way, at most %d groups)", k, off, half, most);
     }
+    printf("  spots: %d of %d faces with a group that goes, %d of them on the first step\n", spotGone, spotFaces, spotLow);
+    T(spotFaces > 1000 && spotGone > 50 && spotGone < spotFaces && !spotOff && spotLow < spotGone / 10, "StwTrisGone: %d of %d faces, %d wrong, %d on the first step", spotGone, spotFaces, spotOff, spotLow);
     // ---- as far after the same time at 30, 60 and 180 pictures a second; it stands still while nothing moves; it comes back, after a while
     {
         static const int fps[3] = { 30, 60, 180 };
@@ -1481,6 +1493,12 @@ int main(int argc, char **argv)
     Jmp(0x42490E, (void *)0x5000000), *(BYTE *)0x42490E = 0xE8, g_camPe = (HMODULE)0x4F00000, g_camPeLo = 0x4F00000, g_camPeHi = 0x5100000, g_pokes = 0, StwTick();
     T(g_stwRefused && !g_pokes && strstr(g_last, "Playable Eileen's hook"), "Playable Eileen's hook is named, and stays");
     Put(0x42490E, kCall0, 5), g_stwRefused = 0;
+    // v4.1.0 SPOTS: spots.inc's stub at the call is known, and only that
+    StwSet(STW_OFF, "test"), StwTick(), Jmp(0x42490E, (void *)0x5000000), *(BYTE *)0x42490E = 0xE8, g_stwOuter[0] = (void *)0x5000000, g_anoms = 0, StwSet(STW_WIDE, "test"), StwTick();
+    T(g_stwIn && !g_stwRefused && !g_anoms, "our spots' call is no stranger");
+    g_tick += 6000, StwTick(), T(g_stwIn && !g_stwRefused, "... nor at the check while we are in");
+    StwSet(STW_OFF, "test"), StwTick(), g_stwOuter[0] = (void *)0x5000010, StwSet(STW_WIDE, "test"), StwTick(), T(g_stwRefused && !g_stwIn, "another call than the one we wrote: off");
+    g_stwOuter[0] = NULL, Put(0x42490E, kCall0, 5), g_stwRefused = 0;
     // ... at the draws themselves, too; and one that is written over while ours is in
     ((BYTE *)0x4247E6)[1] = 0x90, g_pokes = g_anoms = 0, g_all[0] = 0, StwTick(), StwTick();
     T(g_stwRefused && !g_stwIn && !g_pokes && g_anoms == 1 && StwSiteStock(0) && strstr(g_all, "004247E6"), "other bytes at the draw: off, one line (%d writes, %d lines)", g_pokes, g_anoms);

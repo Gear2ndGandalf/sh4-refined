@@ -296,7 +296,7 @@ int main(void)
         char ses[4096];
         HsSession s = g_hs;
         s.state = s.pokeDir = s.menuFont = s.menuFontFile = "";
-        CHECK(HsFormatSession(ses, sizeof ses, &s) && !strstr(ses, "[Cheats]") && strstr(ses, "preview,cheats\r\n") && strstr(ses, "\r\nignored=1\r\n") && strstr(ses, "\r\npacks=1\r\n"),
+        CHECK(HsFormatSession(ses, sizeof ses, &s) && !strstr(ses, "[Cheats]") && strstr(ses, "preview,cheats,spots\r\n") && strstr(ses, "\r\nignored=1\r\n") && strstr(ses, "\r\npacks=1\r\n"),
               "case 5: the session file\n%s", ses);
     }
 

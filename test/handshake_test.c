@@ -28,7 +28,7 @@ int main(void)
     s.state = HsStateName(1, 0, 0);
     s.log = "C:\\Games\\SILENT HILL 4\\SH4Refined\\SH4Refined.log";
     s.customDir = "C:\\Games\\SILENT HILL 4\\SH4Refined\\custom";
-    s.kinds = "widescreen,textures,fonts,presets,preview,cheats";
+    s.kinds = "widescreen,textures,fonts,presets,preview,cheats,spots";
     s.pid = 4242; s.started = 1764000000; s.heartbeat = 1764000100; s.scanTime = 1764000050;
     s.contentEnabled = 1; s.layers = 3; s.packs = 2; s.wideKeys = 4; s.texKeys = 7; s.fonts = 1; s.ignored = 2; s.refused = 1;
     s.conflicts = 1; s.scan = 3; s.maxPacks = 31;
@@ -44,7 +44,7 @@ int main(void)
     CHECK(HasLine(buf, "[Content]") && !strstr(buf, "[Cheats]") /* v3.115.0 X1 */ && HasLine(buf, "[Live]"));
     CHECK(HasLine(buf, "wide_art_keys=4") && HasLine(buf, "texture_keys=7") && HasLine(buf, "scan=3") && HasLine(buf, "max_packs=31"));
     CHECK(HasLine(buf, "menu_font=EBGaramond") && HasLine(buf, "menu_font_file=C:\\Games\\SILENT HILL 4\\SH4Refined\\fonts\\EBGaramond.sh4font"));  // v3.70 MERGE
-    CHECK(HasLine(buf, "kinds=widescreen,textures,fonts,presets,preview,cheats"));
+    CHECK(HasLine(buf, "kinds=widescreen,textures,fonts,presets,preview,cheats,spots"));
     CHECK(HasLine(buf, "mods=My Edit 1|Blue Memos") && HasLine(buf, "packs=2") && strstr(buf, "mods=") < strstr(buf, "[Live]"));  // v3.117.0 PACKS
     CHECK(HasLine(buf, "receiver=off") && HasLine(buf, "poke=1"));
     CHECK(strstr(buf, "[Content]") < strstr(buf, "[Live]"));

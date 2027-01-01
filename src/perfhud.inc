@@ -260,7 +260,7 @@ static void PerfPlaceCheck(int W, int H)
         const HMODULE ds = GetModuleHandleA("dsound.dll");
         WIN32_FILE_ATTRIBUTE_DATA a;
         g_perfPlTick = now;
-        g_perfPlPe = ds && HasExport(ds, "SH4PE_Patches");
+        g_perfPlPe = ds && HasExport(ds, "SH4PE_Patches") && PrwOwnPlus();  // v4.1.0: her v1.58.0 draws no plus (as hud.inc asks): the game's own gauge then
         memset(&g_perfPlIni, 0, sizeof g_perfPlIni);
         if (g_perfPlPe && GetFileAttributesExA(g_peIni, GetFileExInfoStandard, &a)) g_perfPlIni = a.ftLastWriteTime;
     }

@@ -104,6 +104,7 @@ static void HsScanDone(void);
 static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why);  // v3.70 MERGE (P2 follow-up 1)
 static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail);  // v3.70 MERGE: handshake.inc
 static void PlcReload(const char *why);  // v3.105.0 PLACES: places.inc (the packs' place lists: read again with the layers)
+static void SpotRescan(void);  // v4.1.0 SPOTS: spots.inc
 static void FnCustomChanged(void);  // v3.68 C YC368: font.inc (the sheet in use chosen again after Your Content switched)
 
 static const char *CuLayerLabel(int layer)  // "your own files" or the pack's name (for the log)
@@ -1062,6 +1063,7 @@ static void CuRescanNow(void)
         PsPackSync("the start");
     }
     PkRebindShown();  // the bound pack rows' value / grey / line by key (packrows.inc)
+    SpotRescan();  // v4.1.0 SPOTS: the packs' painted spots (spots.inc)
     WdRescan();  // v3.95.0 LOAD: the words' pack may be gone, new or changed (words.inc)
 #endif
     if (wasOn != g_cuEnabled) FnCustomChanged();  // v3.68 C YC368: the font sheet in use from the right place

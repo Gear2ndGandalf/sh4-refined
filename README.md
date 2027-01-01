@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.0.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v4.1.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -54,11 +54,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.0.0** makes Playable Eileen a part of SH4 Refined. New, not yet tested in game.
-- One download, one installer. A new installation puts both in and starts as Henry; change `Henry` to `Eileen` in the title menu.
-- An update takes her along when you have her, and leaves her out when you do not.
-- "Remove everything" takes both out and puts the game's own files back.
-- Playable Eileen 1.66.0, SH4 Content Manager 0.15.0 and SH4 Texture Studio 1.26.0 are in the package.
+**v4.1.0** shows painted spots. New, not yet tested in game.
+- A content pack can hold paint on one single place of a wall: a stain, a poster, a mark. SH4 Texture Studio puts it there from its version 1.27.0 on (the 1.26.0 in this package cannot yet).
+- A spot is lit like its wall, in Darkness and fog too, and goes away with it under See Through Walls.
+- With Live preview in SH4 Texture Studio (from 1.27.0 on), a repainted spot changes in the running game at once.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

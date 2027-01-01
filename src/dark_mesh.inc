@@ -28,6 +28,7 @@ static struct {
     DWORD room, sig, collSig[4];
     DrmSpace *w;
     float ext[4];
+    int spots;                         // v4.1.0 SPOTS: how many of them were taken
     int k, li, left, at;               // the part at work: model, list, how many are left in it; how far its buffers are filled (-1: it is being cut)
     const BYTE *p;
     int n, was, is, pictures, drawn;   // parts; vertices of the room before and after; the building's pictures; parts drawn in this picture
@@ -36,6 +37,7 @@ static struct {
     DrmPart part[DRM_PARTS];
     short hash[DRM_HASH];              // place + 1 in part[]
 } g_drm;
+static const BYTE *(*g_drmSpot)(int i);  // v4.1.0 SPOTS: spots.inc: the i-th painted spot, a part in the game's own form on a wall of the room (NULL: no more)
 static int g_drmOff;                   // a fault or a refusal: the game's mesh for this session
 static volatile LONG g_drmQ, g_drmRoomQ;
 typedef HRESULT(STDMETHODCALLTYPE *DrmMake_t)(void *, UINT, DWORD, DWORD, DWORD, void **);
@@ -70,6 +72,7 @@ static void DrmDrop(void)  // everything back: the room is over, a device reset,
     if (w) VirtualFree(w, 0, MEM_RELEASE);
     memset(&g_drm, 0, sizeof g_drm);
 }
+static void DrmSpotsNew(void) { if (g_drm.state != DRM_NONE) g_drm.stale = 1, g_drm.use = 0; }  // v4.1.0 SPOTS: other spots than before: all is made anew
 static void DrmStop(const char *why)
 {
     if (g_drmOff) return;
@@ -103,7 +106,7 @@ static int DrmNext(void)  // the next part of the room's lists into g_drm.p; 0: 
             g_drm.left = 0, g_drm.p = NULL;
         }
         if (++g_drm.li > 1) g_drm.li = 0, ++g_drm.k;
-        if (g_drm.k > 1) return 0;
+        if (g_drm.k > 1) return g_drmSpot && (g_drm.p = g_drmSpot(g_drm.spots)) != NULL ? g_drm.left = 1, ++g_drm.spots : 0;  // v4.1.0 SPOTS: cut as their walls are
         {
             const BYTE *const m = g_drm.model[g_drm.k];
             const int o = m ? *(const int *)(m + 8 + 4 * g_drm.li) : 0;

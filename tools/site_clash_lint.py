@@ -29,6 +29,8 @@ ALLOW = {
                                              {'FrgEffWrite': r'if \(g_rateHooks\) RateWrite\(0x40316F'}),
     (0x405760, 0x405768, 'SaveBanksInstall'): ('only called, not patched: our own hook there is accepted before the stock check',
                                                {'SaveBanksInstall': EMOUR}),
+    (0x42490E, 0x424919, 'SpotHook'): ('v4.1.0: See Through Walls only looks here and takes the painted spots\' two stubs, which call the game\'s drawer first',
+                                       {'StwOuterStock': r'g_stwOuter\[k\] && p\[0\] == 0xE8', 'SpotHook': r'g_stwOuter\[0\] = SpotTo\(0\), g_stwOuter\[1\] = SpotTo\(1\);.*PokeBranch'}),
     (0x4EFBD3, 0x4EFBE5, 'FogGridInstall'): ('v3.86: FogGridInstall accepts the call to hkThGrid (ThGridInstall runs first, at Init)',
                                              {'FogGridInstall': r'FogCallIs\(\w+, [^;]*hkThGrid\)'}),
     (0x4EFC56, 0x4EFC5A, 'WsInstall'): ('WsInstall takes the game\'s call or the call to CinemaBars (ApplyMenus43 runs first)',

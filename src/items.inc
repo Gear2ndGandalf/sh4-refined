@@ -276,6 +276,7 @@ static void SpReadIni(void)
 }
 static void DrkReadIni(int atInit);  // v3.91 DARK (dark.inc)
 static void LanReadIni(int atInit);  // v3.91 LANT (lantern.inc)
+static void SpotReadIni(int atInit);  // v4.1.0 SPOTS (spots.inc)
 static void SpIniPoll(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -291,6 +292,7 @@ static void SpIniPoll(void)
     if (CompareFileTime(&a.ftLastWriteTime, &g_spIniTime) == 0) return;
     g_spIniTime = a.ftLastWriteTime;
     DrkReadIni(0);  // v3.91 DARK
+    SpotReadIni(0);  // v4.1.0 SPOTS
     LanReadIni(0);  // v3.91 LANT
     {   // v3.5.1 (review OPT-SHINE-INI-001): our own writes read back the value already set; a different value is an
         // edit made outside the game, which becomes the Options snapshot too, so "No" at the exit never undoes it

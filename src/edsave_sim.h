@@ -122,7 +122,7 @@ static int EdsSame(const char *a, const char *b, unsigned n)  // the first n byt
 static int EdsReserved(const char *s)  // a name Windows or SH4 Refined keeps for itself
 {
     static const char *const dev[] = { "con", "prn", "aux", "nul", "conin$", "conout$", "clock$" };
-    static const char *const own[] = { "widescreen", "textures", "fonts", "presets", "preview", "cheats", "off" };  // (custom_sim.h kCuKindDir)
+    static const char *const own[] = { "widescreen", "textures", "fonts", "presets", "preview", "cheats", "spots", "off" };  // (custom_sim.h kCuKindDir)
     unsigned n = 0, i;
     while (s[n] && s[n] != '.') ++n;
     while (n && s[n - 1] == ' ') --n;

@@ -116,7 +116,12 @@ static int StwSiteOurs(int k)
     return p[0] == 0xE8 && *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)to - (kStwSite[k].va + 5) && p[5] == 0x90;
 }
 static int StwSiteStock(int k) { return !memcmp((const void *)(ULONG_PTR)kStwSite[k].va, kStwSite[k].b, 6); }
-static int StwOuterStock(int k) { return !memcmp((const void *)(ULONG_PTR)kStwOuter[k].va, kStwOuter[k].b, 5); }
+static const void *g_stwOuter[2];  // v4.1.0 SPOTS: spots.inc's two stubs while they stand there (they call the game's drawer first)
+static int StwOuterStock(int k)  // the game's call, or ours
+{
+    const BYTE *const p = (const BYTE *)(ULONG_PTR)kStwOuter[k].va;
+    return !memcmp(p, kStwOuter[k].b, 5) || (g_stwOuter[k] && p[0] == 0xE8 && *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)g_stwOuter[k] - (kStwOuter[k].va + 5));
+}
 static void StwWorldDrop(void);
 // The calls in or out, by the settings now (every tick, and at once when the row changes). Off = the game's own bytes.
 static void StwApply(void)
@@ -387,6 +392,19 @@ static int StwPartLevel(const BYTE *part)  // the part at hand -> g_stwPart; how
         for (k = 0; k < q->runs && !g_stwPart.level; ++k) g_stwPart.level = StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, q->run[k].group));
     } else g_stwPart.level = StwEff(StwThingLevel(part, g_stwPart.lo, g_stwPart.hi, &g_stwPart.big)), g_stwPart.big = StwEff(g_stwPart.big);
     return g_stwPart.level;
+}
+// v4.1.0 SPOTS: a group that one of these triangles belongs to is gone or on its way (ord: their numbers among the triangles of the room part's strip)
+static int StwTrisGone(const BYTE *part, const int *ord, int n)
+{
+    const StwPart *q;
+    int i, was = -1;
+    if (!g_stwIn || g_stwFault || !g_stwF.act || g_stwF.frame != g_fxFrame || !(q = StwPartOf(part)) || !q->runs) return 0;
+    for (i = 0; i < n; ++i) {
+        const int g = ord[i] < q->nt ? g_stwWorld.of[q->first + ord[i]] : was;
+        if (g != was && StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, g))) return 1;
+        was = g;
+    }
+    return 0;
 }
 static int StwWants2(const BYTE *part)
 {

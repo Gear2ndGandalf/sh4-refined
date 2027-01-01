@@ -362,7 +362,7 @@ static void TestNames(void)
         { "CON", "My CON" }, { "con", "My con" }, { "Con.txt", "My Con.txt" }, { "PRN", "My PRN" }, { "aux ", "My aux" }, { "NUL.a.b", "My NUL.a.b" },
         { "COM1", "My COM1" }, { "lpt9", "My lpt9" }, { "COM\xC2\xB9", "My COM\xC2\xB9" }, { "CONIN$", "My CONIN$" }, { "clock$", "My clock$" },
         { "textures", "My textures" }, { "Widescreen", "My Widescreen" }, { "fonts", "My fonts" }, { "presets", "My presets" },
-        { "preview", "My preview" }, { "cheats", "My cheats" }, { "Off", "My Off" },
+        { "preview", "My preview" }, { "cheats", "My cheats" }, { "Spots", "My Spots" }, { "Off", "My Off" },
         { "a.", "a" }, { "a . . ", "a" }, { "..", "" }, { ".", "" }, { "   ", "" }, { "", "" }, { "-x", "x" }, { "- -x", "x" }, { "_x", "x" },
         { ".hidden", "hidden" }, { "#x", "x" }, { ";x", "x" }, { "..\\..\\x", "x" }, { "a/b", "a_b" }, { "a\\b", "a_b" }, { "a:b", "a_b" },
         { "a*?\"<>|b", "a______b" }, { "a=b[1]", "a_b_1_" }, { "a\tb\nc", "a b c" }, { "'q'", "q" }, { "a\xFF" "b", "a b" },

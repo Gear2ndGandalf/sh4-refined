@@ -26,6 +26,8 @@
 #include "poke_sim.h"
 
 static int EnmRoomHookIn(void);  // enemies.inc: the room load hook 0x4F0AF8 is in (it calls TpkRoomLoad)
+static int SpotOffered(void);     // v4.1.0 SPOTS: spots.inc: painted spots are read and drawn
+static int SpotPoke(TpKey key, const TpDds *t, char *why, size_t whyN);  // v4.1.0 SPOTS: the picture of a painted spot: no texture of the game's, so not in the key table
 
 static int g_tpkSwap;                         // [Textures] PokeSwap (hidden): read and logged; the swap is not built (resize=0)
 static unsigned g_tpkMaxMB = TPK_MAXMB_DEF;    // [Textures] PokeMaxMB (hidden)
@@ -336,6 +338,7 @@ typedef struct {
     int nInst, inst, instOn, over;
     struct { void *tex; DWORD madeSeq; } list[TPK_INST_MAX];
     int live, copied;
+    int spots;                    // v4.1.0 SPOTS: painted spots of this room with this picture (SpotPoke has made them anew)
     const BYTE *src;              // poke: the overlay's bytes (stable: only a later key of this key's could free them)
     TpDds srcT;
     int haveFile;                 // revert: the job's installed file (q->fbuf), else each record's stock data
@@ -462,11 +465,19 @@ static int TpkFlBegin(int *res)
             *res = TPK_R_PEND_SIZE;
             return 1;
         }
+        if ((f->spots = SpotPoke(q->key, &f->srcT, q->why, sizeof q->why)) < 0) {  // v4.1.0 SPOTS
+            *res = TPK_R_PEND_SIZE;
+            return 1;
+        }
         TpkFlList();
         return 0;
     }
     if (!TpkOvDrop(q->key)) {  // nothing to do
         *res = TPK_R_APPLIED;
+        return 1;
+    }
+    if (SpotPoke(q->key, NULL, q->why, sizeof q->why) < 0) {  // v4.1.0 SPOTS: a spot's picture comes from its file again
+        *res = TPK_R_PEND_SIZE;
         return 1;
     }
     TpkFlList();
@@ -636,7 +647,7 @@ static int TpkFlResult(void)
         sprintf_s(f->k->why, sizeof f->k->why, "live in more than %d banks: the rest show it at the next load", TPK_INST_MAX);
         return TPK_R_PEND_SIZE;
     }
-    if (f->job->action == TPK_ACT_POKE) return TpkKeyResult(f->live, f->copied);
+    if (f->job->action == TPK_ACT_POKE) return TpkKeyResult(f->live + f->spots, f->copied + f->spots);  // v4.1.0 SPOTS: + spots
     return f->copied == f->live ? TPK_R_APPLIED : TPK_R_PEND_SIZE;
 }
 
@@ -1142,8 +1153,8 @@ static void TpkWriteSession(void)
     o = sprintf_s(s, sizeof s,
                   "[Session]\r\nprotocol=%d\r\ngame=%s\r\npid=%lu\r\nheartbeat=%lu\r\nbuild=%s\r\n\r\n"
                   "[Capabilities]\r\nactions=poke,revert,revert_all\r\nformats=DXT1,DXT3,DXT5,A8R8G8B8,X8R8G8B8\r\nmax_mb=%u\r\n"
-                  "resize=0\r\nremake=%d\r\npaint_view=%d\r\nwhy=\r\n\r\n[Probe]\r\n",  // v3.74.0 RM374: remake=1: a pending:size key shows at the next room load also when the game keeps its texture loaded
-                  TPK_PROTOCOL, game, GetCurrentProcessId(), TpkUnixNow(), SH4WM_VERSION, g_tpkMaxMB, g_tpkRemakeOn && EnmRoomHookIn(), EdeOffered() != 0);  // v3.118.0 PAINT: paint_view=1: the editor in the game writes game_view.ini
+                  "resize=0\r\nremake=%d\r\npaint_view=%d\r\nspots=%d\r\nwhy=\r\n\r\n[Probe]\r\n",  // v3.74.0 RM374: remake=1: a pending:size key shows at the next room load also when the game keeps its texture loaded
+                  TPK_PROTOCOL, game, GetCurrentProcessId(), TpkUnixNow(), SH4WM_VERSION, g_tpkMaxMB, g_tpkRemakeOn && EnmRoomHookIn(), EdeOffered() != 0, SpotOffered());  // v3.118.0 PAINT: paint_view=1: the editor in the game writes game_view.ini  // v4.1.0 SPOTS: spots=1: .spot files are read (custom\<pack>\spots), and a poke of a spot's picture shows at once
     EnterCriticalSection(&g_tpkQLock);
     if (g_tpkProbe.have)
         o += sprintf_s(s + o, sizeof s - o, "key=%016I64x\r\nwidth=%lu\r\nheight=%lu\r\nformat=%s\r\nlevels=%lu\r\npool=%s\r\n"
