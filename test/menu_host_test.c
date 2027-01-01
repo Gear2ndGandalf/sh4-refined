@@ -54,6 +54,7 @@ static const char *SkNotLive(void) { return M(0xFD5C20) || M(0x107BF54) ? "menu"
 static void Encode(BYTE *o, size_t c, const char *s) { strcpy_s((char *)o, c, s); }
 #ifndef MH_OWN_WDWORD
 static const char *WdWord(const char *s) { return s; }  // v3.95.0 LOAD: words.inc (English)
+static const char *WdHstWord(const char *s) { return s; }  // v4.2.0 CYR
 #endif
 static float g_w = 1280, g_h = 720; static float FxW(void) { return g_w; } static float FxH(void) { return g_h; }  // v3.88 P: other pictures too
 static int FxOnBackBuffer(void *d) { (void)d; return 1; }

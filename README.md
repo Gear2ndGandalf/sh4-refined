@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.1.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v4.2.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -54,10 +54,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.1.0** shows painted spots. New, not yet tested in game.
-- A content pack can hold paint on one single place of a wall: a stain, a poster, a mark. SH4 Texture Studio puts it there from its version 1.27.0 on (the 1.26.0 in this package cannot yet).
-- A spot is lit like its wall, in Darkness and fog too, and goes away with it under See Through Walls.
-- With Live preview in SH4 Texture Studio (from 1.27.0 on), a repainted spot changes in the running game at once.
+**v4.2.0** can show Cyrillic letters in its menus. New, not yet tested in game.
+- A translation of SH4 Refined's menus can now use Cyrillic letters, in all four menu fonts.
+- A Russian translation is being made and will come as a mod of its own; anybody can write one with SH4 Content Manager. Choose it under Options > Interface > Menu Words.
+- The game's own texts stay in the game's own languages.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

@@ -220,7 +220,11 @@ WHICH LETTERS SHOW
     - English, French, German, Spanish, Italian, Portuguese, Dutch and the Nordic languages: as you write them.
     - Polish, Czech, Turkish, Hungarian, Romanian and similar: their special letters show as the plain ones (an l with
       a stroke as l, an o with a double accent as o). The text can be read, but it is not spelled right.
-    - Russian, Greek, Japanese: not yet. A line with such letters is not used.
+    - Russian and Bulgarian (since v4.2.0): as you write them, in every menu font. Letters that only Ukrainian, Belarusian,
+      Serbian or Macedonian have are missing: a line with one of them is not used and stays English.
+    - Greek, Japanese: not yet. A line with such letters is not used.
+    With a Cyrillic translation the editor in the game stays English: its small letters have no Cyrillic ones.
+    In such a file a few signs are written in plain letters (a raised 2 as 2, one half as 1/2).
 Curly quotes, long dashes and the one-character "..." are turned into plain ones.
 
 CHOOSE IT IN THE GAME

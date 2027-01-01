@@ -8,6 +8,9 @@
 //   is "no table". Bytes the game got stay as they are until the swap after the next one: nothing is ever freed.
 // - The pack is read at the first frame end, after the row changed, when the game's language changed, and at custom.inc's re-read (every
 //   Options exit) if its files changed. text\<lang>\refined.txt (ja en fr de it es ko) goes before text\refined.txt.
+// - v4.2.0 CYR: a file with Cyrillic letters: they are one-byte codes borrowed from signs no text uses (cyr_sim.h), drawn by font.inc while
+//   the live table says cyr (CyrReady asked once per read, CyrSet at the swap). The floating menu's own letters (HstText: the editor, a
+//   notice in the open menu) do not have them: WdHstWord gives them English then. The row's value stands in Latin letters till the mode is on.
 // - Anything wrong (the pack gone, a file locked, too big, not text, a fault) = English and one log line; [Options] MenuWords stays.
 #include "words_sim.h"
 #ifndef WD_GAME_LANG  // (test\words_load_test.c has its own)
@@ -20,7 +23,7 @@
 #define WD_SHOWN 24  // letters of a shown pack at most (as the Packs row)
 #define WD_VAL_ID (MSG_V65 + 90)  // the value's text id (V65 + 80 .. 95 were reserved and never used)
 
-typedef struct { char folder[CU_NAME_MAX], shown[WD_SHOWN + 4]; } WdPick;
+typedef struct { char folder[CU_NAME_MAX], shown[WD_SHOWN + 4], shownC[WD_SHOWN + 4]; } WdPick;  // v4.2.0 CYR: shownC: while the Cyrillic letters are on
 typedef struct { char folder[CU_NAME_MAX]; int lang; struct { DWORD size; FILETIME t; } f[2]; } WdSig;  // what the live table was read from
 static WdTable g_wdTab[2];
 static WdTable *volatile g_wdLive;  // NULL = English
@@ -37,6 +40,7 @@ static BYTE *g_wdBuf;
 static BYTE g_wdVal[64];
 static DWORD g_wdIds[2];
 static int g_wdDescId[4], g_wdIdsMade;
+static int g_wdCyr;  // v4.2.0 CYR: the live table has Cyrillic letters (CyrSet was told so)
 
 // ---------------------------------------------------------------- the look-ups
 static void WdLookFault(void)
@@ -55,6 +59,7 @@ static const char *WdWord(const char *english)
     }
     return english;
 }
+static const char *WdHstWord(const char *english) { return g_wdCyr ? english : WdWord(english); }  // v4.2.0 CYR: for a text HstText draws
 static const BYTE *WdBytes(const BYTE *msg)
 {
     WdTable *t = g_wdLive;
@@ -92,7 +97,8 @@ static void WdNoKeyLine(void)
 
 // ---------------------------------------------------------------- the packs
 // UTF-8 -> the letters the game draws, cut to WD_SHOWN; returns the letters it cannot draw (shown as "?")
-static int WdShownName(const char *s, size_t n, char *out)
+// v4.2.0 CYR: cyr 0: a Cyrillic name in Latin letters ("Russkij"); 1: with the borrowed codes, for when they are drawn
+static int WdShownName(const char *s, size_t n, char *out, int cyr)
 {
     char b[WD_SHOWN + 8];
     size_t i = 0;
@@ -104,12 +110,12 @@ static int WdShownName(const char *s, size_t n, char *out)
         if (!used) used = 1, cp = 0;
         i += (size_t)used;
         if (cp >= 0x300 && cp <= 0x36F && k) {
-            const unsigned char c = WdCompose(cp, b[k - 1]);
+            const unsigned char c = WdCompose(cp, b[k - 1], cyr);
             if (c) b[k - 1] = (char)c;
             continue;
         }
-        got = WdLetter(cp, add);
-        if (!got) add[0] = '?', got = 1, ++bad;
+        if (!cyr && CyrIsCp(cp) && CyrLatin(cp)) strcpy_s(add, sizeof add, CyrLatin(cp)), got = (int)strlen(add);
+        else if ((got = WdLetter(cp, add, cyr)) == 0) add[0] = '?', got = 1, ++bad;
         if (k + got > WD_SHOWN + 1) got = WD_SHOWN + 1 - k;
         memcpy(b + k, add, (size_t)got);
         k += got;
@@ -128,7 +134,7 @@ static int WdWordThenEq(const char *p, const char *e)  // "author =": the next p
     return q < e && *q == '=';
 }
 // the header's "language = Polski   author = ..." (a "#" line or a line of its own, before the first key); 1 = out holds it
-static int WdLanguage(const char *t, size_t n, char *out)
+static int WdLanguage(const char *t, size_t n, char *out, int cyr)
 {
     const char *p = t, *end = t + n;
     if (n >= 3 && !memcmp(p, "\xEF\xBB\xBF", 3)) p += 3;
@@ -144,7 +150,7 @@ static int WdLanguage(const char *t, size_t n, char *out)
             while (v < e && (*v == ' ' || *v == '\t')) ++v;
             for (q = v; q < e && !((q == v || q[-1] == ' ' || q[-1] == '\t') && WdWordThenEq(q, e)); ++q) {}
             while (q > v && (q[-1] == ' ' || q[-1] == '\t')) --q;
-            return q > v && !WdShownName(v, (size_t)(q - v), out);
+            return q > v && !WdShownName(v, (size_t)(q - v), out, cyr);
         }
         if (p < e && *p != '#') return 0;  // the first key
         p = e < end ? e + 1 : e;
@@ -190,13 +196,17 @@ static void WdListNow(void)
         if (v[i].name[0] == '_' || !U8NameOk(v[i].name) || CuKindOf(v[i].name) != CU_KIND_NONE) continue;  // (as the packs: "_" is off)
         if (!WdPath(v[i].name, NULL, path) || (a = U8GetAttr(path)) == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) continue;
         strcpy_s(p->folder, sizeof p->folder, v[i].name);
-        WdShownName(p->folder, strlen(p->folder), p->shown);
+        WdShownName(p->folder, strlen(p->folder), p->shown, 0);
+        if (WdShownName(p->folder, strlen(p->folder), p->shownC, 1)) strcpy_s(p->shownC, sizeof p->shownC, p->shown);  // v4.2.0 CYR
         g_wdFile = WdOpen(path);
         if (g_wdFile != INVALID_HANDLE_VALUE) {
             char lang[WD_SHOWN + 4];
-            if (WD_READ_FILE(g_wdFile, head, sizeof head, &got, NULL) && WdLanguage(head, got, lang) && CuStrICmp(lang, OLW_INTERFACE_MENU_WORDS_V_ENGLISH)) {
+            if (WD_READ_FILE(g_wdFile, head, sizeof head, &got, NULL) && WdLanguage(head, got, lang, 0) && CuStrICmp(lang, OLW_INTERFACE_MENU_WORDS_V_ENGLISH)) {
                 for (j = 0; j < g_wdPickN && CuStrICmp(g_wdPick[j].shown, lang); ++j) {}
-                if (j == g_wdPickN) strcpy_s(p->shown, sizeof p->shown, lang);  // (a language named twice: the second shows its folder)
+                if (j == g_wdPickN) {  // (a language named twice: the second shows its folder)
+                    strcpy_s(p->shown, sizeof p->shown, lang);
+                    strcpy_s(p->shownC, sizeof p->shownC, WdLanguage(head, got, lang, 1) ? lang : p->shown);  // v4.2.0 CYR
+                }
             }
             CloseHandle(g_wdFile);
             g_wdFile = INVALID_HANDLE_VALUE;
@@ -271,14 +281,20 @@ static int WdLoad(WdTable *t, const char *folder, int lang, const char **why)
 {
     __try {
         char path[MAX_PATH];
-        int r = 0, any = 0;
+        int r = 0, any = 0, cyr = 0;
+    again:
         *why = "its folder or its text\\refined.txt is gone";
         WdClear(t);
+        t->cyr = cyr;
         if (WdLangDir(lang) && WdPath(folder, WdLangDir(lang), path) && (r = WdFileInto(t, path, why)) < 0) return 0;
         any |= r;
         if (!WdPath(folder, NULL, path) || (r = WdFileInto(t, path, why)) < 0) return 0;
         any |= r;
         if (!any) return 0;
+        if (t->cyrSeen && !cyr && CyrReady()) {  // v4.2.0 CYR: a text of a key has Cyrillic letters and they can be drawn: once more, with them
+            cyr = 1, any = 0;
+            goto again;
+        }
         if (!t->count.used) {
             *why = "no line of its refined.txt could be used";
             return 0;
@@ -299,18 +315,27 @@ static void WdMeasureAgain(void)  // what keeps a width or a drawn name over fra
     for (lp = 0; lp < LP_MAX; ++lp) VbxForget(lp);
     LkWordsChanged();    // look.inc: the page strip's names
 }
+static void WdValue(void);
+static void WdCyrTo(int on)  // v4.2.0 CYR: right before the live table changes
+{
+    CyrSet(on);
+    g_wdCyr = on;
+}
 static void WdSwap(WdTable *t)
 {
+    const int cyrWas = g_wdCyr;
     if (t == g_wdLive) return;
     WdNoKeyLine();  // v3.95.0 TEXTS
+    WdCyrTo(t && t->cyr);
     InterlockedExchangePointer((PVOID volatile *)&g_wdLive, t);
+    if (g_wdCyr != cyrWas) WdValue();
     if (t) g_wdNext = t == &g_wdTab[0];
     WdMeasureAgain();
 }
 static void WdValue(void)  // the row's value: English, or the pack's shown name
 {
     const int i = g_wdIni[0] ? WdPickOf(g_wdIni) : -1;
-    Encode(g_wdVal, sizeof g_wdVal, i < 0 ? OLW_INTERFACE_MENU_WORDS_V_ENGLISH : g_wdPick[i].shown);
+    Encode(g_wdVal, sizeof g_wdVal, i < 0 ? OLW_INTERFACE_MENU_WORDS_V_ENGLISH : g_wdCyr ? g_wdPick[i].shownC : g_wdPick[i].shown);
 }
 static void WdReadIni(void)
 {
@@ -327,7 +352,7 @@ static void WdStep(void)
     const int lang = WD_GAME_LANG();
     const char *why = NULL;
     WdTable *t = &g_wdTab[g_wdNext];
-    WdSig sig;
+    WdSig sig, after;
     if (!InterlockedExchange(&g_wdAsk, 0) && (!g_wdIni[0] || lang == g_wdLang)) return;
     g_wdLang = lang;
     WdReadIni();
@@ -347,8 +372,8 @@ static void WdStep(void)
         g_wdSig = sig;
         g_wdSaid[0] = 0;
         Log("words: Menu Words: the pack \"%s\": %d of %d texts translated (%d longer than best); not used: %d unknown, %d double, %d empty, %d broken, "
-            "%d with letters the game cannot draw, %d with other %% marks, %d too long", g_wdIni, c->used, WD_KEYS_N, c->longer, c->unknown,
-            c->doubled, c->empty, c->badline, c->letters, c->marks, c->toolong);
+            "%d with letters the game cannot draw, %d with other %% marks, %d too long%s", g_wdIni, c->used, WD_KEYS_N, c->longer, c->unknown,
+            c->doubled, c->empty, c->badline, c->letters, c->marks, c->toolong, t->cyr ? "; with Cyrillic letters" : "");
         WdSwap(t);
     } else {
         char said[sizeof g_wdSaid];
@@ -358,10 +383,15 @@ static void WdStep(void)
         strcpy_s(g_wdSaid, sizeof g_wdSaid, said);
         WdSwap(NULL);
     }
+    WdSigOf(g_wdIni, lang, &after);  // v4.2.0 CYR: a Cyrillic pack is read twice: a file that changed meanwhile is read again at the next frame end
+    if (memcmp(&after, &sig, sizeof sig)) InterlockedExchange(&g_wdAsk, 1);
 }
 static void WdFrameEnd(void)  // FrameEndC, after WartFrameEnd (custom.inc's re-read), the game thread
 {
-    if (g_wdOff) return;
+    if (g_wdOff) {
+        if (g_wdCyr) WdCyrTo(0), WdValue();  // v4.2.0 CYR: the fault left English
+        return;
+    }
     __try {
         WdStep();
     } __except (EXCEPTION_EXECUTE_HANDLER) {

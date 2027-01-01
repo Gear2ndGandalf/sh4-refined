@@ -1356,6 +1356,9 @@ FN_STOCK = re.compile(r'^font: (.*?): the stock font')
 # v3.44 FN344: the Menu Font row (Options > Option 1) and its live switches
 FN_ROW = re.compile(r'^font: Options > Option 1 has a Menu Font row')
 FN_SWITCH = re.compile(r'^font: Menu Font -> (.+?) \(Options, live')
+# v4.2.0 CYR: the Cyrillic letters (font.inc CyrReady): in, or why not
+FN_CYR = re.compile(r'^font: the Cyrillic letters are ready \((.+?); hooks 00556BC0, 00556960\)')
+FN_CYR_NO = re.compile(r'^font: (.*): no Cyrillic letters$|^font: (no Cyrillic letters this session)$|^font: (the game\'s font file is not one the Cyrillic letters fit into)')
 # v3.47 SB347: the save / load list's Bank row (savebanks.inc): its first draw and the mouse's bank clicks
 SB_ROW = re.compile(r'^save banks: the Bank row draws "(.+?)" in the list\'s own font \(Menu Font (.+?)\), (-?\d+) units wide')
 SB_CLICK = re.compile(r'^save banks: mouse click on the (left arrow|right arrow|Bank row): bank (\d+) -> (\d+)$')
@@ -7758,6 +7761,14 @@ class Session:
             if FN_ROW.match(msg):  # v3.44 FN344
                 self.fn['row'] = True
                 return
+            m = FN_CYR.match(msg)  # v4.2.0 CYR
+            if m:
+                self.fn['cyr'] = m.group(1)
+                return
+            m = FN_CYR_NO.match(msg)
+            if m:
+                self.fn['cyrno'] = m.group(1) or m.group(2) or m.group(3)
+                return
             m = FN_LIVE.match(msg)
             if m:
                 self.fn['live'] = True
@@ -9323,6 +9334,8 @@ class Session:
             if fn['switches']:  # v3.44 FN344
                 line += '; switched live in Options %d time(s), last: %s' % (len(fn['switches']), fn['switches'][-1])
             say(line)
+        if fn.get('cyr') or fn.get('cyrno'):  # v4.2.0 CYR: nothing when no translation with such letters was chosen
+            say('  Cyrillic letters: ' + ('NOT drawn (%s)' % fn['cyrno'] if fn.get('cyrno') else 'in (%s)' % fn['cyr']))
         # v3.47 SB347: the save list's Bank row (its first draw, the mouse's clicks)
         if self.sb_row or self.sb_clicks or self.sb_changes or self.sb_steps or self.sb_bar:  # v3.48 SB348: + the changes  # v3.49 SB349: + the bar
             line = '  bank row: '

@@ -85,9 +85,21 @@ static BOOL TestRead(HANDLE f, void *b, DWORD n, DWORD *got, OVERLAPPED *o)
     if (g_faultRead) *(volatile int *)8 = 1;
     return ReadFile(f, b, n, got, o);
 }
+static int g_cyrCan = 1, g_cyrAsked, g_cyrOn, g_cyrSets, g_cyrEarly;  // v4.2.0 CYR: font.inc
+static const char *g_cyrEdit;  // the plain file of Russian gets this text between the two reads
+static void PutS(const char *rel, const char *s);
+static int CyrReady(void)
+{
+    ++g_cyrAsked;
+    if (g_cyrEdit) PutS("Russian\\text\\refined.txt", g_cyrEdit), g_cyrEdit = NULL;
+    return g_cyrCan;
+}
+static void CyrSet(int on);
 #define WD_READ_FILE TestRead
 #define WD_GAME_LANG() g_lang
 #include "../src/words.inc"
+static const WdTable *g_cyrLive;
+static void CyrSet(int on) { g_cyrOn = on, ++g_cyrSets, g_cyrLive = g_wdLive; }
 static void Encode(BYTE *out, size_t n, const char *s) { WdEncode(out, n, s); }
 
 #define CHECK(c) do { ++g_checks; if (!(c)) ++g_fails, printf("FAIL line %d: %s\n", __LINE__, #c); } while (0)
@@ -149,14 +161,14 @@ int main(void)
     PutS("Polish\\text\\refined.txt", "\xEF\xBB\xBF# SH4 Refined words 3.95   language = Polski   author = A B\r\nDISPLAY_ASPECT_RATIO_L = Proporcje\r\nWORD_OFF = Wy\xC5\x82.\r\nNO_SUCH = x\r\n");
     PutS("Zweitens\\text\\refined.txt", "# SH4 Refined words 3.95   language =    author = \nWORD_OFF = Aus\n");
     PutS("Polish2\\text\\refined.txt", "# language = polski\nWORD_OFF = Dwa\n");
-    PutS("Caf\xC3\xA9\\text\\refined.txt", "# language = \xD0\xA0\xD1\x83\xD1\x81\n");  // Cyrillic cannot be drawn: the folder's name
+    PutS("Caf\xC3\xA9\\text\\refined.txt", "# language = \xD0\xA0\xD1\x83\xD1\x81\n");  // v4.2.0 CYR: a Cyrillic name: in Latin letters till it is drawn (was: the folder's name)
     PutS("Portugal\\text\\refined.txt", "language = Portugu\xC3\xAAs do Brasil  author = x\nWORD_OFF = N\xC3\xA3o\n");
     PutS("_hidden\\text\\refined.txt", "WORD_OFF = x\n");
     PutS("textures\\text\\refined.txt", "WORD_OFF = x\n");
     PutS("Art\\textures\\readme.txt", "no words");
     WdSnapshot();
     CHECK(g_wdPickN == 5);
-    CHECK(!strcmp(g_wdPick[0].shown, "Caf\xE9") && !strcmp(g_wdPick[1].shown, "Polski") && !strcmp(g_wdPick[2].shown, "Polish2") &&
+    CHECK(!strcmp(g_wdPick[0].shown, "Rus") && !strcmp(g_wdPick[0].shownC, "Pyc") && !strcmp(g_wdPick[1].shownC, "Polski") && !strcmp(g_wdPick[1].shown, "Polski") && !strcmp(g_wdPick[2].shown, "Polish2") &&
           !strcmp(g_wdPick[3].shown, "Portugu\xEAs do Brasil") && !strcmp(g_wdPick[4].shown, "Zweitens"));
     CHECK(!strcmp(g_ol4s[WdRowDesc()], OLW_INTERFACE_MENU_WORDS_VD_ENGLISH));
 
@@ -294,12 +306,62 @@ int main(void)
     g_wdRead = 0;
     Rescan();
     CHECK(Is(WdMsg(MSG_A + 1), "Wyl.") && Is(WdMsg(MSG_V65 + 90), "Polski"));
+    // ---- v4.2.0 CYR: a pack with Cyrillic letters
+    CHECK(!g_cyrAsked && !g_cyrOn && !g_wdCyr);  // nothing so far asked for them
+    PutS("Russian\\text\\refined.txt", "# language = \xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9  author = x\nWORD_OFF = \xD0\x92\xD1\x8B\xD0\xBA\xD0\xBB\n"
+         "DISPLAY_ASPECT_RATIO_L = 1\xC2\xBD\n");
+    PutS("Remark\\text\\refined.txt", "# \xD0\x90 remark\nNO_SUCH = \xD0\x90\nWORD_OFF = 1\xC2\xBD\n");
+    PutS("\xD0\x9B\xD0\xB5\xD1\x81\\text\\refined.txt", "WORD_OFF = x\n");  // a folder with a Cyrillic name, no language
+    WdSnapshot();
+    i = WdPickOf("Russian");
+    CHECK(i >= 0 && !strcmp(g_wdPick[i].shown, "Russkij") && !strcmp(g_wdPick[i].shownC, "Pycc\xA2\x9E\x9F"));
+    i = WdPickOf("\xD0\x9B\xD0\xB5\xD1\x81");
+    CHECK(i >= 0 && !strcmp(g_wdPick[i].shown, "Les") && !strcmp(g_wdPick[i].shownC, "\x89" "ec"));
+    Pick("Remark");  // only a remark and an unknown key: the mode stays off, its 1/2 is the sign
+    CHECK(Is(WdMsg(MSG_A + 1), "1\xBD") && !g_cyrAsked && !g_cyrOn);
+    WdChoose("Russian", "test");
+    CHECK(Is(WdMsg(MSG_V65 + 90), "Russkij"));  // (not drawn yet)
+    WdFrameEnd();
+    CHECK(g_cyrAsked == 1 && g_cyrOn == 1 && g_wdLive && g_wdLive->cyr && g_cyrLive != g_wdLive);  // told before the table is the live one
+    CHECK(Is(WdMsg(MSG_A + 1), "B\xB8\xA2\xA3") && Is(WdMsg(MSG_A), "11/2") && Is(WdMsg(MSG_V65 + 90), "Pycc\xA2\x9E\x9F"));
+    { const char *s = "Off"; CHECK(WdHstWord(s) == s && !strcmp(WdWord(s), "B\xB8\xA2\xA3")); }  // the floating menu's letters: English
+    CHECK(Lines("with Cyrillic letters") == 1);
+    i = g_cyrSets;
+    WdFrameEnd(), Rescan();
+    CHECK(g_cyrSets == i && g_cyrAsked == 1);  // nothing changed: nothing asked
+    Pick("Polish");
+    CHECK(!g_cyrOn && !g_wdCyr && Is(WdMsg(MSG_A + 1), "Wyl.") && !strcmp(WdHstWord("Off"), "Wyl.") && Is(WdMsg(MSG_V65 + 90), "Polski"));
+    g_cyrCan = 0;  // the letter file is missing: as 4.1.0
+    Pick("Russian");
+    CHECK(g_cyrAsked == 2 && !g_cyrOn && g_wdLive && !g_wdLive->cyr && g_wdLive->count.letters == 1 && ENG(1) && Is(WdMsg(MSG_A), "1\xBD") && Is(WdMsg(MSG_V65 + 90), "Russkij"));
+    Pick("");
+    CHECK(!g_wdLive && !g_cyrOn && ENG(0));
+    g_cyrCan = 1;
+    PutS("Russian\\text\\en\\refined.txt", "WORD_OFF = Off 2\xC2\xB2\n");  // the language's own file has none, the plain one has: one mode for both
+    PutS("Russian\\text\\refined.txt", "WORD_OFF = x\nDISPLAY_ASPECT_RATIO_L = \xD0\x91\n");
+    Pick("Russian");
+    CHECK(g_cyrOn && Is(WdMsg(MSG_A + 1), "Off 22") && Is(WdMsg(MSG_A), "\x80"));
+    Pick("");
+    CHECK(!g_cyrOn && ENG(0) && Is(WdMsg(MSG_V65 + 90), "English"));
+    // the file is changed between the two reads: what stands in it now is there one frame end later, in the right mode
+    g_cyrEdit = "WORD_OFF = 1\xC2\xBD Wyl\n";
+    Del("Russian\\text\\en\\refined.txt");
+    Pick("Russian");
+    CHECK(!g_cyrEdit && g_wdAsk);
+    WdFrameEnd();
+    CHECK(!g_wdAsk && !g_cyrOn && g_wdLive && !g_wdLive->cyr && Is(WdMsg(MSG_A + 1), "1\xBD Wyl"));
+    WdFrameEnd();
+    CHECK(!g_wdAsk);
+    PutS("Russian\\text\\refined.txt", "WORD_OFF = x\nDISPLAY_ASPECT_RATIO_L = \xD0\x91\n");
+    Rescan();
+    CHECK(g_cyrOn && Is(WdMsg(MSG_A), "\x80") && !g_wdAsk);
     // ---- a fault in a look-up: English for the session, one line
     Sweep();
     for (i = 0; i < WD_HASH; ++i) g_wdLive->slot[i] = 0x7000;
     CHECK(ENG(1) && !g_wdLive && g_wdOff && Lines("a fault while a text") == 1);
     Rescan();
     CHECK(ENG(1) && !strcmp(WdWord("Off"), "Off"));
+    CHECK(!g_cyrOn && !g_wdCyr);  // v4.2.0 CYR: and the letters are given back at the next frame end
     printf("%d checks, %d failed\n", g_checks, g_fails);
     return g_fails != 0;
 }

@@ -4119,6 +4119,12 @@ def main():
           'v3.43: a missing sheet is shown as STOCK with its reason')
     s, r = run(V333_END)
     check('menu font' not in r, 'v3.43: no menu font line when MenuFont = Stock')
+    check('Cyrillic' not in r, 'v4.2.0: no line about Cyrillic letters without a translation that has them')
+    s, r = run(V343F + '10:02:00.000 font: the Cyrillic letters are ready (EBGaramond, CormorantGaramond; hooks 00556BC0, 00556960)\n')
+    check('Cyrillic letters: in (EBGaramond, CormorantGaramond)' in r, 'v4.2.0: the Cyrillic letters are in')
+    for no in ('00556BC0 / 00556960 (the glyph decoder, the font lookup) are not stock (another mod?): no Cyrillic letters', 'no Cyrillic letters this session'):
+        s, r = run(V343F + '10:02:00.000 font: %s\n' % no)
+        check('Cyrillic letters: NOT drawn (' + no.split(': no Cyr')[0] + ')' in r, 'v4.2.0: no Cyrillic letters, why')
     s, r = run(V344FN)  # v3.44 FN344
     check(s.fn['row'] and s.fn['switches'] == ['EB Garamond', 'Crimson Text'] and s.fn['live'] and s.fn['set'] is None,
           'v3.44: the Menu Font row and its live switches read (%r)' % (s.fn,))

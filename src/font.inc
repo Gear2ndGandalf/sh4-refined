@@ -34,7 +34,15 @@
 // stock texture again at once (the stock rewrite keeps it current every time) and the sheet is freed; the HD texture
 // stays for a later switch. Starting with Stock installs nothing; the first switch to a font hooks 0x5567F0 then (the
 // Options input runs on the game thread, the only caller of 0x558860: input_4052d0 / game_4efbc0 / the menu loops).
+//
+// v4.2.0 CYR (cyrfont_sim.h, cyr_sim.h): 46 Cyrillic letters on one-byte codes no game text uses, while a words file with
+// Cyrillic letters is in use (words.inc: CyrReady, CyrSet). Two hooks, put in when CyrReady is first asked for and never before:
+// 0x556BC0 TextDecodeGlyph (a borrowed code is painted into the 4-bit page from fonts\EBGaramond.sh4cyr, any other goes to the
+// game) and 0x556960 TextResolveFiles (every TextQueueReset looks the font structs up again: our widths follow them). Widths and
+// kerning stand in the live structs only while the mode is on; the fingerprints are taken over the stock bytes (FnStockCrc).
+// The HD page takes the 4x picture (Cormorant Garamond has its own file, every other font uses EB Garamond's).
 #include "font_sim.h"
+#include "cyrfont_sim.h"  // v4.2.0 CYR
 
 typedef void(__cdecl *FnRewrite_t)(void *tex, unsigned char *src, int w, int h);
 typedef HRESULT(STDMETHODCALLTYPE *FnCreateTex_t)(void *, UINT, UINT, UINT, DWORD, DWORD, DWORD, void **);
@@ -74,6 +82,8 @@ static const unsigned char *g_fnFontSeen[FN_NFONTS];  // the live font struct la
 static int g_fnFontOk[FN_NFONTS];      // 1 = that live font's widths + kerning match the sheet's
 static volatile LONG g_fnQAnom, g_fnQRedraw, g_fnQThread;
 static DWORD g_fnRewrites, g_fnCellsHd, g_fnCellsStock;
+static CyrState g_cyr;                  // v4.2.0 CYR: the mode, the stock widths of the borrowed codes
+static CyrFile g_cyrFile[2];            // v4.2.0 CYR: EB Garamond, Cormorant Garamond
 static int g_fnForce;                  // v3.68 C YC368: FnCustomChanged: the same sheet is read again (its place may differ now)
 
 static void FnFree(unsigned char **file)
@@ -129,6 +139,10 @@ static int FnLoadSheet(const char *stem, unsigned char **file, FnSheet *sheet)
     return 0;
 }
 
+// v4.2.0 CYR: FnMetricsCrc and the metrics of a live font as the game's file has them, also while our widths stand in it
+static unsigned int FnStockCrc(int f, const unsigned char *font) { return CyrStockCrc(&g_cyr, f, font); }
+static void FnStockMetrics(int f, const unsigned char *font, unsigned char *w, unsigned char *k) { CyrStockMetrics(&g_cyr, f, font, w, k); }
+
 // The live fonts against the sheet (their structs can move when the bank is looked up again: 0x556960).
 static void FnCheckFonts(void)
 {
@@ -142,7 +156,7 @@ static void FnCheckFonts(void)
             g_fnFontOk[f] = 0;
             continue;
         }
-        crc = FnMetricsCrc(font);
+        crc = FnStockCrc(f, font);  // v4.2.0 CYR: never over our widths
         g_fnFontOk[f] = g_fnSheet.font[f].present && crc == g_fnSheet.font[f].crc;
         if (g_fnFontOk[f]) LogV("font: font %d (struct %p) matches %s's metrics (crc %08X): its Latin glyphs draw from the sheet",
                                 f, font, g_fnSheet.name, crc);
@@ -156,7 +170,11 @@ static void FnDrawCell(unsigned int *dst, int pitch, int c, unsigned int code)
 {
     int font, glyph, x, y;
     FnCellXY(c, &x, &y);
-    if (FnCodeGlyph(code, &font, &glyph) && g_fnFontOk[font] && g_fnSheet.font[font].have[glyph]) {
+    if ((glyph = CyrPick(&g_cyr, code, &font)) >= 0) {  // v4.2.0 CYR
+        const CyrFile *const t = &g_cyrFile[g_cyrFile[1].name[0] && !_stricmp(g_fnStem, kFnRowStem[2])];
+        CyrFillCell(dst, pitch, &t->font[font], glyph);
+        ++g_fnCellsHd;
+    } else if (FnCodeGlyph(code, &font, &glyph) && g_fnFontOk[font] && g_fnSheet.font[font].have[glyph]) {
         FnFillSheetCell(dst, pitch, &g_fnSheet.font[font], glyph);
         ++g_fnCellsHd;
     } else {
@@ -273,6 +291,106 @@ static int FnHook(void)
     }
     g_fnHooked = 1;
     return 1;
+}
+
+// ---------------------------------------------------------------- v4.2.0 CYR: the Cyrillic letters
+#define CYR_VA_PAGE 0x1237208    // gText.page, 4 bits a texel (TextDecodeGlyph 0x556C40)
+#define CYR_SITE_DECODE 0x556BC0
+#define CYR_SITE_RESOLVE 0x556960
+static int g_cyrState;                 // 0 not asked yet, 1 ready, -1 cannot be drawn
+static volatile LONG g_cyrWant;        // CyrSet's last word
+static LONG g_cyrSaid;
+static CyrDecode_t g_cyrDecodeTramp;
+static void(__cdecl *g_cyrResolveTramp)(void);
+
+static void CyrFollow(void)  // the fonts and the glyph cache follow g_cyrWant (the game thread, never inside a text's layout)
+{
+    const int on = g_cyrWant != 0, was = g_cyr.on;
+    int n, wrote;
+    if (!on && !was && !g_cyr.live[0].have && !g_cyr.live[1].have) return;
+    n = CyrSyncAll(&g_cyr, (unsigned char *const *)FN_VA_FONT, (unsigned char *)FN_VA_CACHE, g_fnCell, on, &wrote);
+    if (on != was) LogV("font: the Cyrillic letters are %s (%d of 2 fonts)", on ? "on" : "off: the game's widths are back", on ? n : 2);
+    else if (wrote) LogV("font: the game loaded its fonts again: the Cyrillic letters' widths are %s", on ? "in" : "out");
+    if (on && n < 2 && ((unsigned char *const *)FN_VA_FONT)[0] && ((unsigned char *const *)FN_VA_FONT)[1] && !InterlockedExchange(&g_cyrSaid, 1))
+        Log("font: the game's font file is not one the Cyrillic letters fit into (%d of 2 fonts take them)", n);
+}
+static int __cdecl CyrDecode(unsigned int code, int cell)  // 0x556BC0, its only caller is TextCacheGlyph 0x557035
+{
+    return CyrDecodeWith(&g_cyr, (unsigned char *)CYR_VA_PAGE, code, cell, g_cyrDecodeTramp);
+}
+static void __cdecl CyrResolve(void)  // 0x556960: the font structs were looked up again, the glyph queue is empty
+{
+    g_cyrResolveTramp();
+    CyrFollow();
+}
+
+// fonts\<stem>.sh4cyr from our own font folders (where FnLoadSheet finds the shipped sheets; never a custom folder). 1 = good
+static int CyrLoad(const char *stem, CyrFile *out)
+{
+    char path[MAX_PATH];
+    int k, layer, found = 0;
+    for (k = 0; CuFontPath(k, stem, path, sizeof path, &layer); ++k) {
+        const size_t n = strlen(path);
+        unsigned char *b;
+        const char *why = "could not be read";
+        HANDLE f;
+        DWORD size, got = 0;
+        if (layer >= 0 || n < 8 || _stricmp(path + n - 8, ".sh4font")) continue;
+        strcpy_s(path + n - 8, sizeof path - (n - 8), ".sh4cyr");
+        f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
+        if (f == INVALID_HANDLE_VALUE) continue;
+        ++found;
+        size = GetFileSize(f, NULL);
+        b = size == (DWORD)CYF_FILE_BYTES ? (unsigned char *)VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) : NULL;
+        if (size != (DWORD)CYF_FILE_BYTES) why = "wrong file size";
+        else if (b && ReadFile(f, b, size, &got, NULL) && got == size) why = CyrFileParse(b, size, out);
+        CloseHandle(f);
+        if (!why) return 1;  // (kept for the session: 636 KB)
+        memset(out, 0, sizeof *out);
+        if (b) VirtualFree(b, 0, MEM_RELEASE);
+        Log("font: %s: %s", CuRel(path), why);
+    }
+    if (!found) Log("font: fonts\\%s.sh4cyr (the Cyrillic letters) is not there", stem);
+    return 0;
+}
+// 1 = Cyrillic letters can be drawn (the files are loaded, the hooks are in); 0 = they cannot (logged once, why). Nothing of this
+// is loaded or hooked before the first call.
+static int CyrReady(void)
+{
+    static const Site kSite[2] = {
+        { CYR_SITE_DECODE, { 0x0F, 0xB7, 0x44, 0x24, 0x04, 0x99, 0xB9, 0x80, 0x2C, 0x00, 0x00, 0xF7, 0xF9, 0x83, 0xEC, 0x24 }, 16 },
+        { CYR_SITE_RESOLVE, { 0x56, 0xBE, 0x88, 0x1B, 0x26, 0x01, 0x8B, 0x06, 0x85, 0xC0, 0x74, 0x25 }, 12 } };
+    if (g_cyrState) return g_cyrState > 0;
+    g_cyrState = -1;
+    if (g_exe != (HMODULE)0x400000) return 0;
+    if (!SiteOk(&kSite[0]) || !SiteOk(&kSite[1])) {
+        Log("font: 00556BC0 / 00556960 (the glyph decoder, the font lookup) are not stock (another mod?): no Cyrillic letters");
+        return 0;
+    }
+    if (!CyrLoad(kFnRowStem[1], &g_cyrFile[0])) {
+        Log("font: no Cyrillic letters this session");
+        return 0;
+    }
+    CyrLoad(kFnRowStem[2], &g_cyrFile[1]);  // (missing: EB Garamond's letters with this font too)
+    g_cyr.met = &g_cyrFile[0];
+    if (!g_cyrResolveTramp) g_cyrResolveTramp = (void(__cdecl *)(void))InlineHook(CYR_SITE_RESOLVE, 6, (void *)CyrResolve);
+    if (g_cyrResolveTramp) g_cyrDecodeTramp = (CyrDecode_t)InlineHook(CYR_SITE_DECODE, 5, (void *)CyrDecode);
+    if (!g_cyrDecodeTramp) {  // (the lookup hook alone does nothing: g_cyrWant stays 0)
+        Log("font: 00556BC0 / 00556960 could not be hooked: no Cyrillic letters");
+        return 0;
+    }
+    g_cyrState = 1;
+    Log("font: the Cyrillic letters are ready (%s%s%s; hooks 00556BC0, 00556960)", g_cyrFile[0].name, g_cyrFile[1].name[0] ? ", " : "",
+        g_cyrFile[1].name);
+    return 1;
+}
+// The words in use have (1) / do not have (0) Cyrillic letters: called on the game thread between two frames, right before the
+// words change. From another thread (never seen) the next TextQueueReset does it.
+static void CyrSet(int on)
+{
+    if (g_cyrState != 1 || (on != 0) == (g_cyrWant != 0)) return;
+    InterlockedExchange(&g_cyrWant, on != 0);
+    if (!g_fnRewriteTid || GetCurrentThreadId() == g_fnRewriteTid) CyrFollow();
 }
 
 // v3.44 FN344: [Textures] MenuFont once (FontInstall at start, or FnRowInstall first: the Options tables are built before).

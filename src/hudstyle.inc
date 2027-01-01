@@ -401,10 +401,9 @@ static void HsdFontCheck(void)  // the letters' widths and kerning come from the
     const BYTE *font = *(const BYTE *const volatile *)(ULONG_PTR)FN_VA_FONT;
     if (!g_hstTex[1] || font == g_hstFontSeen) return;
     g_hstFontSeen = font;
-    g_hstFont.ready = font && FnMetricsCrc(font) == g_hstFontCrc;
+    g_hstFont.ready = font && FnStockCrc(0, font) == g_hstFontCrc;  // v4.2.0 CYR: the font's own bytes, also while Cyrillic letters are on
     if (g_hstFont.ready) {
-        memcpy(g_hstFont.width, font + 0x10, sizeof g_hstFont.width);
-        memcpy(g_hstFont.kern, font + 0xF0, sizeof g_hstFont.kern);
+        FnStockMetrics(0, font, g_hstFont.width, g_hstFont.kern);  // v4.2.0 CYR: was two memcpy of the live bytes
         g_hstFont.lineH = g_hstFontM.lineH, g_hstFont.base = g_hstFontM.base, g_hstFont.cap = g_hstFontM.cap;
     } else if (font && !g_hstFontLogged++) Log("hud style: the game's font is not the one the sheet was made for: the plain letters are drawn");
 }

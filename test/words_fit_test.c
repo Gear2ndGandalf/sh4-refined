@@ -128,6 +128,8 @@ static const VbxBox *g_vbxRow;
 static float DescSpacing0(void) { return g_spP; }
 #include "../src/valbox.inc"
 static float LabelW(const BYTE *s) { return WfWidth(s, g_fontP[0], g_spP, 64); }
+static int CyrReady(void) { return 0; }  // v4.2.0 CYR: font.inc
+static void CyrSet(int on) { (void)on; }
 #include "../src/words.inc"
 #define CHECK(c, ...) do { ++g_checks; if (!(c)) { ++g_fails; if (g_fails < 40) printf("FAIL line %d: ", __LINE__), printf(__VA_ARGS__), printf("\n"); } } while (0)
 

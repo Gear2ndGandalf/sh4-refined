@@ -14,7 +14,7 @@ MENU = ('HstText', 'HstTextFit', 'MfFit')
 COPY = {'strcpy_s': (0, 2), 'strncpy_s': (0, 2), 'strcat_s': (0, 2), 'strncat_s': (0, 2), 'strcpy': (0, 1), 'strcat': (0, 1), 'strncpy': (0, 1),
         'lstrcpynA': (0, 1), 'lstrcpyA': (0, 1), 'memcpy': (0, 1), 'memmove': (0, 1), 'DyAscii': (1, 0), 'LkCopy': (0, 2)}  # function: (to, from)
 FORMAT = {'sprintf_s': 2, '_snprintf_s': 3, 'sprintf': 1, '_snprintf': 2, 'snprintf': 2, 'wsprintfA': 1, 'GrPrintf': 2}
-SAME = {'WdWord': 0, 'WdText': 1}  # the text goes through
+SAME = {'WdWord': 0, 'WdHstWord': 0, 'WdText': 1}  # the text goes through
 READERS = set('strlen strcmp _stricmp _strnicmp strncmp strchr strrchr strstr strpbrk strspn strcspn memcmp memset sizeof atoi atof strtol strtoul '
               'Log LogV LogAnomaly CuStrICmp free OlSame'.split())
 WORDY = set('if while for switch return else do case goto break continue sizeof'.split())

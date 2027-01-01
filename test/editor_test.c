@@ -92,6 +92,7 @@ static int g_typing, g_ready = 1, g_handed; static int CnTypeReady(void) { retur
 static WdTable g_wt;
 static int g_wdOnT;
 static const char *WdWord(const char *s) { return g_wdOnT ? WdText(&g_wt, s) : s; }
+static const char *WdHstWord(const char *s) { return g_wt.cyr ? s : WdWord(s); }  // v4.2.0 CYR: as words.inc
 #define MH_OWN_WDWORD
 static void WordsSaw(const char *s, int n, float x, float w, float screen);
 #define HST_SAW(s, n, x, w, screen) WordsSaw(s, n, x, w, screen)

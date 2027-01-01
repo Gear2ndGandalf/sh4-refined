@@ -1,9 +1,11 @@
 // v3.95.0 KEYS (PLAN_WORDS W2): the pure part of translated menu words: a pack's text\refined.txt (UTF-8, "KEY = text")
 // into a table; English in, translation out; no translation = the English pointer itself. No Windows calls, no heap:
 // the caller owns the table. Text is Windows-1252 (the game's one-byte letters). Test: test\words_sim_test.c
+// v4.2.0 CYR: a table with cyr = 1 also takes Cyrillic letters, as the one-byte codes of cyr_sim.h. Test: test\cyr_sim_test.c
 #ifndef WORDS_SIM_H
 #define WORDS_SIM_H
 #include <string.h>
+#include "cyr_sim.h"
 
 typedef struct { const char *key, *en; char kind; unsigned char best; const char *arg; } WdKey;  // kind: L V D T S N; arg: a pattern's marks: w l x
 #include "ol_keys.inc"  // WD_KEYS_N, kWdKeys (tools\gen_words_keys.py)
@@ -48,6 +50,8 @@ typedef struct {
     int patN, madeN, nokeyN;
     WdU64 made[WD_MADE], none[512], nokey[WD_NOKEY];  // hashes: of the made texts, of texts that stay as they are, of those without a key
     char nokeyT[WD_NOKEY_SAY][64];
+    int cyr;      // v4.2.0 CYR: 1 = this table's texts may hold borrowed codes: set between WdClear and WdRead
+    int cyrSeen;  // read with cyr 0: a key's text was refused for a Cyrillic letter
 } WdTable;
 
 static unsigned WdHashStr(const char *s)  // FNV-1a
@@ -121,10 +125,14 @@ static const char kWdLatinA[] =
 typedef char WdLatinAFull[sizeof kWdLatinA == 0x80 + 1 ? 1 : -1];
 
 // a code point -> Windows-1252 letters appended to out (at most 3); 0 = no such letter in the game's fonts
-static int WdLetter(unsigned cp, char *out)
+// v4.2.0 CYR: cyr: Cyrillic letters are their one-byte codes, and a sign whose own code is borrowed never comes out as that code
+static int WdLetter(unsigned cp, char *out, int cyr)
 {
     const char *s = NULL;
-    if (cp == '\t' || cp == 0xA0 || cp == 0x202F) s = " ";
+    if (cyr && CyrIsCp(cp)) { out[0] = (char)CyrCode(cp); return out[0] != 0; }
+    if (cyr && cp == 0x2116) s = "No";
+    else if (cyr && cp <= 0xFF && CyrOwnIndex(cp) >= 0) s = CyrPlain(cp);
+    else if (cp == '\t' || cp == 0xA0 || cp == 0x202F) s = " ";
     else if (cp >= 0x20 && cp <= 0x7E) { out[0] = (char)cp; return 1; }
     else if (cp >= 0xA1 && cp <= 0xFF) { out[0] = (char)cp; return 1; }
     else if (cp == 0x2018 || cp == 0x2019 || cp == 0x201A || cp == 0x2032) s = "'";  // typographic marks: plain ones
@@ -148,7 +156,7 @@ static int WdLetter(unsigned cp, char *out)
 }
 
 // a combining mark after a plain letter (files saved in decomposed form): one 1252 letter; 0 = keep the plain letter
-static unsigned char WdCompose(unsigned mark, char base)
+static unsigned char WdCompose(unsigned mark, char base, int cyr)
 {
     static const struct { unsigned mark; const char *base; unsigned char to[14]; } kC[] = {
         { 0x300, "AEIOUaeiou", { 0xC0, 0xC8, 0xCC, 0xD2, 0xD9, 0xE0, 0xE8, 0xEC, 0xF2, 0xF9 } },
@@ -159,6 +167,8 @@ static unsigned char WdCompose(unsigned mark, char base)
         { 0x30A, "Aa", { 0xC5, 0xE5 } },
         { 0x327, "Cc", { 0xC7, 0xE7 } } };
     int i;
+    if (cyr && mark == 0x306)  // v4.2.0 CYR: the short i (Yo and Yi come from the table below: their bases are the Latin letters)
+        return (unsigned char)base == CyrCode(0x438) ? CyrCode(0x439) : (unsigned char)base == CyrCode(0x418) ? CyrCode(0x419) : 0;
     for (i = 0; i < (int)(sizeof kC / sizeof kC[0]); ++i)
         if (kC[i].mark == mark) {
             const char *p = base ? strchr(kC[i].base, base) : NULL;
@@ -222,12 +232,17 @@ static void WdLine(WdTable *t, const unsigned char *p, size_t n)
         if (!used || (cp < 0x20 && cp != '\t') || (cp >= 0x7F && cp <= 0x9F)) { ++t->count.badline; return; }
         i += (size_t)used;
         if (cp >= 0x300 && cp <= 0x36F && len) {
-            const unsigned char c = WdCompose(cp, text[len - 1]);
+            const unsigned char c = WdCompose(cp, text[len - 1], t->cyr);
             if (c) text[len - 1] = (char)c;
             continue;
         }
-        got = WdLetter(cp, add);
-        if (!got) { ++t->count.letters; return; }
+        if (t->cyr && cp == 0xAD) continue;  // v4.2.0 CYR: a soft hyphen is not seen
+        got = WdLetter(cp, add, t->cyr);
+        if (!got) {
+            if (!t->cyr && CyrIsCp(cp)) t->cyrSeen = 1;  // v4.2.0 CYR
+            ++t->count.letters;
+            return;
+        }
         if (len + (size_t)got > WD_TEXT_MAX) { ++t->count.toolong; return; }
         memcpy(text + len, add, (size_t)got);
         len += (size_t)got;
@@ -315,6 +330,26 @@ static int WdFindN(const WdTable *t, const char *s, int n)
     return WdFind(t, b);
 }
 static char WdLower(char c) { const unsigned char u = (unsigned char)c; return (u >= 'A' && u <= 'Z') || (u >= 0xC0 && u <= 0xDE && u != 0xD7) ? (char)(u + 32) : c; }
+// v4.2.0 CYR: a translation in small letters. A word is Cyrillic when it holds a borrowed code, or only letters that Russian has too
+// ("BCE" -> small ve, es, ie); any other word is Latin, as before
+static void WdPutLower(const WdTable *t, const char *tr, WdOut *o)
+{
+    while (*tr) {
+        int n = 0, own = 0, latin = 0, i;
+        for (; tr[n]; ++n) {
+            const unsigned char u = (unsigned char)tr[n];
+            const int mine = t->cyr && CyrOwnIndex(u) >= 0;
+            if (!mine && !((u | 32) >= 'a' && (u | 32) <= 'z') && !(u >= 0xC0 && u != 0xD7 && u != 0xF7)) break;
+            own |= mine, latin |= !CyrIsLetter(u);
+        }
+        for (i = 0; i < n; ++i) {
+            const char c = t->cyr && (own || !latin) ? (char)CyrSmall((unsigned char)tr[i]) : WdLower(tr[i]);
+            WdPut(o, &c, 1);
+        }
+        tr += n;
+        if (*tr) WdPut(o, tr++, 1);
+    }
+}
 static int WdOne(const WdTable *t, const char *s, int n, WdOut *o);
 static void WdArg(const WdTable *t, const WdPiece *a, char how, WdOut *o)  // a mark's piece: w a menu word, l one in small letters, x as it is
 {
@@ -322,11 +357,11 @@ static void WdArg(const WdTable *t, const WdPiece *a, char how, WdOut *o)  // a 
     if (how == 'l') {
         int i, k;
         for (i = 0; i < WD_KEYS_N; ++i) {
-            const char *en = kWdKeys[i].en, *tr;
+            const char *en = kWdKeys[i].en;
             if (!t->off[i]) continue;
             for (k = 0; k < a->n && en[k] && WdLower(en[k]) == a->p[k]; ++k) {}
             if (k < a->n || en[k]) continue;
-            for (tr = t->pool + t->off[i] - 1; *tr; ++tr) { const char c = WdLower(*tr); WdPut(o, &c, 1); }
+            WdPutLower(t, t->pool + t->off[i] - 1, o);
             return;
         }
     }

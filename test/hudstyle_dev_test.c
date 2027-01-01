@@ -68,6 +68,9 @@ static void TRow(int style, int y, unsigned *o)
     if (GetCurrentThreadId() == g_mainTid) InterlockedIncrement(&g_rowsMain);
     HstAtlasRow(style, y, o);
 }
+// v4.2.0 CYR: font.inc's two readers of a live font's own metrics (no Cyrillic mode here)
+static unsigned int FnStockCrc(int f, const unsigned char *font) { (void)f; return FnMetricsCrc(font); }
+static void FnStockMetrics(int f, const unsigned char *font, unsigned char *w, unsigned char *k) { (void)f; memcpy(w, font + 0x10, FN_NGLYPH); memcpy(k, font + 0xF0, FN_NGLYPH); }
 #define HstAtlasRow TRow
 #include "../src/hudstyle.inc"
 #undef HstAtlasRow

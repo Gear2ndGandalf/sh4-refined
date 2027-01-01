@@ -89,8 +89,8 @@ static void MfSay(const char *text)
 {
     if (!text || !text[0] || !g_mhOn) return;
     if (g_mhHers && !g_mhOwn && g_mhSt.st != MFS_OPEN) return;  // v3.115.0 X2: with the menu off nobody's notice stands in play, as before
-    strncpy_s(g_mhSay, sizeof g_mhSay, WdWord(text), _TRUNCATE);  // v3.95.0 LOAD
-    Encode(g_mhSayEnc, sizeof g_mhSayEnc, g_mhSay);
+    strncpy_s(g_mhSay, sizeof g_mhSay, WdHstWord(text), _TRUNCATE);  // v3.95.0 LOAD  // v4.2.0 CYR: WdHstWord: HstText draws this one ...
+    Encode(g_mhSayEnc, sizeof g_mhSayEnc, WdWord(text));             // ... and the game's letters this one
     g_mhSayT = GetTickCount() + 2000;
     if (!g_mhSayT) g_mhSayT = 1;
 }

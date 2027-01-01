@@ -1452,7 +1452,7 @@ static const char *EdeW(const char *s)
         for (q = s + n - 2; q > s && *q >= '0' && *q <= '9'; --q) {}
         if (q - s >= 2 && q != s + n - 2 && *q == '(' && q[-1] == ' ' && (size_t)(q - 1 - s) < sizeof base) {
             memcpy(base, s, (size_t)(q - 1 - s)), base[q - 1 - s] = 0;
-            b = WdWord(base);
+            b = WdHstWord(base);  // v4.2.0 CYR (was WdWord)
             if (b != base) {
                 k = (k + 1) & 3;
                 _snprintf_s(out[k], sizeof out[k], _TRUNCATE, "%s %s", b, q);
@@ -1460,7 +1460,7 @@ static const char *EdeW(const char *s)
             }
         }
     }
-    return WdWord(s);
+    return WdHstWord(s);
 }
 static void EdeChip(HstBatch *b, const HstLook *l, const HstFont *f, float x, float y, float u, const char *s, unsigned rgb)
 {

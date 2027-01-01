@@ -4,6 +4,14 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.2.0 (new, not yet tested in game; the last tested version is v3.107.0)
+
+- **Cyrillic letters in the menus.** A translation of SH4 Refined's own words can now be in Russian or Bulgarian. Choose the translation under **Interface > Menu Words**, as before; it acts at once.
+- **In every menu font:** Stock, EB Garamond, Cormorant Garamond and Crimson Text. Options, the pause menu and SH4 Refined's notices show them.
+- **Nothing changes without such a translation:** no letter, no width and no picture of the menus is different.
+- **Limits:** letters that only Ukrainian, Belarusian, Serbian or Macedonian have are missing; a text with one of them stays English. With a Cyrillic translation the editor inside the game and the notice line of the open floating menu stay English. The game's own texts keep the game's own languages.
+- **For translators:** the guide in `SH4Refined\data\custom_example`, section 8, says which letters show.
+
 ## v4.1.0 (new, not yet tested in game; the last tested version is v3.107.0)
 
 - **Painted spots.** A content pack can now hold single painted spots: a bloodstain, a poster or a mark on one place of a wall or floor, instead of on every place that uses the same picture. SH4 Texture Studio puts them into the game from its version 1.27.0 on (the 1.26.0 in this package cannot do it yet). Switch the pack on in **Your Content** or in SH4 Content Manager and enter the room again.
