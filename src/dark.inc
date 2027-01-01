@@ -384,6 +384,7 @@ static int DrkSkyDone(void) { return g_drkSkyFrame == g_fxFrame; }  // v3.91.3 S
 #include "dark_mesh.inc"  // v3.91 MESH
 
 // ---------------------------------------------------------------- a part
+static const BYTE *g_drkLike;  // v4.4.0 LOOSE: spots.inc: the part at hand is paint on this one and goes by its brightness (NULL: by its own)
 static DsStats DrkPartStats(const BYTE *part)  // what the curve holds on to for this part
 {
     const BYTE *const mtx = *(const BYTE *const *)0xED882C;
@@ -394,6 +395,7 @@ static DsStats DrkPartStats(const BYTE *part)  // what the curve holds on to for
     for (k = 0; k < 2; ++k)
         if (g_drkRoom.model[k] && mtx == g_drkRoom.model[k] + *(const int *)(g_drkRoom.model[k] + 0x14)) return DsOfPart(&s, 1, 0, 0, 0);  // the room's own
     if (s.flat) return s;  // (round 2: a prop in a flat room goes by the pools; no need to look at it)
+    if (g_drkLike) part = g_drkLike;
     {
         const BYTE *const r = part + *(const int *)(part + 8);
         ni = *(const int *)(r + 0x20), nv = *(const int *)(r + 0x24);

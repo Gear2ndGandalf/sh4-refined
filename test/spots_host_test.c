@@ -7,6 +7,7 @@
 #include "../src/texpack_core.h"
 #define DATA_ "data"
 #define STUDIO "spots_test_files"
+#define LOOSE "spots_test_files"
 
 // ---- what the mod gives spots.inc
 typedef HRESULT(STDMETHODCALLTYPE *Release_t)(void *);
@@ -94,11 +95,12 @@ static HRESULT __stdcall EDip(void *d, DWORD prim, UINT mn, UINT nv, UINT st, UI
 }
 // ---- packs in a folder of the test
 static char g_work[MAX_PATH];
+static const char *g_from = STUDIO;
 static void Copy(const char *pack, const char *file, const char *as)
 {
     char a[MAX_PATH], b[MAX_PATH];
     sprintf_s(b, sizeof b, "%s\\%s", g_work, pack), CreateDirectoryA(b, NULL), strcat_s(b, sizeof b, "\\spots"), CreateDirectoryA(b, NULL);
-    sprintf_s(a, sizeof a, STUDIO "\\%s", file), strcat_s(b, sizeof b, "\\"), strcat_s(b, sizeof b, as);
+    sprintf_s(a, sizeof a, "%s\\%s", g_from, file), strcat_s(b, sizeof b, "\\"), strcat_s(b, sizeof b, as);
     T(CopyFileA(a, b, FALSE), "copy %s", b);
 }
 static void Clean(const char *pack)
@@ -325,31 +327,59 @@ int main(void)
         T(fine == 4 && cut, "all four, %d cut: %d", cut, fine), Set("Off"); for (i = 0; i < 40; ++i) Frame();
         M(0x12F6D70) = 0, g_lan.on = 0, Room("fr09", 3, 9, 0, 3), SpotFrameEnd(), Frame(), T(g_spot.n == 1, "fr09 again");
     }
+    // 7b. v4.4.0 LOOSE: paint on the room's loose things (the kitchen with its fridge: parts 6 and 7 of the file), drawn by the props' code with a matrix of their own
+    {
+        static const struct { int entry, spots; } kThing[] = { { 5, 1 }, { 6, 3 }, { 7, 1 }, { 8, 1 } };
+        BYTE *coll, *const was = g_door;
+        int j;
+        Clean("b"), Copy("b", "5b079000000019f1.dds", "5b07b98d89aa9da9.dds"), Copy("b", "5b079000000019f1.dds", "5b07b0e1284de380.dds");
+        g_from = LOOSE, Copy("b", "rl00a_loose.spot", "rl00a.spot"), g_from = STUDIO;
+        (void)RoomFile("rl00a.bin", &coll);
+        for (j = 0; j < 4; ++j) {
+            Room("rl00a", 1, 1, 0, 0), g_door = g_file + ((DWORD *)g_file)[1 + kThing[j].entry];
+            T(DsI(g_door) == (int)DS_MAGIC, "part %d is a model", kThing[j].entry);
+            Layers(0, NULL, NULL), SpotFrameEnd(), Frame(), Refer(), Layers(1, "b", NULL), SpotFrameEnd();
+            T(g_spot.files == 1 && g_spot.own == 15 && g_spot.n == 21 && g_spot.texN == 2, "15 on the room, 6 on its things: %d, %d", g_spot.own, g_spot.n - g_spot.own);
+            Frame(), i = (unsigned)Behind("a loose thing", 0), T((int)i == 15 + kThing[j].spots, "part %d: %d spots drawn", kThing[j].entry, (int)i);
+            g_door = NULL, Frame(), Layers(0, NULL, NULL), SpotFrameEnd(), Frame(), Refer(), Layers(1, "b", NULL), SpotFrameEnd(), Frame(), T(Behind("the thing is not there", 0) == 15, "no paint without its thing");
+        }
+        printf("  %s\n", g_lastV);
+        g_door = g_file + ((DWORD *)g_file)[1 + 6], Coll(coll), Set("Medium"), g_lan.on = 1, g_lan.r = 900, memcpy(g_lan.p, g_spot.part[0].part + SPT_DATA, 12);
+        for (i = 0; i < 400 && !(g_drm.state == DRM_READY && g_drm.use); ++i) Frame();
+        g_drkRoom.st.flat = 0;  // (Room 302 counts as flat; in the other rooms the thing at hand is measured)
+        Frame(), T(g_drm.spots == 15, "the finer floors cut the room's own paint only: %d", g_drm.spots);
+        for (i = 0, k = 0, s = 0; i < sizeof g_drkPart / sizeof g_drkPart[0]; ++i)
+            for (j = 0; j < g_spot.n; ++j) k += g_drkPart[i].part == g_spot.part[j].part, s += j >= g_spot.own && g_drkPart[i].part == g_spot.part[j].wall;
+        T(!k && s && !g_drkLike, "the Darkness measures the thing, never its paint: %d", k), printf("  %d of the things' parts measured\n", s);
+        for (i = 1, k = 0; (int)i < g_ats; ++i) if (g_at[i].t != &g_wallTex) ++k, T(g_at[i].vs == g_at[i - 1].vs, "the thing's shader");
+        T(k == 18, "in the dark, too: %d", k), Set("Off"); for (i = 0; i < 40; ++i) Frame();
+        M(0x12F6D70) = 0, g_lan.on = 0, g_door = was, Clean("b"), Layers(1, "a", NULL), Room("fr09", 3, 9, 0, 3), SpotFrameEnd(), Frame(), T(g_spot.n == 1 && g_spot.own == 1, "fr09 again");
+    }
     g_refuse = 1, g_anoms = 0, Frame(), T(!g_spotOff, "refused once"), Frame(), Frame(), Frame(), T(g_spotOff && g_anoms == 1 && g_refused == 3 && Stock() && !g_texAlive, "refused three times: off, said once, all given back"), g_refuse = 0, g_spotOff = 0;
     SpotFrameEnd(), T(g_spot.n == 1, "(the test turns it on again)");
     { void *const vb = g_spot.part[0].part; g_spot.part[0].ord = NULL, g_spot.part[0].part = (BYTE *)16, g_anoms = 0, Frame(), T(g_spotOff && g_anoms == 1, "a fault: off for this session"), T(g_t0 == &g_wallTex && g_wallTex.refs == 1, "... and the states are back"); (void)vb; }
     T(Stock() && !g_spot.have, "... the game's bytes, too"), g_spotOff = 0, g_spotIn = 0, memset(&g_spot, 0, sizeof g_spot), g_budget = 0, g_texAlive = 0;
     // 8. a cell whose light goes out in play: another part of the same file, followed in the very picture
     Room("mz24", 4, 24, 0, 0), Copy("a", "mz24.spot", "mz24.spot"), SpotFrameEnd(), Frame();
-    T(g_spot.n == 1 && g_spot.entry == 0, "the cell, part 0: %d", g_spot.n);
+    T(g_spot.own == 1 && g_spot.n == 2 && g_spot.entry == 0, "the cell, part 0 (part 1 is kept beside it): %d, %d", g_spot.own, g_spot.n);
     {
         BYTE c0[24];
         const int t = g_texs_;
         memcpy(c0, ((Buf *)g_spot.part[0].vb)->p, 24);
         g_room = g_file + ((DWORD *)g_file)[2], M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, g_ats = 0, Picture();
         for (i = 0, k = 0; (int)i < g_ats; ++i) k += Ours(&g_at[i]) != 0;
-        T(k == 1 && g_spot.entry == 1 && g_texs_ == t, "the light goes out: the spot of part 1 in the same picture, its picture kept");
+        T(k == 1 && g_spot.entry == 1 && g_spot.own == 1 && g_spot.n == 2 && g_texs_ == t, "the light goes out: the spot of part 1 in the same picture, its picture kept");
         T(!memcmp(c0, ((Buf *)g_spot.part[0].vb)->p, 12) && memcmp(c0 + 12, ((Buf *)g_spot.part[0].vb)->p + 12, 4), "the same place, the other light");
-        SpotFrameEnd(), T(g_spot.n == 1 && g_texs_ == t, "and it stays");
+        SpotFrameEnd(), T(g_spot.own == 1 && g_spot.n == 2 && g_texs_ == t, "and it stays");
     }
     // 9. broken files, another mod at our place, a device that is another one
     { char p[MAX_PATH]; HANDLE h; DWORD w; sprintf_s(p, sizeof p, "%s\\a\\spots\\mz24.spot", g_work), h = CreateFileA(p, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), SetFilePointer(h, 48, NULL, FILE_BEGIN), WriteFile(h, "\x01\x02\x03\x04", 4, &w, NULL), CloseHandle(h); }
     g_logs = 0, SpotRescan(), SpotFrameEnd(), T(Stock() && !g_spot.files && g_logs == 1 && strstr(g_last, "left out"), "a broken file: one line: %s", g_last), Frame(), Frame(), T(g_logs == 1, "once");
     Copy("a", "mz24.spot", "mz24.spot"), g_anoms = 0, ((BYTE *)0x424915)[1] ^= 1, SpotRescan(), SpotFrameEnd(), SpotFrameEnd();
     T(g_spotOff && g_anoms == 1 && !memcmp((void *)0x42490E, kSpotSite[0].b, 5) && !g_texAlive, "another mod at 00424915: nothing patched, off: %s", g_last), ((BYTE *)0x424915)[1] ^= 1, g_spotOff = 0;
-    SpotFrameEnd(), T(g_spot.n == 1 && !Stock(), "in again");
-    { static struct { void **vt; } s_dev2; s_dev2.vt = g_devVt, DEV = &s_dev2; k = g_texs_; SpotFrameEnd(), T(g_spot.n == 1 && g_spot.dev == (void *)&s_dev2 && g_texs_ == k + 1 && g_texAlive == 1, "another device: everything made anew"); }
-    M(0xFD5A94) = 25, SpotFrameEnd(), T(g_spot.have && g_spot.n == 1, "another number, the file still stands"), M(0xFD6C5C) = 0, M(0xFD5A94) = 26, SpotFrameEnd(), T(Stock() && !g_spot.have && !g_texAlive && !g_budget, "the room is left");
+    SpotFrameEnd(), T(g_spot.own == 1 && g_spot.n == 2 && !Stock(), "in again");
+    { static struct { void **vt; } s_dev2; s_dev2.vt = g_devVt, DEV = &s_dev2; k = g_texs_; SpotFrameEnd(), T(g_spot.own == 1 && g_spot.n == 2 && g_spot.dev == (void *)&s_dev2 && g_texs_ == k + 1 && g_texAlive == 1, "another device: everything made anew"); }
+    M(0xFD5A94) = 25, SpotFrameEnd(), T(g_spot.have && g_spot.own == 1 && g_spot.n == 2, "another number, the file still stands"), M(0xFD6C5C) = 0, M(0xFD5A94) = 26, SpotFrameEnd(), T(Stock() && !g_spot.have && !g_texAlive && !g_budget, "the room is left");
     Clean("a"), Clean("b"), RemoveDirectoryA(g_work);
     printf("spots_host_test: %d checks, %d failed\n", n, bad);
     return bad != 0;

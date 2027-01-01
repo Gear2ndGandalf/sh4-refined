@@ -394,11 +394,17 @@ static int StwPartLevel(const BYTE *part)  // the part at hand -> g_stwPart; how
     return g_stwPart.level;
 }
 // v4.1.0 SPOTS: a group that one of these triangles belongs to is gone or on its way (ord: their numbers among the triangles of the room part's strip)
+// v4.4.0 LOOSE: a part that is not the room's own is a thing: it goes as a whole, and its paint with it
 static int StwTrisGone(const BYTE *part, const int *ord, int n)
 {
     const StwPart *q;
     int i, was = -1;
-    if (!g_stwIn || g_stwFault || !g_stwF.act || g_stwF.frame != g_fxFrame || !(q = StwPartOf(part)) || !q->runs) return 0;
+    if (!g_stwIn || g_stwFault || !g_stwF.act || g_stwF.frame != g_fxFrame) return 0;
+    if (!(q = StwPartOf(part))) {
+        float lo[3], hi[3];
+        return StwEff(StwThingLevel(part, lo, hi, &i)) != 0;
+    }
+    if (!q->runs) return 0;
     for (i = 0; i < n; ++i) {
         const int g = ord[i] < q->nt ? g_stwWorld.of[q->first + ord[i]] : was;
         if (g != was && StwEff(ShowLevel(&g_stwShow, g_stwWorld.grp, g))) return 1;

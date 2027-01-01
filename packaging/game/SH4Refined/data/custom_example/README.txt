@@ -283,6 +283,7 @@ a picture holds the piece of wall that was painted on, as every repainted textur
 GOOD TO KNOW
     - Enter the room again to see a new spot. With Live preview in SH4 Texture Studio a repainted one shows at once.
     - The spots of all mods that are on are shown; where two lie on the same place, the upper mod's is on top.
+    - Since v4.4.0 spots also show on the loose things of a room (a fridge, a cupboard, a lamp), while the thing is there.
     - At most 64 spots a room, pictures up to 2048 x 2048. They count in [Custom] MaxMB.
     - A file made for another version of the room, or a damaged one, is left out as a whole; the log says why (lines that
       start with "painted spots:").

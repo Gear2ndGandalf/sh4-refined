@@ -15,6 +15,9 @@
 //   * the walls' depth of dof.inc: nothing to do, the wall has the same.
 // Which file the room is: the game's file cache 0x13D1BF0 names the file that [FD6C5C] (the part of the file that is drawn) lies in, so a room whose
 //   part changes in play (the cells' light, Room 302 by the story) is followed at its next picture.
+// v4.4.0 LOOSE: the file's other parts are the room's loose things (a fridge, a cabinet's door), which the props' own code draws through the same drawer (SgEmDraw
+//   0x422BA0), with their own matrix, which still stands when our spot is drawn. Their spots are made with the room's own, behind them (g_spot.own). Darkness measures
+//   the thing itself for its spot (g_drkLike), its finer floors know the room's own only (SpotPartAt); a thing that See Through Walls takes away takes its paint along.
 // Live preview: SH4 Texture Studio's poke of a spot's picture (poke.inc, SpotPoke): made anew from the poked bytes, from the file again after a revert.
 // Buffers and pictures are MANAGED: they outlive a device reset. Another device, another room, the switch, Your Content: everything goes back.
 #include "spots_sim.h"
@@ -49,6 +52,7 @@ static struct {
     void *dev;
     SpotFile f[SPOT_FILES];
     int files, n, texN, left;  // files that are right; parts; pictures; pictures not read yet
+    int own;                   // v4.4.0 LOOSE: the first of the parts lie on the room's own model, the others on its loose things
     SpotPart *part;            // SPOT_PARTS of them, while a room has spots
     short hash[SPOT_HASH];     // the first spot of a wall + 1
     SpotTex tex[SPOT_TEX];
@@ -148,7 +152,7 @@ static void SpotPartsDrop(void)
 {
     int i;
     const int had = g_spot.n;
-    g_spot.n = 0;
+    g_spot.n = g_spot.own = 0;
     for (i = 0; i < had; ++i) {
         SpotPart *const q = &g_spot.part[i];
         SpotRelease(&q->vb), SpotRelease(&q->nb), SpotRelease(&q->ib);
@@ -300,7 +304,7 @@ static int SpotBuffer(void *dev, int what, const void *from, UINT n, void **o)
     ((DrmUnk_t)VT(*o, DRMB_UNLOCK))(*o);
     return 1;
 }
-static int SpotPartMake(const SptRec *r, const BYTE *f, int layer, const BYTE *b, DWORD len, SptFind *w)  // one record on the part of the file that is drawn now; 0 = no more room
+static int SpotPartMake(const SptRec *r, const BYTE *f, int layer, const BYTE *b, DWORD len, SptFind *w)  // one record on its part of the file (b, len); 0 = no more room
 {
     const BYTE *const cor = SptCorner(f, r);
     SpotPart *const q = &g_spot.part[g_spot.n];
@@ -331,20 +335,24 @@ static int SpotPartMake(const SptRec *r, const BYTE *f, int layer, const BYTE *b
     g_spot.hash[h] = (short)g_spot.n;
     return 1;
 }
-static void SpotParts(const BYTE *model)  // the spots on the part of the room file that is drawn now
+static void SpotParts(const BYTE *model)  // the spots on the part of the room file that is the room now, then those on its loose things
 {
     SptFind *const w = (SptFind *)HeapAlloc(GetProcessHeap(), 0, sizeof *w);
     unsigned i, at = 0, len = 0;
-    int k, full = !w;
+    int k, loose, full = !w;
     SpotPartsDrop();
     g_spot.model = model, g_spot.entry = -1;
     for (i = 0; i < *(const DWORD *)g_spot.file; ++i) if (SptEntry(g_spot.file, g_spot.size, i, &at, &len) && g_spot.file + at == model) { g_spot.entry = (int)i; break; }
-    for (k = 0; k < g_spot.files && g_spot.entry >= 0 && !full; ++k)
-        for (i = 0; i < SptRecs(g_spot.f[k].b) && !full; ++i) {
-            SptRec r;
-            SptRecAt(g_spot.f[k].b, i, &r);
-            if ((int)r.entry == g_spot.entry) full = !SpotPartMake(&r, g_spot.f[k].b, g_spot.f[k].layer, model, len, w);
-        }
+    for (loose = 0; loose < 2; ++loose) {  // (the room's own first: they are what must not be missing)
+        for (k = 0; k < g_spot.files && g_spot.entry >= 0 && !full; ++k)
+            for (i = 0; i < SptRecs(g_spot.f[k].b) && !full; ++i) {
+                SptRec r;
+                SptRecAt(g_spot.f[k].b, i, &r);
+                if (((int)r.entry != g_spot.entry) == loose && SptEntry(g_spot.file, g_spot.size, r.entry, &at, &len))
+                    full = !SpotPartMake(&r, g_spot.f[k].b, g_spot.f[k].layer, g_spot.file + at, len, w);
+            }
+        if (!loose) g_spot.own = g_spot.n;
+    }
     if (w) HeapFree(GetProcessHeap(), 0, w);
     if (full && LogQuota(&g_spotQ, 20)) Log("painted spots: %s: no memory, or more spots than fit: some are not shown", g_spot.bank);
     if (g_spot.n) DrmSpotsNew();
@@ -401,7 +409,7 @@ static void SpotLoad(void)  // the .spot files of this room, the lowest pack fir
         SpotParts(g_spot.model), g_spot.first = 1;
         SpotTexWork();
         if (LogQuota(&g_spotRoomQ, 60))
-            LogV("painted spots: %s: %d file(s), %d spot mesh(es) on part %d, %d picture(s)%s; %.1f ms", g_spot.bank, g_spot.files, g_spot.n, g_spot.entry, g_spot.texN,
+            LogV("painted spots: %s: %d file(s), %d spot mesh(es) on part %d, %d on its other parts, %d picture(s)%s; %.1f ms", g_spot.bank, g_spot.files, g_spot.own, g_spot.entry, g_spot.n - g_spot.own, g_spot.texN,
                  g_spot.left ? " (some still to be read)" : "", SpotMs(t0.QuadPart));
     }
     g_spot.stamp = SpotStamp();
@@ -477,7 +485,7 @@ static void SpotFrameEnd(void)  // FrameEndC
         __try {
             SpotDrop();
         } __except (EXCEPTION_EXECUTE_HANDLER) {
-            g_spot.n = g_spot.files = 0, g_spot.have = 0;
+            g_spot.n = g_spot.own = g_spot.files = 0, g_spot.have = 0;
         }
     }
 }
@@ -533,11 +541,12 @@ static int SpotDraw(void *dev, const SpotPart *q, int lit)  // 0 = the device re
              (!lit || !FAILED(((DrmStream_t)VT(dev, DRMV_STREAM))(dev, 1, q->nb, 12))) && !FAILED(((DrmIdx_t)VT(dev, DRMV_INDICES))(dev, q->ib, 0));
         *nv = q->nv, *ni = q->ni;
         if (ok) {
-            if (g_drkIn) DrkSelect(id, q->part, at);
+            if (g_drkIn) g_drkLike = q->wall, DrkSelect(id, q->part, at);  // (v4.4.0 LOOSE: as bright as the thing it lies on)
             else ((int(__cdecl *)(unsigned))0x404EA0)(id);
             ok = !FAILED(((StwDip_t)VT(dev, STWV_DIP))(dev, 5, 0, (UINT)*nv, 0, (UINT)*ni - 2));
         }
     } __finally {
+        g_drkLike = NULL;
         ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, k.tex);
         if (k.tex) ((Release_t)VT(k.tex, VT_RELEASE))(k.tex);  // (GetTexture AddRef'd)
         tss(dev, 0, kTss[0], k.u), tss(dev, 0, kTss[1], k.v);
@@ -584,7 +593,7 @@ static void __cdecl SpotAfter(const BYTE *wall, int lit)  // the game's part is 
         SpotDie("a fault while a spot was drawn");
     }
 }
-static const BYTE *SpotPartAt(int i) { return i < g_spot.n ? g_spot.part[i].part : NULL; }  // dark_mesh.inc g_drmSpot
+static const BYTE *SpotPartAt(int i) { return i < g_spot.own ? g_spot.part[i].part : NULL; }  // dark_mesh.inc g_drmSpot (v4.4.0 LOOSE: a loose thing is not cut, so its paint is not)
 // ---------------------------------------------------------------- the switch
 static void SpotReadIni(int atInit)  // the start (DllMain), and an edit of the ini outside the game (items.inc SpIniPoll)
 {

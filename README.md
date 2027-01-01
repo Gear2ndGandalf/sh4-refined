@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.3.0 (new, not yet tested in game; the last tested version is v3.107.0)**
+**Current version: v4.4.0 (new, not yet tested in game; the last tested version is v3.107.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -56,11 +56,9 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.3.0** brings the menus in seven languages. New, not yet tested in game.
-- SH4 Refined's own menus now come in Dutch, French, German, Italian, Portuguese, Russian and Spanish. Choose one under Options > Interface > Menu Words.
-- They are first drafts, written and checked by AI programs and not yet read by native speakers. Corrections are welcome.
-- The floating menu (F8) stays English, and eight rows keep the game's own language.
-- An update never replaces a text you changed.
+**v4.4.0** shows painted spots on loose things too. New, not yet tested in game.
+- What you paint with SH4 Texture Studio on a fridge, a cupboard, a lamp or another thing that stands in a room by itself now shows in the game.
+- The paint is as bright as the thing it lies on, moves with it, and is gone while the thing is not there.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
