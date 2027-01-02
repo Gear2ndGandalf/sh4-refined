@@ -9,6 +9,7 @@
 // Nothing is kept between two calls. After hudplus_sim.h and hbdraw_sim.h (hudbars.inc). Tests: test\menupv_test.c.
 #ifndef MENUPV_SIM_H
 #define MENUPV_SIM_H
+#include "stockbar_sim.h"  // v4.7.0 HDBAR
 #include "hudbelt_sim.h"  // v3.91 LOOK: the belt cursor's colours
 //   MPV_BELT   v3.91 LOOK: the belt's cursor on a weapon and on an item, in the colours of the three belt rows
 enum { MPV_NONE, MPV_PLUS, MPV_STOCK, MPV_CURSE, MPV_BARS, MPV_BELT, MPV_N };
@@ -21,12 +22,13 @@ typedef struct {
     float hp, charge;                          // the stock gauge's: 0 .. 1
     float fsK, t;                              // Filter Strength's factor (HstVisionNow); seconds, for what moves by itself
     unsigned cur[2]; int row;                  // v3.91 LOOK: the cursor's colour on a weapon, on an item; the chosen row (HUDR_*, -1 = none)
+    int hdOn; StbIn hd; float size;            // v4.7.0 HDBAR: Health Bar HD: the same drawing as in play; the row Size
 } PvwSet;
 // v3.91 LOOK: which rows show the belt, what a row wants to see first (hud_sim.h HUDA_*), and whether the chosen row or its value is a new one
 static int PvwOnBelt(int hudRow) { return hudRow == HUDR_BELT || hudRow == HUDR_WCUR || hudRow == HUDR_ICUR; }
 static int PvwAsk(int hudRow)
 {
-    return hudRow == HUDR_CHARGE || hudRow == HUDR_RING ? HUDA_CHARGE : hudRow == HUDR_REGEN ? HUDA_HEAL : hudRow == HUDR_COLOUR || hudRow == HUDR_LINE ? HUDA_HEALTH : HUDA_LOOP;
+    return hudRow == HUDR_CHARGE || hudRow == HUDR_RING || hudRow == HUDR_SFX ? HUDA_CHARGE : hudRow == HUDR_REGEN ? HUDA_HEAL : hudRow == HUDR_COLOUR || hudRow == HUDR_LINE ? HUDA_HEALTH : HUDA_LOOP;
 }
 typedef struct { int on, row, val; } PvwTurn;
 static int PvwTurned(PvwTurn *t, int row, int val)
@@ -90,6 +92,13 @@ static void PvwStock(HstBatch *b, const HstLook *l, const PvwSet *s, float cx, f
     const float r = HplSat(s->hp), q = HplSat(s->charge), x = cx - 100.0f * sx, y = cy - 24.0f * sy;
     const int grey = l->vision != HBT_STOCK;
     float c[4];
+    if (s->hdOn) {                             // v4.7.0 HDBAR: 100 % is 0.77 of the box, so 200 % still fits
+        const float z = 0.96f * (s->size < 1.0f ? 0.4f + 0.4f * s->size : 0.56f + 0.24f * s->size);
+        StbIn in = s->hd;
+        in.x = cx - 100.0f * sx * z, in.y = cy - 24.0f * sy * z, in.kx = sx * z, in.ky = sy * z;
+        StbDraw(b, l, &in);
+        return;
+    }
     PvwPs2(l, PvwGaugeCol(r, s->t), PVW_GAUGE_A, c);
     PvwPic(b, s->gauge, grey, x + 19.0f * sx, y + 22.0f * sy, x + (19.0f + 134.0f * r) * sx, y + 27.0f * sy, 248.0f, 49.0f, 256.0f, 54.0f, c);
     if (q > 0.0f) {                            // brighter with the charge; full: five pulses a second
@@ -246,7 +255,7 @@ static void PvwDraw(HstBatch *b, const HstLook *l, int kind, const PvwSet *s, fl
     if (kind == MPV_CURSE) PvwCurse(b, l, s, x0, y0, x1, y1, sy);
     else if (kind == MPV_BELT) PvwBelt(b, l, s, cx, cy, HplMin((y1 - y0) / 64.0f, (x1 - x0) / 104.0f));  // v3.91 LOOK
     else if (kind == MPV_BARS) PvwBars(b, l, s, x0, y0, x1, y1);
-    else if (kind == MPV_STOCK && !s->gauge) PvwText(b, l, cx, cy, h, HSL_CENTRE, "Stock: the game's own gauge", x1 - x0);
+    else if (kind == MPV_STOCK && !s->gauge && !s->hdOn) PvwText(b, l, cx, cy, h, HSL_CENTRE, "Stock: the game's own gauge", x1 - x0);
     else if (kind == MPV_STOCK) {
         const float z = HplMin(1.0f, HplMin((x1 - x0) / (200.0f * sx), (y1 - y0) / (50.0f * sy)));
         PvwStock(b, l, s, cx, cy, sx * z, sy * z);

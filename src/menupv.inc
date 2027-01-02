@@ -67,6 +67,25 @@ static void PvwRead(PvwSet *s, int kind, void *dev)  // hp, charge, fsK and t ar
     s->tag = "EILEEN", memcpy(s->th, kHer, sizeof s->th);
     // v3.98.0 HUD: also while the player's own ring is ours (hud.inc HudCurse): this row is companion Eileen's; the player's follows Playable Eileen's rows
     if (kind == MPV_STOCK) s->gauge = PvwGauge(dev);
+    s->hdOn = kind == MPV_STOCK && HudRowGet(HUDR_BAR) == 0;
     s->row = -1;                               // v3.91 LOOK: (the caller's); the belt cursor's two colours as the belt would show them
     s->cur[0] = HudRowGet(HUDR_BELT) == 1 ? HudCursorRgb(0) : HbltRgbOfPs2(HBLT_STOCK_WEAPON), s->cur[1] = HudRowGet(HUDR_BELT) == 1 ? HudCursorRgb(1) : HbltRgbOfPs2(HBLT_STOCK_ITEM);
+}
+// v4.7.0 HDBAR: the HD bar of a sample (s->hp and s->charge are set), with its rows as they stand and a clock of its own; l gets Opacity
+static void PvwHd(PvwSet *s, HstLook *l)
+{
+    static StbFeel s_f;
+    static DWORD s_last;
+    const DWORD now = GetTickCount(), gap = now - s_last;
+    HplTick k;
+    if (!s->hdOn) return;
+    if (gap > 500 || (s_f.st.started && s->hp - s_f.st.lastHp > 0.25f)) memset(&s_f, 0, sizeof s_f);  // (the page was opened, the round begins anew)
+    s_last = now;
+    StbFeelTick(&k, (float)(gap > 100 ? 100 : gap) * 0.001f, s->hp, 100.0f, s->charge, 0);
+    HplStep(&s_f.st, &k);
+    memset(&s->hd, 0, sizeof s->hd);
+    StbTake(&s->hd, &s_f, &k);
+    s->hd.hp = HplSat(s->hp), s->hd.a = 1.0f, s->hd.lost = HplSat(s_f.st.ghost - s->hp), s->hd.gain = HplSat(s->hp - s_f.st.level);
+    s->hd.beat = StbBeat(s->hp, s->hp >= 0.995f, (int)(s->t * 30.0f));
+    s->size = StbSize(), l->a *= HudOpacMul(HudRowGet(HUDR_SOPAC));
 }

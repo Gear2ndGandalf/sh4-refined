@@ -7,13 +7,28 @@
 #include <math.h>
 #include <string.h>
 
-enum { LAN_OFF, LAN_SHORT, LAN_LONG, LAN_N };  // [ScreenEffects] Lantern
-static const char *const kLanName[LAN_N] = { "Off", "Short", "Long" };
-static const float kLanReach[LAN_N] = { 0.0f, 750.0f, 1300.0f };  // v3.91.2 LANT2: 4 and 7 metres, decided by the user (was 450, 700)
-static const float kLanGain[LAN_N] = { 0.0f, 0.92f, 0.95f };      // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
+enum { LAN_OFF, LAN_ON, LAN_N };  // [ScreenEffects] Lantern (v4.7.0 BARS: was Off / Short / Long; the two are read as On with their own range)
+static const char *const kLanName[LAN_N] = { "Off", "On" };
+enum { LAN_SHORT = 1, LAN_LONG, LAN_MADE };    // the two lanterns of v3.91 .. v4.6: every other range is measured by them
+static const float kLanReach[LAN_MADE] = { 0.0f, 750.0f, 1300.0f };  // v3.91.2 LANT2: 4 and 7 metres, decided by the user (was 450, 700)
+static const float kLanGain[LAN_MADE] = { 0.0f, 0.92f, 0.95f };      // ... x the strength: (1 - d^2 / r^2)^2 falls later with the longer reach; so within a metre (188) nothing is brighter than it was
                                                                   // v3.93.1 BODY: + 3.4 %, + 1.1 % (.775, .898): the flame is further out, the floor round her stays as bright
                                                                   // v3.95.1 FRONT: again (.801, .908): the flame hangs higher
 static const float kLanRgb[3] = { 0.92f, 0.69f, 0.54f };          // near the game's burning Torch (.89 .67 .54)
+// v4.7.0 BARS: [ScreenEffects] LanternRange, 2 to 12 metres in steps of a half; 187.5 units to the metre, so that 4 metres are Short's 750. 7 metres are
+// Long's 1300, as they always were (1312.5 by the measure: one part in a hundred), so nobody's Long changes
+#define LAN_RANGE_N 21
+#define LAN_RANGE_SHORT 4      // the place of 4 metres ...
+#define LAN_RANGE_LONG 10      // ... and of 7
+static float LanMetres(int i) { return 2.0f + 0.5f * (float)i; }
+static float LanReachOf(int i) { return i == LAN_RANGE_LONG ? kLanReach[LAN_LONG] : 187.5f * LanMetres(i < 0 || i >= LAN_RANGE_N ? LAN_RANGE_SHORT : i); }
+static int LanRangeAt(float m) { return m >= 12.0f ? LAN_RANGE_N - 1 : m > 2.0f ? (int)((m - 2.0f) * 2.0f + 0.5f) : 0; }  // the nearest step
+// v4.7.0 BARS: [ScreenEffects] LanternBright, 25 to 200 % in steps of 5; 100 % is the light of before
+#define LAN_BRIGHT_N 36
+#define LAN_BRIGHT_DEF 15
+static int LanPercent(int i) { return 25 + 5 * i; }
+static float LanBrightOf(int i) { return i < 0 || i >= LAN_BRIGHT_N || i == LAN_BRIGHT_DEF ? 1.0f : (float)LanPercent(i) / 100.0f; }
+static int LanBrightAt(float p) { return p >= 200.0f ? LAN_BRIGHT_N - 1 : p > 25.0f ? (int)((p - 25.0f) / 5.0f + 0.5f) : 0; }
 #define LAN_FADE_S 0.5f     // on, off, into a cutscene and out of it
 #define LAN_EASE_S 0.12f    // the place follows her with this time constant
 #define LAN_BODY_S 0.25f    // ... and her measured build with this one
@@ -63,6 +78,7 @@ typedef float (*LanFreeFn)(void *ctx, const float a[3], const float b[3]);  // t
 typedef struct {
     float dt;                     // seconds since the last picture
     int live;                     // the game runs (0: a pause or a menu: the flame stands still, only the row's fade goes on)
+    float want, bright;           // v4.7.0 BARS: the reach (LanReachOf) and the brightness (LanBrightOf) the rows ask for
     int step, scene, snap;        // LAN_*; a cutscene; a new room or a jump: no easing
     int cut;                      // v3.91.2 LANT2: a new shot (a scene begins or ends, its camera jumps): the place without easing, the light at once at full
     int body, eye;                // she is there; first person (Room 302): the place hangs on the eye
@@ -78,6 +94,7 @@ typedef struct {
 typedef struct {
     int have, eye, there;         // there: somebody carries it (in a pause: did when it began)
     float on, reach;              // the fade (linear), the reach on its way
+    float bright;                 // v4.7.0 BARS: the brightness on its way (0: not set yet)
     double clock;                 // the seconds played
     float feet[3], yaw, side, up, ahead, head, hips, k;  // k: how far the flame is out (a wall pulls it back)
     int pick;                     // v3.95.1 FRONT: which way round her (kLanFan) ...
@@ -136,6 +153,16 @@ static float LanStrength(float reach)  // for a reach on its way from Short to L
 {
     return kLanGain[LAN_SHORT] + (kLanGain[LAN_LONG] - kLanGain[LAN_SHORT]) * LanSat((reach - kLanReach[LAN_SHORT]) / (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]));
 }
+// v4.7.0 BARS: brighter than its strongest colour (1) no light can be drawn: one channel after the other would stop there and the flame turn white. So
+// from there on (114 % at Short) all three stay, with their hue, and the light goes further instead: what it gives to a floor grows with the colour and
+// the square of the reach, so this keeps it at the percent asked for. *k: the colour's share; the answer: the reach's
+static float LanBrighter(float reach, float *k)
+{
+    const float most = 1.0f / (kLanRgb[0] * LanStrength(reach)), over = *k / most;
+    if (!(over > 1.0f)) return 1.0f;
+    *k = most;
+    return sqrtf(over);
+}
 // v3.95.1 FRONT: the way from her to the flame -------------------------------
 static const float kLanFan[] = { 0.0f, 0.8f, 1.4f, -1.15f, -1.9f };  // straight ahead (22 degrees to the free hand); then 67, 102 degrees; 44, 87 to the other hand. Never behind her
 #define LAN_FAN ((int)(sizeof kLanFan / sizeof kLanFan[0]))
@@ -189,7 +216,7 @@ static float LanRound(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx)  // st
 static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *o)
 {
     const float dt = in->dt > 0.0f ? in->dt < LAN_DT_MAX ? in->dt : LAN_DT_MAX : 0.0f;
-    const int step = in->step > LAN_OFF && in->step < LAN_N ? in->step : LAN_OFF;
+    const int step = in->step == LAN_ON;
     const int ok = in->body && LanFin(in->feet) && fabsf(in->yaw) < 1.0e4f;
     float a[3], d[3], f, w;
     int i;
@@ -201,7 +228,9 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
     if (step && s->there) s->on = s->on + f < 1.0f ? s->on + f : 1.0f;
     else s->on = s->on - f > 0.0f ? s->on - f : 0.0f;
     if (step) {
-        const float to = kLanReach[step], m = (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]) * f;
+        const float to = in->want > 1.0f && in->want < 1.0e4f ? in->want : kLanReach[LAN_SHORT], m = (kLanReach[LAN_LONG] - kLanReach[LAN_SHORT]) * f;
+        const float tb = in->bright > 0.0f && in->bright < 10.0f ? in->bright : 1.0f;  // v4.7.0 BARS
+        s->bright = s->on <= f || !(s->bright > 0.0f) || fabsf(tb - s->bright) <= f ? tb : s->bright + (tb > s->bright ? f : -f);
         s->reach = s->on <= f || s->reach < 1.0f ? to : fabsf(to - s->reach) <= m ? to : s->reach + (to > s->reach ? m : -m);
     }
     // the place: only while the game runs (or none is known yet)
@@ -245,6 +274,10 @@ static void LanStep(LanSt *s, const LanIn *in, LanFreeFn fr, void *ctx, LanOut *
     }
     o->r = s->reach * s->more * LanBreath(s->clock, f);
     w = LanSmooth(s->on) * LanFlicker(s->clock, f) * LanStrength(s->reach);  // v3.91.2 LANT2: + the strength
+    if (s->bright > 0.0f && s->bright != 1.0f) {  // v4.7.0 BARS
+        float k = s->bright;
+        o->r *= LanBrighter(s->reach, &k), w *= k;
+    }
     for (i = 0; i < 3; ++i) o->rgb[i] = kLanRgb[i] * w;
     o->on = 1;
 }

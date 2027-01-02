@@ -76,7 +76,9 @@ static void Shadow(int i) { g_volLight = 0xDEAD; ((void(__cdecl *)(void *))0x55C
 static void Composite(void) { ((void(__cdecl *)(void))0x55F660)(); }
 static void Next(int pics) { while (pics--) { ++g_fxFrame; g_drkF.frame = g_fxFrame, g_drkF.act = 1, g_drkCarry.on = 0; LanFrame(); } }
 static int StockSites(void) { return !memcmp((void *)0x55C8A3, kLanSite[0].stock, 5) && !memcmp((void *)0x55C9DF, kLanSite[1].stock, 5) && !memcmp((void *)0x55F666, kLanSite[2].stock, 5); }
-static void Lit(void) { g_lan.on = 1; g_lan.reach = kLanReach[g_lanStep]; Next(1); }
+// v4.7.0 BARS: the row of v4.6 and earlier: Short or Long
+static void LanRow(int k) { FxrSet(FXR_LRANGE, k == LAN_LONG ? LAN_RANGE_LONG : LAN_RANGE_SHORT, 1), FxrSet(FXR_LANT, LAN_ON, 1); }
+static void Lit(void) { g_lan.on = 1; g_lan.reach = LanReachOf((int)g_lanRange); Next(1); }
 
 static void TestRow(void)
 {
@@ -94,16 +96,16 @@ static void TestRow(void)
     CK(FxrRowOfFn((DWORD)(ULONG_PTR)FxrIn5) == FXR_LANT, "Options greys it too");
     FxrSet(FXR_DARK, DS_HIGH, 1);
     CK(!r->why(r->arg), "Darkness on: %s", r->why(r->arg) ? r->why(r->arg) : "");
-    r->set(r->arg, 2.0f, 1);
-    CK(r->get(r->arg) == 2.0f && g_lanStep == LAN_LONG && !strcmp(Ini("Lantern"), "Long"), "live and kept: %d %s", (int)g_lanStep, Ini("Lantern"));
+    r->set(r->arg, 1.0f, 1);
+    CK(r->kind == MF_SWITCH && r->get(r->arg) == 1.0f && g_lanStep == LAN_ON && !strcmp(Ini("Lantern"), "On"), "live and kept: %d %s", (int)g_lanStep, Ini("Lantern"));
     CK(g_lanShIn == 7 && !StockSites(), "the three calls stand (%d)", g_lanShIn);
     FxrSet(FXR_DARK, DS_OFF, 1);
-    CK(StockSites() && !g_lanShIn && FxrGet(FXR_LANT) == 2, "Darkness Off: the game's bytes, the choice is kept (%d)", FxrGet(FXR_LANT));
+    CK(StockSites() && !g_lanShIn && FxrGet(FXR_LANT) == 1, "Darkness Off: the game's bytes, the choice is kept (%d)", FxrGet(FXR_LANT));
     FxrSet(FXR_DARK, DS_HIGH, 1);
     r->set(r->arg, 0.0f, 1);
     CK(StockSites() && !strcmp(Ini("Lantern"), "Off"), "Off: the game's bytes");
     SetKey("Lantern", "short"), LanReadIni(0);
-    CK(FxrGet(FXR_LANT) == 1 && g_lanStep == LAN_SHORT && g_lanShIn == 7, "an edit of the ini: the row follows");
+    CK(FxrGet(FXR_LANT) == 1 && g_lanStep == LAN_ON && LanReachOf((int)g_lanRange) == 750 && g_lanShIn == 7, "an edit of the ini: the row follows");
     SetKey("Lantern", "torch"), LanReadIni(0);
     CK(FxrGet(FXR_LANT) == 0 && StockSites(), "nonsense: Off");
     SetKey("LanternShadow", "0"), SetKey("LanternFlicker", "250"), SetKey("Lantern", "Long"), LanReadIni(0);
@@ -135,6 +137,76 @@ static int LineLs(const char *s)
     return !strcmp(o, s) ? 1 : (printf("line: \"%s\"\n", o), 0);
 }
 static int GreyLs(const char *s) { const int v = FxrGet(FXR_LPASS); return FxrFogWhy(FXR_LPASS) && FogLkGrey(LP_FXSETUP, 0) && LineLs(s) && PressLs(8) == v && g_lsSnd == 0x9C44; }  // drawn grey, its line, a press only buzzes
+// v4.7.0 BARS: Darkness, Lantern Range and Lantern Brightness by the keys of Options and by the floating menu
+static int PressBar(int r, int dir)  // 8 right, 4 left: one frame of it; 1: the step sounded
+{
+    static int(__cdecl *const kIn[3])(BYTE *, int) = { FxrIn0, FxrIn10, FxrIn11 };
+    g_lsSnd = 0, g_lsDir = dir, kIn[r == FXR_DARK ? 0 : r - FXR_LRANGE + 1](NULL, kFxrCount[r]), g_lsDir = 0;
+    return g_lsSnd == 0x9C45;
+}
+static int TextIs(int id, const char *s)
+{
+    char o[80];
+    const BYTE *const t = MsgText(id);
+    int i;
+    for (i = 0; i < 79 && t[2 + i] != 0xFF; ++i) o[i] = t[2 + i] ? (char)(0x100 - t[2 + i]) : ' ';
+    o[i] = 0;
+    return !strcmp(o, s) ? 1 : (printf("text: \"%s\", wanted \"%s\"\n", o, s), 0);
+}
+static void TestBars(void)
+{
+    static const DWORD kAt[4] = { 0x4F85A0, 0x4F84A0, 0x56CC40, 0x5542C0 };
+    const void *const kTo[4] = { LsDirs, NoKey, Sound, LsDirs };
+    static const int kRow[3] = { FXR_DARK, FXR_LRANGE, FXR_LBRIGHT };
+    static const char *const kLab[3] = { "Darkness", "Lantern Range", "Lantern Brightness" }, *const kKey[3] = { "DarkLevel", "LanternRange", "LanternBright" };
+    BYTE was[4][5];
+    int i, k, n;
+    for (i = 0; i < 4; ++i) {
+        const DWORD rel = (DWORD)(ULONG_PTR)kTo[i] - (kAt[i] + 5);
+        memcpy(was[i], (void *)(ULONG_PTR)kAt[i], 5), *(BYTE *)(ULONG_PTR)kAt[i] = 0xE9, memcpy((void *)(ULONG_PTR)(kAt[i] + 1), &rel, 4);
+    }
+    SetKey("LanternRange", NULL), SetKey("LanternBright", NULL), SetKey("Lantern", "Off"), SetKey("DarkLevel", "Off"), g_fxrRead = 0;
+    CK(FxrGet(FXR_LRANGE) == LAN_RANGE_SHORT && FxrGet(FXR_LBRIGHT) == LAN_BRIGHT_DEF && !strcmp(Ini("LanternRange"), "(none)") && !strcmp(Ini("LanternBright"), "(none)"), "no keys: 4 m, 100 %%, and nothing is written (%s, %s)", Ini("LanternRange"), Ini("LanternBright"));
+    SetKey("Lantern", "Long"), g_fxrRead = 0;
+    CK(FxrGet(FXR_LANT) == LAN_ON && LanReachOf(FxrGet(FXR_LRANGE)) == 1300 && !strcmp(Ini("Lantern"), "Long") && !strcmp(Ini("LanternRange"), "(none)"), "a Long of before: On, 1300, the file as it was");
+    SetKey("LanternRange", "9.5"), g_fxrRead = 0; CK(LanMetres(FxrGet(FXR_LRANGE)) == 9.5f, "its own range wins");
+    SetKey("LanternRange", "banana"), SetKey("LanternBright", "banana"), SetKey("Lantern", "On"), g_fxrRead = 0; CK(FxrGet(FXR_LRANGE) == LAN_RANGE_SHORT && FxrGet(FXR_LBRIGHT) == LAN_BRIGHT_DEF, "nonsense: 4 m, 100 %%");
+    CK(FxrParse(FXR_LRANGE, "3m") == LanRangeAt(3) && FxrParse(FXR_LRANGE, " 9.5 m ") == LanRangeAt(9.5f) && FxrParse(FXR_LBRIGHT, "45 %") == LanBrightAt(45) && FxrParse(FXR_LBRIGHT, "45") == LanBrightAt(45), "its own unit may stand behind the number");
+    CK(FxrParse(FXR_LRANGE, "3x") < 0 && FxrParse(FXR_LRANGE, "3%") < 0 && FxrParse(FXR_LBRIGHT, "45junk") < 0 && FxrParse(FXR_LBRIGHT, "45m") < 0 && FxrParse(FXR_LBRIGHT, "") < 0, "junk behind it: no value");
+    SetKey("LanternRange", "99"), SetKey("LanternBright", "1"), g_fxrRead = 0; CK(FxrGet(FXR_LRANGE) == LAN_RANGE_N - 1 && FxrGet(FXR_LBRIGHT) == 0, "past the ends: the ends");
+    FxrSet(FXR_DARK, DS_OFF, 1), FxrSet(FXR_LANT, LAN_ON, 1);
+    CK(FxrFogWhy(FXR_LRANGE) && FxrFogWhy(FXR_LBRIGHT) && !FxrFogWhy(FXR_DARK), "grey while Darkness is Off");
+    FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_OFF, 1);
+    k = FxrGet(FXR_LRANGE);
+    CK(FxrFogWhy(FXR_LRANGE) && !strcmp(FxrFogWhy(FXR_LRANGE), "Turn the Lantern on first.") && !PressBar(FXR_LRANGE, 4) && FxrGet(FXR_LRANGE) == k && g_lsSnd == 0x9C44, "grey while the Lantern is Off: a press only buzzes");
+    FxrSet(FXR_LANT, LAN_ON, 1);
+    for (i = 0; i < 3; ++i) {
+        const int r = kRow[i], top = kFxrCount[r] - 1;
+        const MfRow *m = NULL;
+        for (k = 0; k < MfRowCount(MFP_PICTURE); ++k) if (!strcmp(MfRowAt(MFP_PICTURE, k)->label, kLab[i])) m = MfRowAt(MFP_PICTURE, k);
+        FxrSet(r, 0, 1);
+        for (n = 0; n < top; ++n) CK((i == 0 || !FxrFogWhy(r)) && PressBar(r, 8) && FxrGet(r) == n + 1, "%s: Right, step %d of %d", kLab[i], n + 1, top);
+        CK(!PressBar(r, 8) && !g_lsSnd && FxrGet(r) == top, "%s: it stops at the top, no sound", kLab[i]);
+        for (n = top; n > 0; --n) CK(PressBar(r, 4) && FxrGet(r) == n - 1, "%s: Left, step %d", kLab[i], n - 1);
+        CK(!PressBar(r, 4) && !g_lsSnd && FxrGet(r) == 0, "%s: it stops at the bottom", kLab[i]);
+        CK(m && m->kind == MF_BAR, "%s: a bar of the floating menu", kLab[i]);
+        if (m) for (n = 0; n <= top; ++n) {
+            const float x = m->lo + m->step * n;
+            char w[24];
+            m->set(m->arg, x, 1), strcpy_s(w, sizeof w, Ini(kKey[i]));
+            CK(m->get(m->arg) == x && FxrGet(r) == n && x <= m->hi, "%s: %g there is step %d", kLab[i], x, FxrGet(r));
+            g_fxrRead = 0;
+            CK(FxrGet(r) == n && !strcmp(w, Ini(kKey[i])), "%s=%s reads back as step %d, not %d", kKey[i], w, n, FxrGet(r));
+        }
+        CK(m && m->lo + m->step * top == m->hi, "%s: the same ends", kLab[i]);
+        if (i == 0) FxrSet(FXR_DARK, DS_HIGH, 1);
+    }
+    FxrSet(FXR_DARK, 9, 1), FxrSet(FXR_LRANGE, LanRangeAt(6.5f), 1), FxrSet(FXR_LBRIGHT, LanBrightAt(85), 1), FxrIdsMake();
+    CK(TextIs(MSG_BAR0, "45 %") && TextIs(MSG_BAR0 + 1, "6.5 m") && TextIs(MSG_BAR0 + 2, "85 %") && TextIs(MSG_BAR0 + 3, "45 %: " OLW_BAR_DARK_MEDIUM) && TextIs(MSG_BAR0 + 4, "6.5 m: " OLW_BAR_LANTERN_RANGE) && TextIs(MSG_BAR0 + 5, "85 %: " OLW_BAR_LANTERN_BRIGHT), "the numbers and the lines");
+    CK((int)g_drkLevel == 9 && LanReachOf((int)g_lanRange) == 1218.75f && !strcmp(Ini("DarkLevel"), "45%") && !strcmp(Ini("LanternRange"), "6.5") && !strcmp(Ini("LanternBright"), "85"), "live and kept: %s %s %s", Ini("DarkLevel"), Ini("LanternRange"), Ini("LanternBright"));
+    SetKey("LanternRange", NULL), SetKey("LanternBright", NULL), SetKey("Lantern", "Off"), SetKey("DarkLevel", "Off"), g_fxrRead = 0, FxrSet(FXR_LBRIGHT, LAN_BRIGHT_DEF, 0), FxrSet(FXR_LRANGE, LAN_RANGE_SHORT, 0), FxrSet(FXR_LANT, LAN_OFF, 1), FxrSet(FXR_DARK, DS_OFF, 1);
+    for (i = 0; i < 4; ++i) memcpy((void *)(ULONG_PTR)kAt[i], was[i], 5);
+}
 static void TestShadowsRow(void)
 {
     static const DWORD kAt[3] = { 0x5542C0, 0x4F84A0, 0x56CC40 };
@@ -149,12 +221,12 @@ static void TestShadowsRow(void)
         memcpy(was[i], (void *)(ULONG_PTR)kAt[i], 5), *(BYTE *)(ULONG_PTR)kAt[i] = 0xE9, memcpy((void *)(ULONG_PTR)(kAt[i] + 1), &rel, 4);
     }
     CK(!FxrGet(FXR_LPASS) && !g_lpaOn && !g_lpaIn && SiteOk(&kLpaSite), "default Off, the game's bytes at 4EF760");
-    CK(OlRowNth(kOlPage[LP_FXSETUP].rows, 1, 3)->src == OLS_LANPASS && OlSrcNew(OLS_LANPASS, rec, OlRowNth(kOlPage[LP_FXSETUP].rows, 1, 3)) && rec[0] == (DWORD)(ULONG_PTR)FxrIn9 && FxrRowOfFn(rec[0]) == FXR_LPASS, "the row's record; Options greys it by the same rule");
+    CK(OlRowNth(kOlPage[LP_FXSETUP].rows, 1, 5)->src == OLS_LANPASS && OlSrcNew(OLS_LANPASS, rec, OlRowNth(kOlPage[LP_FXSETUP].rows, 1, 5)) && rec[0] == (DWORD)(ULONG_PTR)FxrIn9 && FxrRowOfFn(rec[0]) == FXR_LPASS, "the row's record; Options greys it by the same rule");
     g_lpTable[LP_FXSETUP] = rec, g_lpCount[LP_FXSETUP] = 1;
     // grey, and what the line says
-    FxrSet(FXR_DARK, DS_OFF, 1), FxrSet(FXR_LANT, LAN_LONG, 1); CK(GreyLs("Turn Darkness on first."), "Darkness Off");
+    FxrSet(FXR_DARK, DS_OFF, 1), LanRow(LAN_LONG); CK(GreyLs("Turn Darkness on first."), "Darkness Off");
     FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_OFF, 1); CK(GreyLs("Turn the Lantern on first."), "Lantern Off");
-    FxrSet(FXR_LANT, LAN_LONG, 1); CK(!FxrFogWhy(FXR_LPASS) && !FogLkGrey(LP_FXSETUP, 0) && LineLs("Off: it shines through thin walls. Costs least."), "both on: the row is free");
+    LanRow(LAN_LONG); CK(!FxrFogWhy(FXR_LPASS) && !FogLkGrey(LP_FXSETUP, 0) && LineLs("Off: it shines through thin walls. Costs least."), "both on: the row is free");
     // a press: at once, kept in the file
     FxrSnapshot(), g_snapOn = 1;
     CK(PressLs(8) == 1 && g_lsSnd == 0x9C43 && g_lpaOn && g_lpaIn && LpaOurs() && !g_lpaOff && !strcmp(Ini("LanternPass"), "1"), "On: the pass is in, LanternPass=%s (%d %d %d)", Ini("LanternPass"), g_lpaOn, g_lpaIn, g_lpaOff);
@@ -165,7 +237,7 @@ static void TestShadowsRow(void)
     g_snapOn = snap;
     // Lantern and Darkness take it out and bring it back; the choice stays
     FxrSet(FXR_LPASS, 1, 1), FxrSet(FXR_LANT, LAN_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite) && FxrGet(FXR_LPASS) == 1, "Lantern Off: out, the choice stays");
-    FxrSet(FXR_LANT, LAN_SHORT, 1); CK(g_lpaIn && LpaOurs(), "Lantern on: in"); FxrSet(FXR_DARK, DS_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite), "Darkness Off: out");
+    LanRow(LAN_SHORT); CK(g_lpaIn && LpaOurs(), "Lantern on: in"); FxrSet(FXR_DARK, DS_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite), "Darkness Off: out");
     FxrSet(FXR_DARK, DS_HIGH, 1); CK(g_lpaIn, "and in");
     // the file, by hand
     SetKey("LanternPass", "0"), LanReadIni(0); CK(!FxrGet(FXR_LPASS) && !g_lpaOn && !g_lpaIn, "an edit of the file: the row follows");
@@ -175,7 +247,7 @@ static void TestShadowsRow(void)
     // given up for this session
     FxrSet(FXR_LPASS, 1, 1), LpaDie("the test");
     CK(g_lpaOff && GreyLs("Off this session. See SH4Refined.log.") && !strcmp(Ini("LanternPass"), "1"), "the pass gave up: grey, the choice stays for the next start");
-    FxrSet(FXR_LANT, LAN_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite) && GreyLs("Off this session. See SH4Refined.log."), "also with Lantern Off; the game's bytes"); FxrSet(FXR_LANT, LAN_LONG, 1); CK(!g_lpaIn, "for good");
+    FxrSet(FXR_LANT, LAN_OFF, 1); CK(!g_lpaIn && SiteOk(&kLpaSite) && GreyLs("Off this session. See SH4Refined.log."), "also with Lantern Off; the game's bytes"); LanRow(LAN_LONG); CK(!g_lpaIn, "for good");
     g_lpaOff = 0, g_lanFault = 1; CK(GreyLs("Off this session. See SH4Refined.log."), "the lantern itself gave up"); g_lanFault = 0;
     g_ppResetHook = 0, g_ppOn = 0, i = g_drkInstalled, g_drkInstalled = 1; CK(GreyLs("PostEffects=0 in SH4Refined.ini."), "PostEffects=0"); g_drkInstalled = i, g_ppResetHook = g_ppOn = 1;
     FxrSet(FXR_LPASS, 0, 1), FxrSet(FXR_LANT, LAN_OFF, 1);
@@ -187,7 +259,7 @@ static void TestLight(void)
 {
     float d[3];
     int i;
-    FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), g_lanFlick = 0;
+    FxrSet(FXR_DARK, DS_HIGH, 1), LanRow(LAN_LONG), g_lanFlick = 0;
     Lit(), Next(3);
     for (i = 0; i < 3; ++i) d[i] = g_drkCarry.p[i] - F(0x10A0F60)[i];
     CK(g_drkCarry.on && fabsf(d[0] + 45) < 4 && fabsf(d[1] + 219.5f) < 3 && fabsf(d[2] - 115) < 3 && fabsf(g_drkCarry.r - 1300) < 1, "before her: %f %f %f, reach %f", d[0], d[1], d[2], g_drkCarry.r);
@@ -226,7 +298,7 @@ static void TestShadow(void)
     FxrSet(FXR_LANT, 0, 1), Next(1);
     Shadow(0); CK(g_volLight == room && Len() == 2000, "stock: her shadow from the room's light (%lX, %f)", g_volLight, Len());
     // the lantern
-    FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    LanRow(LAN_LONG), Lit();
     Shadow(0);
     d = sqrtf((l[0] - g_drkCarry.p[0]) * (l[0] - g_drkCarry.p[0]) + (l[2] - g_drkCarry.p[2]) * (l[2] - g_drkCarry.p[2]));
     CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight && fabsf(Len() - (g_drkCarry.r * 1.2f < 2000 ? g_drkCarry.r * 1.2f : 2000)) < 2, "hers from the lantern (%lX, %f)", g_volLight, Len());
@@ -252,7 +324,7 @@ static void TestShadow(void)
     ((BYTE *)(ULONG_PTR)cfg)[0x19] = 0, D(0xFD5A90) = 5;
     FxrSet(FXR_LANT, 0, 1), Next(1), g_vols = g_comps = 0, Shadow(0), Shadow(2), Composite();
     CK(!g_vols && !g_comps, "the switch Off, no lantern: no shadow (%d, %d)", g_vols, g_comps);
-    FxrSet(FXR_LANT, LAN_LONG, 1), Lit(), g_vols = g_comps = 0;
+    LanRow(LAN_LONG), Lit(), g_vols = g_comps = 0;
     Shadow(2), Composite(); CK(!g_vols && !g_comps, "others: none, and no composite (%d, %d)", g_vols, g_comps);
     Shadow(0), Shadow(1), Shadow(2), Composite();
     CK(g_vols == 2 && g_comps == 1 && LanForced(), "she and her weapon throw one, and it is drawn (%d, %d)", g_vols, g_comps);
@@ -308,7 +380,7 @@ static void TestDraw(void)
     g_vt[SPV_SETVS] = g_vt[SPV_SETPS] = D2, g_vt[SPV_SETTEX] = D3_, g_vt[FXV_SETPSC] = DPsc, g_vt[SPV_DRAWUP] = DUp;
     g_rs[60] = 0x3C000000, g_ts[0][1] = 4, g_ts[0][2] = 0, g_ts[0][3] = 2, g_ts[0][4] = 4, g_ts[0][5] = 0, g_ts[0][6] = 2;
     memcpy(was, g_ts, sizeof was), g_shEdge = SH_STOCK, g_shMenu = 0, g_shDark = 85;
-    g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, LanRow(LAN_LONG), Lit();
     hr = ShDrawHook(&g_dev, 4, 0, 4);
     CK(!hr && g_dps == 1 && fabsf(Inside() - .75f) < .01f && g_at[2] == 3 && g_at[3] == 3, "the game's edge: inside %f (factor %08lX, op %lu)", Inside(), g_at[0], g_at[1]);
     CK(!memcmp(was, g_ts, sizeof was) && g_rs[60] == 0x3C000000 && !g_shLan.on, "its states are back");
@@ -343,7 +415,7 @@ static void TestDoor(void)
     const float x0 = F(0x10A0F60)[0];
     int i, lit = 0;
     float d;
-    g_lanFault = 0, g_lanRay = -1, D(0xFD5A90) = 2, D(0xFD5A94) = 1, D(0xFD6C78) = 1, FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), Coll(0), Lit(), Next(3);
+    g_lanFault = 0, g_lanRay = -1, D(0xFD5A90) = 2, D(0xFD5A94) = 1, D(0xFD6C78) = 1, FxrSet(FXR_DARK, DS_HIGH, 1), LanRow(LAN_LONG), Coll(0), Lit(), Next(3);
     CK(AtHer() && g_lanRay == 1 && !g_lanRayBad, "lit in the first room, the walls are asked");
     D(0xFD5A94) = 2, D(0xFD6C78) = 0, Coll(0x36000000);  // through the door
     for (i = 0; i < 6; ++i) Next(1), lit += g_drkCarry.on;
@@ -414,7 +486,7 @@ static void TestCutscene(void)
     const float full = kLanGain[LAN_LONG] * kLanRgb[0];
     int i, k;
     g_lanFault = g_lanBad = 0, g_lanFlick = 0, g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 1, D(0xFD5A94) = 1;  // Room 302, seen through her eyes in play
-    D(0x12F6D70) = D(0x12F6D74) = D(0x12F6D78) = 0, FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    D(0x12F6D70) = D(0x12F6D74) = D(0x12F6D78) = 0, FxrSet(FXR_DARK, DS_HIGH, 1), LanRow(LAN_LONG), Lit();
     CK(g_drkCarry.on && g_lan.eye, "play: from the eye");
     for (k = 0; k < 2; ++k) {  // Henry's scene model, then the model of play in a scene (13D)
         D(0xFD5C20) = 1, D(0x10774B4) = 0, D(0x10774A8) = 0, D(0x10774B8) = 2 + k, Next(2);  // the scene is read, the screen is black
@@ -471,7 +543,7 @@ static void TestScenes(void)
     if (!h) return;
     fread(&n, 4, 1, h); CK(n == 60, "%d scenes", n);
     g_lanFault = g_lanBad = 0, g_lanFlick = 0, D(0xFD5A90) = 5, D(0xFD5A94) = 1, D(0x12F6D70) = D(0x12F6D74) = D(0x12F6D78) = 0;
-    FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    FxrSet(FXR_DARK, DS_HIGH, 1), LanRow(LAN_LONG), Lit();
     for (i = 0; i < n; ++i) {
         int q[4], on = 0, hip = 0, m = 0, low = 0, face = 0;
         double look = 0, other = 0;
@@ -589,7 +661,7 @@ static void TestPlayed(void)
     D(play) = 1, D(play + 4) = (DWORD)(ULONG_PTR)task, D(task + 0x408) = (DWORD)(ULONG_PTR)work, D(task + 0x41C) = (DWORD)(ULONG_PTR)rec, D(rec + 0x2C) = 77;
     D(work + 0x30) = (DWORD)(ULONG_PTR)g_mod[2], g_paMeWork = work, g_paMeId = 77;
     D(0xFD5A90) = 5, ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = 1, D(0x699C30) = 0;
-    g_drkNow = kDsLook[DS_PITCH], g_drkLevel = DS_PITCH, g_drkF.n = 0, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    g_drkNow = kDsLook[DS_PITCH], g_drkLevel = DS_PITCH, g_drkF.n = 0, LanRow(LAN_LONG), Lit();
     CK(!PaIsMyModel(g_mod[2]) && !PaIsMyModel(NULL) && !DrbIsPlayer(g_mod[2]), "nobody is played: an enemy like any other");
     Shadow(2); CK(g_volLight == (DWORD)(ULONG_PTR)g_lanLight, "nobody is played: its shadow from the lantern (%lX)", g_volLight);
     g_paPlay = play;
@@ -615,7 +687,7 @@ static void TestPlayed(void)
 }
 static void TestFault(void)
 {
-    g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 5, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
+    g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 5, LanRow(LAN_LONG), Lit();
     D(g_mod[0] + 0xC0) = 0xFFFF0000u;  // her bones cannot be read
     Shadow(0);
     CK(g_lanShOff && g_volLight == 0x12E5A80 && *F(0xF2A86C) == 2000, "a fault: the game's light and length, off for the session (%lX, %f)", g_volLight, *F(0xF2A86C));
@@ -682,6 +754,7 @@ int main(int argc, char **argv)
     MfRowsInit();
     D(0xFD6C78) = 1;  // the room is drawn
     TestRow();
+    TestBars();
     TestShadowsRow();  // v3.112.0 LSH
     TestLight();
     TestShadow();

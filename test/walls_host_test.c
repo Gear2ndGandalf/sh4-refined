@@ -133,6 +133,7 @@ static DWORD g_tick = 9000;
 static float g_near0 = -2, g_near1 = -1;  // v3.109.0 WALLS: the old cases look at a wall from close by: its layer does not thin out there; the case of its own: walls_faint_cases.h
 #define SHOW_NEAR0 g_near0
 #define SHOW_NEAR1 g_near1
+static int CamGameQuery(void *ctx, const float *seg, float *plane) { (void)ctx, (void)seg, (void)plane; return 0; }  // v4.7.0 FOOT: no collision here: no place to step on is known
 #include "../src/walls.inc"
 #ifndef STW_NOLAYER
 static float g_lampAt[3], g_pane[2] = { 1, 1 };

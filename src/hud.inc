@@ -209,6 +209,52 @@ static int HudHp(const BYTE *pl, float *hp)
     if (ok && being >= 0.0f) *hp = being < 100.0f ? being * 0.01f : 1.0f;
     return ok;
 }
+// v4.7.0 HDBAR: the game's own bar, drawn by us in its place: HUD Style Stock with Health Bar HD. Not while Playable Eileen draws a plus of her own
+// (she hides the gauge herself) and not for a played being (it has no gauge). Everything it shows is the game's own: the gauge's value, the piece
+// that changes, its pulse, its shake and its fade
+static StbFeel g_stb;
+static int StbOurs(int pe)
+{
+    return HudRowGet(HUDR_STYLE) == HSS_STOCK && HudRowGet(HUDR_BAR) == 0 && HudWorks() && PaHealth() < 0.0f && !((pe == HUDP_OLD || pe == HUDP_NEW) && PrwOwnPlus());
+}
+static int StbFrame(void *dev, const BYTE *pl, int pe, float dt, float fade, int stand, int sample, int phase, float W, float H)  // 1 = drawn: the game's is hidden
+{
+    static LONG s_said, s_lost;
+    const float max = *(volatile float *)0x108DA90, val = *(volatile float *)0x108DA94, delta = *(volatile float *)0x108DA9C;
+    const int state = *(volatile int *)0x108DAA0;
+    float hp = 0.0f, fsK = 1.0f;
+    HstPick pick;
+    HstLook look;
+    HplTick tick;
+    StbIn in;
+    int vision;
+    if (!dev || !(W >= 64.0f) || !(H >= 64.0f) || !FxOnBackBuffer(dev) || !HudHp(pl, &hp)) return 0;
+    memset(&in, 0, sizeof in);
+    if (!stand) {                                  // (under the floating menu no tick runs: the gauge would not follow a row that changes the health)
+        if (!(max > 0.0f) || !(val > -1e6f && val < 1e6f)) return 0;
+        hp = HplSat(val / max);
+        if (state == 1) in.lost = HplSat(delta / max);
+        if (state == 2) in.gain = HplSat(delta / max);
+    }
+    StbFeelTick(&tick, dt, hp, *(const float *)(pl + 0x2C), HudCharge(*(volatile float *)0x108DC64, *(volatile float *)0x108DC68, *(const float *)(pl + 0x21C)), HudPeRegen(pe));
+    if (stand) HudStandStill(&g_stb.st, &tick);
+    HplStep(&g_stb.st, &tick);
+    StbTake(&in, &g_stb, &tick);
+    in.hp = hp, in.a = sample ? 1.0f : HplSat(fade / 0.7f);
+    if (*(volatile unsigned *)0x108DAC8 & 2) in.beat = StbBeat(hp, max - val < 1.0f, *(volatile int *)0x108DC60);
+    StbPlace(&in, W, H, HwS(), HwShift(HwMode(), HwS()), (float)*(volatile int *)0x108DC54, (float)*(volatile int *)0x108DC58, StbSize());
+    vision = HstVisionNow(&fsK);
+    if (phase == 2) vision = g_hudVision;          // (the item ring: as the plus)
+    g_hudVision = vision;
+    StbPick(&pick);
+    HstLookMake(&look, &pick, vision, fsK);
+    HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
+    StbDraw(&g_hudB, &look, &in);
+    if (g_hudB.lost && LogQuota(&s_lost, 2)) LogAnomaly("hud", "%d triangle(s) of the health bar did not fit its buffer", g_hudB.lost);
+    if (!HstDraw(dev, &g_hudB, &look)) return 0;
+    if (!s_said++) Log("hud: the game's health bar is drawn in HD (%.0fx%.0f; %s, Charge Effect %s)", W, H, HudRowWord(HUDR_SCOL, in.col), HudRowWord(HUDR_SFX, in.fx));
+    return 1;
+}
 static void HudFrameC(void)
 {
     static int s_being;  // v3.102.0 PLAYAS
@@ -228,7 +274,7 @@ static void HudFrameC(void)
     HplIn in;
     HstLook look;
     float hp = 0.0f, ch, fsK = 1.0f;
-    int res, vision, drew = 0, on = HUD_ON || live, ring, ringOk = 1, willLive = 0;  // v3.98.0 HUD: + ring, ringOk, willLive
+    int bar = 0, res, vision, drew = 0, on = HUD_ON || live, ring, ringOk = 1, willLive = 0;  // v3.98.0 HUD: + ring, ringOk, willLive
     // the frame the menu's photo is taken in: the byte is closed already and the living picture begins two frames later: no blink
     if (!on && phase == 0 && MfOpen() && MfLiveWhyNot() == 0) on = willLive = 1;
     f.own = HudOwnNow(pe);
@@ -279,6 +325,7 @@ static void HudFrameC(void)
             g_hudShut = 0;
         }
     }
+    if (f.open && StbOurs(pe)) bar = StbFrame(dev, pl, pe, dt, fade, stand, sample, phase, W, H);  // v4.7.0 HDBAR
     if (ring && (res == HUDW_CLOSED || res == HUDW_STOCK)) {  // v3.98.0 HUD: the gauge is hidden (story bit, its visible word), her ring is not: the ring
                                                               // alone; v3.114.0 RING: also beside the game's own gauge (Style Stock)
         ringOk = 0;
@@ -297,13 +344,13 @@ static void HudFrameC(void)
     res = HudResult(res, drew);
     if (!ringOk) f.own &= ~(unsigned)HUDB_CURSE;   // v3.98.0 HUD: she draws hers in this frame
     if (!f.open && !MfStands()) g_hudShut = 1;     // (v3.87 M2B: the menu's one frame of photo before it lives closes nothing)
-    g_hudSilent = HudSilence(res);
+    g_hudSilent = HudSilence(res) || bar;
     if (res == HUDW_STOCK) f.own &= ~(unsigned)HUDB_PLUS;  // v3.114.0 RING: the ring stays ours
     else if (res != HUDW_OURS && res != HUDW_CLOSED) f.own &= ~(unsigned)(HUDB_PLUS | HUDB_CURSE);  // PE reads this in the same frame: she draws hers
     SH4R_Hud.owns = (LONG)f.own;
     SH4R_Hud.drawn = (LONG)(res == HUDW_OURS ? f.own : f.own & (HUDB_BELT | HUDB_ICON));
     HudSay(pe, HudOwnNow(pe), res);
-    if (g_hudSilent && !s_logged++)
+    if (HudSilence(res) && !s_logged++)
         Log("hud: first frame drawn (%.0fx%.0f, style %d, look %d; health %.0f %%)", W, H, look.style, look.vision, hp * 100.0f);
 }
 static int HudFaultNote(EXCEPTION_POINTERS *e)
@@ -379,7 +426,7 @@ static void HudFrameEnd(void)  // sh4windowmod.c FrameEndC, every frame from the
             HudFault();
         }
     }
-    if (!FxGameplay()) memset(&g_hudSt, 0, sizeof g_hudSt), g_hudHold = 0.0f, g_hudVision = 0, g_hudShut = 1;  // a new session starts at rest
+    if (!FxGameplay()) memset(&g_hudSt, 0, sizeof g_hudSt), memset(&g_stb, 0, sizeof g_stb), g_hudHold = 0.0f, g_hudVision = 0, g_hudShut = 1;  // a new session starts at rest
 }
 
 // ---------------------------------------------------------------- the sample on Interface > HUD and HUD > Colours
@@ -403,7 +450,7 @@ static void HudSampleC(void)
     HplTick tick;
     HplIn in;
     HstLook look;
-    if ((page != LP_HUD && page != LP_HUDCOL && page != LP_HEALTHBARS) || !HudWorks() || !dev || a256 <= 0) return;   // v3.88 P: + Health Bars; Style Stock has a sample too
+    if ((page != LP_HUD && page != LP_HUDCOL && page != LP_HEALTHBARS && (page != LP_HDPICS || HudRowGet(HUDR_STYLE) > 0)) || !HudWorks() || !dev || a256 <= 0) return;   // v3.88 P: + Health Bars; Style Stock has a sample too
     if (!(W >= 64.0f) || !(H >= 64.0f) || *(volatile int *)0x12E3E2C == 1 || !FxOnBackBuffer(dev)) return;
     if (HudSamplePv(dev, page, a256)) return;      // v3.88 P
     dt = HudClock(&s_clock);
@@ -412,7 +459,7 @@ static void HudSampleC(void)
     s_t += dt < 0.1f ? dt : 0.1f;
     if (s_t >= HUD_SAMPLE_S) s_t -= HUD_SAMPLE_S;
     hudRow = HstRowAt(page, ActiveCursor());       // v3.91 LOOK: as the floating menu: a row that has a moment of its own starts the round there
-    if (PvwTurned(&s_turn, hudRow, HudRowGet(hudRow)) && HudSampleFrom(PvwAsk(hudRow)) >= 0.0f)
+    if (PvwTurned(&s_turn, hudRow, HudRowGet(HudRowUi(hudRow))) && HudSampleFrom(PvwAsk(hudRow)) >= 0.0f)
         s_t = HudSampleFrom(PvwAsk(hudRow)), dt = 0.0f, memset(&s_st, 0, sizeof s_st);
     HudPick(&pick);
     HstLookMake(&look, &pick, HBT_STOCK, 1.0f);
@@ -458,9 +505,11 @@ static void HudInit(void)  // sh4windowmod.c Init, after GameplayInstall (g_peIn
         pe = HudImport(t, v, &h), hers = 1;
     }
     start = HudStartWith(g_iniCreated, g_iniFallback, HudHiddenNow()->keysFound, pe, hers);
+    if (start == HUDS_IMPORT && !g_iniCreated) v[HUDR_SFX] = kHudSetOld[HUDR_SFX];  // v4.7.0 HDBAR: an install that was there before: no Charge Effect
     if (start == HUDS_IMPORT) HudSetAll(v, &h, 1);
     else if (start == HUDS_STOCK || start == HUDS_NEW) {
         for (i = 0; i < HUDR_N; ++i) v[i] = start == HUDS_NEW ? kHudSetNew[i] : kHudSetOld[i];
+        if (!g_iniCreated) v[HUDR_SFX] = kHudSetOld[HUDR_SFX];
         HudSetAll(v, NULL, 1);
     }
     g_hudIn = g_spInstalled;

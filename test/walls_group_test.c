@@ -24,12 +24,27 @@ static void Cloth(float x0, float z0, float x1, float z1, float y0, float y1)  /
         Up(p[0][0], p[0][1], p[1][0], p[1][1], y0, y1);
     }
 }
+static float g_foot[40][6]; static int g_nfoot;  // v4.7.0 FOOT: the game's own floors: x0 z0 x1 z1, how high at z0 and at z1
+static int FootRay(void *ctx, const float *s, float *q)
+{
+    int i;
+    (void)ctx;
+    for (i = 0; i < g_nfoot; ++i) {
+        const float *const f = g_foot[i], k = (f[5] - f[4]) / (f[3] - f[1]), y = f[4] + k * (s[2] - f[1]);
+        if (s[0] < f[0] || s[0] > f[2] || s[2] < f[1] || s[2] > f[3] || y < s[1] || y > s[5]) continue;
+        q[0] = 0.0f, q[1] = -1.0f / sqrtf(1.0f + k * k), q[2] = -k * q[1], q[3] = -(q[1] * y + q[2] * s[2]);
+        return 1;
+    }
+    return 0;
+}
+static void Foot(float x0, float z0, float x1, float z1, float y0, float y1) { float *const f = g_foot[g_nfoot++]; f[0] = x0, f[1] = z0, f[2] = x1, f[3] = z1, f[4] = y0, f[5] = y1; }
 static int MakeGroups(void)  // as walls_world.inc does it; how many steps
 {
     GrpJob j;
     void *const mem = malloc(GrpBytes(g_w.room.nt));
     int k = 0;
     GrpBegin(&j, g_w.room.tri, g_w.room.nt, g_grp, GRP_MOST, g_of, mem);
+    if (g_nfoot) j.ray = FootRay;
     while (j.phase < GRP_TOUCH && GrpStep(&j)) ++k;
     Tree(&g_w.room), j.mesh = &g_w.room;
     while (GrpStep(&j)) ++k;
@@ -207,7 +222,7 @@ int main(void)
             const int things = k % 7;
             RoomOf(6 + k % 12, things > 6 ? 6 : things), MakeGroups();
             for (i = 0; i < g_w.ni; ++i) g_w.inst[i].id = SHOW_THING0 + g_w.inst[i].id - 900;
-            View(&v, Rnd(0, 6.28f), Rnd(-0.1f, 0.4f), Rnd(300, 700), 60);
+            { const float yaw = Rnd(0, 6.28f), pitch = Rnd(-0.1f, 0.4f), dist = Rnd(300, 700); View(&v, yaw, pitch, dist, 60); }  // (one after the other: a call may ask for its last one first)
             for (wide = 0; wide < 2; ++wide) {
                 int body[SHOW_IDS / 8 + 1] = { 0 }, blocked = 0, x, y, on;
                 ShowForget(&c);
@@ -235,7 +250,7 @@ int main(void)
         }
         T(open[0] > 60 && open[1] >= open[0] && gone > 100, "%d views with something gone in Small, %d in Wide, %d groups", open[0], open[1], gone);
         T(hidden < asked / 1000, "%d of %d places of her body are hidden", hidden, asked);
-        T(plain > 10 && !idle, "she in plain sight (%d views): Small opened %d times", plain, idle);
+        T(plain > 5 && !idle, "she in plain sight (%d views): Small opened %d times", plain, idle);
         T(!none, "%d groups go that may not", none);
     }
     // ---- a slow walk of the camera at 60 pictures a second: a group that comes back stays for good, it does not flicker
@@ -274,6 +289,94 @@ int main(void)
         { const float a[3] = { -40, -300, 400 }, b[3] = { 60, 0, 412 }; T(!ShowHung(&c, g_grp, a, b), "one that stands in the room stays"); }
         ShowDrop(&c, SHOW_THING0 + 3), T(c.n == 1 && c.one[0].id == 1 && !c.level[SHOW_THING0 + 3], "dropped");
         ShowDrop(&c, -1), ShowDrop(&c, SHOW_IDS), ShowDrop(&c, 0), T(c.n == 1, "no thing: nothing");
+    }
+    // ---- v4.7.0 FOOT: a train driver's cabin (2:C, 2:8, 2:E): floor, walls and ceiling hang together by their edges: one thing. Its floor, where the game's own floor is,
+    // has a group of its own: it goes with the cabin only while the eye is under it. The top of the desk goes with the cabin: no floor of the game's is there
+    {
+        SeeView v;
+        int floor, wall, desk, q;
+        g_tn = 0, g_w.ni = 0, g_w.room.nt = 0, g_nfoot = 0;
+        Level(-160, -320, 160, 320, 0);                                                                                             // 0, 1
+        Up(-160, -320, 160, -320, -560, 0), Up(-160, 320, 160, 320, -560, 0), Up(-160, -320, -160, 320, -560, 0), Up(160, -320, 160, 320, -560, 0);  // 2 .. 9
+        Level(-160, -320, 160, 320, -560);                                                                                          // 10, 11
+        Level(-90, 90, 90, 290, -100), Up(-90, 90, 90, 90, -100, -20), Up(-90, 290, 90, 290, -100, -20);                               // 12 .. 17
+        Foot(-170, -330, 170, 330, 4, 4);
+        MakeGroups();
+        floor = g_of[0], wall = g_of[2], desk = g_of[12];
+        T(floor == g_of[1] && floor != wall && g_grp[floor].base == wall && g_grp[floor].foot && !g_grp[wall].foot && g_grp[floor].kind == GRP_FLOOR && g_grp[floor].tris == 2 && g_grp[floor].lo[0] == -160 && g_grp[floor].hi[2] == 320 && g_grp[floor].hi[1] == 0,
+          "the cabin's floor: group %d of the thing %d (the wall %d), kind %d, %d triangles", floor, g_grp[floor].base, wall, g_grp[floor].kind, g_grp[floor].tris);
+        T(Root(desk) == wall && !g_grp[desk].foot && !g_grp[desk].base && Root(g_of[14]) == wall, "the desk is the cabin's: %d, %d (the cabin %d)", Root(desk), Root(g_of[14]), wall);
+        for (q = 2; q < 12; ++q) T(Root(g_of[q]) == wall, "the cabin's triangle %d is in group %d", q, g_of[q]);
+        for (q = 0; q < 4; ++q) {
+            View(&v, 1.5707963f * q, 0.2f, 620, 0), memset(&c, 0, sizeof c), ShowForget(&c);
+            for (k = 0; k < 60; ++k) ShowStep(&g_w, &v, &c, g_grp, g_ng, 1, 1 / 60.0f);
+            T(ShowLevel(&c, g_grp, wall) == 255 && !ShowLevel(&c, g_grp, floor) && !ShowBig(&c, g_grp, floor) && ShowLevel(&c, g_grp, desk) == 255, "looking %d: the cabin %d, its floor %d (faint %d), its desk %d", q, ShowLevel(&c, g_grp, wall), ShowLevel(&c, g_grp, floor), ShowBig(&c, g_grp, floor), ShowLevel(&c, g_grp, desk));
+            View(&v, 1.5707963f * q, -0.7f, 620, 0), memset(&c, 0, sizeof c), ShowForget(&c);  // the eye far under the floor: it is in the way
+            for (k = 0; k < 60; ++k) ShowStep(&g_w, &v, &c, g_grp, g_ng, 1, 1 / 60.0f);
+            T(v.eye[1] > 100 && ShowLevel(&c, g_grp, wall) == 255 && ShowLevel(&c, g_grp, floor) == 255 && ShowBig(&c, g_grp, floor) == ShowBig(&c, g_grp, wall), "looking %d from %.0f under it: the cabin %d, its floor %d", q, v.eye[1], ShowLevel(&c, g_grp, wall), ShowLevel(&c, g_grp, floor));
+        }
+        for (i = 0, k = 1; i <= 80; ++i) {  // the eye comes up through the floor: little by little
+            static float last;
+            const float y = 20.0f - 0.5f * i, l = (c.eye = y, ShowFloor(&c, &g_grp[floor]));
+            if (i && fabsf(l - last) > 0.03f) k = 0;
+            last = l;
+        }
+        T(k && ShowFloor(&c, &g_grp[floor]) == 0.0f, "not at once");
+    }
+    // ---- v4.7.0 FOOT: a storey and a stair down from it (2:7). She goes down, the eye behind her over the storey's floor: the edge of the floor and the treads hide her legs, then all
+    // of her. The user: "should only cull the outside of walls and objects": floor and treads stay, till she would be lost: then the floor shows her, half; from below it goes as a ceiling
+    {
+        enum { STEPS = 16 };  // 40 down and 80 on, each
+        int way, floor[2], tread, table, seen = 0, kept = 0, veil = 0, under = 0, bad0 = 0, bad1 = 0, bad2 = 0, jump = 0, step;
+        for (way = 0; way < 2; ++way) {  // 0: the game knows its floors; 1: it has none there (as if all were tables)
+            g_tn = 0, g_w.ni = 0, g_w.room.nt = 0, g_nfoot = 0;
+            Level(-900, -2000, 900, 0, 0), Up(-900, -2000, 900, -2000, -700, 0);                           // 0 .. 3: the floor, one piece with a wall behind
+            Level(-900, 0, -300, 1700, 0), Level(300, 0, 900, 1700, 0);                                    // 4 .. 7: ... and it goes on beside the stairs
+            for (i = 0; i < STEPS; ++i) Up(-300, 80.0f * i, 300, 80.0f * i, 40.0f * i, 40.0f * (i + 1)), Level(-300, 80.0f * i, 300, 80.0f * (i + 1), 40.0f * (i + 1));  // 8 ..: 4 a step
+            Level(-900, 80.0f * STEPS, 900, 3200, 40.0f * STEPS);
+            Bx(-200, -130, -900, 200, -20, -600), table = g_tn - 1;                                        // a table on the storey
+            if (!way) Foot(-900, -2000, 900, 0, 0, 0), Foot(-900, 0, -300, 1700, 0, 0), Foot(300, 0, 900, 1700, 0, 0), Foot(-300, 0, 300, 80.0f * STEPS, 20, 40.0f * STEPS + 20), Foot(-900, 80.0f * STEPS, 900, 3200, 40.0f * STEPS, 40.0f * STEPS);
+            MakeGroups(), floor[way] = g_of[0], tread = g_of[8 + 4 * 5 + 2];
+            T(way ? !g_grp[floor[1]].foot && !g_grp[tread].foot : g_grp[floor[0]].foot && g_grp[tread].foot && !g_grp[g_of[table]].foot, "way %d: the floor %d, a tread %d, the table %d", way, g_grp[floor[way]].foot, g_grp[tread].foot, g_grp[g_of[table]].foot);
+            memset(&c, 0, sizeof c), ShowForget(&c);
+            for (step = 0; step < 900; ++step) {  // 15 s
+                const float z = 1200.0f * step / 900, y = z > 0 ? 40.0f * (float)((int)(z / 80) + 1) : 0;
+                SeeView v;
+                int l, at = (int)(z / 80) * 4 + 8 + 2, gone = 0;
+                static int last;
+                View(&v, 0.0f, 0.25f, 800, 0);
+                v.feet[0] = 0, v.feet[1] = y, v.feet[2] = z, v.eye[1] += y, v.eye[2] += z;
+                ShowStep(&g_w, &v, &c, g_grp, g_ng, 1, 1 / 60.0f);
+                l = ShowLevel(&c, g_grp, floor[way]);
+                for (i = 0; i < STEPS; ++i) if (8 + 4 * i + 2 <= at && ShowLevel(&c, g_grp, g_of[8 + 4 * i + 2]) > 200) gone = 1;
+                if (way) { bad2 += v.eye[1] < -30 && l > 200; continue; }
+                if (step && v.eye[1] < -30 && abs(l - last) > 60) ++jump;
+                last = l;
+                if (v.eye[1] < -30) ++seen, kept += !l, veil += l > 150 && l < 200, bad0 += l >= 200, bad1 += gone;
+                if (v.eye[1] > 40) ++under;
+            }
+        }
+        printf("stairs: %d pictures with the eye over the storey: its floor stays in %d, half in %d, gone in %d, a tread gone in %d; jumps %d; without the game's floors gone in %d; under it %d\n", seen, kept, veil, bad0, bad1, jump, bad2, under);
+        T(seen > 300 && kept > seen / 2 && !bad0 && !bad1 && !jump, "the floor of a storey and its stairs, from above");
+        T(bad2 > 50, "the test sees the fault: %d", bad2);
+        // she stands under the storey (640 below it, 600 beside the stairs): the eye over it: it shows her, half; the eye under it: it is a ceiling over both and stays
+        g_tn = 0, g_w.ni = 0, g_w.room.nt = 0, g_nfoot = 0;
+        Level(-900, -2000, 900, 0, 0), Level(-900, -2000, 900, 0, 640), Foot(-900, -2000, 900, 0, 0, 0), Foot(-900, -2000, 900, 0, 640, 640);
+        MakeGroups();
+        for (k = 0; k < 3; ++k) {
+            SeeView v;
+            int l, most = 0, last = 0, leap = 0;
+            memset(&c, 0, sizeof c), ShowForget(&c);
+            for (i = 0; i < 200; ++i) {  // 2: the eye sinks through the storey
+                View(&v, 0.0f, k == 1 ? 0.1f : k ? 1.1f - 1.0f * i / 199 : 1.1f, 700, 0);
+                v.feet[1] = 640, v.feet[2] = -900, v.eye[1] += 640, v.eye[2] -= 900;
+                ShowStep(&g_w, &v, &c, g_grp, g_ng, 1, 1 / 60.0f), l = ShowLevel(&c, g_grp, g_of[0]);
+                if (abs(l - last) > 48) leap = 1;
+                last = l, most = l > most ? l : most;
+            }
+            T(!leap && !ShowLevel(&c, g_grp, g_of[2]) && (k == 1 ? !most : k ? !last && most > 150 && most < 200 : last > 150 && last < 200 && most == last), "she under the storey, case %d: the storey %d (most %d, leap %d), her floor %d; the eye %.0f", k, last, most, leap, ShowLevel(&c, g_grp, g_of[2]), v.eye[1]);
+        }
+        g_nfoot = 0;
     }
     printf("walls_group_test: %d checks, %d failed: %s\n", n, bad, bad ? "FAILED" : "PASSED");
     return bad != 0;

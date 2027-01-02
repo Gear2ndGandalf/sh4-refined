@@ -1291,7 +1291,7 @@ static int PpPass(int where)
     if (doD) {
         static int s_pg = -1;  // v3.91 DROW: the stand-in draws on the page only (play's darkness logs itself, dark.inc)
         DkLookAt(dl, da, &dk);
-        if (dl != s_pg && LogQuota(&g_dkQ, 20)) LogV("post effects: the Options preview shows Darkness %s (x %.2f, lights x %.2f)", kDkName[dl], dk.e, dk.e - dk.s);
+        if (dl != s_pg && LogQuota(&g_dkQ, 20)) LogV("post effects: the Options preview shows Darkness %s (x %.2f, lights x %.2f)", kDsName[dl], dk.e, dk.e - dk.s);
         s_pg = dl;
     }
     if (!doB && !doG && !doV && !doD && ls < PP_LENS_MIN) return 0;

@@ -32,7 +32,7 @@ int main(void)
     lamp[0] = L(0, -300, 0, 585, 1, 0), lamp[1] = L(500, -300, 100, 400, .7f, 0), lamp[2] = L(200, -5, 50, 400, 1, 1), lamp[3] = L(420, -5, -60, 300, 1, 1);
     for (s = 0; s < 6; ++s) {
         DsCarry c = { 1, { 300, -90, 0 }, 450, { .8f, .6f, .5f } };
-        DsLook l = kDsLook[DS_LOW + s % 5];
+        DsLook l = kDsLook[DS_WAS * (1 + s % 5)];
         float was[4] = { 0 };
         if (s == 5) l = DsMix(&kDsLook[DS_ULTRA], &kDsLook[DS_PITCH], .5f);
         for (i = 0; i <= 700; ++i) {
@@ -98,8 +98,9 @@ int main(void)
     }
     // self-lit parts: people as their highlights, objects as the world's lamps, whatever light is near
     for (s = DS_OFF; s <= DS_PITCH; ++s) {
-        static const float want[6] = { 1, .88f, .68f, .48f, .30f, 0 };
-        T(fabsf(DrbSelfLit(&kDsLook[s], 2, 0, .77f) - want[s]) < 1e-6f && DrbSelfLit(&kDsLook[s], 11, 0, 1) == DsGlow(&kDsLook[s], 0), "step %d: an object %f", s, DrbSelfLit(&kDsLook[s], 2, 0, .77f));
+        static const float kOld[7] = { 1, .88f, .68f, .48f, .30f, 0, 0 };  // v4.7.0 BARS: between two old steps the way from one to the next
+        const float want = kOld[s / DS_WAS] + .25f * (s % DS_WAS) * (kOld[s / DS_WAS + 1] - kOld[s / DS_WAS]);
+        T(fabsf(DrbSelfLit(&kDsLook[s], 2, 0, .77f) - want) < 1e-6f && DrbSelfLit(&kDsLook[s], 11, 0, 1) == DsGlow(&kDsLook[s], 0), "step %d: an object %f", s, DrbSelfLit(&kDsLook[s], 2, 0, .77f));
         T(DrbSelfLit(&kDsLook[s], 55, 0, .77f) == .77f && DrbSelfLit(&kDsLook[s], 12, 0, .77f) == .77f && DrbSelfLit(&kDsLook[s], 1, 1, .77f) == .77f && DrbSelfLit(&kDsLook[s], 0, 0, .77f) == .77f, "step %d: people and what they hold", s);
     }
     // candles: none before Pitch Black, three at most, together no brighter than one at hand

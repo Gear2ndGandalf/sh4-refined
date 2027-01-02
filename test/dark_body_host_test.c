@@ -480,11 +480,13 @@ int main(void)
     // 10. an object that is lit by itself (a haunting, event_rl01.bin: eight such parts) x DrkGlow(0), beside a lamp too; Walter's own small part as he is
     {
         BYTE *const d = Load("data\\event_rl01.bin", &len);
-        static const float want[6] = { 1, .88f, .68f, .48f, .30f, 0 };
+        static const float kOld[7] = { 1, .88f, .68f, .48f, .30f, 0, 0 };  // v4.7.0 BARS: every 5 %
+        float want[DS_N];
+        for (k = 0; k < DS_N; ++k) want[k] = kOld[k / DS_WAS] + .25f * (k % DS_WAS) * (kOld[k / DS_WAS + 1] - kOld[k / DS_WAS]);
         T(d && len > 0x17000, "event_rl01.bin"), Make(d + 0x16300, 0, 0, 0), g_lantern.on = 0, STEP(DS_OFF), FrameObj(), Ref();
         for (k = 0; k < g_draws; ++k) T(g_draw[k].mode == 1, "self-lit");
         T(g_draws == 8 && Most() == 1, "%d parts, %f", g_draws, Most());
-        for (k = 1; k < 6; ++k) {
+        for (k = 1; k < DS_N; ++k) {
             STEP(k), FrameObj(), T(fabs(Most() - want[k]) < 1e-3, "step %d: %f, the lamps' own glow %f", k, Most(), want[k]);
             Candle(1, 20, -80, 20), STEP(k), FrameObj(), T(fabs(Most() - want[k]) < 1e-3, "step %d beside a candle: %f, not %f", k, Most(), want[k]), Candle(0, 0, 0, 0);
             T(g_c[1][0] == 1, "c1 is white again");

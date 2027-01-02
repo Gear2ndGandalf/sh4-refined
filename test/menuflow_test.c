@@ -92,6 +92,8 @@ static int HudOf(int i) { const MfRow *r = i >= 0 && i < g_mhPage.n ? g_mhPage.r
 static int ByLook(int but, int i)
 {
     const int b = HudOf(but), h = HudOf(i), at = h >= 0 ? HudLookAt(h) : -1, look = HudRowGet(HUDR_LOOK);
+    if ((b == HUDR_STYLE || b == HUDR_LOOK) && h >= 0 && HudSetTwin(h) >= 0)  // v4.7.0 HDBAR: to or from Stock: the seven rows show the other set of values, as it is kept
+        return fabsf(Shown(i) - MrHudShown(HudRowUi(h), HudRowGet(HudRowUi(h)))) < 1e-3f && (b == HUDR_STYLE || at < 0 || look == HUDL_OWN || HudRowGet(h) == kHudLook[look][at]);
     if (b == HUDR_LOOK && at >= 0) return look == HUDL_OWN || HudRowGet(h) == kHudLook[look][at];
     return b >= 0 && HudLookAt(b) >= 0 && h == HUDR_LOOK;
 }
@@ -281,8 +283,8 @@ static void Mouse(void)
         Page(kPage[k]); U->scroll = 0; MfPickBox(&G, 2, &b); n = g_mhPage.n - g_mhPage.nDial;
         At(j < 0 ? G.rows.x + 20 : b.x + (0.1f + 0.25f * (float)j) * b.w, b.y + 0.5f * b.h);
         Frame(0, 0, 0); Same(-1, "the pointer moves");
-        for (i = 0; i < 14; ++i) { Frame(0, 0, -1); Did(-1, 0, "the wheel over the rows"); Hold(0, j & 1 ? 30 : 450); }
-        CK(U->scroll == n - G.vis, "page %d: 14 notches down scrolled to %d of %d", kPage[k], U->scroll, n - G.vis);
+        for (i = 0; i < 24; ++i) { Frame(0, 0, -1); Did(-1, 0, "the wheel over the rows"); Hold(0, j & 1 ? 30 : 450); }
+        CK(U->scroll == n - G.vis, "page %d: 24 notches down scrolled to %d of %d", kPage[k], U->scroll, n - G.vis);
         for (i = 0; i < 40; ++i) { Frame(0, 0, 1); Did(-1, 0, "the wheel over the rows"); } CK(!U->scroll, "back up");
     }
     // over a dial it turns the dial, up = more

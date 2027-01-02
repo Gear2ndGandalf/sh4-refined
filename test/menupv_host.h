@@ -31,7 +31,7 @@ static float PvGet(int a) { (void)a; return 0; } static void PvSet(int a, float 
 enum { PR_BAROP, PR_OTHER, PR_CURSE, PR_BARS, PR_PLACE, PR_N };
 // v3.91 LOOK: the HUD's rows, by their HUDR_* number, as menurows.inc makes them
 static float MrGet(int a) { return (float)HudRowGet(a & 0xFF); }
-static const char *PvWhy(int a) { return HudSetWhy(a & 0xFF, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT)) ? "grey" : NULL; }
+static const char *PvWhy(int a) { return HudSetWhy(a & 0xFF, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT), HudRowGet(HUDR_BAR)) ? "grey" : NULL; }
 enum { PVH_HEALTH, PVH_LINE, PVH_RING, PVH_CHARGE, PVH_REGEN, PVH_BELT, PVH_WCUR, PVH_ICUR };
 static const MfRow *PvHud(int i)
 {
@@ -105,11 +105,13 @@ static void PvHost(void)
     a = PvN(PR_PLACE); T(a == c && a != plus); g_pvX[HBX_PLACE] = HBP_HUD, b = PvN(PR_PLACE), k = PvN(PR_BARS); T(b > 0 && b == k && b != plus); PvAim(PR_PLACE), a = g_pvRight; g_pvX[HBX_PLACE] = 0, PvAim(PR_PLACE); T(a > g_pvRight + 20);
     // ---- Style Stock: the game's own picture for the other rows, v3.90 HUD (the user, 2026-12-25): with Playable Eileen On too; no picture: words
     g_hudV[HUDR_STYLE] = HSS_STOCK;
+    g_hudV[HUDR_BAR] = 0, k = PvN(PR_OTHER); T(!g_pvUser && k > 0);  // v4.7.0 HDBAR: the bar in HD is drawn, no picture asked for
+    g_hudV[HUDR_BAR] = 1;      // Original: the game's picture
     memset(g_pvBank, 0, sizeof g_pvBank), *(short *)g_pvBank = 1, g_pvBank[4] = 0x40, g_pvBank[5] = 0x60, ((WORD *)g_pvBank)[0x20] = 256, ((WORD *)g_pvBank)[0x22] = 256, g_pvBank[(0x60 + 0x0C) / 4] = 0x20, g_pvBank[(0x80 + 0x1C) / 4] = 0x1234;
     a = PvN(PR_OTHER); T(g_pvUser >= 1 && a > 0); b = PvN(PR_CURSE); T(!g_pvUser && b > 0);
     for (i = HUDP_NONE; i <= HUDP_NEW; ++i) { g_pvPe = i, k = PvN(PR_OTHER); T(g_pvUser >= 1 && k == a); } g_pvPe = HUDP_NONE;
     g_pvBank[(0x80 + 0x1C) / 4] = 0; c = PvN(PR_OTHER); T(!g_pvUser && c > 0 && !g_mhOff); g_pvBank[0] = 0; c = PvN(PR_OTHER); T(!g_pvUser && c > 0);  // (not made; not in memory)
-    g_hudV[HUDR_STYLE] = 1;
+    g_hudV[HUDR_STYLE] = 1, g_hudV[HUDR_BAR] = 0;
     // ---- gone at once: another row, another page, H, the menu closed
     g_hb[HB_K_CURSE] = HB_CMV_ON; a = PvN(PR_CURSE); T(PvN(PR_OTHER) == plus && a != plus);
     k = g_draws; g_mhUi.hide = 1, PvAim(PR_CURSE); T(g_draws == k && !g_pvIn && !g_pvOut); g_mhUi.hide = 0;

@@ -48,13 +48,14 @@ static void SetKey(const char *k, const char *v) { TestWpps("ScreenEffects", k, 
 
 static const char *const kStep[6] = { "Off", "Low", "Medium", "High", "Ultra", "Pitch Black" };  // v3.91 PITCH: + the last
 
+static int Is(int id, const char *s) { BYTE b[128]; Encode(b, sizeof b, s); return !memcmp(MsgText(id), b, strlen(s) + 4); }
 static void TestRow(void)
 {
     static const struct { const char *old, *now; int step; } kMove[] = {
-        { "Off", "Off", 0 }, { "Low", "Low", 1 }, { "High", "Medium", 2 }, { "Pitch Black", "Ultra", 4 }, { "pitch black", "Ultra", 4 }, { "nonsense", "Off", 0 }, { NULL, "Off", 0 } };
+        { "Off", "Off", 0 }, { "Low", "Low", DS_LOW }, { "High", "Medium", DS_MEDIUM }, { "Pitch Black", "Ultra", DS_ULTRA }, { "pitch black", "Ultra", DS_ULTRA }, { "nonsense", "Off", 0 }, { NULL, "Off", 0 } };
     int i;
-    CK(FXR_DARK_N == 6, "six steps (%d)", FXR_DARK_N);
-    for (i = 0; i < 6 && i < FXR_DARK_N; ++i) CK(!strcmp(kFxrWords[FXR_DARK][i], kStep[i]), "word %d: %s", i, kFxrWords[FXR_DARK][i]);
+    CK(FXR_DARK_N == 21, "steps of 5 %% (%d)", FXR_DARK_N);
+    for (i = 0; i < 6 && i < FXR_DARK_N; ++i) CK(!strcmp(kFxrWords[FXR_DARK][i * DS_WAS], kStep[i]), "word %d: %s", i, kFxrWords[FXR_DARK][i * DS_WAS]);
     CK(!strcmp(kFxrKey[FXR_DARK], "DarkLevel"), "the row's key: %s", kFxrKey[FXR_DARK]);
     for (i = 0; i < (int)(sizeof kMove / sizeof kMove[0]); ++i) {  // a first start with the old row's word
         SetKey("DarkLevel", NULL), SetKey("Darkness", kMove[i].old), g_fxrRead = 0, g_fxr[FXR_DARK] = 0;
@@ -62,9 +63,9 @@ static void TestRow(void)
         CK(!strcmp(Ini("Darkness"), kMove[i].old ? kMove[i].old : "(none)"), "the old key stays as it was: %s", Ini("Darkness"));
     }
     SetKey("DarkLevel", "Low"), SetKey("Darkness", "Pitch Black"), g_fxrRead = 0;
-    CK(FxrDark() == 1 && !strcmp(Ini("DarkLevel"), "Low"), "DarkLevel wins: %d", FxrDark());
+    CK(FxrDark() == DS_LOW && !strcmp(Ini("DarkLevel"), "Low"), "DarkLevel wins: %d", FxrDark());
     g_iniFallback = 1, SetKey("DarkLevel", NULL), SetKey("Darkness", "High"), g_fxrRead = 0;
-    CK(FxrDark() == 2 && !strcmp(Ini("DarkLevel"), "(none)"), "an ini that cannot be written: moved for this start, nothing written (%d)", FxrDark());
+    CK(FxrDark() == DS_MEDIUM && !strcmp(Ini("DarkLevel"), "(none)"), "an ini that cannot be written: moved for this start, nothing written (%d)", FxrDark());
     g_iniFallback = 0;
 }
 static void TestDraw(void)  // the row drives dark.inc
@@ -72,9 +73,11 @@ static void TestDraw(void)  // the row drives dark.inc
     int i;
     const MfRow *r = NULL;
     SetKey("Darkness", "Off"), SetKey("DarkLevel", "Off"), g_fxrRead = 0, g_drkRefused = 0;
-    for (i = 5; i >= 0; --i) {
+    for (i = DS_PITCH; i >= 0; --i) {
+        char pc[8];
+        sprintf_s(pc, sizeof pc, "%d%%", 5 * i);
         FxrSet(FXR_DARK, i, 1);
-        CK((int)g_drkLevel == i && !strcmp(Ini("DarkLevel"), kStep[i]), "row %d: the drawing %d, DarkLevel=%s", i, (int)g_drkLevel, Ini("DarkLevel"));
+        CK((int)g_drkLevel == i && !strcmp(Ini("DarkLevel"), i % DS_WAS ? pc : kStep[i / DS_WAS]), "row %d: the drawing %d, DarkLevel=%s", i, (int)g_drkLevel, Ini("DarkLevel"));
         g_drkRefused = 0;
     }
     CK(!strcmp(Ini("Darkness"), "Off"), "the old key is never written by the row: %s", Ini("Darkness"));
@@ -84,20 +87,22 @@ static void TestDraw(void)  // the row drives dark.inc
     SetKey("DarkLevel", "PitchBlack"), DrkReadIni(0);
     CK(FxrDark() == DS_PITCH && (int)g_drkLevel == DS_PITCH, "an edit to PitchBlack: %d, %d", FxrDark(), (int)g_drkLevel); g_drkRefused = 0;
     FxrIdsMake(), i = FxrRowDesc(FXR_DARK);
-    CK(i == (int)g_fxrLine[FXR_DARK][DS_PITCH] && i != (int)g_fxrLine[FXR_DARK][DS_ULTRA] && g_fxrIds[FXR_DARK][DS_PITCH] && g_fxrIds[FXR_DARK][DS_PITCH] != g_fxrIds[FXR_DARK][DS_ULTRA], "its own name and line in Options");
-    CK(strstr(OLW_SETUP_DARKNESS_VD_PITCH_BLACK, "only your own light") && strlen(OLW_SETUP_DARKNESS_VD_PITCH_BLACK) <= 68, "says what is left");
+    CK(i == MSG_BAR0 + 3 && g_fxrIds[FXR_DARK][0] == MSG_BAR0 && g_fxrIds[FXR_DARK][DS_PITCH] == MSG_BAR0 && Is(i, "100 %: only your own light, like a candle.") && Is(MSG_BAR0, "100 %"), "its own number and line in Options");
+    CK(strstr(OLW_BAR_DARK_PITCH, "only your own light") && strlen(OLW_BAR_DARK_PITCH) <= 68, "says what is left");
     SetKey("DarkLevel", "High"), DrkReadIni(0);
-    CK(FxrDark() == 3 && (int)g_drkLevel == 3, "an edit of the ini: the row follows (%d, %d)", FxrDark(), (int)g_drkLevel);
+    CK(FxrDark() == DS_HIGH && (int)g_drkLevel == DS_HIGH, "an edit of the ini: the row follows (%d, %d)", FxrDark(), (int)g_drkLevel);
     for (i = 0; i < MfRowCount(MFP_PICTURE); ++i)
         if (!strcmp(MfRowAt(MFP_PICTURE, i)->label, "Darkness")) r = MfRowAt(MFP_PICTURE, i);
     CK(r != NULL, "the floating menu has the row");
     if (r) {
         g_drkRefused = 0;
-        r->set(r->arg, 4.0f, 1);
-        CK(r->get(r->arg) == 4.0f && (int)g_drkLevel == 4, "the floating menu's row is live (%.0f, %d)", r->get(r->arg), (int)g_drkLevel);
+        r->set(r->arg, 80.0f, 1);
+        CK(r->get(r->arg) == 80.0f && (int)g_drkLevel == DS_ULTRA, "the floating menu's row is live (%.0f, %d)", r->get(r->arg), (int)g_drkLevel);
         CK(strlen(r->help) <= 60, "help: %s", r->help);
-        r->set(r->arg, 5.0f, 1);  // v3.91 PITCH
-        CK(r->get(r->arg) == 5.0f && (int)g_drkLevel == DS_PITCH && !strcmp(Ini("DarkLevel"), "Pitch Black"), "the floating menu's last value (%.0f, %s)", r->get(r->arg), Ini("DarkLevel")); g_drkRefused = 0;
+        r->set(r->arg, 35.0f, 1);
+        CK(r->kind == MF_BAR && r->lo == 0 && r->hi == 100 && r->step == 5 && r->get(r->arg) == 35.0f && (int)g_drkLevel == 7 && !strcmp(Ini("DarkLevel"), "35%"), "between two old steps (%.0f, %s)", r->get(r->arg), Ini("DarkLevel"));
+        r->set(r->arg, 300.0f, 0), r->set(r->arg, 100.0f, 1);  // v3.91 PITCH
+        CK(r->get(r->arg) == 100.0f && (int)g_drkLevel == DS_PITCH && !strcmp(Ini("DarkLevel"), "Pitch Black"), "the floating menu's last value (%.0f, %s)", r->get(r->arg), Ini("DarkLevel")); g_drkRefused = 0;
         r->set(r->arg, 0.0f, 1);
     }
 }
@@ -134,6 +139,17 @@ static void TestPreset(void)
     CK(!strcmp(Ini("DarkLevel"), "Pitch Black") && !strcmp(Ini("Darkness"), "Off"), "a preset with the last step: DarkLevel=%s", Ini("DarkLevel"));
     PsUndoApply("t", "test");
     CK(!strcmp(Ini("DarkLevel"), "Off"), "... and undone: %s", Ini("DarkLevel"));
+    {   // v4.7.0 BARS: a percent in a preset, and the Lantern of v4.6
+        static const char kPct[] = "[ScreenEffects]\r\nDarkLevel=45%\r\nLantern=Long\r\n", kNew[] = "[ScreenEffects]\r\nDarkLevel=40%\r\nLantern=Short\r\nLanternRange=9.5\r\n";
+        SetKey("Lantern", "Off"), SetKey("LanternRange", NULL);
+        PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kPct, (unsigned)strlen(kPct), 0);
+        CK(!strcmp(Ini("DarkLevel"), "45%") && !strcmp(Ini("Lantern"), "On") && !strcmp(Ini("LanternRange"), "7"), "a preset: %s, %s, %s", Ini("DarkLevel"), Ini("Lantern"), Ini("LanternRange"));
+        PsUndoApply("t", "test");
+        CK(!strcmp(Ini("DarkLevel"), "Off") && !strcmp(Ini("Lantern"), "Off") && !strcmp(Ini("LanternRange"), "(none)"), "... and undone: %s, %s, %s", Ini("DarkLevel"), Ini("Lantern"), Ini("LanternRange"));
+        PsApplyCore("", "t", "the preset \"t\"", "", NULL, "test", kNew, (unsigned)strlen(kNew), 0);
+        CK(!strcmp(Ini("DarkLevel"), "40%") && !strcmp(Ini("Lantern"), "On") && !strcmp(Ini("LanternRange"), "9.5"), "its own range wins: %s, %s, %s", Ini("DarkLevel"), Ini("Lantern"), Ini("LanternRange"));
+        PsUndoApply("t", "test");
+    }
     for (k = 0; k < 2; ++k) {  // an undo record v3.90 wrote: the key was there (Off), or was not
         SetKey("Darkness", "High"), SetKey("DarkLevel", "Medium");
         PsParse(kOld, strlen(kOld), &pf, NULL, NULL);

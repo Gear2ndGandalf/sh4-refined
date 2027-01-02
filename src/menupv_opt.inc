@@ -13,6 +13,7 @@ static int HudSamplePv(void *dev, int page, int a256)
     static LONG s_frame = -10;
     static float s_t;
     static int s_said, s_kind;
+    static PvwTurn s_turn;                         // v4.7.0 HDBAR
     const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f, cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = HUD_SAMPLE_Y * sy;
     const int row = page == g_lpage ? ActiveCursor() : -1, onCurse = page == LP_HUD && (unsigned)row < OL_ROWS && g_olSrc[page][row] == OLS_CURSE;
     const int hudRow = HstRowAt(page, row);        // v3.91 LOOK
@@ -45,7 +46,9 @@ static int HudSamplePv(void *dev, int page, int a256)
         if (kind == MPV_CURSE) s_t = HUD_SAMPLE_S * PvwCurseFrom(s.th);
     }
     s.t = s_t;
+    if (PvwTurned(&s_turn, hudRow, HudRowGet(HudRowUi(hudRow))) && kind == MPV_STOCK && HudSampleFrom(PvwAsk(hudRow)) >= 0.0f) s.t = s_t = HudSampleFrom(PvwAsk(hudRow));  // v4.7.0 HDBAR
     HudSampleAt(s_t, &s.hp, &s.charge);
+    PvwHd(&s, &look);
     HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
     if (kind == MPV_BARS) {
         const float x0 = 0.5f * W + (HUD_BARS_X0 - 256.0f) * sx, x1 = 0.5f * W + (HUD_BARS_X1 - 256.0f) * sx, y0 = HUD_BARS_Y0 * sy, y1 = HUD_BARS_Y1 * sy, d = 3.0f * sy;
@@ -60,7 +63,7 @@ static int HudSamplePv(void *dev, int page, int a256)
         const int n = PvwStages(s.th, v, st);
         PvwRing(&g_hudB, &look, &s, (int)(s_t * (float)n / HUD_SAMPLE_S) % n, cx, cy, 1.3f * sy);
     } else if (kind == MPV_BELT) PvwBelt(&g_hudB, &look, &s, cx, cy, sy);  // v3.91 LOOK
-    else if (kind == MPV_STOCK && s.gauge) PvwStock(&g_hudB, &look, &s, cx, cy, 0.5f * sx, 0.5f * sy);
+    else if (kind == MPV_STOCK && (s.gauge || s.hdOn)) PvwStock(&g_hudB, &look, &s, cx, cy, 0.5f * sx, 0.5f * sy);
     else {
         PvwText(&g_hudB, &look, cx, cy - 7.0f * sy, 13.0f * sy, HSL_CENTRE, "Stock: the game's", 104.0f * sx);
         PvwText(&g_hudB, &look, cx, cy + 7.0f * sy, 13.0f * sy, HSL_CENTRE, "own gauge", 104.0f * sx);

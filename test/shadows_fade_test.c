@@ -891,7 +891,7 @@ static void DarkSet(int level, float lx, float ly, float lz, int real)
     memset(&g_drkCarry, 0, sizeof g_drkCarry);
     g_drkCarry.on = 1, g_drkCarry.p[0] = lx, g_drkCarry.p[1] = ly, g_drkCarry.p[2] = lz, g_drkCarry.r = 1300, g_drkCarry.rgb[0] = g_drkCarry.rgb[1] = g_drkCarry.rgb[2] = .8f;
     memset(&g_lan, 0, sizeof g_lan), g_lan.on = 1, g_lan.have = 1, g_lan.up = 149, g_lan.feet[2] = 300;
-    memset(&g_lanIn, 0, sizeof g_lanIn), g_lanStep = LAN_LONG, D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
+    memset(&g_lanIn, 0, sizeof g_lanIn), g_lanStep = LAN_ON, g_lanRange = LAN_RANGE_LONG, D(0x10A0F20 + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
     ((BYTE *)(ULONG_PTR)0x1091AD0)[0x19] = (BYTE)real;
     LanShApply();
     CK(g_lanShIn == 7 && LanReal() == real, "the lantern's shadow sites are in (%d), the game's own shadows: %d", g_lanShIn, LanReal());

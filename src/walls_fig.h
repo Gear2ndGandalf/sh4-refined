@@ -154,6 +154,7 @@ static int FigGroups(Fig *g, Group *grp, int ng, int maxG, void *space, Group *o
         *q = own[i];
         if (q->parent) q->parent += by;
         if (q->next) q->next += by;
+        if (q->base) q->base += by;  // v4.7.0 FOOT (none: no collision is asked here)
     }
     for (i = 0; i < g->nt; ++i) if (g->of[i]) g->of[i] = (unsigned short)(g->of[i] + by);
     for (i = g->g0; i < g->g0 + g->ng; ++i)

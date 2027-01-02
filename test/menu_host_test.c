@@ -78,6 +78,8 @@ static int g_hudV[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0 };
 static int HudRowGet(int r) { return g_hudV[r]; }
 static const HudHidden *HudHiddenNow(void) { static HudHidden h; HudHidDefault(&h); return &h; }
 #include "../src/hudplus_sim.h"
+static int HudRowUi(int r) { const int t = HudSetTwin(r); return t >= 0 && g_hudV[HUDR_STYLE] <= 0 ? t : r; }  // (hudset.inc)
+#include "../src/stockbar.inc"  // v4.7.0 HDBAR: the HD bar of the samples (menupv.inc PvwHd)
 #include "../src/menu_sim.h"
 // ---- the other units, counted
 #ifdef MENU_HOST_REAL_LIVE   // v3.87 MERGE2A (build_menu_live_host_test.cmd): the real menulive.inc under the real menu.inc: the two units meet here only

@@ -119,6 +119,7 @@
 [Gameplay] StackableItems
 [Gameplay] SupplyDrops
 [Gameplay] Unbreakable
+[HDPictures] HealthBar
 [HUD] BeltColours
 [HUD] ChargeRing
 [HUD] Colour
@@ -130,6 +131,7 @@
 [HUD] Opacity
 [HUD] RegenEffect
 [HUD] Size
+[HUD] StockCharge
 [HUD] Style
 [HUD] WeaponCursor
 [Input] MapShortcut
@@ -250,7 +252,9 @@
 [ScreenEffects] FogWisps
 [ScreenEffects] Grading
 [ScreenEffects] Lantern
+[ScreenEffects] LanternBright
 [ScreenEffects] LanternPass
+[ScreenEffects] LanternRange
 [ScreenEffects] Lens
 [ScreenEffects] LensEffect
 [ScreenEffects] LensStrength

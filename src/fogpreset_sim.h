@@ -7,6 +7,7 @@
 #include "fogtype_sim.h"
 #include "dark_sim.h"  // v3.91 DROW
 #include "lens_sim.h"  // v3.93 LENS
+#include "lantern_sim.h"  // v4.7.0 BARS
 static int PsFogAt(const PsFile *pf, const char *key)  // the entry of [ScreenEffects] key; -1: none
 {
     int i;
@@ -36,6 +37,17 @@ static int PsDarkOld(PsFile *pf, int had)
     for (i = 0; i < pf->n; ++i)
         if (PsICmp(kPkKeys[pf->e[i].pk].sect, "ScreenEffects") || PsICmp(kPkKeys[pf->e[i].pk].key, "Darkness")) pf->e[n++] = pf->e[i];
     pf->n = n;
+    return 1;
+}
+// v4.7.0 BARS: the Lantern of v3.91 .. v4.6 (Short, Long) in a preset, a pack or an undo record -> On and its range. A file that has LanternRange too keeps
+// that one. 1 = translated
+static int PsLanOld(PsFile *pf)
+{
+    const int l = PsFogAt(pf, "Lantern");
+    const int lng = l >= 0 && !PsICmp(pf->e[l].value, "Long");
+    if (l < 0 || (!lng && PsICmp(pf->e[l].value, "Short"))) return 0;
+    PsFogPut(pf, l, "Lantern", kLanName[LAN_ON]);
+    if (PsFogAt(pf, "LanternRange") < 0) PsFogPut(pf, -1, "LanternRange", lng ? "7" : "4");
     return 1;
 }
 // v3.93 LENS: NoiseType=Rain (a Grain Type up to v3.91.3) in a preset, a pack or an undo record -> NoiseType=Fine, LensEffect=Rain and, when the

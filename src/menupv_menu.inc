@@ -19,7 +19,7 @@ static unsigned MhPvMs(unsigned now)
     static unsigned s_t0, s_open;
     const int r = MhPvRow();
     if (s_open != g_mhOpenT) s_open = s_t0 = g_mhOpenT, s_turn.on = 0;
-    if (PvwTurned(&s_turn, r, r >= 0 ? HudRowGet(r) : 0)) {
+    if (PvwTurned(&s_turn, r, r >= 0 ? HudRowGet(HudRowUi(r)) : 0)) {
         const float s = MfSampleFrom(PvwAsk(r));
         if (s >= 0.0f) s_t0 = now - (unsigned)(s * 1000.0f), memset(&g_mhHpl, 0, sizeof g_mhHpl);  // (the plus starts there too: no hit, no jump)
     }
@@ -27,8 +27,9 @@ static unsigned MhPvMs(unsigned now)
 }
 static int MhWord(const MfRow *r, int v, unsigned *rgb)  // v3.91 LOOK: MfView.word
 {
-    const int h = r->get == MrGet && r->arg >> 8 == MOG_HUD ? r->arg & 0xFF : -1;
+    const int h = r->get == MrGet && r->arg >> 8 == MOG_HUD ? HudRowUi(r->arg & 0xFF) : -1;  // v4.7.0 HDBAR: (Stock's own)
     if (h < 0 || v < 0 || v >= HudRowCount(h) || !(HudSetIsColour(h) || HudSetIsCursor(h))) return 0;
+    if (HudSetLike(h) != h) return v ? (*rgb = kHudStockRgb[v], 1) : 0;
     *rgb = HudSetIsCursor(h) ? HudCurRgb(v, HstOwnHex(h)) : kHudSetRgb[v];
     return 1;
 }
@@ -55,6 +56,7 @@ static int MhPvSample(HstBatch *b, const HstLook *l, float x0, float y0, float x
     s.t = (float)(ms % 3600000u) * 0.001f;
     MfSampleAt((float)(ms % (unsigned)(MF_SAMPLE_S * 1000.0f)) * 0.001f, &s.hp, &s.charge, &regen);  // (the plus's own ten seconds)
     MhHudLook(l, 1.0f, &hud);                  // v3.90 HUD: the HUD's own style in the Flat window
+    PvwHd(&s, &hud);                           // v4.7.0 HDBAR
     PvwDraw(b, &hud, kind, &s, x0, y0, x1, y1, b->w / (512.0f * (S > 0.0f ? S : 1.0f)), b->h / 448.0f);
     PvwLabel(b, l, kind, x0, y0, x1, y1);
     return 1;

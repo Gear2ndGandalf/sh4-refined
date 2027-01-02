@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.6.0 (tested in game 2027-01-01)**
+**Current version: v4.7.0 (new, not yet tested in game; the last tested version is v4.6.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -56,9 +56,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.6.0** brings paint that stays where you paint it. Tested in game 2027-01-01.
-- SH4 Texture Studio 1.27.0: a stain on one wall no longer shows on every other wall with the same texture.
-- Known fault: with See Through Walls on Wide, a floor can turn black when you look down on it from the stairs, and the floor of a small cabin can vanish. Set to Off it does not happen; the next version mends it.
+**v4.7.0**: floors stay, and the game's own health bar in HD. New, not yet tested in game.
+- See Through Walls (Wide) no longer takes floors and stairs away.
+- Darkness, Lantern Range and Lantern Brightness are bars.
+- The game's own health bar in HD, with colours, sizes and four charge effects.
+- The seven menu languages have all the new texts, and SH4 Texture Studio is 1.27.1.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

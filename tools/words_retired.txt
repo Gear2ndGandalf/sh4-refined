@@ -179,3 +179,13 @@ retired CHP_APPLY_SHARE v4.0.0: nothing is shared out any more
 retired CHP_APPLIED_REST v4.0.0: as CHP_APPLY_SHARE
 retired CHPW_EILEENS v4.0.0: they do not come on top any more; CHPW_HERS stands in its place
 retired CHP_BACK_NEW v4.0.0: leaving warns once now; CHP_BACK_UNDO stands in its place
+retired SETUP_DARKNESS_VD_OFF v4.7.0: a bar now; BAR_DARK_OFF stands in its place
+retired SETUP_DARKNESS_VD_LOW v4.7.0: a bar now; BAR_DARK_LOW stands in its place
+retired SETUP_DARKNESS_VD_MEDIUM v4.7.0: a bar now; BAR_DARK_MEDIUM stands in its place
+retired SETUP_DARKNESS_VD_HIGH v4.7.0: a bar now; BAR_DARK_HIGH stands in its place
+retired SETUP_DARKNESS_VD_ULTRA v4.7.0: a bar now; BAR_DARK_ULTRA stands in its place
+retired SETUP_DARKNESS_VD_PITCH_BLACK v4.7.0: a bar now; BAR_DARK_PITCH stands in its place
+retired SETUP_DARKNESS_V_PITCH_BLACK v4.7.0: the row shows percent
+retired SETUP_LANTERN_VD_SHORT v4.7.0: Off / On; Lantern Range is a bar of its own
+retired SETUP_LANTERN_VD_LONG v4.7.0: as SETUP_LANTERN_VD_SHORT
+retired HUD_GREY v4.7.0: with Style Stock the rows are the HD bar's own; HUD_GREY_BAR stands in its place

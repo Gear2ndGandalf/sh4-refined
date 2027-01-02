@@ -122,6 +122,7 @@ static int MfLiveWhyNot(void) { ++g_mfAsked; return g_mfWhy; }  // (reads the ga
 #define GetModuleHandleA FakeModule
 #define GetProcAddress FakeProc
 #ifndef MENUPV_BASE
+#include "../src/stockbar.inc"  // v4.7.0 HDBAR
 #include "../src/menupv.inc"  // v3.88 P
 #endif
 static float g_being = -1.0f;  // v3.92 PASB: a played being's health
@@ -146,6 +147,7 @@ static void Fresh(int style)
     memset(&g_hudSt, 0, sizeof g_hudSt), memset(&g_hudM, 0, sizeof g_hudM), memset(&g_hudHide, 0, sizeof g_hudHide);
     g_hudIn = 1, g_hudOff = g_hudHeld = g_hudSilent = 0, g_hudHold = 0.0f, g_hudWas = -1, g_hudYield = NULL, g_hudPeThere = g_hudPeTried = 0, g_hudShut = 1;
     g_atlas = g_back = g_drawOk = g_play = 1, g_fault = g_vision = g_shown = g_stockFault = 0;
+    g_hst[HUDR_BAR] = 1;                       // v4.7.0 HDBAR: Health Bar Original, but for TestStockHd
     g_hst[HUDR_STYLE] = style, SH4R_Hud.ready = 1, SH4R_Hud.can = 15, g_iconOk = 1, g_hudRingPlay = 0;
     HUD_ON = 1, HUD_STORY = 4, HUD_VISIBLE = 1;
     *(int *)0xFD5C20 = 0, *(float *)0x653B8C = 0.7f, *(float *)0x108DC64 = 100.0f, *(float *)0x108DC68 = 0.0f, CFG[9] = 0;
@@ -439,7 +441,7 @@ static void TestValues(void)
     // the sample on its pages
     Fresh(1), g_lpage = LP_HUD, i = g_draws, ++g_fxFrame, HudSampleDraw();
     CHECK(g_draws == i + 1 && g_got.n > 0, "drawn on HUD");
-    for (g_lpage = 0; g_lpage < LP_MAX; ++g_lpage) if (g_lpage != LP_HUD && g_lpage != LP_HUDCOL && g_lpage != LP_HEALTHBARS) HudSampleDraw();  // v3.88 P: Health Bars has one now
+    for (g_lpage = 0; g_lpage < LP_MAX; ++g_lpage) if (g_lpage != LP_HUD && g_lpage != LP_HUDCOL && g_lpage != LP_HEALTHBARS && g_lpage != LP_HDPICS) HudSampleDraw();  // v3.88 P: Health Bars has one now
     CHECK(g_draws == i + 1, "on no other page");
     g_lpage = LP_HUDCOL, HudSampleDraw();
     CHECK(g_draws == i + 2, "drawn on HUD > Colours");
@@ -563,9 +565,43 @@ static void Start(const char *own, const char *pe, int created)  // pe: a text, 
 }
 static int RowsB(const BYTE *w) { int r; for (r = 0; r < HUDR_N; ++r) if (HudRowGet(r) != w[r]) return 0; return 1; }
 static int Rows(const int *w) { int r; for (r = 0; r < HUDR_N; ++r) if (HudRowGet(r) != w[r]) { printf("  row %d is %s\n", r, HudRowWord(r, HudRowGet(r))); return 0; } return 1; }
+// v4.7.0 HDBAR: HUD Style Stock with Health Bar HD: our bar in the gauge's place, the gauge hidden by its own word for this call; every doubt: the gauge
+static void Gauge(float val, float delta, int state) { *(float *)0x108DA90 = 100.0f, *(float *)0x108DA94 = val, *(float *)0x108DA9C = delta, *(int *)0x108DAA0 = state, *(int *)0x108DAC8 = 2, *(int *)0x108DC60 = 0; }
+static void Extent(float o[4]) { int i; o[0] = o[1] = 1e9f, o[2] = o[3] = -1e9f; for (i = 0; i < g_got.n; ++i) { const HstVtx *v = &g_hudV[i]; if (v->x < o[0]) o[0] = v->x; if (v->x > o[2]) o[2] = v->x; if (v->y < o[1]) o[1] = v->y; if (v->y > o[3]) o[3] = v->y; } }
+static void TestStockHd(void)
+{
+    float o[4];
+    int d, n;
+    Pe(HUDP_NONE), Fresh(0), g_hst[HUDR_BAR] = 0, Gauge(80.0f, 0.0f, 0), d = g_draws;
+    CHECK(Frame() && g_draws == d + 1 && g_gauge == 0 && g_belt == 1 && g_seen == 0, "Stock HD: one drawing, the gauge hidden, the belt drawn");
+    Extent(o);
+    CHECK(o[0] > 301.0f && o[0] < 330.0f && o[2] < 302.0f + 200.0f * 2.8125f && o[1] > 53.0f && o[3] < 53.0f + 48.0f * 2.411f, "in the gauge's picture (%.1f %.1f %.1f %.1f)", o[0], o[1], o[2], o[3]);
+    CHECK(!(SH4R_Hud.owns & HUDB_PLUS), "the plus is not ours, as before");
+    n = g_got.n, Gauge(60.0f, 20.0f, 1), Frame(); CHECK(g_got.n > n, "a hit: the piece that goes (%d, %d)", n, g_got.n);
+    *(float *)0x653B8C = 0.0f, d = g_draws, Frame(); CHECK(g_gauge == 0 && g_got.n == 0, "faded out by the game (Auto Hide): nothing of either");
+    *(float *)0x653B8C = 0.7f, g_hst[HUDR_SFX] = 1, *(float *)0x108DC68 = 60.0f, *(float *)(0x10A0F20 + 0x21C) = 60.0f;
+    for (d = 0; d < 6; ++d) Sleep(8), Frame();
+    CHECK(g_gauge == 0 && g_stb.st.charge > 0.3f && g_got.n > n + 100, "a charge: the frame glows (%.2f, %d vertices)", g_stb.st.charge, g_got.n);
+    HUD_VISIBLE = 0; d = g_draws, Frame(); CHECK(g_draws == d && g_gauge == 0, "the game shows no gauge: neither do we"); HUD_VISIBLE = 1;
+    HUD_STORY = 0, d = g_draws, Frame(); CHECK(g_draws == d, "before the story shows it: nothing"); HUD_STORY = 4;
+    g_drawOk = 0, Frame(); CHECK(g_gauge == 1, "our drawing failed: the gauge in the same frame"); g_drawOk = 1;
+    g_back = 0, Frame(); CHECK(g_gauge == 1, "another target: the gauge"); g_back = 1;
+    *(float *)0x108DA90 = 0.0f, Frame(); CHECK(g_gauge == 1, "no gauge set up yet: the game's way"); *(float *)0x108DA90 = 100.0f;
+    g_hst[HUDR_BAR] = 1, Frame(); CHECK(g_gauge == 1, "Original: the game draws, untouched"); g_hst[HUDR_BAR] = 0;
+    g_hst[HUDR_STYLE] = 1, Frame(); CHECK(g_ourPlus && g_gauge == 0 && g_gotLook.style == 1 && g_stb.st.started, "Glass: the plus"); g_hst[HUDR_STYLE] = 0;
+    g_fault = 2, Frame(); CHECK(g_gauge == 1 && g_hudOff, "a fault: off, the gauge is back"); g_fault = 0;
+    Pe(HUDP_OLD), Fresh(0), g_hst[HUDR_BAR] = 0, d = g_draws, Frame();
+    CHECK(PrwOwnPlus() ? g_draws == d && !g_hudSilent : g_gauge == 0, "Playable Eileen with a plus of her own: nothing of ours");
+    Pe(HUDP_NONE), Fresh(0), g_hst[HUDR_SFX] = 0;
+    // the samples: the same drawing on the three pages, the old picture with Original
+    g_hst[HUDR_BAR] = 0; CHECK(SampleN(LP_HUD, 0) > 300 && !Users() && SampleN(LP_HUDCOL, 3) > 300 && SampleN(LP_HDPICS, 0) > 300 && !Users(), "the sample is the HD bar, without the game's picture");
+    g_hst[HUDR_STYLE] = 1; CHECK(SampleN(LP_HDPICS, 0) < 0, "HD Pictures with a HUD Style: no sample"); g_hst[HUDR_STYLE] = 0, g_hst[HUDR_BAR] = 1;
+}
 static void TestImport(void)
 {
-    static const int kUser[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1, 6, 7, 0 }, kOther[HUDR_N] = { 2, 3, 0, 1, 3, 5, 1, 0, 1, 0, 8, 7, 0 };  // v3.91 LOOK: + the cursors (FF8000 is Own), HUD Look Own
+    static const int kUser[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1, 6, 7, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0 }, kOther[HUDR_N] = { 2, 3, 0, 1, 3, 5, 1, 0, 1, 0, 8, 7, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0 },
+                     kFresh[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1, 6, 7, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0 };  // v4.7.0 HDBAR: Charge Effect is Off where an ini was there before
+    unsigned char kNewOnOld[HUDR_N];  // v3.91 LOOK: + the cursors (FF8000 is Own), HUD Look Own
     static const char *const kOwnRows = "[HUD]\nStyle=Grunge\nColour=Cyan\nOutline=Cyan\nChargeRingColour=Cyan\n";
     const HudHidden *h;
     char b[64];
@@ -593,9 +629,9 @@ static void TestImport(void)
     GetPrivateProfileStringA("HUD", "Style", "", b, sizeof b, g_iniPath);
     CHECK(!strcmp(b, "Stock"), "... written: %s", b);
     Start("[Gameplay]\nX=1\n", "\x01\xFF[[[HUD\n=\nStyle\n[Curse\n", 0);
-    CHECK(RowsB(kHudSetNew), "a broken file of hers: as one without a HUD Style");  // v3.114.0 RING
+    CHECK((memcpy(kNewOnOld, kHudSetNew, sizeof kNewOnOld), kNewOnOld[HUDR_SFX] = 0, RowsB(kNewOnOld)), "a broken file of hers: as one without a HUD Style");  // v3.114.0 RING
     Start("[Gameplay]\nX=1\n", "[PlayableEileen]\nEnabled=1\n[Curse]\nMeter=Always\n", 0);
-    CHECK(RowsB(kHudSetNew), "Playable Eileen v1.58.0 and later, a file without a HUD of her own: a new install's rows");
+    CHECK((memcpy(kNewOnOld, kHudSetNew, sizeof kNewOnOld), kNewOnOld[HUDR_SFX] = 0, RowsB(kNewOnOld)), "Playable Eileen v1.58.0 and later, a file without a HUD of her own: a new install's rows");
     GetPrivateProfileStringA("HUD", "Style", "", b, sizeof b, g_iniPath);
     CHECK(!strcmp(b, "Glass"), "... written: %s", b);
     Start("[Gameplay]\nX=1\n", "[HUD]\nStyle=Purple\nScale=abc\nOpacity=\nX=nan\n", 0);
@@ -607,7 +643,7 @@ static void TestImport(void)
     Start("[HUD]\nStyle=Glass\nColour=Pink\nOutline=Pink\nChargeRingColour=Pink\nSize=100\nOpacity=100\n", NULL, 1);
     CHECK(HudRowGet(HUDR_STYLE) == 1, "a new install keeps the new defaults");
     Start("[HUD]\nStyle=Glass\nColour=Pink\n", "", 1);
-    CHECK(Rows(kUser), "a new install beside a set-up Playable Eileen takes her HUD");
+    CHECK(Rows(kFresh), "a new install beside a set-up Playable Eileen takes her HUD");
     g_iniFallback = 1, Ini(g_iniPath, "[Gameplay]\nX=1\n"), HudInit(), GetPrivateProfileStringA("HUD", "Style", "none", b, sizeof b, g_iniPath);
     CHECK(!strcmp(b, "none"), "an ini that cannot be written is left alone");
     g_iniFallback = 0;
@@ -694,7 +730,7 @@ int main(int argc, char **argv)
     GetFullPathNameA("out\\hud_test.ini", sizeof g_iniPath, g_iniPath, NULL), GetFullPathNameA("out\\hud_test_pe.ini", sizeof g_peIni, g_peIni, NULL);
     { int r; HudHidden h; for (r = 0; r < HUDR_N; ++r) g_hst[r] = kHudSetNew[r]; HudHidDefault(&h), HstHidPublish(&h); }
     if (argc > 3 && !strcmp(argv[1], "sheet")) return Sheet(argv[2], argv[3]);
-    TestTable(), TestHers(); TestWord(), TestValues(), TestMenu(), TestImport();
+    TestTable(), TestHers(); TestWord(), TestValues(), TestMenu(), TestStockHd(), TestImport();
     CHECK(SH4R_Hud.magic == 'RHUD' && SH4R_Hud.version == 2 && SH4R_Hud.size == 40 && (BYTE *)&SH4R_Hud.owns - (BYTE *)&SH4R_Hud == 16 && (BYTE *)&SH4R_Hud.frame - (BYTE *)&SH4R_Hud == 32, "the export: %lu bytes", SH4R_Hud.size);
     DeleteFileA(g_iniPath), DeleteFileA(g_peIni);
     printf("hud_test: %d checks, %d failed\n", g_checks, g_fail);

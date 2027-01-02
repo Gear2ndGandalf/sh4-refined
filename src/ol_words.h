@@ -77,6 +77,8 @@
 #define OLW_DISPLAY_RENDERER_VD_CUSTOM               "Custom: your own dgVoodoo.conf, left as it is."  /* Display / Renderer / Custom */
 #define OLW_DISPLAY_RENDERER_V_UNAVAILABLE           "Unavailable"  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_VD_UNAVAILABLE          "Unavailable: needs SH4 Graphics Plus's files."  /* Display / Renderer / Unavailable */
+#define OLW_WIDESCREEN_HD_PICTURES_L                 "HD Pictures"  /* Display > Wide Screen / HD Pictures */
+#define OLW_WIDESCREEN_HD_PICTURES_D                 "Pictures of the game, drawn anew and sharp."  /* Display > Wide Screen / HD Pictures */
 #define OLW_WIDESCREEN_CUTSCENES_L                   "Cutscenes"  /* Display > Wide Screen / Cutscenes */
 #define OLW_WIDESCREEN_CUTSCENES_D                   "How in-game cutscenes fit a wide screen."  /* Display > Wide Screen / Cutscenes */
 #define OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL          "Original"  /* Display > Wide Screen / Cutscenes */
@@ -101,6 +103,12 @@
 #define OLW_WIDESCREEN_MENUS_VD_BLACK                "Black: plain black beside every picture."  /* Display > Wide Screen / Menus / Black */
 #define OLW_WIDESCREEN_MENUS_V_FULL_WIDTH            "Full Width"  /* Display > Wide Screen / Menus */
 #define OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH           "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Menus / Full Width */
+#define OLW_HDPICTURES_HEALTH_BAR_L                  "Health Bar"  /* Wide Screen > HD Pictures / Health Bar */
+#define OLW_HDPICTURES_HEALTH_BAR_D                  "The game's own health bar (HUD Style Stock)."  /* Wide Screen > HD Pictures / Health Bar */
+#define OLW_HDPICTURES_HEALTH_BAR_V_HD               "HD"  /* Wide Screen > HD Pictures / Health Bar */
+#define OLW_HDPICTURES_HEALTH_BAR_VD_HD              "HD: the same bar, drawn anew and sharp."  /* Wide Screen > HD Pictures / Health Bar / HD */
+#define OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL         "Original"  /* Wide Screen > HD Pictures / Health Bar */
+#define OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL        "Original: the game's own picture."  /* Wide Screen > HD Pictures / Health Bar / Original */
 #define OLW_CONTROLS_BUTTONS_L                       "Buttons"  /* Controls / Buttons */
 #define OLW_CONTROLS_BUTTONS_D                       "Keys and pad buttons for every action."  /* Controls / Buttons */
 #define OLW_CONTROLS_CAMERA_L                        "Camera"  /* Controls / Camera */
@@ -737,27 +745,17 @@
 #define OLW_SETUP_FOG_L                              "Fog"  /* Effects > Environment / Fog */
 #define OLW_SETUP_FOG_D                              "Fog: how thick, how near, its colour and light."  /* Effects > Environment / Fog */
 #define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_D                         "Unlit places go black. Pitch Black: only your light."  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Environment / Darkness / Off */
-#define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: dimmer rooms; lamps and candles stand out."  /* Effects > Environment / Darkness / Low */
-#define OLW_SETUP_DARKNESS_V_MEDIUM                  "Medium"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_MEDIUM                 "Medium: dark rooms with light round the lamps."  /* Effects > Environment / Darkness / Medium */
-#define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: very dark away from lamps and windows."  /* Effects > Environment / Darkness / High */
-#define OLW_SETUP_DARKNESS_V_ULTRA                   "Ultra"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_ULTRA                  "Ultra: all but black away from a lamp or candle."  /* Effects > Environment / Darkness / Ultra */
-#define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: only your own light, like a candle."  /* Effects > Environment / Darkness / Pitch Black */
+#define OLW_SETUP_DARKNESS_D                         "Unlit places go black. 100 %: only your light."  /* Effects > Environment / Darkness */
 #define OLW_SETUP_LANTERN_L                          "Lantern"  /* Effects > Environment / Lantern */
 #define OLW_SETUP_LANTERN_D                          "A small flame you carry. Monsters do not notice it."  /* Effects > Environment / Lantern */
 #define OLW_SETUP_LANTERN_V_OFF                      "Off"  /* Effects > Environment / Lantern */
 #define OLW_SETUP_LANTERN_VD_OFF                     "Off: no light of your own."  /* Effects > Environment / Lantern / Off */
-#define OLW_SETUP_LANTERN_V_SHORT                    "Short"  /* Effects > Environment / Lantern */
-#define OLW_SETUP_LANTERN_VD_SHORT                   "Short: lights about 4 metres around you."  /* Effects > Environment / Lantern / Short */
-#define OLW_SETUP_LANTERN_V_LONG                     "Long"  /* Effects > Environment / Lantern */
-#define OLW_SETUP_LANTERN_VD_LONG                    "Long: lights about 7 metres around you."  /* Effects > Environment / Lantern / Long */
+#define OLW_SETUP_LANTERN_V_ON                       "On"  /* Effects > Environment / Lantern */
+#define OLW_SETUP_LANTERN_VD_ON                      "On: it burns while Darkness is on."  /* Effects > Environment / Lantern / On */
+#define OLW_SETUP_LANTERN_RANGE_L                    "Lantern Range"  /* Effects > Environment / Lantern Range */
+#define OLW_SETUP_LANTERN_RANGE_D                    "How far the Lantern lights the ground."  /* Effects > Environment / Lantern Range */
+#define OLW_SETUP_LANTERN_BRIGHTNESS_L               "Lantern Brightness"  /* Effects > Environment / Lantern Brightness */
+#define OLW_SETUP_LANTERN_BRIGHTNESS_D               "How bright the Lantern is."  /* Effects > Environment / Lantern Brightness */
 #define OLW_SETUP_LANTERN_SHADOWS_L                  "Lantern Shadows"  /* Effects > Environment / Lantern Shadows */
 #define OLW_SETUP_LANTERN_SHADOWS_D                  "Walls, furniture and figures stop its light."  /* Effects > Environment / Lantern Shadows */
 #define OLW_SETUP_LANTERN_SHADOWS_V_OFF              "Off"  /* Effects > Environment / Lantern Shadows */
@@ -1442,7 +1440,7 @@
 #define OLW_HUD_CHARGE_RING_V_ON                     "On"  /* Interface > HUD / Charge Ring */
 #define OLW_HUD_CHARGE_RING_VD_ON                    "On: the ring is always there."  /* Interface > HUD / Charge Ring / On */
 #define OLW_HUD_REGEN_EFFECT_L                       "Regen Effect"  /* Interface > HUD / Regen Effect */
-#define OLW_HUD_REGEN_EFFECT_D                       "A drip on the plus while you heal."  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_D                       "A soft pulse while your health comes back."  /* Interface > HUD / Regen Effect */
 #define OLW_HUD_REGEN_EFFECT_V_OFF                   "Off"  /* Interface > HUD / Regen Effect */
 #define OLW_HUD_REGEN_EFFECT_VD_OFF                  "Off: no drip."  /* Interface > HUD / Regen Effect / Off */
 #define OLW_HUD_REGEN_EFFECT_V_HEALING               "Healing"  /* Interface > HUD / Regen Effect */
@@ -1464,21 +1462,25 @@
 #define OLW_HUD_EXAMINE_ICON_V_HAND                  "Hand"  /* Interface > HUD / Examine Icon */
 #define OLW_HUD_EXAMINE_ICON_VD_HAND                 "Hand: a hand, clear of the health plus."  /* Interface > HUD / Examine Icon / Hand */
 #define OLW_HUDCOLOURS_HEALTH_L                      "Health"  /* HUD > Colours / Health */
-#define OLW_HUDCOLOURS_HEALTH_D                      "The colour of the health plus."  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_D                      "The colour of your health."  /* HUD > Colours / Health */
 #define OLW_HUDCOLOURS_HEALTH_V_PINK                 "Pink"  /* HUD > Colours / Health */
 #define OLW_HUDCOLOURS_HEALTH_V_CYAN                 "Cyan"  /* HUD > Colours / Health */
 #define OLW_HUDCOLOURS_HEALTH_V_GOLD                 "Gold"  /* HUD > Colours / Health */
 #define OLW_HUDCOLOURS_HEALTH_V_RED                  "Red"  /* HUD > Colours / Health */
 #define OLW_HUDCOLOURS_HEALTH_V_GREEN                "Green"  /* HUD > Colours / Health */
 #define OLW_HUDCOLOURS_HEALTH_V_SILVER               "Silver"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_ORIGINAL             "Original"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_VD_ORIGINAL            "Original: the game's own colour."  /* HUD > Colours / Health / Original */
 #define OLW_HUDCOLOURS_OUTLINE_L                     "Outline"  /* HUD > Colours / Outline */
-#define OLW_HUDCOLOURS_OUTLINE_D                     "The colour of the plus's outline."  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_D                     "The colour of the HUD's outline."  /* HUD > Colours / Outline */
 #define OLW_HUDCOLOURS_OUTLINE_V_PINK                "Pink"  /* HUD > Colours / Outline */
 #define OLW_HUDCOLOURS_OUTLINE_V_CYAN                "Cyan"  /* HUD > Colours / Outline */
 #define OLW_HUDCOLOURS_OUTLINE_V_GOLD                "Gold"  /* HUD > Colours / Outline */
 #define OLW_HUDCOLOURS_OUTLINE_V_RED                 "Red"  /* HUD > Colours / Outline */
 #define OLW_HUDCOLOURS_OUTLINE_V_GREEN               "Green"  /* HUD > Colours / Outline */
 #define OLW_HUDCOLOURS_OUTLINE_V_SILVER              "Silver"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_ORIGINAL            "Original"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_VD_ORIGINAL           "Original: the game's own colour."  /* HUD > Colours / Outline / Original */
 #define OLW_HUDCOLOURS_RING_L                        "Ring"  /* HUD > Colours / Ring */
 #define OLW_HUDCOLOURS_RING_D                        "The colour of the charge ring."  /* HUD > Colours / Ring */
 #define OLW_HUDCOLOURS_RING_V_PINK                   "Pink"  /* HUD > Colours / Ring */
@@ -1487,6 +1489,20 @@
 #define OLW_HUDCOLOURS_RING_V_RED                    "Red"  /* HUD > Colours / Ring */
 #define OLW_HUDCOLOURS_RING_V_GREEN                  "Green"  /* HUD > Colours / Ring */
 #define OLW_HUDCOLOURS_RING_V_SILVER                 "Silver"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_ORIGINAL               "Original"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_VD_ORIGINAL              "Original: the game's own colour."  /* HUD > Colours / Ring / Original */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_L               "Charge Effect"  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_D               "What the health bar does while you charge."  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_V_OFF           "Off"  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_VD_OFF          "Off: only the charge dial fills."  /* HUD > Colours / Charge Effect / Off */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_V_GLOWING_FRAME "Glowing Frame"  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_VD_GLOWING_FRAME "Glowing Frame: the line lights up with the charge."  /* HUD > Colours / Charge Effect / Glowing Frame */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_V_LIT_MARKS     "Lit Marks"  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_VD_LIT_MARKS    "Lit Marks: the marks light up one by one."  /* HUD > Colours / Charge Effect / Lit Marks */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_V_SURGE         "Surge"  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_VD_SURGE        "Surge: waves of light run through the bar."  /* HUD > Colours / Charge Effect / Surge */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_V_HOT_METAL     "Hot Metal"  /* HUD > Colours / Charge Effect */
+#define OLW_HUDCOLOURS_CHARGE_EFFECT_VD_HOT_METAL    "Hot Metal: the line glows like hot metal."  /* HUD > Colours / Charge Effect / Hot Metal */
 #define OLW_HUDCOLOURS_BELT_COLOURS_L                "Belt Colours"  /* HUD > Colours / Belt Colours */
 #define OLW_HUDCOLOURS_BELT_COLOURS_D                "The colour of the belt's cursor."  /* HUD > Colours / Belt Colours */
 #define OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK          "Stock"  /* HUD > Colours / Belt Colours */
@@ -1814,7 +1830,10 @@
 #define OLW_T_HUD                                    "HUD"  /* R1 */
 #define OLW_T_COLOURS                                "Colours"  /* R1 */
 #define OLW_BACK_HUD                                 "Back to HUD."  /* R1 */
-#define OLW_HUD_GREY                                 "Needs a HUD Style."  /* R1 */
+#define OLW_HUD_GREY_BAR                             "Needs Health Bar HD."  /* R1 */
+#define OLW_HUD_GREY_STOCK                           "Only with HUD Style Stock."  /* R1 */
+#define OLW_T_HD_PICTURES                            "HD Pictures"  /* R1 */
+#define OLW_BACK_WIDE_SCREEN                         "Back to Wide Screen."  /* R1 */
 #define OLW_HUDCOLOURS_BELT_GREY                     "Belt Colours is Stock."  /* R1 */
 #define OLW_BACK_PLAYER                              "Back to Player."  /* R1 */
 #define OLW_MFM_PRESET_D                             "Randomizer settings in one. Load Preset uses it."  /* R1 */
@@ -1880,6 +1899,15 @@
 #define OLW_TITLEMENU_NO_NAME_D                      "Stock: no line with who you play."  /* R1 */
 #define OLW_TITLEMENU_GREY                           "SH4 Refined adds nothing to the title now."  /* R1 */
 #define OLW_LANTERN_FIRST                            "Turn the Lantern on first."  /* R1 */
+#define OLW_BAR_DARK_OFF                             "the game's own light."  /* R1 */
+#define OLW_BAR_DARK_LOW                             "dimmer rooms; lamps stand out."  /* R1 */
+#define OLW_BAR_DARK_MEDIUM                          "dark rooms with light round the lamps."  /* R1 */
+#define OLW_BAR_DARK_HIGH                            "very dark away from lamps and windows."  /* R1 */
+#define OLW_BAR_DARK_ULTRA                           "all but black away from a lamp or candle."  /* R1 */
+#define OLW_BAR_DARK_PITCH                           "only your own light, like a candle."  /* R1 */
+#define OLW_BAR_LANTERN_RANGE                        "how far it lights the ground around you."  /* R1 */
+#define OLW_BAR_LANTERN_BRIGHT                       "how bright the flame is."  /* R1 */
+#define OLW_BAR_LANTERN_FAR                          "a strong flame; its light goes further too."  /* R1 */
 #define OLW_HERREGEN_HENRY                           "Only while you play Eileen"  /* R1 */
 #define OLW_HERREGEN_GREY                            "Not while Regeneration is on."  /* R1 */
 
@@ -1957,6 +1985,8 @@
     X('D', OLW_DISPLAY_RENDERER_VD_CUSTOM, "OLW_DISPLAY_RENDERER_VD_CUSTOM") \
     X('V', OLW_DISPLAY_RENDERER_V_UNAVAILABLE, "OLW_DISPLAY_RENDERER_V_UNAVAILABLE") \
     X('D', OLW_DISPLAY_RENDERER_VD_UNAVAILABLE, "OLW_DISPLAY_RENDERER_VD_UNAVAILABLE") \
+    X('L', OLW_WIDESCREEN_HD_PICTURES_L, "OLW_WIDESCREEN_HD_PICTURES_L") \
+    X('D', OLW_WIDESCREEN_HD_PICTURES_D, "OLW_WIDESCREEN_HD_PICTURES_D") \
     X('L', OLW_WIDESCREEN_CUTSCENES_L, "OLW_WIDESCREEN_CUTSCENES_L") \
     X('D', OLW_WIDESCREEN_CUTSCENES_D, "OLW_WIDESCREEN_CUTSCENES_D") \
     X('V', OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL, "OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL") \
@@ -1981,6 +2011,12 @@
     X('D', OLW_WIDESCREEN_MENUS_VD_BLACK, "OLW_WIDESCREEN_MENUS_VD_BLACK") \
     X('V', OLW_WIDESCREEN_MENUS_V_FULL_WIDTH, "OLW_WIDESCREEN_MENUS_V_FULL_WIDTH") \
     X('D', OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH, "OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH") \
+    X('L', OLW_HDPICTURES_HEALTH_BAR_L, "OLW_HDPICTURES_HEALTH_BAR_L") \
+    X('D', OLW_HDPICTURES_HEALTH_BAR_D, "OLW_HDPICTURES_HEALTH_BAR_D") \
+    X('V', OLW_HDPICTURES_HEALTH_BAR_V_HD, "OLW_HDPICTURES_HEALTH_BAR_V_HD") \
+    X('D', OLW_HDPICTURES_HEALTH_BAR_VD_HD, "OLW_HDPICTURES_HEALTH_BAR_VD_HD") \
+    X('V', OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL, "OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL") \
+    X('D', OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL, "OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL") \
     X('L', OLW_CONTROLS_BUTTONS_L, "OLW_CONTROLS_BUTTONS_L") \
     X('D', OLW_CONTROLS_BUTTONS_D, "OLW_CONTROLS_BUTTONS_D") \
     X('L', OLW_CONTROLS_CAMERA_L, "OLW_CONTROLS_CAMERA_L") \
@@ -2618,26 +2654,16 @@
     X('D', OLW_SETUP_FOG_D, "OLW_SETUP_FOG_D") \
     X('L', OLW_SETUP_DARKNESS_L, "OLW_SETUP_DARKNESS_L") \
     X('D', OLW_SETUP_DARKNESS_D, "OLW_SETUP_DARKNESS_D") \
-    X('V', OLW_SETUP_DARKNESS_V_OFF, "OLW_SETUP_DARKNESS_V_OFF") \
-    X('D', OLW_SETUP_DARKNESS_VD_OFF, "OLW_SETUP_DARKNESS_VD_OFF") \
-    X('V', OLW_SETUP_DARKNESS_V_LOW, "OLW_SETUP_DARKNESS_V_LOW") \
-    X('D', OLW_SETUP_DARKNESS_VD_LOW, "OLW_SETUP_DARKNESS_VD_LOW") \
-    X('V', OLW_SETUP_DARKNESS_V_MEDIUM, "OLW_SETUP_DARKNESS_V_MEDIUM") \
-    X('D', OLW_SETUP_DARKNESS_VD_MEDIUM, "OLW_SETUP_DARKNESS_VD_MEDIUM") \
-    X('V', OLW_SETUP_DARKNESS_V_HIGH, "OLW_SETUP_DARKNESS_V_HIGH") \
-    X('D', OLW_SETUP_DARKNESS_VD_HIGH, "OLW_SETUP_DARKNESS_VD_HIGH") \
-    X('V', OLW_SETUP_DARKNESS_V_ULTRA, "OLW_SETUP_DARKNESS_V_ULTRA") \
-    X('D', OLW_SETUP_DARKNESS_VD_ULTRA, "OLW_SETUP_DARKNESS_VD_ULTRA") \
-    X('V', OLW_SETUP_DARKNESS_V_PITCH_BLACK, "OLW_SETUP_DARKNESS_V_PITCH_BLACK") \
-    X('D', OLW_SETUP_DARKNESS_VD_PITCH_BLACK, "OLW_SETUP_DARKNESS_VD_PITCH_BLACK") \
     X('L', OLW_SETUP_LANTERN_L, "OLW_SETUP_LANTERN_L") \
     X('D', OLW_SETUP_LANTERN_D, "OLW_SETUP_LANTERN_D") \
     X('V', OLW_SETUP_LANTERN_V_OFF, "OLW_SETUP_LANTERN_V_OFF") \
     X('D', OLW_SETUP_LANTERN_VD_OFF, "OLW_SETUP_LANTERN_VD_OFF") \
-    X('V', OLW_SETUP_LANTERN_V_SHORT, "OLW_SETUP_LANTERN_V_SHORT") \
-    X('D', OLW_SETUP_LANTERN_VD_SHORT, "OLW_SETUP_LANTERN_VD_SHORT") \
-    X('V', OLW_SETUP_LANTERN_V_LONG, "OLW_SETUP_LANTERN_V_LONG") \
-    X('D', OLW_SETUP_LANTERN_VD_LONG, "OLW_SETUP_LANTERN_VD_LONG") \
+    X('V', OLW_SETUP_LANTERN_V_ON, "OLW_SETUP_LANTERN_V_ON") \
+    X('D', OLW_SETUP_LANTERN_VD_ON, "OLW_SETUP_LANTERN_VD_ON") \
+    X('L', OLW_SETUP_LANTERN_RANGE_L, "OLW_SETUP_LANTERN_RANGE_L") \
+    X('D', OLW_SETUP_LANTERN_RANGE_D, "OLW_SETUP_LANTERN_RANGE_D") \
+    X('L', OLW_SETUP_LANTERN_BRIGHTNESS_L, "OLW_SETUP_LANTERN_BRIGHTNESS_L") \
+    X('D', OLW_SETUP_LANTERN_BRIGHTNESS_D, "OLW_SETUP_LANTERN_BRIGHTNESS_D") \
     X('L', OLW_SETUP_LANTERN_SHADOWS_L, "OLW_SETUP_LANTERN_SHADOWS_L") \
     X('D', OLW_SETUP_LANTERN_SHADOWS_D, "OLW_SETUP_LANTERN_SHADOWS_D") \
     X('V', OLW_SETUP_LANTERN_SHADOWS_V_OFF, "OLW_SETUP_LANTERN_SHADOWS_V_OFF") \
@@ -3351,6 +3377,8 @@
     X('V', OLW_HUDCOLOURS_HEALTH_V_RED, "OLW_HUDCOLOURS_HEALTH_V_RED") \
     X('V', OLW_HUDCOLOURS_HEALTH_V_GREEN, "OLW_HUDCOLOURS_HEALTH_V_GREEN") \
     X('V', OLW_HUDCOLOURS_HEALTH_V_SILVER, "OLW_HUDCOLOURS_HEALTH_V_SILVER") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_ORIGINAL, "OLW_HUDCOLOURS_HEALTH_V_ORIGINAL") \
+    X('D', OLW_HUDCOLOURS_HEALTH_VD_ORIGINAL, "OLW_HUDCOLOURS_HEALTH_VD_ORIGINAL") \
     X('L', OLW_HUDCOLOURS_OUTLINE_L, "OLW_HUDCOLOURS_OUTLINE_L") \
     X('D', OLW_HUDCOLOURS_OUTLINE_D, "OLW_HUDCOLOURS_OUTLINE_D") \
     X('V', OLW_HUDCOLOURS_OUTLINE_V_PINK, "OLW_HUDCOLOURS_OUTLINE_V_PINK") \
@@ -3359,6 +3387,8 @@
     X('V', OLW_HUDCOLOURS_OUTLINE_V_RED, "OLW_HUDCOLOURS_OUTLINE_V_RED") \
     X('V', OLW_HUDCOLOURS_OUTLINE_V_GREEN, "OLW_HUDCOLOURS_OUTLINE_V_GREEN") \
     X('V', OLW_HUDCOLOURS_OUTLINE_V_SILVER, "OLW_HUDCOLOURS_OUTLINE_V_SILVER") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_ORIGINAL, "OLW_HUDCOLOURS_OUTLINE_V_ORIGINAL") \
+    X('D', OLW_HUDCOLOURS_OUTLINE_VD_ORIGINAL, "OLW_HUDCOLOURS_OUTLINE_VD_ORIGINAL") \
     X('L', OLW_HUDCOLOURS_RING_L, "OLW_HUDCOLOURS_RING_L") \
     X('D', OLW_HUDCOLOURS_RING_D, "OLW_HUDCOLOURS_RING_D") \
     X('V', OLW_HUDCOLOURS_RING_V_PINK, "OLW_HUDCOLOURS_RING_V_PINK") \
@@ -3367,6 +3397,20 @@
     X('V', OLW_HUDCOLOURS_RING_V_RED, "OLW_HUDCOLOURS_RING_V_RED") \
     X('V', OLW_HUDCOLOURS_RING_V_GREEN, "OLW_HUDCOLOURS_RING_V_GREEN") \
     X('V', OLW_HUDCOLOURS_RING_V_SILVER, "OLW_HUDCOLOURS_RING_V_SILVER") \
+    X('V', OLW_HUDCOLOURS_RING_V_ORIGINAL, "OLW_HUDCOLOURS_RING_V_ORIGINAL") \
+    X('D', OLW_HUDCOLOURS_RING_VD_ORIGINAL, "OLW_HUDCOLOURS_RING_VD_ORIGINAL") \
+    X('L', OLW_HUDCOLOURS_CHARGE_EFFECT_L, "OLW_HUDCOLOURS_CHARGE_EFFECT_L") \
+    X('D', OLW_HUDCOLOURS_CHARGE_EFFECT_D, "OLW_HUDCOLOURS_CHARGE_EFFECT_D") \
+    X('V', OLW_HUDCOLOURS_CHARGE_EFFECT_V_OFF, "OLW_HUDCOLOURS_CHARGE_EFFECT_V_OFF") \
+    X('D', OLW_HUDCOLOURS_CHARGE_EFFECT_VD_OFF, "OLW_HUDCOLOURS_CHARGE_EFFECT_VD_OFF") \
+    X('V', OLW_HUDCOLOURS_CHARGE_EFFECT_V_GLOWING_FRAME, "OLW_HUDCOLOURS_CHARGE_EFFECT_V_GLOWING_FRAME") \
+    X('D', OLW_HUDCOLOURS_CHARGE_EFFECT_VD_GLOWING_FRAME, "OLW_HUDCOLOURS_CHARGE_EFFECT_VD_GLOWING_FRAME") \
+    X('V', OLW_HUDCOLOURS_CHARGE_EFFECT_V_LIT_MARKS, "OLW_HUDCOLOURS_CHARGE_EFFECT_V_LIT_MARKS") \
+    X('D', OLW_HUDCOLOURS_CHARGE_EFFECT_VD_LIT_MARKS, "OLW_HUDCOLOURS_CHARGE_EFFECT_VD_LIT_MARKS") \
+    X('V', OLW_HUDCOLOURS_CHARGE_EFFECT_V_SURGE, "OLW_HUDCOLOURS_CHARGE_EFFECT_V_SURGE") \
+    X('D', OLW_HUDCOLOURS_CHARGE_EFFECT_VD_SURGE, "OLW_HUDCOLOURS_CHARGE_EFFECT_VD_SURGE") \
+    X('V', OLW_HUDCOLOURS_CHARGE_EFFECT_V_HOT_METAL, "OLW_HUDCOLOURS_CHARGE_EFFECT_V_HOT_METAL") \
+    X('D', OLW_HUDCOLOURS_CHARGE_EFFECT_VD_HOT_METAL, "OLW_HUDCOLOURS_CHARGE_EFFECT_VD_HOT_METAL") \
     X('L', OLW_HUDCOLOURS_BELT_COLOURS_L, "OLW_HUDCOLOURS_BELT_COLOURS_L") \
     X('D', OLW_HUDCOLOURS_BELT_COLOURS_D, "OLW_HUDCOLOURS_BELT_COLOURS_D") \
     X('V', OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK, "OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK") \
@@ -3694,7 +3738,10 @@
     X('T', OLW_T_HUD, "OLW_T_HUD") \
     X('T', OLW_T_COLOURS, "OLW_T_COLOURS") \
     X('D', OLW_BACK_HUD, "OLW_BACK_HUD") \
-    X('D', OLW_HUD_GREY, "OLW_HUD_GREY") \
+    X('D', OLW_HUD_GREY_BAR, "OLW_HUD_GREY_BAR") \
+    X('D', OLW_HUD_GREY_STOCK, "OLW_HUD_GREY_STOCK") \
+    X('T', OLW_T_HD_PICTURES, "OLW_T_HD_PICTURES") \
+    X('D', OLW_BACK_WIDE_SCREEN, "OLW_BACK_WIDE_SCREEN") \
     X('D', OLW_HUDCOLOURS_BELT_GREY, "OLW_HUDCOLOURS_BELT_GREY") \
     X('D', OLW_BACK_PLAYER, "OLW_BACK_PLAYER") \
     X('D', OLW_MFM_PRESET_D, "OLW_MFM_PRESET_D") \
@@ -3760,6 +3807,15 @@
     X('D', OLW_TITLEMENU_NO_NAME_D, "OLW_TITLEMENU_NO_NAME_D") \
     X('D', OLW_TITLEMENU_GREY, "OLW_TITLEMENU_GREY") \
     X('D', OLW_LANTERN_FIRST, "OLW_LANTERN_FIRST") \
+    X('D', OLW_BAR_DARK_OFF, "OLW_BAR_DARK_OFF") \
+    X('D', OLW_BAR_DARK_LOW, "OLW_BAR_DARK_LOW") \
+    X('D', OLW_BAR_DARK_MEDIUM, "OLW_BAR_DARK_MEDIUM") \
+    X('D', OLW_BAR_DARK_HIGH, "OLW_BAR_DARK_HIGH") \
+    X('D', OLW_BAR_DARK_ULTRA, "OLW_BAR_DARK_ULTRA") \
+    X('D', OLW_BAR_DARK_PITCH, "OLW_BAR_DARK_PITCH") \
+    X('D', OLW_BAR_LANTERN_RANGE, "OLW_BAR_LANTERN_RANGE") \
+    X('D', OLW_BAR_LANTERN_BRIGHT, "OLW_BAR_LANTERN_BRIGHT") \
+    X('D', OLW_BAR_LANTERN_FAR, "OLW_BAR_LANTERN_FAR") \
     X('D', OLW_HERREGEN_HENRY, "OLW_HERREGEN_HENRY") \
     X('D', OLW_HERREGEN_GREY, "OLW_HERREGEN_GREY") \
 
@@ -3819,6 +3875,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
 #define OL_PLAN_PAGES(X) \
     X("display", "Display", "") \
     X("widescreen", "Display > Wide Screen", "display") \
+    X("hdpictures", "Wide Screen > HD Pictures", "widescreen") \
     X("controls", "Controls", "") \
     X("camera", "Controls > Camera", "controls") \
     X("steering", "Camera > Steering", "camera") \
@@ -3855,7 +3912,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("free26", "Unused", "gameplay") \
     X("free29", "Unused", "gameplay") \
     X("free30", "Unused", "gameplay") \
-    X("free31", "Unused", "gameplay") \
     X("free32", "Unused", "gameplay") \
     X("free33", "Unused", "gameplay") \
     X("free34", "Unused", "gameplay") \
@@ -3887,9 +3943,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Frame Rate", 'v', "") \
     X("display", "Frame Pacing", 'v', "") \
     X("display", "Renderer", 'v', "") \
+    X("widescreen", "HD Pictures", 'f', "hdpictures") \
     X("widescreen", "Cutscenes", 'v', "") \
     X("widescreen", "Movies", 'v', "") \
     X("widescreen", "Menus", 'v', "") \
+    X("hdpictures", "Health Bar", 'v', "") \
     X("controls", "Buttons", 's', "") \
     X("controls", "Camera", 'f', "camera") \
     X("controls", "Room 302", 'f', "room302") \
@@ -3984,8 +4042,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Colour Grade", 'v', "") \
     X("effects", "Otherworld Lens", 'v', "") \
     X("setup", "Fog", 'f', "fog") \
-    X("setup", "Darkness", 'v', "") \
+    X("setup", "Darkness", 'b', "") \
     X("setup", "Lantern", 'v', "") \
+    X("setup", "Lantern Range", 'b', "") \
+    X("setup", "Lantern Brightness", 'b', "") \
     X("setup", "Lantern Shadows", 'v', "") \
     X("setup", "Vision Duration", 'v', "") \
     X("setup", "Vision Cooldown", 'v', "") \
@@ -4092,6 +4152,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hudcolours", "Health", 'v', "") \
     X("hudcolours", "Outline", 'v', "") \
     X("hudcolours", "Ring", 'v', "") \
+    X("hudcolours", "Charge Effect", 'v', "") \
     X("hudcolours", "Belt Colours", 'v', "") \
     X("hudcolours", "Weapon Cursor", 'v', "") \
     X("hudcolours", "Item Cursor", 'v', "") \
@@ -4157,6 +4218,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_WIDE_ART, OLW_WIDESCREEN_MENUS_VD_WIDE_ART) \
     X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_BLACK, OLW_WIDESCREEN_MENUS_VD_BLACK) \
     X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_FULL_WIDTH, OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH) \
+    X("hdpictures", "Health Bar", OLW_HDPICTURES_HEALTH_BAR_D, OLW_HDPICTURES_HEALTH_BAR_V_HD, OLW_HDPICTURES_HEALTH_BAR_VD_HD) \
+    X("hdpictures", "Health Bar", OLW_HDPICTURES_HEALTH_BAR_D, OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL, OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_WALK, OLW_CONTROLS_DEFAULT_SPEED_VD_WALK) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_RUN, OLW_CONTROLS_DEFAULT_SPEED_VD_RUN) \
     X("controls", "Vibration", OLW_CONTROLS_VIBRATION_D, OLW_CONTROLS_VIBRATION_V_OFF, OLW_CONTROLS_VIBRATION_VD_OFF) \
@@ -4320,15 +4383,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Colour Grade", OLW_EFFECTS_COLOUR_GRADE_D, OLW_EFFECTS_COLOUR_GRADE_V_BLEACH, OLW_EFFECTS_COLOUR_GRADE_VD_BLEACH) \
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_OFF, OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF) \
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_ON, OLW_EFFECTS_OTHERWORLD_LENS_VD_ON) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_OFF, OLW_SETUP_DARKNESS_VD_OFF) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_LOW, OLW_SETUP_DARKNESS_VD_LOW) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_MEDIUM, OLW_SETUP_DARKNESS_VD_MEDIUM) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_HIGH, OLW_SETUP_DARKNESS_VD_HIGH) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_ULTRA, OLW_SETUP_DARKNESS_VD_ULTRA) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_PITCH_BLACK, OLW_SETUP_DARKNESS_VD_PITCH_BLACK) \
     X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_OFF, OLW_SETUP_LANTERN_VD_OFF) \
-    X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_SHORT, OLW_SETUP_LANTERN_VD_SHORT) \
-    X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_LONG, OLW_SETUP_LANTERN_VD_LONG) \
+    X("setup", "Lantern", OLW_SETUP_LANTERN_D, OLW_SETUP_LANTERN_V_ON, OLW_SETUP_LANTERN_VD_ON) \
     X("setup", "Lantern Shadows", OLW_SETUP_LANTERN_SHADOWS_D, OLW_SETUP_LANTERN_SHADOWS_V_OFF, OLW_SETUP_LANTERN_SHADOWS_VD_OFF) \
     X("setup", "Lantern Shadows", OLW_SETUP_LANTERN_SHADOWS_D, OLW_SETUP_LANTERN_SHADOWS_V_ON, OLW_SETUP_LANTERN_SHADOWS_VD_ON) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_OFF, OLW_SETUP_VISION_DURATION_VD_OFF) \
@@ -4556,6 +4612,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_ALWAYS, OLW_HUD_CURSE_METER_VD_ALWAYS) \
     X("hud", "Examine Icon", OLW_HUD_EXAMINE_ICON_D, OLW_HUD_EXAMINE_ICON_V_EYE, OLW_HUD_EXAMINE_ICON_VD_EYE) \
     X("hud", "Examine Icon", OLW_HUD_EXAMINE_ICON_D, OLW_HUD_EXAMINE_ICON_V_HAND, OLW_HUD_EXAMINE_ICON_VD_HAND) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_D, OLW_HUDCOLOURS_HEALTH_V_ORIGINAL, OLW_HUDCOLOURS_HEALTH_VD_ORIGINAL) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_D, OLW_HUDCOLOURS_OUTLINE_V_ORIGINAL, OLW_HUDCOLOURS_OUTLINE_VD_ORIGINAL) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_D, OLW_HUDCOLOURS_RING_V_ORIGINAL, OLW_HUDCOLOURS_RING_VD_ORIGINAL) \
+    X("hudcolours", "Charge Effect", OLW_HUDCOLOURS_CHARGE_EFFECT_D, OLW_HUDCOLOURS_CHARGE_EFFECT_V_OFF, OLW_HUDCOLOURS_CHARGE_EFFECT_VD_OFF) \
+    X("hudcolours", "Charge Effect", OLW_HUDCOLOURS_CHARGE_EFFECT_D, OLW_HUDCOLOURS_CHARGE_EFFECT_V_GLOWING_FRAME, OLW_HUDCOLOURS_CHARGE_EFFECT_VD_GLOWING_FRAME) \
+    X("hudcolours", "Charge Effect", OLW_HUDCOLOURS_CHARGE_EFFECT_D, OLW_HUDCOLOURS_CHARGE_EFFECT_V_LIT_MARKS, OLW_HUDCOLOURS_CHARGE_EFFECT_VD_LIT_MARKS) \
+    X("hudcolours", "Charge Effect", OLW_HUDCOLOURS_CHARGE_EFFECT_D, OLW_HUDCOLOURS_CHARGE_EFFECT_V_SURGE, OLW_HUDCOLOURS_CHARGE_EFFECT_VD_SURGE) \
+    X("hudcolours", "Charge Effect", OLW_HUDCOLOURS_CHARGE_EFFECT_D, OLW_HUDCOLOURS_CHARGE_EFFECT_V_HOT_METAL, OLW_HUDCOLOURS_CHARGE_EFFECT_VD_HOT_METAL) \
     X("hudcolours", "Belt Colours", OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK, OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK) \
     X("hudcolours", "Belt Colours", OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE, OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE) \
     X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_D, OLW_HUDCOLOURS_WEAPON_CURSOR_V_OWN, OLW_HUDCOLOURS_WEAPON_CURSOR_VD_OWN) \
@@ -4712,6 +4776,27 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hud", "Opacity", OLW_HUD_OPACITY_V_30, 0) \
     X("hud", "Opacity", OLW_HUD_OPACITY_V_20, 0) \
     X("hud", "Opacity", OLW_HUD_OPACITY_V_10, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_PINK, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_CYAN, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_GOLD, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_RED, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_GREEN, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_SILVER, 0) \
+    X("hudcolours", "Health", OLW_HUDCOLOURS_HEALTH_V_ORIGINAL, OLW_HUDCOLOURS_HEALTH_VD_ORIGINAL) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_PINK, 0) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_CYAN, 0) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_GOLD, 0) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_RED, 0) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_GREEN, 0) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_SILVER, 0) \
+    X("hudcolours", "Outline", OLW_HUDCOLOURS_OUTLINE_V_ORIGINAL, OLW_HUDCOLOURS_OUTLINE_VD_ORIGINAL) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_PINK, 0) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_CYAN, 0) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_GOLD, 0) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_RED, 0) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_GREEN, 0) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_SILVER, 0) \
+    X("hudcolours", "Ring", OLW_HUDCOLOURS_RING_V_ORIGINAL, OLW_HUDCOLOURS_RING_VD_ORIGINAL) \
     X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_PINK, 0) \
     X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_CYAN, 0) \
     X("hudcolours", "Weapon Cursor", OLW_HUDCOLOURS_WEAPON_CURSOR_V_GOLD, 0) \

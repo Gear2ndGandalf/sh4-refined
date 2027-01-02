@@ -19,6 +19,7 @@ static void LpaApply(void);
 static int g_lpaOn;
 
 static volatile LONG g_lanStep;             // LAN_*
+static volatile LONG g_lanRange = LAN_RANGE_SHORT, g_lanBright = LAN_BRIGHT_DEF;  // v4.7.0 BARS: the places on the two bars
 static int g_lanShadow = 1, g_lanFlick = 100;  // hidden: LanternShadow, LanternFlicker
 static LanSt g_lan;
 static LanIn g_lanIn;
@@ -205,6 +206,7 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
     g_lanIn.dt = s_clock < 0.0f ? 0.0f : now - s_clock, s_clock = now;
     __try {
         g_lanIn.step = (int)g_lanStep;
+        g_lanIn.want = LanReachOf((int)g_lanRange), g_lanIn.bright = LanBrightOf((int)g_lanBright);  // v4.7.0 BARS
         if (!g_lanIn.step && g_lan.on <= 0.0f) {  // v3.91.2 LANT2: + which scene it is, for a lantern that is lit in the pause of one
             if (phase != 2) s_scene = phase == 1, g_lanIn.cut = 0;
             return;
@@ -605,6 +607,10 @@ static void LanRowSet(void)  // fxrows.inc: the Lantern row, Lantern Shadows (v3
     if (v != g_lanStep) {
         InterlockedExchange(&g_lanStep, v), g_lanS.said = 0;
         if (LogQuota(&g_lanQ, 10)) Log("lantern: %s%s", kLanName[v], v && g_drkLevel == DS_OFF ? " (it burns while Darkness is on)" : "");
+    }
+    if (FxrGet(FXR_LRANGE) != g_lanRange || FxrGet(FXR_LBRIGHT) != g_lanBright) {  // v4.7.0 BARS: nothing to put in: the next picture has them
+        InterlockedExchange(&g_lanRange, FxrGet(FXR_LRANGE)), InterlockedExchange(&g_lanBright, FxrGet(FXR_LBRIGHT));
+        if (LogQuota(&g_lanQ, 10)) Log("lantern: range %.1f m (%.0f), brightness %d %%", LanMetres((int)g_lanRange), LanReachOf((int)g_lanRange), LanPercent((int)g_lanBright));
     }
     LanShApply();
     g_lpaOn = FxrGet(FXR_LPASS);  // v3.112.0 LSH: the row Lantern Shadows ([ScreenEffects] LanternPass)

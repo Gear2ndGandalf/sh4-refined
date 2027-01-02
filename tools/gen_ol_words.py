@@ -257,7 +257,8 @@ EXTRA += EXTRA384OB
 # v3.86 U6: Interface > HUD (page id 27) and HUD > Colours (28): the pages' titles (look.inc draws "Parent > Page"), Back to HUD and the
 # grey line of the rows that need a HUD Style (hudset.inc)
 EXTRA386U6 = [('OLW_T_HUD', 'T', 'HUD'), ('OLW_T_COLOURS', 'T', 'Colours'), ('OLW_BACK_HUD', 'D', 'Back to HUD.'),
-              ('OLW_HUD_GREY', 'D', 'Needs a HUD Style.'),
+              ('OLW_HUD_GREY_BAR', 'D', 'Needs Health Bar HD.'), ('OLW_HUD_GREY_STOCK', 'D', 'Only with HUD Style Stock.'),
+              ('OLW_T_HD_PICTURES', 'T', 'HD Pictures'), ('OLW_BACK_WIDE_SCREEN', 'D', 'Back to Wide Screen.'),  # v4.7.0 HDBAR
               ('OLW_HUDCOLOURS_BELT_GREY', 'D', 'Belt Colours is Stock.')]  # v3.91 LOOK: the two cursor rows
 EXTRA += EXTRA386U6
 # v3.97.0 OPTIONS: Player > Eileen's Back line (the folder's label and line are layout_data.py's row player / Eileen)
@@ -304,7 +305,13 @@ EXTRA += EXTRA3106
 EXTRA3112 = [('OLW_TITLEMENU_WORD_D', 'D', "Full: SH4 Refined's word under the logo."), ('OLW_TITLEMENU_NAME_D', 'D', 'Full: who you play, as a line of the menu.'),
              ('OLW_TITLEMENU_NO_NAME_D', 'D', 'Stock: no line with who you play.'), ('OLW_TITLEMENU_GREY', 'D', 'SH4 Refined adds nothing to the title now.')]
 EXTRA3112 += [('OLW_LANTERN_FIRST', 'D', 'Turn the Lantern on first.')]  # v3.112.0 LSH: Lantern Shadows while Lantern is Off (fxrows.inc)
-EXTRA += EXTRA3112
+# v4.7.0 BARS: the lines of the three bars of Effects > Environment (fxrows.inc FxrBarLine): the number and ": " come before them, at most 8 characters
+EXTRA470 = [('OLW_BAR_DARK_OFF', 'D', "the game's own light."), ('OLW_BAR_DARK_LOW', 'D', 'dimmer rooms; lamps stand out.'),
+            ('OLW_BAR_DARK_MEDIUM', 'D', 'dark rooms with light round the lamps.'), ('OLW_BAR_DARK_HIGH', 'D', 'very dark away from lamps and windows.'),
+            ('OLW_BAR_DARK_ULTRA', 'D', 'all but black away from a lamp or candle.'), ('OLW_BAR_DARK_PITCH', 'D', 'only your own light, like a candle.'),
+            ('OLW_BAR_LANTERN_RANGE', 'D', 'how far it lights the ground around you.'), ('OLW_BAR_LANTERN_BRIGHT', 'D', 'how bright the flame is.'),
+            ('OLW_BAR_LANTERN_FAR', 'D', 'a strong flame; its light goes further too.')]
+EXTRA += EXTRA3112 + EXTRA470
 # v3.117.0 REGEN: Eileen's Regen, its grey reasons (regen.inc RhWhy; both menus)
 EXTRA += [('OLW_HERREGEN_HENRY', 'D', 'Only while you play Eileen'), ('OLW_HERREGEN_GREY', 'D', 'Not while Regeneration is on.')]
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg

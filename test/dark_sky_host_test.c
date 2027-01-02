@@ -175,7 +175,7 @@ int main(int argc, char **argv)
         g_refN = g_calls, memcpy(g_ref, g_call, sizeof g_ref), g_refDraws = g_draws, memcpy(g_refDraw, g_draw, sizeof g_draw), Save(pic);
         // (1), (3) each step
         for (s = 0; s < 5; ++s) {
-            const float f = kDsLook[s + 1].fog;
+            const float f = kDsLook[(s + 1) * DS_WAS].fog;  // v4.7.0 BARS: the old levels are every fourth step
             Settle(kStep[s]), v = Void(rgb);
             printf("  %-12s the empty background: %d %d %d (x %.2f)\n", kStep[s], rgb[0], rgb[1], rgb[2], g_drkNow.fog);
             T(v == was, "the same empty places");

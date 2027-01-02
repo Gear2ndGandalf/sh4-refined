@@ -140,7 +140,7 @@ static void TestPages(void)
     for (p = 0; p < MFP_N; ++p) { int k; MfPageBuild(p); for (k = 0; k < MfRowCount(p); ++k) CK(!strstr(MfRowAt(p, k)->label, "Options"), "%s: a row that only leads away", MfRowAt(p, k)->label); }
     CK(MfRowAt(MFP_HENRY, 999)->kind == MF_HEAD && MfRowCount(99) == 0 && MfRowCount(-1) == 0, "outside");
 }
-// ---- 1b. v3.91 TABS: which row stands on which tab, in which order ([x] = a heading). v3.93: 172 rows (LENS: + Lens Effect, Lens Strength; LANT: + Lantern; 124, the 29 from Options, 13 cheats, HUD Look and the two cursors), each exactly once
+// ---- 1b. v3.91 TABS: which row stands on which tab, in which order ([x] = a heading). v4.7.0 BARS: + Lantern Range, Lantern Brightness; v3.93: 172 rows (LENS: + Lens Effect, Lens Strength; LANT: + Lantern; 124, the 29 from Options, 13 cheats, HUD Look and the two cursors), each exactly once
 static const char *const kWhere[MFP_N] = {
     "Damage Taken|Damage Dealt|Game Speed|Health|Heal Now|Full Health|Regeneration|Walk Speed|Player Size|Invisible Body|Safe Room 302|No Clip",
     "Pistol Magazine|Revolver Load|Rapid Fire|Hold to Fire|One-Hit Kill|Attack Speed|Quick Charge|Life Steal|Dark Pact|Grab Escape|Ammo Saver|Unbreakable|[Powers]|Death Presence|Echo Doubles|Echo Count|After Shock|Ghost Teleport",  // v3.113.0 BUNDLE: + Ghost Teleport (was on Player)
@@ -148,9 +148,9 @@ static const char *const kWhere[MFP_N] = {
     "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
     "Preset|Load Preset|Drop Rate|Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|Random Sounds|New Seed",  // v3.91 ROWS; v3.106.0 SFX
     "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
-    "Brightness|Contrast|Filter|Filter Strength|Cutscene Filter|Darkness|Lantern|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength",  // v3.91 ROWS
+    "Brightness|Contrast|Filter|Filter Strength|Cutscene Filter|Darkness|Lantern|Lantern Range|Lantern Brightness|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength|[HD Pictures]|Health Bar",  // v3.91 ROWS
     "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
-    "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
+    "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Charge Effect|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
     "Music Volume|SFX Volume|Voice Volume|Sound Output|Night Mode|Stereo Width|Room Reverb|[Subtitles]|Subtitles|Subtitle Size|Subtitle Colour|Subtitle Edge|Subtitle Box",  // v3.91 ROWS
     "Editor|Place|Remember Here|Go to Place|Go Back|World",  // v3.111.0 EDITOR: + Editor
     "Her Health|Her Curse|She Is Unhurt|She Is Uncursed|She Follows|Her Weapon|Her Outfit",
@@ -175,7 +175,7 @@ static void TestWhere(void)
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 179, "%d rows", rows);  // v3.119.0: + Med Kits per Find; v3.113.0 BUNDLE: - the second Drop Rate; v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
+    CK(rows == 183, "%d rows", rows);  // v4.7.0: + Lantern Range, Lantern Brightness, Charge Effect, Health Bar; v3.119.0: + Med Kits per Find; v3.113.0 BUNDLE: - the second Drop Rate; v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen
@@ -248,6 +248,7 @@ static void TestSetters(void)
             int hasKey, mc = -1, s;
             if (!r->set) continue;
             if (r->set != MrSet) continue;  // M4's own
+            if (r->arg >> 8 == MOG_HUD) MfPageBuild(p);  // v4.7.0 HDBAR: (the menu builds its page in every frame: HUD Style changes the colour rows' lists)
             hasKey = MrKey(r->arg, &sect, &key);
             if (r->arg == MO_BRIGHT) mc = MC_BRIGHT;
             if (r->arg == MO_CONTRAST) mc = MC_CONTRAST;
@@ -397,9 +398,17 @@ static void TestRest(void)
     }
     MfPageBuild(MFP_HUD);
     HudRowSet(HUDR_STYLE, 0, 1);
-    r = Find(MFP_HUD, "HUD Size"); CK(r->why(r->arg) != NULL, "HUD Size with Stock");
+    r = Find(MFP_HUD, "HUD Size"); CK(r->why(r->arg) == NULL && HudRowGet(HUDR_BAR) == 0, "HUD Size with Stock: the HD bar's");  // v4.7.0 HDBAR
+    MfPageBuild(MFP_HUD);
+    r = Find(MFP_HUD, "Health Colour"); CK(r->count == 7 && !strcmp(r->names[0], "Original") && !strcmp(r->names[6], "Silver") && r->def == 0, "Health Colour with Stock: %d words", r->count);
+    r->set(r->arg, 3, 1); CK(HudRowGet(HUDR_SCOL) == 3 && HudRowGet(HUDR_COLOUR) != 3 + 9 && !strcmp(g_wKey, "StockColour") && !strcmp(g_wVal, "Gold"), "... sets %s=%s", g_wKey, g_wVal);
+    r->set(r->arg, 0, 1);
+    r = Find(MFP_PICTURE, "Health Bar"); r->set(r->arg, 1, 1); CK(!strcmp(g_wSect, "HDPictures") && !strcmp(g_wVal, "Original"), "Health Bar: [%s] %s=%s", g_wSect, g_wKey, g_wVal);
+    r = Find(MFP_HUD, "HUD Size"); CK(r->why(r->arg) != NULL, "HUD Size with Stock and the original picture");
+    HudRowSet(HUDR_BAR, 0, 1);
     r = Find(MFP_HUD, "Belt Colours"); CK(r->why(r->arg) == NULL, "Belt Colours with Stock");
     HudRowSet(HUDR_STYLE, 1, 1);
+    MfPageBuild(MFP_HUD), r = Find(MFP_HUD, "Health Colour"); CK(r->count == 6 && !strcmp(r->names[0], "Pink") && Find(MFP_HUD, "Charge Effect")->why(HUDO(HUDR_SFX)) != NULL, "with Glass: the plus's six");
     r = Find(MFP_HUD, "HUD Size"); CK(r->why(r->arg) == NULL, "HUD Size with Glass");
     r = Find(MFP_HUD, "HUD Opacity"); r->set(r->arg, 60, 1); CK(HudRowGet(HUDR_OPAC) == 4 && !strcmp(g_wVal, "60 %"), "HUD Opacity 60 = %d, %s", HudRowGet(HUDR_OPAC), g_wVal);
     r->set(r->arg, r->get(r->arg) + r->step, 1); CK(r->get(r->arg) == 70 && !strcmp(g_wVal, "70 %"), "HUD Opacity: right raises it: %s", g_wVal);

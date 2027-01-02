@@ -231,6 +231,6 @@ static void TestCursors(void)
     HudRowSet(HUDR_BELT, 0, 1);
     for (i = HUDR_WCUR; i <= HUDR_ICUR; ++i) CHECK(HudRowWhy(i) && !strcmp(HudRowWhy(i), "Belt Colours is Stock."), "grey with Belt Colours Stock");
     CHECK(HudRowWhy(HUDR_LOOK) == NULL && HudRowWhy(HUDR_BELT) == NULL && strlen(HudRowWhy(HUDR_WCUR)) <= 40, "HUD Look is never grey");
-    HudRowSet(HUDR_BELT, 1, 1), HudRowSet(HUDR_STYLE, 0, 1);
+    HudRowSet(HUDR_BELT, 1, 1), HudRowSet(HUDR_STYLE, 0, 1), HudRowSet(HUDR_BAR, 1, 1);  // v4.7.0 HDBAR
     CHECK(!HudRowWhy(HUDR_WCUR) && !HudRowWhy(HUDR_LOOK) && HudRowWhy(HUDR_COLOUR), "By Type: live, with HUD Style Stock too");
 }

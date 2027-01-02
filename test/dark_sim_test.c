@@ -45,15 +45,34 @@ static int g_len, g_ops;
 static void TestWords(void)
 {
     int i;
-    T(DsParse("Off") == 0 && DsParse(" low ") == 1 && DsParse("MEDIUM") == 2 && DsParse("High") == 3 && DsParse("ultra") == 4, "the words");
-    T(DsParse("3") == 3 && DsParse("0") == 0 && DsParse("6") == -1 && DsParse("") == -1 && DsParse(NULL) == -1 && DsParse("Lo") == -1 && DsParse("Lower") == -1, "numbers and nonsense");
+    T(DsParse("Off") == DS_OFF && DsParse(" low ") == DS_LOW && DsParse("MEDIUM") == DS_MEDIUM && DsParse("High") == DS_HIGH && DsParse("ultra") == DS_ULTRA, "the words");
+    T(DsParse("3") == DS_HIGH && DsParse("0") == 0 && DsParse("1") == DS_LOW && DsParse("2") == DS_MEDIUM && DsParse("4") == DS_ULTRA && DsParse("6") == -1 && DsParse("") == -1 && DsParse(NULL) == -1 && DsParse("Lo") == -1 && DsParse("Lower") == -1, "numbers and nonsense");
     // v3.91 PITCH: the last step, as the row writes it and as a hand may write it
     T(DsParse("Pitch Black") == DS_PITCH && DsParse("pitchblack") == DS_PITCH && DsParse(" PITCH  BLACK ") == DS_PITCH && DsParse("5") == DS_PITCH, "Pitch Black");
+    // v4.7.0 BARS: a percent: with its sign, or from two digits on without it
+    for (i = 0; i <= 100; ++i) {
+        char t[16];
+        sprintf(t, "%d%%", i); T(DsParse(t) == (i + 2) / 5, "%s is %d", t, DsParse(t));
+        sprintf(t, " %d %% ", i); T(DsParse(t) == (i + 2) / 5, "%s is %d", t, DsParse(t));
+        if (i > 9) { sprintf(t, "%d", i); T(DsParse(t) == (i + 2) / 5, "%s is %d", t, DsParse(t)); }
+    }
+    T(DsParse("101%") == -1 && DsParse("1000%") == -1 && DsParse("-5%") == -1 && DsParse("%") == -1 && DsParse("5%%") == -1 && DsParse("5x") == -1 && DsParse("20.5%") == -1 && DsParse("7") == -1 && DsParse("99999999999999%") == -1, "not a percent");
+    T(DS_N == 21 && DS_LOW * DS_PCT == 20 && DS_MEDIUM * DS_PCT == 40 && DS_HIGH * DS_PCT == 60 && DS_ULTRA * DS_PCT == 80 && DS_PITCH * DS_PCT == 100, "where the old steps lie");
+    {   // the table of v4.6.0, to the bit, and between its lines nothing but the way from one to the next
+        static const DsLook was[6] = { { 1.00f, 1.00f, 1.0f, 1.00f }, { 0.60f, 0.88f, 1.0f, 0.70f }, { 0.32f, 0.68f, 1.0f, 0.42f }, { 0.14f, 0.48f, 1.0f, 0.20f }, { 0.03f, 0.30f, 1.0f, 0.06f }, { 0.00f, 0.00f, 1.0f, 0.00f, 1.0f } };
+        for (i = 0; i < 6; ++i) T(!memcmp(&was[i], &kDsLook[i * DS_WAS], sizeof was[i]), "%d %% is as it was", 20 * i);
+        for (i = 0; i < DS_PITCH; ++i) {
+            DsLook z = was[i / DS_WAS + 1], m;
+            z.pitch = 0, m = DsMix1(&was[i / DS_WAS], &z, .25f * (i % DS_WAS));
+            T(fabsf(m.b - kDsLook[i].b) < 1e-6f && fabsf(m.k - kDsLook[i].k) < 1e-6f && fabsf(m.fog - kDsLook[i].fog) < 1e-6f && kDsLook[i].own == 1 && kDsLook[i].pitch == 0, "%d %%", 5 * i);
+            T(kDsLook[i].b - kDsLook[i + 1].b < .101f && kDsLook[i].k - kDsLook[i + 1].k < .0751f && kDsLook[i].fog - kDsLook[i + 1].fog < .0751f, "no jump after %d %%", 5 * i);
+        }
+    }
     T(DsParse("Pitch") == -1 && DsParse("Pitch Blac") == -1 && DsParse("Pitch Blacks") == -1 && DsParse("Pitch Black Pitch Black") == -1, "not quite Pitch Black");
     for (i = 0; i < DS_N; ++i) T(DsParse(kDsName[i]) == i, "each name reads back: %s", kDsName[i]);
     T(DsFromOldWord("Pitch Black") == DS_ULTRA, "the old key's Pitch Black stays Ultra");
     T(DsFromOld(0) == DS_OFF && DsFromOld(1) == DS_LOW && DsFromOld(2) == DS_MEDIUM && DsFromOld(3) == DS_ULTRA && DsFromOld(9) == DS_OFF && DsFromOld(-1) == DS_OFF, "the old row's words");
-    T(DsLevel(-1) == 0 && DsLevel(6) == 0 && DsLevel(5) == 5 && DsLevel(4) == 4, "levels");
+    T(DsLevel(-1) == 0 && DsLevel(DS_N) == 0 && DsLevel(DS_PITCH) == DS_PITCH && DsLevel(5) == 5 && DsLevel(4) == 4, "levels");
     for (i = 0; i < DS_N; ++i) {  // v3.101.1 SCENE
         const int s = DsSceneStep(i, 1);
         T(DsSceneStep(i, 0) == i && s <= i && (i > DS_LOW ? s == DS_LOW : s == i), "a cutscene: %s gives %s", kDsName[i], kDsName[s]);
@@ -66,8 +85,8 @@ static void TestWords(void)
         if (i == DS_PITCH) { T(kDsLook[i].b == 0 && kDsLook[i].k == 0 && kDsLook[i].fog == 0 && kDsLook[i].pitch == 1, "Pitch Black: nothing of the world's light"); continue; }
         T(kDsLook[i].pitch == 0 && kDsLook[i].b < kDsLook[i].k && kDsLook[i].own == 1.0f, "step %d: a lamp is a lamp, a candle keeps everything", i);
     }
-    T(kDsLook[1].k == .88f && kDsLook[2].k == .68f && kDsLook[3].k == .48f && kDsLook[4].k == .30f, "the user's four numbers for the lamps");
-    T(kDsLook[1].b == .60f && kDsLook[2].b == .32f && kDsLook[3].b == .14f && kDsLook[4].b == .03f, "the light away from them");
+    T(kDsLook[DS_LOW].k == .88f && kDsLook[DS_MEDIUM].k == .68f && kDsLook[DS_HIGH].k == .48f && kDsLook[DS_ULTRA].k == .30f, "the user's four numbers for the lamps");
+    T(kDsLook[DS_LOW].b == .60f && kDsLook[DS_MEDIUM].b == .32f && kDsLook[DS_HIGH].b == .14f && kDsLook[DS_ULTRA].b == .03f, "the light away from them");
 }
 static void TestRule(void)
 {
@@ -389,7 +408,7 @@ static void TestPrograms(const unsigned char *exe)
     T((tok = B3Consts()) == B3_CONSTS, "the constants: %08X", tok);
     for (i = 0; i < SRC_N; ++i)
         for (t = 0; t < 600; ++t) {
-            const DsLook look = t % 3 ? kDsLook[t % DS_N] : DsMix(&kDsLook[rand() % DS_N], &kDsLook[rand() % DS_N], Rnd(0, 1));
+            const DsLook look = t % 3 ? kDsLook[t % 6 * DS_WAS] : DsMix(&kDsLook[rand() % 6 * DS_WAS], &kDsLook[rand() % 6 * DS_WAS], Rnd(0, 1));  // (v4.7.0 BARS: the six steps of before: the same hash)
             const DsCarry none = { 0 };
             float o[3];
             int cnt, kind;

@@ -144,6 +144,7 @@ static int g_pe = 1;
 static int TpPeOn(void) { return g_pe; }
 static HRESULT(__stdcall *g_stwFigDip)(const BYTE *part, void *dev, DWORD type, UINT low, UINT nv, UINT at, UINT prims);
 #include "../src/dark.inc"
+static int CamGameQuery(void *ctx, const float *seg, float *plane) { (void)ctx, (void)seg, (void)plane; return 0; }  // v4.7.0 FOOT: no collision here: no place to step on is known
 #include "../src/walls.inc"
 #include "out/gvdip.inc"
 #include "../src/dark_body.inc"

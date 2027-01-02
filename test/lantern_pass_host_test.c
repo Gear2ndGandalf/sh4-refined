@@ -637,7 +637,8 @@ static int StatesBack(void)  // every state as before 0x4EF760
     return !bad;
 }
 static int StencilEmpty(void) { int i; for (i = 0; i < W * H; ++i) if (g_st[i]) return 0; return 1; }
-static void Rows(int dark, int lant) { FxrSet(FXR_DARK, dark, 1), FxrSet(FXR_LANT, lant, 1); }
+static void LanRow(int k) { FxrSet(FXR_LRANGE, k == LAN_LONG ? LAN_RANGE_LONG : LAN_RANGE_SHORT, 1), FxrSet(FXR_LANT, k ? LAN_ON : LAN_OFF, 1); }  // v4.7.0 BARS: the row of before
+static void Rows(int dark, int lant) { FxrSet(FXR_DARK, dark, 1), LanRow(lant); }
 static void Setup(int pitch) { g_drkNow = g_drkFrom = kDsLook[pitch], g_drkTo = pitch, g_drkT = 1; }
 #ifndef L6_BASE
 static void Wait(void) { int i; for (i = 0; i < 400 && !(g_lpa.job && g_lpa.wait < 0 && g_lpa.job->state == 1); ++i) Picture(), Sleep(5); Picture(), Picture(); }
@@ -756,9 +757,9 @@ int main(int argc, char **argv)
         LampAt(0, -2300, -300, 1700, 3000);
         for (k = 0; k < 4; ++k) {
             Rows(k & 1 ? DS_PITCH : DS_HIGH, k < 2 ? LAN_LONG : LAN_SHORT), Setup(k & 1 ? DS_PITCH : DS_HIGH);
-            g_lan.on = 1, g_lan.reach = kLanReach[g_lanStep];
+            g_lan.on = 1, g_lan.reach = LanReachOf((int)g_lanRange);
             for (i = 0; i < 70; ++i) Picture();
-            g_lan.on = 1, g_lan.reach = kLanReach[g_lanStep], g_lan.have = 0, g_hashOn = 1, g_hash = 2166136261u, g_dips = 0, Picture(), Picture(), g_hashOn = 0;
+            g_lan.on = 1, g_lan.reach = LanReachOf((int)g_lanRange), g_lan.have = 0, g_hashOn = 1, g_hash = 2166136261u, g_dips = 0, Picture(), Picture(), g_hashOn = 0;
             printf("case %d: %d draws, calls %08X, light %.6f, lit %d\n", k, g_dips, g_hash, Sum(), g_drkCarry.on);
         }
         return g_bad != 0;

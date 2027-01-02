@@ -193,6 +193,7 @@ static int MaBarSrc(int lp, int row)
     int src;
     if ((unsigned)lp >= LP_MAX || row < 0 || row >= g_lpCount[lp] || row >= OL_ROWS || g_olKind[lp][row] != OLK_VALUE) return -1;
     src = g_olSrc[lp][row];
+    if (src == OLS_DARK || src == OLS_LANRANGE || src == OLS_LANBRIGHT) return VbMore(g_lpTable[lp][7 * row]) ? src : -1;  // v4.7.0 BARS
     return src == OLS_BGM || src == OLS_SE || src == OLS_VOICE ? src : -1;
 }
 // one held step of a bar: its own input, called as the page calls it (0x52611A: the live block, the count), with the button's last
@@ -204,6 +205,9 @@ static void MaBarInput(int src)
     *was = 0;
     __try {
         if (src == OLS_VOICE) SndVoiceIn(CFG, 0);
+        else if (src == OLS_DARK) FxrIn0(CFG, 0);  // v4.7.0 BARS
+        else if (src == OLS_LANRANGE) FxrIn10(CFG, 0);
+        else if (src == OLS_LANBRIGHT) FxrIn11(CFG, 0);
         else ((int(__cdecl *)(BYTE *, int))(ULONG_PTR)(src == OLS_BGM ? 0x524C00u : 0x524CD0u))(CFG, 0);  // (the count is not read)
     } __finally {
         *was = keep;

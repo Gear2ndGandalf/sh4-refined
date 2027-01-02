@@ -560,7 +560,7 @@ static void Cases(int part)
     // the rooms' own pass leaves the lantern out: before the pass the picture is that of Lantern Off
     { static float dark[W * H][3]; memcpy(dark, g_dark, sizeof dark), g_figDraw = 0, FxrSet(FXR_LANT, 0, 1), g_lan.on = 0; for (i = 0; i < 3; ++i) Picture(); CK(Same(Col(dark), Col(g_col)), "before the pass: the room without a lantern"); g_figDraw = 1; }
     CK(!g_lpaIn && SiteOk(&kLpaSite), "Lantern Off: the site is the game's again");
-    FxrSet(FXR_LANT, LAN_LONG, 1), g_lan.on = 1, g_lan.reach = kLanReach[LAN_LONG], g_lan.have = 0, Wait();
+    LanRow(LAN_LONG), g_lan.on = 1, g_lan.reach = kLanReach[LAN_LONG], g_lan.have = 0, Wait();
     CK(Same(Col(g_off), Col(g_col)), "on again: the same picture");
     // things
     made = g_objN;

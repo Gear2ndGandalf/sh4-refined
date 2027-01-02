@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 323
+#define PK_N 327
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -128,17 +128,19 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "StackableItems", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Very Rare|Rare|Normal|Abundant|", 0, 0 },
     { "Gameplay", "Unbreakable", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "HDPictures", "HealthBar", PKV_ENUM, PK_LIVE, "|HD|Original|", 0, 0 },
     { "HUD", "BeltColours", PKV_ENUM, PK_LIVE, "|Stock|By Type|", 0, 0 },
     { "HUD", "ChargeRing", PKV_ENUM, PK_LIVE, "|Off|Charging|Always|", 0, 0 },
-    { "HUD", "Colour", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
-    { "HUD", "ColourLine", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
-    { "HUD", "ColourRing", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
+    { "HUD", "Colour", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|Original|", 0, 0 },
+    { "HUD", "ColourLine", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|Original|", 0, 0 },
+    { "HUD", "ColourRing", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|Original|", 0, 0 },
     { "HUD", "ExamineIcon", PKV_ENUM, PK_LIVE, "|Eye|Hand|", 0, 0 },
     { "HUD", "ItemCursor", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|White|Blue|Own|", 0, 0 },
     { "HUD", "Look", PKV_ENUM, PK_LIVE, "|Own|Clean|Classic|Blood|Night|", 0, 0 },
     { "HUD", "Opacity", PKV_ENUM, PK_LIVE, "|100 %|90 %|80 %|70 %|60 %|50 %|40 %|30 %|20 %|10 %|100|90|80|70|60|50|40|30|20|10|", 0, 0 },
     { "HUD", "RegenEffect", PKV_ENUM, PK_LIVE, "|Off|On|Always|", 0, 0 },
     { "HUD", "Size", PKV_ENUM, PK_LIVE, "|50 %|75 %|100 %|125 %|150 %|175 %|200 %|50|75|100|125|150|175|200|", 0, 0 },
+    { "HUD", "StockCharge", PKV_ENUM, PK_LIVE, "|Off|Glowing Frame|Lit Marks|Surge|Hot Metal|", 0, 0 },
     { "HUD", "Style", PKV_ENUM, PK_LIVE, "|Stock|Glass|Grunge|Abstract|Flat|", 0, 0 },
     { "HUD", "WeaponCursor", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|White|Blue|Own|", 0, 0 },
     { "Input", "MapShortcut", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
@@ -238,7 +240,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Room302", "WalkSpeed", PKV_ENUM, PK_NEXT_START, "|0.5|0.65|Game|1.2|0.55|0.6|0.7|0.75|0.8|0.9|1|1.1|", 0, 0 },
     { "ScreenEffects", "Bloom", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "Cutscenes", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
-    { "ScreenEffects", "DarkLevel", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|Pitch Black|", 0, 0 },
+    { "ScreenEffects", "DarkLevel", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|Pitch Black|0%|5%|10%|15%|20%|25%|30%|35%|40%|45%|50%|55%|60%|65%|70%|75%|80%|85%|90%|95%|100%|", 0, 0 },
     { "ScreenEffects", "Darkness", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|Pitch Black|", 0, 0 },
     { "ScreenEffects", "DofCutscene", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "DofPlay", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
@@ -258,8 +260,10 @@ static const PkKey kPkKeys[PK_N] = {
     { "ScreenEffects", "FogWeight", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "FogWisps", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "Grading", PKV_ENUM, PK_NEXT_START, "|Off|PS2|Otherworld|Apartment|Bleach|", 0, 0 },
-    { "ScreenEffects", "Lantern", PKV_ENUM, PK_NEXT_START, "|Off|Short|Long|", 0, 0 },
+    { "ScreenEffects", "Lantern", PKV_ENUM, PK_NEXT_START, "|Off|On|Short|Long|", 0, 0 },
+    { "ScreenEffects", "LanternBright", PKV_INT, PK_NEXT_START, 0, 25, 200 },
     { "ScreenEffects", "LanternPass", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
+    { "ScreenEffects", "LanternRange", PKV_DEC, PK_NEXT_START, 0, 2, 12 },
     { "ScreenEffects", "Lens", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "ScreenEffects", "LensEffect", PKV_ENUM, PK_NEXT_START, "|Off|Rain|Frost|Breath|Cracks|", 0, 0 },
     { "ScreenEffects", "LensStrength", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Normal|", 0, 0 },

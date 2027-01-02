@@ -17,15 +17,24 @@
 #include <string.h>
 
 // ---------------------------------------------------------------- the steps
-enum { DS_OFF, DS_LOW, DS_MEDIUM, DS_HIGH, DS_ULTRA, DS_PITCH, DS_N };  // v3.91 b3: + Pitch Black
-static const char *const kDsName[DS_N] = { "Off", "Low", "Medium", "High", "Ultra", "Pitch Black" };
+// v4.7.0 BARS: the row is a bar, 0 to 100 % in steps of 5: a step here is 5 %. The six steps of v3.91 .. v4.6 are 0, 20, 40, 60, 80 and 100 %, with
+// their numbers to the bit; between them the look lies evenly between its two neighbours (DsMix1)
+#define DS_WAS 4         // so many steps of today are one of then
+#define DS_PCT 5         // percent a step
+enum { DS_OFF = 0, DS_LOW = 1 * DS_WAS, DS_MEDIUM = 2 * DS_WAS, DS_HIGH = 3 * DS_WAS, DS_ULTRA = 4 * DS_WAS, DS_PITCH = 5 * DS_WAS, DS_N };  // v3.91 b3: + Pitch Black
+// the ini's words: the old names where a step has one (so v4.6.0 and earlier can read it too), else the percent
+static const char *const kDsName[DS_N] = { "Off", "5%", "10%", "15%", "Low", "25%", "30%", "35%", "Medium", "45%", "50%", "55%", "High", "65%", "70%", "75%",
+                                           "Ultra", "85%", "90%", "95%", "Pitch Black" };
 typedef struct { float b, k, own, fog, pitch; } DsLook;  // v3.91 b3: pitch 1: no light of the world at all; the player's own lights ADD theirs
-static const DsLook kDsLook[DS_N] = {  // THE tuning table, one line a step: b and k the user's (k: 2026-12-26, "variant A"); fog: for unit D6
-    { 1.00f, 1.00f, 1.0f, 1.00f },
-    { 0.60f, 0.88f, 1.0f, 0.70f },
-    { 0.32f, 0.68f, 1.0f, 0.42f },
-    { 0.14f, 0.48f, 1.0f, 0.20f },
-    { 0.03f, 0.30f, 1.0f, 0.06f },
+#define DS_BTW(a, z, j) ((a) + ((z) - (a)) * (0.25f * (j)))
+#define DS_ROW4(b0, k0, f0, b1, k1, f1) { b0, k0, 1.0f, f0 }, { DS_BTW(b0, b1, 1), DS_BTW(k0, k1, 1), 1.0f, DS_BTW(f0, f1, 1) }, \
+    { DS_BTW(b0, b1, 2), DS_BTW(k0, k1, 2), 1.0f, DS_BTW(f0, f1, 2) }, { DS_BTW(b0, b1, 3), DS_BTW(k0, k1, 3), 1.0f, DS_BTW(f0, f1, 3) }
+static const DsLook kDsLook[DS_N] = {  // THE tuning table, one line a step of v3.91: b and k the user's (k: 2026-12-26, "variant A"); fog: for unit D6
+    DS_ROW4(1.00f, 1.00f, 1.00f,  0.60f, 0.88f, 0.70f),
+    DS_ROW4(0.60f, 0.88f, 0.70f,  0.32f, 0.68f, 0.42f),
+    DS_ROW4(0.32f, 0.68f, 0.42f,  0.14f, 0.48f, 0.20f),
+    DS_ROW4(0.14f, 0.48f, 0.20f,  0.03f, 0.30f, 0.06f),
+    DS_ROW4(0.03f, 0.30f, 0.06f,  0.00f, 0.00f, 0.00f),  // (up to 95 % her own light gives the baked light back, as at Ultra; only 100 % adds its own)
     { 0.00f, 0.00f, 1.0f, 0.00f, 1.0f },
 };
 #define DS_EASE_S 0.5f    // a change of step eases over this time
@@ -36,7 +45,7 @@ static int DsLevel(int v) { return v > DS_OFF && v < DS_N ? v : DS_OFF; }
 #define DS_SCENE_MOST DS_LOW
 static int DsSceneStep(int step, int scene) { return scene && step > DS_SCENE_MOST ? DS_SCENE_MOST : step; }
 static int DsSceneNow(int was, int phase) { return phase == 1 ? 1 : phase == 0 ? 0 : was; }  // the pause and other overlays: what stands behind them
-static int DsParse(const char *s)  // an ini word (case and spaces ignored) or its number; -1 = not a value
+static int DsParse(const char *s)  // an ini word (case and spaces ignored), its old number or a percent; -1 = not a value
 {
     char t[12];
     int n = 0, v, i;
@@ -47,7 +56,11 @@ static int DsParse(const char *s)  // an ini word (case and spaces ignored) or i
         t[n++] = (char)(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s);
     }
     t[n] = 0;
-    if (n == 1 && t[0] >= '0' && t[0] < '0' + DS_N) return t[0] - '0';
+    if (n == 1 && t[0] >= '0' && t[0] <= '5') return (t[0] - '0') * DS_WAS;  // (one digit without a % sign: the steps of v3.91 .. v4.6)
+    {   // v4.7.0 BARS: a percent, with or without its sign (one digit needs it): the nearest step
+        for (v = i = 0; i < n && i < 4 && t[i] >= '0' && t[i] <= '9'; ++i) v = 10 * v + t[i] - '0';
+        if (i && ((i == n && n > 1) || (i == n - 1 && t[i] == '%'))) return v <= 100 ? (v + DS_PCT / 2) / DS_PCT : -1;
+    }
     for (v = 0; v < DS_N; ++v) {
         const char *w = kDsName[v];
         for (i = 0; *w; ++w) {

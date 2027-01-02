@@ -39,8 +39,9 @@ static void FillRow(DWORD *r, const void *in, const void *get, const DWORD *ids,
 // ---------------------------------------------------------------- part 1
 static void TestWords(void)
 {
-    static const int kStub[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0 };  // the frozen contract's defaults  // v3.91 LOOK: + White, Blue, Own
-    static const char *const kNew[HUDR_N] = { "Glass", "Pink", "Pink", "Pink", "100 %", "100 %", "Always", "On", "By Type", "Hand", "White", "Blue", "Own" };
+    static const int kStub[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0 };  // the frozen contract's defaults  // v3.91 LOOK: + White, Blue, Own
+    static const char *const kNew[HUDR_N] = { "Glass", "Pink", "Pink", "Pink", "100 %", "100 %", "Always", "On", "By Type", "Hand", "White", "Blue", "Own",
+                                               "HD", "Glowing Frame", "Original", "Original", "Original", "100 %", "100 %", "Always", "Off" };  // v4.7.0 HDBAR
     int r, v, ok;
     for (r = 0; r < HUDR_N; ++r) {
         CHECK(kHudSetNew[r] == kStub[r] && !strcmp(HudRowWord(r, kHudSetNew[r]), kNew[r]), "row %d: a new install has %s", r, HudRowWord(r, kHudSetNew[r]));
@@ -59,9 +60,9 @@ static void TestWords(void)
         CHECK(HudSetParse(r, "", &ok) == kHudSetNew[r] && !ok && HudSetParse(r, NULL, &ok) == kHudSetNew[r] && !ok, "row %d: an empty value is the default", r);
         CHECK(HudSetClamp(r, -5) == 0 && HudSetClamp(r, 99) == kHudSetCount[r] - 1, "row %d clamps", r);
     }
-    CHECK(kHudSetOld[HUDR_STYLE] == 0 && kHudSetOld[HUDR_BELT] == 0 && kHudSetOld[HUDR_EYE] == 0, "an old install: Stock, Stock, Eye");
+    CHECK(kHudSetOld[HUDR_STYLE] == 0 && kHudSetOld[HUDR_BELT] == 0 && kHudSetOld[HUDR_EYE] == 0 && kHudSetOld[HUDR_SFX] == 0, "an old install: Stock, Stock, Eye");
     for (r = 0; r < HUDR_N; ++r)
-        if (r != HUDR_STYLE && r != HUDR_BELT && r != HUDR_EYE) CHECK(kHudSetOld[r] == kHudSetNew[r], "row %d: the same default in both", r);
+        if (r != HUDR_STYLE && r != HUDR_BELT && r != HUDR_EYE && r != HUDR_SFX) CHECK(kHudSetOld[r] == kHudSetNew[r], "row %d: the same default in both", r);
     CHECK(HudRowCount(-1) == 0 && HudRowCount(HUDR_N) == 0 && !HudRowWord(-1, 0)[0] && !HudRowWord(HUDR_N, 0)[0] && HudSetParse(HUDR_N, "Glass", &ok) == 0, "no such row");
 }
 static void TestNumbers(void)
@@ -82,11 +83,15 @@ static void TestNumbers(void)
 }
 static void TestGreyAndColours(void)
 {
-    static const char kNeeds[HUDR_N + 1] = "0111111100000";  // Style, 3 colours, Size, Opacity, Charge, Regen; not Belt Colours, Examine Icon
+    static const char kNeeds[HUDR_N + 1] = "0111111100000011111111";  // Style, 3 colours, Size, Opacity, Charge, Regen; not Belt Colours, Examine Icon
     int r, s;
     for (r = 0; r < HUDR_N; ++r)
-        for (s = 0; s < 5; ++s) CHECK(HudSetGrey(r, s) == (s == 0 && kNeeds[r] == '1'), "row %d with style %d: grey %d", r, s, HudSetGrey(r, s));
-    CHECK(!HudSetGrey(-1, 0) && !HudSetGrey(HUDR_N, 0), "no such row is not grey");
+        for (s = 0; s < 5; ++s) {
+            CHECK(HudSetGrey(r, s, 1) == (s == 0 && (kNeeds[r] == '1' || r == HUDR_SFX)), "row %d with style %d: grey %d", r, s, HudSetGrey(r, s, 1));
+            CHECK(!HudSetGrey(r, s, 0), "row %d with style %d and Health Bar HD: live", r, s);  // v4.7.0 HDBAR
+            CHECK((HudSetWhy(r, s, 1, 0) == 3) == (s != 0 && (r == HUDR_BAR || r == HUDR_SFX)), "row %d with style %d: only Stock's", r, s);
+        }
+    CHECK(!HudSetGrey(-1, 0, 1) && !HudSetGrey(HUDR_N, 0, 1), "no such row is not grey");
     for (s = 0; s < 6; ++s) {
         const unsigned t = GrTextBgr(kHudSetRgb[s]);
         const int R = t & 0xFF, G = t >> 8 & 0xFF, B = t >> 16 & 0xFF;
@@ -164,14 +169,16 @@ static void Fresh(const char *text)  // a new start with this ini (NULL = none)
 static const char *Ini(const char *key)
 {
     static char b[64];
-    GetPrivateProfileStringA("HUD", key, "(none)", b, sizeof b, g_iniPath);
+    GetPrivateProfileStringA(strcmp(key, "HealthBar") ? "HUD" : "HDPictures", key, "(none)", b, sizeof b, g_iniPath);
     return b;
 }
 static void TestLoad(void)
 {
     static const char kOldIni[] = "; my notes\r\n[Window]\r\nBorderless=1\r\n\r\n[Gameplay]\r\nCurseMeter=Companion\r\n";
     static const char kNewIni[] = "[HUD]\r\nStyle=Glass\r\nColour=Pink\r\nColourLine=Pink\r\nColourRing=Pink\r\nSize=100 %\r\nOpacity=100 %\r\nChargeRing=Always\r\n"
-                                  "RegenEffect=On\r\nBeltColours=By Type\r\nExamineIcon=Hand\r\nWeaponCursor=White\r\nItemCursor=Blue\r\nLook=Own\r\n";
+                                  "RegenEffect=On\r\nBeltColours=By Type\r\nExamineIcon=Hand\r\nWeaponCursor=White\r\nItemCursor=Blue\r\nLook=Own\r\n"
+                                  "StockCharge=Glowing Frame\r\nStockColour=Original\r\nStockColourLine=Original\r\nStockColourRing=Original\r\nStockSize=100 %\r\n"
+                                  "StockOpacity=100 %\r\nStockChargeRing=Always\r\nStockRegenEffect=Off\r\n\r\n[HDPictures]\r\nHealthBar=HD\r\n";
     static const char kOdd[] = "[HUD]\r\nStyle=Vellum\r\nColour=silver\r\nSize=140\r\nX=100\r\nItemColour=zz\r\n";
     int r;
     Fresh(kOldIni);
@@ -181,7 +188,7 @@ static void TestLoad(void)
     CHECK(FileRead() == (int)sizeof kOldIni - 1 && !strcmp(g_file, kOldIni), "an ini without [HUD]: not a byte of it changed");
     Fresh(kNewIni);
     for (r = 0; r < HUDR_N; ++r) CHECK(HudRowGet(r) == kHudSetNew[r], "a new ini: row %d is %d", r, HudRowGet(r));
-    CHECK(HudHiddenNow()->keysFound == HUDR_N && g_notUnderstood == 0 && FileRead() >= 0 && !strcmp(g_file, kNewIni), "a new ini: every key, nothing written");
+    CHECK(HudHiddenNow()->keysFound == HUDR_N - 1 && g_notUnderstood == 0 && FileRead() >= 0 && !strcmp(g_file, kNewIni), "a new ini: every key, nothing written");
     Fresh(kOdd);
     CHECK(HudRowGet(HUDR_STYLE) == 1 && HudRowGet(HUDR_COLOUR) == 5 && HudRowGet(HUDR_SIZE) == 4 && HudRowGet(HUDR_BELT) == 0 && HudRowGet(HUDR_EYE) == 0 &&
               HudRowGet(HUDR_REGEN) == 1, "an odd ini: unknown word = the default, a missing key = today's look");
@@ -198,7 +205,7 @@ static void TestLoad(void)
 }
 static void TestSet(void)
 {
-    static const int kUser[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1, 6, 8, 0 };  // Flat, Red, Silver, Silver, drip Always (a mixed Playable Eileen setup)
+    static const int kUser[HUDR_N] = { 4, 3, 5, 5, 2, 0, 0, 2, 1, 1, 6, 8, 0, 1, 2, 1, 2, 3, 4, 5, 1, 1 };  // Flat, Red, Silver, Silver, drip Always (a mixed Playable Eileen setup)
     HudHidden h;
     int r;
     Fresh("[Window]\r\nBorderless=1\r\n");
@@ -222,7 +229,7 @@ static void TestSet(void)
     g_hstRead = 0;
     HudSetInit();  // the next start reads the same
     for (r = 0; r < HUDR_N; ++r) CHECK(HudRowGet(r) == kUser[r], "the next start: row %d", r);
-    CHECK(HudHiddenNow()->keysFound == HUDR_N + 2 && HudHiddenNow()->y == 60.0f && HudHiddenNow()->itemRgb == 0x00FF00, "the next start: the hidden keys");
+    CHECK(HudHiddenNow()->keysFound == HUDR_N - 1 + 2 && HudHiddenNow()->y == 60.0f && HudHiddenNow()->itemRgb == 0x00FF00, "the next start: the hidden keys");
     // back to the default: a key that is in the ini is written, not left with the old value
     HudHidDefault(&h);
     HudSetAll(NULL, &h, 1);
@@ -251,14 +258,14 @@ typedef int(__cdecl *In2)(BYTE *, int);
 typedef int(__cdecl *Fn0T)(void);
 static void TestRows(void)
 {
-    static const char *const kLine[HUDR_N] = { OLW_HUD_HUD_STYLE_D, OLW_HUDCOLOURS_HEALTH_D, OLW_HUDCOLOURS_OUTLINE_D, OLW_HUDCOLOURS_RING_D, OLW_HUD_SIZE_D, OLW_HUD_OPACITY_D,
+    static const char *const kLine[HUDR_BAR] = { OLW_HUD_HUD_STYLE_D, OLW_HUDCOLOURS_HEALTH_D, OLW_HUDCOLOURS_OUTLINE_D, OLW_HUDCOLOURS_RING_D, OLW_HUD_SIZE_D, OLW_HUD_OPACITY_D,
                                                OLW_HUD_CHARGE_RING_D, OLW_HUD_REGEN_EFFECT_D, OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUD_EXAMINE_ICON_D,
                                                OLW_HUDCOLOURS_WEAPON_CURSOR_D, OLW_HUDCOLOURS_ITEM_CURSOR_D, OLW_HUD_HUD_LOOK_D };
     static DWORD t[2][11 * 7];
     static const int kHud[] = { HUDR_STYLE, HUDR_SIZE, HUDR_OPAC, HUDR_CHARGE, HUDR_REGEN, HUDR_EYE, HUDR_LOOK }, kCol[] = { HUDR_COLOUR, HUDR_LINE, HUDR_RING, HUDR_BELT, HUDR_WCUR, HUDR_ICUR };
     int i, p, v;
     DWORD rgb;
-    Fresh("[HUD]\r\nStyle=Stock\r\nColour=Cyan\r\n");
+    Fresh("[HUD]\r\nStyle=Stock\r\nColour=Cyan\r\n[HDPictures]\r\nHealthBar=Original\r\n");
     for (i = 0; i < 7; ++i) HstFillRow(kHud[i], t[0] + 7 * i, 100 + i);
     for (i = 0; i < 6; ++i) HstFillRow(kCol[i], t[1] + 7 * i, 200 + i);
     g_lpTable[LP_HUD] = t[0], g_lpCount[LP_HUD] = 7, g_lpTable[LP_HUDCOL] = t[1], g_lpCount[LP_HUDCOL] = 6;
@@ -266,13 +273,15 @@ static void TestRows(void)
         for (i = 0; i < (p ? 6 : 7); ++i) {
             const int r = p ? kCol[i] : kHud[i], page = p ? LP_HUDCOL : LP_HUD;
             const DWORD *const rec = t[p] + 7 * i;
-            CHECK(HstRowAt(page, i) == r && (int)rec[4] == HudRowCount(r) && ((Fn0T)(ULONG_PTR)rec[1])() == (r == HUDR_CHARGE ? 2 - HudRowGet(r) : HudRowGet(r)), "page %d row %d is row %d", page, i, r);
+            HudRowSet(HUDR_STYLE, 1, 0);          // v4.7.0 HDBAR: (with Stock the row stands for Stock's own)
+            CHECK(HstRowAt(page, i) == r && (int)rec[4] == HudRowCount(r) + HudSetIsColour(r) && ((Fn0T)(ULONG_PTR)rec[1])() == (r == HUDR_CHARGE ? 2 - HudRowGet(r) : HudRowGet(r)), "page %d row %d is row %d", page, i, r);
+            HudRowSet(HUDR_STYLE, 0, 0);
             for (v = 0; v < HudRowCount(r); ++v) {  // v3.90 HUD (the user, 2026-12-25): Charge Ring reads Off, Charging, On and Regen Effect Off, Healing, On; the ini's words are as before
                 static const char *const kSay[2][3] = { { "Off", "Charging", "On" }, { "Off", "Healing", "On" } };
                 CHECK(!strcmp((const char *)HudSetText((int)((const DWORD *)(ULONG_PTR)rec[3])[v]), r == HUDR_CHARGE ? kSay[0][v] : r == HUDR_REGEN ? kSay[1][v] : HudRowWord(r, v)), "row %d value %d: its text", r, v);
             }
             CHECK(HstLkGrey(page, i) == HudSetNeedsStyle(r), "row %d grey with Stock", r);
-            CHECK(!strcmp((const char *)HudSetText(((Fn0T)(ULONG_PTR)rec[6])()), HudSetNeedsStyle(r) ? "Needs a HUD Style." : kLine[r]), "row %d: its line with Stock", r);
+            CHECK(!strcmp((const char *)HudSetText(((Fn0T)(ULONG_PTR)rec[6])()), HudSetNeedsStyle(r) ? "Needs Health Bar HD." : kLine[r]), "row %d: its line with Stock", r);
             g_step = 1, g_buzz = 0;
             v = HudRowGet(r);
             if (HudSetNeedsStyle(r)) {
@@ -285,7 +294,7 @@ static void TestRows(void)
             ((In2)(ULONG_PTR)rec[0])(NULL, 0);
             CHECK(HudRowGet(r) == HudSetTurn(r, (HudSetTurn(r, v) + 1) % HudRowOffers(r)) && !strcmp(Ini(kHudSetKey[r]), HudRowWord(r, HudRowGet(r))), "row %d: Right steps and saves (%s)", r, Ini(kHudSetKey[r]));
             HudRowSet(HUDR_STYLE, 0, 0);
-            if (r == HUDR_LOOK) Fresh("[HUD]\r\nStyle=Stock\r\nColour=Cyan\r\n");  // (a look ended by hand writes seven keys)
+            if (r == HUDR_LOOK) Fresh("[HUD]\r\nStyle=Stock\r\nColour=Cyan\r\n[HDPictures]\r\nHealthBar=Original\r\n");  // (a look ended by hand writes seven keys)
         }
     HudRowSet(HUDR_STYLE, 1, 0), HudRowSet(HUDR_OPAC, 5, 0);
     g_step = 1, ((In2)(ULONG_PTR)t[0][7 * 2])(NULL, 0);
@@ -302,6 +311,42 @@ static void TestRows(void)
     CHECK(HstWordRgb(LP_HUDCOL, 0, &rgb) && rgb == GrTextBgr(0x9FF0FF) && !HstWordRgb(LP_HUDCOL, 3, &rgb) && !HstWordRgb(LP_HUD, 0, &rgb) && !HstWordRgb(LP_HUDCOL, 9, &rgb) &&
           !HstWordRgb(-1, 0, &rgb), "the colour word's colour: only the three colour rows");
     CHECK(HstRowAt(LP_MAX, 0) == -1 && HstRowAt(LP_HUD, 7) == -1 && HstRowAt(LP_SOUND, 0) == -1 && !HstLkGrey(LP_SOUND, 0), "no such row");
+}
+// v4.7.0 HDBAR: with HUD Style Stock and Health Bar HD the seven rows are Stock's own: other keys, a list with Original, nothing spills either way
+static void TestStock(void)
+{
+    static DWORD t[5 * 7];
+    static const int kR[5] = { HUDR_COLOUR, HUDR_RING, HUDR_OPAC, HUDR_BAR, HUDR_SFX };
+    DWORD rgb = 0;
+    int i;
+    Fresh("[HUD]\r\nStyle=Stock\r\nColour=Cyan\r\n");
+    CHECK(HudRowGet(HUDR_BAR) == 0 && HudRowGet(HUDR_SFX) == 0 && HudRowGet(HUDR_SCOL) == 0 && HudRowGet(HUDR_SSIZE) == 2 && HudRowGet(HUDR_SREGEN) == 0, "an ini from before: HD, no effect, the game's look");
+    for (i = 0; i < 5; ++i) HstFillRow(kR[i], t + 7 * i, 300 + i);
+    g_lpTable[LP_HUDCOL] = t, g_lpCount[LP_HUDCOL] = 5;
+    for (i = 0; i < 5; ++i) CHECK(HstRowAt(LP_HUDCOL, i) == kR[i] && !HstLkGrey(LP_HUDCOL, i), "row %d is live with Stock and HD", kR[i]);
+#define GETR(i) ((Fn0T)(ULONG_PTR)t[7 * (i) + 1])()
+#define STEP(i, d) (g_step = (d), ((In2)(ULONG_PTR)t[7 * (i)])(NULL, 0))
+#define WORD(i) ((const char *)HudSetText((int)((const DWORD *)(ULONG_PTR)t[7 * (i) + 3])[GETR(i)]))
+    CHECK(GETR(0) == 6 && !strcmp(WORD(0), "Original") && !HstWordRgb(LP_HUDCOL, 0, &rgb), "Health says Original (%s)", WORD(0));
+    STEP(0, 1);
+    CHECK(GETR(0) == 0 && !strcmp(WORD(0), "Pink") && !strcmp(Ini("StockColour"), "Pink") && !strcmp(Ini("Colour"), "Cyan") && HudRowGet(HUDR_COLOUR) == 1, "a step: Pink, under its own key");
+    CHECK(HstWordRgb(LP_HUDCOL, 0, &rgb) && rgb == GrTextBgr(0xEC78AA), "its word has the bar's pink");
+    STEP(2, 1);  // (from 100 % on: round to 10 %)
+    CHECK(!strcmp(WORD(2), "10 %") && !strcmp(Ini("StockOpacity"), "10 %") && !strcmp(Ini("Opacity"), "(none)"), "Opacity: %s", WORD(2));
+    STEP(4, 1);
+    CHECK(!strcmp(WORD(4), "Glowing Frame") && !strcmp(Ini("StockCharge"), "Glowing Frame"), "Charge Effect: %s", WORD(4));
+    HudRowSet(HUDR_STYLE, 1, 1);
+    CHECK(GETR(0) == 1 && !strcmp(WORD(0), "Cyan") && HstWordRgb(LP_HUDCOL, 0, &rgb) && rgb == GrTextBgr(0x9FF0FF), "with Glass: the plus's Cyan");
+    CHECK(HstLkGrey(LP_HUDCOL, 3) && HstLkGrey(LP_HUDCOL, 4) && !strcmp((const char *)HudSetText(((Fn0T)(ULONG_PTR)t[7 * 4 + 6])()), "Only with HUD Style Stock."), "Health Bar and Charge Effect are grey then");
+    STEP(0, 1);
+    CHECK(!strcmp(Ini("Colour"), "Gold") && !strcmp(Ini("StockColour"), "Pink"), "a step there leaves Stock's alone");
+    HudRowSet(HUDR_STYLE, 0, 1), STEP(3, 1);
+    CHECK(!strcmp(Ini("HealthBar"), "Original") && HstLkGrey(LP_HUDCOL, 0) && HstLkGrey(LP_HUDCOL, 4) && !HstLkGrey(LP_HUDCOL, 3), "Health Bar Original: the colours and the effect are grey");
+    HudSetIniReread();
+    CHECK(HudRowGet(HUDR_BAR) == 1 && HudRowGet(HUDR_SCOL) == 1, "the file says the same");
+#undef GETR
+#undef STEP
+#undef WORD
 }
 // The ini template in sh4windowmod.c, read as text: WriteIni writes only the keys of a section that kIniSections lists, so a key whose
 // section is missing there never reaches a new install's file (and [HUD] would then read as an old install's).
@@ -339,7 +384,7 @@ static void TestTemplate(void)
         ++keys;
         for (i = 0; i < nsec; ++i) found |= !strcmp(secs[i], s);
         CHECK(found, "[%s] %s: kIniSections has no [%s], so a new ini never gets this key", s, k, s);
-        if (strcmp(s, "HUD")) continue;
+        if (strcmp(s, "HUD") && strcmp(s, "HDPictures")) continue;
         ++hud;
         for (r = 0; r < HUDR_N; ++r)
             if (!strcmp(kHudSetKey[r], k)) break;
@@ -363,6 +408,7 @@ int main(void)
     TestLookRandom();
     TestCursors();
     TestRows();
+    TestStock();
     TestTemplate();
     DeleteFileA(g_iniPath);
     printf("hudset_test: %d checks, %d failed\n", g_checks, g_fail);

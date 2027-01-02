@@ -120,7 +120,7 @@ DISPLAY_GAMMA_D =
 WIDESCREEN_CUTSCENES_L = 
 # Display > Wide Screen / Cutscenes (line, best up to 52): How in-game cutscenes fit a wide screen.
 WIDESCREEN_CUTSCENES_D = 
-# 2 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Original
+# 6 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Original
 WORD_ORIGINAL = 
 # 2 places, first Display > Wide Screen / Cutscenes / Original (line, best up to 52): Original: 4:3 in the middle, as the game shows it.
 WORD_ORIGINAL_4_3_IN_THE_MIDDLE_AS_THE_GAME_SHOWS_IT = 
@@ -166,15 +166,15 @@ CONTROLS_VIBRATION_L =
 CONTROLS_VIBRATION_D = 
 # Controls / Vibration / Off (line, best up to 52): Off: no rumble.
 CONTROLS_VIBRATION_VD_OFF = 
-# 13 places, first Controls / Vibration (value, best up to 13): Low
+# 12 places, first Controls / Vibration (value, best up to 13): Low
 WORD_LOW = 
 # Controls / Vibration / Low (line, best up to 52): Low: the game's own rumble.
 CONTROLS_VIBRATION_VD_LOW = 
-# 9 places, first Controls / Vibration (value, best up to 13): Medium
+# 8 places, first Controls / Vibration (value, best up to 13): Medium
 WORD_MEDIUM = 
 # Controls / Vibration / Medium (line, best up to 52): Medium: stronger than the game's rumble.
 CONTROLS_VIBRATION_VD_MEDIUM = 
-# 13 places, first Controls / Vibration (value, best up to 13): High
+# 12 places, first Controls / Vibration (value, best up to 13): High
 WORD_HIGH = 
 # Controls / Vibration / High (line, best up to 52): High: the strongest rumble.
 CONTROLS_VIBRATION_VD_HIGH = 
@@ -184,7 +184,7 @@ CONTROLS_ANALOG_MOVEMENT_L =
 CONTROLS_ANALOG_MOVEMENT_D = 
 # Controls / Analog Movement / Off (line, best up to 52): Off: the stick walks in 8 directions.
 CONTROLS_ANALOG_MOVEMENT_VD_OFF = 
-# 42 places, first Controls / Analog Movement (value, best up to 13): On
+# 43 places, first Controls / Analog Movement (value, best up to 13): On
 WORD_ON = 
 # Controls / Analog Movement / On (line, best up to 52): On: any angle; a light push walks.
 CONTROLS_ANALOG_MOVEMENT_VD_ON = 
@@ -840,7 +840,7 @@ EFFECTS_FILTER_STRENGTH_VD_LOW =
 EFFECTS_FILTER_STRENGTH_VD_MEDIUM = 
 # Effects / Filter Strength / High (line, best up to 52): High: the filter's full look.
 EFFECTS_FILTER_STRENGTH_VD_HIGH = 
-# 7 places, first Effects / Filter Strength (value, best up to 13): Ultra
+# 6 places, first Effects / Filter Strength (value, best up to 13): Ultra
 WORD_ULTRA = 
 # Effects / Filter Strength / Ultra (line, best up to 52): Ultra: goes beyond High, the strongest look.
 EFFECTS_FILTER_STRENGTH_VD_ULTRA = 
@@ -926,36 +926,18 @@ WORD_FOG =
 SETUP_FOG_D = 
 # 2 places, first Effects > Environment / Darkness (label, best up to 18): Darkness
 WORD_DARKNESS = 
-# Effects > Environment / Darkness (line, best up to 52): Unlit places go black. Pitch Black: only your light.
+# Effects > Environment / Darkness (line, best up to 52): Unlit places go black. 100 %: only your light.
 SETUP_DARKNESS_D = 
-# Effects > Environment / Darkness / Off (line, best up to 52): Off: the game's own light.
-SETUP_DARKNESS_VD_OFF = 
-# Effects > Environment / Darkness / Low (line, best up to 52): Low: dimmer rooms; lamps and candles stand out.
-SETUP_DARKNESS_VD_LOW = 
-# Effects > Environment / Darkness / Medium (line, best up to 52): Medium: dark rooms with light round the lamps.
-SETUP_DARKNESS_VD_MEDIUM = 
-# Effects > Environment / Darkness / High (line, best up to 52): High: very dark away from lamps and windows.
-SETUP_DARKNESS_VD_HIGH = 
-# Effects > Environment / Darkness / Ultra (line, best up to 52): Ultra: all but black away from a lamp or candle.
-SETUP_DARKNESS_VD_ULTRA = 
-# Effects > Environment / Darkness (value, best up to 13): Pitch Black
-SETUP_DARKNESS_V_PITCH_BLACK = 
-# Effects > Environment / Darkness / Pitch Black (line, best up to 52): Pitch Black: only your own light, like a candle.
-SETUP_DARKNESS_VD_PITCH_BLACK = 
 # Effects > Environment / Lantern (label, best up to 18): Lantern
 SETUP_LANTERN_L = 
 # Effects > Environment / Lantern (line, best up to 52): A small flame you carry. Monsters do not notice it.
 SETUP_LANTERN_D = 
 # Effects > Environment / Lantern / Off (line, best up to 52): Off: no light of your own.
 SETUP_LANTERN_VD_OFF = 
-# 2 places, first Effects > Environment / Lantern (value, best up to 13): Short
+# Gameplay > Powers / After Shock (value, best up to 13): Short
 WORD_SHORT = 
-# Effects > Environment / Lantern / Short (line, best up to 52): Short: lights about 4 metres around you.
-SETUP_LANTERN_VD_SHORT = 
-# 2 places, first Effects > Environment / Lantern (value, best up to 13): Long
+# Gameplay > Powers / After Shock (value, best up to 13): Long
 WORD_LONG = 
-# Effects > Environment / Lantern / Long (line, best up to 52): Long: lights about 7 metres around you.
-SETUP_LANTERN_VD_LONG = 
 # Effects > Environment / Vision Duration (label, best up to 18): Vision Duration
 SETUP_VISION_DURATION_L = 
 # Effects > Environment / Vision Duration (line, best up to 52): How long the key's vision lasts.
@@ -1805,7 +1787,7 @@ HUD_CHARGE_RING_VD_CHARGING =
 HUD_CHARGE_RING_VD_ON = 
 # Interface > HUD / Regen Effect (label, best up to 18): Regen Effect
 HUD_REGEN_EFFECT_L = 
-# Interface > HUD / Regen Effect (line, best up to 52): A drip on the plus while you heal.
+# Interface > HUD / Regen Effect (line, best up to 52): A soft pulse while your health comes back.
 HUD_REGEN_EFFECT_D = 
 # Interface > HUD / Regen Effect / Off (line, best up to 52): Off: no drip.
 HUD_REGEN_EFFECT_VD_OFF = 
@@ -1841,13 +1823,13 @@ HUD_EXAMINE_ICON_VD_HAND =
 HUD_HEALTH_BARS_D = 
 # HUD > Colours / Health (label, best up to 18): Health
 HUDCOLOURS_HEALTH_L = 
-# HUD > Colours / Health (line, best up to 52): The colour of the health plus.
+# HUD > Colours / Health (line, best up to 52): The colour of your health.
 HUDCOLOURS_HEALTH_D = 
 # 5 places, first HUD > Colours / Health (value, best up to 13): Gold
 WORD_GOLD = 
 # 5 places, first HUD > Colours / Health (value, best up to 13): Silver
 WORD_SILVER = 
-# HUD > Colours / Outline (line, best up to 52): The colour of the plus's outline.
+# HUD > Colours / Outline (line, best up to 52): The colour of the HUD's outline.
 HUDCOLOURS_OUTLINE_D = 
 # HUD > Colours / Ring (label, best up to 18): Ring
 HUDCOLOURS_RING_L = 
@@ -2272,8 +2254,6 @@ STEERING_MOUSE_GREY =
 ENEMIES_SEEN_IN_VISIONS_GREY = 
 # Options, several pages (line, best up to 52): Back to HUD.
 BACK_HUD = 
-# Options, several pages (line, best up to 52): Needs a HUD Style.
-HUD_GREY = 
 # Options, several pages (line, best up to 52): Belt Colours is Stock.
 HUDCOLOURS_BELT_GREY = 
 # Pause menu (notice, best up to 52): No quick save
@@ -3984,6 +3964,78 @@ CHP_UNDONE =
 CHPW_HERS = 
 # Options, several pages (title, best up to 28): TOTAL
 CHPW_TOTAL = 
+# Effects > Environment / Lantern / On (line, best up to 52): On: it burns while Darkness is on.
+SETUP_LANTERN_VD_ON = 
+# Effects > Environment / Lantern Range (label, best up to 18): Lantern Range
+SETUP_LANTERN_RANGE_L = 
+# Effects > Environment / Lantern Range (line, best up to 52): How far the Lantern lights the ground.
+SETUP_LANTERN_RANGE_D = 
+# Effects > Environment / Lantern Brightness (label, best up to 18): Lantern Brightness
+SETUP_LANTERN_BRIGHTNESS_L = 
+# Effects > Environment / Lantern Brightness (line, best up to 52): How bright the Lantern is.
+SETUP_LANTERN_BRIGHTNESS_D = 
+# Options, several pages (line, best up to 52): the game's own light.
+BAR_DARK_OFF = 
+# Options, several pages (line, best up to 52): dimmer rooms; lamps stand out.
+BAR_DARK_LOW = 
+# Options, several pages (line, best up to 52): dark rooms with light round the lamps.
+BAR_DARK_MEDIUM = 
+# Options, several pages (line, best up to 52): very dark away from lamps and windows.
+BAR_DARK_HIGH = 
+# Options, several pages (line, best up to 52): all but black away from a lamp or candle.
+BAR_DARK_ULTRA = 
+# Options, several pages (line, best up to 52): only your own light, like a candle.
+BAR_DARK_PITCH = 
+# Options, several pages (line, best up to 52): how far it lights the ground around you.
+BAR_LANTERN_RANGE = 
+# Options, several pages (line, best up to 52): how bright the flame is.
+BAR_LANTERN_BRIGHT = 
+# Options, several pages (line, best up to 52): a strong flame; its light goes further too.
+BAR_LANTERN_FAR = 
+# 2 places, first Display > Wide Screen / HD Pictures (label, best up to 18): HD Pictures
+WORD_HD_PICTURES = 
+# Display > Wide Screen / HD Pictures (line, best up to 52): Pictures of the game, drawn anew and sharp.
+WIDESCREEN_HD_PICTURES_D = 
+# Wide Screen > HD Pictures / Health Bar (label, best up to 18): Health Bar
+HDPICTURES_HEALTH_BAR_L = 
+# Wide Screen > HD Pictures / Health Bar (line, best up to 52): The game's own health bar (HUD Style Stock).
+HDPICTURES_HEALTH_BAR_D = 
+# Wide Screen > HD Pictures / Health Bar (value, best up to 13): HD
+HDPICTURES_HEALTH_BAR_V_HD = 
+# Wide Screen > HD Pictures / Health Bar / HD (line, best up to 52): HD: the same bar, drawn anew and sharp.
+HDPICTURES_HEALTH_BAR_VD_HD = 
+# Wide Screen > HD Pictures / Health Bar / Original (line, best up to 52): Original: the game's own picture.
+HDPICTURES_HEALTH_BAR_VD_ORIGINAL = 
+# 3 places, first HUD > Colours / Health / Original (line, best up to 52): Original: the game's own colour.
+WORD_ORIGINAL_THE_GAME_S_OWN_COLOUR = 
+# HUD > Colours / Charge Effect (label, best up to 18): Charge Effect
+HUDCOLOURS_CHARGE_EFFECT_L = 
+# HUD > Colours / Charge Effect (line, best up to 52): What the health bar does while you charge.
+HUDCOLOURS_CHARGE_EFFECT_D = 
+# HUD > Colours / Charge Effect / Off (line, best up to 52): Off: only the charge dial fills.
+HUDCOLOURS_CHARGE_EFFECT_VD_OFF = 
+# HUD > Colours / Charge Effect (value, best up to 13): Glowing Frame
+HUDCOLOURS_CHARGE_EFFECT_V_GLOWING_FRAME = 
+# HUD > Colours / Charge Effect / Glowing Frame (line, best up to 52): Glowing Frame: the line lights up with the charge.
+HUDCOLOURS_CHARGE_EFFECT_VD_GLOWING_FRAME = 
+# HUD > Colours / Charge Effect (value, best up to 13): Lit Marks
+HUDCOLOURS_CHARGE_EFFECT_V_LIT_MARKS = 
+# HUD > Colours / Charge Effect / Lit Marks (line, best up to 52): Lit Marks: the marks light up one by one.
+HUDCOLOURS_CHARGE_EFFECT_VD_LIT_MARKS = 
+# HUD > Colours / Charge Effect (value, best up to 13): Surge
+HUDCOLOURS_CHARGE_EFFECT_V_SURGE = 
+# HUD > Colours / Charge Effect / Surge (line, best up to 52): Surge: waves of light run through the bar.
+HUDCOLOURS_CHARGE_EFFECT_VD_SURGE = 
+# HUD > Colours / Charge Effect (value, best up to 13): Hot Metal
+HUDCOLOURS_CHARGE_EFFECT_V_HOT_METAL = 
+# HUD > Colours / Charge Effect / Hot Metal (line, best up to 52): Hot Metal: the line glows like hot metal.
+HUDCOLOURS_CHARGE_EFFECT_VD_HOT_METAL = 
+# Options, several pages (line, best up to 52): Needs Health Bar HD.
+HUD_GREY_BAR = 
+# Options, several pages (line, best up to 52): Only with HUD Style Stock.
+HUD_GREY_STOCK = 
+# Options, several pages (line, best up to 52): Back to Wide Screen.
+BACK_WIDE_SCREEN = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

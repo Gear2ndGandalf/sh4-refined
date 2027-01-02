@@ -522,6 +522,44 @@ static void LkStripDraw(int lp, int xoff, int rest)  // v3.55 OL56: + rest (the 
     *(volatile DWORD *)0x1261C18 = c18;
 }
 static void LkGlyphNote(int measured);
+// v4.7.0 BARS: the number of one of our bars (Darkness, Lantern Range, Lantern Brightness), before the bar's left arrow, drawn as the game draws a
+// value (0x5239A0: eax 0, ebx y, esi the text's id; x and the colour on the stack). Not on a grey row, and not where a long label needs the room
+static const DWORD g_lkTextFn = 0x5239A0;
+static void LkBarText(int id, int x, int y, int col)
+{
+    __asm {
+        push ebx
+        push esi
+        push edi
+        mov ebx, y
+        mov esi, id
+        push col
+        push x
+        xor eax, eax
+        call g_lkTextFn
+        add esp, 8
+        pop edi
+        pop esi
+        pop ebx
+    }
+}
+static int LkBarX(int left, float label, float num) { const float x = (float)left - 6.0f - num; return x >= label + 10.0f ? (int)x : -1; }  // -1: no room
+static void LkBarNum(int page, int row, int slot, const BYTE *obj, int xoff)
+{
+    const DWORD *const r = g_lpTable[page] + 7 * row;
+    const int k = VbMore(r[0]) ? FxrRowOfFn(r[0]) : -1;
+    const VbxBox *const b = k >= 0 ? VbxOf(page) : NULL;
+    RowRect at;
+    int id, x;
+    if (k < 0 || FxrFogWhy(k)) return;
+    id = MSG_BAR0 + FxrBarK(k);
+    memset(&at, 0, sizeof at);
+    ((void *(__cdecl *)(RowRect *, const void *, int))0x552270)(&at, obj + 0x38 * slot, row);
+    if (at.w <= 0) return;
+    x = LkBarX(b && g_vbxBarOn ? VbxLeftArrowX(b, VBX_X0) : VBX_X0 - 20, (float)at.x + LabelW(LkMsg(r[5])), LabelW(MsgText(id)));
+    if (x < 0 || x + xoff < -60 || x + xoff > 528) return;
+    LkBarText(id, x + xoff, at.y, FxrRowChanged(k) ? 4 : 0);
+}
 static void LkRowDraw(int row, int slot, const BYTE *obj, int xoff)
 {
     int page;
@@ -539,6 +577,7 @@ static void LkRowDraw(int row, int slot, const BYTE *obj, int xoff)
     page = g_slotPage[slot];
     if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return;
     __try {
+        LkBarNum(page, row, slot, obj, xoff);  // v4.7.0 BARS
         if (row == 0) {
             LkStripDraw(page, xoff, xoff == 0 && slot == *(volatile int *)0x1091B1C && page == g_lpage);  // v3.55 OL56: + at rest
             if (!g_descOn && slot == *(volatile int *)0x1091B1C) LkGlyphNote(-1);  // (no description hook: the estimate only)

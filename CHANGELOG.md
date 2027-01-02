@@ -4,6 +4,16 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.7.0 (new, not yet tested in game; the last tested version is v4.6.0)
+
+- **Floors stay.** With See Through Walls on Wide, a floor could turn black when you looked down on it from the stairs (the Subway), the steps above you could go black too, and the floor of the train conductor's cabin could vanish. Now only walls, ceilings and objects fade. What you can step on stays. Only a floor that would hide your head and chest may still turn half see-through.
+- **Darkness is a bar now:** 0 to 100 %, in steps of 5. The old levels are still there, and look exactly as they did: Low is 20 %, Medium 40 %, High 60 %, Ultra 80 %, Pitch Black 100 %. Your setting is taken over.
+- **The Lantern has two bars.** The Lantern itself is On or Off. **Lantern Range** goes from 2 to 12 metres; the old Short is 4 m and the old Long is 7 m, and your setting is taken over. **Lantern Brightness** goes from 25 to 200 %; above about 115 % the light reaches further instead of getting brighter near you. With Lantern Shadows on, a long range costs some graphics power.
+- **The game's own health bar in HD.** With HUD Style on Stock, the bar and the charge dial are drawn anew at your screen's own resolution: sharp, in the same place and at the same size. Size, Opacity, the colours, Charge Ring and Regen Effect now work for it too. You find the switch under Options > Display > Wide Screen > HD Pictures > **Health Bar**; Original brings the game's own picture back.
+- **Charge Effect** (Options > HUD > Colours) makes the Stock health bar show how far you have charged a blow: Glowing Frame, Lit Marks, Surge, Hot Metal, or Off. New players start with Glowing Frame; after an update it is Off.
+- **The seven menu languages** have all the new texts.
+- **SH4 Texture Studio 1.27.1:** where the game lays a shadow over a floor or wall, your paint now lands on the surface below it. A brush preset keeps the tool you chose.
+
 ## v4.6.0 (tested in game 2027-01-01)
 
 - **Known fault.** With See Through Walls on Wide, a floor can turn black when you look down on it from the stairs, and the floor of a small cabin can vanish. Set to Off it does not happen; the next version mends it.

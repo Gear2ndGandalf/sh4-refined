@@ -15,7 +15,7 @@ static unsigned B3Consts(void)
         DsStats st;
         int pick[DS_LAMPS], n = (int)B3Rnd(0, 8.99f);
         const int a = t % 5, z = t / 5 % 5;
-        const DsLook look = DsMix(&kDsLook[a], &kDsLook[z], t % 3 ? B3Rnd(0, 1) : 1.0f);
+        const DsLook look = DsMix(&kDsLook[a * DS_WAS], &kDsLook[z * DS_WAS], t % 3 ? B3Rnd(0, 1) : 1.0f);
         float at[3], f;
         memset(l, 0, sizeof l);
         for (i = 0; i < 16; ++i) part[i] = B3Rnd(-2, 2), w[i] = B3Rnd(-2, 2);

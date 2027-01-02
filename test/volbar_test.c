@@ -196,12 +196,100 @@ static void TestSegments(void)
         g_vbExtraIn = 0;
     }
 }
+// v4.7.0 BARS: three more rows may be bars, each with its own number of steps
+static void TestMore(void)
+{
+    const unsigned long in[VB_MORE] = { 0x10020000, 0x10020010, 0x10020020 }, voice = 0x10012340;
+    int i, v, top;
+    for (i = 0; i < VB_MORE; ++i) CHECK(!VbMore(in[i]) && !VbBarRule(in[i], 0x157) && !Bar(in[i], 0x157), "not set: text");
+    CHECK(!VbMore(0) && !Bar(0, 0x157), "an empty place is no row");
+    g_vbExtraIn = voice;
+    for (i = 0; i < VB_MORE; ++i) {
+        g_vbMore[i] = in[i];
+        for (v = 0; v < VB_MORE; ++v) CHECK(VbMore(in[v]) == (v <= i) && VbBarRule(in[v], 0x157) == (v <= i) && Bar(in[v], 0x157) == (v <= i) && Bar(in[v], 0x24) == (v <= i), "%d set: row %d", i + 1, v);
+        CHECK(Bar(voice, 0x157) && !VbMore(voice) && Bar(VB_IN_BGM, 0x157) && Bar(VB_IN_SE, 0x24) && !Bar(0, 0x157) && !Bar(in[i] + 1, 0x157) && !Bar(0x524B60, 0x27) && Bar(0x524B60, 0x25), "the others as before");
+    }
+    for (i = 0; i < VB_MORE; ++i) g_vbMore[i] = 0;
+    g_vbExtraIn = 0;
+    for (top = 10; top <= 40; ++top) {
+        for (v = 0; v <= top; ++v) {
+            const int s = VbSegOf(v, top);
+            CHECK(s >= 0 && s <= 10 && (s == 0) == (v == 0) && (s == 10) == (v == top) && (!v || (s >= VbSegOf(v - 1, top) && s <= VbSegOf(v - 1, top) + 1)), "%d of %d: %d lit", v, top, s);
+            CHECK(VbStep(v, top, 0) == (v < top ? v + 1 : -1) && VbStep(v, top, 1) == (v ? v - 1 : -1), "%d of %d: a step", v, top);
+        }
+        CHECK(VbStep(-4, top, 0) == 1 && VbStep(top + 4, top, 1) == top - 1 && VbSegOf(-1, top) == 0 && VbSegOf(top + 1, top) == 10, "outside: clamped first");
+    }
+    for (v = -3; v <= 14; ++v) CHECK(VbStep(v, VB_SEGS, 0) == VbSegStep(v, 0) && VbStep(v, VB_SEGS, 1) == VbSegStep(v, 1) && (v < 0 || v > 10 || VbSegOf(v, 10) == v), "ten steps: the rule of Voice Volume");
+}
 
+// v4.7.0 BARS: VbBarDraw as the game calls it at 0x52569E: two arguments on the stack, eax / ebx / ecx / edx / edi / ebp live, esi the colour
+static int g_isGrey;
+static unsigned long g_sawEsi, g_sawArg1, g_sawArg2, g_regs[6];
+static int __cdecl GreyNow(void) { return g_isGrey; }
+static __declspec(naked) void FakeBar(void)
+{
+    __asm {
+        mov g_sawEsi, esi
+        mov g_regs[0], eax
+        mov g_regs[4], ebx
+        mov g_regs[8], ecx
+        mov g_regs[12], edx
+        mov g_regs[16], edi
+        mov g_regs[20], ebp
+        mov eax, [esp + 4]
+        mov g_sawArg1, eax
+        mov eax, [esp + 8]
+        mov g_sawArg2, eax
+        ret
+    }
+}
+#pragma warning(push)
+#pragma warning(disable: 4731)  // ebp is set on purpose and put back: the stub must keep it
+static void __declspec(noinline) DrawBarAs(unsigned long colour)
+{
+    __asm {
+        push ebp
+        push ebx
+        push esi
+        push edi
+        mov esi, colour
+        mov eax, 11h
+        mov ebx, 22h
+        mov ecx, 33h
+        mov edx, 44h
+        mov edi, 55h
+        mov ebp, 66h
+        push 78h
+        push 77h
+        call VbBarDraw
+        add esp, 8
+        pop edi
+        pop esi
+        pop ebx
+        pop ebp
+    }
+}
+#pragma warning(pop)
+static void TestGrey(void)
+{
+    static const unsigned long kCol[3][2] = { { 0x80FFFFFF, 0x807F7F7F }, { 0x008080FF, 0x0040407F }, { 0xFF010101, 0xFF000000 } };
+    int i, k;
+    g_vbBarFn = (unsigned long)(size_t)FakeBar;
+    for (i = 0; i < 3; ++i) for (k = 0; k < 3; ++k) {
+        g_vbGrey = k ? GreyNow : NULL, g_isGrey = k == 2, g_sawEsi = 0, memset(g_regs, 0, sizeof g_regs);
+        DrawBarAs(kCol[i][0]);
+        CHECK(g_sawEsi == kCol[i][k == 2], "colour %08lX, grey %d: %08lX", kCol[i][0], k, g_sawEsi);
+        CHECK(g_sawArg1 == 0x77 && g_sawArg2 == 0x78 && g_regs[0] == 0x11 && g_regs[1] == 0x22 && g_regs[2] == 0x33 && g_regs[3] == 0x44 && g_regs[4] == 0x55 && g_regs[5] == 0x66, "the arguments and the registers stay");
+    }
+    CHECK(VB_DRAW == VB_SITE + 0x2C && kVbDraw[0] == 0xE8 && VB_DRAW + 5 + *(const long *)(kVbDraw + 1) == 0x5238F0, "the stock call goes to the bar's draw");
+}
 int main(void)
 {
+    TestGrey();
     TestStub();
     TestBytes();
     TestSegments();
+    TestMore();
     TestExe();
     printf("%s: %d checks, %d failed\n", g_fail ? "FAILED" : "OK", g_n, g_fail);
     return g_fail ? 1 : 0;

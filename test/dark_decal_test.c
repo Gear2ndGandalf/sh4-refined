@@ -340,10 +340,10 @@ int main(int argc, char **argv)
 
     // JOIN: dust under a fog of ours at Low .. Ultra: less, the darker the sky is there; Fog Off and blood: the game's
     for (i = 1; i < DS_PITCH && !base; ++i) {
-        char w[2] = { (char)('0' + i), 0 };
+        char w[8] = { 0 };
         static const DWORD kAir[2] = { 0x437ED9, 0x43CD6F };
         int j, k;
-        Settle(w), Picture();
+        sprintf(w, "%u%%", DS_PCT * (unsigned)i), Settle(w), Picture();  // v4.7.0 BARS: every 5 %
         for (j = 0; j < 2; ++j) for (k = 0; k < 3; ++k) {
             const float fog = .5f * (float)k, want = 200 * (1 - .75f * fog * (1 - kDsLook[i].fog));
             DWORD c;
@@ -357,9 +357,9 @@ int main(int argc, char **argv)
 
     // 6. the lamps outside the window: every step; a blend or a space we do not know: left alone
     for (i = 0; i <= DS_PITCH && !base; ++i) {
-        char w[2] = { (char)('0' + i), 0 };
+        char w[8] = { 0 };
         const DWORD want = (DWORD)(128 * (i ? kDsLook[i].k : 1.0f) + 0.5f);
-        Settle(w), Picture();
+        sprintf(w, "%u%%", DS_PCT * (unsigned)i), Settle(w), Picture();  // v4.7.0 BARS: every 5 %
         T(As(0x54DEF1, 0x48, 0) == (0x80000000 | want << 16 | want << 8 | want), "lamp at step %u: %08lX, wanted %02lX", i, M(0x12F6DF0), want);
         T(As(0x546593, 0x48, 0) == 0x80808080 && As(0x460B04, 0x48, 0) == 0x80808080 && As(0x443838, 0x88, 3) == 0x80808080, "muzzle flash, flames, curse marks: never");
         T(As(0x54C892, 0x44, 0) == (i == DS_PITCH ? 0x80000000 : 0x80808080), "the window frame at step %u: %08lX", i, M(0x12F6DF0));

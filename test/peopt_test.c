@@ -238,7 +238,7 @@ static char *Expected(void)  // v3.96.0's dump with these changes
 {
     static char out[420000];
     const char *a = Gold119();
-    int n = 0, on25 = 0, on17 = 0, on14 = 0, on2 = 0, on20 = 0;  // v3.100.0 JOIN  // v3.112.0 TITLE: and page 2 (Interface) has Title Menu right before Start-Up; LSH: page 20 (Environment) Lantern Shadows right behind Lantern
+    int n = 0, on25 = 0, on17 = 0, on14 = 0, on2 = 0, on20 = 0, on28 = 0;  // v3.100.0 JOIN  // v3.112.0 TITLE: and page 2 (Interface) has Title Menu right before Start-Up; LSH: page 20 (Environment) Lantern Shadows right behind Lantern
     size_t i, len;
     while (*a) {
         char x[600], was[80], now[80], *q;
@@ -275,14 +275,18 @@ static char *Expected(void)  // v3.96.0's dump with these changes
             on2 = !strncmp(x, "page 2 rows 10 ", 15);
             if (on2) { n += sprintf(out + n, "page 2 rows 11 %s\n", x + 15); continue; }
             on20 = !strncmp(x, "page 20 rows 8 ", 15);
-            if (on20) { n += sprintf(out + n, "page 20 rows 9 %s\n", x + 15); continue; }
+            if (on20) { n += sprintf(out + n, "page 20 rows 11 %s\n", x + 15); continue; }
+            on28 = !strncmp(x, "page 28 rows 7 ", 15);  // v4.7.0 HDBAR: HUD > Colours: + Charge Effect, before Belt Colours
+            if (on28) { n += sprintf(out + n, "page 28 rows 8 %s\n", x + 15); continue; }
         }
         if (on25 && !strncmp(x, "  kind 7 ", 9))
             for (i = 0; i < EB_ADDED; ++i) StandIn(now, kEbNew[i]), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", kEbNew[i], (signed char)kEbNew[i], now);
         if (on14 && !strncmp(x, "  kind 7 ", 9))
             StandIn(now, OLS_DOFRAD), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_DOFRAD, (signed char)OLS_DOFRAD, now);
         if (on2 && sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_STARTUP) StandIn(now, OLS_TITLEMENU), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_TITLEMENU, (signed char)OLS_TITLEMENU, now);
+        if (on20 && sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_SPDUR) for (i = OLS_LANRANGE; i <= OLS_LANBRIGHT; ++i) StandIn(now, i), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", i, (signed char)i, now);  // v4.7.0 BARS
         if (on20 && sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_SPDUR) StandIn(now, OLS_LANPASS), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_LANPASS, (signed char)OLS_LANPASS, now);
+        if (on28 && sscanf(x, "  kind 1 arg 0 src %d ", &i) == 1 && i == OLS_HUDBELT) StandIn(now, OLS_HUDSFX), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_HUDSFX, (signed char)OLS_HUDSFX, now);
         if (on17 && !strncmp(x, "  kind 7 ", 9)) StandIn(now, OLS_HB_HAND), n += sprintf(out + n, "  kind 1 arg 0 src %d op 0,%d %s blue 0\n", OLS_HB_HAND, (signed char)OLS_HB_HAND, now);
         StandIn(was, PEO_OLD_N - 1), StandIn(now, OLS_N - 1);  // (the last record)
         if (!strncmp(x, "  kind 8 ", 9) && (q = strstr(x, was)) != NULL) { n += sprintf(out + n, "%.*s%s%s\n", (int)(q - x), x, now, q + strlen(was)); continue; }
@@ -336,7 +340,7 @@ static void BlueFirst(char *d)
     }
     strcpy(d, out);
 }
-static int NewPage(const char *s) { int lp; return sscanf(s, "page %d ", &lp) == 1 && (lp == LP_RANDO || lp == LP_FREE23 || (lp >= LP_CHANCES && lp <= LP_ENEMYSP)); }
+static int NewPage(const char *s) { int lp; return sscanf(s, "page %d ", &lp) == 1 && (lp == LP_RANDO || lp == LP_FREE23 || (lp >= LP_CHANCES && lp <= LP_ENEMYSP) || lp == LP_HDPICS || lp == LP_WIDESCREEN /* v4.7.0 HDBAR */); }
 static void Same(const char *when, int skipPlayer)  // the dump against v3.96.0's; skipPlayer: pages 10 and 41 are hers
 {
     char *exp = Expected();

@@ -416,8 +416,12 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_MOUSESENS: *a = CmIn1; break;
     case OLS_RZ_MUSIC: *a = McbOlMusicIn; break;  // v3.106.0 SFX
     case OLS_RZ_SOUNDS: *a = McbOlSoundsIn; break;
+    case OLS_LANRANGE: *a = FxrIn10; break;  // v4.7.0 BARS
+    case OLS_LANBRIGHT: *a = FxrIn11; break;
     case OLS_LANPASS: *a = FxrIn9; break;   // v3.112.0 LSH: Effects > Environment > Lantern Shadows (fxrows.inc)
     case OLS_HERREGEN: *a = RhRowIn; break;  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen (regen.inc; no origin page)
+    case OLS_HDBAR: *a = HstIn13; break;  // v4.7.0 HDBAR (hudset.inc)
+    case OLS_HUDSFX: *a = HstIn14; break;
     case OLS_TITLEMENU: *a = TtmRowIn; break;  // v3.112.0 TITLE: Interface > Title Menu (title.inc; no origin page)
     case OLS_SEETHRU: *a = StwIn; break;     // v3.89 W: Controls > Camera > Steering > See Through Walls (walls.inc)
     case OLS_HUDSTYLE: *a = HstIn0; break;  // v3.86 U6: Interface > HUD, HUD > Colours (hudset.inc; no origin page)
@@ -459,6 +463,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_DIFF: DifFillRow(r, label); return 1;  // v3.81 L0 (difficulty.inc)
     case OLS_MENUWORDS: WdFillRow(r, label); return 1;  // v3.95.0 LOAD (words.inc)
     case OLS_HERREGEN: FillRow(r, RhRowIn, RhRowGet, g_olOnOffIds, 2, label, RhRowDesc); return 1;  // v3.117.0 REGEN (regen.inc)
+    case OLS_HDBAR: case OLS_HUDSFX: HstFillRow(HUDR_BAR + s - OLS_HDBAR, r, label); return 1;  // v4.7.0 HDBAR
     case OLS_TITLEMENU: TtmFillRow(r, label); return 1;  // v3.112.0 TITLE (title.inc)
     case OLS_OBSCURE: ObFillRow(r, label); return 1;  // v3.83 OV (obscure.inc)
     case OLS_OBREVEAL: ObRevFillRow(r, label); return 1;  // v3.84 OB (obscure.inc)
@@ -471,6 +476,8 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_LENSFX: FxrFillRow(FXR_LENS, r, label); return 1;  // v3.93 LENS
     case OLS_LENSSTR: FxrFillRow(FXR_LENSSTR, r, label); return 1;
     case OLS_LANTERN: FxrFillRow(FXR_LANT, r, label); return 1;  // v3.91 LANT
+    case OLS_LANRANGE: FxrFillRow(FXR_LRANGE, r, label); return 1;  // v4.7.0 BARS
+    case OLS_LANBRIGHT: FxrFillRow(FXR_LBRIGHT, r, label); return 1;
     case OLS_LANPASS: FxrFillRow(FXR_LPASS, r, label); return 1;  // v3.112.0 LSH
     case OLS_MOUSECAM: CmFillRow(0, r, label); return 1;   // v3.84 MC (camera.inc)
     case OLS_MOUSESENS: CmFillRow(1, r, label); return 1;
@@ -508,6 +515,7 @@ static int OlSrcChanged(int s)
     case OLS_DIFF: return DifRowChanged();
     case OLS_MENUWORDS: return WdChanged();  // v3.95.0 LOAD
     case OLS_HERREGEN: return RhRowChanged();  // v3.117.0 REGEN
+    case OLS_HDBAR: case OLS_HUDSFX: return HstRowChanged(HUDR_BAR + s - OLS_HDBAR);  // v4.7.0 HDBAR
     case OLS_TITLEMENU: return TtmChanged();  // v3.112.0 TITLE
     case OLS_OBSCURE: return ObRowChanged();  // v3.83 OV
     case OLS_OBREVEAL: return ObRevRowChanged();  // v3.84 OB
@@ -519,6 +527,8 @@ static int OlSrcChanged(int s)
     case OLS_LENSFX: return FxrRowChanged(FXR_LENS);  // v3.93 LENS
     case OLS_LENSSTR: return FxrRowChanged(FXR_LENSSTR);
     case OLS_LANTERN: return FxrRowChanged(FXR_LANT);  // v3.91 LANT
+    case OLS_LANRANGE: return FxrRowChanged(FXR_LRANGE);  // v4.7.0 BARS
+    case OLS_LANBRIGHT: return FxrRowChanged(FXR_LBRIGHT);
     case OLS_LANPASS: return FxrRowChanged(FXR_LPASS);  // v3.112.0 LSH
     case OLS_MOUSECAM: return CmRowChanged(0);   // v3.84 MC
     case OLS_MOUSESENS: return CmRowChanged(1);
@@ -689,6 +699,13 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
 // nop` (volbar_sim.h): BGM / SE Volume's inputs draw as bars whatever their label, every other record as the game decides.
 // Byte-checked against the stock exe, listed in SH4WM_Patches (Poke), rolled back if the write does not read back; with
 // [Options] StockMoves=0 never written. Without it the two rows keep their stock labels (BGM / SE Volume) and still draw.
+static int __cdecl OlBarGrey(void) { return OlGreyDrawn(0) || LkRowGrey(g_drawSlot, g_drawRow); }  // v4.7.0 BARS: as the row's value (RowValue1)
+static void VbGreyInstall(void)  // v4.7.0 BARS: without it a grey row's bar keeps its colour, nothing else
+{
+    static const Site kDraw = { VB_DRAW, { 0xE8, 0x4D, 0xE2, 0xFF, 0xFF }, VB_DRAW_LEN };
+    g_vbGrey = OlBarGrey;
+    if (SiteOk(&kDraw) && PokeBranch(VB_DRAW, 0xE8, VbBarDraw, VB_DRAW_LEN)) Log("options layout: a grey row's bar is drawn dim (0x52569E)");
+}
 static void VbInstall(void)
 {
     static const Site kSite = { VB_SITE, { 0x8B, 0x41, 0x14, 0x83, 0xF8, 0x25 }, VB_LEN };
@@ -699,6 +716,7 @@ static void VbInstall(void)
     if (!memcmp(at, want, VB_LEN)) {  // (already ours: a second build in this session)
         g_vbOn = 1;
         g_vbExtraIn = (unsigned long)(ULONG_PTR)SndVoiceIn;  // v3.74 BARS374: Voice Volume draws the stock gauge too (volbar_sim.h)
+        FxrBarsSet();  // v4.7.0 BARS
         return;
     }
     if (!SiteOk(&kSite)) {
@@ -709,6 +727,8 @@ static void VbInstall(void)
     if (Poke(VB_SITE, want, VB_LEN) && !memcmp(at, want, VB_LEN)) {
         g_vbOn = 1;
         g_vbExtraIn = (unsigned long)(ULONG_PTR)SndVoiceIn;  // v3.74 BARS374: Voice Volume draws the stock gauge too (volbar_sim.h)
+        FxrBarsSet();  // v4.7.0 BARS: Darkness, Lantern Range, Lantern Brightness
+        VbGreyInstall();
         Log("options layout: the volume bars by record (0x525672, 6 bytes: a call to the stub; BGM / SE Volume's inputs 0x524C00 / "
             "0x524CD0; v3.74 BARS374: + Voice Volume's): Music Volume and Effects Volume have the plan's names");
         return;

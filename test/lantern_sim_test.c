@@ -8,11 +8,12 @@ static int bad, n;
 #define T(c, ...) do { ++n; if (!(c)) { ++bad; if (bad < 40) { printf("FAIL line %d: %s: ", __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } } while (0)
 static float g_free = 1.0f;
 static float Free(void *c, const float a[3], const float b[3]) { (void)c, (void)a, (void)b; return g_free; }
+static const char *const kWasName[LAN_MADE] = { "Off", "Short", "Long" };  // v4.7.0 BARS: the two lanterns of before
 static LanIn Her(float head, float hips)
 {
     LanIn i;
     memset(&i, 0, sizeof i);
-    i.dt = 1.0f / 60, i.live = 1, i.step = LAN_LONG, i.body = 1, i.head = head, i.hips = hips, i.side = -1.0f, i.flicker = 1.0f;
+    i.dt = 1.0f / 60, i.live = 1, i.step = LAN_ON, i.want = kLanReach[LAN_LONG], i.bright = 1, i.body = 1, i.head = head, i.hips = hips, i.side = -1.0f, i.flicker = 1.0f;
     i.feet[0] = 100, i.feet[1] = -20, i.feet[2] = 300;
     return i;
 }
@@ -84,7 +85,7 @@ static void Pause(void)
     for (i = 0; i < 200; ++i) LanStep(&s, &in, Free, NULL, &o);
     in.live = 0, in.feet[0] += 50, in.yaw = 2;
     for (i = 0; i < 300; ++i) { LanStep(&s, &in, Free, NULL, &p); T(!memcmp(&o, &p, sizeof o), "it stands still in a pause"); }
-    in.step = LAN_SHORT, LanStep(&s, &in, Free, NULL, &p);
+    in.want = kLanReach[LAN_SHORT], LanStep(&s, &in, Free, NULL, &p);
     T(p.r < o.r && p.r > .9f * o.r && !memcmp(p.p, o.p, 12), "but the row acts there: reach %f", p.r);
     for (i = 0; i < 40; ++i) LanStep(&s, &in, Free, NULL, &p);
     T(p.r < 780, "Short after half a second: %f", p.r);
@@ -150,48 +151,101 @@ static void Place(void)
 static float Pool(float r, float d) { const float q = 1 - d * d / (r * r); return q > 0 ? q * q : 0; }
 static void Reach(void)
 {
-    static const float kWas[LAN_N] = { 0, 450, 700 }, kM = 188;
+    static const float kWas[LAN_MADE] = { 0, 450, 700 }, kM = 188;
     int s, d;
     for (s = LAN_SHORT; s <= LAN_LONG; ++s) {
         LanSt st;
         LanIn in = Her(280, 24);
         LanOut o;
         float k, last = 9;
-        memset(&st, 0, sizeof st), in.step = s, in.flicker = 0;
+        memset(&st, 0, sizeof st), in.want = kLanReach[s], in.flicker = 0;
         for (d = 0; d < 100; ++d) LanStep(&st, &in, Free, NULL, &o);
         k = o.rgb[0] / kLanRgb[0];
         T(o.r == (s == LAN_SHORT ? 750 : 1300), "reach %f", o.r);
         // v3.95.1 FRONT: by the way from the flame no longer (it hangs higher: Floor counts what the floor gets); what is right beside it is not brighter
-        T(k <= 1.0f && k * Pool(o.r, 100) <= Pool(kWas[s], 100) * 1.035f, "%s: what is close to it: %f, %f", kLanName[s], k * Pool(o.r, 100), Pool(kWas[s], 100));
-        T(k * Pool(o.r, kWas[s]) > .25f, "%s: lit where it ended: %f", kLanName[s], k * Pool(o.r, kWas[s]));
-        T(k * Pool(o.r, .8f * o.r) > .095f, "%s: at four fifths of the new reach: %f", kLanName[s], k * Pool(o.r, .8f * o.r));
+        T(k <= 1.0f && k * Pool(o.r, 100) <= Pool(kWas[s], 100) * 1.035f, "%s: what is close to it: %f, %f", kWasName[s], k * Pool(o.r, 100), Pool(kWas[s], 100));
+        T(k * Pool(o.r, kWas[s]) > .25f, "%s: lit where it ended: %f", kWasName[s], k * Pool(o.r, kWas[s]));
+        T(k * Pool(o.r, .8f * o.r) > .095f, "%s: at four fifths of the new reach: %f", kWasName[s], k * Pool(o.r, .8f * o.r));
         for (d = 0; d < 1400; d += 10) { T(k * Pool(o.r, (float)d) <= last, "less and less"); last = k * Pool(o.r, (float)d); }
-        printf("  %-5s", kLanName[s]);
+        printf("  %-5s", kWasName[s]);
         for (d = 0; d <= 7; ++d) printf(" | %d m %.2f -> %.2f", d, Pool(kWas[s], d * kM), k * Pool(o.r, d * kM));
         puts("");
     }
 }
 // v3.93.1 BODY: further out, and the floor round her not darker: the mean over a disc of a metre round her feet, by the rule of the rooms; what she shades not counted
 // v3.95.1 FRONT: against v3.95.0 (80 beside, 70 ahead, .485 of her height), for the three who carry it
+static void Floor(void);
+// v4.7.0 BARS: the two bars. Old settings to the bit, no jump on the way up, no colour over its top, the bars' ends
+static LanOut Calm(float want, float bright)
+{
+    LanSt st;
+    LanIn in = Her(280, 24);
+    LanOut o;
+    int i;
+    memset(&st, 0, sizeof st), in.want = want, in.bright = bright, in.flicker = 0;
+    for (i = 0; i < 100; ++i) LanStep(&st, &in, Free, NULL, &o);
+    return o;
+}
+static void Bars(void)
+{
+    static const float kWas[2][4] = { { 750.0f, 0.92f * 0.92f, 0.69f * 0.92f, 0.54f * 0.92f }, { 1300.0f, 0.92f * 0.95f, 0.69f * 0.95f, 0.54f * 0.95f } };  // v4.6.0
+    int i, j, k;
+    for (i = 0; i < 2; ++i) {
+        const LanOut o = Calm(LanReachOf(i ? LAN_RANGE_LONG : LAN_RANGE_SHORT), LanBrightOf(LAN_BRIGHT_DEF));
+        T(o.r == kWas[i][0], "%s: reach %.9g", kWasName[i + 1], o.r);
+        for (k = 0; k < 3; ++k) T(fabsf(o.rgb[k] - kWas[i][k + 1]) < 1e-7f, "%s: colour %d %.9g", kWasName[i + 1], k, o.rgb[k]);
+    }
+    T(LanMetres(0) == 2 && LanMetres(LAN_RANGE_N - 1) == 12 && LanMetres(LAN_RANGE_SHORT) == 4 && LanMetres(LAN_RANGE_LONG) == 7, "the range's ends and the two of before");
+    T(LanReachOf(0) == 375 && LanReachOf(LAN_RANGE_N - 1) == 2250 && LanReachOf(-1) == 750 && LanReachOf(99) == 750, "in units");
+    T(LanPercent(0) == 25 && LanPercent(LAN_BRIGHT_N - 1) == 200 && LanPercent(LAN_BRIGHT_DEF) == 100 && LanBrightOf(LAN_BRIGHT_DEF) == 1, "the brightness' ends");
+    for (i = 0; i < LAN_RANGE_N; ++i) T(LanRangeAt(LanMetres(i)) == i && LanRangeAt(LanMetres(i) + .2f) == i && (!i || LanReachOf(i) > LanReachOf(i - 1) + 80), "range %d", i);
+    for (i = 0; i < LAN_BRIGHT_N; ++i) T(LanBrightAt((float)LanPercent(i)) == i && (!i || LanBrightOf(i) > LanBrightOf(i - 1)), "brightness %d", i);
+    T(LanRangeAt(-5) == 0 && LanRangeAt(99) == LAN_RANGE_N - 1 && LanBrightAt(0) == 0 && LanBrightAt(900) == LAN_BRIGHT_N - 1, "past the ends");
+    for (i = 0; i < LAN_RANGE_N; ++i) {
+        float was[30], wasAll = 0;
+        for (j = 0; j < LAN_BRIGHT_N; ++j) {
+            const LanOut o = Calm(LanReachOf(i), LanBrightOf(j));
+            const float all = o.rgb[0] * o.r * o.r;  // what it gives to a floor
+            T(o.rgb[0] <= 1.000001f && fabsf(o.rgb[1] / o.rgb[0] - .75f) < 1e-5f && fabsf(o.rgb[2] / o.rgb[0] - .54f / .92f) < 1e-5f, "%g m, %d %%: one hue, none over its top: %f", LanMetres(i), LanPercent(j), o.rgb[0]);
+            T(fabsf(all / (LanReachOf(i) * LanReachOf(i) * .92f * LanStrength(LanReachOf(i))) - LanBrightOf(j)) < 1e-4f, "%g m, %d %%: that much light in all", LanMetres(i), LanPercent(j));
+            T(!j || (all > wasAll && all < wasAll * 1.21f), "no jump: %f, %f", wasAll, all);
+            for (k = 0, wasAll = all; k < 30; ++k) {
+                const float v = o.rgb[0] * Pool(o.r, 80.0f * k);
+                T(!j || (v >= was[k] - 1e-6f && v - was[k] < .09f), "%g m, %d %%, at %d: %f after %f", LanMetres(i), LanPercent(j), 80 * k, v, was[k]);
+                was[k] = v;
+            }
+        }
+    }
+    {   // on its way: the bar pulled from one end to the other
+        LanSt st;
+        LanIn in = Her(280, 24);
+        LanOut o;
+        float last = 0;
+        memset(&st, 0, sizeof st), in.flicker = 0, in.want = 375, in.bright = .25f;
+        for (i = 0; i < 100; ++i) LanStep(&st, &in, Free, NULL, &o);
+        for (i = 0, last = o.r, in.want = 2250, in.bright = 2; i < 200; ++i) { LanStep(&st, &in, Free, NULL, &o); T(o.r >= last && o.r - last < 45, "softly: %f after %f", o.r, last); last = o.r; }
+        T(st.reach == 2250 && st.bright == 2, "there: %f %f", st.reach, st.bright);
+    }
+}
 static void Floor(void)
 {
-    static const float kGain[LAN_N] = { 0, .801f, .908f }, kWho[3][2] = { { 306, 24 }, { 316, 36 }, { 280, 24 } };
+    static const float kGain[LAN_MADE] = { 0, .801f, .908f }, kWho[3][2] = { { 306, 24 }, { 316, 36 }, { 280, 24 } };
     int s, x, z, b;
     for (b = 0; b < 3; ++b) for (s = LAN_SHORT; s <= LAN_LONG; ++s) {
         double was = 0, now = 0;
         LanSt st;
         LanIn in = Her(kWho[b][0], kWho[b][1]);
         LanOut o;
-        memset(&st, 0, sizeof st), in.step = s, in.flicker = 0;
+        memset(&st, 0, sizeof st), in.want = kLanReach[s], in.flicker = 0;
         for (x = 0; x < 100; ++x) LanStep(&st, &in, Free, NULL, &o);
         for (x = -188; x <= 188; x += 8) for (z = -188; z <= 188; z += 8) if (x * x + z * z <= 188 * 188) {
             const float a[3] = { -72 - kWho[b][1] / 3, -.485f * kWho[b][0], 70 }, d = sqrtf((x - a[0]) * (x - a[0]) + a[1] * a[1] + (z - a[2]) * (z - a[2]));
             const float c[3] = { o.p[0] - in.feet[0], o.p[1] - in.feet[1], o.p[2] - in.feet[2] }, e = sqrtf((x - c[0]) * (x - c[0]) + c[1] * c[1] + (z - c[2]) * (z - c[2]));
             was += kGain[s] * Pool(kLanReach[s], d), now += o.rgb[0] / kLanRgb[0] * Pool(o.r, e);
         }
-        T(now >= was * .97 && now <= was * 1.03, "%s: the floor within a metre of her: %.3f of what it was", kLanName[s], now / was);
-        T(hypotf(o.p[0] - in.feet[0], o.p[2] - in.feet[2]) > 100, "%s: an arm's length out", kLanName[s]);
-        printf("  %s, head bone %.0f: the floor within a metre: %.3f x\n", kLanName[s], kWho[b][0], now / was);
+        T(now >= was * .97 && now <= was * 1.03, "%s: the floor within a metre of her: %.3f of what it was", kWasName[s], now / was);
+        T(hypotf(o.p[0] - in.feet[0], o.p[2] - in.feet[2]) > 100, "%s: an arm's length out", kWasName[s]);
+        printf("  %s, head bone %.0f: the floor within a metre: %.3f x\n", kWasName[s], kWho[b][0], now / was);
     }
 }
 static void Bones(float (*b)[16], float x, float hipUp, float z, float yaw, float w)  // a figure that stands on y = 0, or lies (hipUp small)
@@ -431,7 +485,7 @@ static void Dark(void)
 }
 int main(void)
 {
-    Flicker(), Pause(), Place(), Front(), Reach(), Floor(), Scene(), Shots(), Clear(), Dark();
+    Flicker(), Pause(), Place(), Front(), Reach(), Floor(), Bars(), Scene(), Shots(), Clear(), Dark();
     printf("lantern_sim_test: %d checks, %d failed\n", n, bad);
     return bad != 0;
 }

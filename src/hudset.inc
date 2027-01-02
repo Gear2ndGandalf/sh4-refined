@@ -9,9 +9,9 @@
 // Threads: the rows are LONGs; the hidden keys are read through one pointer to a finished copy. Writers hold gameplay.inc's lock.
 #include "hudset_sim.h"
 
-static volatile LONG g_hst[HUDR_N] = { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0 };  // kHudSetOld until the ini is read. v3.91 LOOK: what is drawn (HstPublish)
+static volatile LONG g_hst[HUDR_N] = { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0 };  // kHudSetOld until the ini is read. v3.91 LOOK: what is drawn (HstPublish)
 static LONG g_hstSnap[HUDR_N];
-static HudMix g_hstMix = { { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0 } };  // v3.91 LOOK: the player's own values (= the ini's) and the look; under GpLock
+static HudMix g_hstMix = { { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0 } };  // v3.91 LOOK: the player's own values (= the ini's) and the look; under GpLock
 static int g_hstSnapOwn[HUDR_N];
 static unsigned g_hstDue;              // rows whose own value a look's end changed and no save has written yet
 static volatile LONG g_hstQLook, g_hstQWait;
@@ -22,9 +22,11 @@ static volatile LONG g_hstHidAt;
 static int g_hstHidUnsaved;
 static volatile LONG g_hstQSet, g_hstQErr;
 
+static const char *HudSetSect(int r) { return r == HUDR_BAR ? "HDPictures" : HUDSET_SECTION; }  // v4.7.0 HDBAR: the ini section of a row
+static int HudRowUi(int r) { const int t = HudSetTwin(r); return t >= 0 && g_hst[HUDR_STYLE] <= 0 ? t : r; }  // v4.7.0 HDBAR
 static int HudRowGet(int r) { return HudSetRowOk(r) ? HudSetClamp(r, (int)g_hst[r]) : 0; }
 // v3.90 HUD: the rows' words come from the plan (ol_words.h, made from layout_data.py), so Options and the floating menu show the same
-static const char *HudRowShown(int r, int v) { return OlShow(r == HUDR_CHARGE ? OLM_HUD_CHARGE_RING : r == HUDR_REGEN ? OLM_HUD_REGEN_EFFECT : -1, HudRowWord(r, v)); }
+static const char *HudRowShown(int r, int v) { return OlShow(HudSetLike(r) == HUDR_CHARGE ? OLM_HUD_CHARGE_RING : HudSetLike(r) == HUDR_REGEN ? OLM_HUD_REGEN_EFFECT : -1, HudRowWord(r, v)); }
 static const HudHidden *HudHiddenNow(void) { return &g_hstHid[g_hstHidAt & (HST_HID_N - 1)]; }
 static void HstHidPublish(const HudHidden *h)  // under GpLock (or at the start)
 {
@@ -32,13 +34,19 @@ static void HstHidPublish(const HudHidden *h)  // under GpLock (or at the start)
     g_hstHid[at] = *h;
     InterlockedExchange(&g_hstHidAt, at);
 }
-static int HstWrite(const char *key, const char *val)  // 1 = saved (or the ini cannot be written this session: CreateIni said so)
+static void HstIniRow(int r, char *b, int n)  // v4.7.0 HDBAR: the ini's text of a row, "\x01" = no such key
 {
-    if (g_iniFallback || WritePrivateProfileStringA("HUD", key, val, g_iniPath)) return 1;
+    if (r == HUDR_BAR) GetPrivateProfileStringA("HDPictures", "HealthBar", "\x01", b, (DWORD)n, g_iniPath);
+    else GetPrivateProfileStringA("HUD", kHudSetKey[r], "\x01", b, (DWORD)n, g_iniPath);
+}
+static int HstWriteAt(const char *sect, const char *key, const char *val)  // 1 = saved (or the ini cannot be written this session: CreateIni said so)
+{
+    if (g_iniFallback || WritePrivateProfileStringA(sect, key, val, g_iniPath)) return 1;
     if (LogQuota(&g_hstQErr, 8))
         Log("hud settings: %s=%s applies now but could not be saved in SH4Refined.ini (error %lu)", key, val, GetLastError());
     return 0;
 }
+static int HstWrite(const char *key, const char *val) { return HstWriteAt("HUD", key, val); }
 // the contract: clamps; save 0 = live only; save 1 writes the key even when the value is what it was (the row may never have
 // been in the ini: an existing install that sets the value it already sees must keep it)
 // v3.91 LOOK: one exception: a value a look draws already is not written: the key holds the player's own value (hudset_sim.h HudMixSet)
@@ -47,7 +55,7 @@ static void HstWriteRows(unsigned bits)  // the own values of these rows into th
 {
     int r;
     for (r = 0; r < HUDR_N; ++r)
-        if (bits & HUDSET_BIT(r)) g_hstUnsaved[r] = !HstWrite(kHudSetKey[r], HudRowWord(r, g_hstMix.own[r]));
+        if (bits & HUDSET_BIT(r)) g_hstUnsaved[r] = !HstWriteAt(HudSetSect(r), kHudSetKey[r], HudRowWord(r, g_hstMix.own[r]));
     g_hstDue &= ~bits;
 }
 static unsigned HstNotInIni(void)  // the look's rows whose own value the ini does not hold (an old ini's missing key, a write that failed)
@@ -57,7 +65,7 @@ static unsigned HstNotInIni(void)  // the look's rows whose own value the ini do
     int i;
     for (i = 0; i < HUDL_ROWS; ++i) {
         const int r = kHudLookRow[i];
-        GetPrivateProfileStringA("HUD", kHudSetKey[r], "\x01", b, sizeof b, g_iniPath);
+        HstIniRow(r, b, sizeof b);
         if (b[0] == '\x01' || g_hstUnsaved[r]) m |= HUDSET_BIT(r);
     }
     return m;
@@ -74,8 +82,8 @@ static unsigned HudCursorRgb(int item) { const int r = item ? HUDR_ICUR : HUDR_W
 static int HudRowOffers(int r) { return HudSetIsCursor(r) && HudCurOf(HstOwnHex(r)) != HUDSET_CUR_OWN ? HUDSET_CUR_OWN : HudRowCount(r); }
 static const char *HudRowWhy(int r)
 {
-    const int w = HudSetWhy(r, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT));
-    return w == 1 ? OLW_HUD_GREY : w == 2 ? OLW_HUDCOLOURS_BELT_GREY : NULL;
+    const int w = HudSetWhy(r, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT), HudRowGet(HUDR_BAR));
+    return w == 1 ? OLW_HUD_GREY_BAR : w == 2 ? OLW_HUDCOLOURS_BELT_GREY : w == 3 ? OLW_HUD_GREY_STOCK : NULL;
 }
 static void HudRowSet(int r, int v, int save)
 {
@@ -167,14 +175,14 @@ static void HudSetInit(void)  // sh4windowmod.c Init, before the Options tables 
             g_hstMix.own[r] = kHudSetNew[r], ++rows;
             continue;
         }
-        GetPrivateProfileStringA("HUD", kHudSetKey[r], "\x01", b, sizeof b, g_iniPath);
+        HstIniRow(r, b, sizeof b);
         if (b[0] == '\x01') {
             g_hstMix.own[r] = HudSetIsCursor(r) ? HudCurOf(HstHexOf(&h, r)) : kHudSetOld[r];
             continue;
         }
-        ++rows;
+        rows += r != HUDR_BAR;  // v4.7.0 HDBAR: (keysFound is about [HUD])
         g_hstMix.own[r] = HudSetParse(r, b, &ok);
-        if (!ok) IniNotUnderstood("HUD", kHudSetKey[r], b, HudRowWord(r, g_hstMix.own[r]));  // (the file keeps what it says)
+        if (!ok) IniNotUnderstood(HudSetSect(r), kHudSetKey[r], b, HudRowWord(r, g_hstMix.own[r]));  // (the file keeps what it says)
         if (HudSetIsCursor(r)) g_hstMix.own[r] = HudCurNorm(g_hstMix.own[r], HstHexOf(&h, r));
     }
     h.keysFound = rows + hid;
@@ -186,7 +194,7 @@ static void HudSetInit(void)  // sh4windowmod.c Init, before the Options tables 
         Log("hud settings: no [HUD] key in SH4Refined.ini: Stock for now, nothing written");
     else
         Log("hud settings: %d of %d [HUD] rows and %d hidden keys read: Style %s, Size %s, Opacity %s, BeltColours %s, ExamineIcon %s", rows,
-            HUDR_N, hid, HudRowWord(HUDR_STYLE, HudRowGet(HUDR_STYLE)), HudRowWord(HUDR_SIZE, HudRowGet(HUDR_SIZE)),
+            HUDR_N - 1, hid, HudRowWord(HUDR_STYLE, HudRowGet(HUDR_STYLE)), HudRowWord(HUDR_SIZE, HudRowGet(HUDR_SIZE)),
             HudRowWord(HUDR_OPAC, HudRowGet(HUDR_OPAC)), HudRowWord(HUDR_BELT, HudRowGet(HUDR_BELT)), HudRowWord(HUDR_EYE, HudRowGet(HUDR_EYE)));
 }
 // gameplay.inc GpIniReread (the ini changed on disk: an edit, a preset; under its lock): a missing key and a text that is no
@@ -205,14 +213,14 @@ static void HudSetIniReread(void)
     for (r = 0; r < HUDR_N; ++r) shown[r] = HudRowGet(r);
     for (r = 0; r < HUDR_N; ++r) {
         v = g_hstMix.own[r];
-        GetPrivateProfileStringA("HUD", kHudSetKey[r], "\x01", b, sizeof b, g_iniPath);
+        HstIniRow(r, b, sizeof b);
         if (b[0] == '\x01') gone |= HUDSET_BIT(r);
-        else ++rows;
+        else rows += r != HUDR_BAR;
         if (g_hstUnsaved[r] || (g_hstDue & HUDSET_BIT(r))) continue;  // (an unsaved menu value is not undone by the file)
         if (b[0] != '\x01') {
             v = HudSetParse(r, b, &ok);
             if (!ok) {
-                IniNotUnderstood("HUD", kHudSetKey[r], b, HudRowWord(r, g_hstMix.own[r]));
+                IniNotUnderstood(HudSetSect(r), kHudSetKey[r], b, HudRowWord(r, g_hstMix.own[r]));
                 continue;
             }
         } else if (r == HUDR_LOOK && rows) v = HUDL_OWN;                   // the undo of a preset takes out a key that was not there: no look, and
@@ -238,40 +246,48 @@ static void HudSetIniReread(void)
 // ---------------------------------------------------------------- the rows' texts: MSG_V66 + 0 .. 48 (MsgText; the block's first 64 ids
 // were never used), so the layout's text pool holds only the labels. Each value's own line comes from the plan (vlines.inc)
 enum { HST_T_STYLE = 0, HST_T_COL = 5, HST_T_SIZE = 11, HST_T_OPAC = 18, HST_T_CHARGE = 28, HST_T_REGEN = 31, HST_T_BELT = 34, HST_T_EYE = 36,
-       HST_T_CUR2 = 38 /* v3.91 LOOK: White, Blue */, HST_T_LOOK = 40, HST_T_LINE = 45, HST_T_GREY = HST_T_LINE + HUDR_N, HST_T_GREYBELT, HST_T_N };
-typedef char HstTextsFit[HST_T_N <= 64 && HUDR_N == 13 ? 1 : -1];
-static const unsigned char kHstT0[HUDR_N] = { HST_T_STYLE, HST_T_COL, HST_T_COL, HST_T_COL, HST_T_SIZE, HST_T_OPAC, HST_T_CHARGE, HST_T_REGEN,
-                                              HST_T_BELT, HST_T_EYE, HST_T_COL, HST_T_COL, HST_T_LOOK };
+       HST_T_CUR2 = 38 /* v3.91 LOOK: White, Blue */, HST_T_LOOK = 40, HST_T_LINE = 45, HST_T_GREY = HST_T_LINE + 13, HST_T_GREYBELT, HST_T_GREYSTOCK,
+       // v4.7.0 HDBAR: + Health Bar and Charge Effect, and the colour rows' Original (place 6 of their lists). From HST_T_ONE on the ids are MSG_V66 + 136 ..
+       HST_T_ONE = 64, HST_T_BAR = HST_T_ONE, HST_T_SFX = HST_T_BAR + 2, HST_T_OWN = HST_T_SFX + 5, HST_T_LINEBAR, HST_T_LINESFX, HST_T_N };
+#define HST_ROWS (HUDR_SFX + 1)  // the rows of the Options pages; Stock's own seven show on the plus's (HudRowUi)
+#define HST_ID(i) (MSG_V66 + ((i) < HST_T_ONE ? (i) : (i) - HST_T_ONE + 136))
+typedef char HstTextsFit[HST_T_GREYSTOCK < HST_T_ONE && HST_T_N <= HST_T_ONE + 10 && HUDR_LOOK == 12 && HST_ROWS == 15 ? 1 : -1];
+static const unsigned char kHstT0[HST_ROWS] = { HST_T_STYLE, HST_T_COL, HST_T_COL, HST_T_COL, HST_T_SIZE, HST_T_OPAC, HST_T_CHARGE, HST_T_REGEN,
+                                              HST_T_BELT, HST_T_EYE, HST_T_COL, HST_T_COL, HST_T_LOOK, HST_T_BAR, HST_T_SFX };
 static int HstTextOf(int r, int v)  // v3.91 LOOK: a cursor row's words lie in three places: the six colours, White and Blue, HUD Look's Own
 {
+    if (HudSetIsColour(r) && v == 6) return HST_T_OWN;  // v4.7.0 HDBAR
     return !HudSetIsCursor(r) || v < 6 ? kHstT0[r] + v : v < HUDSET_CUR_OWN ? HST_T_CUR2 + v - 6 : HST_T_LOOK;
 }
 // v3.90 HUD: a value's place in the row's list, in the plan's order (its own inverse). Opacity's list is 100 .. 10 there too: only its steps are turned
-static int HstPlace(int r, int v) { return r == HUDR_CHARGE ? HudSetTurn(r, v) : v; }
+static int HstPlace(int r, int v) { return HudSetLike(r) == HUDR_CHARGE ? HudSetTurn(r, v) : v; }
+static int HstTextCount(int r) { return HudSetIsColour(r) ? 7 : kHudSetCount[r]; }  // v4.7.0 HDBAR: the six and Stock's Original, the list's last
+static int HstLineOf(int r) { return r < HUDR_BAR ? HST_T_LINE + r : r == HUDR_BAR ? HST_T_LINEBAR : HST_T_LINESFX; }
 static BYTE g_hstTxt[HST_T_N][56];
-static DWORD g_hstIds[HUDR_N][HUDSET_VMAX];
+static DWORD g_hstIds[HST_ROWS][HUDSET_VMAX];
 static int g_hstTxtMade;
-static const BYTE *HudSetText(int id)  // MsgText: MSG_V66 + 0 .. 63
+static const BYTE *HudSetText(int id)  // MsgText: MSG_V66 + 0 .. 63, 136 .. 151
 {
-    const int i = id - MSG_V66;
+    const int k = id - MSG_V66, i = k >= 136 ? k - 136 + HST_T_ONE : k;
     return g_hstTxtMade && i >= 0 && i < HST_T_N ? g_hstTxt[i] : V365_BLANK_TEXT;
 }
 static void HstTextsMake(void)
 {
-    static const char *const kD[HUDR_N] = { OLW_HUD_HUD_STYLE_D, OLW_HUDCOLOURS_HEALTH_D, OLW_HUDCOLOURS_OUTLINE_D, OLW_HUDCOLOURS_RING_D,
+    static const char *const kD[HST_ROWS] = { OLW_HUD_HUD_STYLE_D, OLW_HUDCOLOURS_HEALTH_D, OLW_HUDCOLOURS_OUTLINE_D, OLW_HUDCOLOURS_RING_D,
                                             OLW_HUD_SIZE_D, OLW_HUD_OPACITY_D, OLW_HUD_CHARGE_RING_D, OLW_HUD_REGEN_EFFECT_D,
                                             OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUD_EXAMINE_ICON_D, OLW_HUDCOLOURS_WEAPON_CURSOR_D,
-                                            OLW_HUDCOLOURS_ITEM_CURSOR_D, OLW_HUD_HUD_LOOK_D };
+                                            OLW_HUDCOLOURS_ITEM_CURSOR_D, OLW_HUD_HUD_LOOK_D, OLW_HDPICTURES_HEALTH_BAR_D, OLW_HUDCOLOURS_CHARGE_EFFECT_D };
     int r, v;
     if (g_hstTxtMade) return;
-    for (r = 0; r < HUDR_N; ++r) {
-        for (v = 0; v < kHudSetCount[r]; ++v) {
-            Encode(g_hstTxt[HstTextOf(r, v)], sizeof g_hstTxt[0], HudRowShown(r, HstPlace(r, v)));  // v3.90 HUD: v = the place in the list
-            g_hstIds[r][v] = (DWORD)(MSG_V66 + HstTextOf(r, v));
+    for (r = 0; r < HST_ROWS; ++r) {
+        for (v = 0; v < HstTextCount(r); ++v) {
+            Encode(g_hstTxt[HstTextOf(r, v)], sizeof g_hstTxt[0], v < kHudSetCount[r] ? HudRowShown(r, HstPlace(r, v)) : HudRowWord(HUDR_SCOL, 0));  // v3.90 HUD: v = the place in the list
+            g_hstIds[r][v] = (DWORD)HST_ID(HstTextOf(r, v));
         }
-        Encode(g_hstTxt[HST_T_LINE + r], sizeof g_hstTxt[0], kD[r]);
+        Encode(g_hstTxt[HstLineOf(r)], sizeof g_hstTxt[0], kD[r]);
     }
-    Encode(g_hstTxt[HST_T_GREY], sizeof g_hstTxt[0], OLW_HUD_GREY);
+    Encode(g_hstTxt[HST_T_GREY], sizeof g_hstTxt[0], OLW_HUD_GREY_BAR);
+    Encode(g_hstTxt[HST_T_GREYSTOCK], sizeof g_hstTxt[0], OLW_HUD_GREY_STOCK);
     Encode(g_hstTxt[HST_T_GREYBELT], sizeof g_hstTxt[0], OLW_HUDCOLOURS_BELT_GREY);
     g_hstTxtMade = 1;
 }
@@ -279,30 +295,37 @@ static int HstRowIn(int r)
 {
     int v;
     if (HudRowWhy(r)) return GreyRowBuzz();
+    r = HudRowUi(r);  // v4.7.0 HDBAR
     v = StepValue(HudSetTurn(r, HudRowGet(r)), HudRowOffers(r));  // (Size and Opacity repeat while held: steprep_rows.h)
     if (v >= 0) HudRowSet(r, HudSetTurn(r, v), 1);
     return 0;
 }
 static int HstRowDesc(int r)  // the row's line: vlines.inc puts the plan's line of the value shown in its place
 {
-    const int w = HudSetWhy(r, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT));
-    return MSG_V66 + (w == 1 ? HST_T_GREY : w == 2 ? HST_T_GREYBELT : HST_T_LINE + r);
+    const int w = HudSetWhy(r, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT), HudRowGet(HUDR_BAR));
+    return HST_ID(w == 1 ? HST_T_GREY : w == 2 ? HST_T_GREYBELT : w == 3 ? HST_T_GREYSTOCK : HstLineOf(r));
+}
+static int HstRowGet(int r)  // the place in the row's list. v4.7.0 HDBAR: a colour of Stock's: Original is the last there, the first in its own
+{
+    const int u = HudRowUi(r), v = HstPlace(u, HudRowGet(u));
+    return u != r && HudSetIsColour(r) ? (v ? v - 1 : 6) : v;
 }
 #define HST_ROWFN(n) \
     static int __cdecl HstIn##n(BYTE *c, int k) { (void)c; (void)k; return HstRowIn(n); } \
-    static int __cdecl HstGet##n(void) { return HstPlace(n, HudRowGet(n)); } \
+    static int __cdecl HstGet##n(void) { return HstRowGet(n); } \
     static int __cdecl HstDesc##n(void) { return HstRowDesc(n); }
 HST_ROWFN(0) HST_ROWFN(1) HST_ROWFN(2) HST_ROWFN(3) HST_ROWFN(4) HST_ROWFN(5) HST_ROWFN(6) HST_ROWFN(7) HST_ROWFN(8) HST_ROWFN(9)
 HST_ROWFN(10) HST_ROWFN(11) HST_ROWFN(12)  // v3.91 LOOK
+HST_ROWFN(13) HST_ROWFN(14)  // v4.7.0 HDBAR
 typedef int(__cdecl *HstInFn)(BYTE *, int);
-static const HstInFn kHstIn[HUDR_N] = { HstIn0, HstIn1, HstIn2, HstIn3, HstIn4, HstIn5, HstIn6, HstIn7, HstIn8, HstIn9, HstIn10, HstIn11, HstIn12 };
+static const HstInFn kHstIn[HST_ROWS] = { HstIn0, HstIn1, HstIn2, HstIn3, HstIn4, HstIn5, HstIn6, HstIn7, HstIn8, HstIn9, HstIn10, HstIn11, HstIn12, HstIn13, HstIn14 };
 static void HstFillRow(int r, DWORD *r7, int label)  // layout.inc OlSrcNew: row r (HUDR_*) into the page's record r7
 {
-    static const void *const kGet[HUDR_N] = { HstGet0, HstGet1, HstGet2, HstGet3, HstGet4, HstGet5, HstGet6, HstGet7, HstGet8, HstGet9, HstGet10, HstGet11, HstGet12 };
-    static const void *const kDesc[HUDR_N] = { HstDesc0, HstDesc1, HstDesc2, HstDesc3, HstDesc4, HstDesc5, HstDesc6, HstDesc7, HstDesc8, HstDesc9, HstDesc10, HstDesc11, HstDesc12 };
-    if (!HudSetRowOk(r)) return;
+    static const void *const kGet[HST_ROWS] = { HstGet0, HstGet1, HstGet2, HstGet3, HstGet4, HstGet5, HstGet6, HstGet7, HstGet8, HstGet9, HstGet10, HstGet11, HstGet12, HstGet13, HstGet14 };
+    static const void *const kDesc[HST_ROWS] = { HstDesc0, HstDesc1, HstDesc2, HstDesc3, HstDesc4, HstDesc5, HstDesc6, HstDesc7, HstDesc8, HstDesc9, HstDesc10, HstDesc11, HstDesc12, HstDesc13, HstDesc14 };
+    if ((unsigned)r >= HST_ROWS) return;
     HstTextsMake();
-    FillRow(r7, kHstIn[r], kGet[r], g_hstIds[r], kHudSetCount[r], label, kDesc[r]);
+    FillRow(r7, kHstIn[r], kGet[r], g_hstIds[r], HstTextCount(r), label, kDesc[r]);
 }
 static int HstRowAt(int page, int row)  // the HUDR_* row a page's row is, or -1 (by its input function, as the other grey tests)
 {
@@ -310,14 +333,14 @@ static int HstRowAt(int page, int row)  // the HUDR_* row a page's row is, or -1
     int r;
     if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return -1;
     t = g_lpTable[page] + 7 * row;
-    for (r = 0; r < HUDR_N; ++r)
+    for (r = 0; r < HST_ROWS; ++r)
         if (t[0] == (DWORD)(ULONG_PTR)kHstIn[r]) return r;
     return -1;
 }
 static int HstLkGrey(int page, int row)  // look.inc LkRowGrey: the seven rows that need a HUD Style  // v3.91 LOOK: + the two cursor rows
 {
-    if (HudRowGet(HUDR_STYLE) != 0 && HudRowGet(HUDR_BELT) != 0) return 0;
-    return HudRowWhy(HstRowAt(page, row)) != NULL;
+    const int r = HstRowAt(page, row);
+    return r >= 0 && HudRowWhy(r) != NULL;
 }
 // sh4windowmod.c RowValueC: a colour word (Health, Outline, Ring) is drawn in its colour; 1 = *rgb is the game's text colour
 static int HstWordRgb(int page, int row, DWORD *rgb)
@@ -327,13 +350,15 @@ static int HstWordRgb(int page, int row, DWORD *rgb)
     r = HstRowAt(page, row);
     if (HudSetIsCursor(r)) return *rgb = GrTextBgr(HudCursorRgb(r == HUDR_ICUR)), 1;  // v3.91 LOOK
     if (!HudSetIsColour(r)) return 0;
+    if (HudRowUi(r) != r) return HudRowGet(HudRowUi(r)) ? (*rgb = GrTextBgr(kHudStockRgb[HudRowGet(HudRowUi(r))]), 1) : 0;  // v4.7.0 HDBAR: (Original: the menu's own)
     *rgb = GrTextBgr(kHudSetRgb[HudRowGet(r)]);
     return 1;
 }
 // the Options snapshot / changed / discard paths (as fxrows.inc): a key is written at once, "No" at the exit puts it back
 static void HstSnapshot(void) { int r; for (r = 0; r < HUDR_N; ++r) g_hstSnap[r] = g_hst[r], g_hstSnapOwn[r] = g_hstMix.own[r]; }                                    // ResetPages
-static int HstRowChanged(int r) { return g_snapOn && HudSetRowOk(r) && g_hst[r] != g_hstSnap[r]; }                                // layout.inc OlSrcChanged
-static int HstChanged(void) { int r; for (r = 0; r < HUDR_N; ++r) if (HstRowChanged(r) || (g_snapOn && g_hstMix.own[r] != g_hstSnapOwn[r])) return 1; return 0; }  // PadChanged
+static int HstOneChanged(int r) { return g_snapOn && HudSetRowOk(r) && g_hst[r] != g_hstSnap[r]; }
+static int HstRowChanged(int r) { return HstOneChanged(HudRowUi(r)); }                                // layout.inc OlSrcChanged
+static int HstChanged(void) { int r; for (r = 0; r < HUDR_N; ++r) if (HstOneChanged(r) || (g_snapOn && g_hstMix.own[r] != g_hstSnapOwn[r])) return 1; return 0; }  // PadChanged
 static void HstDiscard(void)  // DiscardOwn ("No")  // v3.91 LOOK: the own values and the look go back as they were, not what was drawn
 {
     unsigned bits = 0;

@@ -173,6 +173,7 @@ static void StwGroupStart(void)
         return;
     }
     GrpBegin(&g_stwWorld.job, m->tri, m->nt, g_stwWorld.grp, most, g_stwWorld.of, g_stwWorld.space);
+    g_stwWorld.job.ray = CamGameQuery;  // v4.7.0 FOOT: the room stands, its collision with it
     g_stwWorld.state = STWW_GROUP;
 }
 static void StwGroupEnd(void)

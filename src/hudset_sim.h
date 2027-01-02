@@ -21,20 +21,29 @@
 #define HUDSET_SECTION "HUD"
 #define HUDSET_VMAX 10  // the most values a row has (Opacity)
 static const char *const kHudSetKey[HUDR_N] = { "Style", "Colour", "ColourLine", "ColourRing", "Size", "Opacity", "ChargeRing", "RegenEffect",
-                                                "BeltColours", "ExamineIcon", "WeaponCursor", "ItemCursor", "Look" };
-static const int kHudSetCount[HUDR_N] = { 5, 6, 6, 6, 7, 10, 3, 3, 2, 2, 9, 9, 5 };
-static const unsigned char kHudSetNew[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0 };  // Glass, Pink x3, 100 %, 100 %, Always, On, By Type, Hand, White, Blue, Own
-static const unsigned char kHudSetOld[HUDR_N] = { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0 };  // Stock, Stock's cursor colour, Eye: what v3.85 drew (the cursors: from the hex keys, HudCurOf)
+                                                "BeltColours", "ExamineIcon", "WeaponCursor", "ItemCursor", "Look",
+                                                "HealthBar", "StockCharge", "StockColour", "StockColourLine", "StockColourRing", "StockSize", "StockOpacity",
+                                                "StockChargeRing", "StockRegenEffect" };  // v4.7.0 HDBAR
+static const int kHudSetCount[HUDR_N] = { 5, 6, 6, 6, 7, 10, 3, 3, 2, 2, 9, 9, 5, 2, 5, 7, 7, 7, 7, 10, 3, 3 };
+static const unsigned char kHudSetNew[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1, 6, 7, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0 };  // Glass, Pink x3, 100 %, 100 %, Always, On, By Type, Hand, White, Blue, Own; HD, Glowing Frame, Original x3, 100 %, 100 %, Always, Off
+static const unsigned char kHudSetOld[HUDR_N] = { 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0 };  // (v4.7.0: no Charge Effect) Stock, Stock's cursor colour, Eye: what v3.85 drew (the cursors: from the hex keys, HudCurOf)
 #define HUDSET_COLOURS "Pink", "Cyan", "Gold", "Red", "Green", "Silver"
+#define HUDSET_SIZES "50 %", "75 %", "100 %", "125 %", "150 %", "175 %", "200 %"
+#define HUDSET_OPACS "100 %", "90 %", "80 %", "70 %", "60 %", "50 %", "40 %", "30 %", "20 %", "10 %"
 static const char *const kHudSetWord[HUDR_N][HUDSET_VMAX] = {
     { "Stock", "Glass", "Grunge", "Abstract", "Flat" }, { HUDSET_COLOURS }, { HUDSET_COLOURS }, { HUDSET_COLOURS },
-    { "50 %", "75 %", "100 %", "125 %", "150 %", "175 %", "200 %" },
-    { "100 %", "90 %", "80 %", "70 %", "60 %", "50 %", "40 %", "30 %", "20 %", "10 %" },
+    { HUDSET_SIZES }, { HUDSET_OPACS },
     { "Always", "Charging", "Off" }, { "Off", "On", "Always" }, { "Stock", "By Type" }, { "Eye", "Hand" },
     { HUDSET_COLOURS, "White", "Blue", "Own" }, { HUDSET_COLOURS, "White", "Blue", "Own" },  // v3.91 LOOK
-    { "Own", "Clean", "Classic", "Blood", "Night" } };
+    { "Own", "Clean", "Classic", "Blood", "Night" },
+    { "HD", "Original" }, { "Off", "Glowing Frame", "Lit Marks", "Surge", "Hot Metal" },  // v4.7.0 HDBAR
+    { "Original", HUDSET_COLOURS }, { "Original", HUDSET_COLOURS }, { "Original", HUDSET_COLOURS }, { HUDSET_SIZES }, { HUDSET_OPACS }, { "Always", "Charging", "Off" }, { "Off", "On", "Always" } };
 
 static int HudSetRowOk(int r) { return r >= 0 && r < HUDR_N; }
+// v4.7.0 HDBAR: Stock's own row -> the plus's row it is like (any other: itself), and back (-1 = the row has none)
+static int HudSetLike(int r) { return r >= HUDR_SCOL && r <= HUDR_SREGEN ? r - HUDR_SCOL + HUDR_COLOUR : r; }
+static int HudSetTwin(int r) { return r >= HUDR_COLOUR && r <= HUDR_REGEN ? r - HUDR_COLOUR + HUDR_SCOL : -1; }
+typedef char HudTwinsFit[HUDR_SREGEN - HUDR_SCOL == HUDR_REGEN - HUDR_COLOUR && HUDR_SSIZE - HUDR_SCOL == HUDR_SIZE - HUDR_COLOUR ? 1 : -1];
 static int HudSetClamp(int r, int v)  // a value row r has: under 0 -> the first, past the end -> the last
 {
     if (!HudSetRowOk(r) || v < 0) return 0;
@@ -46,7 +55,7 @@ static const char *HudRowWord(int r, int v) { return HudSetRowOk(r) ? kHudSetWor
 // Size's and Opacity's numbers
 static int HudSetPct(int r, int v)
 {
-    v = HudSetClamp(r, v);
+    v = HudSetClamp(r, v), r = HudSetLike(r);
     return r == HUDR_SIZE ? 50 + 25 * v : r == HUDR_OPAC ? 100 - 10 * v : 100;
 }
 static float HudSizeMul(int v) { return (float)HudSetPct(HUDR_SIZE, v) * 0.01f; }  // 0.5 .. 2
@@ -60,7 +69,7 @@ static int HudSetParse(int r, const char *s, int *ok)
     if (!HudSetRowOk(r)) return 0;
     for (v = 0; v < kHudSetCount[r]; ++v)
         if (IvEq(s, kHudSetWord[r][v])) return v;
-    if ((r == HUDR_SIZE || r == HUDR_OPAC) && s) {  // a plain number, or one with a % sign: the nearest step
+    if ((HudSetLike(r) == HUDR_SIZE || HudSetLike(r) == HUDR_OPAC) && s) {  // a plain number, or one with a % sign: the nearest step
         char t[16];
         int i = 0;
         while (IvSp((unsigned char)*s)) ++s;
@@ -70,9 +79,9 @@ static int HudSetParse(int r, const char *s, int *ok)
         if (*s == '%') ++s;
         while (IvSp((unsigned char)*s)) ++s;
         if (i && (!*s || *s == ';')) {
-            const int lo = r == HUDR_SIZE ? 50 : 10, hi = r == HUDR_SIZE ? 200 : 100;
+            const int size = HudSetLike(r) == HUDR_SIZE, lo = size ? 50 : 10, hi = size ? 200 : 100;
             n = atoi(t);
-            if (n >= lo && n <= hi) return r == HUDR_SIZE ? (n - 50 + 12) / 25 : (100 - (n + 5) / 10 * 10) / 10;
+            if (n >= lo && n <= hi) return size ? (n - 50 + 12) / 25 : (100 - (n + 5) / 10 * 10) / 10;
         }
     }
     if (ok) *ok = 0;
@@ -81,23 +90,29 @@ static int HudSetParse(int r, const char *s, int *ok)
 
 // Opacity's list runs 100 % .. 10 %: Right must raise it, so a step runs on the turned index (its own inverse), as Health Bars > Opacity
 // v3.90 HUD: so does Charge Ring's (Always, Charging, Off): the rows run Off, Charging, On (the values' numbers and the ini's words stay)
-static int HudSetTurn(int r, int v) { return r == HUDR_OPAC || r == HUDR_CHARGE ? kHudSetCount[r] - 1 - v : v; }
+static int HudSetTurn(int r, int v) { return HudSetLike(r) == HUDR_OPAC || HudSetLike(r) == HUDR_CHARGE ? kHudSetCount[r] - 1 - v : v; }
 
-// the rows that only act on Refined's own HUD: grey while HUD Style is Stock ("Needs a HUD Style.")
+// the rows that only act on what we draw: grey with HUD Style Stock while Health Bar is Original (v4.7.0 HDBAR: with HD they are Stock's own)
 static int HudSetNeedsStyle(int r)
 {
     return r == HUDR_COLOUR || r == HUDR_LINE || r == HUDR_RING || r == HUDR_SIZE || r == HUDR_OPAC || r == HUDR_CHARGE || r == HUDR_REGEN;
 }
-static int HudSetGrey(int r, int style) { return style == 0 && HudSetNeedsStyle(r); }
+static int HudSetGrey(int r, int style, int bar) { return style == 0 && bar != 0 && (HudSetNeedsStyle(r) || HudSetLike(r) != r || r == HUDR_SFX); }
 static int HudSetIsCursor(int r) { return r == HUDR_WCUR || r == HUDR_ICUR; }  // v3.91 LOOK
-// v3.91 LOOK: the grey rule in full: 0 = usable, 1 = needs a HUD Style, 2 = Belt Colours is Stock (the two cursor rows)
-static int HudSetWhy(int r, int style, int belt) { return HudSetGrey(r, style) ? 1 : HudSetIsCursor(r) && belt == 0 ? 2 : 0; }
+// v3.91 LOOK: the grey rule in full: 0 = usable, 1 = needs Health Bar HD, 2 = Belt Colours is Stock (the two cursor rows), 3 = v4.7.0 HDBAR: only
+// with HUD Style Stock (Health Bar, Charge Effect)
+static int HudSetWhy(int r, int style, int belt, int bar)
+{
+    return HudSetGrey(r, style, bar) ? 1 : HudSetIsCursor(r) && belt == 0 ? 2 : style != 0 && (r == HUDR_BAR || r == HUDR_SFX) ? 3 : 0;
+}
 
 // the colour a colour word is drawn in (the six colours' full step), 0xRRGGBB
 // v3.91 LOOK: + White and Blue, the two colours the belt's cursor always had (HUDSET_WEAPON_RGB, HUDSET_ITEM_RGB)
 #define HUDSET_CUR_OWN 8  // a cursor row's Own: the hex of the hidden key
 static const unsigned kHudSetRgb[HUDSET_CUR_OWN] = { 0xFF5FA8, 0x9FF0FF, 0xFFD25A, 0xE8303C, 0x8CFF5A, 0xE8E8F0, 0xFFFFFF, 0x3C8CFF };
-static int HudSetIsColour(int r) { return r == HUDR_COLOUR || r == HUDR_LINE || r == HUDR_RING; }
+// v4.7.0 HDBAR: Stock's seven words: Original (the colour it has as it is: the line's grey), then stockbar_sim.h's six; 0xRRGGBB
+static const unsigned kHudStockRgb[7] = { 0xD6D6DA, 0xEC78AA, 0x60CEE2, 0xE8B854, 0xD63A32, 0x70C478, 0xC8CED6 };
+static int HudSetIsColour(int r) { r = HudSetLike(r); return r == HUDR_COLOUR || r == HUDR_LINE || r == HUDR_RING; }
 // v3.91 LOOK: a hex colour as a cursor row's value: its word, or Own. An ini from before v3.91 has only the hex, and shows the right word
 static int HudCurOf(unsigned rgb)
 {

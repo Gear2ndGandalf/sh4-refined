@@ -15,9 +15,15 @@ enum { HUDR_STYLE,    // 0 Stock 1 Glass 2 Grunge 3 Abstract 4 Flat            =
        HUDR_WCUR,     // v3.91 LOOK: Weapon Cursor: 0..5 the six colours, 6 White 7 Blue 8 Own (the hex of the hidden key WeaponColour)
        HUDR_ICUR,     // v3.91 LOOK: Item Cursor: the same words (Own = ItemColour)
        HUDR_LOOK,     // v3.91 LOOK: HUD Look: 0 Own 1 Clean 2 Classic 3 Blood 4 Night. HudRowGet gives what is drawn, look included
+       // v4.7.0 HDBAR: the game's own bar (Style Stock), drawn by us (stockbar_sim.h)
+       HUDR_BAR,      // Health Bar: 0 HD 1 Original                            [HDPictures] HealthBar
+       HUDR_SFX,      // Charge Effect: 0 Off 1 Glowing Frame 2 Lit Marks 3 Surge 4 Hot Metal = STBF_*
+       HUDR_SCOL,     // Stock's own values of the seven rows COLOUR .. REGEN, in their order: 0 Original, then the six colours = STBC_*
+       HUDR_SLINE, HUDR_SRING, HUDR_SSIZE, HUDR_SOPAC, HUDR_SCHARGE, HUDR_SREGEN,
        HUDR_N };
 static int HudRowGet(int r);
 static void HudRowSet(int r, int v, int save);   // clamps; save 0 = live only; save 1 writes the key even if the value is unchanged
+static int HudRowUi(int r);                      // v4.7.0 HDBAR: the row a menu row stands for now: with Style Stock its seven plus rows are Stock's own
 static int HudRowCount(int r);
 static int HudRowOffers(int r);                  // v3.91 LOOK: how many of them a row steps through (a cursor's Own only when the ini has a colour of its own)
 static const char *HudRowWhy(int r);             // v3.91 LOOK: NULL = usable, else the grey reason

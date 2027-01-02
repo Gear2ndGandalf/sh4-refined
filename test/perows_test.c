@@ -122,7 +122,7 @@ static void Is(const char *want, int line) { char b[4096]; List(b, sizeof b); ++
 // v3.113.0 BUNDLE: her ring stands above ours on the tab HUD (her other HUD rows at its end), her slow healing under our Regeneration on the tab Player
 #define PLAYER1 "Damage Taken, Damage Dealt, Game Speed, Health, Heal Now, Full Health, Regeneration, "
 #define PLAYER2 "Walk Speed, Player Size, Invisible Body, Safe Room 302, No Clip, "
-#define HUD1 "HUD Size, HUD Opacity, Bar Opacity, HUD Look, HUD Style, Health Colour, Outline Colour, Ring Colour, Charge Ring, Regen Effect, "
+#define HUD1 "HUD Size, HUD Opacity, Bar Opacity, HUD Look, HUD Style, Health Colour, Outline Colour, Ring Colour, Charge Ring, Charge Effect, Regen Effect, "
 #define HUD2 "Health Gauge, Item Icons, Belt Colours, Weapon Cursor, Item Cursor, Examine Icon, Hide HUD, [Enemies' bars] Health Bars, Bar Place, "
 #define NEW_HUD HUD1 "307 308 309 Companion Meter, " HUD2 "[Eileen's HUD] 301 302 303 304 305 306 310 [Colours] 1101 1102 1103 1104 "
 #define TAIL "[In Scenes] 801 802 [Room 302] 901 902 903 904 905 906 907 908 909 "

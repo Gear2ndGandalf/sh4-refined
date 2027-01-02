@@ -193,6 +193,8 @@ def main():
                     if ph and ph[0] == 'PKV_ENUM':
                         pw = set(AK.norm(w) for w in ph[2].split('|') if w)
                         rw = set(AK.norm(on_alias(r, v['ini'] or v['label'])) for v in vals)
+                        if r['kind'] == 'bar':   # v4.7.0 BARS: '40 %' stands for 40% in the file
+                            rw = set(w.replace(' %', '%') for w in rw if w != '...')
                         if rw - pw:   # v3.75 D: a row may show fewer words than the preset accepts, never one the preset does not
                             dis('value-list-differs-from-preset-words', p, r, 'row words %s are not preset words %s' % (sorted(rw - pw), sorted(pw)), where)
             # the dll's word table
@@ -200,6 +202,8 @@ def main():
                 # v3.97.0 JOIN: the values of Playable Eileen's rows come from her table at run time: they stand in tools\words_eileen.txt
                 if what == 'value' and p['id'] in HERS_PAGES and r['name'] in HERS and t in HERS:
                     continue
+                if what == 'value' and r['kind'] == 'bar' and re.match(r'\d+(\.\d)? (m|%)$', t or ''):
+                    continue   # v4.7.0 BARS: the number of a bar is made at run time ("%s m", "%s %%")
                 if t and t not in words and t != '...' and r['kind'] != 'exit':
                     dis('text-not-in-ol_words.h', p, r, '%s %r is not a string of ol_words.h' % (what, t[:70]))
 

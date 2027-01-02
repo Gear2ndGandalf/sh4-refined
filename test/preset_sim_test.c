@@ -461,6 +461,10 @@ static void TestTable(void)
                   Chk("Textures", "Folder", "x") == PK_SKIP_DENIED && Chk("Sound", "DeviceName", "x") == PK_SKIP_DENIED, "denied keys through the table");
         CHECK(Chk("Gameplay", "MoveSpeed", "x1.5") == PK_OK && Chk("Camera", "Distance", "1.5") == PK_SKIP_VALUE, "real keys: MoveSpeed, Distance");
         CHECK(Chk("ScreenEffects", "LanternPass", "1") == PK_OK && Chk("ScreenEffects", "LanternPass", "0") == PK_OK && Chk("ScreenEffects", "LanternPass", "On") == PK_SKIP_VALUE && Chk("ScreenEffects", "Lantern", "Long") == PK_OK, "[ScreenEffects] LanternPass as Lantern (v3.112.0 LSH)");
+        CHECK(Chk("ScreenEffects", "Lantern", "On") == PK_OK && Chk("ScreenEffects", "Lantern", "Short") == PK_OK && Chk("ScreenEffects", "Lantern", "torch") == PK_SKIP_VALUE &&
+              Chk("ScreenEffects", "LanternRange", "2") == PK_OK && Chk("ScreenEffects", "LanternRange", "7.5") == PK_OK && Chk("ScreenEffects", "LanternRange", "12") == PK_OK && Chk("ScreenEffects", "LanternRange", "12.5") == PK_SKIP_VALUE &&
+              Chk("ScreenEffects", "LanternBright", "25") == PK_OK && Chk("ScreenEffects", "LanternBright", "200") == PK_OK && Chk("ScreenEffects", "LanternBright", "205") == PK_SKIP_VALUE, "v4.7.0 BARS: the Lantern's three keys");
+        CHECK(Chk("ScreenEffects", "DarkLevel", "45%") == PK_OK && Chk("ScreenEffects", "DarkLevel", "0%") == PK_OK && Chk("ScreenEffects", "DarkLevel", "100%") == PK_OK && Chk("ScreenEffects", "DarkLevel", "Pitch Black") == PK_OK && Chk("ScreenEffects", "DarkLevel", "Medium") == PK_OK && Chk("ScreenEffects", "DarkLevel", "105%") == PK_SKIP_VALUE, "v4.7.0 BARS: Darkness in percent and the old words");
         CHECK(Find("Interface", "TitleMenu") < 0 && Find("ScreenEffects", "LanternPass") >= 0, "Title Menu is not in the table, Lantern Shadows is (v3.112.0)");
         // v3.75 B1-02: a pack (or preset) cannot switch Save Banks or the log level
         CHECK(Chk("SaveBanks", "Enabled", "On") == PK_SKIP_DENIED && Chk("Log", "Level", "4") == PK_SKIP_DENIED &&

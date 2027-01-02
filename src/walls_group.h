@@ -7,6 +7,8 @@
 //     from one side only: when it stands before her none of it can be a far wall of the place she is in. A round wall is cut where it has turned by a good part;
 //   * what stands round the room or round her (a curtain, a fence, a cage) is cut into its sides, like a round wall;
 //   * a floor or a ceiling: level triangles that hang together;
+//   * v4.7.0 FOOT: a place to step on (level, and the game's own collision has a floor there: a storey's floor, a stair's treads, the floor of a train driver's cabin; no
+//     table, no locker, no ceiling) is marked (.foot): seen from above it stays (walls_show.h). Is it only a part of a thing or a wall, it is a group of its own with that one as its .base;
 //   * posters, lamps, doors and trim on a wall have that wall as their parent: they go with it (it does not go with them).
 // Made once a room, in slices (GrpStep). Triangles are named by their place in the room's lists (SeeTri.id); the answer: the group of each.
 #ifndef WALLS_GROUP_H
@@ -30,7 +32,7 @@ enum { GRP_MOST = 16000 };          // groups in a room (the rest: group 0, whic
 #define GRP_POST 90.0f              // so thin: a post, a clamp: belongs to what it touches
 #define GRP_LONG 2000.0f            // so long at most: a thing with what stands in it and touches it (a car)
 #define GRP_TURN 0.82f              // cos 35: a wall bends so much at most
-typedef struct { float lo[3], hi[3], mid[3], n[3], d, d0, d1, u0, u1, area, level; int kind, parent, tris, next; float in[4]; } Group;  // n, d: its plane; d0 .. d1: along n; u0 .. u1: along the level line in it; level: area that faces up or down
+typedef struct { float lo[3], hi[3], mid[3], n[3], d, d0, d1, u0, u1, area, level; int kind, parent, tris, next, base, foot; float in[4]; } Group;  // n, d: its plane; d0 .. d1: along n; u0 .. u1: along the level line in it; level: area that faces up or down; base, foot: v4.7.0 FOOT
 typedef struct {
     const SeeTri *tri; int nt;      // in the order of their ids
     const SeeMesh *mesh;            // the same in their tree: set before the phase GRP_TOUCH
@@ -41,6 +43,7 @@ typedef struct {
     int *vert, *hash, *pair, *uf, *own; int hashN, pairN, maxPair;
     float *acc, *ext; unsigned char *cls;
     int phase, i, turn, changed;
+    int (*ray)(void *ctx, const float *seg, float *plane); void *ctx;  // v4.7.0 FOOT: the game's collision (0x561CD0; camera_sim.h CamRayFn), set behind GrpBegin; NULL: no place to step on is known
 } GrpJob;
 
 static size_t GrpHashN(int nt) { size_t h = 8192; while (h < (size_t)nt * 3) h *= 2; return h; }
@@ -418,6 +421,75 @@ static void GrpRingGive(GrpJob *j, const GrpRing *r, const SeeTri *t)
         for (q = 0; q < 3; ++q) for (GrpCorner(t, q, p), k = 0; k < 3; ++k) g->lo[k] = p[k] < g->lo[k] ? p[k] : g->lo[k], g->hi[k] = p[k] > g->hi[k] ? p[k] : g->hi[k];
     }
 }
+// v4.7.0 FOOT: the places to step on
+#define GRP_FOOT_NEAR 25.0f     // so close to it lies the game's floor
+#define GRP_FOOT_FLAT 0.7f      // ... and so level it is (the slope that she walks on a stair)
+#define GRP_FOOT_SHARE 0.3f     // so much of a group: all of it is one (a flight of steps with its risers) ...
+#define GRP_FOOT_AREA 9000.0f   // ... less: so much of it, within one storey, is a group of its own
+#define GRP_FOOT_STOREY 150.0f
+#define GRP_FOOT_UNDER 130.0f   // the same thing so close over it: the underside of a flat box that lies there
+enum { GRP_RAYS = 1500 };       // lines asked in one step
+typedef struct { int g, to, y; float area; } GrpPlate;  // (they lie where the hash was)
+static int GrpFootAt(const GrpJob *j, const float *p)
+{
+    const float s[8] = { p[0], p[1] - 30.0f, p[2], 1.0f, p[0], p[1] + 30.0f, p[2], 1.0f };
+    float q[4] = { 0 };
+    return j->ray(j->ctx, s, q) && fabsf(q[1]) >= GRP_FOOT_FLAT && fabsf(q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3]) < GRP_FOOT_NEAR * fabsf(q[1]);
+}
+static float GrpFoot(const GrpJob *j, const SeeTri *t, float *area, int *rays)  // how much of this triangle is a place to step on: 0 .. 1
+{
+    static const float kAt[4][3] = { { 0.334f, 0.333f, 0.333f }, { 0.8f, 0.1f, 0.1f }, { 0.1f, 0.8f, 0.1f }, { 0.1f, 0.1f, 0.8f } };
+    float n[3], c[3][3], p[3], l;
+    int i, k, hit = 0;
+    SeeNormal(t, n), l = sqrtf(SeeDot(n, n)), *area = 0.5f * l;
+    if (!(l > 1e-6f) || fabsf(n[1]) < 0.9f * l) return 0.0f;
+    for (k = 0; k < 3; ++k) GrpCorner(t, k, c[k]);
+    for (i = 0; i < 4; ++i) {
+        for (k = 0; k < 3; ++k) p[k] = kAt[i][0] * c[0][k] + kAt[i][1] * c[1][k] + kAt[i][2] * c[2][k];
+        ++*rays;
+        if (GrpFootAt(j, p)) {
+            static const float kUp[3] = { 0.0f, -1.0f, 0.0f };
+            float at;
+            const int o = SeeRay(j->mesh, p, kUp, 3.0f, GRP_FOOT_UNDER, 0, &at);
+            hit += o < 0 || j->of[j->mesh->tri[o].id] != j->of[t->id];
+        }
+    }
+    return 0.25f * (float)hit;
+}
+static GrpPlate *GrpPlateOf(GrpJob *j, const SeeTri *t, int make)  // this triangle's place; NULL: none of its own
+{
+    GrpPlate *const q = (GrpPlate *)j->hash;
+    const int n = (int)((size_t)j->hashN * 4 / sizeof *q), g = j->of[t->id];
+    float m[3];
+    int h, y;
+    if (!g || !j->cls[t->id] || j->g[g].base || j->g[g].foot) return NULL;
+    GrpMid(t, m), y = (int)floorf(m[1] / GRP_FOOT_STOREY);
+    for (h = (int)(GrpMix((unsigned)g * 73856093u ^ (unsigned)y * 19349663u) % (unsigned)n); q[h].g; h = h + 1 < n ? h + 1 : 0) if (q[h].g == g && q[h].y == y) return &q[h];
+    if (!make || j->turn >= n - n / 4) return NULL;
+    q[h].g = g, q[h].y = y, ++j->turn;
+    return &q[h];
+}
+static void GrpPlateGroup(GrpJob *j, GrpPlate *q)
+{
+    Group *g;
+    int k;
+    if (!q->g || q->area < GRP_FOOT_AREA || j->ng >= j->maxG) return;
+    g = &j->g[q->to = j->ng++], memset(g, 0, sizeof *g);
+    g->kind = GRP_FLOOR, g->foot = 1, g->base = q->g, g->parent = j->g[q->g].parent ? j->g[q->g].parent : q->g;  // (.parent: what it is drawn beside)
+    g->n[1] = 1.0f, g->area = g->level = q->area;
+    for (k = 0; k < 3; ++k) g->lo[k] = 1e30f, g->hi[k] = -1e30f;
+}
+static void GrpPlateGive(GrpJob *j, const SeeTri *t)
+{
+    const GrpPlate *const q = GrpPlateOf(j, t, 0);
+    Group *g;
+    float p[3];
+    int k, c;
+    if (!q || !q->to) return;
+    g = &j->g[q->to], --j->g[q->g].tris, ++g->tris, j->of[t->id] = (unsigned short)q->to;
+    for (c = 0; c < 3; ++c) for (GrpCorner(t, c, p), k = 0; k < 3; ++k) g->lo[k] = p[k] < g->lo[k] ? p[k] : g->lo[k], g->hi[k] = p[k] > g->hi[k] ? p[k] : g->hi[k];
+    g->d = g->d0 = g->d1 = 0.5f * (g->lo[1] + g->hi[1]);
+}
 // A slice of the work. 0 = done: g[1 .. ng - 1] and of[] hold
 static int GrpStep(GrpJob *j)
 {
@@ -634,7 +706,7 @@ static int GrpStep(GrpJob *j)
             memset(&r[n], 0, sizeof *r), r[n].g = i, j->own[i] = ++n;
         }
         j->turn = n, j->i = 0, j->phase = n ? 24 : 27;
-        return n > 0;
+        return 1;
     }
     case 24:
         for (k = 0, end = from; end < j->nt && k < 4 * SLICE; ++end) {
@@ -649,6 +721,35 @@ static int GrpStep(GrpJob *j)
         GRP_NEXT(j->turn)
     case 26:
         GRP_LOOP(j->nt) { const SeeTri *const t = &j->mesh->tri[i]; const int g = j->of[t->id]; if (g < j->nt && j->own[g] && ((GrpRing *)j->hash)[j->own[g] - 1].g) GrpRingGive(j, (GrpRing *)j->hash + j->own[g] - 1, t); }
+        GRP_NEXT(j->nt)
+    case 27:  // v4.7.0 FOOT: what can she step on? (cls: this triangle; acc: a group's area, and so much of it)
+        if (!j->ray) return 0;
+        if (!from) memset(j->acc, 0, 16 * (size_t)j->nt), memset(j->cls, 0, (size_t)j->nt);
+        for (k = 0, end = from; end < j->nt && k < GRP_RAYS && end < from + 4 * SLICE; ++end) {
+            const SeeTri *const t = &j->mesh->tri[end];
+            float *const a = j->acc + 4 * j->of[t->id], ar, s = GrpFoot(j, t, &ar, &k);
+            a[0] += ar, a[1] += ar * s, j->cls[t->id] = s > 0.0f;
+        }
+        GRP_NEXT(j->nt)
+    case 28:
+        if (!from) from = j->i = 1, memset(j->hash, 0, 4 * (size_t)j->hashN), j->turn = 0;
+        GRP_LOOP(j->ng) if (i < j->nt && j->g[i].kind != GRP_NONE && j->acc[4 * i + 1] >= GRP_FOOT_AREA && j->acc[4 * i + 1] >= GRP_FOOT_SHARE * j->acc[4 * i]) j->g[i].foot = 1;
+        GRP_NEXT(j->ng)
+    case 29:
+        GRP_LOOP(j->nt) {
+            const SeeTri *const t = &j->mesh->tri[i];
+            GrpPlate *const q = GrpPlateOf(j, t, 1);
+            float n[3];
+            if (q) SeeNormal(t, n), q->area += 0.5f * sqrtf(SeeDot(n, n));
+        }
+        GRP_NEXT(j->nt)
+    case 30: {
+        const int n = (int)((size_t)j->hashN * 4 / sizeof(GrpPlate));
+        GRP_LOOP(n) GrpPlateGroup(j, (GrpPlate *)j->hash + i);
+        GRP_NEXT(n)
+    }
+    case 31:
+        GRP_LOOP(j->nt) GrpPlateGive(j, &j->mesh->tri[i]);
         GRP_NEXT(j->nt)
     }
 #undef GRP_LOOP

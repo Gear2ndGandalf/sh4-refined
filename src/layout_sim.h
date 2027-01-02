@@ -50,7 +50,7 @@ enum {
     LP_FREE26,
     LP_HUD,          // 27 Interface > HUD (slot 0; Interface is slot 2)  // v3.86 U6: was LP_FREE27 (unused)
     LP_HUDCOL,       // 28 HUD > Colours (slot 1; HUD is slot 0)          // v3.86 U6: was LP_FREE28 (unused)
-    LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_FREE29, LP_FREE30, LP_HDPICS /* 31, v4.7.0 HDBAR: Wide Screen > HD Pictures (slot 1; Wide Screen is slot 2) */, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,  // 25 .. 37 (but 27, 28) unused (were Item Types, Enemy Types, Supply Weights and their group pages)
     // v3.69 (the Options Layout session's v369 layout, LP_MAX 38 -> 40): the two new folder pages
     LP_WIDESCREEN,   // 38 Display > Wide Screen (slot 2; Display is slot 0): Cut-scene View, Movies, Menu Sides, Back
@@ -253,6 +253,8 @@ enum {
     OLS_TITLEMENU,  // v3.112.0 TITLE: Interface > Title Menu ([Interface] TitleMenu; title.inc TtmFillRow; no origin page: OlSrcNew); at the end
     OLS_LANPASS,  // v3.112.0 LSH: Effects > Environment > Lantern Shadows ([ScreenEffects] LanternPass; fxrows.inc FxrFillRow; no origin page: OlSrcNew); at the end
     OLS_HERREGEN,  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen ([Gameplay] EileenRegen; regen.inc RhRowIn; no origin page: OlSrcNew); at the end
+    OLS_LANRANGE, OLS_LANBRIGHT,  // v4.7.0 BARS: Effects > Environment > Lantern Range / Lantern Brightness (fxrows.inc FxrFillRow; no origin page: OlSrcNew); at the end
+    OLS_HDBAR, OLS_HUDSFX,  // v4.7.0 HDBAR: HD Pictures > Health Bar, HUD > Colours > Charge Effect (hudset.inc HUDR_BAR, HUDR_SFX; no origin page: OlSrcNew); at the end
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -427,6 +429,7 @@ static const OlRowDef kOlHudCol[] = {  // v3.86 U6: HUD > Colours (page id 28)
     OLV(OLS_HUDCOLOUR, "hudcolours", "Health"),  // these three are grey with HUD Style Stock; the word is drawn in its colour
     OLV(OLS_HUDLINE, "hudcolours", "Outline"),
     OLV(OLS_HUDRING, "hudcolours", "Ring"),
+    OLV(OLS_HUDSFX, "hudcolours", "Charge Effect"),  // v4.7.0 HDBAR: only with HUD Style Stock
     OLV(OLS_HUDBELT, "hudcolours", "Belt Colours"),
     OLV(OLS_HUDWCUR, "hudcolours", "Weapon Cursor"),  // v3.91 LOOK: these two are grey with Belt Colours Stock
     OLV(OLS_HUDICUR, "hudcolours", "Item Cursor"),
@@ -468,6 +471,7 @@ static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the
     OLF(LP_FOG, OLW_SETUP_FOG_L, OLW_SETUP_FOG_D, "setup", "Fog"),  // v3.84 PAGE: the five fog rows (v3.83 EN) moved to the Fog page (id 24); this folder is first
     OLV(OLS_DARK, "setup", "Darkness"),  // v3.81 L0: the Effects page is full (11 rows): Darkness sits here; v3.83 EN: above the timers
     OLV(OLS_LANTERN, "setup", "Lantern"),  // v3.91 LANT
+    OLV(OLS_LANRANGE, "setup", "Lantern Range"), OLV(OLS_LANBRIGHT, "setup", "Lantern Brightness"),  // v4.7.0 BARS: the page is full now (11 rows)
     OLV(OLS_LANPASS, "setup", "Lantern Shadows"),  // v3.112.0 LSH
     OLV(OLS_SPDUR, "setup", "Vision Duration"), OLV(OLS_SPCOOL, "setup", "Vision Cooldown"),  // v3.62 SK362 (was Powers > Spirit Key > Duration / Cooldown)
     OLV(OLS_CUT, "setup", "Cutscene Filter"), OLV(OLS_PREVIEW, "setup", "Preview"),  // v3.58 PV358 (were Effects rows)
@@ -502,7 +506,11 @@ static const OlRowDef kOlGameplay[] = {
     OLV(OLS_LOGDETAIL, "gameplay", "Log Detail"),  // v3.68 C LD368: the same (StockMoves=0: 10, Blood Colour on Interface)
     OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
+static const OlRowDef kOlHdPics[] = {  // v4.7.0 HDBAR: Display > Wide Screen > HD Pictures (page 31)
+    OLV(OLS_HDBAR, "hdpictures", "Health Bar"),  // hudset.inc HUDR_BAR
+    OL_BACK(OLW_BACK_WIDE_SCREEN), OL_END };
 static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page 38): how a 4:3 picture meets a wide screen
+    OLF(LP_HDPICS, OLW_WIDESCREEN_HD_PICTURES_L, OLW_WIDESCREEN_HD_PICTURES_D, "widescreen", "HD Pictures"),  // v4.7.0 HDBAR: Display itself is full (11 rows)
     OLV(OLS_CUTVIEW, "widescreen", "Cutscenes"),  // v3.61 WS361 (widescreen.inc WsIn)  // v3.70.1 P3: was Cut-scene View
     OLV(OLS_MOVIES, "widescreen", "Movies"),  // v3.69 P1 I3 (movies.inc MvRowIn; no origin page: built by OlSrcNew)
     OLV(OLS_CUTSIDES, "widescreen", "Menus"),  // v3.70.1 P3: was Menu Sides  // v3.62 WS362 / v3.64 OL364 (widescreen.inc WsSidesIn)
@@ -637,7 +645,7 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_HUD, OLW_T_COLOURS, "hudcolours", kOlHudCol },  // v3.86 U6: id 28 (was the unused shell free28)
     { LP_GAMEPLAY, OLW_T_UNUSED, "free29", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free30", kOlUnused },
-    { LP_GAMEPLAY, OLW_T_UNUSED, "free31", kOlUnused },
+    { LP_WIDESCREEN, OLW_T_HD_PICTURES, "hdpictures", kOlHdPics },  // v4.7.0 HDBAR: id 31 (was the unused shell free31)
     { LP_GAMEPLAY, OLW_T_UNUSED, "free32", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free33", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free34", kOlUnused },
@@ -665,13 +673,13 @@ static const OlPageDef kOlPage[LP_MAX] = {
 static int OlDynOpened(int lp) { return lp == LP_PEILEEN; }  // v3.97.0 OPTIONS: the Player page's folder row, slot 34
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
 static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS_MORE || lp == LP_FREE43 /* v3.115.0 X1 */ || lp == LP_FREE44 || lp == LP_FREE23 || lp == LP_FREE48 /* v3.106.0 CHP */ ||
-                                         (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
+                                         (lp >= LP_FREE26 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL && lp != LP_HDPICS); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
 static const int kOlBuildOrder[OL_PAGES] = {
     // v3.80 L0: children before their parents: Item Rarity (23) before Chances (45), Setup (20) before Effects (4); the 15 unused ids anywhere
     LP_FREE48, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_FREE23 /* v3.106.0 CHP */, LP_CHANCES /* v3.78 CH378 / CH378b */,
-    LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_EBODY /* v3.94.0 MENU: before Room 302 */, LP_FREE26, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_EBODY /* v3.94.0 MENU: before Room 302 */, LP_FREE26, LP_FREE29, LP_FREE30, LP_HDPICS, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,
     LP_WIDESCREEN /* v3.69 */, LP_FREE44, LP_FREE43 /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PEILEEN /* v3.97.0 OPTIONS (was LP_PRESETS) */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,

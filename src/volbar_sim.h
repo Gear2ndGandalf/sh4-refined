@@ -29,6 +29,31 @@ static const unsigned char kVbStock[VB_LEN] = { 0x8B, 0x41, 0x14, 0x83, 0xF8, 0x
 // VbInstall only once the 0x525672 stub is in (without it the row keeps its percent text, as BGM / SE keep their labels).
 #define VB_SEGS 10
 static unsigned long g_vbExtraIn;
+// v4.7.0 BARS: any row may be a bar with its own number of steps: Darkness, Lantern Range, Lantern Brightness (fxrows.inc). Set with g_vbExtraIn; 0: free
+#define VB_MORE 3
+static unsigned long g_vbMore[VB_MORE];
+static int VbMore(unsigned long input)  // 1 = one of them, and the stub is in
+{
+    int i;
+    for (i = 0; input && i < VB_MORE; ++i) if (g_vbMore[i] == input) return 1;
+    return 0;
+}
+// the lit segments of place v of 0 .. top: none only at the lowest, all ten only at the highest
+static int VbSegOf(int v, int top)
+{
+    int s;
+    if (v <= 0) return 0;
+    if (v >= top) return VB_SEGS;
+    s = (v * VB_SEGS + top / 2) / top;
+    return s < 1 ? 1 : s > VB_SEGS - 1 ? VB_SEGS - 1 : s;
+}
+static int VbStep(int v, int top, int left)  // one step of a bar of 0 .. top; -1 = no change (at that end already)
+{
+    if (v < 0) v = 0;
+    if (v > top) v = top;
+    if (left) return v > 0 ? v - 1 : -1;
+    return v < top ? v + 1 : -1;
+}
 // percent (0 .. 100, clamped) -> the nearest segment 0 .. VB_SEGS (a half rounds up: 5 % lights one, 95 % all ten)
 static int VbSegOfPct(int pct)
 {
@@ -57,7 +82,33 @@ static int VbSegStep(int seg, int left)
 // look.inc's glyph count ask this too: a bar has no value text)
 static int VbBarRule(unsigned long input, unsigned long label)
 {
-    return input == VB_IN_BGM || input == VB_IN_SE || (g_vbExtraIn && input == g_vbExtraIn) || label == 0x25 || label == 0x26;
+    return input == VB_IN_BGM || input == VB_IN_SE || (g_vbExtraIn && input == g_vbExtraIn) || VbMore(input) || label == 0x25 || label == 0x26;
+}
+// v4.7.0 BARS: a grey row's bar is dim as its label is: 0x52569E `call 0x5238F0` (the bar; esi = its colour, loaded anew for the arrows at 0x5256C9) goes
+// through VbBarDraw. g_vbGrey: the row that is being drawn is grey (0: nobody asks). Every register but esi, the flags and the stack stay
+#define VB_DRAW 0x52569Eu
+#define VB_DRAW_LEN 5
+static const unsigned char kVbDraw[VB_DRAW_LEN] = { 0xE8, 0x4D, 0xE2, 0xFF, 0xFF };
+static int (__cdecl *g_vbGrey)(void);
+static unsigned long g_vbBarFn = 0x5238F0u;
+static unsigned long __cdecl VbBarColour(unsigned long c) { return g_vbGrey && g_vbGrey() ? (c & 0xFF000000u) | (c >> 1 & 0x7F7F7Fu) : c; }
+static __declspec(naked) void VbBarDraw(void)
+{
+    __asm {
+        pushfd
+        push eax
+        push ecx
+        push edx
+        push esi
+        call VbBarColour
+        add esp, 4
+        mov esi, eax
+        pop edx
+        pop ecx
+        pop eax
+        popfd
+        jmp dword ptr [g_vbBarFn]
+    }
 }
 // the 6 bytes written at va: E8 rel32 (to the stub) + one nop
 static void VbPatchBytes(unsigned long va, unsigned long to, unsigned char out[VB_LEN])
@@ -84,6 +135,14 @@ static __declspec(naked) void VbLabelCmp(void)
         cmp g_vbExtraIn, 0       // v3.74 BARS374: the Refined volume row's input (0: none)
         je bylabel
         cmp eax, g_vbExtraIn
+        je bar
+        test eax, eax
+        jz bylabel
+        cmp eax, g_vbMore        // v4.7.0 BARS: and those of the three bars of ours
+        je bar
+        cmp eax, g_vbMore[4]
+        je bar
+        cmp eax, g_vbMore[8]
         je bar
     bylabel:
         mov eax, [ecx + 14h]     // the stolen bytes: the label id

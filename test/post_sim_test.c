@@ -46,14 +46,14 @@ static void TestParse(void)
                 CHECK(PpParse(k, kPpName[k][v]) == v, "each name reads back %d %d", k, v);
             }
         {   // the pause-copy keys are distinct
-            int seen[1024], b, g, l, d, dup = 0;  // v3.86 PV: + Darkness; v3.91 DROW: 5 steps
+            int seen[4096], b, g, l, d, dup = 0;  // v3.86 PV: + Darkness; v3.91 DROW: 5 steps
             memset(seen, 0, sizeof seen);
             for (b = 0; b < PPB_N; ++b)
                 for (g = 0; g < PPG_N; ++g)
                     for (l = 0; l < PPL_N; ++l)
                         for (d = 0; d < DK_N; ++d) {
                             const int key = PpKey(b, g, l, d);
-                            if (key < 0 || key >= 1024 || seen[key]++) dup = 1;
+                            if (key < 0 || key >= 4096 || seen[key]++) dup = 1;
                         }
             CHECK(!dup, "every combination its own pause key");
         }
@@ -1025,15 +1025,17 @@ static void TestDarkness(void)
     CHECK(PsLint(kPsPpDark, 64, &at, &why) == PSL_OK, "darkness: proven forms (%s at %d)", why, at);
     // the words (the ini's, fxrows.inc's order; new values only at the end)
     // v3.91 DROW: the user's five steps (Off, Low, Medium, High, Ultra); the old words are read by dark_sim.h DsFromOldWord
-    CHECK(DK_N == 6 && DkParse("Off") == DK_OFF && DkParse("low") == DK_LOW && DkParse(" HIGH ") == DK_HIGH &&
+    CHECK(DK_N == 21 && DS_N == 21 && DkParse("Off") == DK_OFF && DkParse("low") == DK_LOW && DkParse(" HIGH ") == DK_HIGH &&
           DkParse("Medium") == DK_MEDIUM && DkParse("ultra") == DK_ULTRA && DkParse("3") == DK_HIGH && DkParse("Pitch Black") == DK_PITCH, "darkness: words");  // v3.91 PITCH: the user's last step
     CHECK(DkParse("6") == -1 && DkParse("") == -1 && DkParse("Ultr") == -1 && DkParse(NULL) == -1 && DkParse("Pitch") == -1,
           "darkness: not values");
     // v3.91 DROW: the pass is the Options page's stand-in; it draws on the page only. v3.119.0 DKBACK: weaker than play, never black, each step darker
     for (v = DK_LOW; v < DK_N && v < DS_N; ++v) {
-        const DkLook *const p = &kDkLook[v], *const q = &kDkLook[v - 1];
+        DkLook P, Q, *const p = &P, *const q = &Q;  // v4.7.0 BARS: a step is 5 %: a quarter of the way from one old step to the next
+        DkLookAt(v, 1.0f, &P), DkLookAt(v - 1, 1.0f, &Q);
+        if (v % DK_WAS == 0) CHECK(!memcmp(p, &kDkLook[v / DK_WAS], sizeof P), "darkness: %d %% is as it was", 5 * v);
         CHECK(p->e >= kDsLook[v].b && p->e - p->s >= kDsLook[v].k && p->p == 0.0f, "darkness: the stand-in is not darker than play (%d)", v);
-        CHECK(p->e >= 0.7f - 1e-6f && p->e <= q->e - 0.039f && p->e - p->s <= q->e - q->s - 0.029f && p->e - p->s > p->e, "darkness: the page's picture stays visible and shows every step (%d)", v);
+        CHECK(p->e >= 0.7f - 1e-6f && p->e <= q->e - 0.039f / DK_WAS && p->e - p->s <= q->e - q->s - 0.029f / DK_WAS && p->e - p->s > p->e, "darkness: the page's picture stays visible and shows every step (%d)", v);
         CHECK(DkStandIn(0, v, 0, 0) == v, "darkness: the page shows the row's own step (%d)", v);
     }
     CHECK(!DkPicNoBack(DK_OFF, 0, 0) && !DkPicNoBack(DK_OFF, 1, 0) && !DkPicNoBack(DK_LOW, 0, 0) && !DkPicNoBack(DK_MEDIUM, 0, 0) && DkPicNoBack(DK_LOW, 1, 0) &&
@@ -1045,7 +1047,7 @@ static void TestDarkness(void)
           "darkness: the old pass draws on the Options page only: not in the scene, not over the pause picture drawn again");
     CHECK(DkStandIn(0, DK_HIGH, 1, 0) == DK_OFF && DkStandIn(0, DK_HIGH, 0, 1) == DK_OFF && DkStandIn(0, DK_N, 0, 0) == DK_OFF,
           "darkness: not over a picture that has it already, not while the row is grey");
-    for (v = 0; v < DK_N; ++v) CHECK(DkParse(kDkName[v]) == v, "darkness: each name reads back %d", v);
+    for (v = 0; v <= DK_PITCH / DK_WAS; ++v) CHECK(DkParse(kDkName[v]) == v * DK_WAS, "darkness: each name reads back %d", v);
     CHECK(DkLevel(-1) == DK_OFF && DkLevel(DK_N) == DK_OFF && DkLevel(DK_HIGH) == DK_HIGH, "darkness: level clamp");
     // the vision gate: lifted under the three night visions, and under Thermal Vision (v3.86 PV, the user's choice)
     for (v = 0; v < 14; ++v)

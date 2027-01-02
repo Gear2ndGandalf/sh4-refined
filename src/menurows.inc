@@ -116,9 +116,11 @@ static int MrPicGame(int bright)  // the brightness / contrast the game's own Op
 }
 
 // ---------------------------------------------------------------- what an existing setting is: count, words, ini key
+static int MrFxrBar(int o) { return o >> 8 == MOG_FXR && FxrBar(o & 0xFF); }  // v4.7.0 BARS: a value, not a place
+static int MrSub(int o) { return o >> 8 == MOG_HUD ? HudRowUi(o & 0xFF) : o & 0xFF; }  // v4.7.0 HDBAR: with HUD Style Stock its rows are Stock's own
 static int MrCount(int o)
 {
-    const int g = o >> 8, i = o & 0xFF;
+    const int g = o >> 8, i = MrSub(o);
     switch (g) {
     case MOG_GP: return i == GP_REGEN ? RG_LEVELS : kGpCount[i];
     case MOG_PC: return kPcCount[i];
@@ -171,13 +173,13 @@ static int MrCamSwitch(int i) { return i == CAMK_ENABLE || i == CAMK_INVERTX || 
 // the text in SH4Refined.ini for value v (the owner's table), or NULL = this setting has no key
 static const char *MrIniText(int o, float fv, char *b, size_t n)
 {
-    const int g = o >> 8, i = o & 0xFF, v = MrIdx(fv);
+    const int g = o >> 8, i = MrSub(o), v = MrIdx(fv);
     static const char *const k01[2] = { "0", "1" }, *const kSize[4] = { "0", "100", "125", "150" };
     if (g == MOG_CAM && i != CAMK_SIDE && !MrCamSwitch(i)) {
         CamFmt(b, n, fv);  // the dials
         return b;
     }
-    if (o == MO(MOG_HUD, HUDR_SIZE) || o == MO(MOG_HUD, HUDR_OPAC)) {  // the dials count in percent
+    if (g == MOG_HUD && (HudSetLike(i) == HUDR_SIZE || HudSetLike(i) == HUDR_OPAC)) {  // the dials count in percent
         sprintf_s(b, n, "%d %%", v);
         return b;
     }
@@ -185,6 +187,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
         sprintf_s(b, n, "%d", v);
         return b;
     }
+    if (MrFxrBar(o)) return kFxrWords[i][FxrBarAt(i, fv)];  // v4.7.0 BARS
     if (v < 0 || v >= MrCount(o)) return NULL;
     switch (g) {
     case MOG_GP: return i == GP_REGEN ? kRgLevelName[v] : kGpName[i][v];
@@ -252,7 +255,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
 }
 static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting's key in SH4Refined.ini
 {
-    const int g = o >> 8, i = o & 0xFF;
+    const int g = o >> 8, i = MrSub(o);
     *sect = "Gameplay";
     *key = NULL;
     switch (g) {
@@ -264,7 +267,7 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     case MOG_SUB: *sect = "Subtitles"; *key = kSubIniKey[i]; return 1;
     case MOG_CAM: *sect = "Camera"; *key = kCamKey[i]; return 1;
     case MOG_HB: *key = kHbIniKey[i]; return 1;
-    case MOG_HUD: *sect = HUDSET_SECTION; *key = kHudSetKey[i]; return 1;
+    case MOG_HUD: *sect = HudSetSect(i); *key = kHudSetKey[i]; return 1;
     }
     switch (o) {
     case MO_NC: *key = "NoClip"; return 1;
@@ -331,7 +334,7 @@ static const char *MrWord(int o, int v)  // the word on the row: what the Option
                              *const kSpeed[2] = { OLW_CONTROLS_DEFAULT_SPEED_V_WALK, OLW_CONTROLS_DEFAULT_SPEED_V_RUN },
                              *const kSize[4] = { "Auto", "100 %", "125 %", "150 %" };
     static char side[32];
-    const int g = o >> 8, i = o & 0xFF;
+    const int g = o >> 8, i = MrSub(o);
     const char *w;
     if (v < 0 || v >= MrCount(o)) return "";
     if (g == MOG_HUD) return HudRowShown(i, HudSetTurn(i, v));  // v3.90 HUD: (the two dials show their number)
@@ -370,9 +373,10 @@ static float MrFromIni(int o, const char *s)  // the row's value for an ini text
     char b[32];
     const char *w;
     int v;
-    const int g = o >> 8, i = o & 0xFF;
+    const int g = o >> 8, i = MrSub(o);
     if (g == MOG_CAM && i != CAMK_SIDE && !MrCamSwitch(i)) return (float)atof(s);
-    if (o == MO_BAROP || o == MO_VOICE || o == MO_MSENS || o == MO_WIDTH || o == MO(MOG_HUD, HUDR_SIZE) || o == MO(MOG_HUD, HUDR_OPAC)) return (float)atoi(s);
+    if (MrFxrBar(o)) return (v = FxrParse(i, s)) < 0 ? -1e9f : FxrBarShown(i, v);  // v4.7.0 BARS
+    if (o == MO_BAROP || o == MO_VOICE || o == MO_MSENS || o == MO_WIDTH || (g == MOG_HUD && (HudSetLike(i) == HUDR_SIZE || HudSetLike(i) == HUDR_OPAC))) return (float)atoi(s);
     for (v = 0; v < MrCount(o); ++v)
         if ((w = MrIniText(o, (float)v, b, sizeof b)) != NULL && !_stricmp(w, s)) return (float)v;
     return -1e9f;
@@ -397,24 +401,26 @@ static float MrDefault(int o)  // the normal value: the one Refined writes into 
 // Size and Opacity are dials in percent; Opacity's own list runs downwards, so it goes through U6's HudSetTurn: right raises both
 static float MrHudShown(int r, int v)
 {
-    return (float)(r == HUDR_SIZE ? 50 + 25 * HudSetTurn(r, v) : r == HUDR_OPAC ? 10 + 10 * HudSetTurn(r, v) : HudSetTurn(r, v));  // v3.90 HUD: Charge Ring too
+    const int k = HudSetLike(r);  // v4.7.0 HDBAR
+    return (float)(k == HUDR_SIZE ? 50 + 25 * HudSetTurn(r, v) : k == HUDR_OPAC ? 10 + 10 * HudSetTurn(r, v) : HudSetTurn(r, v));  // v3.90 HUD: Charge Ring too
 }
 static int MrHudValue(int r, int shown)
 {
-    return r == HUDR_SIZE ? HudSetTurn(r, HudSetClamp(r, (shown - 50 + 12) / 25)) : r == HUDR_OPAC ? HudSetTurn(r, HudSetClamp(r, (shown - 10 + 5) / 10)) : HudSetTurn(r, HudSetClamp(r, shown));
+    const int k = HudSetLike(r);
+    return k == HUDR_SIZE ? HudSetTurn(r, HudSetClamp(r, (shown - 50 + 12) / 25)) : k == HUDR_OPAC ? HudSetTurn(r, HudSetClamp(r, (shown - 10 + 5) / 10)) : HudSetTurn(r, HudSetClamp(r, shown));
 }
 
 // ---------------------------------------------------------------- the trio for the existing settings
 static float MrGet(int o)
 {
-    const int g = o >> 8, i = o & 0xFF, w = MrWaitIdx(o);
+    const int g = o >> 8, i = MrSub(o), w = MrWaitIdx(o);
     int v;
     if (w >= 0 && g_mrWait[w]) return (float)(g_mrWait[w] - 1);  // v3.88 M
     switch (g) {
     case MOG_GP: return (float)(i == GP_REGEN && RgRowModeNow() != RGR_LEGACY ? g_rgLevel : i == GP_REGEN && g_gp[i] >= RG_LEVELS ? 0 : g_gp[i]);
     case MOG_PC: return (float)(i == PC_AMMO ? g_pcAmmo : i == PC_PACT ? g_pcPact : i == PC_GRAB ? g_pcGrab : i == PC_QC ? g_pcQc : g_pcSteal);
     case MOG_FOG: return (float)(FogRowGet(i) - (i == 2 && FogCustomNow()));  // v3.89 FB: Custom's colours have no "By Type" (MfPageBuild)
-    case MOG_FXR: return (float)FxrGet(i);
+    case MOG_FXR: return FxrBar(i) ? FxrBarShown(i, FxrGet(i)) : (float)FxrGet(i);  // v4.7.0 BARS
     case MOG_PP: return (float)g_pp[i];
     case MOG_SUB: return (float)(i == SUB_EDGE ? OfSubEdge((int)g_sub[i]) : (int)g_sub[i]);  // v3.91 ROWS
     case MOG_HB: return (float)(i == HB_K_CURSE ? OfCurse((int)g_hb[i]) : (int)g_hb[i]);  // v3.91 ORDER
@@ -515,7 +521,7 @@ static void MrVolume(int o, int percent)
 }
 static void MrApply(int o, float fv, int save)  // the owner's setter; with save 0 g_iniFallback is up
 {
-    const int g = o >> 8, i = o & 0xFF, v = MrIdx(fv);
+    const int g = o >> 8, i = MrSub(o), v = MrIdx(fv);
     static const char from[] = "floating menu";
     char b[32];
     const char *t;
@@ -531,7 +537,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
         return;
     case MOG_PC: GpLock(); PcSetLocked(i, v); GpUnlock(); return;
     case MOG_FOG: FogSetRow(i, v + (i == 2 && FogCustomNow()), save); return;
-    case MOG_FXR: FxrSet(i, v, save); return;
+    case MOG_FXR: FxrSet(i, FxrBar(i) ? FxrBarAt(i, fv) : v, save); return;  // v4.7.0 BARS
     case MOG_PP: PpSet(i, v, save); return;
     case MOG_SUB: SubSet(i, i == SUB_EDGE ? OfSubEdge(v) : v); return;  // v3.91 ROWS
     case MOG_HB: GpLock(); HbSetLocked(i, i == HB_K_CURSE ? OfCurse(v) : v); GpUnlock(); return;  // v3.91 ORDER
@@ -669,6 +675,7 @@ static void MrSet(int o, float v, int save)
     if (!(v > -1e6f && v < 1e6f)) return;  // (NaN too)
     if (o == MO_AMOUNT) v = v < 1 ? 1.0f : v > 99 ? 99.0f : v;
     else if (o == MO_VOICE || o == MO_MUSIC || o == MO_SFX || o == MO_WIDTH) v = v < 0 ? 0 : v > 100 ? 100.0f : v;  // v3.91 ROWS
+    else if (MrFxrBar(o)) v = FxrBarShown(o & 0xFF, FxrBarAt(o & 0xFF, v));  // v4.7.0 BARS: a step of the bar
     else if (o == MO_BAROP) v = v < 10 ? 10.0f : v > 100 ? 100.0f : v;
     else if (o == MO_MSENS) v = v < CM_SENS_MIN ? (float)CM_SENS_MIN : v > CM_SENS_MAX ? (float)CM_SENS_MAX : v;
     else if (o >> 8 != MOG_CAM && o >> 8 != MOG_HUD && o != MO_BRIGHT && o != MO_CONTRAST &&
@@ -711,7 +718,7 @@ static void MfRowsTick(void)  // v3.88 M: the menu has closed and the world runs
 }
 static const char *MrWhy(int o)  // NULL = usable, else the reason the Options row gives, shortened
 {
-    const int g = o >> 8, i = o & 0xFF;
+    const int g = o >> 8, i = MrSub(o);
     int ok = 1;
     switch (g) {
     case MOG_GP:
@@ -1011,8 +1018,10 @@ static MfRow g_mrDef[] = {
     MOC("Filter", OLW_EFFECTS_FILTER_D, MFP_PICTURE, MF_NOW, MO_FILTER),
     MOC("Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, MFP_PICTURE, MF_NOW, MO_FSTR),
     MOS("Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, MFP_PICTURE, MF_NOW, MO_CUTFX),  // v3.102.0 SC302: the row of Effects > Environment
-    MOC("Darkness", OLW_SETUP_DARKNESS_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_DARK)),
-    MOC("Lantern", OLW_SETUP_LANTERN_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LANT)),  // v3.91 LANT
+    MOR("Darkness", OLW_SETUP_DARKNESS_D, MFP_PICTURE, MF_BAR, MF_NOW, 0, 100, DS_PCT, 20, "%", MO(MOG_FXR, FXR_DARK)),  // v4.7.0 BARS: three bars
+    MOS("Lantern", OLW_SETUP_LANTERN_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LANT)),  // v3.91 LANT
+    MOR("Lantern Range", OLW_SETUP_LANTERN_RANGE_D, MFP_PICTURE, MF_BAR, MF_NOW, 2, 12, 0.5f, 2, "m", MO(MOG_FXR, FXR_LRANGE)),
+    MOR("Lantern Brightness", OLW_SETUP_LANTERN_BRIGHTNESS_D, MFP_PICTURE, MF_BAR, MF_NOW, 25, 200, 5, 25, "%", MO(MOG_FXR, FXR_LBRIGHT)),
     MOC("Bloom", OLW_EFFECTS_BLOOM_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_BLOOM)),
     MOC("Colour Grade", OLW_EFFECTS_COLOUR_GRADE_D, MFP_PICTURE, MF_NOW, MO(MOG_PP, PPE_GRADE)),
     MOC("Depth of Field", OLW_DOF_IN_PLAY_D, MFP_PICTURE, MF_NOW, MO_DOF),
@@ -1028,6 +1037,8 @@ static MfRow g_mrDef[] = {
     MOC("Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, MFP_PICTURE, MF_NOW, MO_NCOLOUR),  // v3.91 ROWS
     MOC("Lens Effect", OLW_GRAIN_LENS_EFFECT_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LENS)),  // v3.93 LENS
     MOC("Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LENSSTR)),  // v3.93 LENS
+    MRH("HD Pictures", MFP_PICTURE),  // v4.7.0 HDBAR
+    MOC("Health Bar", OLW_HDPICTURES_HEALTH_BAR_D, MFP_PICTURE, MF_NOW, HUDO(HUDR_BAR)),
     // Fog (v3.91 TABS)
     MOC("Fog", OLW_FOG_FOG_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 0)),
     MOC("Fog Density", OLW_FOG_DENSITY_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 1)),
@@ -1047,6 +1058,7 @@ static MfRow g_mrDef[] = {
     MOC("Outline Colour", "The colour of the HUD's outline.", MFP_HUD, MF_NOW, HUDO(HUDR_LINE)),
     MOC("Ring Colour", "The colour of the charge ring.", MFP_HUD, MF_NOW, HUDO(HUDR_RING)),
     MOC("Charge Ring", "When the ring for charged swings shows.", MFP_HUD, MF_NOW, HUDO(HUDR_CHARGE)),
+    MOC("Charge Effect", OLW_HUDCOLOURS_CHARGE_EFFECT_D, MFP_HUD, MF_NOW, HUDO(HUDR_SFX)),  // v4.7.0 HDBAR
     MOC("Regen Effect", "A soft pulse while your health comes back.", MFP_HUD, MF_NOW, HUDO(HUDR_REGEN)),
     MOC("Curse Meter", OLW_HUD_CURSE_METER_D, MFP_HUD, MF_NOW, MO(MOG_HB, HB_K_CURSE)),
     MOC("Health Gauge", "Auto Hide shows it when needed. Kept with your next save.", MFP_HUD, MF_ONCLOSE, MO_GAUGE),  // v3.91 ROWS
@@ -1411,6 +1423,7 @@ static void MrTabsNotice(void)
     MfSay("New tabs: Combat, Random, Fog, Sound.");
     MrTabsSeen();
 }
+static int MrColourRow(int arg) { return arg >> 8 == MOG_HUD && (arg & 0xFF) >= HUDR_COLOUR && (arg & 0xFF) <= HUDR_RING; }  // v4.7.0 HDBAR: their lists hold Original too (Stock); MfPageBuild
 static void MfRowsInit(void)
 {
     static const char *pool[512];  // v3.91 TABS: room for the rows this version adds
@@ -1425,14 +1438,14 @@ static void MfRowsInit(void)
         ++g_mrCount[r->page];
         if (r->get != MrGet) continue;
         if (r->kind == MF_CHOICE) {
-            n = r->arg == MO_FPS ? FPS_N : MrCount(r->arg) + (r->arg == CAMO(CAMK_SIDE) ? 1 : 0);  // (room for 120 / 180 and for Custom)
+            n = MrColourRow(r->arg) ? 7 : r->arg == MO_FPS ? FPS_N : MrCount(r->arg) + (r->arg == CAMO(CAMK_SIDE) ? 1 : 0);  // (room for 120 / 180 and for Custom)
             if (used + n > (int)(sizeof pool / sizeof pool[0])) {
                 Log("floating menu: no room for the words of %s: the row shows none", r->label);  // (the test keeps this from happening)
                 continue;
             }
             r->names = pool + used;
             for (v = 0; v < n; ++v)
-                pool[used++] = r->arg == MO_FPS ? kFpsName[v] : r->arg == CAMO(CAMK_SIDE) && v == kCamOptN[CAMR_SIDE] ? "Custom" : MrWord(r->arg, v);
+                pool[used++] = MrColourRow(r->arg) ? HudRowWord(HUDR_SCOL, v) : r->arg == MO_FPS ? kFpsName[v] : r->arg == CAMO(CAMK_SIDE) && v == kCamOptN[CAMR_SIDE] ? "Custom" : MrWord(r->arg, v);
             r->count = MrCount(r->arg);
             r->hi = (float)(r->count - 1);
         }
@@ -1492,6 +1505,13 @@ static void MfPageBuild(int page)
             if (!s_all) s_all = r->names;
             r->names = s_all + cu, r->count = MrCount(r->arg) - cu, r->hi = (float)(r->count - 1), r->def = MrDefault(r->arg) - (float)cu;
         }
+        if (r->get == MrGet && MrColourRow(r->arg) && r->names) {  // v4.7.0 HDBAR: with a HUD Style: without Original, the list's first
+            static const char *const *s_all[HUDR_N];
+            const int k = r->arg & 0xFF, off = HudRowUi(k) == k;
+            if (!s_all[k]) s_all[k] = r->names;
+            r->names = s_all[k] + off, r->count = 7 - off, r->hi = (float)(r->count - 1);
+        }
+        if (r->get == MrGet && r->arg >> 8 == MOG_HUD) r->def = MrHudShown(MrSub(r->arg), kHudSetNew[MrSub(r->arg)]);
         if (r->get == MrGet && (r->arg == HUDO(HUDR_WCUR) || r->arg == HUDO(HUDR_ICUR))) r->count = HudRowOffers(r->arg & 0xFF), r->hi = (float)(r->count - 1);  // v3.91 LOOK
         if (r->get == MrGet && (r->arg == MO_BRIGHT || r->arg == MO_CONTRAST)) r->def = (float)MrPicGame(r->arg == MO_BRIGHT);
         if (r->get == McGet && r->arg == MC_MAG_PISTOL)  // the game's own magazine: 12 on Easy, 10 on Normal, 8 on Hard (the revolver: always 6)

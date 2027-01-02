@@ -62,7 +62,7 @@ DENY_KEYS = {('log', 'level'), ('textures', 'folder'), ('window', 'monitor'), ('
 # had none), so the rows that own them (Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns) do not whitelist them
 SKIP_KEYS = {('randomizer', 'graphdrops'), ('randomizer', 'graphrarity'), ('randomizer', 'graphitems'), ('randomizer', 'graphenemies')}
 # v3.86 U6: [HUD] is read again when the ini changes (hudset.inc HudSetIniReread), so a preset's HUD shows at once
-LIVE_SECTIONS = {'hud', 'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights', 'droptable', 'droprarity'}
+LIVE_SECTIONS = {'hud', 'hdpictures', 'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights', 'droptable', 'droprarity'}
 LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken', 'obscurevictims'}  # v3.83 FIX1 A1-1: obscure.inc reads it once
 LIVE_KEYS = {('input', 'omnimove'), ('input', 'mapshortcut')}
 PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a value
@@ -70,10 +70,14 @@ PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a 
 # (v3.79 renamed Ammo Saver Normal -> Off and Grab Escape Stock -> Normal; v3.80 Toggle Vision reads the old On / 1 as Spirit Vision)
 KEEP_WORDS = {('gameplay', 'ammosaver'): ['Normal'], ('gameplay', 'grabbreaker'): ['Stock'], ('gameplay', 'spiritkey'): ['On', '1'],
               ('screeneffects', 'noisetype'): ['Rain'],  # v3.93 LENS: Rain is a Lens Effect now; fogpreset_sim.h PsLensOld translates it
+              ('screeneffects', 'lantern'): ['Short', 'Long'],  # v4.7.0 BARS: fogpreset_sim.h PsLanOld translates them
               ('screeneffects', 'lensstrength'): ['Normal'],  # v3.93.1 NAMES: it is Medium now; PsLensOld translates it
               ('gameplay', 'cursemeter'): ['Companion', 'On']}  # v3.86 U6: Curse Meter is Off / Always / With Curse; both old names read as Always
 # v3.89 FB: keys no row stores any more, with the words they had: a preset, a pack or an undo record of an older version still brings them
 # (preset_sim.h PsFogOld turns the fog's two into today's keys, so neither is ever written); + the hidden FogCeiling those two can ask for
+# v4.7.0 BARS: a bar whose ini holds words and percents (dark_sim.h kDsName); the percents that have a word may be written by hand
+FIXED_RULES = {('screeneffects', 'darklevel'): ('PKV_ENUM', '|Off|Low|Medium|High|Ultra|Pitch Black|' + ''.join('%d%%|' % p for p in range(0, 101, 5)), 0.0, 0.0),
+               ('screeneffects', 'lanternrange'): ('PKV_DEC', None, 2.0, 12.0)}  # (steps of 0.5)
 LEGACY_KEYS = [('ScreenEffects', 'Fog', '|Off|Low|Medium|High|Ultra|Thick|'), ('ScreenEffects', 'FogDensity', '|Low|Medium|High|Very High|Closest|'),
                ('ScreenEffects', 'FogCeiling', '|0|25|50|75|'),
                ('ScreenEffects', 'Darkness', '|Off|Low|High|Pitch Black|'),  # v3.91 DROW: fogpreset_sim.h PsDarkOld
@@ -252,7 +256,8 @@ def build():
                 if sl in WEIGHT_SECTIONS:
                     rec = ('PKV_WEIGHT', None, 0.0, 0.0)
                 else:
-                    rec = ini_rule(sect, key, row_rule(r, parens, where), helps, where)
+                    rec = FIXED_RULES[(sl, kl)] if (sl, kl) in FIXED_RULES else \
+                        ini_rule(sect, key, row_rule(r, parens, where), helps, where)
                     if rec[0] == 'PKV_ENUM' and not rec[1]:
                         raise GenError('%s: [%s] %s is an ENUM with no word' % (where, sect, key))
                     for kw in KEEP_WORDS.get((sl, kl), []):  # v3.80 L0: an older word stays readable

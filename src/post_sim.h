@@ -63,7 +63,7 @@ static int PpOnceTake(int *armed)
 // what a pause copy was made with (the frozen copy is drawn again when this changes during the pause)
 // v3.52 FX352: bloom 3 bits (5 levels; was 2)
 // v3.86 PV: + Darkness; v3.91 DROW: 3 bits (5 steps). post.inc passes Off: the darkness is in the rooms and a pause picture is not redrawn for it
-static int PpKey(int bloom, int grade, int lens, int dark) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6 | (dark & 7) << 7; }
+static int PpKey(int bloom, int grade, int lens, int dark) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6 | (dark & 31) << 7; }
 
 // ---------------------------------------------------------------- which filters each effect runs under (Filter ids)
 // None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette, Red Remains,
@@ -910,10 +910,11 @@ static float VgAdaptStep(float A, const float mean[3], float dt, int fresh)
 // weaker than play. These were dark_sim.h's own factors (0.60, 0.32, 0.14, 0.03, 0): the shipped picture is a dim hallway (mean 26 of 255), so already
 // Medium was all but black (seen live), and the effects of the page could not be judged. Measured live (2026-12-31): what is drawn after this pass takes about
 // 14 of 255 off, so 0.54 and less was black too. Every step still differs from its neighbours.
-enum { DK_OFF, DK_LOW, DK_MEDIUM, DK_HIGH, DK_ULTRA, DK_PITCH, DK_N };  // dark_sim.h DS_*
-static const char *const kDkName[DK_N] = { "Off", "Low", "Medium", "High", "Ultra", "Pitch Black" };
+#define DK_WAS 4  // v4.7.0 BARS: dark_sim.h DS_WAS: steps of 5 %, the six of before at every fourth
+enum { DK_OFF = 0, DK_LOW = 1 * DK_WAS, DK_MEDIUM = 2 * DK_WAS, DK_HIGH = 3 * DK_WAS, DK_ULTRA = 4 * DK_WAS, DK_PITCH = 5 * DK_WAS, DK_N };  // dark_sim.h DS_*
+static const char *const kDkName[DK_PITCH / DK_WAS + 1] = { "Off", "Low", "Medium", "High", "Ultra", "Pitch Black" };
 typedef struct { float e, s, th, g, p; } DkLook;
-static const DkLook kDkLook[DK_N] = {
+static const DkLook kDkLook[DK_PITCH / DK_WAS + 1] = {  // (between two of them: DkLookAt)
     { 1.00f,  0.00f, 1.00f, 1.0f, 0.0f },  // Off (never drawn)
     { 0.92f, -0.05f, 0.25f, 2.0f, 0.0f },  // Low: room x 0.92, lamp x 0.97
     { 0.85f, -0.08f, 0.25f, 2.0f, 0.0f },  // Medium: 0.85, 0.93
@@ -945,8 +946,8 @@ static int DkParse(const char *s)  // the ini word (case and spaces ignored) or 
     for (; *s && n + 1 < sizeof t; ++s)
         if (*s != ' ' && *s != '\t') t[n++] = (char)(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s);
     t[n] = 0;
-    if (n == 1 && t[0] >= '0' && t[0] < '0' + DK_N) return t[0] - '0';
-    for (v = 0; v < DK_N; ++v) {
+    if (n == 1 && t[0] >= '0' && t[0] <= '5') return (t[0] - '0') * DK_WAS;
+    for (v = 0; v <= DK_PITCH / DK_WAS; ++v) {
         const char *w = kDkName[v];
         size_t i = 0, j = 0;
         for (; w[j]; ++j) {
@@ -955,7 +956,7 @@ static int DkParse(const char *s)  // the ini word (case and spaces ignored) or 
             if (t[i] != c) break;
             ++i;
         }
-        if (!w[j] && i == n) return v;
+        if (!w[j] && i == n) return v * DK_WAS;
     }
     return -1;
 }
@@ -987,7 +988,14 @@ static float DkStep(float a, int target, float dt)
 // the look at strength a (0: the plain frame)
 static void DkLookAt(int level, float a, DkLook *o)
 {
-    const DkLook *L = &kDkLook[DkLevel(level)];
+    const int v = DkLevel(level), j = v % DK_WAS;
+    DkLook mid = kDkLook[v / DK_WAS];
+    const DkLook *const L = &mid;
+    if (j) {  // v4.7.0 BARS: evenly between its two neighbours (Off and Low: the curve of Low)
+        const DkLook *const z = &kDkLook[v / DK_WAS + 1];
+        const float t = (float)j / DK_WAS;
+        mid.e += (z->e - mid.e) * t, mid.s += (z->s - mid.s) * t, mid.p += (z->p - mid.p) * t, mid.th = z->th, mid.g = z->g;
+    }
     if (!(a > 0.0f)) a = 0.0f;
     if (a > 1.0f) a = 1.0f;
     o->e = 1.0f - a * (1.0f - L->e), o->s = a * L->s, o->th = L->th, o->g = L->g, o->p = a * L->p;
