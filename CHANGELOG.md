@@ -20,19 +20,19 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **Paint that stays where you paint it.** SH4 Texture Studio 1.27.0 is in the package. Most textures of the game are used at many places, so a stain on one wall used to show on other walls too. Now it shows only where you put it: on walls, floors, ceilings and loose things, with every tool, as large as you like. The switch **Paint** in the brush panel says "stays here" or "repeats"; it starts on "stays here", and in Room 302 on "repeats". **Put in game** brings such paint in as a mod of its own, called "Texture Studio", which is listed with your other mods. Glass and other see-through parts still repeat. Paint from older versions stays as it is.
 - **Your paint is safer.** In older versions of Texture Studio, painting or pressing Undo while a room was still loading could wipe older paint. Now it waits that moment and says so.
 
-## v4.5.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.5.0 (tested in game)
 
 - **Paint on the building in the Forest.** The big building in two rooms of the Forest World, and its ruin on the second visit, could not show the spots you painted on them with SH4 Texture Studio. Now they do. The paint is there under Thermal Vision, Spirit Vision, Night Vision, Night Mono and in fog, like the wall it lies on.
 - **Curse ring after a switch to Eileen.** With Hide Gauge on, the ring stayed hidden after a live switch from Henry to Eileen until her curse reached the next stage. Now it shows itself for a few seconds right after the switch.
 - **"Blood Colour" in your language.** With a menu language on, this one name on the Gameplay page stayed in the game's own language. Now it is translated like the others.
 - **SH4 Content Manager 0.16.2.** With several mods and nothing chosen yet, it shows all of them as on, as the game loads them. Before, the first click could switch the others off.
 
-## v4.4.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.4.0 (tested in game)
 
 - **Painted spots on loose things.** What you paint with SH4 Texture Studio on a fridge, a cupboard, a lamp or another thing that stands in a room by itself now shows in the game. Until now only paint on the room's own walls and floors did.
 - The paint is as bright as the thing it lies on, moves with it, and is gone while the thing is not there. Thermal Vision, Spirit Vision, Night Vision, Night Mono and See Through Walls treat it as a part of the thing.
 
-## v4.3.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.3.0 (tested in game)
 
 - **The menus in seven languages.** SH4 Refined's own menus now come in Dutch, French, German, Italian, Portuguese, Russian and Spanish. The installer puts them in. The menus stay English until you choose a language under **Interface > Menu Words**; it acts at once.
 - **They are first drafts,** written and checked by AI programs and not yet read by native speakers. Corrections are welcome.
@@ -42,7 +42,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **SH4 Content Manager 0.16.1** is in the package: it can write Russian and Bulgarian translations, and it knows mods with painted spots.
 - **Installer:** the last page says where to find the languages. In text mode, `-NoLanguages` leaves them out.
 
-## v4.2.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.2.0 (tested in game)
 
 - **Cyrillic letters in the menus.** A translation of SH4 Refined's own words can now be in Russian or Bulgarian. Choose the translation under **Interface > Menu Words**, as before; it acts at once.
 - **In every menu font:** Stock, EB Garamond, Cormorant Garamond and Crimson Text. Options, the pause menu and SH4 Refined's notices show them.
@@ -50,7 +50,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **Limits:** letters that only Ukrainian, Belarusian, Serbian or Macedonian have are missing; a text with one of them stays English. With a Cyrillic translation the editor inside the game and the notice line of the open floating menu stay English. The game's own texts keep the game's own languages.
 - **For translators:** the guide in `SH4Refined\data\custom_example`, section 8, says which letters show.
 
-## v4.1.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.1.0 (tested in game)
 
 - **Painted spots.** A content pack can now hold single painted spots: a bloodstain, a poster or a mark on one place of a wall or floor, instead of on every place that uses the same picture. SH4 Texture Studio puts them into the game from its version 1.27.0 on (the 1.26.0 in this package cannot do it yet). Switch the pack on in **Your Content** or in SH4 Content Manager and enter the room again.
 - **They look like a part of the wall:** lit like it, under Darkness, fog and mist, seen right through Thermal Vision, Spirit Vision, Night Vision and Night Mono, and gone with the wall under See Through Walls.
@@ -61,7 +61,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **For makers of packs:** the guide in `SH4Refined\data\custom_example` explains painted spots, and its chapter about place lists is up to date again. `spots` is a folder of its own now, so no pack can have that name.
 - Mended: the frames-per-second readout no longer keeps clear of a health sign of Eileen's that is not there any more.
 
-## v4.0.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.0.0 (tested in game)
 
 - **Playable Eileen is part of SH4 Refined.** One download, one installer. A new installation puts both in, and you start as Henry: to play as Eileen, change `Henry` to `Eileen` in the title menu, or in Options > Gameplay > Player. Take the tick away in the installer to go without her.
 - **You have both already?** The update takes her along and keeps your settings, and you go on with whom you play now.
@@ -76,7 +76,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - Mended: with the Glitch effect of the subtitles, the letters and their black outline came apart for a moment when Subtitle Size was not the normal one. They stay together at every size now.
 - There is one zip from now on; the small zip without tools (`-core`) is gone.
 
-## v3.123.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.123.0 (tested in game)
 
 - **The installer has a window.** Double-click `Install SH4 Refined.cmd` as before: it finds the game, shows the parts (SH4 Refined, Playable Eileen, Direct3D 11 and 12, the tools) and installs what you tick. Started again it updates, repairs, adds or removes parts, or takes everything out. Your saves and settings are not touched.
 - **The text installer is still there:** type anything after the name, for example `Install SH4 Refined.cmd -Text`. It also comes by itself when Windows cannot show the window.
@@ -84,7 +84,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **Low Mist** thins out softly where a room ends over the dark, instead of ending in steps (a few rooms of the Water Prison, Apartment and Hospital Worlds and of the apartments later on; one view in the Apartment World still shows a step).
 - **New tools in the package:** SH4 Content Manager 0.10.0 saves your whole setup as one small file you can share (it names the mods, it does not hold them). SH4 Texture Studio 1.20.0 has a tidier window and an up-to-date picture guide; its AI coach is gone (a key saved for it is deleted at the next start).
 
-## v3.122.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.122.0 (tested in game)
 
 - **The ghosts of your own packs no longer wait for the story.** Cynthia, Jasper and Richard now stand where you put them from the start of the game, in every world. The Randomizer keeps its own setting for this ("Any Time").
 - **Andrew is there too**, the tenth ghost of the editor in the game (New enemy). Like the others he never dies: only a **Sword of Obedience** holds him. Pinning him does not give the reward of the game's own Andrew and does not move the story on.
@@ -94,7 +94,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **A half removed Playable Eileen is noticed.** If only her `dsound.dll` was taken away, the game crashes later in the story. The game now says so once when you start to play ("Part of Playable Eileen is missing. Reinstall her."), and the installer says it too, with the way to put it right.
 - **SH4 Content Manager 0.9.4** comes with this version (was 0.9.3): it knows all ten ghosts, Andrew too.
 
-## v3.121.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.121.0 (tested in game)
 
 - **Three more ghosts for your own packs.** The editor in the game (New enemy) now also offers the ghosts of **Cynthia, Jasper and Richard**. Like the six of v3.120.0 they never die: only a **Sword of Obedience** holds them, on both visits and after saving and loading, until you pull it out.
 - **They follow the story of your save game.** Each one comes only after the game itself has come to that ghost. Until then the editor's panel says why nobody is there. The Randomizer's setting "Any Time" changes nothing here.
@@ -102,7 +102,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **One of each in a room.** If the Randomizer has put the same ghost there already, or it followed you in, yours waits for the next time.
 - **A pack with one of the three needs v3.121.0.** An older version leaves out all the new things of such a pack.
 
-## v3.120.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.120.0 (tested in game)
 
 - **Six ghosts for your own packs.** The editor in the game (New enemy) now also offers the ghosts of six victims: Victim 01, 04, 10, 12, 13 and 14. As in the game, a ghost never dies: beaten down it gets up again, and only a **Sword of Obedience** holds it. It then lies there every time you come back, on both visits and after saving and loading, until you pull the Sword out.
 - **When they wait for the story:** the ghosts in the Water Prison come once the game's own have appeared there, and Victim 04 comes once you have met that ghost. Until then the editor's panel says why one is not there. Victim 13 is not offered in one room of the Subway World (2:3), because the game does not always let that ghost in there.
@@ -111,7 +111,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **Shadows can be darker than in the game.** Effects > Shadows > Darkness has two new steps, **125 %** and **150 %**, for Henry and Eileen alike. While Playable Eileen v1.61.0 or older is installed the row still ends at 100 %, because that mod already makes the shadows darker by itself. Nothing changes there, and your setting stays as it is.
 - **The submachine gun casts a shadow** when Eileen carries it. In the original game it has none. With Playable Eileen installed, that mod already does this.
 
-## v3.119.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.119.0 (tested in game)
 - **Night Mode works now, and at once.** Before, it only looked at the volume the game had set and changed almost nothing (4 of 996 sounds in one evening). It now knows how loud each sound really is: with High, shots are about 13 dB quieter and footsteps about 3 dB louder (measured in the running game); Low does about half of that. A change is heard immediately, also in the Options, and Off gives back exactly the game's own volumes. If you use High already, expect shots to be clearly quieter than before.
 - **Voice Volume, Stereo Width, Sound Mode and Headphones** also take hold at once, on sounds that are already playing.
 - **Room Reverb** was working, but only for sounds that started after you switched it, and never in menus, for music, voices or films: there you could not hear it. Now sounds that are playing get it too, and changing the row plays one sample sound with the echo. It is the game's own echo and stays quiet: after a shot in the Subway World it starts about 25 dB below the shot and fades within a second (measured in the running game). In Room 302 it can hardly be heard.
@@ -127,12 +127,12 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **Mute Henry and Henry Line Volume are gone** from the menus, now that Eileen has her own voice. If Mute Henry was On, it is set to Off.
 - **SH4 Content Manager 0.9.3** comes with this version (was 0.9.1).
 
-## v3.118.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.118.0 (tested in game)
 - **Paint this.** In the editor in the game, point at a wall, a floor or a thing and press P, or take the line "Paint what is in the middle" at the end of its panel. SH4 Texture Studio then goes to the same room, looks at the same place and has the picture that is there ready for painting. With a controller you use the line in the panel; it takes the middle of the picture.
 - **It needs the next version of SH4 Texture Studio.** The one in this package (1.19.5) cannot do it yet. Until a newer one is there, the line is grey and says so, and the key P does nothing but tell you.
 - Nothing is painted or changed in the game by this: SH4 Refined only writes down where you are looking (`game_view.ini`, beside the other files that the two programs share). With `[Textures] Poke=0`, or without SH4 Texture Studio, the line is not there at all.
 
-## v3.117.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.117.0 (tested in game)
 - **Several mods at once.** Until now one pack was on at a time. Now a whole list of them can be on together, and the first one wins: `[Content] Packs=My Edit 1|Blue Memos|HD Fonts` in `SH4Refined\SH4Refined.ini`. Where two mods change the same enemy, pickup, door or picture, the upper one counts; everything else of the lower one still works. Of settings, and of new enemies and pickups, only the first mod that has some counts. The new SH4 Content Manager makes this list for you with switches; you can also write it by hand.
 - **The row Packs** (Options > Gameplay > Custom Content) shows such a list as "My Mods (3)". One step takes a single pack instead, one step back brings the list again.
 - **The editor in the game** works beside other mods. It goes on with your own mod wherever it stands in the list, "Play it" shows exactly what you will get, and what you save goes to the top of the list while the other mods stay on. "Save under another name" takes the place of the mod you started from.
@@ -140,11 +140,11 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **For makers of packs:** a pack made in the editor now says in its `pack.ini` which version of SH4 Refined it needs, which one made it, and when.
 - **Getting ready for Playable Eileen v1.60.0:** Eileen's slow healing moves into SH4 Refined, as one row, Eileen's Regen, On or Off (floating menu, tab Player, and her page in the Options). It keeps the speed and the wait that you have set in her file. With her versions up to v1.59.0 nothing changes: her own three rows stay, and ours is not there. The repair of a quick flick of a stick, which both mods have, will then be left to SH4 Refined too.
 
-## v3.116.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.116.0 (tested in game)
 - **A quick flick of a stick works at once.** Throw a stick from one side straight to the other and the stock game holds both sides for a moment: it reads the stick as centred until you let go of it. That is repaired for both sticks, every room, Henry and Eileen. You notice it with Analog Movement off; with it on, walking never had this fault. Playable Eileen has had the same repair for a long time and keeps it for now; without her mod it was missing.
 - **The editor in the game:** the name and the note beside a thing near the lower edge of the picture no longer lie under the message there, and with a Wall Man chosen the line at the bottom only names the keys that do something for him (he has no height and no turn of his own).
 
-## v3.115.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.115.0 (tested in game)
 - **Four more kinds of enemies in the editor:** Wall Man, Wheelchair, Thief Gum Head and Tremer (editor in the game: N, New enemy, then the row Kind). There are eleven kinds now.
 - **The Wall Man hangs on a wall.** Move him and he goes to the nearest flat, free wall and looks into the room; where there is none close by he turns red, and let go he is back at his old place.
 - **The Wheelchair rolls only where the game has a way for it:** room 5:17 (Building World) and room 7:32 (Hospital World). The Tremer cannot be in room 2:3, the Wall Man not in room 8:10. The row Kind leaves out what a room does not take.
@@ -154,7 +154,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **The page Custom Content > Cheats is gone,** as v3.114.0 announced. The editor in the game does its work (floating menu, Travel, Editor). A `cheats.ini` in a pack or in `custom\cheats` is not read any more and does no harm; the log names it once.
 - Repaired: with `[Menu] Enabled=0` a kept Invisible Body (Keep Cheats) still worked. No cheat is loaded then any more.
 
-## v3.114.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.114.0 (tested in game)
 - **Turn things with a ring (editor in the game).** What you chose has a ring around it, with an arrow that shows where it looks. Drag the ring and the thing turns; hold Ctrl for steps of 15 degrees; Esc or the right mouse button puts it back. R and T still turn it.
 - **Your packs get the name you type.** The first "Save as a pack" asks for a name, "My Edit 1" and so on is there already; Enter keeps it. "Save under another name" makes a second pack. If you have a pack of that name, you can add your changes to it. With a controller the proposed name is taken; another one needs a keyboard.
 - **The editor opens in Room 302.** You can fly through the flat and look at everything in it. Nearly all of it belongs to the story and stays; only nine pickups can be changed: the help after failed tries, and the pistol bullets of One Weapon Mode.
@@ -166,7 +166,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - F5 (Play it) works while the editor's panel is open too.
 - Not seen yet: the ring and the name window with a real controller, a changed pickup of Room 302 in One Weapon Mode, and the ring from close to the floor.
 
-## v3.113.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.113.0 (tested in game)
 - **New enemies and pickups in the editor.** Floating menu (F8), Travel, Editor, then N (controller: Y, the two top lines): "New enemy" and "New pickup" put something into the room that was never there. It hangs on your mouse or stick until you put it down; an arrow on the floor shows where it looks. Seven enemies (Sniffer Dog, Tough Sniffer Dog, Hummer, Gum Head, Twin Victim, Whitestool, Bottom) and nine pickups (bullets, Silver Bullets, Holy Candle, Sword of Obedience, Saint Medallion, Nutrition Drink, Ampoule, Portable Medical Kit). F5 plays it at once, "Save as a pack" keeps it.
 - Up to 8 new enemies and 8 new pickups in a room, 256 in a pack. What you kill or take is remembered in your save game; what you left alive stands there again, healthy. "Enemies Return" brings the killed ones back. They leave Supply Drops like other enemies of their kind. Another pack starts anew.
 - Some rooms take no new enemies because their story needs them as they are, and Room 302 takes nothing new. The line in the list is grey then and says why.
@@ -175,7 +175,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **Settings that belong together stand together in the floating menu.** Ghost Teleport is on Combat, under Powers (it was on Player). With Playable Eileen installed, both curse rings stand side by side on HUD: Curse Meter, Meter Place and Meter Size are the ring of the Eileen you play, Companion Meter is the ring of the one at your side. Eileen's own regeneration stands below Regeneration on Player. Drop Rate stands once, on Random.
 - Not seen yet: the new things with a real controller, and in the ending's ranking of a whole play-through.
 
-## v3.112.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.112.0 (tested in game)
 - **Title Menu** (new row, Options > Interface): what SH4 Refined adds to the title screen. "Full" as before: the word under the logo and the line that chooses who you play. "No Word" leaves the word away. "Stock" is the title menu as the game made it. It changes at once, also when you open the Options from the title.
 - **No hand in the peephole any more.** With First Person Hands on, the hand stayed in the picture while you looked through the peephole of Room 302's front door or through the hole in the wall. It is hidden now for as long as you look, for Henry and for Eileen.
 - **Lantern Shadows** (new row, Options > Effects > Environment, below Lantern; Off at first): walls, furniture and figures really stop the lantern's light. With Off it can shine through thin walls, as up to now. It needs Darkness and the Lantern, and takes some more work from the graphics card. Until now it was a hidden line of the settings file.
@@ -183,7 +183,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - **One installer for both mods.** `Install SH4 Refined.cmd` now looks up the newest version of [Playable Eileen](https://github.com/Gear2ndGandalf/sh4-playable-eileen), the separate mod that lets you play as Eileen Galvin, and asks whether to download and install it too. Enter leaves it out. The download is checked before it is used; without a connection SH4 Refined installs as always.
 - v3.101.1 to v3.107.0 are now marked as tested in the game.
 
-## v3.111.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.111.0 (tested in game)
 - **An editor inside the game.** Floating menu (F8), page Travel, the first row "Editor". The game stands still while you fly through the room and change what is in it: move and turn enemies and things, take enemies out, choose what a pickup holds, change the health, speed and damage of a kind of enemy, lock or open doors. Mouse and keyboard or a controller; the line at the bottom names the keys.
 - **Play it** (F5) loads the room again with your changes, so that you can try them at once. **Save as a pack** makes a content pack of them ("My Edit 1", 2, ...) and puts it in use; copy its folder to share it. A pack made by somebody else is never written over.
 - B makes the picture in the editor brighter (twice, four, eight times), H flies back to where you began, Ctrl+Z and Ctrl+Y undo and do again.
@@ -191,12 +191,12 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - Not seen yet: changed speed and damage in a real fight (the game's own numbers were read back and are right), and the editor with a real controller. The Cheats page of Custom Content stays until the editor can do what it does.
 - `[Menu] Editor=0` in `SH4Refined.ini` takes the row away. See "The editor in the game" in the README.
 
-## v3.110.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.110.0 (tested in game)
 - **Packs can do more than move things.** The place list of a content pack may now also: take an enemy out of a room (not one that the story may wait for), change what an ordinary pickup holds, change the health, speed and damage of a kind of enemy, and lock a door for good or open one that was locked. This is the ground for the editor that will come into the game itself.
 - A file with anything else in it is still refused as a whole, and the log says which line and why. With the pack off, everything is as before. A pack can lock a door that you need: Travel in the floating menu gets you out. See "Place lists" in the README.
 - The Randomizer works beside such packs: what a pack took out or chose is left alone. Supply Drops looks at the changed health and damage.
 
-## v3.109.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.109.0 (tested in game)
 
 **Low Mist**
 - In the Forest World it follows the ground: it climbs the hills instead of ending in a level line, and no longer hangs in the air above trees and rocks.
@@ -217,7 +217,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 - Options: on every page the blue rows, which open another page, now stand at the top.
 - Title menu: with Playable Eileen installed, the row shows only the name, Henry or Eileen. Left and Right change it, as before.
 
-## v3.108.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v3.108.0 (tested in game)
 
 **Henry at Eileen's side, in the menus**
 - With Playable Eileen v1.55.0 or later: a new row Companion under Play As, in Options > Gameplay > Player and on the page Eileen of the floating menu. It says who walks with you while you play Eileen: Eileen or Henry. The change comes with the next door.
