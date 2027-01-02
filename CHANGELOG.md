@@ -4,8 +4,9 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v4.6.0 (new, not yet tested in game; the last tested version is v3.107.0)
+## v4.6.0 (tested in game 2027-01-01)
 
+- **Known fault.** With See Through Walls on Wide, a floor can turn black when you look down on it from the stairs, and the floor of a small cabin can vanish. Set to Off it does not happen; the next version mends it.
 - **Paint that stays where you paint it.** SH4 Texture Studio 1.27.0 is in the package. Most textures of the game are used at many places, so a stain on one wall used to show on other walls too. Now it shows only where you put it: on walls, floors, ceilings and loose things, with every tool, as large as you like. The switch **Paint** in the brush panel says "stays here" or "repeats"; it starts on "stays here", and in Room 302 on "repeats". **Put in game** brings such paint in as a mod of its own, called "Texture Studio", which is listed with your other mods. Glass and other see-through parts still repeat. Paint from older versions stays as it is.
 - **Your paint is safer.** In older versions of Texture Studio, painting or pressing Undo while a room was still loading could wipe older paint. Now it waits that moment and says so.
 
