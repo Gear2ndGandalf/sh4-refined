@@ -240,6 +240,7 @@ static float HudSampleFrom(int ask) { return ask == HUDA_HEALTH ? 0.0f : ask == 
 // the gap between the label and the value column (screenfx.inc FX_PANEL_LABEL_X1 / _VALUE_X0), canvas units; Size 50 .. 200 % shows
 // as 50 .. 100 units: smaller and larger, not the true size (200 % would cover the rows)
 #define HUD_SAMPLE_X 275.0f
+#define HUD_SAMPLE_Y_HDPICS 325.0f  // v4.8.0 HDPIC: the HD Pictures page has five rows and Back (113 .. 274) and the row's line at 374: between them
 #define HUD_SAMPLE_Y 215.0f
 static float HudSampleSide(float size) { return 50.0f + 50.0f * ((size < 0.5f ? 0.5f : size > 2.0f ? 2.0f : size) - 0.5f) / 1.5f; }
 #endif

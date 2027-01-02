@@ -896,6 +896,10 @@ static int WartGridLine(DWORD site, char *note, size_t n)
     else sprintf_s(note, n, " (no key: %s)", g_wartGridWhy);
     return 1;
 }
+static int HdpWide(const WartOrig *o, WartInfo *m, void **tex, int *see);  // v4.8.0 HDPIC: hdpics.inc: an HD picture with its sides
+static void HdpFlushArm(int on), HdpSpriteArm(int on);                     // and the filter round its draw
+static float g_wartMaxV;  // the lowest row of the sheet this draw shows: an HD picture holds only its rows (a 1x art the whole sheet)
+static WartArt g_wartHd;  // the HD picture in use: its size in the art's own texels (texW, texH: u and v are parts of the whole, whatever the level)
 static void WartGridNote(TpKey key, const char *why)
 {
     g_wartGridFrame = g_wartFrame;
@@ -917,6 +921,12 @@ static WartArt *WartFind(const BYTE *hdr, const BYTE *rec, int sel, const void *
         WartScan();
         WartCuSync(1);  // v3.68 B CU368: the keys only custom files have
     }
+    if (WartOrigOf(hdr, rec, sel, bound, o, b, sizeof b) && HdpWide(o, &g_wartHd.m, tex, &g_wartHd.seeThrough) && g_wartMaxV <= (float)g_wartHd.m.rows + 1.0f) {  // v4.8.0 HDPIC: known by its key; no file of the player's for it
+        g_wartHd.texW = (unsigned)g_wartHd.m.artW, g_wartHd.texH = (unsigned)g_wartHd.m.rows, g_wartHd.scale = 1, g_wartHd.tex = *tex;
+        g_wartHd.seeThrough = g_wartHd.seeThrough && WartSeeThroughKey(g_wartHd.m.key);
+        return &g_wartHd;
+    }
+    *tex = NULL;
     if (g_wartPackWhy && !g_wartCuN) why = g_wartPackWhy;  // v3.68 B CU368: custom art works without the stock pack
     else if (!WartOrigOf(hdr, rec, sel, bound, o, b, sizeof b)) why = b;  // v3.63.1 WF363: the failed check named
     else {
@@ -996,6 +1006,7 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
     {   // v3.63.1 WF363: the texture the game bound (keepTexture): picks the part of a record of several (only compared)
         if (FAILED(((WartGetTex_t)VT(dev, WARTV_GETTEX))(dev, 0, &bound))) bound = NULL;
         else if (bound) ((Release_t)VT(bound, VT_RELEASE))(bound);  // the game's record keeps its own reference
+        g_wartMaxV = e.v1;  // v4.8.0 HDPIC
         a = WartFind((const BYTE *)fa->tex, NULL, -1, bound, site, &o, &tex);
     }
     if (a == NULL) {
@@ -1048,11 +1059,13 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
         if (FAILED(((WartGetTex_t)VT(dev, WARTV_GETTEX))(dev, 0, &old))) old = NULL;  // the original the game bound (AddRef'd)
         ((WartSetTex_t)VT(dev, WARTV_SETTEX))(dev, 0, tex);
         if (!g_ifaceSet) Apply2D(&g_iface);
+        if (a == &g_wartHd) HdpFlushArm(1);  // v4.8.0 HDPIC
         g_flushTramp(fa->a0, fa->a1, fa->a2, fa->a3, fa->a4, fa->a5, fa->a6, fa->tex, fa->a8, fa->a9, fa->tex2, fa->a11,
                      fa->a12, fa->mode);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_mwDead = 2;
     }
+    if (a == &g_wartHd) HdpFlushArm(0);  // v4.8.0 HDPIC
     ((WartSetTex_t)VT(dev, WARTV_SETTEX))(dev, 0, old);  // as after the stock flush: the original bound
     if (old) ((Release_t)VT(old, VT_RELEASE))(old);
     *(DWORD *)(0x12F6DC8 + used * 12) = count0;  // the slot as the game queued it (the first n vertices are the flush's
@@ -1099,6 +1112,7 @@ static int WartSpritePrep(void *obj, int type, DWORD site, WartSprPrep *p)
         WartLineNone(site, *(const BYTE *const *)(o + 0x18), 0, "the sprite has no bank record (+0x20 is NULL)");
         return 0;
     }
+    g_wartMaxV = (float)max(*(const int *)(o + 0x44), *(const int *)(o + 0x4C));  // v4.8.0 HDPIC
     if ((p->a = WartFind(*(const BYTE *const *)(o + 0x18), *(const BYTE *const *)(o + 0x20), *(const int *)(o + 0x24), NULL, site,
                          &p->ori, &p->tex)) == NULL)  // v3.63.1 WF363: the sprite's record and part (+0x20 / +0x24)
         return 0;
@@ -1130,9 +1144,10 @@ static int WartSpriteDraw(void *obj, int type, DWORD site, const WartSprPrep *p,
 {
     BYTE *o = (BYTE *)obj, save[0x74];
     void *dev = DEV, *stockTex;
-    WORD hdrW;
+    WORD hdrW, hdrH;  // v4.8.0 HDPIC: + the height (a 1x art has the original's)
     memcpy(save, o, sizeof save);
     hdrW = *(const WORD *)p->ori.hdr;  // (WartOrigOf read it: a live header)
+    hdrH = ((const WORD *)p->ori.hdr)[2];
     stockTex = *(void **)(p->ori.d3d + 0x1C);  // v3.63.1 WF363: ori.d3d is the record's part 0x42ACD0 binds for this sprite
     __try {
         *(float *)(o + 0x30) = p->nx0;
@@ -1145,6 +1160,7 @@ static int WartSpriteDraw(void *obj, int type, DWORD site, const WartSprPrep *p,
         *(int *)(o + 0x6C) = *(int *)(o + 0x70) = 0;
         *(WORD *)(BYTE *)p->ori.hdr = (WORD)(p->a->texW / WART_SC(p->a));  // 0x42AE20: u is divided by the header's width
                                                                          // v3.68 B CU368: a 2x texture: texW / 2 (v: the header's height, unchanged)
+        if (p->a == &g_wartHd) ((WORD *)(BYTE *)p->ori.hdr)[2] = (WORD)p->a->texH, HdpSpriteArm(1);  // v4.8.0 HDPIC
         *(void **)(p->ori.d3d + 0x1C) = p->tex;  // v3.63.1 WF363: 0x42ACD0 (was: 0x42AAC0) binds it for this sprite
         *r = g_spr40Tramp(o, type);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1152,6 +1168,8 @@ static int WartSpriteDraw(void *obj, int type, DWORD site, const WartSprPrep *p,
     }
     *(void **)(p->ori.d3d + 0x1C) = stockTex;
     *(WORD *)(BYTE *)p->ori.hdr = hdrW;
+    ((WORD *)(BYTE *)p->ori.hdr)[2] = hdrH;
+    if (p->a == &g_wartHd) HdpSpriteArm(0);  // v4.8.0 HDPIC
     memcpy(o, save, sizeof save);
     if (dev) ((WartSetTex_t)VT(dev, WARTV_SETTEX))(dev, 0, stockTex);  // as after the stock draw: the original bound
     if (g_mwDead == 2) {

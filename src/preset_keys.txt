@@ -120,6 +120,10 @@
 [Gameplay] SupplyDrops
 [Gameplay] Unbreakable
 [HDPictures] HealthBar
+[HDPictures] Icons
+[HDPictures] Maps
+[HDPictures] Memos
+[HDPictures] Menus
 [HUD] BeltColours
 [HUD] ChargeRing
 [HUD] Colour

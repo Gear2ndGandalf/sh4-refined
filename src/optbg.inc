@@ -12,6 +12,7 @@
 // in a quarter of a second (the page itself fades in from black meanwhile). Held while the Options are open, released a second after the last page
 // and before a device reset. No file, a bad one, a device that cannot take it: the game's own picture as before, one log line.
 // A picture of the user's own for this key (custom\) goes before ours.
+// v4.8.0 HDPIC: the row HD Pictures > Menu Backgrounds on Original: the game's own wavy picture, and ours is given back.
 #include "optbg_sim.h"
 enum { OBG_NONE, OBG_READING, OBG_READ, OBG_READY, OBG_BAD };
 #define OBG_FILE "options_door.dds"
@@ -163,7 +164,7 @@ static int ObgFlush(DWORD site, const MwFlushArgs *fa)
     volatile int saved = 0;
     DWORD layer = 0, c;
     int b, used = 0;
-    if (site != MW_SITE_GRID || g_obg.dead || !dev || !fa->tex) return 0;
+    if (site != MW_SITE_GRID || g_obg.dead || !dev || !fa->tex || !HdpKindOn(HDP_MENUS)) return 0;  // v4.8.0 HDPIC
     if (g_obgPage && g_obg.opaque == 2) return 1;  // the second layer, over the same picture
     __try {
         if (!FxOnBackBuffer(dev) || !ObgIsOptions(fa, dev) || CuHasKey(CU_KIND_WIDE, OBG_KEY) || CuHasKey(CU_KIND_TEX, OBG_KEY)) return 0;
@@ -216,7 +217,7 @@ static void __cdecl ObgPage(void)  // hkFxPageFrame, before the page's backgroun
 static void ObgFrameEnd(void)  // FrameEndC
 {
     g_obg.opaque = 0;
-    if (g_obg.state != OBG_NONE && g_obg.state != OBG_READING && GetTickCount() - g_obg.seen > OBG_KEEP_MS) ObgRelease();
+    if (g_obg.state != OBG_NONE && g_obg.state != OBG_READING && (GetTickCount() - g_obg.seen > OBG_KEEP_MS || !HdpKindOn(HDP_MENUS))) ObgRelease();  // v4.8.0 HDPIC
 }
 static void ObgBeforeReset(void)  // dof.inc DofBeforeReset (MANAGED would live through it; the size may be another one after it)
 {

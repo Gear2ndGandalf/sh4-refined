@@ -384,7 +384,7 @@ static void TestTemplate(void)
         ++keys;
         for (i = 0; i < nsec; ++i) found |= !strcmp(secs[i], s);
         CHECK(found, "[%s] %s: kIniSections has no [%s], so a new ini never gets this key", s, k, s);
-        if (strcmp(s, "HUD") && strcmp(s, "HDPictures")) continue;
+        if (strcmp(s, "HUD") && (strcmp(s, "HDPictures") || strcmp(k, "HealthBar"))) continue;  // (v4.8.0 HDPIC: the other four of [HDPictures]: hdpics.inc)
         ++hud;
         for (r = 0; r < HUDR_N; ++r)
             if (!strcmp(kHudSetKey[r], k)) break;

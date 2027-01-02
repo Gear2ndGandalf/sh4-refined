@@ -477,7 +477,7 @@ static void HudSampleC(void)
     in.hid.pulse = HudHiddenNow()->pulse;
     in.alpha = (float)a256 / 256.0f;
     side = 0.5f * HudSampleSide(HudSizeMul(HudRowGet(HUDR_SIZE))) * sy;
-    cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = HUD_SAMPLE_Y * sy;
+    cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = (page == LP_HDPICS ? HUD_SAMPLE_Y_HDPICS : HUD_SAMPLE_Y) * sy;
     HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
     HplSample(&g_hudB, &look, cx - side, cy - side, cx + side, cy + side, &in);
     if (HstDraw(dev, &g_hudB, &look) && !s_logged++) LogV("hud: the sample on the HUD page is drawn (%.0f px at %.0f, %.0f)", 2.0f * side, cx, cy);

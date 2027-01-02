@@ -14,7 +14,7 @@ static int HudSamplePv(void *dev, int page, int a256)
     static float s_t;
     static int s_said, s_kind;
     static PvwTurn s_turn;                         // v4.7.0 HDBAR
-    const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f, cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = HUD_SAMPLE_Y * sy;
+    const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f, cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = (page == LP_HDPICS ? HUD_SAMPLE_Y_HDPICS : HUD_SAMPLE_Y) * sy;
     const int row = page == g_lpage ? ActiveCursor() : -1, onCurse = page == LP_HUD && (unsigned)row < OL_ROWS && g_olSrc[page][row] == OLS_CURSE;
     const int hudRow = HstRowAt(page, row);        // v3.91 LOOK
     const int kind = PvwOnBelt(hudRow) ? MPV_BELT : PvwKind(onCurse, page == LP_HEALTHBARS, HudRowGet(HUDR_STYLE) <= 0);

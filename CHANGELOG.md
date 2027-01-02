@@ -4,6 +4,20 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.8.0 (new, not yet tested in game; the last tested version is v4.6.0)
+
+- **The maps in HD.** The lines are drawn anew at four times the size, on a new sheet of old paper. Every room, door and mark stays where it was.
+- **The memos in HD:** the paper, the pages of the Scrap Book and the notes behind the words.
+- **The menu backgrounds in HD:** title, saves, storage chest, game over, telephone and keypads, painted anew with the game's own light and colours. With Wide Art the sides are HD too. The results screen stays as it was.
+- **The item pictures in HD:** on the belt, in the item menu and in the storage chest.
+- **A few pictures are the game's own, made sharper, not painted anew,** because new paint changed what they show: the dolls, the placards, the talisman, the town and the game over screen among them.
+- **You choose, kind by kind:** Options > Display > Wide Screen > HD Pictures has a row each for Maps, Memos, Menu Backgrounds and Item Pictures (the floating menu has them too). HD is the setting for everybody, also after an update; Original brings the game's own picture back at once (for the menu backgrounds also the moving background of the Options).
+- **Your own mods go first:** a picture that a texture pack or your custom content replaces stays as it is.
+- **Low Mist stays on its own floor:** the mist of an upper floor thins out before the edge and no longer shows in bands on the ledge below it, and the mist over uneven ground is steadier while the camera turns.
+- **The download is larger:** the HD pictures take about 120 MB in the zip and about 560 MB in the game folder.
+- **Playable Eileen 1.67.0:** X always takes what you scrolled to in the belt before it strikes, the downward blow hits ghosts on the floor while they fall, crawl or get up, and her curse marks no longer go away while a ghost fades in out of view.
+- **The seven menu languages** have all the new texts.
+
 ## v4.7.0 (new, not yet tested in game; the last tested version is v4.6.0)
 
 - **Floors stay.** With See Through Walls on Wide, a floor could turn black when you looked down on it from the stairs (the Subway), the steps above you could go black too, and the floor of the train conductor's cabin could vanish. Now only walls, ceilings and objects fade. What you can step on stays. Only a floor that would hide your head and chest may still turn half see-through.

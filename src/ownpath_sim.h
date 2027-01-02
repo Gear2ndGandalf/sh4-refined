@@ -26,6 +26,7 @@ enum {  // the items of layout 2 (LAYOUT2_SPEC.md section 2)
     OWNP_WIDE_DUMP,      // dir   logs\widescreen_dump (old: widescreen_dump)
     OWNP_DIAG,           // dir   logs\diag (old: diag)
     OWNP_PRESETS_UNDO,   // file  data\presets_undo.ini (old: presets_undo.ini; v3.76 L3: ALIVE, the pack start-sync reads and writes it)
+    OWNP_HDPICS,         // dir   data\hdpics (v4.8.0 HDPIC; new place only)
     OWNP_N
 };
 typedef struct { char root; const char *rel; } OwnPlace;
@@ -47,11 +48,12 @@ static const OwnItem kOwnItems[OWNP_N] = {
     /* WIDE_DUMP    */ { 1, { { 'S', "logs\\widescreen_dump" }, { 'S', "widescreen_dump" }, { 0, NULL }, { 0, NULL } } },
     /* DIAG         */ { 1, { { 'S', "logs\\diag" }, { 'S', "diag" }, { 0, NULL }, { 0, NULL } } },
     /* PRESETS_UNDO */ { 0, { { 'S', "data\\presets_undo.ini" }, { 'S', "presets_undo.ini" }, { 0, NULL }, { 0, NULL } } },
+    /* HDPICS       */ { 1, { { 'S', "data\\hdpics" }, { 0, NULL }, { 0, NULL }, { 0, NULL } } },
 };
 // short names for the one "old layout files found" line
 static const char *const kOwnNames[OWNP_N] = {
     "log", "previous log", "winmm_start.txt", "mute marker", "retired files", "fonts", "widescreen art", "dgVoodoo variants",
-    "stock preview", "F7 pictures", "Texture Studio", "custom dump", "widescreen dump", "diag", "presets undo file"
+    "stock preview", "F7 pictures", "Texture Studio", "custom dump", "widescreen dump", "diag", "presets undo file", "HD pictures"
 };
 
 // Place k of an item (0 = new) built from dir / own, with leaf appended when the item is a folder and leaf is not NULL.

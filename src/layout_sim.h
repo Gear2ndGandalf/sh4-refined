@@ -255,6 +255,7 @@ enum {
     OLS_HERREGEN,  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen ([Gameplay] EileenRegen; regen.inc RhRowIn; no origin page: OlSrcNew); at the end
     OLS_LANRANGE, OLS_LANBRIGHT,  // v4.7.0 BARS: Effects > Environment > Lantern Range / Lantern Brightness (fxrows.inc FxrFillRow; no origin page: OlSrcNew); at the end
     OLS_HDBAR, OLS_HUDSFX,  // v4.7.0 HDBAR: HD Pictures > Health Bar, HUD > Colours > Charge Effect (hudset.inc HUDR_BAR, HUDR_SFX; no origin page: OlSrcNew); at the end
+    OLS_HDMAPS, OLS_HDMEMOS, OLS_HDMENUS, OLS_HDICONS,  // v4.8.0 HDPIC: HD Pictures > Maps, Memos, Menu Backgrounds, Item Icons (hdpics.inc; no origin page: OlSrcNew); at the end
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -508,6 +509,8 @@ static const OlRowDef kOlGameplay[] = {
     OL_EXIT, OL_END };
 static const OlRowDef kOlHdPics[] = {  // v4.7.0 HDBAR: Display > Wide Screen > HD Pictures (page 31)
     OLV(OLS_HDBAR, "hdpictures", "Health Bar"),  // hudset.inc HUDR_BAR
+    OLV(OLS_HDMAPS, "hdpictures", "Maps"), OLV(OLS_HDMEMOS, "hdpictures", "Memos"),  // v4.8.0 HDPIC (hdpics.inc)
+    OLV(OLS_HDMENUS, "hdpictures", "Menu Backgrounds"), OLV(OLS_HDICONS, "hdpictures", "Item Pictures"),
     OL_BACK(OLW_BACK_WIDE_SCREEN), OL_END };
 static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page 38): how a 4:3 picture meets a wide screen
     OLF(LP_HDPICS, OLW_WIDESCREEN_HD_PICTURES_L, OLW_WIDESCREEN_HD_PICTURES_D, "widescreen", "HD Pictures"),  // v4.7.0 HDBAR: Display itself is full (11 rows)

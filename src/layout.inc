@@ -422,6 +422,10 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_HERREGEN: *a = RhRowIn; break;  // v3.117.0 REGEN: Player > Eileen > Eileen's Regen (regen.inc; no origin page)
     case OLS_HDBAR: *a = HstIn13; break;  // v4.7.0 HDBAR (hudset.inc)
     case OLS_HUDSFX: *a = HstIn14; break;
+    case OLS_HDMAPS: *a = HdpIn0; break;  // v4.8.0 HDPIC (hdpics.inc)
+    case OLS_HDMEMOS: *a = HdpIn1; break;
+    case OLS_HDMENUS: *a = HdpIn2; break;
+    case OLS_HDICONS: *a = HdpIn3; break;
     case OLS_TITLEMENU: *a = TtmRowIn; break;  // v3.112.0 TITLE: Interface > Title Menu (title.inc; no origin page)
     case OLS_SEETHRU: *a = StwIn; break;     // v3.89 W: Controls > Camera > Steering > See Through Walls (walls.inc)
     case OLS_HUDSTYLE: *a = HstIn0; break;  // v3.86 U6: Interface > HUD, HUD > Colours (hudset.inc; no origin page)
@@ -464,6 +468,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_MENUWORDS: WdFillRow(r, label); return 1;  // v3.95.0 LOAD (words.inc)
     case OLS_HERREGEN: FillRow(r, RhRowIn, RhRowGet, g_olOnOffIds, 2, label, RhRowDesc); return 1;  // v3.117.0 REGEN (regen.inc)
     case OLS_HDBAR: case OLS_HUDSFX: HstFillRow(HUDR_BAR + s - OLS_HDBAR, r, label); return 1;  // v4.7.0 HDBAR
+    case OLS_HDMAPS: case OLS_HDMEMOS: case OLS_HDMENUS: case OLS_HDICONS: HdpFillRow(s - OLS_HDMAPS, r, label); return 1;  // v4.8.0 HDPIC
     case OLS_TITLEMENU: TtmFillRow(r, label); return 1;  // v3.112.0 TITLE (title.inc)
     case OLS_OBSCURE: ObFillRow(r, label); return 1;  // v3.83 OV (obscure.inc)
     case OLS_OBREVEAL: ObRevFillRow(r, label); return 1;  // v3.84 OB (obscure.inc)
@@ -516,6 +521,7 @@ static int OlSrcChanged(int s)
     case OLS_MENUWORDS: return WdChanged();  // v3.95.0 LOAD
     case OLS_HERREGEN: return RhRowChanged();  // v3.117.0 REGEN
     case OLS_HDBAR: case OLS_HUDSFX: return HstRowChanged(HUDR_BAR + s - OLS_HDBAR);  // v4.7.0 HDBAR
+    case OLS_HDMAPS: case OLS_HDMEMOS: case OLS_HDMENUS: case OLS_HDICONS: return HdpRowChanged(s - OLS_HDMAPS);  // v4.8.0 HDPIC
     case OLS_TITLEMENU: return TtmChanged();  // v3.112.0 TITLE
     case OLS_OBSCURE: return ObRowChanged();  // v3.83 OV
     case OLS_OBREVEAL: return ObRevRowChanged();  // v3.84 OB

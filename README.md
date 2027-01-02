@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.7.0 (new, not yet tested in game; the last tested version is v4.6.0)**
+**Current version: v4.8.0 (new, not yet tested in game; the last tested version is v4.6.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -56,11 +56,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.7.0**: floors stay, and the game's own health bar in HD. New, not yet tested in game.
-- See Through Walls (Wide) no longer takes floors and stairs away.
-- Darkness, Lantern Range and Lantern Brightness are bars.
-- The game's own health bar in HD, with colours, sizes and four charge effects.
-- The seven menu languages have all the new texts, and SH4 Texture Studio is 1.27.1.
+**v4.8.0**: the maps, the memos, the menu backgrounds and the item pictures in HD, painted anew. New, not yet tested in game.
+- Each kind has its own row: HD, or Original for the game's own picture.
+- With Wide Art the sides of the menu pictures are HD too.
+- Low Mist no longer shows through the edge of an upper floor and is steadier over uneven ground.
+- Playable Eileen is 1.67.0.
+- The seven menu languages have all the new texts.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

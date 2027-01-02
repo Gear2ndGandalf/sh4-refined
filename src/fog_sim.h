@@ -1901,6 +1901,54 @@ static void FogSheetVoid(FogSheetT *s, int n, int own)  // FogVoidShare for a sh
             for (i = 0; i < n; ++i) if ((s->k[i][r][q] = al[i]) > (float)s->amax[i]) s->amax[i] = (unsigned char)al[i];
         }
 }
+// v4.8.0 EDGE: where the room's layers shape the mist every ray of the view has the same steps: slice i raises the fog from Y(i) to Y(i + 1), and a ray that ends before that
+// gives it only what is left. Shared out over each ray's own sum (FogMistRay, FogMistIn, FogFieldShare) a slice had another alpha and another place on every vertex: rounded to 255ths
+// each, and quite apart beside a hill or a ledge, between two vertices they came to several levels too much or too little, in patches as wide as a column of the grid, which
+// stands still on the screen while the world moves under it: the mist flickered as the camera turned. The first step is the haze's own (p->q: the air over the mist, and
+// the mist before her feet, show no lines), and each is a little larger than the one before it, up to Y(n) = the most this view can have
+static void FogFieldSteps(const FogCurveT *c, const FogGroundT *g, const FogPlanT *p, float *Y)
+{
+    const float cap = FogCurveCap(c), top = cap - (cap - (c->aFar < cap ? c->aFar : cap)) * (1.0f - g->fl.far_), n = (float)p->n, s = top < n * (1.0f - p->q) ? top / n : 1.0f - p->q;
+    int i;
+    for (i = 0; i <= p->n; ++i) Y[i] = (float)i * s + (top - n * s) * (float)(i * i) / (n * n);
+}
+static void FogFieldSlices(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, const FogPlanT *p, const float *Y, float *iw, float *al)
+{
+    float tw[FOG_RAY_L + FOG_RAY_K], ta[FOG_RAY_L + FOG_RAY_K], keep = 1.0f;
+    const int n = FogRayTab(c, g, r, p, (int)p->nh, tw, ta);
+    const float a1 = ta[n - 1];
+    int i, j;
+    for (i = j = 0; i < p->n; ++i) {
+        const float a = Y[i + 1] < a1 ? Y[i + 1] : a1, a0 = Y[i] < a1 ? Y[i] : a1;
+        float y = a0 + (a - a0) * (0.5f + r->j0 * p->jc[i] + r->j1 * p->js[i]), b, w;
+        y = y < a1 ? y : a1;
+        while (j > 0 && ta[j - 1] >= y) --j;
+        while (j < n - 1 && ta[j] < y) ++j;
+        if (!j) {  // (over the layers: the haze)
+            w = FogWaveOut(g, c, r, FogCurveInv(c, y < c->aFar ? y : c->aFar) + c->wOff);
+            w = w < tw[0] ? w : tw[0];
+        } else w = ta[j] > ta[j - 1] ? tw[j - 1] + (tw[j] - tw[j - 1]) * (y - ta[j - 1]) / (ta[j] - ta[j - 1]) : tw[j];
+        iw[i] = 1.0f / (w > 20.0f ? w : 20.0f);
+        b = (1.0f - (1.0f - a) / keep) * 255.0f + 0.5f, b = b > 0.0f ? (float)(int)b : 0.0f, b = b < 255.0f ? b : 255.0f;
+        al[i] = b, keep *= 1.0f - b * (1.0f / 255.0f);
+        if (keep < 1e-4f) keep = 1e-4f;
+    }
+}
+// ... and where a ray ends before slice i begins, the slice has nothing in it: it lies there as far off as on the vertices beside it that have it. At that ray's own end
+// it would stand before or behind what those show, and between the two lie over an edge that hides it, or under a ground it should cover
+static void FogFieldFill(FogSheetT *s, int n)
+{
+    int i, r, q, a, b;
+    for (i = 0; i < n; ++i)
+        for (r = s->r0[i]; r < s->nr; ++r)  // (r0: the row over the first that has it)
+            for (q = 0; q < s->nc; ++q) {
+                float sum = 0.0f, w = 0.0f;
+                if (s->k[i][r][q] > 0.0f) continue;
+                for (a = r > 0 ? r - 1 : 0; a <= r + 1 && a < s->nr; ++a)
+                    for (b = q > 0 ? q - 1 : 0; b <= q + 1 && b < s->nc; ++b) sum += s->k[i][a][b], w += s->k[i][a][b] * s->iw[i][a][b];
+                if (sum > 0.0f) s->iw[i][r][q] = w / sum;
+            }
+}
 // the grid and every slice's depth on it; the area x0 .. x1, y0 .. y1 is given in fractions of the view; lit: rows above the layer too
 static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT *p, float x0, float y0, float x1, float y1, int lit,
                          FogSheetT *s)
@@ -1910,7 +1958,8 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
      // v3.91.2 MISTW: other floors, a far house front: a little over the horizon too
     const float mTop = more ? mIn < -FOG_FLD_K ? mIn : -FOG_FLD_K : mIn;
     float hx = g->f[2] > 1.0f ? 0.5f + 0.5f * g->p0 * g->f[0] / g->f[2] : 0.5f, yt = y1;
-    int i, r, q, up = g->wv.on ? FOG_SH_UP : lit ? 5 : 1, world = 0;
+    float Y[FOG_SLICES_MAX + 1];
+    int i, r, q, up = g->wv.on ? FOG_SH_UP : lit ? 5 : 1, world = 0, steps;
     hx = !(hx > x0 + 0.1f * (x1 - x0)) ? x0 + 0.1f * (x1 - x0) : hx > x1 - 0.1f * (x1 - x0) ? x1 - 0.1f * (x1 - x0) : hx;
     s->nc = FOG_SH_C;
     for (q = 0; q < FOG_SH_C; ++q) {
@@ -1948,6 +1997,8 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
 rows:
     s->mist = p->nh > 0.0f, memset(s->amax, 0, sizeof s->amax);  // v3.90 FOG
     for (i = 0; i < p->n; ++i) s->r0[i] = s->nr - 1;
+    steps = s->mist && more && !g->sky;
+    if (steps) FogFieldSteps(c, g, p, Y);
     for (r = 0; r < s->nr; ++r)
         for (q = 0; q < s->nc; ++q) {
             float iw[FOG_SLICES_MAX], k[FOG_SLICES_MAX];
@@ -1955,7 +2006,13 @@ rows:
             FogRayMake(g, s->xf[q], s->yf[r], &ray), world |= ray.fn;
             if (s->mist && g->voidW > 0.0f) s->vd[r][q] = FogRayVoid(c, g, &ray, s->xf[q], s->yf[r]);  // v3.95.1 MIST
             FogRayWave(g, s->xf[q], s->yf[r], &ray);  // v3.89 FA2
-            if (s->mist) FogMistRay(c, g, &ray, p, iw, k);  // v3.90 FOG
+            if (steps) {  // v4.8.0 EDGE
+                if (!ray.fn && !g->in && ray.h0 > g->fl.H && ray.m > 1e-6f) {  // (as in FogMistRay)
+                    ray.tot *= 1.0f - FogEaseT(((ray.h0 - g->fl.H) / ray.m - FOG_MIST_W0) / (FOG_MIST_W1 - FOG_MIST_W0));
+                    if (g_fogEnd.w1 > 0.0f) ray.tot *= FogEndMist((ray.h0 - g->fl.H) / ray.m, ray.h0 - g->fl.H);
+                }
+                FogFieldSlices(c, g, &ray, p, Y, iw, k);
+            } else if (s->mist) FogMistRay(c, g, &ray, p, iw, k);  // v3.90 FOG
             if (s->mist && g->sky) FogVoidShare(p->n, k);  // v3.91.2 JOIN
             if (!s->mist) FogRayDepths(c, g, &ray, p, iw, k);
             for (i = 0; i < p->n; ++i) {
@@ -1965,7 +2022,8 @@ rows:
                 if (!s->mist && (k[i] != 1.0f || fabsf(iw[i] * p->w[i] - 1.0f) > 1e-4f) && r - 1 < s->r0[i]) s->r0[i] = r > 0 ? r - 1 : 0;
             }
         }
-    if (s->mist && world) FogFieldEven(s, p->n);  // v3.91.2 MISTW
+    if (steps) FogFieldFill(s, p->n);  // v4.8.0 EDGE
+    else if (s->mist && world) FogFieldEven(s, p->n);  // v3.91.2 MISTW
 }
 // ---------------------------------------------------------------- v3.89 FA: one fog, everything it is made of (the contract: NOTES_FA.md)
 // FogFrame fills one FogLookT a frame and draws only from it. FogLookCustom: the fog of v3.87's rows. A fog type fills its own.

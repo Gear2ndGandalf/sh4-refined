@@ -493,6 +493,7 @@ static int HbChanged(void);
 static int HbRowChanged(int page, int row);
 static void HbDiscard(void);
 static void HbIniReread(void);
+static void HdpIniRead(int again);  // v4.8.0 HDPIC: hdpics.inc ([HDPictures])
 static void HudSetIniReread(void);  // v3.86 U6: hudset.inc ([HUD])
 static int HbPlayerRow(DWORD *t, int n);
 static int HbEnemyRow(DWORD *t, int n);
@@ -931,6 +932,7 @@ static void GpIniReread(void)
     }
     HbIniReread();  // HUD BARS
     HudSetIniReread();  // v3.86 U6: [HUD]
+    HdpIniRead(1);  // v4.8.0 HDPIC
     NcIniReread();  // v3.32 NC332
     InvIniReread();  // v3.37 INV337
     GtIniReread();  // v3.43 GT343

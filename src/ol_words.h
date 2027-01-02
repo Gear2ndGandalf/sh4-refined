@@ -109,6 +109,30 @@
 #define OLW_HDPICTURES_HEALTH_BAR_VD_HD              "HD: the same bar, drawn anew and sharp."  /* Wide Screen > HD Pictures / Health Bar / HD */
 #define OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL         "Original"  /* Wide Screen > HD Pictures / Health Bar */
 #define OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL        "Original: the game's own picture."  /* Wide Screen > HD Pictures / Health Bar / Original */
+#define OLW_HDPICTURES_MAPS_L                        "Maps"  /* Wide Screen > HD Pictures / Maps */
+#define OLW_HDPICTURES_MAPS_D                        "The maps and the paper they lie on."  /* Wide Screen > HD Pictures / Maps */
+#define OLW_HDPICTURES_MAPS_V_HD                     "HD"  /* Wide Screen > HD Pictures / Maps */
+#define OLW_HDPICTURES_MAPS_VD_HD                    "HD: the maps, drawn anew and sharp."  /* Wide Screen > HD Pictures / Maps / HD */
+#define OLW_HDPICTURES_MAPS_V_ORIGINAL               "Original"  /* Wide Screen > HD Pictures / Maps */
+#define OLW_HDPICTURES_MAPS_VD_ORIGINAL              "Original: the maps as the game has them."  /* Wide Screen > HD Pictures / Maps / Original */
+#define OLW_HDPICTURES_MEMOS_L                       "Memos"  /* Wide Screen > HD Pictures / Memos */
+#define OLW_HDPICTURES_MEMOS_D                       "The memos and the pages of the Scrap Book."  /* Wide Screen > HD Pictures / Memos */
+#define OLW_HDPICTURES_MEMOS_V_HD                    "HD"  /* Wide Screen > HD Pictures / Memos */
+#define OLW_HDPICTURES_MEMOS_VD_HD                   "HD: the memos, drawn anew and sharp."  /* Wide Screen > HD Pictures / Memos / HD */
+#define OLW_HDPICTURES_MEMOS_V_ORIGINAL              "Original"  /* Wide Screen > HD Pictures / Memos */
+#define OLW_HDPICTURES_MEMOS_VD_ORIGINAL             "Original: the memos as the game has them."  /* Wide Screen > HD Pictures / Memos / Original */
+#define OLW_HDPICTURES_MENU_BACKGROUNDS_L            "Menu Backgrounds"  /* Wide Screen > HD Pictures / Menu Backgrounds */
+#define OLW_HDPICTURES_MENU_BACKGROUNDS_D            "Title, Options, saves and other menu pictures."  /* Wide Screen > HD Pictures / Menu Backgrounds */
+#define OLW_HDPICTURES_MENU_BACKGROUNDS_V_HD         "HD"  /* Wide Screen > HD Pictures / Menu Backgrounds */
+#define OLW_HDPICTURES_MENU_BACKGROUNDS_VD_HD        "HD: the backgrounds, drawn anew and sharp."  /* Wide Screen > HD Pictures / Menu Backgrounds / HD */
+#define OLW_HDPICTURES_MENU_BACKGROUNDS_V_ORIGINAL   "Original"  /* Wide Screen > HD Pictures / Menu Backgrounds */
+#define OLW_HDPICTURES_MENU_BACKGROUNDS_VD_ORIGINAL  "Original: the backgrounds as the game has them."  /* Wide Screen > HD Pictures / Menu Backgrounds / Original */
+#define OLW_HDPICTURES_ITEM_PICTURES_L               "Item Pictures"  /* Wide Screen > HD Pictures / Item Pictures */
+#define OLW_HDPICTURES_ITEM_PICTURES_D               "The items on the belt, in the menu and the box."  /* Wide Screen > HD Pictures / Item Pictures */
+#define OLW_HDPICTURES_ITEM_PICTURES_V_HD            "HD"  /* Wide Screen > HD Pictures / Item Pictures */
+#define OLW_HDPICTURES_ITEM_PICTURES_VD_HD           "HD: the icons, drawn anew and sharp."  /* Wide Screen > HD Pictures / Item Pictures / HD */
+#define OLW_HDPICTURES_ITEM_PICTURES_V_ORIGINAL      "Original"  /* Wide Screen > HD Pictures / Item Pictures */
+#define OLW_HDPICTURES_ITEM_PICTURES_VD_ORIGINAL     "Original: the icons as the game has them."  /* Wide Screen > HD Pictures / Item Pictures / Original */
 #define OLW_CONTROLS_BUTTONS_L                       "Buttons"  /* Controls / Buttons */
 #define OLW_CONTROLS_BUTTONS_D                       "Keys and pad buttons for every action."  /* Controls / Buttons */
 #define OLW_CONTROLS_CAMERA_L                        "Camera"  /* Controls / Camera */
@@ -1833,6 +1857,7 @@
 #define OLW_HUD_GREY_BAR                             "Needs Health Bar HD."  /* R1 */
 #define OLW_HUD_GREY_STOCK                           "Only with HUD Style Stock."  /* R1 */
 #define OLW_T_HD_PICTURES                            "HD Pictures"  /* R1 */
+#define OLW_HDPICTURES_GREY                          "These HD pictures are not installed."  /* R1 */
 #define OLW_BACK_WIDE_SCREEN                         "Back to Wide Screen."  /* R1 */
 #define OLW_HUDCOLOURS_BELT_GREY                     "Belt Colours is Stock."  /* R1 */
 #define OLW_BACK_PLAYER                              "Back to Player."  /* R1 */
@@ -2017,6 +2042,30 @@
     X('D', OLW_HDPICTURES_HEALTH_BAR_VD_HD, "OLW_HDPICTURES_HEALTH_BAR_VD_HD") \
     X('V', OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL, "OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL") \
     X('D', OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL, "OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL") \
+    X('L', OLW_HDPICTURES_MAPS_L, "OLW_HDPICTURES_MAPS_L") \
+    X('D', OLW_HDPICTURES_MAPS_D, "OLW_HDPICTURES_MAPS_D") \
+    X('V', OLW_HDPICTURES_MAPS_V_HD, "OLW_HDPICTURES_MAPS_V_HD") \
+    X('D', OLW_HDPICTURES_MAPS_VD_HD, "OLW_HDPICTURES_MAPS_VD_HD") \
+    X('V', OLW_HDPICTURES_MAPS_V_ORIGINAL, "OLW_HDPICTURES_MAPS_V_ORIGINAL") \
+    X('D', OLW_HDPICTURES_MAPS_VD_ORIGINAL, "OLW_HDPICTURES_MAPS_VD_ORIGINAL") \
+    X('L', OLW_HDPICTURES_MEMOS_L, "OLW_HDPICTURES_MEMOS_L") \
+    X('D', OLW_HDPICTURES_MEMOS_D, "OLW_HDPICTURES_MEMOS_D") \
+    X('V', OLW_HDPICTURES_MEMOS_V_HD, "OLW_HDPICTURES_MEMOS_V_HD") \
+    X('D', OLW_HDPICTURES_MEMOS_VD_HD, "OLW_HDPICTURES_MEMOS_VD_HD") \
+    X('V', OLW_HDPICTURES_MEMOS_V_ORIGINAL, "OLW_HDPICTURES_MEMOS_V_ORIGINAL") \
+    X('D', OLW_HDPICTURES_MEMOS_VD_ORIGINAL, "OLW_HDPICTURES_MEMOS_VD_ORIGINAL") \
+    X('L', OLW_HDPICTURES_MENU_BACKGROUNDS_L, "OLW_HDPICTURES_MENU_BACKGROUNDS_L") \
+    X('D', OLW_HDPICTURES_MENU_BACKGROUNDS_D, "OLW_HDPICTURES_MENU_BACKGROUNDS_D") \
+    X('V', OLW_HDPICTURES_MENU_BACKGROUNDS_V_HD, "OLW_HDPICTURES_MENU_BACKGROUNDS_V_HD") \
+    X('D', OLW_HDPICTURES_MENU_BACKGROUNDS_VD_HD, "OLW_HDPICTURES_MENU_BACKGROUNDS_VD_HD") \
+    X('V', OLW_HDPICTURES_MENU_BACKGROUNDS_V_ORIGINAL, "OLW_HDPICTURES_MENU_BACKGROUNDS_V_ORIGINAL") \
+    X('D', OLW_HDPICTURES_MENU_BACKGROUNDS_VD_ORIGINAL, "OLW_HDPICTURES_MENU_BACKGROUNDS_VD_ORIGINAL") \
+    X('L', OLW_HDPICTURES_ITEM_PICTURES_L, "OLW_HDPICTURES_ITEM_PICTURES_L") \
+    X('D', OLW_HDPICTURES_ITEM_PICTURES_D, "OLW_HDPICTURES_ITEM_PICTURES_D") \
+    X('V', OLW_HDPICTURES_ITEM_PICTURES_V_HD, "OLW_HDPICTURES_ITEM_PICTURES_V_HD") \
+    X('D', OLW_HDPICTURES_ITEM_PICTURES_VD_HD, "OLW_HDPICTURES_ITEM_PICTURES_VD_HD") \
+    X('V', OLW_HDPICTURES_ITEM_PICTURES_V_ORIGINAL, "OLW_HDPICTURES_ITEM_PICTURES_V_ORIGINAL") \
+    X('D', OLW_HDPICTURES_ITEM_PICTURES_VD_ORIGINAL, "OLW_HDPICTURES_ITEM_PICTURES_VD_ORIGINAL") \
     X('L', OLW_CONTROLS_BUTTONS_L, "OLW_CONTROLS_BUTTONS_L") \
     X('D', OLW_CONTROLS_BUTTONS_D, "OLW_CONTROLS_BUTTONS_D") \
     X('L', OLW_CONTROLS_CAMERA_L, "OLW_CONTROLS_CAMERA_L") \
@@ -3741,6 +3790,7 @@
     X('D', OLW_HUD_GREY_BAR, "OLW_HUD_GREY_BAR") \
     X('D', OLW_HUD_GREY_STOCK, "OLW_HUD_GREY_STOCK") \
     X('T', OLW_T_HD_PICTURES, "OLW_T_HD_PICTURES") \
+    X('D', OLW_HDPICTURES_GREY, "OLW_HDPICTURES_GREY") \
     X('D', OLW_BACK_WIDE_SCREEN, "OLW_BACK_WIDE_SCREEN") \
     X('D', OLW_HUDCOLOURS_BELT_GREY, "OLW_HUDCOLOURS_BELT_GREY") \
     X('D', OLW_BACK_PLAYER, "OLW_BACK_PLAYER") \
@@ -3948,6 +3998,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("widescreen", "Movies", 'v', "") \
     X("widescreen", "Menus", 'v', "") \
     X("hdpictures", "Health Bar", 'v', "") \
+    X("hdpictures", "Maps", 'v', "") \
+    X("hdpictures", "Memos", 'v', "") \
+    X("hdpictures", "Menu Backgrounds", 'v', "") \
+    X("hdpictures", "Item Pictures", 'v', "") \
     X("controls", "Buttons", 's', "") \
     X("controls", "Camera", 'f', "camera") \
     X("controls", "Room 302", 'f', "room302") \
@@ -4220,6 +4274,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_FULL_WIDTH, OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH) \
     X("hdpictures", "Health Bar", OLW_HDPICTURES_HEALTH_BAR_D, OLW_HDPICTURES_HEALTH_BAR_V_HD, OLW_HDPICTURES_HEALTH_BAR_VD_HD) \
     X("hdpictures", "Health Bar", OLW_HDPICTURES_HEALTH_BAR_D, OLW_HDPICTURES_HEALTH_BAR_V_ORIGINAL, OLW_HDPICTURES_HEALTH_BAR_VD_ORIGINAL) \
+    X("hdpictures", "Maps", OLW_HDPICTURES_MAPS_D, OLW_HDPICTURES_MAPS_V_HD, OLW_HDPICTURES_MAPS_VD_HD) \
+    X("hdpictures", "Maps", OLW_HDPICTURES_MAPS_D, OLW_HDPICTURES_MAPS_V_ORIGINAL, OLW_HDPICTURES_MAPS_VD_ORIGINAL) \
+    X("hdpictures", "Memos", OLW_HDPICTURES_MEMOS_D, OLW_HDPICTURES_MEMOS_V_HD, OLW_HDPICTURES_MEMOS_VD_HD) \
+    X("hdpictures", "Memos", OLW_HDPICTURES_MEMOS_D, OLW_HDPICTURES_MEMOS_V_ORIGINAL, OLW_HDPICTURES_MEMOS_VD_ORIGINAL) \
+    X("hdpictures", "Menu Backgrounds", OLW_HDPICTURES_MENU_BACKGROUNDS_D, OLW_HDPICTURES_MENU_BACKGROUNDS_V_HD, OLW_HDPICTURES_MENU_BACKGROUNDS_VD_HD) \
+    X("hdpictures", "Menu Backgrounds", OLW_HDPICTURES_MENU_BACKGROUNDS_D, OLW_HDPICTURES_MENU_BACKGROUNDS_V_ORIGINAL, OLW_HDPICTURES_MENU_BACKGROUNDS_VD_ORIGINAL) \
+    X("hdpictures", "Item Pictures", OLW_HDPICTURES_ITEM_PICTURES_D, OLW_HDPICTURES_ITEM_PICTURES_V_HD, OLW_HDPICTURES_ITEM_PICTURES_VD_HD) \
+    X("hdpictures", "Item Pictures", OLW_HDPICTURES_ITEM_PICTURES_D, OLW_HDPICTURES_ITEM_PICTURES_V_ORIGINAL, OLW_HDPICTURES_ITEM_PICTURES_VD_ORIGINAL) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_WALK, OLW_CONTROLS_DEFAULT_SPEED_VD_WALK) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_RUN, OLW_CONTROLS_DEFAULT_SPEED_VD_RUN) \
     X("controls", "Vibration", OLW_CONTROLS_VIBRATION_D, OLW_CONTROLS_VIBRATION_V_OFF, OLW_CONTROLS_VIBRATION_VD_OFF) \

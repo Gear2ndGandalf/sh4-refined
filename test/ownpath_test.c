@@ -34,7 +34,7 @@ int main(void)
         "C:\\Game\\SH4Refined\\data\\dgVoodoo", "C:\\Game\\SH4Refined\\data\\preview", "C:\\Game\\SH4Refined\\custom\\preview",
         "C:\\Game\\SH4Refined\\Tools\\Texture Studio", "C:\\Game\\SH4Refined\\logs\\custom_dump",
         "C:\\Game\\SH4Refined\\logs\\widescreen_dump", "C:\\Game\\SH4Refined\\logs\\diag",
-        "C:\\Game\\SH4Refined\\data\\presets_undo.ini" };  // (v3.76 L3)
+        "C:\\Game\\SH4Refined\\data\\presets_undo.ini", "C:\\Game\\SH4Refined\\data\\hdpics" };  // (v3.76 L3)
     for (id = 0; id < OWNP_N; ++id) {
         CHECK(OwnPathNew(id, kDir, kOwn, o, sizeof o));
         CHECK(!strcmp(o, kNew[id]));

@@ -1405,7 +1405,7 @@ function Show-Plan($Plan, $Tidy, [bool]$UpdateRule, [bool]$DoTidy) {
     $groups = $Plan | Group-Object Action
     foreach ($g in $groups) { Write-Info ("  {0,-16} {1} file(s)" -f $g.Name, $g.Count) }
     $wide = @($Plan | Where-Object { $_.Item.Role -eq 'widescreen' -and $_.Action -eq 'copy' })
-    if ($wide.Count) { Write-Info ("  copy     {0}\ ({1} Wide Art file(s))" -f (([System.IO.Path]::GetDirectoryName($wide[0].Item.Rel))), $wide.Count) }
+    foreach ($wg in @($wide | Group-Object { [System.IO.Path]::GetDirectoryName($_.Item.Rel) })) { Write-Info ("  copy     {0}\ ({1} picture file(s))" -f $wg.Name, $wg.Count) }
     foreach ($p in $Plan) {
         if ($p.Item.Role -eq 'widescreen' -and $p.Action -eq 'copy') { continue }
         switch ($p.Action) {
@@ -3875,9 +3875,9 @@ function Invoke-Uninstall {
     $found = @($rows | Where-Object { $_.status -eq 'kept' -and [System.IO.File]::Exists((Get-GamePath $_.path)) })
     Write-Info "Game folder: $script:Game"
     Write-Info ("Uninstall: {0} file(s) to the Recycle Bin, {1} file(s) to put back from {2}\." -f $remove.Count, $restore.Count, (Get-OwnRel 'original'))
-    $wide = @($remove | Where-Object { $_.path -like 'SH4Refined\widescreen\*' -or $_.path -like 'SH4Refined\data\widescreen\*' })
-    if ($wide.Count) { Write-Info ("  recycle  SH4Refined\...\widescreen\ ({0} Wide Art file(s))" -f $wide.Count) }
-    foreach ($r in $remove) { if ($r.path -notlike 'SH4Refined\widescreen\*' -and $r.path -notlike 'SH4Refined\data\widescreen\*') { Write-Info "  recycle  $($r.path)" } }
+    $wide = @($remove | Where-Object { $_.path -like 'SH4Refined\widescreen\*' -or $_.path -like 'SH4Refined\data\widescreen\*' -or $_.path -like 'SH4Refined\data\hdpics\*' })
+    foreach ($wg in @($wide | Group-Object { [System.IO.Path]::GetDirectoryName($_.path) })) { Write-Info ("  recycle  {0}\ ({1} picture file(s))" -f $wg.Name, $wg.Count) }
+    foreach ($r in $remove) { if ($r.path -notlike 'SH4Refined\widescreen\*' -and $r.path -notlike 'SH4Refined\data\widescreen\*' -and $r.path -notlike 'SH4Refined\data\hdpics\*') { Write-Info "  recycle  $($r.path)" } }
     foreach ($r in $restore) { Write-Info "  restore  $($r.path) (from SH4Refined\$($r.backup))" }
     foreach ($r in $found) { Write-Info "  keep     $($r.path) (it was there before SH4 Refined was installed: yours, left as it is)" }
     foreach ($r in $keep) { Write-Info "  KEEP     $($r.path) (changed since the install or not SH4 Refined's: left as it is)" }

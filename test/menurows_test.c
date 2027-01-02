@@ -148,7 +148,7 @@ static const char *const kWhere[MFP_N] = {
     "Enemy Health|Stand Still|Ignore Player|Hit Each Other|Enemy Size|Door Chase|Pursuit|Reveal Method|Extra Enemies|Enemies Return|Obscure Victims|Seen in Visions|Defeat All",  // v3.91 ROWS
     "Preset|Load Preset|Drop Rate|Random Items|Random Enemies|Room 302 Items|Spawn Site|One Weapon Mode|Weapon Limits|Random Outfit|Reroll|Random Music|Random Sounds|New Seed",  // v3.91 ROWS; v3.106.0 SFX
     "Distance|Height|Camera FOV|Shoulder Camera|Side|Look Down|Smoothing|World FOV|Room 302 FOV|Fixed Cameras|No Run Zoom|Game Cam Distance|[Walls]|See Through Walls|Wall Zoom|Wall Margin|[Steering]|Turn Speed|Tilt Speed|Invert Sideways|Invert Up/Down|Mouse Camera|Mouse Speed",  // v3.91 ROWS
-    "Brightness|Contrast|Filter|Filter Strength|Cutscene Filter|Darkness|Lantern|Lantern Range|Lantern Brightness|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength|[HD Pictures]|Health Bar",  // v3.91 ROWS
+    "Brightness|Contrast|Filter|Filter Strength|Cutscene Filter|Darkness|Lantern|Lantern Range|Lantern Brightness|Bloom|Colour Grade|Depth of Field|Focus Radius|Otherworld Lens|No Haunting Tint|[Shadows]|Shadow Edge|Shadow Darkness|[Film grain]|Noise Strength|Grain Type|Grain Colour|Lens Effect|Lens Strength|[HD Pictures]|Health Bar|Maps|Memos|Menu Backgrounds|Item Pictures",  // v3.91 ROWS
     "Fog|Fog Density|Fog Colour|Fog Scatter|Fog Style|Fog Wisps|Ground Fog|Game's Own Fog",
     "HUD Size|HUD Opacity|Bar Opacity|HUD Look|HUD Style|Health Colour|Outline Colour|Ring Colour|Charge Ring|Charge Effect|Regen Effect|Curse Meter|Health Gauge|Item Icons|Belt Colours|Weapon Cursor|Item Cursor|Examine Icon|Hide HUD|[Enemies' bars]|Health Bars|Bar Place",  // v3.91 ROWS
     "Music Volume|SFX Volume|Voice Volume|Sound Output|Night Mode|Stereo Width|Room Reverb|[Subtitles]|Subtitles|Subtitle Size|Subtitle Colour|Subtitle Edge|Subtitle Box",  // v3.91 ROWS
@@ -175,7 +175,7 @@ static void TestWhere(void)
         }
         CK(kWhere[p] && !strcmp(got, kWhere[p]), "tab %d: %s", p, got);
     }
-    CK(rows == 183, "%d rows", rows);  // v4.7.0: + Lantern Range, Lantern Brightness, Charge Effect, Health Bar; v3.119.0: + Med Kits per Find; v3.113.0 BUNDLE: - the second Drop Rate; v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
+    CK(rows == 187, "%d rows", rows);  // v4.8.0 HDPIC: + Maps, Memos, Menu Backgrounds, Item Pictures; v4.7.0: + Lantern Range, Lantern Brightness, Charge Effect, Health Bar; v3.119.0: + Med Kits per Find; v3.113.0 BUNDLE: - the second Drop Rate; v3.111.0 EDITOR: + Editor; v3.106.0 SFX: + Random Sounds; v3.100.0 FOCUS: + Focus Radius; v3.102.0 SC302: + Cutscene Filter
     CK(Find(MFP_SOUND, "Voice Volume")->kind == MF_DIAL, "Voice Volume is Sound's dial");
 }
 // v3.91 TABS: the notice of the new tabs: at the first opening only, kept in [Menu] TabsSeen

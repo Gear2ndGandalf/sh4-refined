@@ -120,7 +120,7 @@ DISPLAY_GAMMA_D =
 WIDESCREEN_CUTSCENES_L = 
 # Display > Wide Screen / Cutscenes (line, best up to 52): How in-game cutscenes fit a wide screen.
 WIDESCREEN_CUTSCENES_D = 
-# 6 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Original
+# 10 places, first Display > Wide Screen / Cutscenes (value, best up to 13): Original
 WORD_ORIGINAL = 
 # 2 places, first Display > Wide Screen / Cutscenes / Original (line, best up to 52): Original: 4:3 in the middle, as the game shows it.
 WORD_ORIGINAL_4_3_IN_THE_MIDDLE_AS_THE_GAME_SHOWS_IT = 
@@ -4000,7 +4000,7 @@ WIDESCREEN_HD_PICTURES_D =
 HDPICTURES_HEALTH_BAR_L = 
 # Wide Screen > HD Pictures / Health Bar (line, best up to 52): The game's own health bar (HUD Style Stock).
 HDPICTURES_HEALTH_BAR_D = 
-# Wide Screen > HD Pictures / Health Bar (value, best up to 13): HD
+# 5 places, first Wide Screen > HD Pictures / Health Bar (value, best up to 13): HD
 HDPICTURES_HEALTH_BAR_V_HD = 
 # Wide Screen > HD Pictures / Health Bar / HD (line, best up to 52): HD: the same bar, drawn anew and sharp.
 HDPICTURES_HEALTH_BAR_VD_HD = 
@@ -4036,6 +4036,40 @@ HUD_GREY_BAR =
 HUD_GREY_STOCK = 
 # Options, several pages (line, best up to 52): Back to Wide Screen.
 BACK_WIDE_SCREEN = 
+# Wide Screen > HD Pictures / Maps (label, best up to 18): Maps
+HDPICTURES_MAPS_L = 
+# Wide Screen > HD Pictures / Maps (line, best up to 52): The maps and the paper they lie on.
+HDPICTURES_MAPS_D = 
+# Wide Screen > HD Pictures / Maps / HD (line, best up to 52): HD: the maps, drawn anew and sharp.
+HDPICTURES_MAPS_VD_HD = 
+# Wide Screen > HD Pictures / Maps / Original (line, best up to 52): Original: the maps as the game has them.
+HDPICTURES_MAPS_VD_ORIGINAL = 
+# Wide Screen > HD Pictures / Memos (label, best up to 18): Memos
+HDPICTURES_MEMOS_L = 
+# Wide Screen > HD Pictures / Memos (line, best up to 52): The memos and the pages of the Scrap Book.
+HDPICTURES_MEMOS_D = 
+# Wide Screen > HD Pictures / Memos / HD (line, best up to 52): HD: the memos, drawn anew and sharp.
+HDPICTURES_MEMOS_VD_HD = 
+# Wide Screen > HD Pictures / Memos / Original (line, best up to 52): Original: the memos as the game has them.
+HDPICTURES_MEMOS_VD_ORIGINAL = 
+# Wide Screen > HD Pictures / Menu Backgrounds (label, best up to 18): Menu Backgrounds
+HDPICTURES_MENU_BACKGROUNDS_L = 
+# Wide Screen > HD Pictures / Menu Backgrounds (line, best up to 52): Title, Options, saves and other menu pictures.
+HDPICTURES_MENU_BACKGROUNDS_D = 
+# Wide Screen > HD Pictures / Menu Backgrounds / HD (line, best up to 52): HD: the backgrounds, drawn anew and sharp.
+HDPICTURES_MENU_BACKGROUNDS_VD_HD = 
+# Wide Screen > HD Pictures / Menu Backgrounds / Original (line, best up to 52): Original: the backgrounds as the game has them.
+HDPICTURES_MENU_BACKGROUNDS_VD_ORIGINAL = 
+# Options, several pages (line, best up to 52): These HD pictures are not installed.
+HDPICTURES_GREY = 
+# Wide Screen > HD Pictures / Item Pictures (label, best up to 18): Item Pictures
+HDPICTURES_ITEM_PICTURES_L = 
+# Wide Screen > HD Pictures / Item Pictures (line, best up to 52): The items on the belt, in the menu and the box.
+HDPICTURES_ITEM_PICTURES_D = 
+# Wide Screen > HD Pictures / Item Pictures / HD (line, best up to 52): HD: the icons, drawn anew and sharp.
+HDPICTURES_ITEM_PICTURES_VD_HD = 
+# Wide Screen > HD Pictures / Item Pictures / Original (line, best up to 52): Original: the icons as the game has them.
+HDPICTURES_ITEM_PICTURES_VD_ORIGINAL = 
 
 # ---- The names of rooms and things, as the editor in the game shows them
 

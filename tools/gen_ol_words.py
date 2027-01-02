@@ -258,7 +258,8 @@ EXTRA += EXTRA384OB
 # grey line of the rows that need a HUD Style (hudset.inc)
 EXTRA386U6 = [('OLW_T_HUD', 'T', 'HUD'), ('OLW_T_COLOURS', 'T', 'Colours'), ('OLW_BACK_HUD', 'D', 'Back to HUD.'),
               ('OLW_HUD_GREY_BAR', 'D', 'Needs Health Bar HD.'), ('OLW_HUD_GREY_STOCK', 'D', 'Only with HUD Style Stock.'),
-              ('OLW_T_HD_PICTURES', 'T', 'HD Pictures'), ('OLW_BACK_WIDE_SCREEN', 'D', 'Back to Wide Screen.'),  # v4.7.0 HDBAR
+              ('OLW_T_HD_PICTURES', 'T', 'HD Pictures'), ('OLW_HDPICTURES_GREY', 'D', 'These HD pictures are not installed.'),  # v4.8.0 HDPIC
+              ('OLW_BACK_WIDE_SCREEN', 'D', 'Back to Wide Screen.'),  # v4.7.0 HDBAR
               ('OLW_HUDCOLOURS_BELT_GREY', 'D', 'Belt Colours is Stock.')]  # v3.91 LOOK: the two cursor rows
 EXTRA += EXTRA386U6
 # v3.97.0 OPTIONS: Player > Eileen's Back line (the folder's label and line are layout_data.py's row player / Eileen)

@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 327
+#define PK_N 331
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -129,6 +129,10 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Very Rare|Rare|Normal|Abundant|", 0, 0 },
     { "Gameplay", "Unbreakable", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "HDPictures", "HealthBar", PKV_ENUM, PK_LIVE, "|HD|Original|", 0, 0 },
+    { "HDPictures", "Icons", PKV_ENUM, PK_LIVE, "|HD|Original|", 0, 0 },
+    { "HDPictures", "Maps", PKV_ENUM, PK_LIVE, "|HD|Original|", 0, 0 },
+    { "HDPictures", "Memos", PKV_ENUM, PK_LIVE, "|HD|Original|", 0, 0 },
+    { "HDPictures", "Menus", PKV_ENUM, PK_LIVE, "|HD|Original|", 0, 0 },
     { "HUD", "BeltColours", PKV_ENUM, PK_LIVE, "|Stock|By Type|", 0, 0 },
     { "HUD", "ChargeRing", PKV_ENUM, PK_LIVE, "|Off|Charging|Always|", 0, 0 },
     { "HUD", "Colour", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|Original|", 0, 0 },

@@ -111,6 +111,7 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
         const float y = FogFieldY(g, l), h0 = y - g->c, hT = l->ground ? l->lo - g->c : h0;  // hT: the ground's highest place
         float a, b, hit = 1e9f, seen = 0.0f, w, st, lw = 0.0f, lh = 0.0f, in = -1.0f, last = 0.0f;
         int cross = 0, all = 1, c;
+        float lk = 0.0f;  // v4.8.0 EDGE
         if (m > 1e-6f) {
             if (h0 <= 0.0f) continue;
             b = h0 / m, cross = 1, a = hT > H ? (hT - H) / m : 0.0f;
@@ -163,6 +164,16 @@ static void FogFieldRay(const FogGroundT *g, float xr, float yr, FogRayT *r)
             }
             if (!l->ground || h < H + kw * (w > w0 ? w - w0 : 0.0f)) {
                 if (in < 0.0f) in = l->ground && c ? lw : w, FogFieldPut(W, &n, in);
+                if (!l->ground && c && !(lk > 0.0f) && k > 0.0f) {  // v4.8.0 EDGE: where the mist begins between two samples. It rose from the sample before: on the ledge under it
+                    float p = lw, q = w;
+                    for (j = 0; j < 5; ++j) {
+                        const float u = 0.5f * (p + q);
+                        if (FfdAt(f, l, g->ex[0] + u * mx, g->ex[1] + u * mz, NULL) > 0.0f) q = u;
+                        else p = u;
+                    }
+                    FogFieldPut(W, &n, p), FogFieldPut(W, &n, 0.5f * (p + w));
+                }
+                lk = k;
                 if (k > seen) seen = k;
                 last = w;
                 all &= k > 0.998f, FogFieldPut(W, &n, w);

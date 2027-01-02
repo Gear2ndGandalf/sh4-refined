@@ -9,7 +9,7 @@
 // return early then (it IS unchanged after the last live step).
 // Nothing here draws, allocates or patches. A page is static data plus one long list, built in MfPageBuild.
 
-enum { MOG_GP = 1, MOG_PC, MOG_FOG, MOG_FXR, MOG_PP, MOG_SUB, MOG_CAM, MOG_HB, MOG_HUD, MOG_ONE };  // the group, arg >> 8
+enum { MOG_GP = 1, MOG_PC, MOG_FOG, MOG_FXR, MOG_PP, MOG_SUB, MOG_CAM, MOG_HB, MOG_HUD, MOG_ONE, MOG_HDP /* v4.8.0 HDPIC */ };  // the group, arg >> 8
 #define MO(g, i) ((g) << 8 | (i))
 enum { MO_NC = MO(MOG_ONE, 0), MO_GT, MO_UB, MO_STACKS, MO_BELT, MO_SHINE, MO_PURSUIT, MO_REVEAL, MO_BAROP, MO_FILTER, MO_FSTR, MO_NOISE,
        MO_DOF, MO_SHEDGE, MO_SHDARK, MO_FOV, MO_FOVFP, MO_MOUSE, MO_MSENS, MO_SEE /* v3.89 W */, MO_FPS, MO_DIF, MO_VIB, MO_VOICE, MO_NIGHT, MO_SOUND,
@@ -131,6 +131,7 @@ static int MrCount(int o)
     case MOG_CAM: return i == CAMK_SIDE ? kCamOptN[CAMR_SIDE] + (g_mrSideCustom ? 1 : 0) : 2;
     case MOG_HB: return kHbCount[i];
     case MOG_HUD: return HudRowCount(i);
+    case MOG_HDP: return 2;  // v4.8.0 HDPIC
     }
     switch (o) {
     case MO_NC: return 3;
@@ -202,6 +203,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
         if (v >= kCamOptN[CAMR_SIDE]) return g_mrSideTxt;
         CamFmt(b, n, kCamOptVal[CAMR_SIDE][v]);
         return b;
+    case MOG_HDP: return kHdpVal[v & 1];  // v4.8.0 HDPIC
     case MOG_HUD: return HudRowWord(i, HudSetTurn(i, v));  // v3.90 HUD: v = the row's place (Charge Ring runs Off .. On)
     }
     switch (o) {
@@ -268,6 +270,7 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     case MOG_CAM: *sect = "Camera"; *key = kCamKey[i]; return 1;
     case MOG_HB: *key = kHbIniKey[i]; return 1;
     case MOG_HUD: *sect = HudSetSect(i); *key = kHudSetKey[i]; return 1;
+    case MOG_HDP: *sect = "HDPictures"; *key = kHdpKey[i]; return 1;  // v4.8.0 HDPIC
     }
     switch (o) {
     case MO_NC: *key = "NoClip"; return 1;
@@ -422,6 +425,7 @@ static float MrGet(int o)
     case MOG_FOG: return (float)(FogRowGet(i) - (i == 2 && FogCustomNow()));  // v3.89 FB: Custom's colours have no "By Type" (MfPageBuild)
     case MOG_FXR: return FxrBar(i) ? FxrBarShown(i, FxrGet(i)) : (float)FxrGet(i);  // v4.7.0 BARS
     case MOG_PP: return (float)g_pp[i];
+    case MOG_HDP: return (float)HdpGet(i);  // v4.8.0 HDPIC
     case MOG_SUB: return (float)(i == SUB_EDGE ? OfSubEdge((int)g_sub[i]) : (int)g_sub[i]);  // v3.91 ROWS
     case MOG_HB: return (float)(i == HB_K_CURSE ? OfCurse((int)g_hb[i]) : (int)g_hb[i]);  // v3.91 ORDER
     case MOG_CAM:
@@ -539,6 +543,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MOG_FOG: FogSetRow(i, v + (i == 2 && FogCustomNow()), save); return;
     case MOG_FXR: FxrSet(i, FxrBar(i) ? FxrBarAt(i, fv) : v, save); return;  // v4.7.0 BARS
     case MOG_PP: PpSet(i, v, save); return;
+    case MOG_HDP: HdpSet(i, v, save, from); return;  // v4.8.0 HDPIC
     case MOG_SUB: SubSet(i, i == SUB_EDGE ? OfSubEdge(v) : v); return;  // v3.91 ROWS
     case MOG_HB: GpLock(); HbSetLocked(i, i == HB_K_CURSE ? OfCurse(v) : v); GpUnlock(); return;  // v3.91 ORDER
     case MOG_CAM:
@@ -740,6 +745,7 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     case MOG_HUD:
         return HudRowWhy(i);  // v3.91 LOOK: + the cursor rows' reason (hudset.inc)
     case MOG_HB: return NULL;
+    case MOG_HDP: return MrShort(HdpWhy(i));  // v4.8.0 HDPIC
     }
     switch (o) {
     case MO_NC: ok = g_ncReady; break;
@@ -1039,6 +1045,10 @@ static MfRow g_mrDef[] = {
     MOC("Lens Strength", OLW_GRAIN_LENS_STRENGTH_D, MFP_PICTURE, MF_NOW, MO(MOG_FXR, FXR_LENSSTR)),  // v3.93 LENS
     MRH("HD Pictures", MFP_PICTURE),  // v4.7.0 HDBAR
     MOC("Health Bar", OLW_HDPICTURES_HEALTH_BAR_D, MFP_PICTURE, MF_NOW, HUDO(HUDR_BAR)),
+    MOC("Maps", OLW_HDPICTURES_MAPS_D, MFP_PICTURE, MF_NOW, MO(MOG_HDP, HDP_MAPS)),  // v4.8.0 HDPIC
+    MOC("Memos", OLW_HDPICTURES_MEMOS_D, MFP_PICTURE, MF_NOW, MO(MOG_HDP, HDP_MEMOS)),
+    MOC("Menu Backgrounds", OLW_HDPICTURES_MENU_BACKGROUNDS_D, MFP_PICTURE, MF_NOW, MO(MOG_HDP, HDP_MENUS)),
+    MOC("Item Pictures", OLW_HDPICTURES_ITEM_PICTURES_D, MFP_PICTURE, MF_NOW, MO(MOG_HDP, HDP_ICONS)),
     // Fog (v3.91 TABS)
     MOC("Fog", OLW_FOG_FOG_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 0)),
     MOC("Fog Density", OLW_FOG_DENSITY_D, MFP_FOG, MF_NOW, MO(MOG_FOG, 1)),

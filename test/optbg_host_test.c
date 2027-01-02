@@ -150,6 +150,9 @@ static void FxRect(void *d, DWORD c, float x0, float y0, float x1, float y1, flo
 }
 static int g_obgPage;                 // screenfx.inc
 static void __cdecl ObgPage(void);
+enum { HDP_MENUS = 2 };  // v4.8.0 HDPIC: hdpics.inc: the row Menu Backgrounds
+static int g_menusOff;
+static int HdpKindOn(int k) { return k == HDP_MENUS && !g_menusOff; }
 #define GetTickCount Tick
 #include "../src/optbg.inc"
 #undef GetTickCount
@@ -369,6 +372,10 @@ int main(int argc, char **argv)
     g_onBB = 0, Page(), T(!g_ours && g_stock == 2, "not on the back buffer"), g_onBB = 1;
     { const MwFlushArgs fa = { 0, 0, 0, 0, 0, 0, 1, &g_pOpt }; g_obgPage = 1, T(!ObgFlush(0x570584, &fa) && !ObgFlush(0x51B416, &fa), "another flush during a page"), g_obgPage = 0; }
 
+    // v4.8.0 HDPIC: Menu Backgrounds on Original: the game's own picture at once, ours given back at the frame's end; HD again
+    Ready(), T(g_obg.state == OBG_READY && g_ours == 2, "HD first");
+    g_menusOff = 1, Page(), T(!g_ours && g_stock == 2 && g_draws == 2 && g_obg.state == OBG_NONE && !g_texLive, "Original: %d ours, %d stock, state %ld, %d textures", g_ours, g_stock, g_obg.state, g_texLive);
+    g_menusOff = 0, Ready(), T(g_obg.state == OBG_READY && g_ours == 2, "HD again"), Close();
     Quiet();
     // 7. files that are missing or broken
     sprintf_s(g_file, sizeof g_file, "%s\\nothing.dds", g_dirT), DeleteFileA(g_file), Falls("missing", "the file is missing");

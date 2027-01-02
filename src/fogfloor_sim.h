@@ -352,6 +352,7 @@ enum { FFK_NONE, FFK_FLOOR, FFK_GROUND, FFK_STAIR, FFK_LOOSE };
 // v3.93.1 MIST: what is DRAWN there. The collision file alone does not know a floor from the lid of an invisible cage (5:01: a red band in the black sky),
 // nor that the floor she sees goes on between a parked car and the wall, where she cannot walk (no mist there, with a hard edge). So the room's
 // own model is laid over the map's grid once a room: every surface that is level or nearly so, its height in each cell
+#define FFV_WALL 128.0f
 #define FFV_ENT 65000            // (the most in the game: 50846)
 #define FFV_LEVEL 0.90f          // cosine: up to 25 degrees (the Forest's ground)
 #define FFV_BANK 0.50f           // v3.109.0 MIST: ... and up to 60 in a room of uneven ground: the banks beside its paths (FfdGround alone asks for those)
@@ -362,6 +363,7 @@ typedef struct {
     short y[FFV_ENT];
     int banks;                   // v3.109.0 MIST: 1: the steeper surfaces are in it too ...
     unsigned char bank[FFV_ENT]; // ... marked 1: FfvAt does not see them
+    unsigned wall[FFD_SIDE * FFD_SIDE];  // v4.8.0 EDGE: a drawn upright surface there: one bit for every FFV_WALL units of height
 } FfvGrid;
 typedef struct { float y, lo, hi; int ground, ends, at, unseen; float bx[4], bb[4]; } FfdLayer;  // v3.123.0 MIST: bb: the box of FflField.bed (FfdOff). v3.93.1 MIST: unseen: nothing of it is drawn (the tower's storeys); bx: where it has mist or a floor, x0 z0 x1 z1  // y: its height; ground: gy has it, from lo (the highest) to hi; ends: past FFD_END nothing; at: its map in m
 typedef struct {
@@ -509,6 +511,34 @@ static void FfdGrid(const FflRoom *r, float *x0, float *z0, float *cell, int *nx
     *cell = w / (float)(FFD_SIDE - 1) > FFL_CELL ? w / (float)(FFD_SIDE - 1) : FFL_CELL, *x0 = r->x0 - FFD_END, *z0 = r->z0 - FFD_END;
     *nx = (int)(((float)r->nx * r->cell + 2.0f * FFD_END) / *cell) + 1, *nz = (int)(((float)r->nz * r->cell + 2.0f * FFD_END) / *cell) + 1;
 }
+static __forceinline unsigned FfvWallBit(float y) { return 1u << ((int)floorf(y / FFV_WALL) & 31); }
+static void FfvWallPut(FfvGrid *v, const float *a, const float *b, const float *c)
+{
+    const float *const p[4] = { a, b, c, a };
+    float lo = a[1] < b[1] ? a[1] : b[1], hi = a[1] > b[1] ? a[1] : b[1];
+    unsigned m = 0;
+    int e, k;
+    lo = c[1] < lo ? c[1] : lo, hi = c[1] > hi ? c[1] : hi;
+    if (!(hi - lo < 31.0f * FFV_WALL)) return;
+    for (m = FfvWallBit(hi); lo < hi; lo += FFV_WALL) m |= FfvWallBit(lo);
+    for (e = 0; e < 3; ++e) {
+        const float dx = p[e + 1][0] - p[e][0], dz = p[e + 1][2] - p[e][2], n = 2.5f * sqrtf(dx * dx + dz * dz) / v->cell + 1.0f;
+        for (k = 0; (float)k <= n && n < 4096.0f; ++k) {
+            const float x = (p[e][0] + dx * (float)k / n - v->x0) / v->cell, z = (p[e][2] + dz * (float)k / n - v->z0) / v->cell;
+            if (x >= 0.0f && z >= 0.0f && x < (float)v->nx && z < (float)v->nz) v->wall[(int)z * v->nx + (int)x] |= m;
+        }
+    }
+}
+// is a wall drawn on the way from cell a to cell b that rises from a floor at y to well over its mist (a rail, a parapet, a kerb: no)
+static int FfvWalled(const FfvGrid *v, int a, int b, float y)
+{
+    const unsigned m = FfvWallBit(y - 0.95f * FFV_WALL) | FfvWallBit(y - 1.95f * FFV_WALL);
+    const int x = a % v->nx, z = a / v->nx, dx = b % v->nx - x, dz = b / v->nx - z, n = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
+    int k;
+    for (k = 0; k <= n; ++k)
+        if ((v->wall[(z + (2 * dz * k + n) / (2 * n + !n)) * v->nx + x + (2 * dx * k + n) / (2 * n + !n)] & m) == m) return 1;
+    return 0;
+}
 static void FfvTri(FfvGrid *v, const float *a, const float *b, const float *c)
 {
     const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -516,6 +546,7 @@ static void FfvTri(FfvGrid *v, const float *a, const float *b, const float *c)
     float x0, x1, z0, z1, gx, gz, k;
     const int bank = !(ny * ny > FFV_LEVEL * FFV_LEVEL * (nx * nx + ny * ny + nz * nz));  // v3.109.0 MIST
     int i, j, i0, i1, j0, j1;
+    if (ny * ny < 0.09f * (nx * nx + ny * ny + nz * nz)) FfvWallPut(v, a, b, c);  // v4.8.0 EDGE
     if ((bank && (!v->banks || !(ny * ny > FFV_BANK * FFV_BANK * (nx * nx + ny * ny + nz * nz)))) || !(ny * ny > 1.0f)) return;  // (a wall; NaN too)
     x0 = a[0] < b[0] ? a[0] : b[0], x0 = c[0] < x0 ? c[0] : x0, x1 = a[0] > b[0] ? a[0] : b[0], x1 = c[0] > x1 ? c[0] : x1;
     z0 = a[2] < b[2] ? a[2] : b[2], z0 = c[2] < z0 ? c[2] : z0, z1 = a[2] > b[2] ? a[2] : b[2], z1 = c[2] > z1 ? c[2] : z1;
@@ -578,7 +609,7 @@ static int FfvBuild(FfvGrid *v, const FflRoom *r, const unsigned char *model, co
     v->banks = (float)soil * r->cell * r->cell >= FFL_BIG;  // v3.109.0 MIST
     FfdGrid(r, &v->x0, &v->z0, &v->cell, &v->nx, &v->nz);
     if (v->nx > FFD_SIDE || v->nz > FFD_SIDE) return 0;
-    for (i = 0; i < v->nx * v->nz; ++i) v->head[i] = 0;
+    for (i = 0; i < v->nx * v->nz; ++i) v->head[i] = 0, v->wall[i] = 0;
     FfvModel(v, model);
     if (v->ok >= 0) FfvModel(v, extra);
     return v->ok = v->ok > 0 && v->n > 0;
@@ -595,6 +626,41 @@ static __forceinline int FfvCell(const FfvGrid *v, float x, float z)  // -1: out
 {
     const int i = (int)((x - v->x0) / v->cell), j = (int)((z - v->z0) / v->cell);
     return x > v->x0 && z > v->z0 && i < v->nx && j < v->nz ? j * v->nx + i : -1;
+}
+// v4.8.0 EDGE: an upper floor that ends in a rail or in nothing she can see (the tiled ledges of 3:03: the collision file has a wall there, as high as the room) with a lower
+// floor behind it: up to there its mist was full, and from the lower floor it stood over the edge and came through the ledge's face, in bands. Now it thins
+// out over FFD_MARGIN before the edge (FflEase: no rim), and there is none past it. Where a wall is drawn between the two it goes on nearly up to that wall
+#define FFD_MARGIN 120.0f
+#define FFD_MARGIN_W 90.0f          // ... before a drawn wall
+// low, q: room for the map's cells
+static void FfdMargin(FflField *f, int n, unsigned char *low, unsigned short *q)
+{
+    const FfdLayer *const l = &f->L[n];
+    const int nc = f->nx * f->nz, ring = (int)(FFD_MARGIN * 1.42f / f->cell) + 2;
+    int i, j, k, m = 0;
+    if (!f->vis || !f->vis->ok) return;  // (not known what is drawn: the walls of the collision file, as ever)
+    memset(low, 0, (size_t)nc);
+    for (i = 0; i < nc; ++i) {
+        if ((f->bed[(l->at + i) >> 3] >> ((l->at + i) & 7) & 1) || f->m[l->at + i] > 128) continue;  // (bed: its floor, walked on or drawn; m: a gap the mist closes)
+        for (j = 0; j < f->n; ++j)
+            if (j != n && (f->L[j].ground ? f->gy[i] : f->L[j].y) > l->y + FFL_KERB && (f->solid[(f->L[j].at + i) >> 3] >> ((f->L[j].at + i) & 7) & 1)) break;
+        if (j < f->n) low[i] = 1, q[m++] = (unsigned short)i;
+    }
+    for (k = 0; k < m; ++k) {  // each of those: the floor's cells round it
+        const int x = q[k] % f->nx, z = q[k] / f->nx, x0 = x > ring ? x - ring : 0, x1 = x + ring < f->nx ? x + ring : f->nx - 1, z1 = z + ring < f->nz ? z + ring : f->nz - 1;
+        int a, b;
+        if (!((x > 0 && !low[q[k] - 1]) || (x + 1 < f->nx && !low[q[k] + 1]) || (z > 0 && !low[q[k] - f->nx]) || (z + 1 < f->nz && !low[q[k] + f->nx]))) continue;
+        for (b = z > ring ? z - ring : 0; b <= z1; ++b)
+            for (a = x0; a <= x1; ++a) {
+                unsigned char *const v = &f->m[l->at + b * f->nx + a];
+                const float d = sqrtf((float)((a - x) * (a - x) + (b - z) * (b - z))) - 1.0f;
+                const int in = low[b * f->nx + a];
+                float e = in ? 0.0f : 255.0f * FflEase(d * f->cell / FFD_MARGIN);
+                if (!((float)*v > e)) continue;
+                if (!in && FfvWalled(f->vis, b * f->nx + a, q[k], l->y)) e = 255.0f * FflEase((d + 1.0f) * f->cell / FFD_MARGIN_W);
+                if ((float)*v > e) *v = (unsigned char)(e + 0.5f);
+            }
+    }
 }
 // v3.93.1 MIST: which level patches of the collision file are no floor with mist (no[p] = 1). Measured over the 508 patches of all 234 rooms with a model
 // (NOTES_MIST.md): a floor is drawn at its height (30 units) in half of its cells or more, nearly always in all; the lid of a cage, a hedge or a shelf, and
@@ -966,6 +1032,8 @@ static int FfdBuild(FflField *f, const FflRoom *r, const unsigned char *file, un
             for (--f->n, i = n--; i < f->n; ++i) f->L[i] = f->L[i + 1];
         }
     }
+    for (n = 1; n < f->n && !f->out; ++n)
+        if (!f->L[n].ground) FfdMargin(f, n, s_o, s_q);  // v4.8.0 EDGE
     for (n = 0; n < f->n; ++n) FfdOff(f, &f->L[n]);  // v3.123.0 MIST
     return f->ok = 1;
 }

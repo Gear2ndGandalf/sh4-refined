@@ -276,6 +276,114 @@ static void TestVoidEnd(void)
     for (n = 0, Y = -0.2f; Y < 0.9f; Y += 0.02f) for (X = -0.95f; X < 0.95f; X += 0.05f) a = VoidHid(X, Y, &b), off = fmaxf(off, fabsf(a - b)), n += b > none + 0.1f;
     CHECK(n > 100 && off < 1e-5f, "from over the floor nothing has changed (%.4f)", off);
 }
+// v4.8.0 EDGE: the user's 3:03: "bleeding of Low Mist through some upper floors", and in the whole Forest "jittery when turning the camera"
+static void EdgeCam(const float *eye, const float *feet, float yaw, FogGroundT *g)  // (yaw 0: along +z)
+{
+    const float s = sinf(yaw), c = cosf(yaw), P[16] = { 1, 0, 0, 0, 0, -1.8f, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0 };
+    const float V[16] = { c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, -(eye[0] * c - eye[2] * s), -eye[1], -(eye[0] * s + eye[2] * c), 1 };
+    CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 400, 0, 0, g) == 1, "the camera is taken");
+    FogGroundPlace(g, feet[1], 1, 0);
+}
+static void TestEdge(void)
+{
+    float z, was, step = 0;
+    int i, wall;
+    F.out = 0;
+    for (wall = 0; wall < 2; ++wall) {  // a hall with an upper floor over its one half; the collision file has a wall at the edge, as high as the room; drawn it is only the second time
+        Room(), M.n = 0, CmQuad(&C, -1500, -1500, 1500, 1500, 0, 0), MmQuad(&M, -1500, -1500, 1500, 1500, 0, 0);
+        CmQuad(&C, -1500, -1500, 1500, 0, -640, -640), MmQuad(&M, -1500, -1500, 1500, 0, -640, -640), CmWall(&C, -1500, 0, 1500, 0, -1800, 0);
+        if (wall) MmQuad(&M, -1500, 0, 1500, 0.01f, -1800, 0);
+        CHECK(Seen() && F.n == 2 && K(0, 0, 700) == 1 && K(-640, 0, -700) == 1, "two floors, each with its mist (%d)", F.n);
+        for (step = 0, was = K(-640, 0, -700), z = -700; z < 300; z += 10) step = fmaxf(step, fabsf(K(-640, 0, z) - was)), was = K(-640, 0, z);
+        CHECK(K(-640, 0, 60) == 0, "none of it past the edge (%g)", K(-640, 0, 60));
+        if (wall) CHECK(K(-640, 0, -110) > 0.95f, "up to a drawn wall (%g)", K(-640, 0, -110));
+        else {
+            CHECK(K(-640, 0, -30) < 0.15f && K(-640, 0, -260) > 0.95f, "a margin before the edge (%g, %g)", K(-640, 0, -30), K(-640, 0, -260));
+            CHECK(K(-640, 0, -95) > 0.15f && K(-640, 0, -95) < 0.95f && step < 0.14f, "and no rim (%g; %.2f in 10 units)", K(-640, 0, -95), step);
+        }
+    }
+    {   // from the hall, a little over the upper floor: no mist on any ray before the edge is reached
+        const float feet[3] = { 0, 0, 500 }, eye[3] = { 0, -500, 900 };
+        const FogFloorT fl = kFogFloor[FOG_GR_LOW];
+        static FogGroundT g;
+        float most = 0, some = 0, x, y;
+        Room(), M.n = 0, CmQuad(&C, -1500, -1500, 1500, 1500, 0, 0), MmQuad(&M, -1500, -1500, 1500, 1500, 0, 0);
+        CmQuad(&C, -1500, -1500, 1500, 0, -640, -640), MmQuad(&M, -1500, -1500, 1500, 0, -640, -640), CmWall(&C, -1500, 0, 1500, 0, -1800, 0);
+        CHECK(Seen() && F.n == 2, "two floors (%d)", F.n);
+        EdgeCam(eye, feet, 3.14159265f, &g), FogGroundField(&g, &F, 0), FogGroundFloor(&g, &fl);
+        CHECK(g.fld == &F, "the room's map is asked");
+        if (!g.fld) return;
+        for (y = -0.2f; y < -0.16f; y += 0.004f)
+            for (x = -0.6f; x < 0.61f; x += 0.05f) {
+                FogRayT r;
+                FogRayMake(&g, 0.5f + 0.5f * x, 0.5f + 0.9f * y, &r);
+                for (i = 1; i < r.fn; ++i) {
+                    if (r.fw[i] > 900 && r.fw[i - 1] < 900) most = fmaxf(most, r.fa[i - 1] + (r.fa[i] - r.fa[i - 1]) * (890 - r.fw[i - 1]) / (r.fw[i] - r.fw[i - 1]));
+                    some = fmaxf(some, r.fa[i]);
+                }
+            }
+        CHECK(some > 0.1f && most < 0.02f, "no mist before the edge (%.3f; %.2f behind it)", most, some);
+    }
+}
+// the place at screen xf, yf and depth w, dark (20 of 255), with the sheet over it as the card draws it: fog of 150, every slice rounded to whole levels
+static float SheetAt(const FogSheetT *s, int n, float xf, float yf, float w)
+{
+    int i, r = 0, q = 0;
+    float lev = 20, u, v;
+    while (r < s->nr - 2 && s->yf[r + 1] < yf) ++r;
+    while (q < s->nc - 2 && s->xf[q + 1] < xf) ++q;
+    u = (xf - s->xf[q]) / (s->xf[q + 1] - s->xf[q]), v = (yf - s->yf[r]) / (s->yf[r + 1] - s->yf[r]);
+    for (i = 0; i < n; ++i) {
+#define AT(a) ((a[i][r][q] * (1 - u) + a[i][r][q + 1] * u) * (1 - v) + (a[i][r + 1][q] * (1 - u) + a[i][r + 1][q + 1] * u) * v)
+        if (r >= s->r0[i] && AT(s->iw) > 1 / w) lev = floorf(lev + (150 - lev) * AT(s->k) / 255 + 0.5f);
+#undef AT
+    }
+    return lev;
+}
+static void TestTurn(void)
+{
+    static FogSheetT s;
+    static FogGroundT g;
+    static float was[2][64][64], d[64][64];
+    const FogFloorT fl = kFogFloor[FOG_GR_LOW];
+    FogWeightT wt = FogWeightPick(1);
+    const float feet[3] = { 0, HillY(900), 900 };
+    FogCurveT c;
+    FogPlanT p;
+    int t, i, j, k, n = 0, odd = 0;
+    double sum = 0;
+    float most = 0, fog = 0;
+    wt.haze = 0.09f;  // (Low Mist: little over the mist)
+    F.out = 0, Hill(0), Seen();
+    for (t = 0; t < 32; ++t) {  // she stands, the camera turns round her, a quarter of a degree a picture
+        const float a = 0.3f + 0.0043633f * (float)t, eye[3] = { feet[0] - 400 * sinf(a), feet[1] - 190, feet[2] - 400 * cosf(a) };
+        EdgeCam(eye, feet, a, &g), FogGroundField(&g, &F, 0), FogGroundFloor(&g, &fl), FogCurveMakeW(&wt, 400, 1, 1, 1, &c);
+        FogMistPlan(&c, 0, &p), FogSheetMake(&c, &g, &p, 0, 0, 1, 1, 0, &s);
+        if (!t) CHECK(g.fld == &F && p.nh > 0 && p.nh < 20, "Low Mist, and the room's map is asked");
+        for (i = 0; i < p.n; ++i)  // a slice has one alpha on every ray that goes on behind it
+            for (j = 0; j < s.nr; ++j)
+                for (k = 0; k < s.nc && i + 1 < p.n; ++k) odd += s.k[i + 1][j][k] > 0 && s.k[i][j][k] != (float)s.amax[i];
+        for (i = 0; i < 64; ++i)
+            for (j = 0; j < 64; ++j) {  // places on the ground, up to the crest
+                const float x = -640 + 20.0f * (float)i, z = 960 + 8.0f * (float)j, y = HillY(z), dx = x - eye[0], dz = z - eye[2], w = dx * sinf(a) + dz * cosf(a);
+                const float xf = 0.5f + 0.5f * (dx * cosf(a) - dz * sinf(a)) / w, yf = 0.5f + 0.9f * (y - eye[1]) / w;
+                const float v = xf > 0.02f && xf < 0.98f && yf > 0.02f && yf < 0.98f ? SheetAt(&s, p.n, xf, yf, w - 1) : -1;
+                d[i][j] = t > 1 && v >= 0 && was[0][i][j] >= 0 && was[1][i][j] >= 0 ? v - 2 * was[1][i][j] + was[0][i][j] : 1000;
+                if (v > fog) fog = v;
+                was[0][i][j] = was[1][i][j], was[1][i][j] = v;
+            }
+        for (i = 2; i < 62; ++i)
+            for (j = 2; j < 62; ++j) {  // over a patch of 100 by 40 units: what comes and goes there together (not a slice's thin line that creeps over the ground)
+                float all = 0;
+                for (k = 0; k < 25; ++k) all = d[i - 2 + k % 5][j - 2 + k / 5] < 900 ? all + d[i - 2 + k % 5][j - 2 + k / 5] : 1e9f;
+                if (all < 1e8f) all = fabsf(all) / 25, sum += all, most = fmaxf(most, all), ++n;
+            }
+    }
+    CHECK(n > 20000 && fog > 60, "there is mist to see (%d, %.0f)", n, fog);
+    CHECK(sum / (n ? n : 1) < 0.15f, "it stands still on the ground as the camera turns (%.3f levels a picture; v4.7.0: 0.28)", sum / (n ? n : 1));
+    CHECK(most < 6, "nowhere does a patch jump (%.1f levels)", most);
+    CHECK(odd < 5000, "a slice is as thick on one ray as on the next (%d vertices; v4.7.0: 657851)", odd);
+}
 int main(void)
 {
     const float dt = 1.0f / 60.0f;
@@ -285,6 +393,7 @@ int main(void)
     TestUpper();  // v3.95.1 MIST
     TestHill();  // v3.109.0 MIST
     TestKerbs(), TestVoidEnd();
+    TestEdge(), TestTurn();  // v4.8.0 EDGE
     if (getenv("SEEN")) { printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
     // one level floor: her feet to the bit, whatever they are near it
     Room(), CmQuad(&C, -500, -500, 500, 500, 0.0095f, 0.0095f);
