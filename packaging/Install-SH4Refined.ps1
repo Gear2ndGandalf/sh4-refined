@@ -79,6 +79,15 @@
     SH4Refined\data\install\languages.install.csv. An update replaces a text only while it is still the one that was put
     there: one you changed, a folder of the same name that was there before, and a folder you took out stay as they are.
     -Uninstall sends the unchanged ones to the Recycle Bin; a changed one counts as your own content (asked).
+    v4.9.0 PARTS: Base (this package: the mod, its installer and updater, the renderer, the menu languages), Tools, HD Textures
+    and Playable Eileen go in and out one by one. A part's package beside this installer is used; else Tools and HD Textures
+    can be downloaded, only after a yes, a tick or -WithTools / -WithHdTextures: parts.json of the newest release names the files, and
+    every download is checked (size, SHA-256). A download that broke off goes on where it stopped.
+    HD TEXTURES: the rooms redrawn in high resolution (Room 302 first), pictures in textures\<name>.dds. Only files of its own list are written; a
+    picture of another mod, Playable Eileen's pictures and exclude.txt stay as they are. Each picture is written beside its
+    place, read back and then put in place; the record is SH4Refined\data\install\hdtextures.install.csv. Then Windows squeezes
+    them (compact.exe, Windows 10 and newer, NTFS): every program reads the same pictures, and they take well under half of
+    the room. Taking them out sends only our own, unchanged pictures to the Recycle Bin.
 
 .PARAMETER WithEileen
     Install Playable Eileen too when its package lies beside this installer, without asking (with -Uninstall: remove it too).
@@ -87,6 +96,18 @@
 
 .PARAMETER NoLanguages
     Do not put the menu languages in and do not update them (see MENU LANGUAGES above).
+
+.PARAMETER WithTools
+    Install the Tools too, without asking: from their package beside this installer, else downloaded.
+.PARAMETER NoBase
+    Leave Base as it is (or out) and install only the other parts that are wanted (-WithTools, -WithEileen, -WithHdTextures).
+.PARAMETER WithHdTextures
+    Install HD Textures too, without asking: from their package beside this installer, else downloaded (with -Uninstall: take
+    them out too).
+.PARAMETER NoHdTextures
+    Do not look for HD Textures and do not ask (with -Uninstall: leave them in the game).
+.PARAMETER OnlyHdTextures
+    Only HD Textures, nothing else (with -Uninstall: take out only them).
 
 .PARAMETER ReplaceTools
     Install the package's tools even when the installed one is newer than the package's, or when its version cannot
@@ -190,7 +211,21 @@ param(
     # v3.123 (hidden): the folder in which the setup window (SH4Refined-Setup.ps1) reads this run's events and answers its questions.
     [Parameter(DontShow = $true)][string]$WindowDir,
     # v3.123 (hidden, with -Uninstall): take out only Playable Eileen, with her own uninstaller.
-    [Parameter(DontShow = $true)][switch]$OnlyEileen
+    [Parameter(DontShow = $true)][switch]$OnlyEileen,
+    # v4.9.0: the parts (see PARTS above)
+    [switch]$WithTools,
+    [switch]$NoBase,
+    [switch]$WithHdTextures,
+    [switch]$NoHdTextures,
+    [switch]$OnlyHdTextures,
+    # TEST ONLY (hidden, need -TestExeMd5): the address of a small server on this PC that stands for GitHub
+    # (/releases/latest, /dl/<tag>/<file>); the free bytes of the drive; a file that stands for compact.exe; kill this run
+    # after so many pictures.
+    [Parameter(DontShow = $true)][string]$TestPartsFrom,
+    [Parameter(DontShow = $true)][long]$TestFreeBytes,
+    [Parameter(DontShow = $true)][string]$TestCompact,
+    [Parameter(DontShow = $true)][int]$TestStopAfter,
+    [Parameter(DontShow = $true)][string]$TestYesKeys                       # yes to the questions with these keys, no to all others
 )
 
 Set-StrictMode -Version 2.0
@@ -314,6 +349,28 @@ $EileenMinRefined = [version]'3.98.0'                                    # when 
 $EileenUninstRel  = 'PlayableEileen_Uninstall\Uninstall_PlayableEileen.ps1'
 $EileenJournalRel = 'PlayableEileen_install_not_finished.txt'            # there = its last installation was cut off
 $EileenWorkMark   = 'sh4refined_work_folder.txt'                         # marks our own folder for its unpacked package
+# v4.9.0: the parts with packages of their own
+$PartsRepo        = 'Gear2ndGandalf/sh4-refined'                         # empty = nothing can be downloaded
+$PartsName        = 'parts.json'
+$PartsDownRel     = 'SH4Refined\data\install\download'                   # HD Textures on their way (kept when the download breaks off)
+$HdDir            = 'textures'
+$HdManifestName   = 'hdtextures.manifest.csv'
+$HdKnownName      = 'hdtextures.known.csv'
+$HdRecordRel      = 'SH4Refined\data\install\hdtextures.install.csv'
+$HdNameRx         = '^[0-9a-f]{16}\.dds$'
+$HdNewTail        = '.sh4r_new'
+$HdGroupFiles     = 16                                                   # squeezed and read back together
+$HdGroupBytes     = 200MB
+$script:PartsInfo = $null
+$script:PartsWork = ''
+$script:ToolsState = ''                                                 # as EileenState
+$script:HdState   = ''                                                  # '' = no part of this run, 'done', 'failed', 'out', 'stays'
+$script:HdPackAsk = $false                                              # the player said yes to Pack=0 becoming Pack=1
+$script:HdSqueeze = 0                                                   # 0 = not tried yet, 1 = works, -1 = does not work here
+$script:HdBegun   = $false
+$script:HdWritten = 0
+$script:DiskApi   = 0
+$script:BaseIs    = ' SH4 Refined is installed.'                        # the end of a sentence about another part that failed
 $script:EileenWork  = ''
 $script:EileenState = ''                                                 # '' = no part of this run, 'done', 'failed', 'left' (an update without her), 'stays' (could not be removed)
 $script:EileenPassedOver = $false                                       # v4.0: a faulty newer package beside the installer was passed over
@@ -324,6 +381,7 @@ $script:Installed  = $false
 $script:CmInstalled = $false
 
 $script:PkgDir   = $PSScriptRoot
+$script:ToolsDir = $PSScriptRoot                                         # v4.9.0: where tools.manifest.csv and Tools\ lie (Use-ToolsPackage changes it)
 # v3.76 (I6): in the new package layout the installer sits in files\ and the root holds only the .cmd and README.txt;
 # PkgRoot is then that root (the "downloaded from the Internet" mark is removed there too). Flat layout: the same folder.
 $script:PkgRoot  = $PSScriptRoot
@@ -630,6 +688,7 @@ function Get-BarParts([string]$Phase, [long]$Done, [long]$Total, [int]$Width, [b
     $ci = [System.Globalization.CultureInfo]::InvariantCulture
     $pct = [int][math]::Floor(100.0 * $Done / $Total)
     $label = '{0} {1} / {2}' -f $Phase, $Done.ToString('N0', $ci), $Total.ToString('N0', $ci)
+    if ($Phase -like 'downloading*' -or $Phase -like 'checking the download*') { $label = '{0} {1} / {2} MB' -f $Phase, [math]::Floor($Done / 1MB).ToString('N0', $ci), [math]::Ceiling($Total / 1MB).ToString('N0', $ci) }      # v4.9.0: bytes
     $inner = 24
     $max = $Width - 1
     while ($inner -gt 10 -and (2 + 1 + $inner + 2 + 4 + 2 + $label.Length) -gt $max) { $inner-- }
@@ -726,6 +785,7 @@ function Read-YesNo([string]$Question, [string]$Key = '') {
         return $true
     }
     if ($WindowDir) { return (Read-WindowAnswer $Question $Key) }
+    if ($TestYesKeys) { $y = ($Key -and $TestYesKeys.Split(',') -contains $Key); Write-Info "$Question [y/N] -> $(if ($y) { 'Y' } else { 'N' }) (test mode)"; return $y }
     if (Test-NoConsole) {                       # v3.76: also -NonInteractive (Read-Host would only fail there)
         Write-Info "$Question [y/N] -> N (no console input)"
         return $false
@@ -1778,7 +1838,7 @@ function Get-GuideError([string]$Rel, [long]$Size) {
 }
 
 function Read-ToolsPackage {
-    $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
+    $mf = [System.IO.Path]::Combine($script:ToolsDir, $ToolsManifestName)
     if (-not [System.IO.File]::Exists($mf)) { return @() }
     if ($NoTools) { Write-Info 'Tools: skipped (-NoTools).'; return @() }
     $csv = Read-CommentedCsv $mf
@@ -1802,7 +1862,7 @@ function Read-ToolsPackage {
         $id = $k + '|' + ([string]$r.path).ToLowerInvariant()
         if ($seen.ContainsKey($id)) { throw "the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv lists '$($r.path)' twice)" }
         $seen[$id] = $true
-        $src = [System.IO.Path]::Combine([System.IO.Path]::Combine([System.IO.Path]::Combine($script:PkgDir, $ToolsSrcTop), $ToolDefs[$k].Src), [string]$r.path)
+        $src = [System.IO.Path]::Combine([System.IO.Path]::Combine([System.IO.Path]::Combine($script:ToolsDir, $ToolsSrcTop), $ToolDefs[$k].Src), [string]$r.path)
         if (-not [System.IO.File]::Exists($src)) { throw "the package is incomplete: Tools\$($ToolDefs[$k].Src)\$($r.path) is missing. Unpack the whole zip again. Nothing changed." }
         $len = (New-Object System.IO.FileInfo($src)).Length
         $md5 = Get-Md5 $src
@@ -2063,7 +2123,7 @@ function Assert-ToolsClosed([string[]]$Keys) {
 function Get-ToolKnownUnits([string]$Key) {
     $def = $ToolDefs[$Key]
     $set = @{ 'install.manifest.csv' = $true; 'getting_started.html' = $true; 'guide.css' = $true; 'img' = $true }   # v3.71: the guide units
-    $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
+    $mf = [System.IO.Path]::Combine($script:ToolsDir, $ToolsManifestName)
     if ([System.IO.File]::Exists($mf)) {
         foreach ($r in (Read-CommentedCsv $mf).Rows) {
             if (([string]$r.tool).ToLowerInvariant() -ne $Key) { continue }
@@ -2345,12 +2405,20 @@ function Invoke-ToolsUninstall($Record) {
 
 # -ToolsOnly: install / update just the tools (one transaction; the game files and SH4Refined\install.manifest.csv stay).
 function Invoke-InstallToolsOnly {
-    $tools = @(Read-ToolsPackage)
-    if ($tools.Count -eq 0) { throw 'this package holds no tools (tools.manifest.csv): nothing to do. Nothing changed.' }
+    $tools = @(Request-Tools)
+    if ($tools.Count -eq 0) {
+        if ($WhatIfPreference -or (Test-ToolsIn)) { Write-Info 'Tools: nothing to install.'; return }
+        throw 'this package holds no tools (tools.manifest.csv): nothing to do. Nothing changed.'
+    }
     Write-Info "Game folder: $script:Game"
     Write-Info 'Mode: tools only'
     $tools = @(Select-ToolsToInstall $tools)          # v3.70.1: no downgrade
     if ($tools.Count -eq 0) { Write-Info 'Tools: nothing to install (every tool here is kept).'; return }
+    Install-ToolsAlone $tools
+}
+
+# The checked tools as one transaction of their own (-ToolsOnly, -NoBase).
+function Install-ToolsAlone($tools) {
     $tb = [long](@($tools | ForEach-Object { $_.Files } | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum)
     Assert-FreeSpace $tb
     Assert-ToolsClosed @($tools | ForEach-Object { $_.Key })
@@ -2380,16 +2448,16 @@ function Invoke-UninstallToolsOnly {
     if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall the tools')) { Write-Info 'WhatIf: nothing changed.'; return }
     $ConfirmPreference = 'None'
     Invoke-ToolsUninstall $trec
+    Remove-EmptyDirs @('SH4Refined\data\install', 'SH4Refined\data', $OwnDirName)     # v4.9.0: a game that had only the tools
     Write-Info 'The tools are uninstalled (your data stays unless you answered y).'
 }
 
 # The whole install / update.
 function Invoke-Install {
     if ($ToolsOnly) { Invoke-InstallToolsOnly; return }
+    if ($NoBase -or $OnlyHdTextures) { Invoke-InstallParts; return }      # v4.9.0
     $items = @(Read-Payload)
     $items += @(Get-HelperItems)                     # v3.76: the kept installer copy + the two launchers (manifest rows)
-    $tools = @(Read-ToolsPackage)                    # v3.70: checked (size, md5) before anything is changed
-    $tools = @(Select-ToolsToInstall $tools)         # v3.70.1: no downgrade (a newer installed tool is kept whole)
     $langs = @(Read-LangPackage)                     # v4.3.0: the menu languages, checked too
     Read-KnownMd5
     Test-PlayableEileen
@@ -2397,6 +2465,8 @@ function Invoke-Install {
     $rootDll = Get-Md5 (Get-GamePath 'winmm.dll')
     $updateRule = $Update.IsPresent -or ($old.Count -gt 0) -or ($rootDll -ne '' -and (Test-KnownMd5 'winmm.dll' $rootDll))
     $plan = @(Get-InstallPlan $items $updateRule)
+    $tools = @(Request-Tools)                        # v3.70: checked (size, md5) before anything is changed; v4.9.0: their own package
+    $tools = @(Select-ToolsToInstall $tools)         # v3.70.1: no downgrade (a newer installed tool is kept whole)
     $script:TsVerAfter = $null; $script:TsVerUnknown = $false
     $tsPkg = @($tools | Where-Object { $_.Key -eq 'ts' })
     if ($tsPkg.Count) { $m = [regex]::Match([string]$tsPkg[0].Version, '^(\d+)\.(\d+)\.(\d+)$'); if ($m.Success) { $script:TsVerAfter = @([long]$m.Groups[1].Value, [long]$m.Groups[2].Value, [long]$m.Groups[3].Value) } }
@@ -2416,6 +2486,7 @@ function Invoke-Install {
         Show-CustomFolder $false
         Install-Languages $langs $false
         Show-EileenPlan                              # v3.102: says nothing when no package of it lies beside the installer
+        [void](Request-Hd)                           # v4.9.0: under -WhatIf it only says what it would do
         Write-Info 'WhatIf: nothing changed.'
         return
     }
@@ -2425,6 +2496,7 @@ function Invoke-Install {
         $doTidy = Read-YesNo ("Move the {0} old copies of SH4 Refined's files into SH4Refined\original\ (nothing is deleted)?" -f $tidy.Count)
     }
     $eileen = Request-Eileen                         # v3.102: found, asked and checked before anything is written; $null = not wanted or not usable
+    $hd = Request-Hd                                 # v4.9.0: the same for HD Textures (a download comes after Base)
     [void][System.IO.Directory]::CreateDirectory((Get-GamePath $OwnDirName))
     $script:Done = New-Object System.Collections.ArrayList
     $script:ToolsHomeMade = -not (Test-OwnDir $ToolsHomeNewRel)
@@ -2476,6 +2548,7 @@ function Invoke-Install {
         Install-Eileen $eileen
         Write-FirstStart $new
     }
+    if ($null -ne $hd) { Install-HdLast $hd }
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -3318,7 +3391,7 @@ function Get-EileenProblem($E) {
         $E.Count = $rows.Count
         $pv = $null
         if (-not [version]::TryParse($script:PkgVersion, [ref]$pv) -or $pv -lt $E.MinRefined) {
-            return "it needs SH4 Refined v$($E.MinRefined) or newer, and this one is v$script:PkgVersion."
+            if (-not ($NoBase -and $script:PkgVersion -eq '?')) { return "it needs SH4 Refined v$($E.MinRefined) or newer, and this one is v$script:PkgVersion." }
         }
         $root = ''
         if ($script:Game) { $root = [System.IO.Path]::GetPathRoot($script:Game) }      # (-Describe knows no game folder yet)
@@ -3403,8 +3476,8 @@ function Show-EileenPlan {
 
 # The folder for the unpacked package: new, on the game's drive beside the game folder; where that is not allowed, in SH4
 # Refined's own install folder, else in Windows' folder for temporary files. Left-over ones of a run that was cut off go first.
-function New-EileenWork {
-    if ($script:EileenWork) { return $script:EileenWork }
+function New-EileenWork { if (-not $script:EileenWork) { $script:EileenWork = New-WorkDir 'eileen' }; return $script:EileenWork }
+function New-WorkDir([string]$Kind) {
     $places = @()
     $parent = Split-Path -Parent $script:Game
     if ($parent) { $places += $parent }
@@ -3412,33 +3485,30 @@ function New-EileenWork {
     $places += [System.IO.Path]::GetTempPath().TrimEnd('\')
     foreach ($p in $places) {
         try {
-            foreach ($o in [System.IO.Directory]::GetDirectories($p, 'sh4r_eileen_*')) {
-                if ((Split-Path -Leaf $o) -notmatch '^sh4r_eileen_(\d+)$' -or -not [System.IO.File]::Exists((Join-Path $o $EileenWorkMark))) { continue }
+            foreach ($o in [System.IO.Directory]::GetDirectories($p, "sh4r_${Kind}_*")) {
+                if ((Split-Path -Leaf $o) -notmatch "^sh4r_${Kind}_(\d+)`$" -or -not [System.IO.File]::Exists((Join-Path $o $EileenWorkMark))) { continue }
                 if (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue) { continue }
                 if (-not (Find-LinkInTree $o)) { Remove-TreeForce $o }
             }
         } catch { }
     }
     foreach ($p in $places) {
-        $d = [System.IO.Path]::Combine($p, "sh4r_eileen_$PID")
+        $d = [System.IO.Path]::Combine($p, "sh4r_${Kind}_$PID")
         if ([System.IO.Directory]::Exists($d) -or [System.IO.File]::Exists($d)) { continue }
         try {
             [void][System.IO.Directory]::CreateDirectory($d)
-            $script:EileenWork = $d                                  # from here on Remove-EileenWork takes it away
             [System.IO.File]::WriteAllText([System.IO.Path]::Combine($d, $EileenWorkMark), "A folder of the SH4 Refined installer. It can be deleted when no installer is running.`r`n", [System.Text.Encoding]::ASCII)
             return $d
-        } catch { Remove-EileenWork }
+        } catch { Remove-WorkDir $d }
     }
     throw 'no folder could be made to unpack it'
 }
 
-function Remove-EileenWork {
-    $d = $script:EileenWork
-    if (-not $d) { return }
+function Remove-EileenWork { $d = $script:EileenWork; $script:EileenWork = ''; if ($d) { Remove-WorkDir $d } }
+function Remove-WorkDir([string]$d) {
     for ($i = 0; $i -lt 10; $i++) {                                  # a virus scanner may hold a file for a moment
-        try { if ([System.IO.Directory]::Exists($d)) { Remove-TreeForce $d }; $script:EileenWork = ''; return } catch { Start-Sleep -Milliseconds 300 }
+        try { if ([System.IO.Directory]::Exists($d)) { Remove-TreeForce $d }; return } catch { Start-Sleep -Milliseconds 300 }
     }
-    $script:EileenWork = ''
     Write-Warn "a temporary folder could not be removed; you can delete it: $d"
 }
 
@@ -3484,7 +3554,7 @@ function Install-Eileen($E) {
     $what = "$($E.Name) v$($E.Version)"
     $script:EileenState = 'failed'
     Write-Host ''
-    Write-Info "SH4 Refined is in. Now $what (this can take a minute) ..."
+    Write-Info "$(if ($script:BaseIs) { 'SH4 Refined is in. ' })Now $what (this can take a minute) ..."
     try {
         $root = $E.Path
         if ($E.IsZip) { $root = Expand-Eileen $E }
@@ -3496,14 +3566,14 @@ function Install-Eileen($E) {
             $why = ''
             foreach ($l in $r.Lines) { if ($l -match '^NOT INSTALLED:\s*(.+)$') { $why = " Its installer says: $($Matches[1])" } }
             if ([System.IO.File]::Exists((Get-GamePath $EileenJournalRel)) -or @($r.Lines | Where-Object { $_ -like 'NOT put back*' }).Count) {
-                Write-Warn "$what is not installed, and not everything of it could be undone.$why Run this installer again and answer yes for Playable Eileen: it puts everything back first. SH4 Refined is installed."
+                Write-Warn "$what is not installed, and not everything of it could be undone.$why Run this installer again and answer yes for Playable Eileen: it puts everything back first.$script:BaseIs"
             } else {
-                Write-Warn "$what is not installed.$why The game is as it was before that part; SH4 Refined is installed."
+                Write-Warn "$what is not installed.$why The game is as it was before that part$(if ($script:BaseIs) { '; SH4 Refined is installed' })."
             }
             return
         }
     } catch {
-        Write-Warn "$what is not installed ($($_.Exception.Message)). SH4 Refined is installed."
+        Write-Warn "$what is not installed ($($_.Exception.Message)).$script:BaseIs"
         return
     } finally { Hide-Bar; Remove-EileenWork }
     $script:EileenState = 'done'
@@ -3543,6 +3613,31 @@ function Get-PackLine {
     return $p
 }
 
+# Sets [Textures] Pack in the player's settings file ($p = Get-PackLine, state on / off / none): the number of its line, or a new
+# line in the section; every other byte stays. Returns Get-PackLine's answer afterwards.
+function Write-PackLine($p, [string]$Value) {
+    $t = $p.Text
+    $nl = "`r`n"
+    if ($t.Contains("`n") -and -not $t.Contains("`r`n")) { $nl = "`n" }
+    if ($p.State -in 'on', 'off') {                                                  # the first Pack line of the section: its number only
+        $m = (New-Object regex('^([ \t]*Pack[ \t]*=[ \t]*)\d*', 'IgnoreCase, Multiline')).Match($t, $p.At)
+        if ($m.Success) { $t = $t.Remove($m.Index, $m.Length).Insert($m.Index, $m.Groups[1].Value + $Value) }
+    } elseif ($p.At -ge 0) {
+        $line = "Pack=$Value$nl"
+        if ("`r`n".IndexOf($t[$p.At - 1]) -lt 0) { $line = $nl + $line }                 # the section's own line ends the file
+        $t = $t.Insert($p.At, $line)
+    } else {
+        if ($t.Length -and "`r`n".IndexOf($t[$t.Length - 1]) -lt 0) { $t += $nl }
+        $t += "$nl[Textures]${nl}Pack=$Value$nl"
+    }
+    $tmp = "$($p.Path).sh4r_new"
+    try {
+        [System.IO.File]::WriteAllBytes($tmp, [System.Text.Encoding]::GetEncoding(28591).GetBytes($t))
+        [System.IO.File]::Replace($tmp, $p.Path, [NullString]::Value)
+    } finally { if ([System.IO.File]::Exists($tmp)) { [System.IO.File]::Delete($tmp) } }
+    return (Get-PackLine)
+}
+
 # Her sharper skins need [Textures] Pack=1. It is set only in a settings file that is there and had no line of its own for it
 # ($Before = Get-PackLine's State before her installer ran). Playable Eileen v1.49.0 and newer has set it itself (-Skins yes);
 # for an older one it is written here, and every other byte stays. Windows reads only the first [Textures] section of a file: only
@@ -3553,33 +3648,18 @@ function Set-EileenSettings([string]$Before, [bool]$ByHers) {
     $rel = "$OwnDirName\SH4Refined.ini"
     $how = "or her sharper skins set Pack=1 under [Textures] in $rel (with the game closed)."
     Write-Info 'Her first-person body in Room 302 has its own page: Options > Controls > Room 302 > Eileen''s Body.'
-    if ($Before -eq 'nofile') { Write-Info "After the first game start: f$how"; return }
+    if ($Before -eq 'nofile') {        # (v3.102.0: with her list of skins there, SH4 Refined's new settings file has Pack=1 from the start)
+        if ([System.IO.File]::Exists((Get-GamePath 'PlayableEileen_Uninstall\skins.csv'))) { Write-Info 'Her sharper skins are on from the first game start.' }
+        else { Write-Info "After the first game start: f$how" }
+        return
+    }
     if ($Before -eq 'on') { Write-Info 'Her sharper skins are switched on in your settings already.'; return }
     if ($Before -eq 'off' -and -not $script:EileenSkins) { Write-Info "Your settings have the texture pack switched off; that stays as it is. F$how"; return }
     try {
         $p = Get-PackLine
         $flip = ($p.State -eq 'off' -and $script:EileenSkins)            # the player said yes
         if (($p.State -eq 'none' -or $flip) -and -not $ByHers) {
-            $t = $p.Text
-            $nl = "`r`n"
-            if ($t.Contains("`n") -and -not $t.Contains("`r`n")) { $nl = "`n" }
-            if ($flip) {                                                  # the first Pack line of the section: its number only
-                $m = (New-Object regex('^([ \t]*Pack[ \t]*=[ \t]*)\d*', 'IgnoreCase, Multiline')).Match($t, $p.At)
-                if ($m.Success) { $t = $t.Remove($m.Index, $m.Length).Insert($m.Index, $m.Groups[1].Value + '1') }
-            } elseif ($p.At -ge 0) {
-                $line = "Pack=1$nl"
-                if ("`r`n".IndexOf($t[$p.At - 1]) -lt 0) { $line = $nl + $line }                 # the section's own line ends the file
-                $t = $t.Insert($p.At, $line)
-            } else {
-                if ($t.Length -and "`r`n".IndexOf($t[$t.Length - 1]) -lt 0) { $t += $nl }
-                $t += "$nl[Textures]${nl}Pack=1$nl"
-            }
-            $tmp = "$($p.Path).sh4r_new"
-            try {
-                [System.IO.File]::WriteAllBytes($tmp, [System.Text.Encoding]::GetEncoding(28591).GetBytes($t))
-                [System.IO.File]::Replace($tmp, $p.Path, [NullString]::Value)
-            } finally { if ([System.IO.File]::Exists($tmp)) { [System.IO.File]::Delete($tmp) } }
-            $p = Get-PackLine
+            $p = Write-PackLine $p '1'
         }
         if ($p.State -eq 'none') { Write-Info "Her sharper skins are not switched on yet. F$how"; return }
         if ($p.State -ne 'on') { throw 'it is read-only or not a plain settings file' }
@@ -3660,9 +3740,11 @@ function Save-EileenUrl([string]$Url, [string]$File, [long]$MaxBytes) {
         try {
             $buf = New-Object byte[] 262144
             $sum = 0L
+            $clock = [System.Diagnostics.Stopwatch]::StartNew()
             while (($k = $in.Read($buf, 0, $buf.Length)) -gt 0) {
                 $sum += $k
                 if ($sum -gt $MaxBytes) { throw 'more than was announced' }
+                if ($clock.ElapsedMilliseconds -gt 300) { $clock.Restart(); if (Test-Stopped) { throw 'you stopped it' } }      # v4.9.0
                 $out.Write($buf, 0, $k)
                 if ($len -gt 0) { Show-Bar 'downloading Playable Eileen' $sum $len }
             }
@@ -3678,7 +3760,7 @@ function Request-EileenDownload {
         if ($WithEileen) { Write-Info 'No Playable Eileen package lies beside this installer: only SH4 Refined is installed.' }
         return $null
     }
-    if ($Update) { return $null }                                    # an update takes it only from a package beside the installer
+    if ($Update -and -not $WithEileen) { return $null }              # an update takes it only from a package beside the installer (v4.9.0: or when the updater says so)
     if (-not $WithEileen -and -not $TestYes -and (Test-NoConsole)) { return $null }     # nobody to ask: nothing is fetched
     $asked = [bool]$WithEileen                                      # false = the player has not said yet that they want it
     try {
@@ -3716,9 +3798,1110 @@ function Request-EileenDownload {
             return $null
         }
         $script:EileenState = 'failed'
-        Write-Warn "Playable Eileen could not be downloaded ($($_.Exception.Message)). SH4 Refined is installed as usual."
+        Write-Warn "Playable Eileen could not be downloaded ($($_.Exception.Message)).$(if ($script:BaseIs) { ' SH4 Refined is installed as usual.' })"
         return $null
     }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# v4.9.0: the parts that are packages of their own: Tools (SH4Refined-Tools-v<version>.zip) and HD Textures
+# (SH4Refined-HD-Textures-v<version>-<n>of<m>.zip). A package beside this installer is used (zip or unpacked folder); else it
+# can be downloaded, only after a yes, a tick or a -With... switch. What can be downloaded stands in parts.json, a file of the
+# newest release, which that release's SHA256SUMS.txt names too. A copy of parts.json in this package only tells the sizes.
+# ---------------------------------------------------------------------------------------------------------------
+
+# A size for the player: "79 MB", "1.7 GB".
+function Get-BigText([long]$Bytes) {
+    if ($Bytes -lt 1000MB) { return (Get-SizeText $Bytes) }
+    return ([math]::Round($Bytes / 1GB, 1)).ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture) + ' GB'
+}
+
+# Free bytes on the game's drive (-1 = not a drive letter: not known).
+function Get-FreeBytes {
+    if ($TestFreeBytes) { return $TestFreeBytes }
+    $root = [System.IO.Path]::GetPathRoot($script:Game)
+    if ($root -notmatch '^[A-Za-z]:\\$') { return -1L }
+    return [long](New-Object System.IO.DriveInfo($root)).AvailableFreeSpace
+}
+
+# The folders in which a package may lie: beside this installer, beside the unpacked folder, one folder further up, -AlsoLookIn.
+function Get-PartDirs {
+    $dirs = New-Object System.Collections.ArrayList
+    $up1 = Split-Path -Parent $script:PkgRoot
+    $up2 = ''
+    if ($up1) { $up2 = Split-Path -Parent $up1 }
+    foreach ($d in @($script:PkgDir, $script:PkgRoot, $up1, $up2, (Get-AlsoLookIn))) { if ($d -and $dirs -notcontains $d) { [void]$dirs.Add($d) } }
+    return $dirs.ToArray()
+}
+
+# Packages by name: every zip and every unpacked folder (also one folder deeper, as "Extract All" makes it) whose name fits $Rx
+# (group 1 = version, 2 = number, 3 = how many) and that holds $Mark. Names only, nothing is checked here.
+function Find-PartPackages([string]$Filter, [string]$Rx, [string]$Mark) {
+    $out = New-Object System.Collections.ArrayList
+    foreach ($d in (Get-PartDirs)) {
+        try {
+            foreach ($f in [System.IO.Directory]::GetFiles($d, "$Filter.zip")) {
+                $n = [System.IO.Path]::GetFileName($f)
+                if ($n -notlike '*.zip' -or $n.Substring(0, $n.Length - 4) -notmatch $Rx) { continue }
+                $m = $Matches
+                [void]$out.Add(@{ Path = $f; IsZip = $true; Version = [version]$m[1]; No = [int]$(if ($m.ContainsKey(2)) { $m[2] } else { 1 }); Of = [int]$(if ($m.ContainsKey(3)) { $m[3] } else { 1 }); Size = (New-Object System.IO.FileInfo($f)).Length })
+            }
+            foreach ($s in [System.IO.Directory]::GetDirectories($d, $Filter)) {
+                if ((Split-Path -Leaf $s) -notmatch $Rx) { continue }
+                $m = $Matches
+                foreach ($c in (@($s) + @([System.IO.Directory]::GetDirectories($s, $Filter)))) {
+                    if (-not [System.IO.File]::Exists([System.IO.Path]::Combine($c, $Mark))) { continue }
+                    [void]$out.Add(@{ Path = $c; IsZip = $false; Version = [version]$m[1]; No = [int]$(if ($m.ContainsKey(2)) { $m[2] } else { 1 }); Of = [int]$(if ($m.ContainsKey(3)) { $m[3] } else { 1 }); Size = 0L })
+                    break
+                }
+            }
+        } catch { }                                                  # a folder that may not be listed: nothing there for us
+    }
+    return $out.ToArray()
+}
+
+# Opens one package: Files = name below its top folder (backslashes) -> the zip's entry or the full path. The top folder is
+# the one that holds $Mark. Throws one sentence when it cannot be used. Close-PartSource closes the zip.
+function Open-PartSource($P, [string]$Mark) {
+    $s = @{ Path = $P.Path; IsZip = $P.IsZip; Zip = $null; Files = (New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)) }
+    $leaf = [System.IO.Path]::GetFileName($P.Path)
+    if (-not $P.IsZip) {
+        $root = $P.Path.TrimEnd('\')
+        foreach ($f in [System.IO.Directory]::GetFiles($root, '*', [System.IO.SearchOption]::AllDirectories)) { $s.Files[$f.Substring($root.Length + 1)] = $f }
+        return $s
+    }
+    $sums = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($P.Path), 'SHA256SUMS.txt')
+    if ([System.IO.File]::Exists($sums)) {
+        $want = Get-SumFor ([System.IO.File]::ReadAllText($sums)) $leaf
+        if ($want -and (Get-Sha256 $P.Path "checking the download $leaf") -ne $want) { throw "$leaf is not the one SHA256SUMS.txt beside it names. Download it again." }
+    }
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    try { $s.Zip = [System.IO.Compression.ZipFile]::OpenRead($P.Path) } catch { throw "$leaf is damaged. Download it again." }
+    try {
+        $all = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+        $top = @()
+        foreach ($z in $s.Zip.Entries) {
+            $n = $z.FullName.Replace('/', '\')
+            $dir = $n.EndsWith('\')
+            if ($dir) { $n = $n.Substring(0, $n.Length - 1) }
+            if (-not (Test-PlainRel $n)) { throw "$leaf holds a file name that does not belong in it ('$($z.FullName)'). Download it again." }
+            if ($dir) { continue }
+            if ($all.ContainsKey($n)) { throw "$leaf holds a file twice ('$($z.FullName)'). Download it again." }
+            $all[$n] = $z
+            if ($n -ieq $Mark -or ($n -match '^[^\\]+\\[^\\]+$' -and $n.Split('\')[1] -ieq $Mark)) { $top += $n }
+        }
+        if ($top.Count -ne 1) { throw "$leaf is not complete (its list of files is missing). Download it again." }
+        $pre = $top[0].Substring(0, $top[0].Length - $Mark.Length)
+        foreach ($k in $all.Keys) { if ($k.StartsWith($pre, [System.StringComparison]::OrdinalIgnoreCase)) { $s.Files[$k.Substring($pre.Length)] = $all[$k] } }
+    } catch { Close-PartSource $s; throw }
+    return $s
+}
+function Close-PartSource($S) { if ($S.Zip) { $S.Zip.Dispose(); $S.Zip = $null } }
+function Open-PartFile($S, [string]$Rel) {
+    if ($S.IsZip) { return , $S.Files[$Rel].Open() }
+    return , [System.IO.File]::Open($S.Files[$Rel], 'Open', 'Read', 'Read')
+}
+function Get-PartLength($S, [string]$Rel) {
+    if ($S.IsZip) { return [long]$S.Files[$Rel].Length }
+    return (New-Object System.IO.FileInfo($S.Files[$Rel])).Length
+}
+function Get-StreamMd5($Stream) {
+    $alg = [System.Security.Cryptography.MD5]::Create()
+    try { return ([System.BitConverter]::ToString($alg.ComputeHash($Stream))).Replace('-', '') } finally { $alg.Dispose(); $Stream.Dispose() }
+}
+
+# The SHA-256 of a file (lower case), with the progress bar when $What is given.
+function Get-Sha256([string]$Path, [string]$What = '') {
+    $alg = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [System.IO.File]::Open($Path, 'Open', 'Read', 'Read')
+    try {
+        $buf = New-Object byte[] 4194304
+        $sum = 0L
+        while (($k = $fs.Read($buf, 0, $buf.Length)) -gt 0) {
+            [void]$alg.TransformBlock($buf, 0, $k, $null, 0)
+            $sum += $k
+            if ($What) { Show-Bar $What $sum $fs.Length }
+        }
+        [void]$alg.TransformFinalBlock($buf, 0, 0)
+        return ([System.BitConverter]::ToString($alg.Hash)).Replace('-', '').ToLowerInvariant()
+    } finally { $fs.Dispose(); $alg.Dispose(); if ($What) { Hide-Bar } }
+}
+
+# ---- what can be downloaded -----------------------------------------------------------------------------------
+
+# May this run download parts at all? (The tests: only from their own place, -TestPartsFrom.)
+function Test-PartsNet { return ([bool]$PartsRepo -and (-not $TestExeMd5 -or [bool]$TestPartsFrom)) }
+
+# parts.json as text -> @{ Version; Parts = @{ key = @{ Key; Version; Tag; Bytes; Disk; Files; Lists; Cm; Ts } } }. Throws when a value
+# is not what it has to be: names and tags become part of an address and of a file name.
+function ConvertTo-PartsInfo([string]$Text) {
+    $bad = 'the list of parts (parts.json) cannot be read'
+    try { $j = $Text | ConvertFrom-Json } catch { throw $bad }
+    $has = { param($o, $n) return ($null -ne $o -and $null -ne $o.PSObject.Properties[$n] -and $null -ne $o.$n) }
+    if (-not (& $has $j 'format') -or [string]$j.format -ne '1' -or -not (& $has $j 'parts')) { throw "$bad (a newer installer may be needed)" }
+    $info = @{ Version = $(if (& $has $j 'version') { [string]$j.version } else { '' }); Parts = @{} }
+    $vrx = '^\d+(\.\d+){1,3}$'
+    foreach ($p in @($j.parts)) {
+        if (-not (& $has $p 'key') -or [string]$p.key -notin 'base', 'tools', 'hdtex', 'eileen') { continue }      # a part this version does not know
+        if (-not (& $has $p 'version') -or [string]$p.version -notmatch $vrx -or -not (& $has $p 'tag') -or [string]$p.tag -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$') { throw $bad }
+        $x = @{ Key = [string]$p.key; Version = [string]$p.version; Tag = [string]$p.tag; Bytes = 0L; Disk = 0L; Files = @(); Lists = @(); Cm = ''; Ts = '' }
+        foreach ($n in 'bytes', 'disk') { if (& $has $p $n) { if ([string]$p.$n -notmatch '^\d{1,13}$') { throw $bad }; $x[$n] = [long]$p.$n } }
+        foreach ($set in 'files', 'lists') {
+            if (-not (& $has $p $set)) { continue }
+            foreach ($f in @($p.$set)) {
+                if (-not (& $has $f 'name') -or [string]$f.name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$' -or -not (& $has $f 'size') -or [string]$f.size -notmatch '^\d{1,10}$' -or [long]$f.size -lt 1 -or [long]$f.size -gt 2GB -or
+                    -not (& $has $f 'sha256') -or [string]$f.sha256 -notmatch '^[0-9A-Fa-f]{64}$') { throw $bad }
+                $x[$set] += @{ Name = [string]$f.name; Size = [long]$f.size; Sha = ([string]$f.sha256).ToLowerInvariant() }
+            }
+        }
+        if (& $has $p 'tools') { foreach ($n in 'cm', 'ts') { if ((& $has $p.tools $n) -and [string]$p.tools.$n -match '^\d+\.\d+\.\d+$') { $x[$n] = [string]$p.tools.$n } } }
+        $info.Parts[$x.Key] = $x
+    }
+    return $info
+}
+
+# The copy of parts.json in this package ($null = none or not usable): sizes and versions to show, nothing else.
+function Get-LocalParts {
+    $f = [System.IO.Path]::Combine($script:PkgDir, $PartsName)
+    if (-not [System.IO.File]::Exists($f)) { return $null }
+    try { return (ConvertTo-PartsInfo ([System.IO.File]::ReadAllText($f))) } catch { return $null }
+}
+function Get-LocalPart([string]$Key) {
+    $i = Get-LocalParts
+    if ($null -eq $i -or -not $i.Parts.ContainsKey($Key)) { return $null }
+    return $i.Parts[$Key]
+}
+# Are there HD Textures to download? ($false only when this package's list of parts is there and does not name them.)
+function Test-HdOffered { $i = Get-LocalParts; return ($null -eq $i -or $i.Parts.ContainsKey('hdtex')) }
+function Get-FilesSize($Part) { $n = 0L; foreach ($f in $Part.Files) { $n += $f.Size }; return $n }
+
+# The address of a file of a release, and whether an address (also one a server sends on to) may be used.
+function Get-PartUrl([string]$Tag, [string]$Name) {
+    if ($TestPartsFrom) { return "$($TestPartsFrom.TrimEnd('/'))/dl/$Tag/$Name" }
+    return "https://github.com/$PartsRepo/releases/download/$Tag/$Name"
+}
+function Test-PartUrl([string]$Url) {
+    if ($TestPartsFrom -and $Url.StartsWith($TestPartsFrom.TrimEnd('/') + '/')) { return $true }
+    return (Test-GitHubUrl $Url)
+}
+
+# GET with every redirect checked; from byte $From on when that is not 0. Returns the open response.
+function Open-PartUrl([string]$Url, [long]$From) {
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+    for ($hop = 0; ; $hop++) {
+        if ($hop -gt 5 -or -not (Test-PartUrl $Url)) { throw 'STOP:the download leads to an address that is not allowed' }
+        $req = [System.Net.HttpWebRequest]::Create($Url)
+        $req.UserAgent = 'SH4Refined-Installer'
+        $req.Timeout = 30000
+        $req.ReadWriteTimeout = 30000
+        $req.AllowAutoRedirect = $false
+        $req.KeepAlive = $false                                       # a download that is stopped must not be read to its end first
+        if ($From -gt 0) { $req.AddRange($From) }
+        $resp = $null
+        try { $resp = $req.GetResponse() } catch {
+            $we = $_.Exception
+            while ($we -and -not ($we -is [System.Net.WebException])) { $we = $we.InnerException }
+            if (-not $we -or -not $we.Response) { if ($we) { throw $we.Message }; throw }
+            $resp = $we.Response
+        }
+        $code = [int]$resp.StatusCode
+        if ($code -lt 300) { return $resp }
+        $to = [string]$resp.Headers['Location']
+        $resp.Close()
+        if ($code -ge 400) {
+            if ($code -eq 404) { throw 'STOP:it is not there any more (404)' }
+            if ($code -eq 403 -or $code -eq 429) { throw 'STOP:GitHub answers too many questions from your connection just now; try again in an hour' }
+            if ($code -eq 416) { throw 'RANGE' }
+            throw "the server answered $code"
+        }
+        if (-not $to) { throw "the server answered $code" }
+        $Url = (New-Object Uri((New-Object Uri($Url)), $to)).AbsoluteUri
+    }
+}
+
+# A small file as bytes.
+function Get-PartBytes([string]$Url, [int]$Max) {
+    for ($try = 1; ; $try++) {
+        $resp = $null
+        try {
+            $resp = Open-PartUrl $Url 0
+            $in = $resp.GetResponseStream()
+            $ms = New-Object System.IO.MemoryStream
+            $buf = New-Object byte[] 65536
+            while (($k = $in.Read($buf, 0, $buf.Length)) -gt 0) { $ms.Write($buf, 0, $k); if ($ms.Length -gt $Max) { throw 'STOP:a file is larger than it can be' } }
+            if ($resp.ContentLength -ge 0 -and $ms.Length -ne $resp.ContentLength) { throw 'the download ended early' }
+            return , $ms.ToArray()
+        } catch {
+            $m = Get-InnerText $_
+            if ($m.StartsWith('STOP:')) { throw $m.Substring(5) }
+            if ($try -ge 3) { throw $m }
+            Start-Sleep -Seconds $try
+        } finally { if ($resp) { $resp.Close() } }
+    }
+}
+function Get-InnerText($Err) {
+    $x = $Err.Exception
+    while ($x.InnerException) { $x = $x.InnerException }
+    return $x.Message.TrimEnd('.')
+}
+
+# parts.json of the newest release, checked against that release's SHA256SUMS.txt; looked up once a run. Throws a reason.
+function Get-NewestParts {
+    if ($script:PartsInfo) { return $script:PartsInfo }
+    if (-not (Test-PartsNet)) { throw 'the download is switched off here' }
+    Write-Info 'Looking up the newest release ...'
+    $api = "https://api.github.com/repos/$PartsRepo"
+    if ($TestPartsFrom) { $api = $TestPartsFrom.TrimEnd('/') }
+    try { $rel = [System.Text.Encoding]::UTF8.GetString((Get-PartBytes "$api/releases/latest" 4MB)) | ConvertFrom-Json } catch { throw "the newest release could not be looked up: $(Get-InnerText $_)" }
+    $tag = [string]$rel.tag_name
+    if ($tag -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$') { throw 'the newest release cannot be read' }
+    $names = @(@($rel.assets) | ForEach-Object { [string]$_.name })
+    if ($names -notcontains $PartsName -or $names -notcontains 'SHA256SUMS.txt') { throw 'the newest release does not have its parts as separate downloads' }
+    $sums = [System.Text.Encoding]::UTF8.GetString((Get-PartBytes (Get-PartUrl $tag 'SHA256SUMS.txt') 1MB))
+    $b = Get-PartBytes (Get-PartUrl $tag $PartsName) 1MB
+    $alg = [System.Security.Cryptography.SHA256]::Create()
+    try { $sha = ([System.BitConverter]::ToString($alg.ComputeHash($b))).Replace('-', '').ToLowerInvariant() } finally { $alg.Dispose() }
+    if ((Get-SumFor $sums $PartsName) -ne $sha) { throw 'the checksum of its list of parts is wrong' }
+    $script:PartsInfo = ConvertTo-PartsInfo ([System.Text.Encoding]::UTF8.GetString($b).TrimStart([char]0xFEFF))
+    return $script:PartsInfo
+}
+
+# The player wants the download to stop: the window's Stop button (a file stop.txt in its folder), or the window is gone.
+function Test-Stopped { return ([bool]$WindowDir -and ([System.IO.File]::Exists([System.IO.Path]::Combine($WindowDir, 'stop.txt')) -or -not (Test-WindowOpen))) }
+
+# Downloads one file of a release to $File. What came so far lies in $File.part: a broken download is tried again and goes on
+# there when the server allows it, also in a later run. Size and SHA-256 must be the ones of parts.json.
+function Save-Part([string]$Tag, $F, [string]$File, [string]$What) {
+    $part = "$File.part"
+    New-ParentDir $File
+    if ([System.IO.File]::Exists($File)) {
+        if ((New-Object System.IO.FileInfo($File)).Length -eq $F.Size -and (Get-Sha256 $File "checking the download of $What") -eq $F.Sha) { return }
+        [System.IO.File]::Delete($File)
+    }
+    $url = Get-PartUrl $Tag $F.Name
+    $fresh = $false                                                  # true = everything in .part came in this run from byte 0
+    $left = 5                                                        # tries without a single new byte in between
+    while ($true) {
+        $have = 0L
+        if ([System.IO.File]::Exists($part)) { $have = (New-Object System.IO.FileInfo($part)).Length }
+        if ($have -gt $F.Size) { [System.IO.File]::Delete($part); $have = 0L }
+        if ($have -eq 0) { $fresh = $true }
+        $resp = $null; $out = $null; $got = $have
+        try {
+            if (Test-Stopped) { throw 'STOP:you stopped it' }
+            if ($have -lt $F.Size) {
+                $resp = Open-PartUrl $url $have
+                if ($have -gt 0 -and [int]$resp.StatusCode -ne 206) { $have = 0L; $got = 0L; $fresh = $true }      # this server starts from the beginning
+                if ($have -gt 0 -and [string]$resp.Headers['Content-Range'] -notmatch "^bytes $have-\d+/$($F.Size)$") { throw 'RANGE' }
+                if ($resp.ContentLength -ge 0 -and $resp.ContentLength -ne ($F.Size - $have)) { throw 'STOP:its size is not the one that was announced' }
+                $out = [System.IO.File]::Open($part, $(if ($have -gt 0) { 'Append' } else { 'Create' }), 'Write', 'Read')
+                $in = $resp.GetResponseStream()
+                $buf = New-Object byte[] 262144
+                $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                while (($k = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+                    if ($got + $k -gt $F.Size) { throw 'STOP:it is larger than announced' }
+                    $out.Write($buf, 0, $k)
+                    $got += $k
+                    Show-Bar "downloading $What" $got $F.Size
+                    if ($clock.ElapsedMilliseconds -gt 300) { $clock.Restart(); if (Test-Stopped) { throw 'STOP:you stopped it' } }
+                }
+                $out.Dispose(); $out = $null
+                if ($got -ne $F.Size) { throw 'the download ended early' }
+            }
+            Hide-Bar
+            if ((Get-Sha256 $part "checking the download of $What") -eq $F.Sha) { [System.IO.File]::Move($part, $File); return }
+            [System.IO.File]::Delete($part)
+            if ($fresh) { throw 'STOP:its checksum is wrong, so it was thrown away' }
+            Write-Info "  the beginning of $($F.Name) from an earlier run did not fit: once more from the start"
+        } catch {
+            if ($out) { $out.Dispose(); $out = $null }
+            $m = Get-InnerText $_
+            if ($m.StartsWith('STOP:')) { throw $m.Substring(5) }
+            if ($m -eq 'RANGE') { [System.IO.File]::Delete($part); $left--; if ($left -lt 1) { throw 'the server does not send it' }; continue }
+            if ($got -gt $have) { $left = 5 } else { $left-- }
+            if ($left -lt 1) { throw $m }
+            Write-Info "  the download broke off at $(Get-BigText $got) ($m): trying again ..."
+            for ($i = 0; $i -lt 5 * (6 - $left); $i++) { Start-Sleep -Milliseconds $(if ($TestPartsFrom) { 20 } else { 400 }); if (Test-Stopped) { throw 'you stopped it' } }
+        } finally { Hide-Bar; if ($out) { $out.Dispose() }; if ($resp) { $resp.Close() } }
+    }
+}
+
+# The folder for the download of HD Textures: in the game folder, so that it is on the right drive and a later run finds it.
+function Get-PartsDownDir {
+    $d = Get-GamePath $PartsDownRel
+    $l = Get-LinkOnPath $d
+    if ($l) { throw "$l is a junction or link; the installer never writes through one" }
+    return $d
+}
+function Remove-PartsDownloads {
+    try {
+        $d = Get-GamePath $PartsDownRel
+        if (-not [System.IO.Directory]::Exists($d) -or (Get-LinkOnPath $d)) { return }
+        foreach ($f in [System.IO.Directory]::GetFiles($d)) { if ([System.IO.Path]::GetFileName($f) -match '^SH4Refined-HD-Textures-v[0-9A-Za-z.-]+\.zip(\.part)?$') { [System.IO.File]::Delete($f) } }
+        if (@([System.IO.Directory]::GetFileSystemEntries($d)).Count -eq 0) { [System.IO.Directory]::Delete($d, $false) }
+    } catch { Write-Info "a downloaded file could not be removed from $PartsDownRel ($($_.Exception.Message)); you can delete it" }
+}
+
+# ---- Tools ------------------------------------------------------------------------------------------------------
+
+function Find-ToolsPackage {
+    $best = $null
+    foreach ($p in @(Find-PartPackages 'SH4Refined-Tools-v*' '^SH4Refined-Tools-v(\d+(?:\.\d+){1,3})(?: ?\(\d+\))?$' $ToolsManifestName)) { if ($null -eq $best -or $p.Version -gt $best.Version) { $best = $p } }
+    return $best
+}
+function Test-ToolsIn {
+    foreach ($k in $ToolDefs.Keys) { if ((Get-InstalledToolVersion $ToolDefs[$k]).State -ne 'none') { return $true } }
+    return $false
+}
+
+# Are all files of an installed tool there, in their size? (Its own install.manifest.csv; not the md5s, this is asked often.)
+function Test-ToolWhole($Def) {
+    $dir = Get-ToolDir $Def
+    try {
+        foreach ($r in (Read-ToolInstallRows ([System.IO.Path]::Combine($dir, 'install.manifest.csv'))).Values) {
+            $i = New-Object System.IO.FileInfo([System.IO.Path]::Combine($dir, $r[0]))
+            if (-not $i.Exists -or $i.Length -ne $r[1]) { return $false }
+        }
+        return $true
+    } catch { return $false }
+}
+
+# Is a tool of this entry of parts.json newer than the one in the game (or not there)?
+function Test-ToolsOld($Part) {
+    if (-not $Part.Cm -or -not $Part.Ts) { return $false }
+    foreach ($k in 'cm', 'ts') {
+        $i = Get-InstalledToolVersion $ToolDefs[$k]
+        if ($i.State -ne 'ok' -or (Compare-ToolVersion $i.Ver ([long[]]($Part[$k].Split('.')))) -lt 0) { return $true }
+    }
+    return $false
+}
+
+# A folder of this run for the unpacked Tools (see New-WorkDir); Remove-PartsWork takes it away.
+function New-PartsWork { if (-not $script:PartsWork) { $script:PartsWork = New-WorkDir 'parts' }; return $script:PartsWork }
+function Remove-PartsWork { $d = $script:PartsWork; $script:PartsWork = ''; if ($d) { Remove-WorkDir $d } }
+
+# Makes the package $P the one Read-ToolsPackage reads: a folder as it is, a zip unpacked into the work folder.
+function Use-ToolsPackage($P) {
+    if (-not $P.IsZip) { $script:ToolsDir = $P.Path; return }
+    $s = Open-PartSource $P $ToolsManifestName
+    try {
+        $names = @($s.Files.Keys | Where-Object { $_ -ieq $ToolsManifestName -or $_ -like "$ToolsSrcTop\*" })
+        $sum = 0L; foreach ($n in $names) { $sum += [long]$s.Files[$n].Length }
+        $free = Get-FreeBytes
+        $need = 3 * $sum + $MinFreeMB * 1MB                          # unpacked, in the game, and the old ones until the new ones are checked
+        if ($free -ge 0 -and $free -lt $need) { throw "The Tools need $(Get-BigText $need) on $([System.IO.Path]::GetPathRoot($script:Game)) while they are put in, and only $(Get-BigText $free) are free. Make room and start again. Nothing changed." }
+        $to = [System.IO.Path]::Combine((New-PartsWork), 't')
+        $i = 0
+        foreach ($n in $names) {
+            Show-Bar 'unpacking the tools' $i $names.Count; $i++
+            $dst = [System.IO.Path]::Combine($to, $n)
+            New-ParentDir $dst
+            $in = Open-PartFile $s $n
+            try { $out = [System.IO.File]::Open($dst, 'CreateNew', 'Write', 'None'); try { $in.CopyTo($out) } finally { $out.Dispose() } } finally { $in.Dispose() }
+        }
+        $script:ToolsDir = $to
+    } finally { Hide-Bar; Close-PartSource $s }
+}
+
+# The Tools of this run, read and checked ('' list = none): part of this package (older packages), a package beside the
+# installer, or a download. Asked unless a switch says it; an update takes them only when they are in the game.
+function Request-Tools {
+    if ($NoTools -or [System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName))) { return @(Read-ToolsPackage) }
+    $want = [bool]($WithTools -or $ToolsOnly)
+    $has = Test-ToolsIn
+    $what = 'Tools (SH4 Content Manager and SH4 Texture Studio)'
+    $p = Find-ToolsPackage
+    if ($p) {
+        $lies = "$what v$($p.Version) lie beside this installer"
+        if ($Update -and -not $has -and -not $want) { Write-Info "$lies. The game is without them, and an update does not add them."; return @() }
+        if ($WhatIfPreference) { Write-Info "WhatIf: $lies$(if ($want -or $Update) { ' and would be installed too.' } else { '. You would be asked whether to install them too.' })"; return @() }
+        if (-not $want -and -not $Update -and -not (Read-YesNo "$lies. Install them too?" 'tools')) { return @() }
+        Use-ToolsPackage $p
+        return @(Read-ToolsPackage)
+    }
+    if ($WhatIfPreference) { if ($WithTools) { Write-Info 'WhatIf: the Tools would be downloaded and installed.' }; return @() }
+    if (-not (Test-PartsNet)) { if ($WithTools) { Write-Warn 'The Tools are not beside this installer and cannot be downloaded here.' }; return @() }
+    if (-not $WithTools) {
+        $l = Get-LocalPart 'tools'
+        $size = $(if ($l) { Get-BigText (Get-FilesSize $l) } else { 'about 100 MB' })
+        $q = ''
+        if ($has -and -not $ToolsOnly) { if ($l -and (Test-ToolsOld $l)) { $q = "Newer Tools are out (Content Manager $($l.Cm), Texture Studio $($l.Ts); download $size). Update them too?" } }
+        elseif (-not $Update) { $q = "$what can be downloaded ($size). Download and install them too?" }
+        if (-not $q -or ((Test-NoConsole) -and -not $TestYes -and -not $TestYesKeys)) { return @() }      # nothing to offer, or nobody to ask: nothing is looked up
+        if (-not (Read-YesNo $q 'tools')) { return @() }
+    }
+    try {
+        $info = Get-NewestParts
+        if (-not $info.Parts.ContainsKey('tools') -or $info.Parts['tools'].Files.Count -ne 1) { throw 'the newest release has no Tools' }
+        $t = $info.Parts['tools']
+        if (-not $ReplaceTools -and $t.Cm -and $t.Ts) {              # no download for nothing
+            $old = Test-ToolsOld $t
+            foreach ($k in 'cm', 'ts') { if (-not (Test-ToolWhole $ToolDefs[$k])) { $old = $true } }
+            if (-not $old) { Write-Info "Tools: up to date (Content Manager $($t.Cm), Texture Studio $($t.Ts))."; return @() }
+        }
+        $f = $t.Files[0]
+        $file = [System.IO.Path]::Combine((New-PartsWork), $f.Name)
+        $free = Get-FreeBytes
+        if ($free -ge 0 -and $free -lt $f.Size + $MinFreeMB * 1MB) { throw "the download needs $(Get-BigText $f.Size), and only $(Get-BigText $free) are free" }
+        Write-Info "Downloading the Tools ($(Get-BigText $f.Size)) ..."
+        Save-Part $t.Tag $f $file 'the Tools'
+        Use-ToolsPackage @{ Path = $file; IsZip = $true; Version = [version]$t.Version; No = 1; Of = 1; Size = $f.Size }
+        [System.IO.File]::Delete($file)
+        $r = @(Read-ToolsPackage)
+        Write-Info "Tools v$($t.Version): downloaded and checked."
+        return $r
+    } catch {
+        $m = Get-InnerText $_
+        Remove-PartsWork
+        $script:ToolsDir = $script:PkgDir
+        $script:ToolsState = 'failed'
+        if ($ToolsOnly -or $NoBase) { throw "The Tools could not be downloaded ($m). Nothing changed." }
+        Write-Warn "The Tools could not be downloaded ($m). SH4 Refined is installed without them; start this installer again to add them."
+        return @()
+    }
+}
+
+# ---- HD Textures ------------------------------------------------------------------------------------------------
+#
+# <game>\textures\<16 hex digits>.dds, read by SH4 Refined itself ([Textures] Pack=1). Playable Eileen's and other mods' pictures
+# lie in the same folder: only names of the package's list are looked at, and a file there that is neither the listed one nor an
+# older one of ours (the record, hdtextures.known.csv) is left alone. No backup copies: each file is written beside its place as
+# <name>.sh4r_new, read back and then moved into place, so every file is the whole old one or the whole new one at any moment.
+# The record (hdtextures.install.csv) is written first, with state=unfinished and for each file its new md5 and the md5 of ours that
+# was there: a run that was cut off can be carried on, and taken out too. Afterwards Windows squeezes the files
+# (compact.exe /exe:lzx, Windows 10 and newer, NTFS), a group at a time, each group read back; every program reads the same bytes.
+
+function New-Hd([string]$Version) { return @{ Version = $Version; Rows = @(); Known = @{}; Sources = @(); Local = $true; Part = $null; Plan = @(); Text = '' } }
+
+# The packages of the newest version beside the installer, one for each number; $null = none.
+function Find-HdPackage {
+    $all = @(Find-PartPackages 'SH4Refined-HD-Textures-v*' '^SH4Refined-HD-Textures-v(\d+(?:\.\d+){1,3})(?:-(\d+)of(\d+))?(?: ?\(\d+\))?$' $HdManifestName)
+    if (-not $all.Count) { return $null }
+    $v = @($all | ForEach-Object { $_.Version } | Sort-Object -Descending)[0]
+    $by = @{}
+    foreach ($p in $all) { if ($p.Version -eq $v -and -not $by.ContainsKey($p.No)) { $by[$p.No] = $p } }
+    $of = 1; $size = 0L
+    foreach ($p in $by.Values) { if ($p.Of -gt $of) { $of = $p.Of }; $size += $p.Size }
+    return @{ Version = [string]$v; Packages = @($by.Keys | Sort-Object | ForEach-Object { $by[$_] }); Of = $of; Missing = @(1..$of | Where-Object { -not $by.ContainsKey($_) }); Size = $size }
+}
+
+# hdtextures.manifest.csv / hdtextures.known.csv as text -> rows / @{ name = @(md5s) }.
+function Read-HdLists($H, [string]$Manifest, [string]$Known) {
+    $meta = @{}; $rows = New-Object System.Collections.ArrayList; $seen = @{}; $head = $false
+    foreach ($l in ($Manifest -split "`r?`n")) {
+        if ($l -match '^#\s*([a-z_]+)=(.*)$') { $meta[$Matches[1]] = $Matches[2].Trim(); continue }
+        if ($l.Trim() -eq '' -or $l.StartsWith('#')) { continue }
+        if (-not $head) { $head = $true; if ($l.Replace('"', '').Trim() -ne 'name,size,md5,part') { throw 'the list of HD Textures is damaged. Download them again.' }; continue }
+        $c = @($l.Replace('"', '').Trim().Split(','))
+        if ($c.Count -ne 4 -or $c[0] -cnotmatch $HdNameRx -or $c[1] -notmatch '^\d{1,9}$' -or [long]$c[1] -lt 1 -or $c[2] -notmatch '^[0-9A-Fa-f]{32}$' -or $c[3] -notmatch '^\d{1,2}$' -or $seen.ContainsKey($c[0])) { throw "the list of HD Textures is damaged ('$l'). Download them again." }
+        $seen[$c[0]] = $true
+        [void]$rows.Add(@{ Name = $c[0]; Size = [long]$c[1]; Md5 = $c[2].ToUpperInvariant(); Part = [int]$c[3]; Src = $null })
+    }
+    if (-not $rows.Count -or -not $meta.ContainsKey('version') -or $meta['version'] -notmatch '^\d+(\.\d+){1,3}$') { throw 'the list of HD Textures is damaged. Download them again.' }
+    if ([version]$meta['version'] -ne [version]$H.Version) { throw "the package calls itself v$($H.Version), but its list is of v$($meta['version']). Download it again." }
+    $H.Rows = $rows.ToArray()
+    foreach ($l in ($Known -split "`r?`n")) {
+        $c = @($l.Replace('"', '').Trim().Split(','))
+        if ($c.Count -ge 2 -and $c[0] -cmatch $HdNameRx -and $c[1] -match '^[0-9A-Fa-f]{32}$') { if (-not $H.Known.ContainsKey($c[0])) { $H.Known[$c[0]] = @{} }; $H.Known[$c[0]][$c[1].ToUpperInvariant()] = $true }
+    }
+}
+function Get-PartText($S, [string]$Rel) {
+    if (-not $S.Files.ContainsKey($Rel)) { return '' }
+    $sr = New-Object System.IO.StreamReader((Open-PartFile $S $Rel), [System.Text.Encoding]::UTF8)
+    try { return $sr.ReadToEnd() } finally { $sr.Dispose() }
+}
+
+# Opens the packages and ties each picture of the list to the package that holds it.
+function Open-Hd($H, $Packages) {
+    foreach ($p in $Packages) {
+        $s = Open-PartSource $p $HdManifestName
+        $H.Sources += $s
+        $t = Get-PartText $s $HdManifestName
+        if (-not $H.Text) { $H.Text = $t; Read-HdLists $H $t (Get-PartText $s $HdKnownName) }
+        elseif ($t -cne $H.Text) { throw "$([System.IO.Path]::GetFileName($p.Path)) does not belong to the other package of HD Textures. Download them again." }
+    }
+    foreach ($r in $H.Rows) { foreach ($s in $H.Sources) { if ($s.Files.ContainsKey("$HdDir\$($r.Name)")) { $r.Src = $s; break } } }
+}
+function Close-Hd($H) { foreach ($s in $H.Sources) { Close-PartSource $s }; $H.Sources = @() }
+
+# Every picture in the packages has the size and md5 of the list; the ones that are needed are all there. Reads only.
+function Assert-HdPackage($H) {
+    $n = 0; $miss = @{}
+    $need = @{}; foreach ($x in $H.Plan) { if ($x.Do -in 'copy', 'replace') { $need[$x.Row.Name] = $true } }
+    foreach ($r in $H.Rows) { if (-not $r.Src -and $need.ContainsKey($r.Name)) { $miss[$r.Part] = $true } }
+    if ($miss.Count) {
+        $of = @($H.Rows | ForEach-Object { $_.Part } | Sort-Object -Descending)[0]
+        throw "HD Textures v$($H.Version) come in $of downloads, and number $((@($miss.Keys) | Sort-Object) -join ' and ') is missing. Put it beside the other one and start again."
+    }
+    try {
+        foreach ($r in $H.Rows) {
+            Show-Bar 'checking HD Textures' $n $H.Rows.Count; $n++
+            if (-not $r.Src) { continue }
+            $rel = "$HdDir\$($r.Name)"
+            $md5 = ''
+            try { if ((Get-PartLength $r.Src $rel) -eq $r.Size) { $md5 = Get-StreamMd5 (Open-PartFile $r.Src $rel) } } catch { }
+            if ($md5 -ne $r.Md5) { throw "$([System.IO.Path]::GetFileName($r.Src.Path)) is damaged ($($r.Name)). Download it again." }
+        }
+    } finally { Hide-Bar }
+}
+
+# The record: @{ Version; State = 'done' / 'unfinished'; Pack; Rows = ordered name -> @{ Name; Size; Md5; Old; Disk } }, $null = none.
+function Read-HdRecord {
+    $p = Get-GamePath $HdRecordRel
+    if (-not [System.IO.File]::Exists($p)) { return $null }
+    $csv = Read-CommentedCsv $p
+    $rec = @{ Version = '0.0'; State = 'unfinished'; Pack = ''; Rows = [ordered]@{} }
+    if ($csv.Meta.ContainsKey('version') -and $csv.Meta['version'] -match '^\d+(\.\d+){1,3}$') { $rec.Version = $csv.Meta['version'] }
+    if ($csv.Meta.ContainsKey('state') -and $csv.Meta['state'] -eq 'done') { $rec.State = 'done' }
+    if ($csv.Meta.ContainsKey('pack')) { $rec.Pack = $csv.Meta['pack'] }
+    foreach ($r in $csv.Rows) {
+        $ok = (@('name', 'size', 'md5', 'old', 'disk' | Where-Object { $null -eq $r.PSObject.Properties[$_] }).Count -eq 0)
+        if (-not $ok -or $r.name -cnotmatch $HdNameRx -or $r.size -notmatch '^\d{1,9}$' -or $r.md5 -notmatch '^[0-9A-F]{32}$' -or ($r.old -and $r.old -notmatch '^[0-9A-F]{32}$')) {
+            throw "$HdRecordRel has a line that cannot be trusted (changed by hand or by another program?). Nothing changed."
+        }
+        $rec.Rows[[string]$r.name] = @{ Name = [string]$r.name; Size = [long]$r.size; Md5 = [string]$r.md5; Old = [string]$r.old; Disk = [string]$r.disk }
+    }
+    return $rec
+}
+function Write-HdRecord($Rec) {
+    $p = Get-GamePath $HdRecordRel
+    $l = Get-LinkOnPath $p
+    if ($l) { throw "$l is a junction or link; the installer never writes through one" }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append("# HD Textures of SH4 Refined: what the installer put into textures\ (it reads this again to update them and to take them out).`r`n")
+    [void]$sb.Append("# version=$($Rec.Version)`r`n# state=$($Rec.State)`r`n# pack=$($Rec.Pack)`r`nname,size,md5,old,disk`r`n")
+    foreach ($r in $Rec.Rows.Values) { [void]$sb.Append("$($r.Name),$($r.Size),$($r.Md5),$($r.Old),$($r.Disk)`r`n") }
+    $text = $sb.ToString()
+    if ([System.IO.File]::Exists($p) -and [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::ASCII) -ceq $text) { return }
+    New-ParentDir $p
+    $tmp = "$p.tmp$PID"
+    try {
+        [System.IO.File]::WriteAllText($tmp, $text, [System.Text.Encoding]::ASCII)
+        if ([System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::ASCII) -cne $text) { throw "$HdRecordRel reads back wrong" }
+        Move-Over $tmp $p
+    } finally { if ([System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } } }
+}
+
+# Moves a file over another one in one step (MoveFileEx, replace existing). Not File.Replace: that carries over what hangs on the
+# old file, and a file squeezed by Windows has something hanging on it.
+function Move-Over([string]$From, [string]$To) {
+    if ([System.IO.File]::Exists($To) -and ([System.IO.File]::GetAttributes($To) -band [System.IO.FileAttributes]::ReadOnly)) { [System.IO.File]::SetAttributes($To, [System.IO.FileAttributes]::Normal) }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::MoveFile($From, $To, $true)
+}
+
+# What is to be done with each picture of the list, and with the recorded ones the list no longer has. Reads only.
+function Get-HdPlan($H, $Rec) {
+    $dir = Get-GamePath $HdDir
+    $l = Get-LinkOnPath $dir
+    if ($l) { throw "$l is a junction or link. The installer never writes through one: make it a normal folder and start again. Nothing changed." }
+    if ([System.IO.File]::Exists($dir)) { throw "$dir is a file, not a folder. Nothing changed." }
+    $plan = New-Object System.Collections.ArrayList
+    $n = 0
+    try {
+        foreach ($r in $H.Rows) {
+            Show-Bar 'looking at the pictures in the game' $n $H.Rows.Count; $n++
+            $f = [System.IO.Path]::Combine($dir, $r.Name)
+            $x = @{ Row = $r; Do = 'copy'; Cur = ''; Len = 0L; Time = 0L }
+            [void]$plan.Add($x)
+            if (-not [System.IO.File]::Exists($f)) { if ([System.IO.Directory]::Exists($f)) { $x.Do = 'foreign' }; continue }
+            if (Get-LinkOnPath $f) { $x.Do = 'foreign'; continue }
+            $i = New-Object System.IO.FileInfo($f)
+            $x.Len = $i.Length; $x.Time = $i.LastWriteTimeUtc.Ticks
+            $x.Cur = Get-Md5 $f
+            if ($x.Cur -eq $r.Md5) { $x.Do = 'same'; continue }
+            $mine = ($H.Known.ContainsKey($r.Name) -and $H.Known[$r.Name].ContainsKey($x.Cur))
+            if (-not $mine -and $Rec -and $Rec.Rows.Contains($r.Name)) { $o = $Rec.Rows[$r.Name]; $mine = ($x.Cur -eq $o.Md5 -or $x.Cur -eq $o.Old) }
+            $x.Do = $(if ($mine) { 'replace' } else { 'foreign' })
+        }
+        if ($Rec) {
+            $now = @{}; foreach ($r in $H.Rows) { $now[$r.Name] = $true }
+            foreach ($o in $Rec.Rows.Values) { if (-not $now.ContainsKey($o.Name)) { [void]$plan.Add(@{ Row = $o; Do = 'drop'; Cur = ''; Len = 0L; Time = 0L }) } }
+        }
+    } finally { Hide-Bar }
+    return $plan.ToArray()
+}
+
+# ---- squeezing
+
+# The room a file really takes on the disk (-1 = cannot be told).
+function Get-DiskBytes([string]$Path) {
+    if ($script:DiskApi -eq 0) {
+        $script:DiskApi = -1
+        try {
+            Add-Type -Namespace Sh4r -Name Disk -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern uint GetCompressedFileSizeW(string path, out uint high);'
+            $script:DiskApi = 1
+        } catch { }
+    }
+    if ($script:DiskApi -lt 0) { return -1L }
+    $hi = [uint32]0
+    $lo = [Sh4r.Disk]::GetCompressedFileSizeW($Path, [ref]$hi)
+    if ($lo -eq [uint32]::MaxValue -and $hi -eq 0) { return -1L }
+    return ([long]$hi * 4294967296L + [long]$lo)
+}
+function Test-Squeezed([string]$Path) { $d = Get-DiskBytes $Path; return ($d -ge 0 -and $d -lt 0.95 * (New-Object System.IO.FileInfo($Path)).Length) }
+
+# Runs Windows' compact.exe on files of textures\ (names only). True = it ended well; what it did is measured afterwards.
+function Invoke-Compact([string[]]$Names, [string]$How) {
+    try {
+        $exe = [System.IO.Path]::Combine([Environment]::SystemDirectory, 'compact.exe')
+        if ($TestCompact) { $exe = $TestCompact }
+        if (-not [System.IO.File]::Exists($exe)) { return $false }
+        $i = New-Object System.Diagnostics.ProcessStartInfo($exe, ("$How /q " + ((@($Names) | ForEach-Object { '"' + $_ + '"' }) -join ' ')))
+        $i.WorkingDirectory = Get-GamePath $HdDir
+        $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+        $p = [System.Diagnostics.Process]::Start($i)
+        $e = $p.StandardError.ReadToEndAsync()
+        [void]$p.StandardOutput.ReadToEnd(); [void]$e.Result
+        $p.WaitForExit()
+        $c = $p.ExitCode; $p.Dispose()
+        return ($c -eq 0)
+    } catch { return $false }
+}
+
+# Squeezes files of the record that are in place, and reads each one back. A file that does not read back right is made plain again;
+# when that does not help either, it is written anew from the package. $Rows: @{ Name; Md5; ... } rows of the record.
+function Compress-HdGroup($Rows, $H) {
+    if ($script:HdSqueeze -lt 0 -or -not @($Rows).Count) { return }
+    $ok = Invoke-Compact @($Rows | ForEach-Object { $_.Name }) '/c /exe:lzx'
+    foreach ($r in $Rows) {
+        $f = Get-GamePath "$HdDir\$($r.Name)"
+        if ((Get-Md5 $f) -ne $r.Md5) {
+            $script:HdSqueeze = -1
+            [void](Invoke-Compact @($r.Name) '/u /exe')
+            if ((Get-Md5 $f) -ne $r.Md5) {
+                $row = @($H.Rows | Where-Object { $_.Name -eq $r.Name })[0]
+                if (-not $row.Src) { throw "$($r.Name) does not read back right after Windows squeezed it" }
+                Write-HdFile $row $f
+            }
+            $r.Disk = ''
+            continue
+        }
+        $r.Disk = $(if (Test-Squeezed $f) { 'small' } elseif ($ok) { 'full' } else { '' })        # full = tried, and Windows gains nothing with this one
+    }
+    if ($script:HdSqueeze -eq 0) { $script:HdSqueeze = $(if (@($Rows | Where-Object { $_.Disk -eq 'small' }).Count) { 1 } elseif ($ok) { 0 } else { -1 }) }
+}
+
+# One picture from the package to its place: written beside it, read back, moved over.
+function Write-HdFile($Row, [string]$Dst) {
+    $tmp = "$Dst$HdNewTail"
+    if ([System.IO.File]::Exists($tmp)) { [System.IO.File]::SetAttributes($tmp, [System.IO.FileAttributes]::Normal) }
+    $in = Open-PartFile $Row.Src "$HdDir\$($Row.Name)"
+    try { $out = [System.IO.File]::Open($tmp, 'Create', 'Write', 'None'); try { $in.CopyTo($out, 1048576) } finally { $out.Dispose() } } finally { $in.Dispose() }
+    if ((Get-Md5 $tmp) -ne $Row.Md5) { [System.IO.File]::Delete($tmp); throw "$($Row.Name) reads back wrong from the disk" }
+    Move-Over $tmp $Dst
+}
+
+# ---- asking, checking, putting in, taking out
+
+# What is in the game: $null, or @{ Version; Cut; Count; Disk }. ($Quick: without the room on the disk.)
+function Get-HdInstalled([switch]$Quick) {
+    $rec = Read-HdRecord
+    if ($null -eq $rec) { return $null }
+    $i = @{ Version = $rec.Version; Cut = ($rec.State -ne 'done'); Count = $rec.Rows.Count; Disk = 0L; Missing = 0 }
+    if (-not $Quick) {
+        foreach ($r in $rec.Rows.Values) {
+            $f = Get-GamePath "$HdDir\$($r.Name)"
+            if (-not [System.IO.File]::Exists($f)) { $i.Missing++; continue }
+            $d = Get-DiskBytes $f; if ($d -lt 0) { $d = (New-Object System.IO.FileInfo($f)).Length }
+            $i.Disk += $d
+        }
+    }
+    return $i
+}
+
+# The room needed at the worst moment. A file's squeezed size is taken from the zip (deflate, a little larger than what Windows
+# makes of it). Returns @{ Small = with squeezing; Full = without }.
+function Get-HdNeed($H, [long]$Download = 0) {
+    $small = 0L; $full = 0L; $big = 0L
+    foreach ($x in $H.Plan) {
+        if ($x.Do -notin 'copy', 'replace') { continue }
+        $r = $x.Row
+        $est = [long](0.45 * $r.Size)
+        if ($r.Src -and $r.Src.IsZip) { $est = [long](1.1 * $r.Src.Files["$HdDir\$($r.Name)"].CompressedLength) + 8192 }
+        $small += [math]::Min($est, $r.Size + 4096); $full += $r.Size + 4096
+        if ($r.Size -gt $big) { $big = $r.Size }
+    }
+    if ($full) { $small += [math]::Min($full, $HdGroupBytes + $big) }
+    $own = $Download + $MinFreeMB * 1MB
+    return @{ Small = [math]::Min($small, $full) + $own; Full = $full + $own }
+}
+# Refuses when there is not enough room. Returns $true when it is enough only if Windows can squeeze the files.
+function Assert-HdSpace($Need) {
+    $free = Get-FreeBytes
+    if ($free -lt 0 -or $free -ge $Need.Full) { return $false }
+    $root = [System.IO.Path]::GetPathRoot($script:Game)
+    $n = $(if ($script:HdSqueeze -lt 0) { $Need.Full } else { $Need.Small })
+    if ($free -lt $n) { throw "HD Textures need $(Get-BigText $n) of free space on $root, and only $(Get-BigText $free) are free. Make room and start again. No picture was changed." }
+    return $true
+}
+
+# Asks and checks, before anything is changed. Returns what Install-Hd needs, $null = not wanted or not usable. Nothing is looked up or
+# fetched here without a yes, a tick or -WithHdTextures.
+function Request-Hd {
+    if ($NoHdTextures) { return $null }
+    $want = [bool]($WithHdTextures -or $OnlyHdTextures)
+    $have = Get-HdInstalled -Quick
+    $p = Find-HdPackage
+    $name = 'HD Textures'
+    $q = ''; $go = $want
+    if ($p) {
+        $size = $(if ($p.Size) { " ($(Get-BigText $p.Size))" } else { '' })
+        $lies = "$name v$($p.Version) lie beside this installer$size"
+        if ($have -and [version]$p.Version -lt [version]$have.Version) { Write-Info "$lies, but the game has newer ones (v$($have.Version)): those stay."; return $null }
+        if ($have -and $have.Cut) { $q = "$lies. Their last installation was cut off in the middle. Finish it now?"; if ($Update) { $go = $true } }
+        elseif (-not $have) {
+            if ($Update -and -not $want) { Write-Info "$lies. The game is without them, and an update does not add them."; return $null }
+            $q = "${lies}: the rooms of the game redrawn in high resolution, Room 302 first. Install them too?"
+        } elseif ([version]$p.Version -gt [version]$have.Version) { $q = "$lies; the game has v$($have.Version). Update them too?"; if ($Update) { $go = $true } }
+        elseif ($want) { $q = '' } elseif ($Update) { Write-Info "$name v$($p.Version) are in the game already."; return $null }
+        else { $q = "$lies and are in the game already. Check them and put back what is missing?" }
+    } else {
+        if (-not (Test-PartsNet)) {
+            if ($want) { $script:HdState = 'failed'; if ($NoBase -or $OnlyHdTextures) { throw "$name are not beside this installer and cannot be downloaded here. Nothing changed." }; Write-Warn "$name are not beside this installer and cannot be downloaded here." }
+            return $null
+        }
+        $l = Get-LocalPart 'hdtex'
+        $newer = ($have -and -not $have.Cut -and $l -and [version]$l.Version -gt [version]$have.Version)
+        if (-not $want) {
+            if (-not $have -and -not (Test-HdOffered)) { return $null }
+            if (($Update -or ($have -and -not $have.Cut)) -and -not $newer) { return $null }      # "Check for updates" looks for newer ones
+            if ((Test-NoConsole) -and -not $TestYes -and -not $TestYesKeys) { return $null }       # nobody to ask: nothing is looked up
+        }
+        $size = 'several GB'
+        if ($l) { $size = "download $(Get-BigText (Get-FilesSize $l)), then $(Get-BigText $(if ($l.Disk) { $l.Disk } else { Get-FilesSize $l })) in the game folder" }
+        $q = $(if ($newer) { "Newer $name are out (v$($l.Version); the game has v$($have.Version)). Download what changed and update them too?" } elseif ($have) { "The installation of $name was cut off in the middle. Finish it now ($size)?" } else { "${name}: the rooms of the game redrawn in high resolution, Room 302 first ($size). Download and install them too?" })
+    }
+    if ($WhatIfPreference) {
+        $from = $(if ($p) { "$name v$($p.Version) from beside this installer" } else { "$name" })
+        if ($go) { Write-Info "WhatIf: $from would be $(if (-not $p) { 'downloaded and ' })put into textures\." } elseif ($p) { Write-Info "WhatIf: $lies. You would be asked whether to install them too." }
+        return $null
+    }
+    if (-not $go -and -not (Read-YesNo $q 'hdtex')) { return $null }
+    $script:HdPackAsk = $false
+    $pack = Get-PackLine
+    if ($pack.State -eq 'off' -and $pack.Writable -and -not $script:EileenSkins) {
+        $script:HdPackAsk = (Read-YesNo 'HD Textures need texture replacement, and your settings have it switched off. Switch it on?' 'hdpack')
+    }
+    if (-not $p) { $h = New-Hd '0.0'; $h.Local = $false; return $h }
+    $h = New-Hd $p.Version
+    try {
+        Open-Hd $h $p.Packages
+        $h.Plan = @(Get-HdPlan $h (Read-HdRecord))
+        Assert-HdPackage $h
+        [void](Assert-HdSpace (Get-HdNeed $h))
+    } catch {
+        Close-Hd $h
+        $script:HdState = 'failed'
+        $m = Get-InnerText $_
+        if ($NoBase -or $OnlyHdTextures) { throw "$m$(if ($m -notmatch 'changed$') { '. Nothing changed' })." }
+        Write-Warn "$name are not installed: $m."
+        return $null
+    }
+    Write-Info "$name v$($h.Version): $($h.Rows.Count) picture(s) checked."
+    return $h
+}
+
+# The download: first the lists (small, when the release has them), then only the packages that hold something the game lacks.
+function Receive-Hd($H) {
+    $info = Get-NewestParts
+    if (-not $info.Parts.ContainsKey('hdtex') -or -not $info.Parts['hdtex'].Files.Count) { throw 'the newest release names no HD Textures' }
+    $t = $info.Parts['hdtex']
+    $rec = Read-HdRecord
+    if ($rec -and [version]$t.Version -lt [version]$rec.Version) { Write-Info "HD Textures: the game has newer ones (v$($rec.Version)) than the newest release (v$($t.Version)): those stay."; return $false }
+    $H.Version = $t.Version; $H.Part = $t
+    $files = @($t.Files)
+    $ml = @($t.Lists | Where-Object { $_.Name -eq $HdManifestName }); $kl = @($t.Lists | Where-Object { $_.Name -eq $HdKnownName })
+    if ($ml.Count -eq 1) {
+        $txt = @{}
+        foreach ($f in @($ml) + @($kl)) {
+            $b = Get-PartBytes (Get-PartUrl $t.Tag $f.Name) 16MB
+            $alg = [System.Security.Cryptography.SHA256]::Create()
+            try { $sha = ([System.BitConverter]::ToString($alg.ComputeHash($b))).Replace('-', '').ToLowerInvariant() } finally { $alg.Dispose() }
+            if ($sha -ne $f.Sha) { throw "the checksum of $($f.Name) is wrong" }
+            $txt[$f.Name] = [System.Text.Encoding]::UTF8.GetString($b).TrimStart([char]0xFEFF)
+        }
+        Read-HdLists $H $txt[$HdManifestName] $(if ($txt.ContainsKey($HdKnownName)) { $txt[$HdKnownName] } else { '' })
+        $H.Plan = @(Get-HdPlan $H $rec)
+        $need = @{}; foreach ($x in $H.Plan) { if ($x.Do -in 'copy', 'replace') { $need[$x.Row.Part] = $true } }
+        $files = @($t.Files | Where-Object { $_.Name -notmatch '-(\d+)of\d+\.zip$' -or $need.ContainsKey([int]$Matches[1]) })
+        if (-not $need.Count) { $files = @() }
+    }
+    if (-not $files.Count) { return $true }
+    $dir = Get-PartsDownDir
+    $down = 0L
+    foreach ($f in $files) {
+        $there = 0L
+        foreach ($n in $f.Name, "$($f.Name).part") { $q = [System.IO.Path]::Combine($dir, $n); if ([System.IO.File]::Exists($q)) { $there = [math]::Max($there, (New-Object System.IO.FileInfo($q)).Length) } }
+        $down += [math]::Max(0L, $f.Size - $there)
+    }
+    if ($H.Plan.Count) { $n = Get-HdNeed $H $down }
+    else { $d = $(if ($t.Disk) { $t.Disk } else { Get-FilesSize $t }); $n = @{ Small = $down + $d + $HdGroupBytes + $MinFreeMB * 1MB; Full = $down + [math]::Max($t.Bytes, $d) + $MinFreeMB * 1MB } }
+    [void](Assert-HdSpace $n)                                        # before a single byte of the large files is fetched
+    Write-Info "Downloading HD Textures v$($t.Version) ($(Get-BigText $down)) ..."
+    $packs = @(); $i = 0
+    foreach ($f in $files) {
+        $i++
+        $file = [System.IO.Path]::Combine($dir, $f.Name)
+        try { Save-Part $t.Tag $f $file $(if ($files.Count -gt 1) { "HD Textures ($i of $($files.Count))" } else { 'HD Textures' }) }
+        catch { throw "$(Get-InnerText $_). What was downloaded so far is kept: start the installer again and it goes on from there" }
+        $packs += @{ Path = $file; IsZip = $true; Version = [version]$t.Version; No = $i; Of = $files.Count; Size = $f.Size }
+    }
+    Open-Hd $H $packs
+    $H.Plan = @(Get-HdPlan $H $rec)
+    Assert-HdPackage $H
+    return $true
+}
+
+# Puts HD Textures in. Throws one sentence when it cannot be finished (Install-HdLast turns that into a warning after Base).
+function Install-Hd($H) {
+    $script:HdState = 'failed'
+    $dir = Get-GamePath $HdDir
+    try {
+        if (-not $H.Local) { Write-Host ''; if (-not (Receive-Hd $H)) { $script:HdState = ''; return } }
+        $rec = Read-HdRecord
+        $new = @{ Version = $H.Version; State = 'unfinished'; Pack = ''; Rows = [ordered]@{} }
+        if ($rec) { $new.Pack = $rec.Pack } else { $new.Pack = (Get-PackLine).State }
+        $work = @(); $drop = @(); $foreign = @(); $same = 0
+        foreach ($x in $H.Plan) {
+            $r = $x.Row
+            switch ($x.Do) {
+                'foreign' { $foreign += $r.Name }
+                'drop'    { $drop += $r; $new.Rows[$r.Name] = $r }
+                default {
+                    $disk = ''; if ($x.Do -eq 'same') { $same++; if ($rec -and $rec.Rows.Contains($r.Name) -and $rec.Rows[$r.Name].Md5 -eq $r.Md5) { $disk = $rec.Rows[$r.Name].Disk } } else { $work += $x }
+                    $new.Rows[$r.Name] = @{ Name = $r.Name; Size = $r.Size; Md5 = $r.Md5; Old = $(if ($x.Do -eq 'replace') { $x.Cur } else { '' }); Disk = $disk }
+                }
+            }
+        }
+        Write-Info ("HD Textures v{0}: {1} picture(s): {2} to write, {3} there already, {4} of another mod." -f $H.Version, $H.Rows.Count, $work.Count, $same, $foreign.Count)
+        $tight = Assert-HdSpace (Get-HdNeed $H)
+        # left-overs of a run that was cut off
+        if ([System.IO.Directory]::Exists($dir)) { foreach ($r in $H.Rows) { $t = [System.IO.Path]::Combine($dir, "$($r.Name)$HdNewTail"); if ([System.IO.File]::Exists($t)) { [System.IO.File]::SetAttributes($t, [System.IO.FileAttributes]::Normal); [System.IO.File]::Delete($t) } } }
+        # pictures that are there already and were not squeezed yet: they free room, so they come first
+        $plain = @()
+        foreach ($x in $H.Plan) { if ($x.Do -eq 'same') { $o = $new.Rows[$x.Row.Name]; if ($o.Disk -ne 'full' -and -not (Test-Squeezed ([System.IO.Path]::Combine($dir, $o.Name)))) { $o.Disk = ''; $plain += $o } else { if ($o.Disk -ne 'full') { $o.Disk = 'small' } } } }
+        $all = $plain.Count + $work.Count; $n = 0
+        if ($all -or $drop.Count -or -not $rec -or $rec.State -ne 'done') {
+            [void][System.IO.Directory]::CreateDirectory($dir)
+            if ($tight -and $work.Count -and -not $plain.Count) {     # only enough room when squeezing works: try it on the first picture, before anything else
+                $w = $work[0]; $t = "$($w.Row.Name)$HdNewTail"; $f = [System.IO.Path]::Combine($dir, $t)
+                $in = Open-PartFile $w.Row.Src "$HdDir\$($w.Row.Name)"
+                try { $out = [System.IO.File]::Open($f, 'Create', 'Write', 'None'); try { $in.CopyTo($out) } finally { $out.Dispose() } } finally { $in.Dispose() }
+                $ok = ((Invoke-Compact @($t) '/c /exe:lzx') -and (Get-Md5 $f) -eq $w.Row.Md5 -and (Test-Squeezed $f))
+                [System.IO.File]::Delete($f)
+                if (-not $ok) { $script:HdSqueeze = -1; if (-not $rec -and @([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { [System.IO.Directory]::Delete($dir, $false) }; [void](Assert-HdSpace (Get-HdNeed $H)) }
+            }
+            Write-HdRecord $new
+            $script:HdBegun = $true
+            $at = 0
+            foreach ($set in 'plain', 'work') {
+                $list = @($(if ($set -eq 'plain') { $plain } else { $work })); $at = 0
+                while ($at -lt $list.Count) {
+                    $group = @(); $bytes = 0L
+                    while ($at -lt $list.Count -and $group.Count -lt $HdGroupFiles -and ($bytes -lt $HdGroupBytes)) {
+                        if ($set -eq 'plain') { $group += $list[$at]; $bytes += $list[$at].Size; $at++; continue }
+                        $x = $list[$at]; $r = $x.Row; $f = [System.IO.Path]::Combine($dir, $r.Name); $at++
+                        Show-Bar 'putting in HD Textures' $n $all
+                        $free = Get-FreeBytes
+                        if ($free -ge 0 -and $free -lt $r.Size + 20MB) { throw "the drive is full. Make room on $([System.IO.Path]::GetPathRoot($script:Game)) and start the installer again: it goes on where it stopped" }
+                        $i = New-Object System.IO.FileInfo($f)          # still what was looked at before?
+                        $moved = $(if ($x.Do -eq 'copy') { $i.Exists } else { -not $i.Exists -or $i.Length -ne $x.Len -or $i.LastWriteTimeUtc.Ticks -ne $x.Time })
+                        if ($moved -and $i.Exists -and (Get-Md5 $f) -ne $r.Md5) { $foreign += $r.Name; $new.Rows.Remove($r.Name); $n++; continue }
+                        Write-HdFile $r $f
+                        $group += $new.Rows[$r.Name]; $bytes += $r.Size
+                        $script:HdWritten++
+                        if ($TestStopAfter -and $script:HdWritten -ge $TestStopAfter) { [System.Diagnostics.Process]::GetCurrentProcess().Kill() }
+                    }
+                    Show-Bar 'putting in HD Textures' $n $all
+                    Compress-HdGroup $group $H
+                    $n += $group.Count
+                }
+            }
+            foreach ($o in $drop) {
+                $f = Get-GamePath "$HdDir\$($o.Name)"
+                try { if ([System.IO.File]::Exists($f) -and (Get-Md5 $f) -in @($o.Md5, $o.Old)) { Remove-ToRecycleBin $f }; $new.Rows.Remove($o.Name) }
+                catch { Write-Warn "an old picture of HD Textures could not be removed: $($o.Name) ($(Get-InnerText $_))" }
+            }
+            foreach ($o in $new.Rows.Values) { $o.Old = '' }
+        } else { Write-Info 'HD Textures: everything is in place, nothing was changed.' }
+        Hide-Bar
+        $new.State = 'done'
+        Write-HdRecord $new                                          # writes nothing when nothing changed
+        Close-Hd $H
+        Remove-PartsDownloads
+        if ($foreign.Count) { Write-Warn ("{0} picture(s) in textures\ belong to another mod and were left alone: {1}{2}" -f $foreign.Count, ((@($foreign) | Select-Object -First 5) -join ', '), $(if ($foreign.Count -gt 5) { ' ...' } else { '' })) }
+        Set-HdPack
+        $full = 0L; $disk = 0L
+        foreach ($o in $new.Rows.Values) { $full += $o.Size; $d = Get-DiskBytes ([System.IO.Path]::Combine($dir, $o.Name)); $disk += $(if ($d -lt 0) { $o.Size } else { $d }) }
+        $t = "HD Textures v$($H.Version) are in: $($new.Rows.Count) pictures, $(Get-BigText $disk) in the game folder"
+        if ($script:HdSqueeze -lt 0 -or $disk -gt 0.95 * $full) { $t += '. Windows cannot squeeze them on this drive, so they take their full size' } else { $t += " (Windows keeps them squeezed; plain they would take $(Get-BigText $full))" }
+        Write-Info "$t."
+        $script:HdState = 'done'
+        Send-Window @('fact', 'hdtexText', "$t.")
+    } catch {
+        $m = Get-InnerText $_
+        if ($script:HdBegun) { $m += '. Some of the pictures are in; start the installer again to finish, or to take them out' }
+        throw "HD Textures are not (completely) installed: $m."
+    } finally { Hide-Bar; Close-Hd $H; Send-Window @('fact', 'hdtex', $script:HdState) }
+}
+
+# After Base: a problem with HD Textures ends in one warning.
+function Install-HdLast($H) { try { Install-Hd $H } catch { Write-Warn "$(Get-InnerText $_). SH4 Refined itself is installed." } }
+
+# [Textures] Pack=1 makes SH4 Refined read textures\. A player's own Pack=0 is changed only after a yes; without a settings file the
+# game's first start makes one with Pack=1 (sh4windowmod.c, CreateIni: it looks for the record of HD Textures).
+function Set-HdPack {
+    $p = Get-PackLine
+    $at = -1
+    $folder = Get-IniLine $p.Text 'Textures' 'Folder' ([ref]$at)
+    if ($folder -and $folder.Trim() -ine $HdDir) { Write-Warn "Your settings read pictures from another folder (Folder=$folder under [Textures] in $OwnDirName\SH4Refined.ini), so HD Textures do not show. Set Folder=textures, with the game closed." }
+    if ($p.State -in 'nofile', 'on') { return }
+    if ($p.State -eq 'none' -or ($p.State -eq 'off' -and ($script:HdPackAsk -or $script:EileenSkins))) {
+        try { $p = Write-PackLine $p '1'; if ($p.State -eq 'on') { Write-Info 'Switched texture replacement on in your settings (Pack=1).'; return } } catch { }
+    }
+    Write-Warn "HD Textures do not show yet: texture replacement is switched off. Set Pack=1 under [Textures] in $OwnDirName\SH4Refined.ini, with the game closed."
+}
+
+# Takes HD Textures out: the files of the record that are still ours go to the Recycle Bin; everybody else's stay.
+function Invoke-HdUninstall {
+    $rec = Read-HdRecord
+    if ($null -eq $rec) { throw 'HD Textures are not in this game folder (this installer did not put them there). Nothing changed.' }
+    $left = [ordered]@{}; $n = 0; $out = 0; $changed = @(); $size = 0L
+    foreach ($r in $rec.Rows.Values) {
+        Show-Bar 'removing HD Textures' $n $rec.Rows.Count; $n++
+        $f = Get-GamePath "$HdDir\$($r.Name)"
+        try {
+            $l = Get-LinkOnPath $f
+            if ($l) { $changed += $r.Name; continue }
+            $t = "$f$HdNewTail"
+            if ([System.IO.File]::Exists($t)) { [System.IO.File]::Delete($t) }
+            if (-not [System.IO.File]::Exists($f)) { continue }
+            $md5 = Get-Md5 $f
+            if ($md5 -ne $r.Md5 -and $md5 -ne $r.Old) { $changed += $r.Name; continue }
+            $d = Get-DiskBytes $f; if ($d -gt 0) { $size += $d }
+            Remove-ToRecycleBin $f
+            $out++
+        } catch { Write-Warn "could not remove $HdDir\$($r.Name): $(Get-InnerText $_)"; $left[$r.Name] = $r }
+    }
+    Hide-Bar
+    Remove-PartsDownloads
+    if ($changed.Count) { Write-Info ("  left: {0} picture(s) that were changed since: {1}{2}" -f $changed.Count, ((@($changed) | Select-Object -First 5) -join ', '), $(if ($changed.Count -gt 5) { ' ...' } else { '' })) }
+    if ($left.Count) {
+        $rec.Rows = $left
+        Write-HdRecord $rec
+        Write-Warn "$($left.Count) picture(s) of HD Textures could not be removed. Close what uses them and take HD Textures out again."
+        $script:HdState = 'stays'; Send-Window @('fact', 'hdtex', 'stays')
+        return
+    }
+    $dir = Get-GamePath $HdDir
+    $others = @()
+    if ([System.IO.Directory]::Exists($dir)) {
+        $others = @([System.IO.Directory]::GetFiles($dir, '*.dds', [System.IO.SearchOption]::AllDirectories))
+        if (@([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { try { [System.IO.Directory]::Delete($dir, $false) } catch { } }
+    }
+    # Pack back to 0 only where this installer had switched it on, and only when no other picture needs it
+    if (-not $others.Count -and $rec.Pack -in 'off', 'none') {
+        $p = Get-PackLine
+        if ($p.State -eq 'on' -and $p.Writable) { try { [void](Write-PackLine $p '0'); Write-Info 'Switched texture replacement off again (Pack=0): nothing else needs it.' } catch { Write-Info "your settings could not be changed ($(Get-InnerText $_)); Pack=1 without pictures does nothing" } }
+    }
+    Remove-ToRecycleBin (Get-GamePath $HdRecordRel)
+    Write-Info ("HD Textures are out: $out picture(s) went to the Recycle Bin$(if ($size -gt 0) { " ($(Get-BigText $size); empty it to get the room back)" }).")
+    $script:HdState = 'out'; Send-Window @('fact', 'hdtex', 'out')
+}
+function Invoke-UninstallHdOnly {
+    if ($null -eq (Get-HdInstalled -Quick)) { throw 'HD Textures are not in this game folder (this installer did not put them there). Nothing changed.' }
+    if (-not $PSCmdlet.ShouldProcess($script:Game, 'take HD Textures out')) { Write-Info 'WhatIf: nothing changed.'; return }
+    $ConfirmPreference = 'None'
+    Invoke-HdUninstall
+    Remove-EmptyDirs @('SH4Refined\data\install', 'SH4Refined\data', $OwnDirName)
+}
+
+# -NoBase, -OnlyHdTextures: some parts, and Base stays as it is (or stays out).
+function Invoke-InstallParts {
+    Write-Info "Game folder: $script:Game"
+    Write-Info 'Mode: single parts (Base stays as it is)'
+    $script:BaseIs = ''
+    if ($WhatIfPreference) {
+        if (-not $OnlyHdTextures) { [void](Request-Tools); Show-EileenPlan }
+        [void](Request-Hd)
+        Write-Info 'WhatIf: nothing changed.'
+        return
+    }
+    if (-not $PSCmdlet.ShouldProcess($script:Game, 'install single parts')) { Write-Info 'Nothing changed.'; return }
+    $ConfirmPreference = 'None'
+    $tools = @(); $eileen = $null
+    if (-not $OnlyHdTextures) {
+        $tools = @(Select-ToolsToInstall @(Request-Tools))
+        $eileen = Request-Eileen
+    }
+    $hd = Request-Hd
+    if (-not $tools.Count -and $null -eq $eileen -and $null -eq $hd) {
+        if ($script:EileenState -eq 'failed') { throw 'Nothing was put in (see above).' }
+        Write-Info 'Nothing to do.'; return
+    }
+    $did = @(); $bad = @()
+    if ($tools.Count) { Install-ToolsAlone $tools; $did += 'Tools'; $script:ToolsState = 'done'; Send-Window @('fact', 'tools', 'done') }
+    if ($null -ne $eileen) {
+        Install-Eileen $eileen
+        Send-Window @('fact', 'eileen', $script:EileenState)
+        if ($script:EileenState -eq 'done') { $did += 'Playable Eileen' } else { $bad += 'Playable Eileen was not put in (see above).' }
+    } elseif ($script:EileenState -eq 'failed') { $bad += 'Playable Eileen was not put in (see above).' }
+    if ($null -ne $hd) { try { Install-Hd $hd; if ($script:HdState -eq 'done') { $did += 'HD Textures' } } catch { $bad += (Get-InnerText $_) + '.' } }
+    if (Test-OwnDir $OwnDirName) { $r = Save-InstallReport; Send-Window @('fact', 'report', $r) }
+    if ($did.Count) { Write-Info "Put in and checked: $($did -join ', ')." }
+    if ($bad.Count) { throw ($bad -join ' ') }
+}
+
+# Text mode, "Add or remove parts": one question for each part, then one run of this installer for what comes in and one for
+# each part that goes out (the same runs the window makes). Returns the exit code.
+function Invoke-PartsMenu {
+    $runs = New-Object System.Collections.ArrayList; $out = New-Object System.Collections.ArrayList
+    $in = @()
+    $lt = Get-LocalPart 'tools'; $lh = Get-LocalPart 'hdtex'
+    $bundled = [System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName))
+    if ($null -ne (Get-GameEileen)) { if (Read-YesNo 'Playable Eileen is in the game. Take her out?' 'menu:eileen') { [void]$out.Add(@('-Uninstall', '-OnlyEileen')) } }
+    elseif (Read-YesNo 'Playable Eileen is not in the game. Put her in?' 'menu:eileen') { $in += '-WithEileen' }
+    if (Test-ToolsIn) { if (Read-YesNo 'The Tools are in the game. Take them out?' 'menu:tools') { [void]$out.Add(@('-Uninstall', '-ToolsOnly')) } }
+    elseif (Read-YesNo "The Tools are not in the game$(if ($lt -and -not $bundled) { " (download $(Get-BigText (Get-FilesSize $lt)))" }). Put them in?" 'menu:tools') { $in += '-WithTools' }
+    $hd = Get-HdInstalled -Quick; $addHd = $false
+    if ($hd -and -not $hd.Cut) { if (Read-YesNo 'HD Textures are in the game. Take them out?' 'menu:hdtex') { [void]$out.Add(@('-Uninstall', '-OnlyHdTextures')) } }
+    elseif ($null -eq $hd -and $null -eq (Find-HdPackage) -and -not (Test-HdOffered)) { }      # none to be had
+    elseif (Read-YesNo "HD Textures are not $(if ($hd) { 'completely ' })in the game$(if ($lh) { " (download $(Get-BigText (Get-FilesSize $lh)), then $(Get-BigText $(if ($lh.Disk) { $lh.Disk } else { Get-FilesSize $lh })) in the game folder)" }). Put them in?" 'menu:hdtex') { $addHd = $true }
+    if (Read-YesNo 'Base is in the game: the mod itself. Take it out? Playable Eileen then goes on with the original game''s menus; Tools and HD Textures have nothing to work for.' 'menu:base') { [void]$out.Add(@('-Uninstall', '-NoEileen', '-NoTools', '-NoHdTextures')) }
+    if ($in.Count) {
+        $a = @($(if ($bundled) { '-Update' } else { '-NoBase' }), '-NoHdTextures') + $in
+        if ($in -notcontains '-WithEileen') { $a += '-NoEileen' }
+        if ($in -notcontains '-WithTools') { $a += '-NoTools' }
+        [void]$runs.Add($a)
+    }
+    if ($addHd) { [void]$runs.Add(@('-OnlyHdTextures')) }
+    foreach ($o in $out) { [void]$runs.Add($o) }
+    if (-not $runs.Count) { Write-Info 'Nothing chosen: nothing changed.'; return 0 }
+    $code = 0
+    foreach ($r in $runs) { $code = Invoke-Again ([System.IO.Path]::Combine($script:PkgDir, 'Install-SH4Refined.ps1')) (@('-GameDir', $script:Game) + $r) $true; if ($code) { break } }
+    return $code
+}
+
+# Starts one of our scripts in this same text window, so that it can ask; returns its exit code. $Tests: hand on the test switches.
+function Invoke-Again([string]$Script, [string[]]$Arguments, [bool]$Tests) {
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Script) + $Arguments
+    if ([Environment]::GetCommandLineArgs() -contains '-NonInteractive') { $a = @('-NonInteractive') + $a }
+    if ($Tests) { foreach ($k in $script:Bound.Keys) { if ($k -like 'Test*' -and $k -ne 'TestMenu') { $a += "-$k"; if ($script:Bound[$k] -isnot [System.Management.Automation.SwitchParameter]) { $a += (@($script:Bound[$k]) -join ',') } } } }
+    $line = (@($a) | ForEach-Object { ConvertTo-ArgText ([string]$_) }) -join ' '
+    $p = Start-Process -FilePath ([System.IO.Path]::Combine($PSHOME, 'powershell.exe')) -ArgumentList $line -NoNewWindow -PassThru
+    $null = $p.Handle
+    $p.WaitForExit()
+    return [int]$p.ExitCode
+}
+
+# The updater: in this package, else the one in the game folder ('' = none).
+function Find-Updater {
+    foreach ($f in @([System.IO.Path]::Combine($script:PkgDir, 'Update-SH4Refined.ps1'), [System.IO.Path]::Combine($script:PkgDir, 'Game folder files\SH4Refined\Tools\Update-SH4Refined.ps1'), (Get-GamePath 'SH4Refined\Tools\Update-SH4Refined.ps1'))) {
+        if ([System.IO.File]::Exists($f) -and (Select-String -LiteralPath $f -SimpleMatch '[string]$Engine' -Quiet)) { return $f }
+    }
+    return ''
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -3853,7 +5036,8 @@ function Invoke-Uninstall {
     if ($ToolsOnly) { Invoke-UninstallToolsOnly; return }
     Read-KnownMd5
     $rows = @(Read-InstallManifest)                  # every row checked first: one bad row and nothing changes
-    if ($rows.Count -eq 0) {
+    $partsOnly = ($rows.Count -eq 0 -and ((-not $NoTools -and @(Read-ToolsRecord).Count -gt 0) -or (-not $NoHdTextures -and $null -ne (Get-HdInstalled -Quick))))      # v4.9.0: parts without Base
+    if ($rows.Count -eq 0 -and -not $partsOnly) {
         throw ('SH4Refined\install.manifest.csv is missing: this installer did not install SH4 Refined here, so it ' +
                'removes nothing. See Docs\INSTALL.md to remove the files by hand.')
     }
@@ -3907,9 +5091,16 @@ function Invoke-Uninstall {
         elseif ($peOut -and -not $NoEileen) { Write-Info '  ask      Playable Eileen (it stays unless you answer yes)' }
         else { $peOut = $false; Write-Info '  keep     Playable Eileen' }
     }
+    $hdOut = ($null -ne (Get-HdInstalled -Quick))    # v4.9.0
+    if ($hdOut) {
+        if ($WithHdTextures) { Write-Info '  recycle  HD Textures' }
+        elseif (-not $NoHdTextures) { Write-Info '  ask      HD Textures (they stay unless you answer yes)' }
+        else { $hdOut = $false; Write-Info '  keep     HD Textures' }
+    }
     if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall SH4 Refined')) { Write-Info 'WhatIf: nothing changed.'; return }
     $ConfirmPreference = 'None'
     if ($peOut -and ($WithEileen -or (Read-YesNo 'Remove Playable Eileen too?'))) { Invoke-EileenUninstall }
+    if ($hdOut -and ($WithHdTextures -or (Read-YesNo 'Remove HD Textures too?' 'hdtex'))) { try { Invoke-HdUninstall } catch { Write-Warn "HD Textures could not be removed: $(Get-InnerText $_)." } }
     $dirs = @{}
     foreach ($s in $ownState) {
         try { Remove-ToRecycleBin (Get-GamePath $s); $dirs['SH4Refined\data'] = $true }
@@ -3949,7 +5140,7 @@ function Invoke-Uninstall {
     if ($trKeys.Count) { Invoke-ToolsUninstall $trec }
     $left = @($keep)
     $mf = Get-OwnPath 'manifest'
-    if ($left.Count -eq 0) { Remove-ToRecycleBin $mf } else {
+    if ($left.Count -eq 0) { if ([System.IO.File]::Exists($mf)) { Remove-ToRecycleBin $mf } } else {
         $text = "# SH4 Refined install manifest: the rows left after an uninstall (files changed since the install).`r`n" +
                 (($left | ConvertTo-Csv -NoTypeInformation) -join "`r`n") + "`r`n"
         [System.IO.File]::WriteAllText($mf, $text, [System.Text.Encoding]::ASCII)
@@ -4004,6 +5195,8 @@ function Invoke-RunAgainMenu {
     if ($cmp -lt 0) { Write-Info "This package (v$pkg) is OLDER than the installed SH4 Refined ($instText): no downgrade is offered." }
     $offer['3'] = 'uninstall'; $parts += '[3] Uninstall'
     $offer['4'] = 'check'; $parts += '[4] Check only'
+    if ($cmp -ge 0) { $offer['5'] = 'parts'; $parts += '[5] Add or remove parts' }                # v4.9.0
+    if (Find-Updater) { $offer['6'] = 'updates'; $parts += '[6] Check for updates' }
     Write-Info (($parts -join '  ') + '  [Enter] Cancel')
     if ($TestMenu) { $a = [string]$TestMenu }
     else { try { $a = Read-Host 'Your choice' } catch { $a = '' } }
@@ -4013,6 +5206,7 @@ function Invoke-RunAgainMenu {
         'update'    { $script:Update = [System.Management.Automation.SwitchParameter]::Present }
         'uninstall' { $script:Uninstall = [System.Management.Automation.SwitchParameter]::Present }
         'check'     { $script:WhatIfPreference = $true }
+        default     { return $offer[$a] }
     }
     return 'go'
 }
@@ -4044,7 +5238,8 @@ function Test-WritableByRights([string]$Dir) {
 
 # What a package offers: sizes from its lists (the files themselves are checked when it is installed).
 function Get-PackageDescription {
-    $d = [ordered]@{ version = '?'; problem = ''; refinedBytes = 0L; rendererBytes = 0L; toolsBytes = 0L; tools = @(); rows = @{} }
+    $d = [ordered]@{ version = '?'; problem = ''; refinedBytes = 0L; rendererBytes = 0L; toolsBytes = 0L; tools = @(); rows = @{}
+                    toolsFrom = 'none'; toolsVersion = ''; toolsDownload = 0L; hdtex = [ordered]@{ from = 'none'; version = ''; download = 0L; disk = 0L; full = 0L; problem = '' } }
     if (-not [System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))) { $d.problem = 'The files of SH4 Refined are not beside the installer. Unpack the whole zip first (right-click it, choose Extract All).'; return $d }
     $csv = Read-CommentedCsv ([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))
     if ($csv.Meta.ContainsKey('version')) { $d.version = [string]$csv.Meta['version'] }
@@ -4060,7 +5255,22 @@ function Get-PackageDescription {
         foreach ($k in $ToolDefs.Keys) {
             if ($seen.ContainsKey($k)) { $d.tools += [ordered]@{ key = $k; name = $ToolDefs[$k].Name; version = [string]$csv.Meta["${k}_version"] } }
         }
+        $d.toolsFrom = 'package'
+    } else {                                                         # v4.9.0: beside the installer, or to be downloaded (nothing is looked up here)
+        $l = Get-LocalPart 'tools'
+        $p = Find-ToolsPackage
+        if ($p) { $d.toolsFrom = 'beside'; $d.toolsVersion = [string]$p.Version; $d.toolsBytes = $(if ($l -and $l.Bytes) { $l.Bytes } else { [math]::Max(1L, 2 * $p.Size) }) }
+        elseif (Test-PartsNet) { $d.toolsFrom = 'download'; if ($l) { $d.toolsVersion = $l.Version; $d.toolsBytes = $l.Bytes; $d.toolsDownload = Get-FilesSize $l } }
     }
+    $l = Get-LocalPart 'hdtex'
+    $p = Find-HdPackage
+    if ($l) { $d.hdtex.disk = $l.Disk; $d.hdtex.full = $l.Bytes }
+    if ($p -and $p.Missing.Count -and (Test-PartsNet)) { $d.hdtex.problem = "Only a part of them lies beside this installer (number $($p.Missing -join ' and ') of $($p.Of) is missing)."; $p = $null }
+    if ($p) {
+        $d.hdtex.from = 'beside'; $d.hdtex.version = $p.Version
+        if ($p.Missing.Count) { $d.hdtex.problem = "Number $($p.Missing -join ' and ') of $($p.Of) is missing beside this installer." }
+        if (-not $l -or $l.Version -ne $p.Version) { $d.hdtex.disk = $p.Size; $d.hdtex.full = 0L }
+    } elseif ((Test-PartsNet) -and (Test-HdOffered)) { $d.hdtex.from = 'download'; if ($l) { $d.hdtex.version = $l.Version; $d.hdtex.download = Get-FilesSize $l } }
     return $d
 }
 
@@ -4068,7 +5278,8 @@ function Get-PackageDescription {
 function Get-GameDescription([string]$Dir, $Pkg) {
     $g = [ordered]@{ path = $Dir; ok = $false; why = ''; running = ''; writable = $true; needsAdmin = $false; freeMB = -1; needMB = $MinFreeMB
                      installed = $false; version = ''; compare = 1; manifestProblem = ''; renderer = $false; foreign = @(); tools = @(); toolsRecorded = $false
-                     eileen = ''; eileenHalf = $false; eileenCut = $false; eileenOut = $false; own = @() }
+                     eileen = ''; eileenHalf = $false; eileenCut = $false; eileenOut = $false; own = @()
+                     hdtex = ''; hdtexCut = $false; hdtexCount = 0; hdtexDisk = 0L; hdtexPart = 0L; hdtexMissing = 0; toolsBroken = $false }
     try { $script:Game = [System.IO.Path]::GetFullPath($Dir); $g.path = $script:Game; Assert-GameFolder; $g.ok = $true } catch { $g.why = $_.Exception.Message; return $g }
     try { Assert-GameClosed } catch { $g.running = $_.Exception.Message }
     $own = Get-GamePath $OwnDirName
@@ -4103,6 +5314,13 @@ function Get-GameDescription([string]$Dir, $Pkg) {
     $g.eileenHalf = Test-EileenHalf
     $g.eileenCut = [System.IO.File]::Exists((Get-GamePath $EileenJournalRel))
     $g.eileenOut = [System.IO.File]::Exists((Get-GamePath $EileenUninstRel))
+    try {                                                            # v4.9.0
+        $h = Get-HdInstalled
+        if ($h) { $g.hdtex = $h.Version; $g.hdtexCut = $h.Cut; $g.hdtexCount = $h.Count; $g.hdtexDisk = $h.Disk; $g.hdtexMissing = $h.Missing }
+        foreach ($r in @(Read-ToolsRecord | ForEach-Object { [string]$_.tool } | Select-Object -Unique)) { if (-not (Test-ToolWhole $ToolDefs[$r.ToLowerInvariant()])) { $g.toolsBroken = $true } }
+        $dd = Get-GamePath $PartsDownRel
+        if ([System.IO.Directory]::Exists($dd) -and -not (Get-LinkOnPath $dd)) { foreach ($f in [System.IO.Directory]::GetFiles($dd, 'SH4Refined-HD-Textures-*')) { $g.hdtexPart += (New-Object System.IO.FileInfo($f)).Length } }
+    } catch { }
     if ($g.installed) {                                              # the player's own files an uninstall asks about, with the questions' keys
         $u = Get-UserFiles
         foreach ($k in $u.Keys) { if ($u[$k].Count) { $g.own += [ordered]@{ key = "own:$k"; name = [string]$k; count = $u[$k].Count } } }
@@ -4143,7 +5361,7 @@ function Write-Description {
         if ($null -ne $e) {
             try { Read-EileenPackage $e } catch { } finally { Close-EileenPackage $e }
             $d.eileen = [ordered]@{ from = $(if ($e.Bundled) { 'package' } else { 'beside' }); version = [string]$e.Version; bytes = [long]$e.Size; path = $e.Path }
-        } elseif ($EileenRepo) { $d.eileen = [ordered]@{ from = 'download'; version = ''; bytes = 0; path = '' } }
+        } elseif ($EileenRepo) { $le = Get-LocalPart 'eileen'; $d.eileen = [ordered]@{ from = 'download'; version = $(if ($le) { $le.Version } else { '' }); bytes = $(if ($le) { Get-FilesSize $le } else { 0 }); path = '' } }
         else { $d.eileen = [ordered]@{ from = 'none'; version = ''; bytes = 0; path = '' } }
     } catch { $d.error = $_.Exception.Message }
     [System.IO.File]::WriteAllText($Describe, ($d | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
@@ -4166,6 +5384,12 @@ try {
     if ($TestYes -and -not $TestExeMd5) { throw '-TestYes is for the tests only (with -TestExeMd5). Nothing changed.' }
     if ($NoTools -and $ToolsOnly) { throw '-NoTools and -ToolsOnly together do nothing. Nothing changed.' }
     if ($WithEileen -and $NoEileen) { throw '-WithEileen and -NoEileen contradict each other: give one of them. Nothing changed.' }
+    if ($WithTools -and $NoTools) { throw '-WithTools and -NoTools contradict each other: give one of them. Nothing changed.' }
+    if (($WithHdTextures -or $OnlyHdTextures) -and $NoHdTextures) { throw '-NoHdTextures contradicts -WithHdTextures and -OnlyHdTextures: give one of them. Nothing changed.' }
+    if (@(@($ToolsOnly, $OnlyEileen, $OnlyHdTextures, $NoBase) | Where-Object { $_ }).Count -gt 1) { throw '-ToolsOnly, -OnlyEileen, -OnlyHdTextures and -NoBase do not go together: give one of them. Nothing changed.' }
+    if ($NoBase -and $Uninstall) { throw 'To take out single parts give -Uninstall with -ToolsOnly, -OnlyEileen or -OnlyHdTextures. Nothing changed.' }
+    if (($TestPartsFrom -or $TestFreeBytes -or $TestCompact -or $TestStopAfter -or $TestYesKeys) -and -not $TestExeMd5) { throw 'a switch for the tests only (with -TestExeMd5). Nothing changed.' }
+    if ($TestPartsFrom -and $TestPartsFrom -notmatch '^http://127\.0\.0\.1:\d+/?$') { throw '-TestPartsFrom must be http://127.0.0.1:<port>. Nothing changed.' }
     if ($TestEileenFrom -and -not $TestExeMd5) { throw '-TestEileenFrom is for the tests only (with -TestExeMd5). Nothing changed.' }
     # v3.76: the copy of this installer kept in SH4Refined\ (beside install.manifest.csv, no package beside it) only uninstalls
     # F3a: the copy sits in SH4Refined\ (old places) or in SH4Refined\data\install\ (layout 2, three levels below the game folder)
@@ -4178,9 +5402,11 @@ try {
              -not [System.IO.File]::Exists([System.IO.Path]::Combine($PSScriptRoot, 'payload.manifest.csv')) -and
              [System.IO.File]::Exists([System.IO.Path]::Combine($PSScriptRoot, 'install.manifest.csv')))
     if ($kept) {
-        if (-not $Uninstall) { throw 'This copy of the installer only uninstalls (run it with -Uninstall). To install or update, unpack the SH4 Refined zip and run its Install SH4 Refined.cmd. Nothing changed.' }
+        if (-not $Uninstall -and -not ($NoBase -or $OnlyHdTextures)) { throw 'This copy of the installer only uninstalls (run it with -Uninstall). To install or update, unpack the SH4 Refined zip and run its Install SH4 Refined.cmd. Nothing changed.' }
         if (-not $GameDir) { $g0 = $PSScriptRoot; for ($i = 0; $i -lt $keptDepth; $i++) { $g0 = Split-Path -Parent $g0 }; $GameDir = $g0 }
+        if (-not $Uninstall) { $v = Get-InstalledVersion @((Read-CommentedCsv ([System.IO.Path]::Combine($PSScriptRoot, 'install.manifest.csv'))).Rows); if ($v) { $script:PkgVersion = $v } }      # v4.9.0: for what Playable Eileen needs
     } else {
+        if ($NoBase -or $OnlyHdTextures) { if ([System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))) { $script:PkgVersion = Get-PackageVersion } }
         Assert-PackageBeside                     # v3.76: run from inside the zip: exit 3
         Unblock-PackageFiles                     # v3.76: the "downloaded from the Internet" mark; nothing under -WhatIf
     }
@@ -4189,16 +5415,25 @@ try {
     $script:Game = [System.IO.Path]::GetFullPath((Find-GameDir))
     Assert-GameFolder
     Assert-GameClosed
-    if ((Invoke-RunAgainMenu) -eq 'cancel') { Wait-ChildKey; exit 0 }    # v3.76 (I7)
-    if (-not $Uninstall) { Test-VcRuntime }      # v3.72: warning only
+    $menu = Invoke-RunAgainMenu
+    if ($menu -eq 'cancel') { Wait-ChildKey; exit 0 }    # v3.76 (I7)
+    if ($menu -eq 'parts') { exit (Invoke-PartsMenu) }
+    if ($menu -eq 'updates') {
+        $ua = @('-GameDir', $script:Game, '-Engine', [System.IO.Path]::Combine($script:PkgDir, 'Install-SH4Refined.ps1'))
+        if ($TestPartsFrom) { $ua += @('-Source', $TestPartsFrom) }
+        exit (Invoke-Again (Find-Updater) $ua $false)
+    }
+    if (-not $Uninstall -and -not ($NoBase -or $OnlyHdTextures)) { Test-VcRuntime }      # v3.72: warning only
     Assert-Writable                              # a delete-on-close test file; skipped under -WhatIf (nothing created)
     if ($Uninstall -and $OnlyEileen) {
         Invoke-UninstallEileenOnly
+    } elseif ($Uninstall -and $OnlyHdTextures) {
+        Invoke-UninstallHdOnly
     } elseif ($Uninstall) {
         Invoke-Uninstall
     } else {
         Assert-FreeSpace
-        try { Invoke-Install } finally { Remove-EileenWork }     # v3.102: the folder for its package, also after an error
+        try { Invoke-Install } finally { Remove-EileenWork; Remove-PartsWork }     # v3.102: the folder for its package, also after an error
     }
     if ($script:Warnings.Count) {
         Write-Host ''

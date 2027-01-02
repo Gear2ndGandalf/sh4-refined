@@ -5,6 +5,7 @@
     This window only shows, asks and starts Install-SH4Refined.ps1, which does all the work. The window itself changes, copies,
     downloads and removes nothing in the game folder.
       Install-SH4Refined.ps1 -Describe <file>      says what is there (reads only)
+      Update-SH4Refined.ps1 -Check -Report <file>  looks up the newest versions, only after "Check for updates" (v4.9.0)
       Install-SH4Refined.ps1 ... -WindowDir <dir>  works; its events come in <dir>\events.txt, answers go back as files there
     Exit code 77 = no window could be shown: the .cmd then goes on in text mode. 0 = the window was there.
 #>
@@ -25,7 +26,8 @@ $ErrorActionPreference = 'Stop'
 $script:Shown = $false
 $script:St = @{ Page = ''; Desc = $null; Game = $null; Found = @(); Mode = 'new'; Runs = @(); Kind = ''; Proc = $null; Job = ''; Dir = ''; Lock = $null; Pos = 0L; Rest = (New-Object byte[] 0)
                End = $null; EndWarn = @(); Warn = @(); Facts = @{}; Answers = @{}; AdminSaid = $false; Ask = $null; Asked = ''; Steps = @(); DescFile = ''; Esc = $null; OverEsc = $null; Leave = $false
-               Bar = $null; BarText = $null; StepBox = $null; Parts = @{}; Own = @{}; Note = $null; Picked = ''; Now = ''; Did = @() }
+               Bar = $null; BarText = $null; StepBox = $null; Parts = @{}; Own = @{}; Note = $null; Picked = ''; Now = ''; Did = @()
+               CheckFile = ''; StopButton = $null; RendererWas = $true }
 
 try {
     if ($TestMode -eq 'fail') { throw 'test mode' }
@@ -172,6 +174,7 @@ try {
     }
     function Get-MB([long]$Bytes) {
         if ($Bytes -lt 1MB) { return 'under 1 MB' }
+        if ($Bytes -ge 1000MB) { return ([math]::Round($Bytes / 1GB, 1)).ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture) + ' GB' }
         return ([math]::Round($Bytes / 1MB)).ToString('N0', [System.Globalization.CultureInfo]::InvariantCulture) + ' MB'
     }
     function Get-ShortPath([string]$Path, [int]$Max = 52) {
@@ -244,17 +247,21 @@ try {
     }
     function Remove-TalkDir {
         if ($St.Lock) { $St.Lock.Dispose(); $St.Lock = $null }
-        if ($St.Proc -and $St.Job -eq 'look' -and -not $St.Proc.HasExited) { $St.Proc.Kill(); [void]$St.Proc.WaitForExit(3000) }      # it only reads
+        if ($St.Proc -and $St.Job -in 'look', 'check' -and -not $St.Proc.HasExited) { $St.Proc.Kill(); [void]$St.Proc.WaitForExit(3000) }      # it only reads
         if (-not $St.Dir -or ($St.Proc -and -not $St.Proc.HasExited)) { return }      # still at work: it takes its files away itself
         try {
             foreach ($f in [System.IO.Directory]::GetFiles($St.Dir)) { [System.IO.File]::Delete($f) }
             [System.IO.Directory]::Delete($St.Dir, $false)
         } catch { }
     }
-    function Start-Installer([string]$Job, [string[]]$Arguments) {
+    function Start-Installer([string]$Job, [string[]]$Arguments, [string]$Script = $Engine) {
         New-TalkDir
-        $a = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $Engine) + $Arguments
-        if ($TestArgs) { $a += @([System.IO.File]::ReadAllLines($TestArgs) | Where-Object { $_ }) }
+        $stop = [System.IO.Path]::Combine($St.Dir, 'stop.txt'); if ([System.IO.File]::Exists($stop)) { [System.IO.File]::Delete($stop) }
+        $a = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $Script) + $Arguments
+        if ($TestArgs) {
+            $ta = @([System.IO.File]::ReadAllLines($TestArgs) | Where-Object { $_ })
+            if ($Script -eq $Engine) { $a += $ta } else { $a += @('-TestArgs', ($ta -join '|')); $i = [Array]::IndexOf($ta, '-TestPartsFrom'); if ($i -ge 0) { $a += @('-Source', $ta[$i + 1]) } }
+        }
         $i = New-Object System.Diagnostics.ProcessStartInfo
         $i.FileName = [System.IO.Path]::Combine($PSHOME, 'powershell.exe')
         $i.Arguments = (@($a | ForEach-Object { ConvertTo-ArgText $_ }) -join ' ')
@@ -353,7 +360,7 @@ try {
         if (-not $g.ok) { Show-Message 'This game cannot be used' $g.why @($close, $pick) $g.path; return }
         if ($g.running) { Show-Message 'The game is running' 'Close Silent Hill 4, then press Try again. Nothing has been changed.' @($close, $again) $g.path; return }
         if ($g.manifestProblem) { Show-Message 'The record of SH4 Refined is damaged' $g.manifestProblem @($close, $pick) $g.path; return }
-        if ($g.installed) { Show-Have } else { Show-Choose 'new' }
+        if ($g.installed) { Show-Have } else { Show-Choose 'new' }               # parts without Base: that page shows them too
     }
     function Select-Game {
         if ($St.Found.Count -gt 1) {
@@ -390,16 +397,17 @@ try {
         $St.Mode = $Mode; $St.Parts = @{}
         $g = $St.Game; $p = $St.Desc.package; $e = $St.Desc.eileen
         $new = ($Mode -eq 'new')
+        $St.RendererWas = $new
         if ($new) {
             Set-Page 'choose' "SH4 Refined $($p.version)" ('Silent Hill 4 found:  ' + (Get-ShortPath $g.path)) @(@{ T = 'Cancel'; Do = { Close-Window } }, @{ T = 'Install'; Main = $true; Do = { Start-Install } }) { Close-Window } $true
         } else {
             Set-Page 'choose' 'Add or remove parts' (Get-ShortPath $g.path 66) @(@{ T = 'Back'; Do = { Show-Have } }, @{ T = 'Apply'; Main = $true; Do = { Start-Parts } }) { Show-Have }
         }
         $Ui.Sub.ToolTip = $g.path
-        Add-Part 'refined' 'SH4 Refined' 'Wide screen, sharp letters, effects, comfort, randomizer, the editor' (Get-MB $p.refinedBytes) $true $false
+        Add-Part 'refined' 'Base' 'SH4 Refined itself: wide screen, effects, comfort, randomizer, the editor' (Get-MB $p.refinedBytes) $true
         $whole = ($g.eileen -and -not $g.eileenHalf -and -not $g.eileenCut)
         if ($whole) {
-            Add-Part 'eileen' 'Playable Eileen' $(if ($g.eileenOut) { 'In the game now. Untick to take her out' } else { 'In the game now. Her own uninstaller is missing, so she stays' }) $(if ($g.eileen -match '^\d') { "v$($g.eileen)" } else { '' }) $true ([bool]$g.eileenOut -and -not $new)
+            Add-Part 'eileen' 'Playable Eileen' $(if ($g.eileenOut) { 'In the game now. Untick to take her out' } else { 'In the game now. Her own uninstaller is missing, so she stays' }) $(if ($g.eileen -match '^\d') { "v$($g.eileen)" } else { '' }) $true ([bool]$g.eileenOut)
         } else {
             $size = $(if ($e.from -in 'beside', 'package') { Get-MB $e.bytes } elseif ($e.from -eq 'download') { 'download, about 80 MB' } else { '' })
             $what = 'Play the whole game as Eileen Galvin. Can be added or taken out later'
@@ -410,10 +418,20 @@ try {
             if ($g.renderer) { Add-Part 'renderer' 'Direct3D 11 and 12' 'In the game now. Switch it there: Options > Display > Renderer' (Get-MB $p.rendererBytes) $true $false }
             else { Add-Part 'renderer' 'Direct3D 11 and 12' 'A newer way to draw the game (dgVoodoo2). Best left on' (Get-MB $p.rendererBytes) $new }
         }
-        if ($p.toolsBytes -gt 0) {
-            $has = Test-HasTools
-            if ($has -and -not $new) { Add-Part 'tools' 'Tools' $(if ($g.toolsRecorded) { 'In the game now. Untick to take them out' } else { 'In the game now, but not put there by this installer: they stay' }) (Get-MB $p.toolsBytes) $true ([bool]$g.toolsRecorded) }
-            else { Add-Part 'tools' 'Tools' 'Content Manager and Texture Studio, for your own pictures and packs' (Get-MB $p.toolsBytes) $new }
+        $has = Test-HasTools; $from = [string]$p.toolsFrom
+        if ($has -or $from -ne 'none') {
+            $size = $(if ($has -or $from -ne 'download') { if ($p.toolsBytes -gt 0) { Get-MB $p.toolsBytes } else { '' } } elseif ($p.toolsDownload -gt 0) { "download, $(Get-MB $p.toolsDownload)" } else { 'download' })
+            $what = 'Content Manager and Texture Studio, for your own pictures and packs'
+            if ($has -and -not ($new -and $from -eq 'package')) { Add-Part 'tools' 'Tools' $(if ($g.toolsRecorded) { 'In the game now. Untick to take them out' } else { 'In the game now, but not put there by this installer: they stay' }) $size $true ([bool]$g.toolsRecorded) }
+            else { Add-Part 'tools' 'Tools' $what $size ($new -and $from -ne 'download') }      # a download only when the player ticks it
+        }
+        $h = $p.hdtex
+        if ($g.hdtex -and -not $g.hdtexCut) { Add-Part 'hdtex' 'HD Textures' 'In the game now. Untick to take them out' (Get-MB $g.hdtexDisk) $true }
+        elseif ($g.hdtex -or $h.from -ne 'none') {
+            $size = $(if ($h.from -eq 'beside') { Get-MB $(if ($h.disk -gt 0) { $h.disk } else { 1 }) } elseif ($h.download -gt 0) { "download, $(Get-MB $h.download)" } else { 'download, several GB' })
+            $what = 'The rooms redrawn in high resolution, Room 302 first'
+            if ($h.disk -gt 0) { $what += ". Takes $(Get-MB $h.disk) in the game folder" }
+            Add-Part 'hdtex' 'HD Textures' $what $size $false
         }
         $St.Note = New-Text '' 16 $Col.note '0,4,0,0'
         Add-Body $St.Note
@@ -421,26 +439,53 @@ try {
     }
     function Test-HasTools { return (@($St.Game.tools).Count -gt 0 -or [bool]$St.Game.toolsRecorded) }
 
-    # What "Apply" would do: the runs of the installer, in order: first what comes in (it can fail), then what goes out.
+    # What "Install" / "Apply" would do: the runs of the installer, in order: first what comes in (it can fail), then what goes
+    # out. HD Textures have a run of their own after the others (they can be a long download), Base goes out last.
     function Get-PartRuns {
         $g = $St.Game; $runs = @(); $out = @()
         $whole = ($g.eileen -and -not $g.eileenHalf -and -not $g.eileenCut)
-        $hasT = Test-HasTools
-        if ($whole -and -not (Test-Part 'eileen')) { $out += @{ What = 'Playable Eileen out'; Args = @('-Uninstall', '-OnlyEileen') } }
-        if ($hasT -and $St.Parts.ContainsKey('tools') -and -not (Test-Part 'tools')) { $out += @{ What = 'the tools out'; Args = @('-Uninstall', '-ToolsOnly') } }
-        $addE = (-not $whole -and (Test-Part 'eileen')); $addT = (-not $hasT -and (Test-Part 'tools')); $addR = (-not $g.renderer -and (Test-Part 'renderer'))
-        if ($addE -or $addT -or $addR) {
-            $a = @($(if ($addE) { '-WithEileen' } else { '-NoEileen' }))
-            if (-not (Test-Part 'renderer')) { $a += '-NoRenderer' }
-            if (-not (Test-Part 'tools')) { $a += '-NoTools' }
+        $hasT = Test-HasTools; $hasH = ($g.hdtex -and -not $g.hdtexCut)
+        $base = [bool]$g.installed; $wantB = Test-Part 'refined'
+        $bundled = ([string]$St.Desc.package.toolsFrom -eq 'package')
+        if ($whole -and $St.Parts['eileen'].IsEnabled -and -not (Test-Part 'eileen')) { $out += @{ What = 'Playable Eileen out'; Args = @('-Uninstall', '-OnlyEileen') } }
+        if ($hasT -and $St.Parts.ContainsKey('tools') -and $St.Parts['tools'].IsEnabled -and $g.toolsRecorded -and -not (Test-Part 'tools')) { $out += @{ What = 'the tools out'; Args = @('-Uninstall', '-ToolsOnly') } }
+        if ($hasH -and $St.Parts.ContainsKey('hdtex') -and -not (Test-Part 'hdtex')) { $out += @{ What = 'HD Textures out'; Args = @('-Uninstall', '-OnlyHdTextures') } }
+        if ($base -and -not $wantB) { $out += @{ What = 'Base out'; Args = @('-Uninstall', '-NoEileen', '-NoTools', '-NoHdTextures') } }
+        $addE = (-not $whole -and $St.Parts['eileen'].IsEnabled -and (Test-Part 'eileen')); $addT = (-not $hasT -and (Test-Part 'tools')); $addR = ($wantB -and -not $g.renderer -and (Test-Part 'renderer'))
+        $a = @($(if ($addE) { '-WithEileen' } else { '-NoEileen' }), '-NoHdTextures')
+        if ($wantB) {
+            if (-not $base -or $addE -or $addT -or $addR) {
+                if (-not (Test-Part 'renderer')) { $a += '-NoRenderer' }
+                if (-not (Test-Part 'tools') -or ($hasT -and -not $bundled)) { $a += '-NoTools' } elseif (-not $bundled) { $a += '-WithTools' }
+                $runs += @{ What = $(if ($base) { 'the new parts in' } else { 'Base in' }); Args = $a }
+            }
+        } elseif ($addE -or $addT) {
+            $a += @('-NoBase', $(if ($addT) { '-WithTools' } else { '-NoTools' }))
             $runs += @{ What = 'the new parts in'; Args = $a }
         }
+        if (-not $hasH -and (Test-Part 'hdtex')) { $runs += @{ What = 'HD Textures in'; Args = @('-OnlyHdTextures') } }
         return ($runs + $out)
     }
     function Update-Choose {
+        if ($St.Mode -eq 'updates') { (Get-Main).IsEnabled = [bool]@($St.Parts.Values | Where-Object { $_.IsChecked }).Count; return }      # "Check for updates": only the button
         $g = $St.Game; $note = @(); $b = Get-Main
         $new = ($St.Mode -eq 'new')
-        $runs = @(); if (-not $new) { $runs = @(Get-PartRuns) }
+        $baseOn = Test-Part 'refined'
+        if ($St.Parts.ContainsKey('renderer')) {                      # Direct3D 11 and 12 is a part of Base
+            $r = $St.Parts['renderer']
+            if (-not $baseOn -and $r.Tag -ne 'off') { $St.RendererWas = [bool]$r.IsChecked; $r.Tag = 'off'; $r.IsChecked = $false; $r.IsEnabled = $false }
+            elseif ($baseOn -and $r.Tag -eq 'off') { $r.Tag = ''; $r.IsChecked = $St.RendererWas; $r.IsEnabled = -not $g.renderer }
+        }
+        $runs = @(Get-PartRuns)
+        if (-not $baseOn) {
+            $idle = @(); if (Test-Part 'tools') { $idle += 'Tools' }; if (Test-Part 'hdtex') { $idle += 'HD Textures' }
+            $t = $(if ($g.installed) { 'Base goes: the game then starts as GOG made it.' } else { 'Without Base the game starts as GOG made it.' })
+            if (Test-Part 'eileen') { $t += ' Playable Eileen works without it, with the game''s own menus and health bar.' }
+            if ($idle.Count) { $t += " $($idle -join ' and ') do nothing in the game without Base." }
+            $note += $t
+        }
+        if ($g.hdtexCut) { $note += 'The last installation of HD Textures was cut off. Tick them to finish it.' }
+        if ($St.Desc.package.hdtex.problem -and (Test-Part 'hdtex')) { $note += $St.Desc.package.hdtex.problem }
         if ($g.eileenHalf) { $note += 'Only half of Playable Eileen is in the game, and it will crash later like this. Tick her to put her right.' }
         elseif ($g.eileenCut) { $note += 'The last installation of Playable Eileen was cut off. Tick her to finish it.' }
         $f = @($g.foreign)
@@ -450,26 +495,25 @@ try {
             else { $note += 'Another d3d9.dll (ReShade, DXVK or another mod) is in the game folder and stays in use.' }
         }
         $need = [long]$g.needMB; if (-not (Test-Part 'tools')) { $need = 250 }
-        if ($g.freeMB -ge 0 -and $g.freeMB -lt $need) { $note += "Only $($g.freeMB) MB are free on this drive; $need MB are needed." }
+        $h = $St.Desc.package.hdtex
+        if ((-not $g.hdtex -or $g.hdtexCut) -and (Test-Part 'hdtex') -and $h.disk -gt 0) { $need += [long][math]::Ceiling(([math]::Max(0L, [long]$h.download - [long]$g.hdtexPart) + $h.disk) / 1MB) + 500 }      # while they are put in
+        if ($g.freeMB -ge 0 -and $g.freeMB -lt $need) { $note += "Only $(Get-MB ($g.freeMB * 1MB)) are free on this drive; $(Get-MB ($need * 1MB)) are needed." }
         if ($g.needsAdmin) { $note += $(if ($runs.Count -gt 1) { 'This folder needs administrator rights: Windows asks you once for each step.' } else { 'This folder needs administrator rights: Windows will ask you.' }) }
         $St.Note.Text = ($note -join "`n")
         $t = $(if ($new) { 'Install' } else { 'Apply' })
         $b.Content = $(if ($g.needsAdmin) { "$t as administrator" } else { $t })
-        $b.IsEnabled = ($new -or $runs.Count -gt 0)
+        $b.IsEnabled = ($runs.Count -gt 0)
     }
-    function Start-Install {
-        $a = @($(if ($St.Parts['eileen'].IsEnabled -and (Test-Part 'eileen')) { '-WithEileen' } else { '-NoEileen' }))
-        if (-not (Test-Part 'renderer')) { $a += '-NoRenderer' }
-        if (-not (Test-Part 'tools')) { $a += '-NoTools' }
-        Start-Work 'install' @(@{ What = ''; Args = $a })
-    }
-    function Start-Parts {
+    function Start-Install { if (Test-Part 'refined') { Start-Parts 'install' } else { Start-Parts 'parts' } }
+    function Start-Parts([string]$Kind = 'parts') {
         $runs = @(Get-PartRuns)
         if (-not $runs.Count) { return }
         $out = @($runs | Where-Object { $_.Args -contains '-Uninstall' })
-        if (-not $out.Count) { Start-Work 'parts' $runs; return }
-        $t = @(); foreach ($r in $out) { if ($r.Args -contains '-OnlyEileen') { $t += 'Playable Eileen' } else { $t += 'the tools (Content Manager and Texture Studio)' } }
-        Show-Over ("Take " + ($t -join ' and ') + " out of the game?`n`nYour saves and settings stay. You are asked before anything you made yourself is removed.") @(@{ T = 'Take out'; Do = { Hide-Over; Start-Work 'parts' @(Get-PartRuns) } }, @{ T = 'Cancel'; Safe = $true; Do = { Hide-Over } }) { Hide-Over }
+        if (-not $out.Count) { Start-Work $Kind $runs; return }
+        $St.Kind = $Kind
+        $t = @(); foreach ($r in $out) { if ($r.Args -contains '-OnlyEileen') { $t += 'Playable Eileen' } elseif ($r.Args -contains '-ToolsOnly') { $t += 'the tools (Content Manager and Texture Studio)' } elseif ($r.Args -contains '-OnlyHdTextures') { $t += 'HD Textures' } else { $t += 'Base' } }
+        if ($t.Count -gt 1) { $t = @((@($t | Select-Object -First ($t.Count - 1)) -join ', '), $t[$t.Count - 1]) }
+        Show-Over ("Take " + ($t -join ' and ') + " out of the game?`n`nYour saves and settings stay. You are asked before anything you made yourself is removed.") @(@{ T = 'Take out'; Do = { Hide-Over; Start-Work $St.Kind @(Get-PartRuns) } }, @{ T = 'Cancel'; Safe = $true; Do = { Hide-Over } }) { Hide-Over }
     }
 
     function Show-Have {
@@ -477,14 +521,17 @@ try {
         $v = $(if ($g.version) { "SH4 Refined $($g.version)" } else { 'SH4 Refined' })
         $what = "$v is in"
         if ($g.eileen) { $what = "$v and Playable Eileen$(if ($g.eileen -match '^\d') { ' ' + $g.eileen }) are in" }
+        if ($g.hdtex) { $what = ($what -replace ' (is|are) in$', '' -replace ' and Playable', ', Playable') + ' and HD Textures are in' }
         Set-Page 'have' 'Already installed' "$what`n$(Get-ShortPath $g.path)" @(@{ T = 'Close'; Do = { Close-Window } }) { Close-Window } $true
         $Ui.Sub.ToolTip = $g.path
         $adm = $(if ($g.needsAdmin) { '. Windows will ask for administrator rights' } else { '' })
         if ($g.compare -gt 0) { Add-Choice "Update to $($p.version)" "Keeps your settings, saves and packs$adm" $true { Start-Update 'update' } }
         elseif ($g.compare -eq 0) { Add-Choice 'Repair' "Checks every file and puts back what is missing$adm" $true { Start-Update 'repair' } }
         if ($g.compare -ge 0) { Add-Choice 'Add or remove parts' 'For example take Playable Eileen out, or put her in' $false { Show-Choose 'parts' } }
+        if (Get-Updater) { Add-Choice 'Check for updates' 'Looks on GitHub for newer versions of what is in the game' $false { Start-Check } }
         Add-Choice 'Remove everything' $(if ($g.eileen) { 'SH4 Refined goes; your saves stay, Playable Eileen if you like' } else { 'The game is as GOG installed it; your saves stay' }) $false { Show-Remove }
         if ($g.compare -lt 0) { Add-Body (New-Text "This package ($($p.version)) is older than what is in the game. It can remove SH4 Refined, but it does not put an older one in." 16 $Col.note '0,6,0,0') }
+        if ($g.hdtexCut) { Add-Body (New-Text 'HD Textures are not completely in the game. Choose "Add or remove parts" and tick them to finish.' 16 $Col.note '0,6,0,0') }
         if ($g.eileenHalf -or $g.eileenCut) { Add-Body (New-Text 'Playable Eileen is not completely in the game. Choose "Add or remove parts" and tick her to put her right.' 16 $Col.note '0,6,0,0') }
         [void]$Ui.Body.Children[0].Focus()
     }
@@ -502,8 +549,62 @@ try {
         $a = @(); if (-not $St.Game.eileen -or $St.Desc.eileen.from -ne 'download') { $a = @('-Update') }
         if ($St.Game.eileen -and $St.Desc.eileen.from -eq 'package') { $a += '-WithEileen' }
         if (-not $St.Game.renderer) { $a += '-NoRenderer' }
-        if (-not (Test-HasTools)) { $a += '-NoTools' }
-        Start-Work $Kind @(@{ What = ''; Args = $a })
+        if (-not (Test-HasTools)) { $a += '-NoTools' } elseif ($Kind -eq 'repair' -and $St.Game.toolsBroken -and $St.Desc.package.toolsFrom -ne 'package') { $a += '-WithTools' }
+        if (-not $St.Game.hdtex) { $a += '-NoHdTextures' }      # an update does not offer parts that are not in the game
+        $runs = @(@{ What = $(if ($Kind -eq 'repair') { 'Base repaired' } else { 'Base updated' }); Args = $a })
+        $h = $St.Desc.package.hdtex
+        if ($St.Game.hdtex -and $h.from -ne 'none' -and ($Kind -eq 'repair') -and ($St.Game.hdtexMissing -gt 0 -or $St.Game.hdtexCut)) { $runs[0].Args += '-NoHdTextures'; $runs +=  @{ What = 'HD Textures repaired'; Args = @('-OnlyHdTextures') } }
+        Start-Work $Kind $runs
+    }
+
+    # ---- check for updates (v4.9.0): Update-SH4Refined.ps1 looks, and does the update when the player wants it
+    function Get-Updater {
+        foreach ($f in @([System.IO.Path]::Combine($PSScriptRoot, 'Update-SH4Refined.ps1'), [System.IO.Path]::Combine($PSScriptRoot, 'Game folder files\SH4Refined\Tools\Update-SH4Refined.ps1'))) { if ([System.IO.File]::Exists($f)) { return $f } }
+        return ''
+    }
+    function Start-Check {
+        Set-Page 'check' 'Check for updates' 'Looking up the newest versions ...' @(@{ T = 'Back'; Do = { Stop-Check; Show-Have } }) { Stop-Check; Show-Have }
+        New-TalkDir
+        $St.CheckFile = [System.IO.Path]::Combine($St.Dir, 'report.json')
+        Start-Installer 'check' @('-GameDir', $St.Game.path, '-Check', '-WhatIf', '-Report', $St.CheckFile) (Get-Updater)      # -WhatIf: it writes nothing, no log either
+    }
+    function Stop-Check { if ($St.Proc -and $St.Job -eq 'check') { if (-not $St.Proc.HasExited) { $St.Proc.Kill() }; $St.Proc.Dispose(); $St.Proc = $null } }      # it only reads
+    function Show-Updates($Found) {
+        $back = @{ T = 'Back'; Do = { Show-Have } }
+        if (-not $Found -or $Found.error) {
+            $t = $(if ($Found) { $Found.error } else { 'The updater gave no answer.' })
+            if ($t -match 'could not reach') {
+                Show-Message 'Could not look it up' 'GitHub could not be reached. Is this PC online? Nothing was changed.' @($back, @{ T = 'Try again'; Main = $true; Do = { Start-Check } }); $St.Esc = { Show-Have }
+                Add-Body (New-Text ($t -replace '^Could not check for an update: ', '') 14 $Col.dim '0,14,0,0'); return
+            }
+            Show-Message 'Could not look it up' ($t -replace '^Could not check for an update: ', '') @($back, @{ T = 'Try again'; Main = $true; Do = { Start-Check } }); $St.Esc = { Show-Have }; return
+        }
+        $new = @(@($Found.parts) | Where-Object { $_.isNew })
+        $sub = $(if ($new.Count) { 'Tick what you want to update.' } else { 'Everything is up to date.' })
+        if ($new.Count) { Set-Page 'updates' 'Check for updates' $sub @($back, @{ T = 'Update'; Main = $true; Do = { Start-PartUpdates } }) { Show-Have } }
+        else { Set-Page 'updates' 'Check for updates' $sub @($back, @{ T = 'Close'; Main = $true; Do = { Close-Window } }) { Show-Have } }
+        $St.Mode = 'updates'; $St.Parts = @{}
+        foreach ($p in @($Found.parts)) {
+            $v = { param($T) return ($T -replace '^(?=\d)', 'v') }
+            if ($p.isNew) {
+                $what = "In the game: $(& $v $p.have).  New: $(& $v $p.newest)"
+                if ($p.note) { $what = "In the game, but $($p.note).  Newest: $(& $v $p.newest)" }
+                Add-Part $p.key $p.name $what $(if ($p.key -eq 'hdtex') { 'new, only what changed' } elseif ($p.bytes -gt 0) { "new, $(Get-MB $p.bytes)" } else { 'new' }) $true
+            } else {
+                $d = New-Object System.Windows.Controls.DockPanel; $d.Margin = (Get-Thick '34,0,0,0')
+                $z = New-Text $(if ($p.newest) { 'up to date' } else { 'newest not known' }) 16 $Col.dim '10,3,0,0'; [System.Windows.Controls.DockPanel]::SetDock($z, 'Right')
+                [void]$d.Children.Add($z); [void]$d.Children.Add((New-Text $p.name 20)); Add-Body $d
+                Add-Body (New-Text "In the game: $(& $v $p.have)" 16 $Col.dim '34,0,0,8')
+            }
+        }
+        if ($new.Count) { Add-Body (New-Text "Your settings, saves and packs stay as they are.$(if ($St.Game.needsAdmin) { ' Windows will ask for administrator rights.' })" 16 $Col.note '0,4,0,0') }
+    }
+    function Start-PartUpdates {
+        $k = @($St.Parts.Keys | Where-Object { Test-Part $_ } | Sort-Object)
+        if (-not $k.Count) { return }
+        $a = @('-Update', '-Parts', ($k -join ','), '-Engine', $Engine)
+        if ($St.Game.needsAdmin) { $a += @('-Work', [System.IO.Path]::Combine($PSScriptRoot, 'update-work')) }      # the game folder cannot be written to without administrator rights
+        Start-Work 'update' @(@{ What = ''; Args = $a; Script = (Get-Updater) })
     }
 
     function Show-Remove {
@@ -512,9 +613,10 @@ try {
         Set-Page 'remove' 'Remove everything' 'SH4 Refined and its tools go to the Recycle Bin.' @(@{ T = 'Back'; Do = { Show-Have } }, @{ T = $t; Main = $true; Careful = $true; Do = { Start-Remove } }) { Show-Have }
         Add-Body (New-Text 'Your saves stay: they are never touched. Files that SH4 Refined replaced are put back.' 18 $Col.text '0,0,0,12')
         if ($g.eileen -and -not $g.eileenOut) { Add-Body (New-Text 'Playable Eileen stays: her own uninstaller is missing.' 16 $Col.note '0,0,0,10') }
-        $any = ([bool]$g.eileen -and [bool]$g.eileenOut) -or @($g.own).Count
+        $any = ([bool]$g.eileen -and [bool]$g.eileenOut) -or [bool]$g.hdtex -or @($g.own).Count
         if ($any) { Add-Body (New-Text 'These stay too. Tick what should go as well:' 18 $Col.text '0,0,0,10') }
         if ($g.eileen -and $g.eileenOut) { Add-Own 'eileen' 'Playable Eileen'; $St.Own['eileen'].IsChecked = ($St.Desc.eileen.from -eq 'package') }
+        if ($g.hdtex) { Add-Own 'hdtex' "HD Textures, $(Get-MB $g.hdtexDisk)"; $St.Own['hdtex'].IsChecked = $true }
         foreach ($o in @($g.own)) { Add-Own $o.key ("$($o.name.Substring(0, 1).ToUpperInvariant())$($o.name.Substring(1)), $($o.count) " + $(if ([int]$o.count -eq 1) { 'file' } else { 'files' })) }
     }
     function Add-Own([string]$Key, [string]$Text) {
@@ -527,14 +629,15 @@ try {
         $St.Answers = @{}
         foreach ($k in $St.Own.Keys) { $St.Answers[$k] = [bool]$St.Own[$k].IsChecked }
         $e = ($St.Answers.ContainsKey('eileen') -and $St.Answers['eileen'])
-        Start-Work 'remove' @(@{ What = ''; Args = @('-Uninstall', $(if ($e) { '-WithEileen' } else { '-NoEileen' })) })
+        Start-Work 'remove' @(@{ What = ''; Args = @('-Uninstall', $(if ($e) { '-WithEileen' } else { '-NoEileen' })) + $(if ($St.Game.hdtex) { if ($St.Answers['hdtex']) { '-WithHdTextures' } else { '-NoHdTextures' } } else { @() }) })
     }
 
     # ---- at work -----------------------------------------------------------------------------------------------
     function Show-Work([string]$Kind) {
         $h = 'Installing ...'; $t = 'Your saves and settings are not touched.'
         if ($Kind -eq 'remove') { $h = 'Removing ...'; $t = 'Your saves are not touched.' } elseif ($Kind -eq 'parts') { $h = 'Changing the parts ...' }
-        Set-Page 'work' $h $t @() { Request-Close } $false $true
+        Set-Page 'work' $h $t @(@{ T = 'Stop the download'; Do = { Stop-Download } }) { Request-Close } $false $true
+        $St.StopButton = Get-Main; $St.StopButton.Visibility = 'Hidden'
         $g = New-Object System.Windows.Controls.Grid; $g.Height = 20; $g.Background = (Br $Col.barBg); $g.Width = 518; $g.HorizontalAlignment = 'Left'
         $St.Bar = New-Object System.Windows.Controls.Border; $St.Bar.Background = (Br $Col.bar); $St.Bar.HorizontalAlignment = 'Left'; $St.Bar.Width = 0
         [void]$g.Children.Add($St.Bar); Add-Body $g
@@ -553,15 +656,18 @@ try {
     function Start-NextRun {
         $r = $St.Runs[0]; $St.Now = $r.What; $St.Runs = @($St.Runs | Select-Object -Skip 1)
         $St.End = $null; $St.EndWarn = @()
-        Start-Installer 'run' (@('-GameDir', $St.Game.path, '-WindowDir', $St.Dir) + $r.Args)
+        Start-Installer 'run' (@('-GameDir', $St.Game.path, '-WindowDir', $St.Dir) + $r.Args) $(if ($r.ContainsKey('Script')) { $r.Script } else { $Engine })
     }
+    # The installer looks for this file while it downloads; what came so far is kept or thrown away by it.
+    function Stop-Download { $St.StopButton.IsEnabled = $false; [System.IO.File]::WriteAllText([System.IO.Path]::Combine($St.Dir, 'stop.txt'), '') }
     # The installer's own numbers: what it does and how far it is; 0 of 0 = it does not know how long it takes.
     function Show-Progress([string]$What, [long]$Done, [long]$Total) {
         if (-not $St.Bar -or $St.Page -ne 'work') { return }
         $name = $What.Substring(0, 1).ToUpperInvariant() + $What.Substring(1)
+        $St.StopButton.Visibility = $(if ($What -like 'downloading*') { 'Visible' } else { 'Hidden' })
         if ($Total -gt 0) {
             $St.Bar.Width = [math]::Max(0, [math]::Min(518, 518.0 * $Done / $Total))
-            if ($What -like 'downloading*') { $St.BarText.Text = "$name   $([math]::Floor($Done / 1MB)) of $([math]::Ceiling($Total / 1MB)) MB" }
+            if ($What -like 'downloading*' -or $What -like 'checking the download*') { $St.BarText.Text = "$name   $([math]::Floor($Done / 1MB)) of $([math]::Ceiling($Total / 1MB)) MB" }
             else { $St.BarText.Text = "$name   $([math]::Min($Done + 1, $Total)) of $Total files" }
         } else { $St.Bar.Width = 0; $St.BarText.Text = "$name. This can take a minute ..." }
         if ($St.Steps.Count -and $St.Steps[$St.Steps.Count - 1] -eq $name) { return }
@@ -604,21 +710,32 @@ try {
         $v = $(if ($St.Facts.ContainsKey('version')) { $St.Facts['version'] } else { $St.Game.version })
         $e = $(if ($St.Facts.ContainsKey('eileen')) { $St.Facts['eileen'] } else { '' })
         $t = "SH4 Refined $v is installed and checked."
-        if ($e -eq 'done') { $t = "SH4 Refined $v and Playable Eileen are installed and checked." } elseif ($e -eq 'failed') { $t = "SH4 Refined $v is installed. Playable Eileen was not put in." }
+        $hd = $(if ($St.Facts.ContainsKey('hdtex')) { $St.Facts['hdtex'] } else { '' })
+        $names = @("SH4 Refined $v"); if ($e -eq 'done') { $names += 'Playable Eileen' }; if ($hd -eq 'done') { $names += 'HD Textures' }
+        if ($names.Count -gt 1) { $t = "$(@($names | Select-Object -First ($names.Count - 1)) -join ', ') and $($names[$names.Count - 1]) are installed and checked." }
+        if ($e -eq 'failed') { $t = "SH4 Refined $v is installed. Playable Eileen was not put in." }
         if ($St.Kind -eq 'parts' -and -not $St.Facts.ContainsKey('version')) { $t = $(if ($St.Warn.Count) { 'Finished, with something to read below.' } else { 'The parts you unticked are out of the game.' }) }
+        if ($St.Kind -ne 'install' -and -not $St.Facts.ContainsKey('version') -and ($St.Kind -eq 'update' -or -not $St.Warn.Count)) {
+            $in = @($St.Did | Where-Object { $_ -notmatch ' out$' })
+            if ($in.Count) { $t = "Done: $($St.Did -join ', ')." }
+            if ($St.Kind -eq 'update') { $t = 'The parts you chose are updated and checked.' }
+        }
+        $baseIn = (($St.Facts.ContainsKey('version') -or [bool]$St.Game.installed) -and $St.Did -notcontains 'Base out')
         $h = 'Ready to play'
         if (@($St.Warn | Where-Object { $_ -match 'SH4 Refined is NOT active' }).Count) { $h = 'Not ready yet'; $t = 'The files are in, but SH4 Refined does not start like this.' }
         Set-Page 'end' $h $t @(@{ T = 'Open the guide'; Do = { Open-Guide } }, @{ T = 'Start the game'; Do = { Open-Game } }, $close) { Close-Window } $false $true
         if ($St.Warn.Count) { Add-Warnings; Add-Body (New-Text '' 6) }
         if ($e -eq 'left') { Add-Body (New-Text 'Playable Eileen is part of SH4 Refined now. To play as her, start this installer again and choose "Add or remove parts".' 18 $Col.text '0,0,0,16') }
         if ($e -eq 'done' -and $St.Facts.ContainsKey('start')) { Add-Body (New-Text 'You start as Henry. To play as Eileen, go to "Henry" in the title menu and press left or right.' 18 $Col.text '0,0,0,16') }
-        Add-Body (New-Text 'In the game, pause and open Options. The six pages hold everything SH4 Refined adds. Who you play is under Gameplay > Player.' 18 $Col.text '0,0,0,16')
+        if ($St.Facts.ContainsKey('hdtexText') -and $hd -eq 'done') { Add-Body (New-Text $St.Facts['hdtexText'] 18 $Col.text '0,0,0,16') }
+        if (-not $baseIn) { Add-Body (New-Text 'Base is not in the game: it has its own menus and looks as GOG made it. To put Base in, start this installer again.' 18 $Col.text '0,0,0,16') }
+        else { Add-Body (New-Text 'In the game, pause and open Options. The six pages hold everything SH4 Refined adds. Who you play is under Gameplay > Player.' 18 $Col.text '0,0,0,16') }
         if ($St.Facts.ContainsKey('languages')) { Add-Body (New-Text 'The menus also come in Dutch, French, German, Italian, Portuguese, Russian and Spanish: Options > Interface > Menu Words.' 18 $Col.text '0,0,0,16') }
         Add-Body (New-Text 'To update, repair or remove it later, start this installer again.' 18 $Col.text '0,0,0,16')
         if (-not $St.Warn.Count) { Add-Warnings }
     }
     function Show-Failed([string]$Problem) {
-        $h = $(if ($St.Kind -eq 'remove') { 'Not removed' } elseif ($St.Kind -eq 'install') { 'Not installed' } else { 'Not finished' })
+        $h = $(if ($St.Kind -eq 'remove') { 'Not removed' } elseif ($St.Kind -eq 'install' -and -not $St.Did.Count) { 'Not installed' } else { 'Not finished' })
         Set-Page 'failed' $h 'The installer stopped and said why:' @(@{ T = 'Close'; Do = { Close-Window } }, @{ T = 'Try again'; Main = $true; Do = { Start-Look $St.Game.path } }) { Close-Window } $false $true
         Add-Body (New-Text (Get-PlainWords $Problem) 18 $Col.text '0,0,0,14')
         if ($St.Did.Count) { Add-Body (New-Text ('Done before that: ' + ($St.Did -join ', ') + '.') 18 $Col.text '0,0,0,14') }
@@ -643,6 +760,7 @@ try {
     function Request-Close {
         $St.Asked = 'close'
         $t = "The installer is still at work.`n`nIf you close this window, it finishes what it is doing by itself and takes `"no`" for every question."
+        if ($St.StopButton -and $St.StopButton.Visibility -eq 'Visible') { $t += ' The download stops.' }
         if ($St.Runs.Count) { $t += ' The steps after this one are not done.' }
         Show-Over $t @(@{ T = 'Close the window'; Do = { $St.Asked = ''; Close-Window } }, @{ T = 'Keep it open'; Safe = $true; Do = { Stop-Close } }) { Stop-Close }
     }
@@ -659,6 +777,10 @@ try {
             $St.Desc = $null
             try { $St.Desc = [System.IO.File]::ReadAllText($St.DescFile) | ConvertFrom-Json; [System.IO.File]::Delete($St.DescFile) } catch { }
             Show-Start
+        } elseif ($St.Job -eq 'check') {
+            $r = $null
+            try { $r = [System.IO.File]::ReadAllText($St.CheckFile) | ConvertFrom-Json; [System.IO.File]::Delete($St.CheckFile) } catch { }
+            Show-Updates $r
         } else { Complete-Run }
     }
 
@@ -675,8 +797,10 @@ try {
         $Win.Show()
         $snap = { param($Name) Save-Picture ([System.IO.Path]::Combine($Shot, "$Name.png")) $Scale }
         $game = [ordered]@{ path = 'C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4'; ok = $true; why = ''; running = ''; needsAdmin = $false; freeMB = 90000; needMB = 604; installed = $false; version = ''; compare = 1
-                  manifestProblem = ''; renderer = $false; foreign = @(); tools = @(); toolsRecorded = $false; eileen = ''; eileenHalf = $false; eileenCut = $false; eileenOut = $false; own = @() }
-        $desc = [ordered]@{ error = ''; package = @{ version = '4.0.0'; problem = ''; refinedBytes = 157836934; rendererBytes = 592065; toolsBytes = 185290552 }
+                  manifestProblem = ''; renderer = $false; foreign = @(); tools = @(); toolsRecorded = $false; eileen = ''; eileenHalf = $false; eileenCut = $false; eileenOut = $false; own = @()
+                  hdtex = ''; hdtexCut = $false; hdtexCount = 0; hdtexDisk = 0; hdtexPart = 0; hdtexMissing = 0; toolsBroken = $false }
+        $desc = [ordered]@{ error = ''; package = @{ version = '4.0.0'; problem = ''; refinedBytes = 157836934; rendererBytes = 592065; toolsBytes = 185290552; toolsFrom = 'download'; toolsVersion = '4.9.0'; toolsDownload = 82837504
+                              hdtex = @{ from = 'download'; version = '1.0.0'; download = 2147483648; disk = 1825361100; full = 6871947673; problem = '' } }
                   eileen = @{ from = 'download'; version = ''; bytes = 0 }; games = @($game) }
         $show = { param($Change)
             $g = [ordered]@{}; foreach ($k in $game.Keys) { $g[$k] = $game[$k] }; foreach ($k in $Change.Keys) { $g[$k] = $Change[$k] }
@@ -686,15 +810,20 @@ try {
                          @{ key = 'd'; name = 'your own content (SH4Refined\custom\)'; count = 17 }, @{ key = 'e'; name = 'SH4 Content Manager: your data'; count = 93 }, @{ key = 'f'; name = 'SH4 Content Manager: settings.json'; count = 1 }, @{ key = 'g'; name = 'SH4 Texture Studio: your data'; count = 8402 }) }
         & $show @{}; & $snap '1_choose'
         & $show @{ needsAdmin = $true; foreign = @('winmm.dll', 'd3d9.dll'); freeMB = 300 }; & $snap '1b_choose_notes'
+        & $show @{ freeMB = 2900 }; $St.Parts['hdtex'].IsChecked = $true; $St.Parts['tools'].IsChecked = $true; Update-Choose; & $snap '1c_choose_hd'
+        & $show @{}; $St.Parts['hdtex'].IsChecked = $true; $St.Parts['eileen'].IsChecked = $true; $St.Parts['refined'].IsChecked = $false; Update-Choose; & $snap '1d_choose_no_base'
         & $show @{}; $St.Kind = 'install'; Show-Work 'install'
         Show-Progress 'checking the package' 74 75; Show-Progress 'checking the tools' 5000 5090; Show-Progress 'installing the files' 74 75; Show-Progress 'copying the tools' 3100 5090
         & $snap '2_installing'
+        Show-Progress 'downloading HD Textures (1 of 2)' 734003200 1073741824; & $snap '2e_download'
         $St.Ask = @{ Id = 'x'; Text = "Show Playable Eileen's sharper skins? This switches texture replacement on (Pack=1)." }; Show-Asked; & $snap '2b_question'
         $St.Ask = $null; Hide-Over
         foreach ($l in 'Package v4.0.0: 75 file(s) checked (md5).', 'Tools: 5090 file(s) of 2 tool(s) checked (size, md5).', "Game folder: $($game.path)", 'Mode: fresh install', '  copy             75 file(s)', '  copy     winmm.dll') { Add-Detail $l }
         Show-Details $true; & $snap '2c_details'
         Request-Close; & $snap '2d_close'; Hide-Over
         $St.Kind = 'install'; $St.Warn = @(); $St.Facts = @{ version = '4.0.0'; eileen = 'done'; start = '1'; languages = '7' }; Show-Ready; & $snap '3_ready'
+        $St.Facts['hdtex'] = 'done'; $St.Facts['hdtexText'] = 'HD Textures v1.0.0 are in: 535 pictures, 1.7 GB in the game folder (Windows keeps them squeezed; plain they would take 6.4 GB).'; Show-Ready; & $snap '3d_ready_hd'
+        $St.Facts = @{ version = '4.0.0'; start = '1'; languages = '7' }
         $St.Facts['eileen'] = 'failed'
         $St.Warn = @('The Microsoft Visual C++ 2015-2022 Redistributable (x86) looks missing (msvcp140.dll not found in C:\Windows\SysWOW64). GOG''s d3d8.dll needs it (the 32-bit one, even on 64-bit Windows); without it the game may not start. Get it from https://aka.ms/vs/17/release/vc_redist.x86.exe . The install goes on.',
                     'Playable Eileen could not be downloaded (The remote name could not be resolved: ''api.github.com''). SH4 Refined is installed as usual.')
@@ -702,7 +831,12 @@ try {
         $St.Warn = @(); Show-Failed 'SH4 Content Manager is running (it answers on 127.0.0.1:8790): close it (its console window) first. Nothing changed.'; & $snap '3c_failed'
         & $show $in; & $snap '4_installed'
         $x = $in.Clone(); $x.compare = -1; $x.version = '4.1.0'; & $show $x; & $snap '4b_installed_newer'
+        Show-Updates (('{"error":"","parts":[{"key":"base","name":"Base","have":"4.8.0","newest":"4.9.0","isNew":true,"bytes":82837504,"note":""},{"key":"tools","name":"Tools","have":"Content Manager 0.16.1, Texture Studio 1.27.1","newest":"Content Manager 0.16.2, Texture Studio 1.27.1","isNew":true,"bytes":80837504,"note":""},{"key":"eileen","name":"Playable Eileen","have":"1.61.0","newest":"1.61.0","isNew":false,"bytes":0,"note":""},{"key":"hdtex","name":"HD Textures","have":"1.0.0","newest":"1.1.0","isNew":true,"bytes":2147483648,"note":""}]}') | ConvertFrom-Json); & $snap '4c_updates'
+        Show-Updates (('{"error":"Could not check for an update: could not reach https://api.github.com/repos/Gear2ndGandalf/sh4-refined/releases/latest : The remote name could not be resolved: ''api.github.com''","parts":[]}') | ConvertFrom-Json); & $snap '4d_updates_no_net'
+        $in.hdtex = '1.0.0'; $in.hdtexDisk = 1825361100; $in.hdtexCount = 535
+        & $show $in; & $snap '4e_installed_hd'
         & $show $in; Show-Choose 'parts'; $St.Parts['eileen'].IsChecked = $false; Update-Choose; & $snap '5_parts'
+        & $show $in; Show-Choose 'parts'; $St.Parts['refined'].IsChecked = $false; Update-Choose; & $snap '5b_parts_no_base'
         Show-Remove; & $snap '6_remove'
         $St.Kind = 'remove'; $St.Warn = @('2 save bank file(s) (Save Banks 2 and up) and 5 quick save(s) are only reachable with SH4 Refined; they stay in save\.'); Show-Ready; & $snap '6b_removed'
         $desc.games = @(); $St.Desc = ($desc | ConvertTo-Json -Depth 8) | ConvertFrom-Json; Show-Start; & $snap '7_no_game'

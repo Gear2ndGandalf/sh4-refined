@@ -3,6 +3,18 @@
 You need **Silent Hill 4: The Room from GOG** (GOG v7, `SILENT HILL 4.exe` md5 `15a85581eca3d0664089c440b0acada1`).
 GOG Galaxy installs it to `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4` unless you chose another folder.
 
+From v4.9.0 SH4 Refined comes in parts, each a download of its own on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases):
+
+| Download | What it is | Needed? |
+|---|---|---|
+| **Base** (`SH4Refined-v<version>.zip`) | the mod, its installer and the menu languages | yes |
+| **Tools** (`SH4Refined-Tools-v<version>.zip`) | SH4 Content Manager and SH4 Texture Studio, for your own pictures and packs | no |
+| **Playable Eileen** (`Playable-Eileen-v<version>.zip`) | play the whole game as Eileen Galvin | no |
+| **HD Textures** ([a release of its own](https://github.com/Gear2ndGandalf/sh4-refined/releases/tag/hd-textures-v1.0.0), 2 zips, 2.6 GB) | rooms redrawn in high resolution: Room 302 and the first part of the subway | no |
+
+Download **Base**. Its installer fetches the other parts for you when you tick them. To install them without the internet on
+that PC, put their zips beside the unpacked Base folder (no need to unpack them).
+
 Download `SH4Refined-v<version>.zip` from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
 (from v3.66.0 the built `winmm.dll` is only there, not in the repository) and unpack the whole zip anywhere, for example
 your Downloads folder. Keep its folders together.
@@ -27,8 +39,8 @@ Inside `files\`:
 | `Game folder files\` | everything that goes into the Silent Hill 4 folder (table below) |
 | `Optional - Renderer (dgVoodoo2)\` | `d3d9.dll` and `dgVoodoo.conf`, the optional renderer (table below) |
 | `Menu languages\`, `languages.manifest.csv` | SH4 Refined's menus in seven languages, which the installer puts in `SH4Refined\custom\`, and the list it checks them with |
+| `parts.json` | what the other parts are and how large, for the installer's window |
 | `Docs\` | this file, `CHANGELOG.md`, `CREDITS.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` |
-| `Tools\` | the tools the installer puts in `SH4Refined\Tools\` |
 
 `Game folder files\` (in the repository: `packaging\game\`, except `winmm.dll`):
 
@@ -57,8 +69,8 @@ Refined and dgVoodoo2 work on top of them.
 
 1. Close the game.
 2. Double-click `Install SH4 Refined.cmd` in the unpacked zip. The setup window opens. It finds the game (GOG's entry in
-   Windows, else the default GOG folder; "Change ..." picks another one) and shows the parts: SH4 Refined, Playable Eileen
-   (a separate mod, downloaded only when you tick her), Direct3D 11 and 12 (dgVoodoo2) and the tools.
+   Windows, else the default GOG folder; "Change ..." picks another one) and shows the parts: Base, Direct3D 11 and 12
+   (dgVoodoo2), Tools, Playable Eileen and HD Textures. A part that is not beside the installer is downloaded only when you tick it.
 3. Choose **Install**. It checks `SILENT HILL 4.exe` and every file of the package, backs up every file it replaces to
    `SH4Refined\data\install\original\<date-time>\` in the game folder, copies SH4 Refined in, reads every file back and writes
    its records to `SH4Refined\data\install\` (what it installed, replaced or kept). If anything fails it undoes its copies. It
@@ -67,7 +79,7 @@ Refined and dgVoodoo2 work on top of them.
    strip under the title names them; click one to go there). Blue rows with an arrow open a folder (for example
    Effects > Shadows).
 
-Start the same file again later to update, repair, add or remove parts, or remove everything.
+Start the same file again later to check for updates, repair, add or remove parts, or remove everything.
 
 **Without the window:** with anything typed after its name the installer works in a text window, as before v3.123.0. `-Text` does
 only that. It also does so by itself when Windows cannot show the window.
@@ -81,11 +93,17 @@ Options, typed after the name in a command prompt (`Install SH4 Refined.cmd -Wha
 | `-GameDir "<folder>"` | the Silent Hill 4 folder, when it is not found by itself (no backslash at the end) |
 | `-Update` | replaces only missing files and SH4 Refined's own files (automatic when an earlier SH4 Refined is found) |
 | `-TidyOldLayout` | moves (never deletes) the old copies of SH4 Refined's files that v3.65.0 and older kept in the game folder (`fonts\`, `dgVoodoo_variants\`, `SH4Refined_preview_stock.*`) into `SH4Refined\data\install\original\<date-time>\root\`; without it you are asked (default: no) |
-| `-Uninstall` | removes SH4 Refined (see Uninstall) |
+| `-WithTools`, `-WithEileen`, `-WithHdTextures` | adds that part without a question (downloads it when it is not beside the installer) |
+| `-NoTools`, `-NoEileen`, `-NoHdTextures` | leaves that part out without a question |
+| `-NoBase` | only the parts you name; Base stays as it is |
+| `-OnlyHdTextures` | only HD Textures |
+| `-Uninstall` | removes SH4 Refined (see Uninstall); with `-ToolsOnly` or `-OnlyHdTextures` only that part |
 
 Good to know:
-- **Updating:** unpack the new zip and run its `Install SH4 Refined.cmd`, or run `SH4Refined\Tools\Update SH4 Refined.cmd`
-  in the game folder (it fetches the newest release and runs its installer). A file is replaced only when it is missing or
+- **Updating:** choose "Check for updates" in the installer's window, or run `SH4Refined\Tools\Update SH4 Refined.cmd` in the
+  game folder: both ask GitHub for the newest versions of the parts you have. Or unpack the new zip and run its
+  `Install SH4 Refined.cmd`. Coming from v4.8.0 or older, the first update brings Base only; the Tools and Playable Eileen
+  stay as they are until the next check. A file is replaced only when it is missing or
   is a file SH4 Refined shipped (its md5 is in `known_md5.csv`); anything else is left alone and reported.
   `dgVoodoo.conf` is never replaced once it exists (it holds your Renderer choice).
 - **Another mod's `winmm.dll` or `d3d9.dll`** (ReShade, DXVK and the like) is backed up and replaced on a fresh
@@ -158,6 +176,14 @@ Vibration, Language, Blood Colour, Subtitles and Exit keep the game's own langua
 An update replaces a translation only while it is still the one the installer put there. A text you changed, a folder of
 that name that was yours before, and a language you took out stay as they are. `Install SH4 Refined.cmd -NoLanguages` leaves
 them all alone.
+
+## HD Textures
+
+Rooms of the game redrawn in high resolution: Room 302 and the first part of the subway; more follow. The pictures go into `textures\` in the game folder. Pictures
+of other mods and of Playable Eileen there are left alone. On Windows 10 and newer, Windows keeps them squeezed, so they take
+well under half of their size, and the game reads them as before. Where Windows cannot do that, they take their full size and
+the installer says so. An update downloads only the zips with new or changed pictures. They need `Pack=1` under `[Textures]` in
+`SH4Refined\SH4Refined.ini`: the installer sets it, or asks when you had switched it off.
 
 ## Uninstall
 

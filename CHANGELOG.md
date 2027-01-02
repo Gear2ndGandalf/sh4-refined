@@ -4,6 +4,17 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v4.9.0 (new, not yet tested in game; the last tested version is v4.6.0)
+
+- **Separate downloads.** SH4 Refined now comes in parts: **Base** (the mod itself), **Tools** (SH4 Content Manager and SH4 Texture Studio), **Playable Eileen** and **HD Textures**. Base alone is enough to play, and it is much smaller than the one big zip of before.
+- **The installer has a tick for each part.** A part that does not lie beside the installer is downloaded only when you tick it, and every download is checked. Without the internet on that PC: put the zips of the parts beside the unpacked Base folder.
+- **Add, update or take out one part by itself:** run `Install SH4 Refined.cmd` again and choose "Add or remove parts". Base can go and come back too; your settings, saves and your own content stay.
+- **Check for updates** in the installer's window asks GitHub for the newest versions of the parts you have, shows them line by line and updates the ones you tick. `Update SH4 Refined.cmd` in the game folder does the same in a text window. Nothing is looked up before you ask for it.
+- **Repair** puts missing files of Base, Tools and HD Textures back in one run, and names files that something else has changed.
+- **HD Textures (new, optional):** 686 pictures, redrawn in high resolution: Room 302 and the first part of the subway; more rooms follow. 2.6 GB to download in 2 zips, about 2.5 GB in the game folder on Windows 10 and newer (Windows keeps them squeezed; the game reads them as before). Not ticked for a new install. Pictures of other mods and of Playable Eileen are left alone.
+- **Updating from v4.8.0 or older** with `Update SH4 Refined.cmd` brings Base only, once. Your Tools and Playable Eileen stay as they are; from then on the new updater looks after all parts.
+- The game itself plays as in v4.8.0: no option changed.
+
 ## v4.8.0 (new, not yet tested in game; the last tested version is v4.6.0)
 
 - **The maps in HD.** The lines are drawn anew at four times the size, on a new sheet of old paper. Every room, door and mark stays where it was.

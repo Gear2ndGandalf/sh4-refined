@@ -1,4 +1,4 @@
-# SH4 Refined known md5s (assemble480.py v4.8.0): every file SH4 Refined shipped or built, by game-relative path
+# SH4 Refined known md5s (assemble490.py v4.9.0): every file SH4 Refined shipped or built, by game-relative path
 # (old layout paths too). The installer replaces a file on update only when its md5 is listed for that file name.
 path,md5,source
 Copy files here into games root directory.txt,ACD2B48ED63CD507FE17F1E6F83EB2FA,v3.44.0 package
@@ -6,10 +6,11 @@ Copy these files into your Silent Hill 4 folder.txt,36C577DC8698CD68582289D51381
 Copy these files into your Silent Hill 4 folder.txt,4D65EB4566E68F501207EAB91A7A7921,git v3.62.0
 Copy these files into your Silent Hill 4 folder.txt,50B0AD088FE34240C3F7ADD2BD5375CC,git v3.57.0
 Copy these files into your Silent Hill 4 folder.txt,96FF38FF304FC6C513E752AC6D9B7812,git v3.65.0
-SH4Refined\Tools\Test Live Preview.cmd,0A73B4ECA352B090C82EE4F39BA7A572,git v4.7.0
-SH4Refined\Tools\Test Live Preview.cmd,F116841F419D8686E9FBBAD47398F5B6,v4.8.0 package
-SH4Refined\Tools\Test Live Preview.ps1,47F59BADD4F298982C787A34EDF52092,v4.8.0 package
-SH4Refined\Tools\Update-SH4Refined.ps1,74419A7764ED6259EC82794A19722DB1,v4.8.0 package
+SH4Refined\Tools\Test Live Preview.cmd,0A73B4ECA352B090C82EE4F39BA7A572,git v4.8.0
+SH4Refined\Tools\Test Live Preview.cmd,F116841F419D8686E9FBBAD47398F5B6,v4.9.0 package
+SH4Refined\Tools\Test Live Preview.ps1,47F59BADD4F298982C787A34EDF52092,v4.9.0 package
+SH4Refined\Tools\Update-SH4Refined.ps1,627CEA0F93AC72EB93891F91B4F68C87,v4.9.0 package
+SH4Refined\Tools\Update-SH4Refined.ps1,74419A7764ED6259EC82794A19722DB1,git v4.8.0
 SH4Refined\Tools\Update-SH4Refined.ps1,9E5C1A83E78E52104C031CE8A9D93D41,git v3.122.0
 SH4Refined\Tools\Update-SH4Refined.ps1,B772A9FD3E9005E50C9200A5813C0BA2,git v3.101.1
 SH4Refined\custom_example\README.txt,375E938F41A1F5CF9E79AABCF09D54E1,v3.75.0 release zip
@@ -18,10 +19,10 @@ SH4Refined\data\custom_example\README.txt,0DC27B8FA6861D4E8EF430B7837FAB39,git v
 SH4Refined\data\custom_example\README.txt,375E938F41A1F5CF9E79AABCF09D54E1,git v3.94.0
 SH4Refined\data\custom_example\README.txt,8A135ADB2F637D231C93ECFA4E0EFB07,git v4.1.0
 SH4Refined\data\custom_example\README.txt,D4167B4CD2C38F2863E1047DE914760E,git v3.106.0
-SH4Refined\data\custom_example\README.txt,DE480D945841769790278D6DEB07D9DA,v4.8.0 package
+SH4Refined\data\custom_example\README.txt,DE480D945841769790278D6DEB07D9DA,v4.9.0 package
 SH4Refined\data\custom_example\README.txt,F59EA8D3BE452D86048314033365E372,git v4.2.0
 SH4Refined\data\custom_example\README.txt,F826A758A5CD71704AFE24EE747D1074,git v4.3.0
-SH4Refined\data\custom_example\load_order_example.txt,728EAC293B426F50B15D9DBA069E3218,v4.8.0 package
+SH4Refined\data\custom_example\load_order_example.txt,728EAC293B426F50B15D9DBA069E3218,v4.9.0 package
 SH4Refined\data\custom_example\refined_words_template.txt,0B52E39669755DD258FC8B5C80F096F9,git v4.6.0
 SH4Refined\data\custom_example\refined_words_template.txt,0F9777C9ED6EF17538DBDA6C3496F205,git v3.111.0
 SH4Refined\data\custom_example\refined_words_template.txt,11D95563AD4EFF95F1C801B4483A6CE7,git v3.99.0
@@ -30,7 +31,7 @@ SH4Refined\data\custom_example\refined_words_template.txt,26734A9EA08F1DF59E4528
 SH4Refined\data\custom_example\refined_words_template.txt,2D996F53516B760793E9C8CC8553448F,git v3.104.0
 SH4Refined\data\custom_example\refined_words_template.txt,31D987216E2DE99EB26475E186009F73,git v3.107.0
 SH4Refined\data\custom_example\refined_words_template.txt,376D64266471557363E60483C30524DC,git v4.7.0
-SH4Refined\data\custom_example\refined_words_template.txt,44530EC4D2322FD30BDBADAD2934A946,v4.8.0 package
+SH4Refined\data\custom_example\refined_words_template.txt,44530EC4D2322FD30BDBADAD2934A946,v4.9.0 package
 SH4Refined\data\custom_example\refined_words_template.txt,5074ECA03414B36278F4A66F068951EA,git v3.105.0
 SH4Refined\data\custom_example\refined_words_template.txt,54E742136E89754E2C5196EA02A04BD1,git v3.117.0
 SH4Refined\data\custom_example\refined_words_template.txt,5683DA36290C4C46C07CED9450FADABB,git v3.112.0
@@ -49,95 +50,95 @@ SH4Refined\data\custom_example\refined_words_template.txt,DD09E0F4F45E33DA186812
 SH4Refined\data\custom_example\refined_words_template.txt,DD7A46922A296946DD28C07F94774679,git v3.114.0
 SH4Refined\data\custom_example\refined_words_template.txt,F13AB99C9747333E3BEA80123189AC0E,git v3.102.0
 SH4Refined\data\custom_example\refined_words_template.txt,FF46EDB15D5762A43E353D7A23CC6007,git v3.113.0
-SH4Refined\data\dgVoodoo\d3d11_flipdiscard.conf,702E9E0AF46385A7B59091D5ACA3C404,v4.8.0 package
-SH4Refined\data\dgVoodoo\d3d11fd_rt16.conf,C7E9253A95A07A1466306F417978204A,v4.8.0 package
-SH4Refined\data\dgVoodoo\d3d12.conf,67FDE0CF1FA6E95EFB53F0F398540F4E,v4.8.0 package
-SH4Refined\data\dgVoodoo\manifest.csv,D652F8F8E5E09D90CC049D581DA21D47,v4.8.0 package
-SH4Refined\data\dgVoodoo\passthru.conf,C500F5C9E089D915288AD20FF89CD68A,v4.8.0 package
-SH4Refined\data\enemy_pics.dat,87C16EC8FBDE70F953A02C48ED540B5E,v4.8.0 package
-SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,v4.8.0 package
-SH4Refined\data\fonts\CormorantGaramond.sh4cyr,04C69D04395A5C645482153E9161BE14,v4.8.0 package
-SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,v4.8.0 package
-SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,v4.8.0 package
-SH4Refined\data\fonts\CrimsonText.sh4font,DB5CCC6117FA1EC11EECA461C5F5C372,v4.8.0 package
-SH4Refined\data\fonts\EBGaramond.OFL.txt,9166A25D533447579C7C3AF6DC8E0BDB,v4.8.0 package
-SH4Refined\data\fonts\EBGaramond.sh4cyr,391FABFD30790509D5FDABC958AAF6A2,v4.8.0 package
-SH4Refined\data\fonts\EBGaramond.sh4font,C4CA8E7D1CF5AF61D4886E02266D109F,v4.8.0 package
-SH4Refined\data\hdpics\01485b182f73f4e9.dds,AA0BB9AE7F42F33368A4FA78470E8F20,v4.8.0 package
-SH4Refined\data\hdpics\026d01cc2ea7c148.dds,18FC3BA1007C88B03FAE60378461C975,v4.8.0 package
-SH4Refined\data\hdpics\038ac0584929d18d.dds,56B0F278A15454511F334C07B326195B,v4.8.0 package
-SH4Refined\data\hdpics\0c3b79e52ebb625e.dds,4A814334E625FF744D62B10D1AA89076,v4.8.0 package
-SH4Refined\data\hdpics\106bf78f118a1fed.dds,11CC53E0B52F7CBDE5EDBBDE5A7D27E1,v4.8.0 package
-SH4Refined\data\hdpics\1246170dd37e9d43.dds,5522A7D3357063D11AF5D421F2D2A708,v4.8.0 package
-SH4Refined\data\hdpics\190526e8b8fbd660.dds,42CEC9396B87795BDAF6F3E655A62293,v4.8.0 package
-SH4Refined\data\hdpics\1a7b37684e09893f.dds,8516024B1E3710133B6D4BC314F8B869,v4.8.0 package
-SH4Refined\data\hdpics\1c4a648d7cd723b7.dds,3FCEA21EF63DAD465B590995988BBD43,v4.8.0 package
-SH4Refined\data\hdpics\1cd8e30fb3d5b67e.dds,3447650458BC5D69F3383CA0A2F32D22,v4.8.0 package
-SH4Refined\data\hdpics\1ece3de0268f2ebd.dds,34D00AA20CFE4CA24926B205A9E6330D,v4.8.0 package
-SH4Refined\data\hdpics\1fc591bab1830da6.dds,8EBED2CFB0A9D6AAD0DCFA1444CE65A4,v4.8.0 package
-SH4Refined\data\hdpics\1fddfbba9e9c17f2.dds,F5D9DFFBABD3A342C3EA4D01D2764FD0,v4.8.0 package
-SH4Refined\data\hdpics\26f9931edc6fabe5.dds,4A0177BE5F51C720C4167C9C8B3C1241,v4.8.0 package
-SH4Refined\data\hdpics\2d0a505f24deaff8.dds,35503A762D8913367FFF66FF1868B5FC,v4.8.0 package
-SH4Refined\data\hdpics\2fa80955ef5651ca.dds,48F9CC557D55D6F435F55E591F02835B,v4.8.0 package
-SH4Refined\data\hdpics\2ff7e6df7c0b8e12.dds,12222D8C6384E28F7062A997CF597D72,v4.8.0 package
-SH4Refined\data\hdpics\31b5de942610c6d9.dds,6AEF55C5A0F7A8F96B2D1DF968130B50,v4.8.0 package
-SH4Refined\data\hdpics\37643f9d43623395.dds,37042674D0F1C4CA121D2023A2776CE3,v4.8.0 package
-SH4Refined\data\hdpics\3984d5a521ebedc4.dds,AA4A9BBC72DB591AB8A89805F50B6A49,v4.8.0 package
-SH4Refined\data\hdpics\3f6ea19c2866a115.dds,5AF84092FB988424939E98182E82F414,v4.8.0 package
-SH4Refined\data\hdpics\40858121974fd14c.dds,96B7D5C0D427B19CB2F822994B074134,v4.8.0 package
-SH4Refined\data\hdpics\41c351b3b55b9117.dds,4037D442A681EAA341A8E141B069A9AD,v4.8.0 package
-SH4Refined\data\hdpics\4287b1fc6c485a43.dds,0F26EFF3E96B27957FB015487A82A12D,v4.8.0 package
-SH4Refined\data\hdpics\446280f9c1ab8428.dds,928ED64FCB7447EFF5F253814BA40A1B,v4.8.0 package
-SH4Refined\data\hdpics\4a9724195573f458.dds,2B1A9B34329CCCF333F32D2BA0BA99F2,v4.8.0 package
-SH4Refined\data\hdpics\4fe2e388fdf34a41.dds,83587568E368E9F4C0172A4832133917,v4.8.0 package
-SH4Refined\data\hdpics\5216266445d7bbf3.dds,09E83EE3A452334F61CEB3B59D1A3B70,v4.8.0 package
-SH4Refined\data\hdpics\5396e96e8727de1e.dds,6ADEA6DC49450762CEBECABB1F0FAA91,v4.8.0 package
-SH4Refined\data\hdpics\54abc43c46c18118.dds,848C8032F41FE87A2F8035EDF524FD79,v4.8.0 package
-SH4Refined\data\hdpics\5b12cc95feadefc9.dds,27812F7C176FAFBE05D3A4DDDE794BDE,v4.8.0 package
-SH4Refined\data\hdpics\61f07e3f85021ba5.dds,9CE19EDDE147840773FB7BA2BBEDF41A,v4.8.0 package
-SH4Refined\data\hdpics\640c9d93a2a1b177.dds,DDD022088C1CA327CA835D0B0342EE92,v4.8.0 package
-SH4Refined\data\hdpics\6add275928449ed8.dds,4FE957ABBE8E57FC23CE2E02D10FFA61,v4.8.0 package
-SH4Refined\data\hdpics\72b4c931b1ffc7f5.dds,1BC4937F3181C09213228C533E99C459,v4.8.0 package
-SH4Refined\data\hdpics\733831c44ecf6d2b.dds,CB4770EB92593184B78513D7699AC53F,v4.8.0 package
-SH4Refined\data\hdpics\7ff16dc692987dc2.dds,564F26072B2005121ABBEA665FF2BE30,v4.8.0 package
-SH4Refined\data\hdpics\825a7ffd27d70514.dds,D38156FB0FC4562AF319E481C0CDE490,v4.8.0 package
-SH4Refined\data\hdpics\858ebfaa3d29ac18.dds,35EB32A3A2593D39C2C454EE6FDD31CA,v4.8.0 package
-SH4Refined\data\hdpics\87d120e937526318.dds,3CBEC73DDF7ED32880DA9BC4766D44D1,v4.8.0 package
-SH4Refined\data\hdpics\87df3ac74f246fdc.dds,3B5D8F4D3D7246FF8D6AC31BF06B064F,v4.8.0 package
-SH4Refined\data\hdpics\88b8a59ddb8b41e2.dds,5B98D7FD517ADDD2009A274B662C42CF,v4.8.0 package
-SH4Refined\data\hdpics\951868e8490efab8.dds,73623DD9E34435C1DA1A81A43FD5F7D0,v4.8.0 package
-SH4Refined\data\hdpics\96b19993c4c6e03d.dds,ABC7234CF8AD2DE1587B162AC71F0657,v4.8.0 package
-SH4Refined\data\hdpics\9842c8f31230102b.dds,C937BD0EFF634359B04BCE4927F13BB0,v4.8.0 package
-SH4Refined\data\hdpics\9c4aa3cee7cc87d6.dds,90B5AEC1AFC621871EEA3579BA0E0B1E,v4.8.0 package
-SH4Refined\data\hdpics\9ce5f93718860947.dds,F28C4615E68B71033D73480C73FCB2AC,v4.8.0 package
-SH4Refined\data\hdpics\a443b9fff435098f.dds,E53517B23D242CDE54E84210770F403D,v4.8.0 package
-SH4Refined\data\hdpics\ace024895180db29.dds,538F7CFE7D1A8AA195E218B6CC6D5EDC,v4.8.0 package
-SH4Refined\data\hdpics\b1170f658aec8bde.dds,BCEA1B2B1151AEBF61D1C0316E1D825A,v4.8.0 package
-SH4Refined\data\hdpics\b7ca63cb0e36aed6.dds,19E234CAAF7D672C1C606CD0F2C98544,v4.8.0 package
-SH4Refined\data\hdpics\b9e33d7eb6d16947.dds,753291811F5DD4AEC104A29855323D66,v4.8.0 package
-SH4Refined\data\hdpics\ba5786392bc3cab5.dds,CABEBC6B0D380882DDC32129E5C80F0F,v4.8.0 package
-SH4Refined\data\hdpics\bc318d2d0d3736b1.dds,B15A9B2A7B01E7515560715BAE263660,v4.8.0 package
-SH4Refined\data\hdpics\c0743f7fb14ba7f3.dds,E83BDAC1BB1CC51F9EC9AF20F6B4A43C,v4.8.0 package
-SH4Refined\data\hdpics\c87f5d75a81059df.dds,7F4F705F2996E82C10233DB170F83AF7,v4.8.0 package
-SH4Refined\data\hdpics\c9ad9179cf791127.dds,53DE6600AA2626DA6B50BFF1BA17A3D9,v4.8.0 package
-SH4Refined\data\hdpics\cd6acfd388daa9f8.dds,A783C89636908CE3B135BA10CE38E1DB,v4.8.0 package
-SH4Refined\data\hdpics\d1a58e3c54750c4d.dds,86B2E49DD2FF4AF17F47959DF3453AC1,v4.8.0 package
-SH4Refined\data\hdpics\d9ae7747b20b3284.dds,3D21E0DB9756FED29FC685ED1DB75DE4,v4.8.0 package
-SH4Refined\data\hdpics\da5dd1a1a982c2a1.dds,86F1CBDA0CFFF32A202B0860F8A64502,v4.8.0 package
-SH4Refined\data\hdpics\dc61497f877c08b4.dds,6754F7488C3E163C2A2F80247EAC4C48,v4.8.0 package
-SH4Refined\data\hdpics\e5e694dbe35cf7d9.dds,E22BA8A4431A6D8E8FB880006F9E6BF8,v4.8.0 package
-SH4Refined\data\hdpics\e691568cc26b5065.dds,72003546558B23D206D8BC12E3BD5370,v4.8.0 package
-SH4Refined\data\hdpics\e98b74d3749a4622.dds,8C6B14CD61D80778BC5DE49370DD7E20,v4.8.0 package
-SH4Refined\data\hdpics\ea82b058503c1989.dds,4F26A8C9D2C25EF0E11658AD1168C42B,v4.8.0 package
-SH4Refined\data\hdpics\ee3ea1b8b9b1136d.dds,937C634CD4D08CB170F80EC1F87F4D2D,v4.8.0 package
-SH4Refined\data\hdpics\f1b7d0f7e1176a79.dds,1EF89FA3A7A65BA2A89EEA9E6208725C,v4.8.0 package
-SH4Refined\data\hdpics\f23931ccaa64147f.dds,8924724240B20161F104BF4104E7AC36,v4.8.0 package
-SH4Refined\data\hdpics\f4e1ef245d604db6.dds,2BA1396D9D9BFBBE11B8C016EE4DEFED,v4.8.0 package
-SH4Refined\data\hdpics\f614bc9374f7a0cc.dds,89FC924479119901CB36973001BB7A98,v4.8.0 package
-SH4Refined\data\hdpics\f7087671b95421b9.dds,09DED9D7373A38A8DA7CCE80E2D9F7A8,v4.8.0 package
-SH4Refined\data\hdpics\fbd19506b28aeb9d.dds,678F57C3A964ADE9885F19877620EB5D,v4.8.0 package
-SH4Refined\data\hdpics\fdcf5d2c12628149.dds,EB10834C757BC338F896CFB0B31AAA37,v4.8.0 package
-SH4Refined\data\hdpics\manifest.tsv,1478CBE3327746231F0D1583610B2AEE,v4.8.0 package
+SH4Refined\data\dgVoodoo\d3d11_flipdiscard.conf,702E9E0AF46385A7B59091D5ACA3C404,v4.9.0 package
+SH4Refined\data\dgVoodoo\d3d11fd_rt16.conf,C7E9253A95A07A1466306F417978204A,v4.9.0 package
+SH4Refined\data\dgVoodoo\d3d12.conf,67FDE0CF1FA6E95EFB53F0F398540F4E,v4.9.0 package
+SH4Refined\data\dgVoodoo\manifest.csv,D652F8F8E5E09D90CC049D581DA21D47,v4.9.0 package
+SH4Refined\data\dgVoodoo\passthru.conf,C500F5C9E089D915288AD20FF89CD68A,v4.9.0 package
+SH4Refined\data\enemy_pics.dat,87C16EC8FBDE70F953A02C48ED540B5E,v4.9.0 package
+SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,v4.9.0 package
+SH4Refined\data\fonts\CormorantGaramond.sh4cyr,04C69D04395A5C645482153E9161BE14,v4.9.0 package
+SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,v4.9.0 package
+SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,v4.9.0 package
+SH4Refined\data\fonts\CrimsonText.sh4font,DB5CCC6117FA1EC11EECA461C5F5C372,v4.9.0 package
+SH4Refined\data\fonts\EBGaramond.OFL.txt,9166A25D533447579C7C3AF6DC8E0BDB,v4.9.0 package
+SH4Refined\data\fonts\EBGaramond.sh4cyr,391FABFD30790509D5FDABC958AAF6A2,v4.9.0 package
+SH4Refined\data\fonts\EBGaramond.sh4font,C4CA8E7D1CF5AF61D4886E02266D109F,v4.9.0 package
+SH4Refined\data\hdpics\01485b182f73f4e9.dds,AA0BB9AE7F42F33368A4FA78470E8F20,v4.9.0 package
+SH4Refined\data\hdpics\026d01cc2ea7c148.dds,18FC3BA1007C88B03FAE60378461C975,v4.9.0 package
+SH4Refined\data\hdpics\038ac0584929d18d.dds,56B0F278A15454511F334C07B326195B,v4.9.0 package
+SH4Refined\data\hdpics\0c3b79e52ebb625e.dds,4A814334E625FF744D62B10D1AA89076,v4.9.0 package
+SH4Refined\data\hdpics\106bf78f118a1fed.dds,11CC53E0B52F7CBDE5EDBBDE5A7D27E1,v4.9.0 package
+SH4Refined\data\hdpics\1246170dd37e9d43.dds,5522A7D3357063D11AF5D421F2D2A708,v4.9.0 package
+SH4Refined\data\hdpics\190526e8b8fbd660.dds,42CEC9396B87795BDAF6F3E655A62293,v4.9.0 package
+SH4Refined\data\hdpics\1a7b37684e09893f.dds,8516024B1E3710133B6D4BC314F8B869,v4.9.0 package
+SH4Refined\data\hdpics\1c4a648d7cd723b7.dds,3FCEA21EF63DAD465B590995988BBD43,v4.9.0 package
+SH4Refined\data\hdpics\1cd8e30fb3d5b67e.dds,3447650458BC5D69F3383CA0A2F32D22,v4.9.0 package
+SH4Refined\data\hdpics\1ece3de0268f2ebd.dds,34D00AA20CFE4CA24926B205A9E6330D,v4.9.0 package
+SH4Refined\data\hdpics\1fc591bab1830da6.dds,8EBED2CFB0A9D6AAD0DCFA1444CE65A4,v4.9.0 package
+SH4Refined\data\hdpics\1fddfbba9e9c17f2.dds,F5D9DFFBABD3A342C3EA4D01D2764FD0,v4.9.0 package
+SH4Refined\data\hdpics\26f9931edc6fabe5.dds,4A0177BE5F51C720C4167C9C8B3C1241,v4.9.0 package
+SH4Refined\data\hdpics\2d0a505f24deaff8.dds,35503A762D8913367FFF66FF1868B5FC,v4.9.0 package
+SH4Refined\data\hdpics\2fa80955ef5651ca.dds,48F9CC557D55D6F435F55E591F02835B,v4.9.0 package
+SH4Refined\data\hdpics\2ff7e6df7c0b8e12.dds,12222D8C6384E28F7062A997CF597D72,v4.9.0 package
+SH4Refined\data\hdpics\31b5de942610c6d9.dds,6AEF55C5A0F7A8F96B2D1DF968130B50,v4.9.0 package
+SH4Refined\data\hdpics\37643f9d43623395.dds,37042674D0F1C4CA121D2023A2776CE3,v4.9.0 package
+SH4Refined\data\hdpics\3984d5a521ebedc4.dds,AA4A9BBC72DB591AB8A89805F50B6A49,v4.9.0 package
+SH4Refined\data\hdpics\3f6ea19c2866a115.dds,5AF84092FB988424939E98182E82F414,v4.9.0 package
+SH4Refined\data\hdpics\40858121974fd14c.dds,96B7D5C0D427B19CB2F822994B074134,v4.9.0 package
+SH4Refined\data\hdpics\41c351b3b55b9117.dds,4037D442A681EAA341A8E141B069A9AD,v4.9.0 package
+SH4Refined\data\hdpics\4287b1fc6c485a43.dds,0F26EFF3E96B27957FB015487A82A12D,v4.9.0 package
+SH4Refined\data\hdpics\446280f9c1ab8428.dds,928ED64FCB7447EFF5F253814BA40A1B,v4.9.0 package
+SH4Refined\data\hdpics\4a9724195573f458.dds,2B1A9B34329CCCF333F32D2BA0BA99F2,v4.9.0 package
+SH4Refined\data\hdpics\4fe2e388fdf34a41.dds,83587568E368E9F4C0172A4832133917,v4.9.0 package
+SH4Refined\data\hdpics\5216266445d7bbf3.dds,09E83EE3A452334F61CEB3B59D1A3B70,v4.9.0 package
+SH4Refined\data\hdpics\5396e96e8727de1e.dds,6ADEA6DC49450762CEBECABB1F0FAA91,v4.9.0 package
+SH4Refined\data\hdpics\54abc43c46c18118.dds,848C8032F41FE87A2F8035EDF524FD79,v4.9.0 package
+SH4Refined\data\hdpics\5b12cc95feadefc9.dds,27812F7C176FAFBE05D3A4DDDE794BDE,v4.9.0 package
+SH4Refined\data\hdpics\61f07e3f85021ba5.dds,9CE19EDDE147840773FB7BA2BBEDF41A,v4.9.0 package
+SH4Refined\data\hdpics\640c9d93a2a1b177.dds,DDD022088C1CA327CA835D0B0342EE92,v4.9.0 package
+SH4Refined\data\hdpics\6add275928449ed8.dds,4FE957ABBE8E57FC23CE2E02D10FFA61,v4.9.0 package
+SH4Refined\data\hdpics\72b4c931b1ffc7f5.dds,1BC4937F3181C09213228C533E99C459,v4.9.0 package
+SH4Refined\data\hdpics\733831c44ecf6d2b.dds,CB4770EB92593184B78513D7699AC53F,v4.9.0 package
+SH4Refined\data\hdpics\7ff16dc692987dc2.dds,564F26072B2005121ABBEA665FF2BE30,v4.9.0 package
+SH4Refined\data\hdpics\825a7ffd27d70514.dds,D38156FB0FC4562AF319E481C0CDE490,v4.9.0 package
+SH4Refined\data\hdpics\858ebfaa3d29ac18.dds,35EB32A3A2593D39C2C454EE6FDD31CA,v4.9.0 package
+SH4Refined\data\hdpics\87d120e937526318.dds,3CBEC73DDF7ED32880DA9BC4766D44D1,v4.9.0 package
+SH4Refined\data\hdpics\87df3ac74f246fdc.dds,3B5D8F4D3D7246FF8D6AC31BF06B064F,v4.9.0 package
+SH4Refined\data\hdpics\88b8a59ddb8b41e2.dds,5B98D7FD517ADDD2009A274B662C42CF,v4.9.0 package
+SH4Refined\data\hdpics\951868e8490efab8.dds,73623DD9E34435C1DA1A81A43FD5F7D0,v4.9.0 package
+SH4Refined\data\hdpics\96b19993c4c6e03d.dds,ABC7234CF8AD2DE1587B162AC71F0657,v4.9.0 package
+SH4Refined\data\hdpics\9842c8f31230102b.dds,C937BD0EFF634359B04BCE4927F13BB0,v4.9.0 package
+SH4Refined\data\hdpics\9c4aa3cee7cc87d6.dds,90B5AEC1AFC621871EEA3579BA0E0B1E,v4.9.0 package
+SH4Refined\data\hdpics\9ce5f93718860947.dds,F28C4615E68B71033D73480C73FCB2AC,v4.9.0 package
+SH4Refined\data\hdpics\a443b9fff435098f.dds,E53517B23D242CDE54E84210770F403D,v4.9.0 package
+SH4Refined\data\hdpics\ace024895180db29.dds,538F7CFE7D1A8AA195E218B6CC6D5EDC,v4.9.0 package
+SH4Refined\data\hdpics\b1170f658aec8bde.dds,BCEA1B2B1151AEBF61D1C0316E1D825A,v4.9.0 package
+SH4Refined\data\hdpics\b7ca63cb0e36aed6.dds,19E234CAAF7D672C1C606CD0F2C98544,v4.9.0 package
+SH4Refined\data\hdpics\b9e33d7eb6d16947.dds,753291811F5DD4AEC104A29855323D66,v4.9.0 package
+SH4Refined\data\hdpics\ba5786392bc3cab5.dds,CABEBC6B0D380882DDC32129E5C80F0F,v4.9.0 package
+SH4Refined\data\hdpics\bc318d2d0d3736b1.dds,B15A9B2A7B01E7515560715BAE263660,v4.9.0 package
+SH4Refined\data\hdpics\c0743f7fb14ba7f3.dds,E83BDAC1BB1CC51F9EC9AF20F6B4A43C,v4.9.0 package
+SH4Refined\data\hdpics\c87f5d75a81059df.dds,7F4F705F2996E82C10233DB170F83AF7,v4.9.0 package
+SH4Refined\data\hdpics\c9ad9179cf791127.dds,53DE6600AA2626DA6B50BFF1BA17A3D9,v4.9.0 package
+SH4Refined\data\hdpics\cd6acfd388daa9f8.dds,A783C89636908CE3B135BA10CE38E1DB,v4.9.0 package
+SH4Refined\data\hdpics\d1a58e3c54750c4d.dds,86B2E49DD2FF4AF17F47959DF3453AC1,v4.9.0 package
+SH4Refined\data\hdpics\d9ae7747b20b3284.dds,3D21E0DB9756FED29FC685ED1DB75DE4,v4.9.0 package
+SH4Refined\data\hdpics\da5dd1a1a982c2a1.dds,86F1CBDA0CFFF32A202B0860F8A64502,v4.9.0 package
+SH4Refined\data\hdpics\dc61497f877c08b4.dds,6754F7488C3E163C2A2F80247EAC4C48,v4.9.0 package
+SH4Refined\data\hdpics\e5e694dbe35cf7d9.dds,E22BA8A4431A6D8E8FB880006F9E6BF8,v4.9.0 package
+SH4Refined\data\hdpics\e691568cc26b5065.dds,72003546558B23D206D8BC12E3BD5370,v4.9.0 package
+SH4Refined\data\hdpics\e98b74d3749a4622.dds,8C6B14CD61D80778BC5DE49370DD7E20,v4.9.0 package
+SH4Refined\data\hdpics\ea82b058503c1989.dds,4F26A8C9D2C25EF0E11658AD1168C42B,v4.9.0 package
+SH4Refined\data\hdpics\ee3ea1b8b9b1136d.dds,937C634CD4D08CB170F80EC1F87F4D2D,v4.9.0 package
+SH4Refined\data\hdpics\f1b7d0f7e1176a79.dds,1EF89FA3A7A65BA2A89EEA9E6208725C,v4.9.0 package
+SH4Refined\data\hdpics\f23931ccaa64147f.dds,8924724240B20161F104BF4104E7AC36,v4.9.0 package
+SH4Refined\data\hdpics\f4e1ef245d604db6.dds,2BA1396D9D9BFBBE11B8C016EE4DEFED,v4.9.0 package
+SH4Refined\data\hdpics\f614bc9374f7a0cc.dds,89FC924479119901CB36973001BB7A98,v4.9.0 package
+SH4Refined\data\hdpics\f7087671b95421b9.dds,09DED9D7373A38A8DA7CCE80E2D9F7A8,v4.9.0 package
+SH4Refined\data\hdpics\fbd19506b28aeb9d.dds,678F57C3A964ADE9885F19877620EB5D,v4.9.0 package
+SH4Refined\data\hdpics\fdcf5d2c12628149.dds,EB10834C757BC338F896CFB0B31AAA37,v4.9.0 package
+SH4Refined\data\hdpics\manifest.tsv,1478CBE3327746231F0D1583610B2AEE,v4.9.0 package
 SH4Refined\data\preset_keys.txt,046947B4FF9C4FE6B245075FF7D93847,git v3.104.0
 SH4Refined\data\preset_keys.txt,0CED431AA6FBAF87595D38F0231A12D4,git v3.93.1
 SH4Refined\data\preset_keys.txt,205ED99811A24032A62038CF54C770F4,git v3.105.0
@@ -154,60 +155,60 @@ SH4Refined\data\preset_keys.txt,DB5DAFDA5F2F7D87C5AA5B688AA464F2,git v3.91.3
 SH4Refined\data\preset_keys.txt,DD9812DF698273C11177970E4FE3F99C,git v3.79.0
 SH4Refined\data\preset_keys.txt,DEEF5D6FC353CF5C5A0EF7EDFC870F1D,git v4.6.0
 SH4Refined\data\preset_keys.txt,E281191C1C6D0D7DF1DF2C9AE1E3EE95,git v3.80.0
-SH4Refined\data\preset_keys.txt,EB342584B4D0CA8AF06EEBCBFE9CB8A3,v4.8.0 package
+SH4Refined\data\preset_keys.txt,EB342584B4D0CA8AF06EEBCBFE9CB8A3,v4.9.0 package
 SH4Refined\data\preset_keys.txt,FABE979C4D8977C56C6F6EAC4E316592,git v3.88.0
-SH4Refined\data\preview\SH4Refined_preview_stock.cold,08BAEA4FFCD106F8D14A6EC6B811442F,v4.8.0 package
-SH4Refined\data\preview\SH4Refined_preview_stock.dds,78A3A70B8A403D1F6490BE8A7D80B9D1,v4.8.0 package
-SH4Refined\data\preview\SH4Refined_preview_stock.depth,B931EA04307A0DC9C501F6DBD41175CC,v4.8.0 package
-SH4Refined\data\preview\SH4Refined_preview_stock.heat,D78253C2FB4E78283656BF5F678FF345,v4.8.0 package
-SH4Refined\data\preview\SH4Refined_preview_stock.spirit,F644757CB7BDB6B73DBEC1F01646209A,v4.8.0 package
-SH4Refined\data\widescreen\026d01cc2ea7c148.dds,1A5C3F07974C26E82F838B5091F96CAC,v4.8.0 package
-SH4Refined\data\widescreen\038ac0584929d18d.dds,95E0A5D74EB811C6814866175804EF94,v4.8.0 package
-SH4Refined\data\widescreen\1246170dd37e9d43.dds,E723E1C1790252AA60AF4B2F8751A998,v4.8.0 package
-SH4Refined\data\widescreen\190526e8b8fbd660.dds,1C8B82EA0A45870AE739CF9DD2C6BB3E,v4.8.0 package
-SH4Refined\data\widescreen\1c4a648d7cd723b7.dds,D5710AAA3FD4699DBC13FBB1A2E651B0,v4.8.0 package
-SH4Refined\data\widescreen\1ece3de0268f2ebd.dds,3E5152DFC373861A040295F89469777F,v4.8.0 package
-SH4Refined\data\widescreen\1fc591bab1830da6.dds,31D0EBBE4C5D69D102CA6B83D7DAC76B,v4.8.0 package
-SH4Refined\data\widescreen\1fddfbba9e9c17f2.dds,67F302D5CFB267670381FA6A9B1D3AEB,v4.8.0 package
-SH4Refined\data\widescreen\26f9931edc6fabe5.dds,D7B3100BAA835A8B9A9769035B732F8E,v4.8.0 package
-SH4Refined\data\widescreen\2fa80955ef5651ca.dds,3BA8787B404A95C54852B71067C75903,v4.8.0 package
-SH4Refined\data\widescreen\31b5de942610c6d9.dds,CA49BB3754CFB141D613F380959A48A7,v4.8.0 package
-SH4Refined\data\widescreen\37643f9d43623395.dds,569B445008BE1DAE85BD11A36E24C379,v4.8.0 package
-SH4Refined\data\widescreen\3f6ea19c2866a115.dds,B165AB93E4C6C098F63CE6CAA1974670,v4.8.0 package
-SH4Refined\data\widescreen\40858121974fd14c.dds,94E61C2955243F6208EB672E6D4A66D3,v4.8.0 package
-SH4Refined\data\widescreen\41c351b3b55b9117.dds,95C8B6D9C42DA9AD9FCA06263AD6B2F9,v4.8.0 package
-SH4Refined\data\widescreen\446280f9c1ab8428.dds,E958F99DDB9749C88CAC4689A87E7892,v4.8.0 package
-SH4Refined\data\widescreen\5216266445d7bbf3.dds,C6DC52E5DBF6F923F7B84BCABD291832,v4.8.0 package
-SH4Refined\data\widescreen\5396e96e8727de1e.dds,6538CBBC5F5E2115C9CEDAF942F62043,v4.8.0 package
-SH4Refined\data\widescreen\54abc43c46c18118.dds,0D3946DF3202A4CB9ABE8C3FA67DD836,v4.8.0 package
-SH4Refined\data\widescreen\5b12cc95feadefc9.dds,53F1DA02CC0C58F70603AE25E8D9D1DB,v4.8.0 package
-SH4Refined\data\widescreen\640c9d93a2a1b177.dds,602A818D5E4B68786106208F2B7735AA,v4.8.0 package
-SH4Refined\data\widescreen\6add275928449ed8.dds,FD07263160A540470A582566D6BBD5DF,v4.8.0 package
-SH4Refined\data\widescreen\72b4c931b1ffc7f5.dds,9262556D7820517A4B49BDD1CC7A7621,v4.8.0 package
-SH4Refined\data\widescreen\733831c44ecf6d2b.dds,09CB14A34CAF89667F92EBF7A3451F97,v4.8.0 package
-SH4Refined\data\widescreen\7ff16dc692987dc2.dds,F9B38C86DC82915AD32640800898CC9F,v4.8.0 package
-SH4Refined\data\widescreen\87d120e937526318.dds,3E6341EE3AF111D58E3998E5F3C8838E,v4.8.0 package
-SH4Refined\data\widescreen\88b8a59ddb8b41e2.dds,FA1DB90ADD09CA9B172C1E90E96B70C5,v4.8.0 package
-SH4Refined\data\widescreen\9c4aa3cee7cc87d6.dds,170287603DF01F25CEEC72342D921730,v4.8.0 package
-SH4Refined\data\widescreen\9ce5f93718860947.dds,67EB0CDFFC7E5E722292E4D9772EF876,v4.8.0 package
-SH4Refined\data\widescreen\a42d8d319a17db0b.dds,81930F03E8B19BE16DEFAAF61FE6E8D0,v4.8.0 package
-SH4Refined\data\widescreen\a443b9fff435098f.dds,010389EC5F9557407E58C1C61C5387FF,v4.8.0 package
-SH4Refined\data\widescreen\b1170f658aec8bde.dds,329391A1C7567F9C8DED1C605BE16F7A,v4.8.0 package
-SH4Refined\data\widescreen\b7ca63cb0e36aed6.dds,0C8F9CFC97F67BEFAE723AFE2E3105CB,v4.8.0 package
-SH4Refined\data\widescreen\ba5786392bc3cab5.dds,85BE62799AC5F3864C91B5F98E3B3973,v4.8.0 package
-SH4Refined\data\widescreen\c0743f7fb14ba7f3.dds,8053740D52B2E050B1FA3D7583DDCDCE,v4.8.0 package
-SH4Refined\data\widescreen\c9ad9179cf791127.dds,F608378EF8C2A9BB143BC50707FF536C,v4.8.0 package
-SH4Refined\data\widescreen\cd6acfd388daa9f8.dds,1AE6F694F388C1B522DF6D990E973274,v4.8.0 package
-SH4Refined\data\widescreen\da5dd1a1a982c2a1.dds,633CE99E34FD063684F1A1F56F06AB10,v4.8.0 package
-SH4Refined\data\widescreen\dc61497f877c08b4.dds,C63742A5999FFDC5137D2A8B74431471,v4.8.0 package
-SH4Refined\data\widescreen\e5e694dbe35cf7d9.dds,B3E2E1EE0AD6E2C535A6719B656AC722,v4.8.0 package
-SH4Refined\data\widescreen\e691568cc26b5065.dds,0D4B9B50366C0C4E53A3FD3F07D35E3A,v4.8.0 package
-SH4Refined\data\widescreen\ea82b058503c1989.dds,AEB8AD676752541763DE0BCFE5A6C7F4,v4.8.0 package
-SH4Refined\data\widescreen\f4e1ef245d604db6.dds,5487FD785FAC3D792BA44D22504A055F,v4.8.0 package
-SH4Refined\data\widescreen\f614bc9374f7a0cc.dds,59EFADFBC1CEBE543408E09CE1BF8D12,v4.8.0 package
-SH4Refined\data\widescreen\fbd19506b28aeb9d.dds,855F32CA05518A922BFC41A7B4D78EBE,v4.8.0 package
-SH4Refined\data\widescreen\manifest.tsv,87958494A0AC5D6A2E903DA9CF51CDB2,v4.8.0 package
-SH4Refined\data\widescreen\options_door.dds,002539C2761787F0FFA2FBE6F1983EFA,v4.8.0 package
+SH4Refined\data\preview\SH4Refined_preview_stock.cold,08BAEA4FFCD106F8D14A6EC6B811442F,v4.9.0 package
+SH4Refined\data\preview\SH4Refined_preview_stock.dds,78A3A70B8A403D1F6490BE8A7D80B9D1,v4.9.0 package
+SH4Refined\data\preview\SH4Refined_preview_stock.depth,B931EA04307A0DC9C501F6DBD41175CC,v4.9.0 package
+SH4Refined\data\preview\SH4Refined_preview_stock.heat,D78253C2FB4E78283656BF5F678FF345,v4.9.0 package
+SH4Refined\data\preview\SH4Refined_preview_stock.spirit,F644757CB7BDB6B73DBEC1F01646209A,v4.9.0 package
+SH4Refined\data\widescreen\026d01cc2ea7c148.dds,1A5C3F07974C26E82F838B5091F96CAC,v4.9.0 package
+SH4Refined\data\widescreen\038ac0584929d18d.dds,95E0A5D74EB811C6814866175804EF94,v4.9.0 package
+SH4Refined\data\widescreen\1246170dd37e9d43.dds,E723E1C1790252AA60AF4B2F8751A998,v4.9.0 package
+SH4Refined\data\widescreen\190526e8b8fbd660.dds,1C8B82EA0A45870AE739CF9DD2C6BB3E,v4.9.0 package
+SH4Refined\data\widescreen\1c4a648d7cd723b7.dds,D5710AAA3FD4699DBC13FBB1A2E651B0,v4.9.0 package
+SH4Refined\data\widescreen\1ece3de0268f2ebd.dds,3E5152DFC373861A040295F89469777F,v4.9.0 package
+SH4Refined\data\widescreen\1fc591bab1830da6.dds,31D0EBBE4C5D69D102CA6B83D7DAC76B,v4.9.0 package
+SH4Refined\data\widescreen\1fddfbba9e9c17f2.dds,67F302D5CFB267670381FA6A9B1D3AEB,v4.9.0 package
+SH4Refined\data\widescreen\26f9931edc6fabe5.dds,D7B3100BAA835A8B9A9769035B732F8E,v4.9.0 package
+SH4Refined\data\widescreen\2fa80955ef5651ca.dds,3BA8787B404A95C54852B71067C75903,v4.9.0 package
+SH4Refined\data\widescreen\31b5de942610c6d9.dds,CA49BB3754CFB141D613F380959A48A7,v4.9.0 package
+SH4Refined\data\widescreen\37643f9d43623395.dds,569B445008BE1DAE85BD11A36E24C379,v4.9.0 package
+SH4Refined\data\widescreen\3f6ea19c2866a115.dds,B165AB93E4C6C098F63CE6CAA1974670,v4.9.0 package
+SH4Refined\data\widescreen\40858121974fd14c.dds,94E61C2955243F6208EB672E6D4A66D3,v4.9.0 package
+SH4Refined\data\widescreen\41c351b3b55b9117.dds,95C8B6D9C42DA9AD9FCA06263AD6B2F9,v4.9.0 package
+SH4Refined\data\widescreen\446280f9c1ab8428.dds,E958F99DDB9749C88CAC4689A87E7892,v4.9.0 package
+SH4Refined\data\widescreen\5216266445d7bbf3.dds,C6DC52E5DBF6F923F7B84BCABD291832,v4.9.0 package
+SH4Refined\data\widescreen\5396e96e8727de1e.dds,6538CBBC5F5E2115C9CEDAF942F62043,v4.9.0 package
+SH4Refined\data\widescreen\54abc43c46c18118.dds,0D3946DF3202A4CB9ABE8C3FA67DD836,v4.9.0 package
+SH4Refined\data\widescreen\5b12cc95feadefc9.dds,53F1DA02CC0C58F70603AE25E8D9D1DB,v4.9.0 package
+SH4Refined\data\widescreen\640c9d93a2a1b177.dds,602A818D5E4B68786106208F2B7735AA,v4.9.0 package
+SH4Refined\data\widescreen\6add275928449ed8.dds,FD07263160A540470A582566D6BBD5DF,v4.9.0 package
+SH4Refined\data\widescreen\72b4c931b1ffc7f5.dds,9262556D7820517A4B49BDD1CC7A7621,v4.9.0 package
+SH4Refined\data\widescreen\733831c44ecf6d2b.dds,09CB14A34CAF89667F92EBF7A3451F97,v4.9.0 package
+SH4Refined\data\widescreen\7ff16dc692987dc2.dds,F9B38C86DC82915AD32640800898CC9F,v4.9.0 package
+SH4Refined\data\widescreen\87d120e937526318.dds,3E6341EE3AF111D58E3998E5F3C8838E,v4.9.0 package
+SH4Refined\data\widescreen\88b8a59ddb8b41e2.dds,FA1DB90ADD09CA9B172C1E90E96B70C5,v4.9.0 package
+SH4Refined\data\widescreen\9c4aa3cee7cc87d6.dds,170287603DF01F25CEEC72342D921730,v4.9.0 package
+SH4Refined\data\widescreen\9ce5f93718860947.dds,67EB0CDFFC7E5E722292E4D9772EF876,v4.9.0 package
+SH4Refined\data\widescreen\a42d8d319a17db0b.dds,81930F03E8B19BE16DEFAAF61FE6E8D0,v4.9.0 package
+SH4Refined\data\widescreen\a443b9fff435098f.dds,010389EC5F9557407E58C1C61C5387FF,v4.9.0 package
+SH4Refined\data\widescreen\b1170f658aec8bde.dds,329391A1C7567F9C8DED1C605BE16F7A,v4.9.0 package
+SH4Refined\data\widescreen\b7ca63cb0e36aed6.dds,0C8F9CFC97F67BEFAE723AFE2E3105CB,v4.9.0 package
+SH4Refined\data\widescreen\ba5786392bc3cab5.dds,85BE62799AC5F3864C91B5F98E3B3973,v4.9.0 package
+SH4Refined\data\widescreen\c0743f7fb14ba7f3.dds,8053740D52B2E050B1FA3D7583DDCDCE,v4.9.0 package
+SH4Refined\data\widescreen\c9ad9179cf791127.dds,F608378EF8C2A9BB143BC50707FF536C,v4.9.0 package
+SH4Refined\data\widescreen\cd6acfd388daa9f8.dds,1AE6F694F388C1B522DF6D990E973274,v4.9.0 package
+SH4Refined\data\widescreen\da5dd1a1a982c2a1.dds,633CE99E34FD063684F1A1F56F06AB10,v4.9.0 package
+SH4Refined\data\widescreen\dc61497f877c08b4.dds,C63742A5999FFDC5137D2A8B74431471,v4.9.0 package
+SH4Refined\data\widescreen\e5e694dbe35cf7d9.dds,B3E2E1EE0AD6E2C535A6719B656AC722,v4.9.0 package
+SH4Refined\data\widescreen\e691568cc26b5065.dds,0D4B9B50366C0C4E53A3FD3F07D35E3A,v4.9.0 package
+SH4Refined\data\widescreen\ea82b058503c1989.dds,AEB8AD676752541763DE0BCFE5A6C7F4,v4.9.0 package
+SH4Refined\data\widescreen\f4e1ef245d604db6.dds,5487FD785FAC3D792BA44D22504A055F,v4.9.0 package
+SH4Refined\data\widescreen\f614bc9374f7a0cc.dds,59EFADFBC1CEBE543408E09CE1BF8D12,v4.9.0 package
+SH4Refined\data\widescreen\fbd19506b28aeb9d.dds,855F32CA05518A922BFC41A7B4D78EBE,v4.9.0 package
+SH4Refined\data\widescreen\manifest.tsv,87958494A0AC5D6A2E903DA9CF51CDB2,v4.9.0 package
+SH4Refined\data\widescreen\options_door.dds,002539C2761787F0FFA2FBE6F1983EFA,v4.9.0 package
 SH4Refined\dgVoodoo\d3d11_flipdiscard.conf,702E9E0AF46385A7B59091D5ACA3C404,v3.75.0 release zip
 SH4Refined\dgVoodoo\d3d11fd_rt16.conf,C7E9253A95A07A1466306F417978204A,v3.75.0 release zip
 SH4Refined\dgVoodoo\d3d12.conf,67FDE0CF1FA6E95EFB53F0F398540F4E,v3.75.0 release zip
@@ -219,7 +220,7 @@ SH4Refined\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,v3.75.0 re
 SH4Refined\fonts\CrimsonText.sh4font,DB5CCC6117FA1EC11EECA461C5F5C372,v3.75.0 release zip
 SH4Refined\fonts\EBGaramond.OFL.txt,9166A25D533447579C7C3AF6DC8E0BDB,v3.75.0 release zip
 SH4Refined\fonts\EBGaramond.sh4font,C4CA8E7D1CF5AF61D4886E02266D109F,v3.75.0 release zip
-SH4Refined\playas.dat,BE85A8EDD4C00EC0B0D247C094A8E5F7,v4.8.0 package
+SH4Refined\playas.dat,BE85A8EDD4C00EC0B0D247C094A8E5F7,v4.9.0 package
 SH4Refined\preview\SH4Refined_preview_stock.cold,08BAEA4FFCD106F8D14A6EC6B811442F,v3.75.0 release zip
 SH4Refined\preview\SH4Refined_preview_stock.cold,9D79E96CC1D1F782DC5B77572AC39AA1,git v3.69.0
 SH4Refined\preview\SH4Refined_preview_stock.dds,78A3A70B8A403D1F6490BE8A7D80B9D1,v3.75.0 release zip
@@ -291,11 +292,11 @@ SH4Refined\widescreen\manifest.tsv,0FCDACA49DA55B18DD7A62BF18AA7101,git v3.63.3
 SH4Refined\widescreen\manifest.tsv,87958494A0AC5D6A2E903DA9CF51CDB2,v3.75.0 release zip
 SH4Refined\widescreen\manifest.tsv,EAFD80E3B0D1912548CCC111FE5E8C54,git v3.63.0
 SH4Refined_preview_stock.dds,C0607321B575A875F06D2A29F7C8345A,git v3.60.0
-d3d9.dll,CAA75C55D9B3121D17433BD3B38C7BB2,v4.8.0 package
+d3d9.dll,CAA75C55D9B3121D17433BD3B38C7BB2,v4.9.0 package
 dgVoodoo.conf,4FFF0B9E29A63CA772F9E7FE8FE15E5D,dgVoodoo variants manifest (d3d12_hdr)
 dgVoodoo.conf,6643C79F839016623A083B687C4FAC34,dgVoodoo variants manifest (d3d11)
 dgVoodoo.conf,67FDE0CF1FA6E95EFB53F0F398540F4E,dgVoodoo variants manifest (d3d12)
-dgVoodoo.conf,702E9E0AF46385A7B59091D5ACA3C404,v4.8.0 package
+dgVoodoo.conf,702E9E0AF46385A7B59091D5ACA3C404,v4.9.0 package
 dgVoodoo.conf,94912DBFE6D57EB23F47A1B8DC13A893,dgVoodoo variants manifest (d3d11fd_rt10)
 dgVoodoo.conf,A38A9DBEDA5F91B8CAD8B7836F05A885,dgVoodoo variants manifest (d3d12_10bit)
 dgVoodoo.conf,C500F5C9E089D915288AD20FF89CD68A,dgVoodoo variants manifest (passthru)
@@ -345,7 +346,7 @@ winmm.dll,4AF447F95BE86488F34AED44B586DF63,git v3.62.0
 winmm.dll,4DF1EA9333BB9DBD09CDD53F1C2B4362,v3.72.1 release zip
 winmm.dll,55365F2D338B58AE008A594317B74C60,out_v342 (local build)
 winmm.dll,57A953ADAE8E134EB09705D9A63D9C57,out_v368 (local build)
-winmm.dll,5A8EA09DE8A308386CA2D32BE9AEA561,v4.8.0 package
+winmm.dll,5A8EA09DE8A308386CA2D32BE9AEA561,v4.8.0 release zip
 winmm.dll,5AC13839FD87D312321EF14872DBFE2C,v3.82.1 release zip
 winmm.dll,5BDAC7F771A1C802C10073801358B616,out_v353 (local build)
 winmm.dll,5D6E6A53780FB0C595A4EAF0EB476883,git v3.49.0
@@ -393,6 +394,7 @@ winmm.dll,BF12CA9A8465E220A794AA5E9B9A4A8E,out_v3381 (local build)
 winmm.dll,BF9717DB6743D15CC1BB429614857D02,v3.110.0 release zip
 winmm.dll,C034C7EE57CDFC4C63199E6C816A558F,v3.84.0 release zip
 winmm.dll,C1879E1B9A1A6E4A1E8410945D0C35CB,v3.119.0 release zip
+winmm.dll,C4755F407FA6C687DE6B1728FCB16F4F,v4.9.0 package
 winmm.dll,C65DE6A69484847330EC52F747B726F7,git v3.57.0
 winmm.dll,C72F13FB705E4B768D2DD8772E9F726D,v3.91.1 release zip
 winmm.dll,C8F459F90EBCDDCA08D0F15DEAB4174C,v3.87.0 release zip

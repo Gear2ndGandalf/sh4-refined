@@ -1,4 +1,4 @@
-SH4 Refined v4.8.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v4.9.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -18,18 +18,39 @@ TEXT MODE. Without the window: type an option behind the installer's name in a c
    If the window cannot be shown on a PC, the installer goes on in text mode by itself. There it shows one progress bar
    line, unless the window is narrow, the output is saved to a file, or the environment variable SH4R_NOBAR is set.
 
-To update later: run SH4Refined\Tools\Update SH4 Refined.cmd in the game folder (it asks GitHub for the newest
-release, checks the download and runs its installer), or unpack the new zip and run its Install SH4 Refined.cmd.
-Your settings, logs and saves stay.
+THE PARTS
+SH4 Refined comes in parts. Tick what you want; each can be added or taken out later (run Install SH4 Refined.cmd
+again and choose "Add or remove parts").
+- Base: the mod itself, with the seven menu languages and Direct3D 11 and 12. It is in this package.
+- Tools: SH4 Content Manager and SH4 Texture Studio, for your own pictures and packs.
+- HD Textures: the rooms of the game redrawn in high resolution, Room 302 first.
+- Playable Eileen: play the whole game as Eileen Galvin.
+What is not in this package is downloaded from this project's GitHub pages, and only when you tick it or say yes. Every
+download is checked. If it breaks off or you stop it, HD Textures go on where they stopped the next time. Without the
+internet on that PC: download the zip of the part from the release page, put it beside the unpacked SH4 Refined folder
+(no need to unpack it) and run the installer. HD Textures come in more than one zip: put all of them there.
+HD Textures go into textures\ in the game folder. Pictures of other mods and of Playable Eileen there are left alone.
+On Windows 10 and newer, Windows keeps them squeezed, so they take well under half of their size; the game reads them
+as before. Where Windows cannot do that, they take their full size and the installer says so.
+Without Base, Tools and HD Textures do nothing in the game; Playable Eileen works, with the game's own menus and health bar.
+Without questions, in text mode: -WithTools, -WithHdTextures, -WithEileen add a part, -NoTools, -NoHdTextures, -NoEileen
+leave it out. -OnlyHdTextures installs only HD Textures, -NoBase only the parts you name; -Uninstall with -ToolsOnly or
+-OnlyHdTextures takes out only that part.
+
+UPDATES
+Run Install SH4 Refined.cmd again and choose "Check for updates": it asks GitHub for the newest versions of what you have
+in the game, shows them line by line and updates the ones you tick. SH4Refined\Tools\Update SH4 Refined.cmd in the game
+folder does the same in a text window. Or unpack the new zip and run its Install SH4 Refined.cmd. Nothing is looked up
+before you ask for it. Your settings, logs and saves stay, and a part you do not have is never added.
 Coming from v3.75 or older: SH4 Refined's folder is tidied into six items (your settings, the Content Manager
 shortcut, custom\, Tools\, data\, logs\). Nothing of yours is deleted or replaced; what moved is listed in
 SH4Refined\data\install\layout.txt.
 If you have a newer SH4 Texture Studio or Content Manager installed than this package carries, the installer keeps yours;
 add -ReplaceTools to force this package's version (your data is never touched either way).
 
-PLAYABLE EILEEN (in this package since v4.0.0)
-Play the whole game as Eileen Galvin. The window has her ticked; untick "Playable Eileen" to go without her. She goes in
-right after SH4 Refined, with her own installer. If her part fails, SH4 Refined is installed all the same and the
+PLAYABLE EILEEN
+Play the whole game as Eileen Galvin. Tick "Playable Eileen" to have her (when her zip is in this package, she is ticked
+already); untick it to go without her. She goes in right after SH4 Refined, with her own installer. If her part fails, SH4 Refined is installed all the same and the
 window says what happened. A new installation starts as Henry: go to "Henry" in the title menu and press left or right to
 play as Eileen. In the game: Options, Gameplay, Player: who you play. You can change it at any time.
 Update and Repair take her along when she is in the game. A game without her stays without her: to add her later, run
@@ -57,7 +78,7 @@ Subtitles and Exit keep the game's own language.
 An update never replaces a text you changed, and a language you took out stays out. Removing SH4 Refined takes the
 unchanged ones along. To go without them, in text mode: Install SH4 Refined.cmd -NoLanguages.
 
-To remove SH4 Refined (and Playable Eileen, ticked there):
+To remove SH4 Refined (and HD Textures and Playable Eileen, ticked there):
 run Install SH4 Refined.cmd again and choose "Remove everything", or run
 SH4Refined\Tools\Uninstall SH4 Refined.cmd in the game folder, which asks in a text window (your saves are
 never touched; it puts back any file it replaced, such as another mod's winmm.dll or d3d9.dll). Removing it by hand
@@ -96,7 +117,7 @@ The same hash means your copy is identical to the published one. It cannot prove
 prove where a file came from without a signature. The source and the other versions are on the releases page:
 https://github.com/Gear2ndGandalf/sh4-refined/releases
 
-winmm.dll md5: 5A8EA09DE8A308386CA2D32BE9AEA561
+winmm.dll md5: C4755F407FA6C687DE6B1728FCB16F4F
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

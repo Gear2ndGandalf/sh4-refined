@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v4.8.0 (new, not yet tested in game; the last tested version is v4.6.0)**
+**Current version: v4.9.0 (new, not yet tested in game; the last tested version is v4.6.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -39,15 +39,23 @@ Every option is described in the [full README](docs/FULL_README.md).
 
 ## Install
 
-1. Close the game. Download the zip from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
+1. Close the game. Download **Base** (`SH4Refined-v<version>.zip`) from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
    and unpack all of it.
 2. Open the `SH4Refined-v<version>` folder and double-click `Install SH4 Refined.cmd`. Its window finds the game and shows
-   the parts: tick what you want and choose **Install**. Anything it replaces is backed up. Playable Eileen, a separate
-   mod, is downloaded only when you tick her.
+   the parts: tick what you want and choose **Install**. Anything it replaces is backed up. The other parts are
+   downloaded only when you tick them.
 3. Start the game and open Options.
 
-To update, do the same with the new zip, or run `SH4Refined\Tools\Update SH4 Refined.cmd` in the game folder. Your
-settings and saves stay. To remove the mod, run `SH4Refined\Tools\Uninstall SH4 Refined.cmd` in the game folder. Installing by hand and the file list: [docs/INSTALL.md](docs/INSTALL.md).
+| Download | What it is | Needed? |
+|---|---|---|
+| **Base** (`SH4Refined-v<version>.zip`) | the mod, its installer and the menu languages | yes |
+| **Tools** (`SH4Refined-Tools-v<version>.zip`) | SH4 Content Manager and SH4 Texture Studio, for your own pictures and packs | no |
+| **Playable Eileen** (`Playable-Eileen-v<version>.zip`) | play the whole game as Eileen Galvin | no |
+| **HD Textures** ([a release of its own](https://github.com/Gear2ndGandalf/sh4-refined/releases/tag/hd-textures-v1.0.0), 2 zips, 2.6 GB) | rooms redrawn in high resolution: Room 302 and the first part of the subway | no |
+
+To update, run `Install SH4 Refined.cmd` again and choose "Check for updates", or run
+`SH4Refined\Tools\Update SH4 Refined.cmd` in the game folder. Your settings and saves stay. Each part can be added or taken
+out by itself. To remove the mod, run `SH4Refined\Tools\Uninstall SH4 Refined.cmd` in the game folder. Installing by hand and the file list: [docs/INSTALL.md](docs/INSTALL.md).
 
 **You need** Silent Hill 4: The Room from GOG (the December 2025 build) and Windows 10 or 11. Other versions of the
 game are not supported: the mod checks the game first and leaves a feature off when something differs. The included
@@ -56,12 +64,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v4.8.0**: the maps, the memos, the menu backgrounds and the item pictures in HD, painted anew. New, not yet tested in game.
-- Each kind has its own row: HD, or Original for the game's own picture.
-- With Wide Art the sides of the menu pictures are HD too.
-- Low Mist no longer shows through the edge of an upper floor and is steadier over uneven ground.
-- Playable Eileen is 1.67.0.
-- The seven menu languages have all the new texts.
+**v4.9.0**: separate downloads and an installer with a tick for each part. New, not yet tested in game.
+- Base, Tools, HD Textures and Playable Eileen are downloads of their own; Base alone is enough to play.
+- Add, update or take out each part by itself.
+- The installer checks for updates when you ask it to.
+- New and optional: Room 302 and the first part of the subway, redrawn in high resolution.
+- The game itself plays as in v4.8.0.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
